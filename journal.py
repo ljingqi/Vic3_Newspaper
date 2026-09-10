@@ -1361,8 +1361,9 @@ SECTION_DEFS = [
     ("econ", "经济要闻", "报道本国经济：生产总值、人口、生活水平、识字率。"),
     ("stock", "股市动态", "报道证券交易所开市以来的行情：仅报道资料给出的各公司/企业"
      "（含国家级公司与地方企业）的名称、所在州域、主营商品、现价、年度涨跌幅与"
-     "景气概况，并报道资料给出的交易所指数；现价、涨跌与指数为资料给定口径，"
-     "一律照抄；个股行情以资料给出者为限；行情档位词（平盘/上涨等）无需复述；"
+     "景气概况，并报道资料给出的交易所指数；现价、涨跌与指数一律照抄资料给出的数字；"
+     "个股行情以资料给出者为限；行情档位词以资料给出者为限，"
+     "正文写出各股现价与较上年涨跌；"
      "新上市企业须注明「新设上市」。"
      "大盘概况按资料书写：有上涨个股时才写领涨，有下跌个股时才写领跌；"
      "资料未给出领涨/领跌行时，大盘概况只写上涨家数、下跌家数与平均涨跌。"
@@ -2091,9 +2092,8 @@ def render_stock(data, cfg=None):
         if ceo:
             bits.append(f"总裁为{ceo}")
         L.append("；".join(bits) + "。")
-    L.append("正文以给定公司/企业、现价、涨跌与交易所指数为唯一依据，"
-             "个股行情以资料给出者为限。大盘概况的领涨在有上涨个股时写、"
-             "领跌在有下跌个股时写，与资料的大盘概况行保持一致。")
+    # 写作约束 (照抄数字/领涨领跌写法) 由 build_section_messages 的板块 req 承担:
+    # 指令拼在「资料」区末尾会被模型当作资料回显 (2026-09)。
     return "\n".join(L)
 
 
@@ -2939,6 +2939,94 @@ def _newspaper_person_name(data, role, culture_key):
     return culture_person_name(
         culture_key, seed=seed,
         female_pct=women_law_female_pct(data.get("women_law")))
+
+
+def _mainstream_culture_key(data):
+    """本国主流文化 (人口第一大族) 的 culture key; 取不到返回 None。
+
+    口径: pop_cultures (人口构成, 已按人数降序) 首选, 其次 primary_cultures
+    (国族文化), 再经 journal_save.culture_key_from_zh 反查姓名池键。"""
+    names = []
+    for c in (data or {}).get("pop_cultures") or []:
+        if isinstance(c, dict):
+            nm = _clean_pop_name(c.get("name"))
+            if nm:
+                names.append(nm)
+    for nm in (data or {}).get("primary_cultures") or []:
+        nm = _clean_pop_name(nm)
+        if nm:
+            names.append(nm)
+    if not names:
+        return None
+    try:
+        from journal_save import culture_key_from_zh
+    except Exception:
+        return None
+    for nm in names:
+        ck = culture_key_from_zh(nm)
+        if ck:
+            return ck
+    return None
+
+
+def _reporter_culture_key(data):
+    """记者姓名所用文化: 国教且主流文化的 pop。
+
+    数据里 pop_cultures / pop_religions 是两条独立的人口边际分布 (无交叉表),
+    因此按下列顺序确定「国教 + 主流文化」的姓名池:
+    1) 采访样本 (真实 pop, 同时带 culture 与 religion) 中, 宗教等于国教
+       (data["religion"]) 且文化等于主流文化者;
+    2) 采访样本中宗教等于国教者的文化;
+    3) 主流文化的姓名池。
+    两西西里这类国教即全民信仰、主流文化占绝对多数的国家取到第 1 条。"""
+    state_rel = str((data or {}).get("religion") or "").lower()
+    mainstream = _mainstream_culture_key(data)
+    samples = []
+    for key in ("family_interview", "top_sol_peer", "unemployed_interview"):
+        obj = (data or {}).get(key)
+        if isinstance(obj, dict):
+            samples.append(obj)
+    for epid in ((data or {}).get("epidemic") or {}).get("samples") or []:
+        if isinstance(epid, dict):
+            samples.append(epid)
+    for s in samples:
+        rel = str(s.get("religion") or "").lower()
+        if state_rel and rel and rel != state_rel:
+            continue
+        ck = s.get("culture_key")
+        if ck and (not mainstream or ck == mainstream):
+            return ck
+    for s in samples:
+        rel = str(s.get("religion") or "").lower()
+        if state_rel and rel and rel != state_rel:
+            continue
+        if s.get("culture_key"):
+            return s["culture_key"]
+    return mainstream
+
+
+# 记者署名板块 (2026-09): 模型原先自写「本报访员」「本报驻×省通讯员」等匿名署名,
+# 与同一期正文里的姓名互相打架; 改为程序端按 国教+主流文化 pop 生成一名记者,
+# 同一期同一板块名下稳定 (种子含年份与板块), 板块之间各不相同。
+# 头版公告/本报评论/广告为编辑部名义, 不署记者。
+_BYLINE_SECTIONS = ("war", "diplo", "econ", "stock", "politics", "society",
+                    "epidemic", "family", "peer", "unemployed")
+
+
+def reporter_name(data, section_key):
+    """该板块的记者姓名 (确定性, 同年同板块稳定); 无姓名池返回 None。"""
+    ck = _reporter_culture_key(data)
+    if not ck:
+        return None
+    return _newspaper_person_name(data, f"reporter:{section_key}", ck)
+
+
+def byline_line(data, section_key):
+    """板块署名行 (Markdown 斜体); 非署名板块或无名池返回 None。"""
+    if section_key not in _BYLINE_SECTIONS:
+        return None
+    nm = reporter_name(data, section_key)
+    return f"*本报记者 {nm}*" if nm else None
 
 
 def _family_roster(data, fi, role):
@@ -5351,6 +5439,12 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
                      "金额以资料给出者为限。")
     sys_msg = "\n\n".join(parts)
     facts = render_section_facts(key, data, history, style=style)
+    # 记者署名 (2026-09): 记者姓名由程序端按 国教+主流文化 pop 确定性生成,
+    # 与标题下的署名行同一人; 正文提到记者时用这个名字, 不再自拟访员称谓。
+    bl_name = reporter_name(data, key) if key in _BYLINE_SECTIONS else None
+    if bl_name:
+        facts = f"- 本报记者：{bl_name}\n{facts}"
+        req += f"正文提到记者时写作「本报记者{bl_name}」。"
     # 投资结果联动 (2026-08-27): 「投资结果」行由程序端按 (mutual_funds 科技 +
     # 分红>0 + 有股市) 门槛生成, 资料含该行时才附加投资得失写作指引 (正向表述);
     # 无投资数据时不传输该指令, 模型按资料写作。
@@ -5378,6 +5472,82 @@ _HEAD_RE = re.compile(r"^#{1,6}\s+")
 # 而非 ## 标题, 导致板块名以正文段落形式出现在 HTML 里。此正则把这类行归一化为标题。
 # 冒号可能在星号内 (**头版导语：**) 也可能在星号外 (**头版导语**：)。
 _BOLD_ECHO_RE = re.compile(r"^\*\*(.+?)[:：]?\*\*[:：]?\s*$")
+
+
+# 编辑体例说明行 (2026-09): 1 档「官报」文风的 voice 里「评论置于官方部分之外、
+# 措辞审慎」是一条要求模型自己划分边界的指令, 模型把它实体化成一整行括号说明
+# (如「（本板块所载行情，均据交易所发布；本报仅照录官方口径，不加评断。）」
+# 「（本节所载为报社之见，不在官方发布之列。）」), 属编辑体例元话语而非新闻内容。
+# 排版端整行剔除 (程序端确定性完成, 与商品改名/抬头剔除同一思路)。
+# 判定: 整行恰为一条括号说明, 且括号内文本含下列任一「体例说明」标记。
+_EDITORIAL_NOTE_TERMS = (
+    "本板块", "本节所载", "本栏目", "本馆", "本报编辑部", "本报编者按",
+    "编辑部谨识", "谨识", "编者按", "照录", "官方口径",
+    "不在官方发布之列", "经审查官核准", "以示区别", "不另置评", "评论不与焉",
+    "以上为官方公报部分", "以上消息均据", "以上行情均据", "以上行情均",
+    "仅据受访者口述", "据官方公报、", "据官方公报及", "据官方公报与",
+)
+# 程序自身生成的占位行 (如「(本板块生成失败)」) 必须保留, 由结构规则排除。
+_EDITORIAL_NOTE_KEEP = ("生成失败",)
+_BRACKET_LINE_RE = re.compile(r"^[（(]\s*(.*?)\s*[）)]\s*$", re.S)
+# 字数说明行 (如「（全文约一千四百五十字）」) 同为排版元话语, 整行剔除。
+_WORDCOUNT_NOTE_RE = re.compile(r"^[（(]\s*全文约[^（()）]{1,20}字\s*[）)]$")
+
+
+def _is_editorial_note_line(line):
+    """整行是否为「编辑体例/来源说明」括号行 (排版端应剔除)。
+
+    命中条件: 整行恰为一个括号包裹, 且括号内文本含体例说明标记或为字数说明。
+    程序生成的占位行 (含「生成失败」) 一律返回 False, 保证错误提示可见。"""
+    s = (line or "").strip()
+    if not s or "生成失败" in s:
+        return False
+    if _WORDCOUNT_NOTE_RE.match(s):
+        return True
+    m = _BRACKET_LINE_RE.match(s)
+    if not m:
+        return False
+    inner = m.group(1)
+    return any(t in inner for t in _EDITORIAL_NOTE_TERMS)
+
+
+# 记者署名行 (2026-09): 署名由程序端统一给出 (见 byline_line), 模型自写的
+# 匿名署名行 (「（本报记者 ×省×地 采访呈报）」「**据本报驻×省通讯员呈报**」)
+# 整行剔除, 避免同一板块出现两个互相打架的署名。仅命中「整行即署名」的短行。
+_BYLINE_MARKERS = ("本报记者", "本报访员", "本报通讯员", "本报驻", "特派记者",
+                   "特派访员", "本报道员", "本报编辑部特派")
+_BOLD_LINE_RE = re.compile(r"^\*{1,2}(.+?)\*{1,2}[:：]?\s*$")
+_BYLINE_MAX_LEN = 40
+
+
+def _is_byline_line(line):
+    """整行是否为模型自写的短署名行 (括号或加粗包裹, 且含记者/访员标记)。"""
+    s = (line or "").strip()
+    if not s or "生成失败" in s:
+        return False
+    inner = None
+    m = _BRACKET_LINE_RE.match(s)
+    if m:
+        inner = m.group(1)
+    else:
+        m = _BOLD_LINE_RE.match(s)
+        if m:
+            inner = m.group(1).strip().rstrip("：:").strip()
+    if inner is None or len(inner) > _BYLINE_MAX_LEN:
+        return False
+    return any(t in inner for t in _BYLINE_MARKERS)
+
+
+def _insert_byline(body, byline):
+    """把署名行插到板块标题之后 (标题唯一且在首行, 见 _normalize_section_text)。"""
+    if not byline:
+        return body
+    lines = (body or "").split("\n")
+    for i, ln in enumerate(lines):
+        if _HEAD_RE.match(ln.strip()):
+            lines[i + 1:i + 1] = ["", byline]
+            return "\n".join(lines)
+    return f"{byline}\n\n{body}" if body else body
 
 
 def _heading_name(line):
@@ -5502,6 +5672,7 @@ def _normalize_section_text(text, title, use_separators=False, paper_name=None,
                             data=None):
     """规范化板块正文的标题层级 (排版端确定性完成, 不依赖模型自觉):
     - 剔除模型回显的报名(# 《报名》)与抬头信息行(国名：…｜都城：…｜年份：1843年);
+    - 剔除模型自写的编辑体例说明括号行 (见 _is_editorial_note_line);
     - 加粗回显标题行 (**板块名** / **板块名导语：**) 归一化为 ## 板块名;
     - 板块标题只保留一条: 模型重复回显的 ## 板块名 / **板块名** 整行删除;
       正文确有板块标题但不在首行时, 上提到首行, 保证标题唯一且在最前;
@@ -5514,6 +5685,8 @@ def _normalize_section_text(text, title, use_separators=False, paper_name=None,
             out.append("")
             continue
         if _MASTHEAD_ECHO_RE.match(s) or _HEADER_INFO_RE.match(s):
+            continue
+        if _is_editorial_note_line(s) or _is_byline_line(s):
             continue
         head = _bold_echo_heading(s, title)
         if head is not None:
@@ -5544,6 +5717,13 @@ def _normalize_section_text(text, title, use_separators=False, paper_name=None,
             seen_title = True
         dedup.append(ln)
     out = dedup
+    # 剔除行后残留的连续空行折叠为一行 (纯排版整理, 不改变 Markdown 语义)
+    collapsed = []
+    for ln in out:
+        if not ln.strip() and collapsed and not collapsed[-1].strip():
+            continue
+        collapsed.append(ln)
+    out = collapsed
     body = "\n".join(out).strip()
     body = _desinicize_text(body, data)
     body = clean_number_spaces(body)
@@ -5586,6 +5766,7 @@ def generate_newspaper(data, cfg, history=None):
             text = call_deepseek(msg, section_cfg).strip()
             body = _normalize_section_text(text, title, use_separators=use_sep,
                                            paper_name=paper_name, data=data)
+            body = _insert_byline(body, byline_line(data, key))
             ph = _SECTION_CHART_PLACEHOLDERS.get(key)
             if ph:
                 body = body.rstrip() + "\n\n" + ph

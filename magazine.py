@@ -2097,7 +2097,9 @@ def _strip_markdown_tables(text):
 
 def _normalize_section(text, title, data=None):
     """板块正文规范化: 所有标题降为 ###, 表格转自然语言, 无标题时补 ### 板块名。
-    加粗回显标题行 (**案件卷宗** / **案件卷宗：**) 归一化为 ### 标题, 已有时删除。"""
+    加粗回显标题行 (**案件卷宗** / **案件卷宗：**) 归一化为 ### 标题, 已有时删除。
+    编辑体例说明括号行 (如「（本刊所载均据官方发布，不加评断。）」) 整行剔除,
+    判定复用 journal._is_editorial_note_line (与报纸同一套确定性规则)。"""
     _bold = re.compile(r"^\*\*(.+?)[:：]?\*\*[:：]?\s*$")
     out = []
     saw_title = False
@@ -2105,6 +2107,8 @@ def _normalize_section(text, title, data=None):
         s = raw.strip()
         if not s:
             out.append("")
+            continue
+        if journal._is_editorial_note_line(s) or journal._is_byline_line(s):
             continue
         if s.startswith("#"):
             if title in s:
@@ -2122,6 +2126,13 @@ def _normalize_section(text, title, data=None):
                 out.append(f"### {title}")
                 continue
         out.append(s)
+    # 剔除行后残留的连续空行折叠为一行 (纯排版整理)
+    collapsed = []
+    for ln in out:
+        if not ln.strip() and collapsed and not collapsed[-1].strip():
+            continue
+        collapsed.append(ln)
+    out = collapsed
     body = _strip_markdown_tables("\n".join(out)).strip()
     body = journal._desinicize_text(body, data)
     body = journal.clean_number_spaces(body)
