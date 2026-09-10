@@ -228,6 +228,25 @@ def main():
                 hist = json.load(f)
         except Exception:
             hist = {}
+        # 有汇率数据的年份集合 (月K换算断言只在这些年份生效)
+        rates_years = set()
+        for _fn in os.listdir(data_dir):
+            # 不用 re: main() 内部另有局部 import re (melt 段), 同函数内会遮蔽
+            if not (_fn.startswith("raw_") and _fn.endswith(".json")):
+                continue
+            _ys = _fn[4:8]
+            if not (len(_ys) == 4 and _ys.isdigit()):
+                continue
+            try:
+                with open(os.path.join(data_dir, _fn), encoding="utf-8") as _f:
+                    _r = json.load(_f)
+            except Exception:
+                continue
+            _cur = _r.get("currency") or ""
+            _rate = (((_r.get("exchange_rates") or {}).get("rates") or {})
+                     .get(_cur) or {}).get("rate")
+            if isinstance(_rate, (int, float)) and _rate > 0:
+                rates_years.add(int(_ys))
         for row in (hist.get("macro") or []):
             y = row.get("year")
             raw_path = os.path.join(data_dir, f"raw_{y}.json")
@@ -241,6 +260,30 @@ def main():
             if want and isinstance(got, (int, float)):
                 check(f"{y} 图表 GDP 口径", abs(got - want) <= abs(want) * 0.01,
                       f"图表 {got:.0f} vs 正文 {want:.0f}")
+        # 9) 图表月K透传 (2026-09): 阅读页股市图改读 monthly (真实月K), 需确认
+        #    history.json 里每只标的每年带 12 根月K, 末月收盘 = 年收盘 (换算同口径),
+        #    且月内开收逐月衔接 (与 journal_save._stock_monthly_ohlc 的链式一致)。
+        n_series = n_rows = 0
+        bad = []
+        for s in (hist.get("stocks") or []):
+            rows = [r for r in (s.get("rows") or []) if r.get("year") in rates_years]
+            if not rows:
+                continue
+            n_series += 1
+            for r in rows:
+                mo = r.get("monthly") or []
+                y = r.get("year")
+                n_rows += 1
+                if len(mo) != 12:
+                    bad.append(f"{s.get('name')}{y}月K{len(mo)}根")
+                    continue
+                if abs(mo[-1]["close"] - r["close"]) > max(1.0, abs(r["close"]) * 0.01):
+                    bad.append(f"{s.get('name')}{y}末月收盘{mo[-1]['close']}≠年收盘{r['close']}")
+                elif any(abs(mo[i]["open"] - mo[i - 1]["close"]) > 1e-6 for i in range(1, 12)):
+                    bad.append(f"{s.get('name')}{y}月K开收不衔接")
+        if n_rows:
+            check(f"图表月K透传 ({n_series}标的/{n_rows}年)", not bad,
+                  "；".join(bad[:3]))
     # 5) 金矿年产量 (melt.json)
     melt_path = os.path.join(ROOT, "tools", "melt.json")
     if os.path.exists(melt_path):

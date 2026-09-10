@@ -320,6 +320,15 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
 .stock-legend i{width:11px;height:11px;border-radius:2px;display:inline-block;border:1px solid rgba(0,0,0,.18)}
 .stock-chart.stock-exchange{margin:0 0 14px}
 .stock-chart.stock-exchange .chart-title{margin:0 0 4px}
+/* 月K行情图 (TradingView Lightweight Charts, canvas): 宿主固定高度, 宽度撑满 */
+.lw-chart{display:block}
+.lw-host{width:100%;height:300px}
+.lw-host .tv-lightweight-charts{width:100%}
+.lw-legend{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:12.5px;color:var(--ink-soft);margin:0 0 6px}
+.lw-legend .lw-period{color:var(--accent);font-weight:700}
+.lw-legend .lw-quote{font-variant-numeric:tabular-nums}
+.lw-legend .lw-ma{display:inline-flex;align-items:center;gap:5px;margin-left:auto}
+.lw-legend .lw-ma i{width:11px;height:3px;border-radius:1px;display:inline-block;margin-left:6px}
 .chg-badge{font-size:12px;font-weight:700;margin-left:6px}
 .chg-up{color:var(--up,#1e7d46)}
 .chg-down{color:var(--down,#b03a2e)}
@@ -391,6 +400,9 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
 </div>
 <div id="stage"></div>
 <div id="meta-line"></div>
+<!-- 行情图库 (TradingView Lightweight Charts, Apache-2.0): 由 rebuild 复制到
+     会话目录的 assets/ 下, 与 index.html 同级, 离线 file:// 亦可加载 -->
+<script src="assets/lightweight-charts.standalone.production.js"></script>
 <script>
 const ARTICLES = __ARTICLES__;
 const CHARTS = __CHARTS__;
@@ -628,14 +640,186 @@ function stockTitle(s) {
   return s.orig && s.orig !== s.name ? `${esc(s.name)}（前身${esc(s.orig)}）` : esc(s.name);
 }
 
+/* ---------------------------------------------------------------------------
+ * 股市图 (2026-09): 改用 TradingView Lightweight Charts (本地 assets/ 下的
+ * lightweight-charts.standalone.production.js, 离线可用), 月K + 均线 +
+ * 波幅副图 + 十字光标读数 —— 与真实行情软件同构。
+ * 月K 取自 raw JSON 的 stock_market.*.monthly (journal_save 落在快照里);
+ * 旧会话无月K时回退下面的手写年K SVG (candleChartSvg / attachCandleTip)。
+ * 波幅副图 = 月内高−低 (由给定行情推导, 不引入任何编造数字)。
+ * --------------------------------------------------------------------------- */
+const LW = (typeof window !== "undefined" && window.LightweightCharts) || null;
+let lwCharts = [];      // 当前页面的图表实例, 换年/换股时统一销毁
+
+function disposeCharts() {
+  lwCharts.forEach(c => { try { c.remove(); } catch (e) { /* 已销毁 */ } });
+  lwCharts = [];
+}
+
+// 年K + 月K → 月K序列 [{time,open,high,low,close,range,chg,year,month}]
+function monthlySeries(rows) {
+  const out = [];
+  (rows || []).forEach(r => {
+    const mo = r.monthly || [];
+    if (!mo.length) return;
+    mo.forEach(m => {
+      out.push({
+        time: { year: r.year, month: m.m, day: 1 },
+        year: r.year, month: m.m,
+        open: m.open, high: m.high, low: m.low, close: m.close,
+        range: Math.max(0, m.high - m.low),
+        chg: m.open ? (m.close - m.open) / m.open * 100 : null,
+      });
+    });
+  });
+  // 递增且唯一 (Lightweight Charts 要求): 按 (年,月) 排序并去重
+  out.sort((a, b) => a.year - b.year || a.month - b.month);
+  return out.filter((p, i) => i === 0
+    || p.year !== out[i - 1].year || p.month !== out[i - 1].month);
+}
+
+function maOf(pts, n) {
+  const out = [];
+  let sum = 0;
+  pts.forEach((p, i) => {
+    sum += p.close;
+    if (i >= n) sum -= pts[i - n].close;
+    if (i >= n - 1) out.push({ time: p.time, value: sum / n });
+  });
+  return out;
+}
+
+function fmtPrice(v) {
+  if (v == null) return "—";
+  return Number(v).toLocaleString("zh-CN", { maximumFractionDigits: 0 });
+}
+
+// 单只标的的行情图 (挂进 host: 月K + 6/12月均线 + 月内波幅副图 + 十字光标读数)
+function buildMarketChart(host, rows, pal, opts) {
+  opts = opts || {};
+  const pts = monthlySeries(rows);
+  if (!LW || pts.length < 2) return null;
+  host.classList.add("lw-chart");
+  // 读数条放在图表宿主之外 (宿主高度固定 300px, 交给库自己测量)
+  const legend = document.createElement("div");
+  legend.className = "lw-legend";
+  host.insertAdjacentElement("beforebegin", legend);
+
+  const first = pts[0], last = pts[pts.length - 1];
+  const period = `月K · ${first.year}年${first.month}月起至${last.year}年${last.month}月`;
+  const unit = CHARTS.unit || "";
+
+  const chart = LW.createChart(host, {
+    autoSize: true,
+    layout: {
+      background: { type: "solid", color: "#fbf6e9" },
+      textColor: "#5a4b32",
+      fontFamily: '"Songti SC","Noto Serif CJK SC","SimSun",serif',
+      fontSize: 12,
+    },
+    grid: {
+      vertLines: { color: "#e6dbbd" },
+      horzLines: { color: "#d8cba7" },
+    },
+    rightPriceScale: { borderColor: "#b7a67e", scaleMargins: { top: 0.08, bottom: 0.30 } },
+    leftPriceScale: { visible: false },
+    timeScale: {
+      borderColor: "#b7a67e", timeVisible: false, rightOffset: 2,
+      tickMarkFormatter: (t, type) => {
+        if (t == null) return "";
+        if (type === LW.TickMarkType.Year) return t.year + "年";
+        if (type === LW.TickMarkType.Month) return (t.month || "") + "月";
+        return t.year + "/" + t.month;
+      },
+    },
+    crosshair: {
+      mode: LW.CrosshairMode.Normal,
+      vertLine: { color: "#8a3b22", width: 1, style: LW.LineStyle.Dashed, labelBackgroundColor: "#8a3b22" },
+      horzLine: { color: "#8a3b22", width: 1, style: LW.LineStyle.Dashed, labelBackgroundColor: "#8a3b22" },
+    },
+    localization: {
+      locale: "zh-CN",
+      priceFormatter: v => fmtPrice(v),
+    },
+  });
+  const candles = chart.addCandlestickSeries({
+    upColor: pal.up, downColor: pal.down,
+    borderUpColor: pal.up, borderDownColor: pal.down,
+    wickUpColor: pal.up, wickDownColor: pal.down,
+    priceFormat: { type: "price", precision: 0, minMove: 1 },
+    priceLineColor: "#8a3b22",
+  });
+  candles.setData(pts.map(p => ({
+    time: p.time, open: p.open, high: p.high, low: p.low, close: p.close })));
+  const ma6 = chart.addLineSeries({
+    color: "#c8a24a", lineWidth: 1, priceLineVisible: false,
+    lastValueVisible: false, crosshairMarkerVisible: false,
+  });
+  ma6.setData(maOf(pts, 6));
+  const ma12 = chart.addLineSeries({
+    color: "#1f3a5f", lineWidth: 1, priceLineVisible: false,
+    lastValueVisible: false, crosshairMarkerVisible: false,
+  });
+  ma12.setData(maOf(pts, 12));
+  // 波幅副图 (月内高−低, 由给定行情推导): 占据下方约 22%
+  const vol = chart.addHistogramSeries({
+    priceScaleId: "range", priceFormat: { type: "volume" },
+    priceLineVisible: false, lastValueVisible: false,
+  });
+  vol.setData(pts.map(p => ({
+    time: p.time, value: p.range,
+    color: p.close >= p.open ? pal.up : pal.down })));
+  chart.priceScale("range").applyOptions({
+    scaleMargins: { top: 0.78, bottom: 0 }, borderColor: "#d8cba7" });
+
+  const renderLegend = p => {
+    const row = p || last;
+    const cls = row.close >= row.open ? "chg-up" : "chg-down";
+    const chg = row.chg == null ? "" :
+      ` <span class="${cls}">${row.chg >= 0 ? "涨" : "跌"}${Math.abs(row.chg).toFixed(1)}%</span>`;
+    legend.innerHTML = `<span class="lw-period">${esc(period)}</span>`
+      + `<span class="lw-quote">${row.year}年${row.month}月　开 ${fmtPrice(row.open)}`
+      + ` · 高 ${fmtPrice(row.high)} · 低 ${fmtPrice(row.low)}`
+      + ` · 收 ${fmtPrice(row.close)}${unit ? " " + esc(unit) : ""}</span>${chg}`
+      + `<span class="lw-ma"><i style="background:#c8a24a"></i>6月均线`
+      + `<i style="background:#1f3a5f"></i>12月均线`
+      + `<i style="background:${pal.up}"></i>月内波幅</span>`;
+  };
+  renderLegend(last);
+  chart.subscribeCrosshairMove(param => {
+    if (!param || !param.time || !param.seriesData) { renderLegend(last); return; }
+    const d = param.seriesData.get(candles);
+    if (!d) { renderLegend(last); return; }
+    const hit = pts.find(p => p.year === param.time.year && p.month === param.time.month);
+    renderLegend(hit ? { ...hit, ...d } : null);
+  });
+  chart.timeScale().fitContent();
+  lwCharts.push(chart);
+  return chart;
+}
+
+// 把行情图挂到已在文档中的宿主元素 (Lightweight Charts 需要元素有实际宽度,
+// 因此必须先插入 HTML 再建图, 不能用 outerHTML 拼字符串)。
+function mountMarket(host, rows, pal) {
+  if (!host) return;
+  if (!LW || !monthlySeries(rows).length) {
+    // 旧会话无月K / 库缺失: 回退手写年K SVG + 自带悬停提示
+    host.innerHTML = candleChartSvg(rows, pal);
+    attachCandleTip(host.querySelector(".candle-svg"), rows);
+    return;
+  }
+  buildMarketChart(host, rows, pal);
+}
+
 function renderOneStock(s, pal) {
   const unit = CHARTS.unit || "";
   const title = stockTitle(s) + (unit ? "（" + unit + "）" : "");
   return `<div class="stock-chart"><div class="chart-title">${title}</div>`
-       + candleChartSvg(s.rows, pal) + "</div>";
+       + '<div class="lw-host"></div></div>';
 }
 
 function renderStockChart(div, curYear) {
+  disposeCharts();          // 换年/重绘前先销毁上一批图表实例
   // 退市年份映射: 当年被并购(target)/退市(name) 的企业当年仍可点击查看最后一根K线,
   // 次年该企业仅存于 data/raw_*.json, 不再出现在个股列表中
   const delistYear = {};
@@ -673,8 +857,7 @@ function renderStockChart(div, curYear) {
       : `<span class="chg-badge ${chg >= 0 ? "chg-up" : "chg-down"}">`
         + (chg >= 0 ? "+" : "") + chg.toFixed(2) + "%</span>";
     html += `<div class="stock-chart stock-exchange"><div class="chart-title">`
-      + hub + "交易所指数" + badge + "</div>";
-    html += candleChartSvg(exRows, pal) + "</div>";
+      + hub + "交易所指数" + badge + '</div><div class="lw-host"></div></div>';
   }
   // 个股按钮条 + 当前选中个股视图
   if (stocks.length) {
@@ -698,17 +881,19 @@ function renderStockChart(div, curYear) {
     if (cur) html += '<div class="stock-pane">' + renderOneStock(cur, pal) + "</div>";
   }
   div.innerHTML = html;
-  const attach = (svg, rows) => { if (svg && rows && rows.length) attachCandleTip(svg, rows); };
-  attach(div.querySelector(".stock-exchange .candle-svg"), exRows);
+  // 建图必须在元素入文档之后 (Lightweight Charts 按容器实际宽度绘制);
+  // 旧实例已在函数开头统一销毁。
+  mountMarket(div.querySelector(".stock-exchange .lw-host"), exRows, pal);
   const cur0 = stocks.find(s => s.name === curStock);
-  attach(div.querySelector(".stock-pane .candle-svg"), cur0 ? cur0.rows : null);
+  mountMarket(div.querySelector(".stock-pane .lw-host"), cur0 ? cur0.rows : null, pal);
   div.querySelectorAll(".stock-btn").forEach(b => b.addEventListener("click", () => {
     curStock = b.dataset.name;
     const pane = div.querySelector(".stock-pane");
     const s = stocks.find(x => x.name === curStock);
     if (s && pane) {
+      disposeCharts();
       pane.innerHTML = renderOneStock(s, pal);
-      attach(pane.querySelector(".candle-svg"), s.rows);
+      mountMarket(pane.querySelector(".lw-host"), s.rows, pal);
     }
     div.querySelectorAll(".stock-btn").forEach(x =>
       x.classList.toggle("active", x === b));
@@ -936,6 +1121,24 @@ def _is_east_asian(name):
     return any(h in name for h in _EAST_ASIAN_NAME_HINTS)
 
 
+def _clean_monthly(monthly):
+    """月K 序列 → [{m, open, high, low, close}, …] (只保留四值齐全的月份)。
+
+    数据来自 journal_save._stock_monthly_ohlc: 每年 12 根, 开=上月收、收=链式
+    价格; 旧快照 (缓存版本 < 11) 无该字段时返回空列表, 页面回退年K单蜡烛。"""
+    out = []
+    for mo in monthly or []:
+        if not isinstance(mo, dict):
+            continue
+        if not all(isinstance(mo.get(k), (int, float))
+                   for k in ("open", "high", "low", "close")):
+            continue
+        out.append({"m": int(mo.get("m") or (len(out) + 1)),
+                    "open": mo["open"], "high": mo["high"],
+                    "low": mo["low"], "close": mo["close"]})
+    return out
+
+
 def _collect_chart_data(base_dir):
     """读取会话 data/raw_*.json, 汇总图表历史:
     macro: 逐年 GDP/人口/生活水平/识字率;
@@ -1021,6 +1224,7 @@ def _collect_chart_data(base_dir):
                 "open": ex["open"], "high": ex["high"],
                 "low": ex["low"], "close": ex["close"],
                 "change_pct": ex.get("change_pct"),
+                "monthly": _clean_monthly(ex.get("monthly")),
             })
         for c in sm.get("companies") or []:
             name = c.get("name")
@@ -1059,6 +1263,12 @@ def _collect_chart_data(base_dir):
                     "low": c["low"], "close": c["close"],
                     "change_pct": c.get("change_pct"),
                     "band": c.get("band"), "note": c.get("note"),
+                    # 月K (12 根/年, journal_save._stock_monthly_ohlc 产出):
+                    # 供阅读页画真实月线图; 旧快照无该字段时为空, 页面回退年K。
+                    "monthly": _clean_monthly(c.get("monthly")),
+                    # 股本/市值: 成交量与市值副图的口径 (游戏内数值, 同一年内不变)
+                    "shares": c.get("shares"),
+                    "market_cap": c.get("market_cap"),
                 })
     macro.sort(key=lambda r: r["year"])
     market.sort(key=lambda r: r["year"])
@@ -1084,6 +1294,16 @@ def _collect_chart_data(base_dir):
                 r["high"] = round(r["high"] * rate, 2)
                 r["low"] = round(r["low"] * rate, 2)
                 r["close"] = round(r["close"] * rate, 2)
+                for mo in r.get("monthly") or []:
+                    for k in ("open", "high", "low", "close"):
+                        mo[k] = round(mo[k] * rate, 2)
+    # 交易所指数月K同口径换算
+    for r in exchange:
+        rate = rates.get(r["year"]) or first_rate
+        if rate and rate != 1.0:
+            for mo in r.get("monthly") or []:
+                for k in ("open", "high", "low", "close"):
+                    mo[k] = round(mo[k] * rate, 2)
     # 同名标的合并为一只 (兼容历史数据), 同名同年以较后企业为准 (确定性)
     merged = {}
     for rec in sorted(stock.values(),
@@ -1524,6 +1744,36 @@ def _inject_map_figures(base_dir, entries):
     return out, map_data_by_year
 
 
+def _copy_assets(base):
+    """把阅读页用到的本地静态资源复制到会话目录 (与 index.html 同级)。
+
+    目前只有 TradingView Lightweight Charts (股市月K图, Apache-2.0):
+    页面用相对路径 `<script src="assets/…">` 加载, 离线 file:// 打开同样有效
+    (浏览器允许同目录 script 标签, 不允许 XHR/fetch)。库缺失时返回 False,
+    页面自动回退到手写年K SVG (_collect_chart_data 仍在, 不报错)。"""
+    src_dir = os.path.join(SCRIPT_DIR, "assets")
+    if not os.path.isdir(src_dir):
+        return False
+    dst_dir = os.path.join(base, "assets")
+    copied = False
+    for fn in sorted(os.listdir(src_dir)):
+        if not fn.endswith((".js", ".css")):
+            continue          # README 等说明文件留在仓库, 不进会话目录
+        src = os.path.join(src_dir, fn)
+        if not os.path.isfile(src):
+            continue
+        try:
+            os.makedirs(dst_dir, exist_ok=True)
+            dst = os.path.join(dst_dir, fn)
+            if (not os.path.exists(dst)
+                    or os.path.getsize(dst) != os.path.getsize(src)):
+                shutil.copy2(src, dst)
+            copied = True
+        except OSError:
+            continue
+    return copied
+
+
 def rebuild_session(journal_dir, folder):
     """为单个会话文件夹生成/更新 index.html 与 data/history.json; 无任何 md 时返回 None。"""
     base = os.path.join(journal_dir, folder)
@@ -1532,6 +1782,7 @@ def rebuild_session(journal_dir, folder):
         return None
     charts = _collect_chart_data(base)
     _write_history_json(base, charts)
+    _copy_assets(base)
     # 社论疆域图: 逐篇报纸注入 map SVG + 收集悬浮数据
     entries, map_data = _inject_map_figures(base, entries)
     title = f"{folder} · 报纸/杂志/电影剧本阅读页"
