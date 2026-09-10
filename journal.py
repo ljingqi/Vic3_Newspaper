@@ -26,6 +26,7 @@
 import argparse
 import datetime
 import json
+import math
 import os
 import random
 import re
@@ -3322,6 +3323,113 @@ def _home_measure(key):
 _MONEY_SCALE_CACHE = None
 
 
+# ---------------------------------------------------------------------------
+# 家庭消费基准篮子 (SoL 分档, 2026-09)
+# 见 data/household_basket_by_sol.json 的 _meta.why: 主食热量锚定 + 绝对封顶 +
+# 富户金额封顶三者叠加, 使不同生活水平的人群实物量趋同 (谷物/肉同值、煤炭一律
+# 撞 500 千克)。本表把实物量改为生活水平的显式函数, 表内商品一律查表取值,
+# 表外商品回退「金额 ÷ 市价 × ppu」并保留 SoL 阻尼。
+# ---------------------------------------------------------------------------
+_BASKET_TABLE_CACHE = None
+
+
+def _basket_table():
+    """读取 data/household_basket_by_sol.json; 缺失或损坏时返回空 dict (自动回退旧口径)。"""
+    global _BASKET_TABLE_CACHE
+    if _BASKET_TABLE_CACHE is not None:
+        return _BASKET_TABLE_CACHE
+    table = {}
+    try:
+        path = os.path.join(SCRIPT_DIR, "data", "household_basket_by_sol.json")
+        # utf-8-sig: 表由人工维护, 容许带 BOM 的编辑器保存 (无 BOM 时等价 utf-8)
+        with open(path, encoding="utf-8-sig") as fp:
+            raw = json.load(fp)
+        anchors = [float(a) for a in (raw.get("anchors") or [])]
+        per = {}
+        for a in anchors:
+            row = (raw.get("per_ae_month") or {}).get(str(int(a))) or {}
+            per[a] = {k: float(v) for k, v in row.items()
+                      if isinstance(v, (int, float))}
+        if anchors and per:
+            table = {
+                "anchors": anchors,
+                "per_ae": per,
+                "ae_exponent": {k: float(v) for k, v in
+                                (raw.get("ae_exponent") or {}).items()
+                                if isinstance(v, (int, float))},
+                "cap_month": {k: float(v) for k, v in
+                              (raw.get("cap_month") or {}).items()
+                              if isinstance(v, (int, float)) and v > 0},
+                "adult_weight": float(raw.get("adult_weight", 1.0) or 1.0),
+                "child_weight": float(raw.get("child_weight", 0.6) or 0.6),
+            }
+    except Exception:
+        table = {}
+    _BASKET_TABLE_CACHE = table
+    return table
+
+
+def _basket_adult_equivalents(profile):
+    """该户成年当量数: 户主与配偶各计 1, 子女按表内系数; 缺数据时按 2 成人 + 2 童。"""
+    tbl = _basket_table()
+    aw = tbl.get("adult_weight", 1.0) if tbl else 1.0
+    cw = tbl.get("child_weight", 0.6) if tbl else 0.6
+    n = profile.get("children_count")
+    n = int(n) if isinstance(n, (int, float)) and n >= 0 else 2
+    return max(1.0, 2.0 * aw + n * cw)
+
+
+def _basket_sol_qty(key, sol, ae):
+    """表内商品的每户每月消费量 (显示单位, 按 SoL 锚点线性插值);
+
+    户内共担商品 (取暖燃料、家具、服务等, 见表内 ae_exponent) 按 ae^指数 折算,
+    其余按 ae 线性折算。非表内商品返回 None (由调用方走金额换算)。
+    sol 缺失时按锚点中位取值。"""
+    tbl = _basket_table()
+    if not tbl:
+        return None
+    anchors = tbl["anchors"]
+    if not isinstance(sol, (int, float)):
+        sol = anchors[len(anchors) // 2]
+    sol = float(sol)
+    lo = hi = anchors[0]
+    for a in anchors:
+        if a <= sol:
+            lo = a
+        if a >= sol:
+            hi = a
+            break
+    else:
+        hi = anchors[-1]
+    if hi == lo:
+        val = tbl["per_ae"].get(lo, {}).get(key)
+    else:
+        v_lo = tbl["per_ae"].get(lo, {}).get(key, 0.0)
+        v_hi = tbl["per_ae"].get(hi, {}).get(key, 0.0)
+        t = (sol - lo) / (hi - lo)
+        val = v_lo + (v_hi - v_lo) * t
+    if val is None:
+        return None
+    exp = float(tbl.get("ae_exponent", {}).get(key, 1.0))
+    scale = ae if abs(exp - 1.0) < 1e-9 else max(0.0, ae) ** exp
+    q = float(val) * scale
+    # 表内每户月上限 (cap_month, 取 tools/check_measure_consistency.py 的
+    # _QTY_BOUND 之下): 大家庭不至于把人均基准直接乘成超常读数; 用饱和曲线,
+    # 上限附近仍随人口/生活水平单调增长, 不产生同值平台。
+    return _saturate(q, tbl.get("cap_month", {}).get(key))
+
+
+def _saturate(q, cap):
+    """封顶饱和: 单调递增且渐近于 cap, 不再把不同人群压成同一个读数。
+
+    原实现为硬截断 (q > cap → cap), 跨越封顶的人群读数因此完全相同
+    (煤炭一律 500 千克)。tanh 曲线在小量时近似线性 (低生活水平读数几乎不变),
+    接近上限时增速放缓; 全程单调, cap 缺失或非正时原样返回。"""
+    if not isinstance(cap, (int, float)) or cap <= 0 or q <= 0:
+        return q
+    return cap * math.tanh(q / cap)
+
+
 def _money_scale():
     """全局现实金额放大系数 (currency_base_scale, 缺省 1.0)。"""
     global _MONEY_SCALE_CACHE
@@ -3498,11 +3606,10 @@ def _goods_unit_price_text(data, g, unit=None):
 def _consumption_breakdown_lines(profile, unit, rate=None):
     """访谈板块消费结构: 返回 [金额行, 数量行]; 数据不足返回 []。
     profile 为 family_interview/top_sol_peer/unemployed_interview 快照。
-    富户重排 (2026): 人均月商品支出超阈值时 (游戏镑, 资本家等超富人群的周预算
-    远高于普通家庭), 家庭篮子按「基础商品压回普通家庭量级 + 超额流向奢侈商品与
-    服务」重排: 基础商品 (食物/衣物/家具/燃料) 按普通家庭上限列示, 其余金额按
-    画像权重分给奢侈商品与服务 (烈酒/葡萄酒/咖啡/鸦片等, 有什么买什么),
-    避免「衣物每月约898件、加工食品每月约24241千克」式离谱读数。"""
+    实物量口径 (2026-09): 表内商品查 data/household_basket_by_sol.json 的
+    SoL 分档基准篮子 (每人每月的显式函数), 表外商品回退「金额 ÷ 市价 × ppu」
+    并按 SoL 阻尼; 封顶一律走饱和曲线, 不再硬截断。富户绝对金额封顶只在无
+    基准篮子时生效 (有表时实物量已由生活水平决定, 与金额脱钩)。"""
     br = (profile or {}).get("budget_rates") or {}
     wife_works = bool(profile.get("wife_works"))
     workers = 1 + (1 if wife_works else 0)
@@ -3550,6 +3657,8 @@ def _consumption_breakdown_lines(profile, unit, rate=None):
             return []
     # 富户判定与重排参数 (游戏镑/月): 人均月商品支出超阈值视为富户;
     # 富户家庭月商品金额封顶 (含奢侈), 基础商品另有普通家庭上限。
+    # 有基准篮子时跳过本重排: 实物量已由生活水平决定, 与金额脱钩, 不再需要
+    # 「压回普通家庭量级」的金额封顶 (该封顶正是富户之间读数同值的成因之一)。
     try:
         _cfg = load_config()
     except Exception:
@@ -3561,7 +3670,8 @@ def _consumption_breakdown_lines(profile, unit, rate=None):
     except (TypeError, ValueError):
         rich_th, basic_cap, lux_cap = 2.0, 0.8, 2.5
     per_worker_goods = br.get("goods")
-    rich = isinstance(per_worker_goods, (int, float)) and per_worker_goods > rich_th
+    rich = (isinstance(per_worker_goods, (int, float))
+            and per_worker_goods > rich_th and not _basket_table())
     basic_items = [it for it in items if _is_rich_basic_good(it[0])]
     lux_items = [it for it in items if not _is_rich_basic_good(it[0])]
     basic_wsum = sum((w or 0) for _k, _n, w, _d in basic_items)
@@ -3572,6 +3682,8 @@ def _consumption_breakdown_lines(profile, unit, rate=None):
         eff_goods = min(goods_m, lux_cap)
         basic_pool = min(eff_goods * (basic_wsum / wsum), basic_cap)
         lux_pool = eff_goods - basic_pool
+    # 基准篮子: 该户成年当量数 (实物量 = 每人每月基准 × 当量数, 与金额无关)
+    basket_ae = _basket_adult_equivalents(profile) if _basket_table() else 0.0
     out = []
     # 金额行: 用家庭账本同一口径的未封顶商品支出 (br.goods × 劳动力数), 与
     # _family_budget_lines 的「商品消费」完全一致, 同一板块只出现一个总额;
@@ -3616,11 +3728,12 @@ def _consumption_breakdown_lines(profile, unit, rate=None):
         kcal_child = float(cfg.get("interview_kcal_child_day", 1700) or 1700)
     except (TypeError, ValueError):
         kcal_adult, kcal_child = 2300.0, 1700.0
-    # 主食热量锚定对全人群启用 (2026-09 修正): 原先按恩格尔系数门槛只在贫困家庭
-    # 启用, 富户 (恩格尔 25~44) 退回「金额÷市价×ppu」, 同一主食读数被放大到
-    # 谷物 143~212 千克/月、鱼 57~81 千克/月。商品自身的热量占比已按 SoL 分档
-    # (_STAPLE_KCAL_SHARE_BY_SOL: 贫困偏谷物、富裕偏肉果), 无需再按恩格尔把关。
-    staple_kcal_on = bool(cfg.get("interview_staple_kcal_enabled", True))
+    # 主食热量锚定 (2026-09 前口径, 现为基准篮子缺失时的回退): 恩格尔系数高的
+    # 贫困家庭, 「基本食物」数量按 WHO/FAO 每日能量需求推算 (家庭月热量 ×
+    # 目标占比 ÷ 每千克热量)。基准篮子存在时不再使用 (该公式与收入无关, 是
+    # 「不同生活水平吃食同量」的直接成因)。
+    staple_kcal_on = (bool(cfg.get("interview_staple_kcal_enabled", True))
+                      and not _basket_table())
     staple_qty = {}
     if staple_kcal_on:
         n_child = profile.get("children_count")
@@ -3657,7 +3770,13 @@ def _consumption_breakdown_lines(profile, unit, rate=None):
             price = base * (1 + dv / 100.0)
         if not isinstance(price, (int, float)) or price <= 0:
             continue
-        if key in staple_qty:
+        # 实物量取值顺序: ① 基准篮子 (生活水平分档, 与金额无关);
+        # ② 主食热量锚定 (无基准篮子时的旧口径回退);
+        # ③ 金额 ÷ 市价 × ppu (表外商品) + SoL 阻尼。
+        tbl_q = _basket_sol_qty(key, sol_v, basket_ae) if basket_ae else None
+        if tbl_q is not None:
+            q = tbl_q
+        elif key in staple_qty:
             q = staple_qty[key]
         else:
             # v4 (2026): 数量按 ppu 折算 (与价格行同口径; 黄金等 ppu≠per 的商品
@@ -3673,11 +3792,13 @@ def _consumption_breakdown_lines(profile, unit, rate=None):
                 if need and any(k in need for k in ("食物", "刺激", "嗜好")):
                     q = max(q, food_min)
         # 消费上限 (goods_measure.json 的 max_month / max_month_home, 显示单位/月):
+        # 走饱和曲线而非硬截断 —— 硬截断会把跨越上限的人群压成同一个读数
+        # (煤炭一律 500 千克), 正是「不同生活水平消费量趋同」的成因之一。
         # 游戏需求权重偶有过度分配 (如煤油 14.8%、贵族砂糖 8%), 按史实单价换算后
         # 读数虚高 (每月数十升、数十千克), 上限使各项回到现实量级 (家庭每月
         # 糖≤6千克、煤≤500千克、煤气油≤20升…), 家庭账本不再出现超常读数。
-        if max_month and q > max_month:
-            q = max_month
+        if max_month:
+            q = _saturate(q, max_month)
         # 可读性守卫: 每月不足 1/120 单位 (约每10年1单位) 的稀疏商品跳过,
         # 其金额已在金额行给出; 避免「约每数十年1单位」式不可读读数。
         if q <= 0 or 1.0 / q >= 120:

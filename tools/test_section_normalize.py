@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""报纸板块正文规范化单测 (抬头回显与重复标题, 2026-09)。
+
+用法: python tools/test_section_normalize.py
+覆盖: _HEADER_INFO_RE 容忍「年份：1843」与「年份：1843年」两种写法/加粗包裹/
+全角冒号; _normalize_section_text 剔除抬头回显、板块标题只保留一条、
+标题不在首行时上提、正文缺标题时补齐、正文内合法「国名…」句原样保留。
+"""
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+os.chdir(ROOT)
+
+import journal
+
+PASS = 0
+FAIL = 0
+
+HDR = "国名：两西西里王国｜都城：那不勒斯｜年份：1843年"
+
+
+def check(name, got, want):
+    global PASS, FAIL
+    ok = got == want
+    PASS += ok
+    FAIL += not ok
+    print(f"[{'PASS' if ok else 'FAIL'}] {name}: got={got!r}"
+          + ("" if ok else f" want={want!r}"))
+
+
+def norm(text, title):
+    return journal._normalize_section_text(text, title, data=None)
+
+
+def main():
+    # ---- 抬头信息行识别 ----
+    check("抬头 年份带年", bool(journal._HEADER_INFO_RE.match(HDR)), True)
+    check("抬头 年份不带年",
+          bool(journal._HEADER_INFO_RE.match(
+              "国名：两西西里王国｜都城：那不勒斯｜年份：1843")), True)
+    check("抬头 加粗包裹",
+          bool(journal._HEADER_INFO_RE.match(f"**{HDR}**")), True)
+    check("抬头 半角冒号",
+          bool(journal._HEADER_INFO_RE.match(
+              "国名: 两西西里王国｜都城: 那不勒斯｜年份: 1843年")), True)
+    check("抬头 带政体",
+          bool(journal._HEADER_INFO_RE.match(
+              "国名：两西西里王国｜都城：那不勒斯｜政体：专制君主国｜年份：1843年")), True)
+    check("普通国名句不误判",
+          bool(journal._HEADER_INFO_RE.match("国名：两西西里王国")), False)
+
+    # ---- 实际故障样本: 抬头回显 + 模型自写标题重复 ----
+    broken = (f"{HDR}\n\n## 战事公报\n\n**据官方公报及政府发布，** 现将各役汇录如次。\n\n"
+              "## 战事公报\n\n正文段落。")
+    fixed = norm(broken, "战事公报")
+    check("抬头回显被剔除", HDR in fixed, False)
+    check("板块标题只保留一条", fixed.count("## 战事公报"), 1)
+    check("首行即板块标题", fixed.split("\n")[0], "## 战事公报")
+    check("正文保留", "正文段落。" in fixed, True)
+
+    # ---- 加粗回显 + 重复 ----
+    bold = f"**{HDR}**\n\n**头版公告**\n\n**头版公告：**\n\n正文。"
+    fixed = norm(bold, "头版公告")
+    check("加粗标题只保留一条", fixed.count("## 头版公告"), 1)
+    check("加粗正文保留", "正文。" in fixed, True)
+
+    # ---- 标题不在首行: 上提到首行且不重复 ----
+    hoist = "**导语一句**\n\n正文一。\n\n## 头版公告\n\n正文二。"
+    fixed = norm(hoist, "头版公告")
+    check("标题上提首行", fixed.split("\n")[0], "## 头版公告")
+    check("上提后标题唯一", fixed.count("## 头版公告"), 1)
+
+    # ---- 正文缺标题: 补齐一条 ----
+    fixed = norm(f"{HDR}\n\n正文一。\n\n正文二。", "头版公告")
+    check("缺标题补齐", fixed.split("\n")[0], "## 头版公告")
+    check("补齐后标题唯一", fixed.count("## 头版公告"), 1)
+
+    # ---- 非本板块副标题保留 (社论「本报评论 / 国运与民生之变迁」) ----
+    sub = f"{HDR}\n\n## 本报评论\n\n## 国运与民生之变迁\n\n正文。"
+    fixed = norm(sub, "本报评论")
+    check("副标题保留", "## 国运与民生之变迁" in fixed, True)
+    check("板块标题唯一", fixed.count("## 本报评论"), 1)
+
+    # ---- 正文内出现的抬头式句子原样保留 (行首锚定, 不误删正文) ----
+    legit = "## 外交通报\n\n据官方公报，" + HDR + "登记在册。"
+    fixed = norm(legit, "外交通报")
+    check("正文内抬头句保留", HDR in fixed, True)
+
+    # ---- 板块内一级标题降为二级 ----
+    fixed = norm(f"{HDR}\n\n## 财政与商务\n\n# 岁入岁出\n\n正文。", "财政与商务")
+    check("一级标题降二级", "\n## 岁入岁出" in fixed, True)
+
+    # ---- 编辑体例说明括号行: 真实样本一律识别 (2026-09) ----
+    note_samples = [
+        "（本板块所载行情，均据交易所发布；本报仅照录官方口径，不加评断。）",
+        "（本节所载为报社之见，不在官方发布之列。）",
+        "（本报编辑部谨识）",
+        "（本报编辑部谨识：本板块所载，均据官方公报、政府发布及各部署呈报；"
+        "评论之辞，另见本报「社论」栏目。）",
+        "（本板块言论不影响官方政策解读）",
+        "（以上为官方公报部分。）",
+        "（本报编者按：以上访稿，仅据受访者口述及官方发布之数据整理，"
+        "未经官方复核之部分，本报不另置评。）",
+        "（本报评论，据官方公报、政府发布及各有关部院呈报编次。）",
+        "（本报编辑部按：以上行情均据官方公报及交易所发布照录，评论不与焉。）",
+        "（本板块稿件经审查官核准刊布）",
+        "（本板块所载，均据官方公报及政府发布、各部呈报之件；"
+        "评论之词，谨附于官方记述之后，以示区别。）",
+        "（据官方公报、据政府发布、据西西里省访员呈报）",
+        "（据官方公报、政府发布及该户账簿整理）",
+        "（本报编辑部谨识：以上消息均据官方公报、政府发布及各主管部门呈报；"
+        "本板块所载评论，系本报就官方材料所为之审慎阐释，非官方之正式通告。）",
+        "（全文约一千四百五十字）",
+        "(本板块所载均据官方发布，不加评断。)",   # 半角括号
+    ]
+    bad = [s for s in note_samples if not journal._is_editorial_note_line(s)]
+    check("体例说明行 16 例全部识别", bad, [])
+
+    # ---- 反例: 正文/署名/程序占位行一律保留 ----
+    keep_samples = [
+        "(本板块生成失败)",
+        "（本报记者 阿布鲁佐省坎波巴索伐木营地 采访呈报）",
+        "（评论）",
+        "（该户账簿由本报记者整理）",
+        "据政府发布，该家庭主要消费品中，木材每月约1立方米（折合约0.7吨）。",
+        "（详见下节）",
+        "",
+    ]
+    bad = [s for s in keep_samples if journal._is_editorial_note_line(s)]
+    check("非体例说明行不误删", bad, [])
+
+    # ---- 过滤在 _normalize_section_text 中生效 ----
+    mixed = (f"{HDR}\n\n## 行情公报\n\n据交易所发布，指数约219.8。\n\n"
+             "（本板块所载行情，均据交易所发布；本报仅照录官方口径，不加评断。）\n\n"
+             "木材每月约1立方米（每立方米约19里拉34分）。")
+    fixed = norm(mixed, "行情公报")
+    check("体例说明行被剔除", "不加评断" in fixed, False)
+    check("正文括号保留", "每立方米约19里拉34分" in fixed, True)
+    check("正文消息保留", "指数约219.8" in fixed, True)
+    fixed = norm(f"## 本报评论\n\n正文一。\n\n（本节所载为报社之见，不在官方发布之列。）\n\n"
+                 "正文二。", "本报评论")
+    check("评论板块说明行被剔除", "不在官方发布之列" in fixed, False)
+
+    print(f"\n结果: {PASS} 通过, {FAIL} 失败")
+    return 1 if FAIL else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

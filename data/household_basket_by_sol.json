@@ -1,0 +1,98 @@
+{
+  "_meta": {
+    "note": "家庭消费基准篮子 (SoL 分档, 2026-09)。每个成年当量每人每月的实物消费量, 按生活水平锚点线性插值 (SoL≤4 取下界档, ≥20 取上界档)。渲染时按 ae_exponent 折算家庭规模后合计 → 该户每月消费量, 计量单位与 tools/goods_measure.json 的家庭口径 (_home_measure) 一致。",
+    "why": "2026-09 诊断: 主食热量锚定对全人群启用后, 谷物/肉/鱼只由家庭人口结构决定 (跨生活水平同值); 非主食撞 max_month 绝对封顶 (煤炭一律 500 千克); 富户另有绝对金额封顶 (basic/luxury cap)。三者叠加使不同生活水平的人群消费实物量趋同。本表把实物量改为生活水平的显式函数: 廉价主食随 SoL 缓降 (恩格尔法则), 肉禽果乳、成衣、葡萄酒与奢侈项随 SoL 上升, 取暖燃料与耐用品按户内共担折算 (次线性于人口)。",
+    "fields": {
+      "adult_weight": "成年当量系数 (户主与配偶)",
+      "child_weight": "子女当量系数",
+      "ae_exponent": "户内共担系数: 实物量 = 每人基准 × (成年当量数 ^ 指数); 未列商品指数为 1.0 (随人口线性)",
+      "cap_month": "每户每月上限 (取 tools/check_measure_consistency.py 的 _QTY_BOUND 之下), 走饱和曲线而非硬截断",
+      "anchors": "生活水平锚点 (SoL)",
+      "per_ae_month": "锚点 → {商品 key: 每成年当量每月实物量 (显示单位)}"
+    },
+    "units": "coal=千克, wood=立方米, fabric=米, clothes/furniture/luxury_clothes/luxury_furniture/porcelain/fine_art=件, grain/food/groceries/meat/fish/fruit/sugar/coffee/tea/tobacco/opium=千克, wine/liquor/oil=升, paper=张, glass=平方米, services=单位, transportation=车次, electricity=度, livestock=头",
+    "calibration": "取值参照 19 世纪中后期意大利/西欧城市家庭收支调查的实物量级 (谷物每人每日 250~330 克、劳工家庭肉类每月约 1 千克、小康之家 4 千克上下、成衣贫户两年一件而富室每月一件、户均年燃煤 2~4 吨), 并受 _QTY_BOUND 每户每月硬边界约束 (扫描 SoL 1~20 × 子女 0~8 全部在界内)。",
+    "source": "本表由 journal._basket_table 读取; 商品不在表内时回退「金额 ÷ 市价 × ppu」并保留 SoL 阻尼 (journal._sol_qty_damp)。"
+  },
+  "adult_weight": 1.0,
+  "child_weight": 0.6,
+  "ae_exponent": {
+    "coal": 0.75, "wood": 0.75, "oil": 0.75, "electricity": 0.75,
+    "glass": 0.7, "services": 0.8, "transportation": 0.8,
+    "furniture": 0.6, "luxury_furniture": 0.6, "fine_art": 0.6,
+    "porcelain": 0.8, "paper": 0.9
+  },
+  "cap_month": {
+    "grain": 72.0, "food": 40.0, "groceries": 40.0,
+    "meat": 16.0, "fish": 26.0, "fruit": 22.0, "livestock": 1.5,
+    "coal": 550.0, "wood": 2.6, "oil": 22.0, "electricity": 400.0,
+    "fabric": 18.0, "clothes": 2.6, "luxury_clothes": 1.8,
+    "furniture": 1.8, "luxury_furniture": 1.8, "fine_art": 1.5,
+    "sugar": 9.0, "wine": 36.0, "liquor": 10.0, "coffee": 2.6, "tea": 1.6,
+    "tobacco": 2.6, "opium": 0.18, "paper": 110.0, "glass": 4.5,
+    "porcelain": 2.6, "services": 20.0, "transportation": 8.0
+  },
+  "anchors": [4, 8, 12, 16, 20],
+  "per_ae_month": {
+    "4": {
+      "grain": 8.0, "food": 4.0, "groceries": 0.6,
+      "meat": 0.3, "fish": 1.5, "fruit": 0.2, "livestock": 0.002,
+      "coal": 12.0, "wood": 0.05, "oil": 0.15,
+      "fabric": 0.25, "clothes": 0.012, "luxury_clothes": 0.0,
+      "furniture": 0.004, "luxury_furniture": 0.0,
+      "sugar": 0.05, "wine": 0.10, "liquor": 0.15,
+      "coffee": 0.005, "tea": 0.005, "tobacco": 0.01, "opium": 0.001,
+      "paper": 0.5, "glass": 0.01, "porcelain": 0.005,
+      "services": 0.02, "transportation": 0.003, "electricity": 0.0,
+      "fine_art": 0.0
+    },
+    "8": {
+      "grain": 10.0, "food": 5.5, "groceries": 1.0,
+      "meat": 1.2, "fish": 3.0, "fruit": 0.5, "livestock": 0.008,
+      "coal": 40.0, "wood": 0.12, "oil": 0.4,
+      "fabric": 0.6, "clothes": 0.030, "luxury_clothes": 0.004,
+      "furniture": 0.010, "luxury_furniture": 0.002,
+      "sugar": 0.15, "wine": 0.40, "liquor": 0.30,
+      "coffee": 0.015, "tea": 0.012, "tobacco": 0.03, "opium": 0.003,
+      "paper": 1.5, "glass": 0.03, "porcelain": 0.012,
+      "services": 0.05, "transportation": 0.008, "electricity": 0.01,
+      "fine_art": 0.0005
+    },
+    "12": {
+      "grain": 9.0, "food": 5.5, "groceries": 1.5,
+      "meat": 2.4, "fish": 3.6, "fruit": 0.9, "livestock": 0.020,
+      "coal": 60.0, "wood": 0.20, "oil": 0.6,
+      "fabric": 1.1, "clothes": 0.060, "luxury_clothes": 0.012,
+      "furniture": 0.018, "luxury_furniture": 0.006,
+      "sugar": 0.35, "wine": 0.90, "liquor": 0.50,
+      "coffee": 0.035, "tea": 0.030, "tobacco": 0.06, "opium": 0.006,
+      "paper": 3.5, "glass": 0.08, "porcelain": 0.03,
+      "services": 0.10, "transportation": 0.02, "electricity": 0.05,
+      "fine_art": 0.002
+    },
+    "16": {
+      "grain": 7.0, "food": 5.0, "groceries": 1.8,
+      "meat": 4.0, "fish": 4.2, "fruit": 1.5, "livestock": 0.035,
+      "coal": 85.0, "wood": 0.28, "oil": 0.8,
+      "fabric": 1.6, "clothes": 0.110, "luxury_clothes": 0.030,
+      "furniture": 0.030, "luxury_furniture": 0.015,
+      "sugar": 0.70, "wine": 1.80, "liquor": 0.80,
+      "coffee": 0.070, "tea": 0.060, "tobacco": 0.10, "opium": 0.010,
+      "paper": 8.0, "glass": 0.18, "porcelain": 0.07,
+      "services": 0.25, "transportation": 0.05, "electricity": 0.20,
+      "fine_art": 0.006
+    },
+    "20": {
+      "grain": 5.0, "food": 4.0, "groceries": 2.0,
+      "meat": 5.5, "fish": 4.8, "fruit": 2.2, "livestock": 0.050,
+      "coal": 110.0, "wood": 0.36, "oil": 1.0,
+      "fabric": 2.0, "clothes": 0.180, "luxury_clothes": 0.060,
+      "furniture": 0.045, "luxury_furniture": 0.030,
+      "sugar": 1.10, "wine": 3.00, "liquor": 1.20,
+      "coffee": 0.120, "tea": 0.100, "tobacco": 0.15, "opium": 0.015,
+      "paper": 16.0, "glass": 0.35, "porcelain": 0.20,
+      "services": 0.45, "transportation": 0.10, "electricity": 0.60,
+      "fine_art": 0.015
+    }
+  }
+}
