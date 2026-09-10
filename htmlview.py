@@ -322,7 +322,7 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
 .stock-chart.stock-exchange .chart-title{margin:0 0 4px}
 /* 月K行情图 (TradingView Lightweight Charts, canvas): 宿主固定高度, 宽度撑满 */
 .lw-chart{display:block}
-.lw-host{width:100%;height:300px}
+.lw-host{width:100%;height:340px}
 .lw-host .tv-lightweight-charts{width:100%}
 .lw-legend{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:12.5px;color:var(--ink-soft);margin:0 0 6px}
 .lw-legend .lw-period{color:var(--accent);font-weight:700}
@@ -657,6 +657,9 @@ function disposeCharts(within) {
   const keep = [];
   lwCharts.forEach(rec => {
     if (within && !within.contains(rec.host)) { keep.push(rec); return; }
+    if (rec.onResize) {
+      try { window.removeEventListener("resize", rec.onResize); } catch (e) {}
+    }
     try { rec.chart.remove(); } catch (e) { /* 已销毁 */ }
     const lg = rec.host.previousElementSibling;
     if (lg && lg.classList && lg.classList.contains("lw-legend")) lg.remove();
@@ -664,18 +667,21 @@ function disposeCharts(within) {
   lwCharts = keep;
 }
 
-// 年K + 月K → 月K序列 [{time,open,high,low,close,range,chg,year,month}]
+// 月K数据 → 序列 [{time,open,high,low,close,vol,year,month}]
+// vol = 月换手率 × 股本 (成交量, 股; 股本缺失时退化为换手率百分数)
 function monthlySeries(rows) {
   const out = [];
   (rows || []).forEach(r => {
     const mo = r.monthly || [];
     if (!mo.length) return;
+    const sh = r.shares;
     mo.forEach(m => {
+      const tn = m.turnover;
       out.push({
         time: { year: r.year, month: m.m, day: 1 },
         year: r.year, month: m.m,
         open: m.open, high: m.high, low: m.low, close: m.close,
-        range: Math.max(0, m.high - m.low),
+        vol: tn == null ? null : (sh ? tn * sh : tn * 100),
         chg: m.open ? (m.close - m.open) / m.open * 100 : null,
       });
     });
@@ -702,6 +708,14 @@ function fmtPrice(v) {
   return Number(v).toLocaleString("zh-CN", { maximumFractionDigits: 0 });
 }
 
+function fmtVolume(v) {
+  if (v == null) return "—";
+  const a = Math.abs(v);
+  if (a >= 1e8) return (v / 1e8).toFixed(2) + "亿";
+  if (a >= 1e4) return (v / 1e4).toFixed(1) + "万";
+  return Math.round(v).toLocaleString("zh-CN");
+}
+
 // 时间轴刻度 / 十字光标竖线标签 (两者都必须返回非空字符串, 否则标签框空着)
 function axisTickLabel(t, type) {
   if (!t || typeof t !== "object" || t.year == null) return "";
@@ -715,13 +729,13 @@ function crosshairTimeLabel(t) {
   return t.month == null ? t.year + "年" : `${t.year}年${t.month}月`;
 }
 
-// 单只标的的行情图 (挂进 host: 月K + 6/12月均线 + 十字光标读数)
-function buildMarketChart(host, rows, pal, opts) {
-  opts = opts || {};
+// 单只标的的行情图 (挂进 host: 月K + 6/12月均线 + 成交量副图 + 十字光标读数)
+// shares: 成交量口径的股本 (个股传自身股本, 指数传在册公司股本合计)
+function buildMarketChart(host, rows, pal) {
   const pts = monthlySeries(rows);
   if (!LW || pts.length < 2) return null;
   host.classList.add("lw-chart");
-  // 读数条放在图表宿主之外 (宿主高度固定 300px, 交给库自己测量)
+  // 读数条放在图表宿主之外 (宿主高度写死在 CSS, 图表按测得尺寸绘制)
   const legend = document.createElement("div");
   legend.className = "lw-legend";
   host.insertAdjacentElement("beforebegin", legend);
@@ -729,9 +743,14 @@ function buildMarketChart(host, rows, pal, opts) {
   const first = pts[0], last = pts[pts.length - 1];
   const period = `月K · ${first.year}年${first.month}月起至${last.year}年${last.month}月`;
   const unit = CHARTS.unit || "";
+  const hasVol = pts.some(p => p.vol != null && p.vol > 0);
+  // 显式宽高 (不用 autoSize): 容器尺寸即画布尺寸, 时间轴不会再被裁掉半行
+  const H = 340;
+  const W = Math.max(320, Math.round(host.clientWidth || host.offsetWidth || 820));
 
   const chart = LW.createChart(host, {
-    autoSize: true,
+    width: W,
+    height: H,
     layout: {
       background: { type: "solid", color: "#fbf6e9" },
       textColor: "#5a4b32",
@@ -742,8 +761,11 @@ function buildMarketChart(host, rows, pal, opts) {
       vertLines: { color: "#e6dbbd" },
       horzLines: { color: "#d8cba7" },
     },
-    // 蜡烛占满整高 (原波幅副图已按反馈移除)
-    rightPriceScale: { borderColor: "#b7a67e", scaleMargins: { top: 0.08, bottom: 0.08 } },
+    // 有成交量副图时蜡烛区留出下方 26%, 否则占满整高
+    rightPriceScale: {
+      borderColor: "#b7a67e",
+      scaleMargins: { top: 0.08, bottom: hasVol ? 0.30 : 0.08 },
+    },
     leftPriceScale: { visible: false },
     timeScale: {
       borderColor: "#b7a67e", timeVisible: false, rightOffset: 2,
@@ -782,18 +804,39 @@ function buildMarketChart(host, rows, pal, opts) {
     lastValueVisible: false, crosshairMarkerVisible: false,
   });
   ma12.setData(maOf(pts, 12));
+  if (hasVol) {
+    // 成交量副图: 值 = 月换手率 × 股本 (数据来自 raw JSON 的 monthly.turnover,
+    // 与价格路径同属程序模拟口径; 存档不含成交记录, 故图例注明「模拟」)。
+    const vol = chart.addHistogramSeries({
+      priceScaleId: "volume",
+      priceFormat: { type: "volume" },
+      priceLineVisible: false, lastValueVisible: false,
+    });
+    vol.setData(pts.map(p => ({
+      time: p.time,
+      value: p.vol,
+      color: (p.close >= p.open ? pal.up : pal.down) + "b0",
+    })));
+    chart.priceScale("volume").applyOptions({
+      scaleMargins: { top: 0.76, bottom: 0 }, borderColor: "#d8cba7",
+    });
+  }
 
   const renderLegend = p => {
     const row = p || last;
     const cls = row.close >= row.open ? "chg-up" : "chg-down";
     const chg = row.chg == null ? "" :
       ` <span class="${cls}">${row.chg >= 0 ? "涨" : "跌"}${Math.abs(row.chg).toFixed(1)}%</span>`;
+    const volbit = (hasVol && row.vol != null)
+      ? ` · 量 ${fmtVolume(row.vol)}` : "";
     legend.innerHTML = `<span class="lw-period">${esc(period)}</span>`
       + `<span class="lw-quote">${row.year}年${row.month}月　开 ${fmtPrice(row.open)}`
       + ` · 高 ${fmtPrice(row.high)} · 低 ${fmtPrice(row.low)}`
       + ` · 收 ${fmtPrice(row.close)}${unit ? " " + esc(unit) : ""}</span>${chg}`
       + `<span class="lw-ma"><i style="background:#c8a24a"></i>6月均线`
-      + `<i style="background:#1f3a5f"></i>12月均线</span>`;
+      + `<i style="background:#1f3a5f"></i>12月均线`
+      + (hasVol ? `<i style="background:${pal.up}"></i>成交量（模拟）` : "")
+      + `</span>`;
   };
   renderLegend(last);
   chart.subscribeCrosshairMove(param => {
@@ -804,7 +847,17 @@ function buildMarketChart(host, rows, pal, opts) {
     renderLegend(hit ? { ...hit, ...d } : null);
   });
   chart.timeScale().fitContent();
-  lwCharts.push({ chart, host });
+  // 窗口尺寸变化时同步画布宽度 (显式宽高, 不用 autoSize): 只在宽度真的变化时重设
+  host.__lwW = W;
+  const onResize = () => {
+    const w = Math.max(320, Math.round(host.clientWidth || 0));
+    if (w > 0 && w !== host.__lwW) {
+      host.__lwW = w;
+      chart.applyOptions({ width: w });
+    }
+  };
+  window.addEventListener("resize", onResize);
+  lwCharts.push({ chart, host, onResize });
   return chart;
 }
 
@@ -1134,10 +1187,12 @@ def _is_east_asian(name):
 
 
 def _clean_monthly(monthly):
-    """月K 序列 → [{m, open, high, low, close}, …] (只保留四值齐全的月份)。
+    """月K 序列 → [{m, open, high, low, close, turnover}, …] (只留四值齐全的月份)。
 
     数据来自 journal_save._stock_monthly_ohlc: 每年 12 根, 开=上月收、收=链式
-    价格; 旧快照 (缓存版本 < 11) 无该字段时返回空列表, 页面回退年K单蜡烛。"""
+    价格; turnover 为月换手率 (程序模拟口径, 见 journal_save._attach_turnover),
+    阅读页乘公司股本即成交量。旧快照 (缓存版本 < 11) 无该字段时返回空列表,
+    页面回退年K单蜡烛。"""
     out = []
     for mo in monthly or []:
         if not isinstance(mo, dict):
@@ -1145,9 +1200,11 @@ def _clean_monthly(monthly):
         if not all(isinstance(mo.get(k), (int, float))
                    for k in ("open", "high", "low", "close")):
             continue
+        tn = mo.get("turnover")
         out.append({"m": int(mo.get("m") or (len(out) + 1)),
                     "open": mo["open"], "high": mo["high"],
-                    "low": mo["low"], "close": mo["close"]})
+                    "low": mo["low"], "close": mo["close"],
+                    "turnover": tn if isinstance(tn, (int, float)) else None})
     return out
 
 
@@ -1237,6 +1294,10 @@ def _collect_chart_data(base_dir):
                 "low": ex["low"], "close": ex["close"],
                 "change_pct": ex.get("change_pct"),
                 "monthly": _clean_monthly(ex.get("monthly")),
+                # 指数成交量口径: 当年在册公司股本合计 × 指数换手率
+                "shares": sum(c.get("shares") or 0
+                              for c in (sm.get("companies") or [])
+                              if isinstance(c.get("shares"), (int, float))),
             })
         for c in sm.get("companies") or []:
             name = c.get("name")

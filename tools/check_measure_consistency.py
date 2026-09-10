@@ -284,6 +284,24 @@ def main():
         if n_rows:
             check(f"图表月K透传 ({n_series}标的/{n_rows}年)", not bad,
                   "；".join(bad[:3]))
+        # 10) 成交量副图 (2026-09): 换手率由程序按月K路径模拟 (_attach_turnover),
+        #     月内应落在 0.2%~60% 之间且各月不全相同 (否则副图是一排等高柱)。
+        tv_bad = []
+        n_tv = 0
+        for s in (hist.get("stocks") or []) + [{"name": "交易所指数",
+                                                "rows": hist.get("exchange") or []}]:
+            tvs = [mo.get("turnover") for r in (s.get("rows") or [])
+                   for mo in (r.get("monthly") or [])]
+            if not tvs:
+                continue
+            n_tv += 1
+            if any(not isinstance(t, (int, float)) or not (0.001 <= t <= 0.61)
+                   for t in tvs):
+                tv_bad.append(f"{s.get('name')}换手率越界")
+            elif len({round(t, 4) for t in tvs}) < 3:
+                tv_bad.append(f"{s.get('name')}各月换手率几乎相同")
+        if n_tv:
+            check(f"成交量换手率 ({n_tv}标的)", not tv_bad, "；".join(tv_bad[:3]))
     # 5) 金矿年产量 (melt.json)
     melt_path = os.path.join(ROOT, "tools", "melt.json")
     if os.path.exists(melt_path):

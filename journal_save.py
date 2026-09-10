@@ -17482,6 +17482,13 @@ _STOCK_MARGIN_REF = 0.10     # 盈利水平加成基准利润率 (10%)
 _STOCK_FUND_CLAMP = 0.45     # 基本面年增长钳制 (与年涨跌同宽 ±45%)
 _STOCK_MONTHLY_NOISE = 0.06  # 月K月度噪声幅度 (±6%, 用户拍板: 年内路径较颠簸)
 _STOCK_MONTHLY_WICK = 0.05   # 月K影线最大随机幅度 (±5%, 用户拍板)
+# 月换手率模型 (2026-09, 股市图成交量副图用): 游戏存档只提供公司股本与年度行情,
+# 没有成交记录, 与价格路径同属「程序模拟口径」(见 _stock_monthly_ohlc 文档)。
+# 换手率 = base × (1 + k×|当月涨跌|) × (1 + 噪声), 与价格路径同源、同年同股稳定;
+# 阅读页再乘公司股本得「成交量(股)」, 交易所指数按在册公司股本合计。
+_STOCK_TURNOVER_BASE = 0.02   # 平常月换手率 (2%)
+_STOCK_TURNOVER_K = 3.0       # 波动放大系数 (当月涨跌 10% → 换手约 1.3 倍)
+_STOCK_TURNOVER_NOISE = 0.35  # 换手率月度噪声 (±35%)
 
 
 def _stock_monthly_ohlc(name, year, open_, close_, cfg=None):
@@ -17496,7 +17503,9 @@ def _stock_monthly_ohlc(name, year, open_, close_, cfg=None):
       4) 年K聚合: open=首月开(=上年收盘), close=末月收(=现价, 取整 1 位小数
          后与原 round(close_,1) 逐位一致), high=max(月高), low=min(月低)。
     返回 (annual_dict, monthly_list); open/close 缺失或非正时返回 (None, [])。
-    行情本身是程序模拟口径, 月K与年K均由种子决定, 同年同股稳定可复现。"""
+    行情本身是程序模拟口径, 月K与年K均由种子决定, 同年同股稳定可复现。
+    每月另带 "turnover" 月换手率 (同为程序模拟口径, 见 _STOCK_TURNOVER_BASE):
+    阅读页乘公司股本即为成交量(股); 游戏存档本身不含成交记录。"""
     if open_ is None or close_ is None or open_ <= 0 or close_ <= 0:
         return None, []
     if cfg is None:
@@ -17533,6 +17542,7 @@ def _stock_monthly_ohlc(name, year, open_, close_, cfg=None):
             "close": round(c, 2),
         })
         prev = c
+    _attach_turnover(name, year, monthly, cfg)
     annual = {
         "open": round(open_, 1),
         "close": round(close_, 1),
@@ -17540,6 +17550,40 @@ def _stock_monthly_ohlc(name, year, open_, close_, cfg=None):
         "low": round(min(x["low"] for x in monthly), 1),
     }
     return annual, monthly
+
+
+def _attach_turnover(name, year, monthly, cfg=None):
+    """给月K序列补月换手率 (程序模拟口径, 就地写 "turnover")。
+
+    公式: turnover_i = base × (1 + k×|当月涨跌|) × (1 + 噪声), 钳制 0.2%~60%;
+    噪声取种子 `{年}|stock|turnover|{名称}` 的同一序列。
+    只依赖月K的收盘路径, 因此**已落盘的月K也能用本函数补算** (见
+    tools/backfill_stock_turnover.py), 与快照抽取期算出的值一致。
+    游戏存档不含成交记录: 成交量 = 本换手率 × 公司股本, 由阅读页换算显示。"""
+    if not monthly:
+        return monthly
+    if cfg is None:
+        try:
+            cfg = _journal.load_config()
+        except Exception:
+            cfg = {}
+    to_base = float(cfg.get("stock_monthly_turnover_base",
+                            _STOCK_TURNOVER_BASE) or _STOCK_TURNOVER_BASE)
+    to_k = float(cfg.get("stock_monthly_turnover_k",
+                         _STOCK_TURNOVER_K) or _STOCK_TURNOVER_K)
+    to_noise = float(cfg.get("stock_monthly_turnover_noise",
+                             _STOCK_TURNOVER_NOISE) or _STOCK_TURNOVER_NOISE)
+    trnd = random.Random(f"{year}|stock|turnover|{name}")
+    prev = monthly[0].get("open") or 0.0
+    for mo in monthly:
+        c = mo.get("close")
+        ret = abs(c - prev) / prev if (prev and c is not None) else 0.0
+        turn = (to_base * (1.0 + to_k * ret)
+                * (1.0 + trnd.uniform(-to_noise, to_noise)))
+        mo["turnover"] = round(min(0.6, max(0.002, turn)), 5)
+        if c is not None:
+            prev = c
+    return monthly
 
 
 def _stock_ohlc(name, year, open_, close_):
