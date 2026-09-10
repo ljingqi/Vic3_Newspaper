@@ -649,11 +649,19 @@ function stockTitle(s) {
  * 波幅副图 = 月内高−低 (由给定行情推导, 不引入任何编造数字)。
  * --------------------------------------------------------------------------- */
 const LW = (typeof window !== "undefined" && window.LightweightCharts) || null;
-let lwCharts = [];      // 当前页面的图表实例, 换年/换股时统一销毁
+// 已创建的图表实例 [{chart, host}]: 销毁时按宿主范围定位, 切换个股只销毁个股窗格,
+// 指数图 (与个股同一 div 内的另一个宿主) 不受影响 —— 否则点个股会把指数图清空。
+let lwCharts = [];
 
-function disposeCharts() {
-  lwCharts.forEach(c => { try { c.remove(); } catch (e) { /* 已销毁 */ } });
-  lwCharts = [];
+function disposeCharts(within) {
+  const keep = [];
+  lwCharts.forEach(rec => {
+    if (within && !within.contains(rec.host)) { keep.push(rec); return; }
+    try { rec.chart.remove(); } catch (e) { /* 已销毁 */ }
+    const lg = rec.host.previousElementSibling;
+    if (lg && lg.classList && lg.classList.contains("lw-legend")) lg.remove();
+  });
+  lwCharts = keep;
 }
 
 // 年K + 月K → 月K序列 [{time,open,high,low,close,range,chg,year,month}]
@@ -694,7 +702,20 @@ function fmtPrice(v) {
   return Number(v).toLocaleString("zh-CN", { maximumFractionDigits: 0 });
 }
 
-// 单只标的的行情图 (挂进 host: 月K + 6/12月均线 + 月内波幅副图 + 十字光标读数)
+// 时间轴刻度 / 十字光标竖线标签 (两者都必须返回非空字符串, 否则标签框空着)
+function axisTickLabel(t, type) {
+  if (!t || typeof t !== "object" || t.year == null) return "";
+  if (type === LW.TickMarkType.Year) return t.year + "年";
+  if (t.month == null) return String(t.year);
+  return t.month + "月";
+}
+
+function crosshairTimeLabel(t) {
+  if (!t || typeof t !== "object" || t.year == null) return "";
+  return t.month == null ? t.year + "年" : `${t.year}年${t.month}月`;
+}
+
+// 单只标的的行情图 (挂进 host: 月K + 6/12月均线 + 十字光标读数)
 function buildMarketChart(host, rows, pal, opts) {
   opts = opts || {};
   const pts = monthlySeries(rows);
@@ -714,32 +735,32 @@ function buildMarketChart(host, rows, pal, opts) {
     layout: {
       background: { type: "solid", color: "#fbf6e9" },
       textColor: "#5a4b32",
-      fontFamily: '"Songti SC","Noto Serif CJK SC","SimSun",serif',
+      fontFamily: '"Microsoft YaHei","Songti SC","SimSun",serif',
       fontSize: 12,
     },
     grid: {
       vertLines: { color: "#e6dbbd" },
       horzLines: { color: "#d8cba7" },
     },
-    rightPriceScale: { borderColor: "#b7a67e", scaleMargins: { top: 0.08, bottom: 0.30 } },
+    // 蜡烛占满整高 (原波幅副图已按反馈移除)
+    rightPriceScale: { borderColor: "#b7a67e", scaleMargins: { top: 0.08, bottom: 0.08 } },
     leftPriceScale: { visible: false },
     timeScale: {
       borderColor: "#b7a67e", timeVisible: false, rightOffset: 2,
-      tickMarkFormatter: (t, type) => {
-        if (t == null) return "";
-        if (type === LW.TickMarkType.Year) return t.year + "年";
-        if (type === LW.TickMarkType.Month) return (t.month || "") + "月";
-        return t.year + "/" + t.month;
-      },
+      tickMarkFormatter: axisTickLabel,
     },
     crosshair: {
       mode: LW.CrosshairMode.Normal,
-      vertLine: { color: "#8a3b22", width: 1, style: LW.LineStyle.Dashed, labelBackgroundColor: "#8a3b22" },
-      horzLine: { color: "#8a3b22", width: 1, style: LW.LineStyle.Dashed, labelBackgroundColor: "#8a3b22" },
+      vertLine: { color: "#8a3b22", width: 1, style: LW.LineStyle.Dashed,
+                  labelBackgroundColor: "#8a3b22" },
+      horzLine: { color: "#8a3b22", width: 1, style: LW.LineStyle.Dashed,
+                  labelBackgroundColor: "#8a3b22" },
     },
     localization: {
       locale: "zh-CN",
       priceFormatter: v => fmtPrice(v),
+      // 十字光标竖线底部标签 (红底) 的文本: 不设时库走默认 dateFormat, 会留空框
+      timeFormatter: crosshairTimeLabel,
     },
   });
   const candles = chart.addCandlestickSeries({
@@ -761,16 +782,6 @@ function buildMarketChart(host, rows, pal, opts) {
     lastValueVisible: false, crosshairMarkerVisible: false,
   });
   ma12.setData(maOf(pts, 12));
-  // 波幅副图 (月内高−低, 由给定行情推导): 占据下方约 22%
-  const vol = chart.addHistogramSeries({
-    priceScaleId: "range", priceFormat: { type: "volume" },
-    priceLineVisible: false, lastValueVisible: false,
-  });
-  vol.setData(pts.map(p => ({
-    time: p.time, value: p.range,
-    color: p.close >= p.open ? pal.up : pal.down })));
-  chart.priceScale("range").applyOptions({
-    scaleMargins: { top: 0.78, bottom: 0 }, borderColor: "#d8cba7" });
 
   const renderLegend = p => {
     const row = p || last;
@@ -782,8 +793,7 @@ function buildMarketChart(host, rows, pal, opts) {
       + ` · 高 ${fmtPrice(row.high)} · 低 ${fmtPrice(row.low)}`
       + ` · 收 ${fmtPrice(row.close)}${unit ? " " + esc(unit) : ""}</span>${chg}`
       + `<span class="lw-ma"><i style="background:#c8a24a"></i>6月均线`
-      + `<i style="background:#1f3a5f"></i>12月均线`
-      + `<i style="background:${pal.up}"></i>月内波幅</span>`;
+      + `<i style="background:#1f3a5f"></i>12月均线</span>`;
   };
   renderLegend(last);
   chart.subscribeCrosshairMove(param => {
@@ -794,7 +804,7 @@ function buildMarketChart(host, rows, pal, opts) {
     renderLegend(hit ? { ...hit, ...d } : null);
   });
   chart.timeScale().fitContent();
-  lwCharts.push(chart);
+  lwCharts.push({ chart, host });
   return chart;
 }
 
@@ -819,7 +829,9 @@ function renderOneStock(s, pal) {
 }
 
 function renderStockChart(div, curYear) {
-  disposeCharts();          // 换年/重绘前先销毁上一批图表实例
+  // 重绘前销毁旧实例: 不限定范围, 因为换年时整个 stage 会被替换, 旧宿主已脱离文档,
+  // 按范围匹配会漏掉它们而留下永不销毁的实例与 ResizeObserver。
+  disposeCharts();
   // 退市年份映射: 当年被并购(target)/退市(name) 的企业当年仍可点击查看最后一根K线,
   // 次年该企业仅存于 data/raw_*.json, 不再出现在个股列表中
   const delistYear = {};
@@ -882,7 +894,7 @@ function renderStockChart(div, curYear) {
   }
   div.innerHTML = html;
   // 建图必须在元素入文档之后 (Lightweight Charts 按容器实际宽度绘制);
-  // 旧实例已在函数开头统一销毁。
+  // 旧实例 (含上一年的) 已在函数开头统一销毁。
   mountMarket(div.querySelector(".stock-exchange .lw-host"), exRows, pal);
   const cur0 = stocks.find(s => s.name === curStock);
   mountMarket(div.querySelector(".stock-pane .lw-host"), cur0 ? cur0.rows : null, pal);
@@ -891,7 +903,7 @@ function renderStockChart(div, curYear) {
     const pane = div.querySelector(".stock-pane");
     const s = stocks.find(x => x.name === curStock);
     if (s && pane) {
-      disposeCharts();
+      disposeCharts(pane);          // 只销毁个股窗格的图, 指数图保留
       pane.innerHTML = renderOneStock(s, pal);
       mountMarket(pane.querySelector(".lw-host"), s.rows, pal);
     }
