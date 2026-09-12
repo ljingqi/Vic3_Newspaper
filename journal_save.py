@@ -6215,6 +6215,19 @@ def _pool_consumption_basket_lines(snap, ctx, pop_obj, unit, seed_key,
             regroup=_life_on, grouped_out=(_gq if _life_on else None))
         if _life_on:
             try:
+                # 民系键: 常规为数字 culture id; 已是中文名/键时走反查 (旧样本兼容),
+                # 反查失败也不影响素材行 (民系表缺该键时回落 zone 生态池)。
+                _ck = None
+                try:
+                    _ck = culture_id_to_key(pop_obj.get("culture"))
+                except Exception:
+                    _ck = None
+                if not _ck:
+                    try:
+                        _ck = culture_key_from_zh(
+                            str(pop_obj.get("culture") or ""))
+                    except Exception:
+                        _ck = None
                 _facts = None
                 _sf = ((snap.get("state_facts") or {}).get(str(sid))
                        if sid is not None else None)
@@ -6231,7 +6244,7 @@ def _pool_consumption_basket_lines(snap, ctx, pop_obj, unit, seed_key,
                     basket["consumption_goods"], year=snap.get("year"),
                     religion=pop_obj.get("religion"),
                     sol=pop_obj.get("previous_quality_of_life"),
-                    culture_key=culture_id_to_key(pop_obj.get("culture")),
+                    culture_key=_ck,
                     region_key=(ctx.state_region_key(sid)
                                 if sid is not None else None),
                     month=snap.get("report_month"),

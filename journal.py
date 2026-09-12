@@ -4780,7 +4780,9 @@ _LIFE_MEASURE_PREFIX = ("一双", "一件", "一条", "一套", "一顶", "一�
                         "一张", "一床", "一副", "一袭", "一杆", "一领", "一座",
                         "一间", "几支", "一盏", "一台", "一辆", "一束", "一对")
 # 居所槽位里已是完整小句的起首 (此时不再套模板)
-_LIFE_CLAUSE_HEADS = ("墙上", "地上", "桌上", "柜上", "屋里", "床头", "灶边")
+_LIFE_CLAUSE_HEADS = ("墙上", "地上", "桌上", "柜上", "屋里", "床头", "灶边",
+                      "屋外", "院内", "院里", "门前", "门后", "窗下", "炕上",
+                      "圣像前", "神龛前", "灶前", "屋檐下", "床下", "床前")
 # 九个槽位 (空槽位判定用; 目标 zone 编目为空时按纬度带回退泛型带)
 _LIFE_SLOTS = ("wear", "feet", "warm", "dwelling", "heat", "light",
                "furnish", "near", "far")
@@ -4906,12 +4908,23 @@ def _life_pool(zbank, cbanks, slot, ctx):
     return out
 
 
-def _life_take(rnd, entries, used):
-    """加权抽 1 项; used 为同品类已用主料标签 (b), 排除后无候选则回退不排除。"""
-    if not entries:
+def _life_pick(rnd, primary, secondary, used, tier=1):
+    """池内抽 1 项: 按档次贴合度调权后加权抽; primary 为空时退回 secondary。
+
+    used 为同品类已用主料标签 (b), 冲突条目先排除后无候选则回退不排除。"""
+    pool = primary or secondary
+    if not pool:
         return None
-    cand = [e for e in entries if e.get("b") not in used]
-    e = _bank_choose(rnd, cand or entries)
+    cand = [e for e in pool if e.get("b") not in used]
+    cand = cand or pool
+    shaped = []
+    for e in cand:
+        w = e.get("w")
+        w = w if isinstance(w, (int, float)) and w > 0 else 1
+        e2 = dict(e)
+        e2["w"] = w * _life_tier_weight(e, tier)
+        shaped.append(e2)
+    e = _bank_choose(rnd, shaped)
     if e and e.get("b"):
         used.add(e["b"])
     return e
@@ -4926,24 +4939,106 @@ def _life_bare(d):
 
 
 def _life_is_clause(d):
-    """条目是否已是完整小句 (含逗号或以处所词起首), 是则不再套模板。"""
-    return ("，" in d) or d.startswith(_LIFE_CLAUSE_HEADS)
+    """条目是否已是完整小句: 含逗号、以处所词起首, 或含整句式标记词。
+
+    注: 只认**起首**处所词 (墙上/屋里/圣像前…), 不用"…前/上/里"通用正则 ——
+    「厚呢的紧身外衣」「一条裹在肩上的披巾」都是名词短语, 通用正则会误判。"""
+    if ("，" in d) or ("," in d) or d.startswith(_LIFE_CLAUSE_HEADS):
+        return True
+    return any(m in d for m in _LIFE_CLAUSE_MARKERS)
 
 
-def _life_seg(rnd, slot, d):
-    """槽位句: 按槽位语法套用变体模板 (确定性轮换), 保证与表内条目拼接通顺。"""
+# 谓语句起首 (已是"怎么穿/怎么用"的说法, 不再套名词模板)
+_LIFE_PRED_HEADS = ("上身", "身穿", "裹", "裹着", "披着", "披", "束", "扎", "戴",
+                    "缠", "围", "穿", "赤", "光着", "脚穿", "脚上", "趿", "踩",
+                    "常年", "终年", "终岁", "一年到头", "只有")
+# 整句式标记词 (出现在条目里即视为成句, 不再套名词模板)
+_LIFE_CLAUSE_MARKERS = ("只有", "没有", "全凭", "都靠", "全都", "一年到头",
+                        "一户", "一家子", "终年", "整天",
+                        # 动词性标记: 含之即为成句 (如「熏黑的屋里生着一堆明火」)
+                        "生着", "烧着", "点着", "不熄", "围着", "做饭", "打转",
+                        "冒着", "腾起", "打盹")
+# 各槽位的名词收尾字: 命中才套度量模板, 否则按成句直接出文
+_LIFE_SLOT_TAILS = {
+    "wear": ("衣", "袄", "褂", "衫", "袍", "裙", "裤", "裳", "装", "服", "氅",
+             "肩", "披", "帽", "巾", "履", "裙褂", "坎肩", "围裙", "头巾",
+             "斗篷", "外套", "大氅", "背心", "短打"),
+    "feet": ("鞋", "靴", "屐", "袜", "脚", "包脚布"),
+    "warm": ("衣", "袄", "褂", "衫", "袍", "裙", "裤", "裳", "装", "服", "氅",
+             "肩", "披", "帽", "巾", "毯", "被", "坎肩", "外套", "大氅"),
+    "dwelling": ("屋", "房", "楼", "宅", "院", "帐", "帳", "篷", "窑", "洞",
+                 "舍", "庐", "堡", "宫", "棚", "包", "室", "居", "邸", "府",
+                 "馆", "公寓", "长屋", "町家", "土楼", "冰屋", "毡房", "帐幕"),
+    "heat": ("炉", "灶", "盆", "炕", "塘", "壁炉", "炉子", "火", "暖", "炭",
+             "火炉", "地炉", "暖炉"),
+    "light": ("灯", "烛", "火把", "松明", "明子", "亮", "油灯", "蜡烛"),
+    "furnish": ("桌", "椅", "凳", "床", "柜", "箱", "席", "毯", "钟", "机",
+                "器", "画", "皿", "瓶", "罐", "铺", "榻", "屏", "架", "几",
+                "碗", "勺", "壶", "镜"),
+}
+
+
+def _life_slot_noun_ok(slot, d):
+    """条目是否为该槽位的名词短语 (命中收尾字且非整句)。
+
+    收尾字判定忽略条目末尾的拉丁/西里尔转写 (如「一件斜领粗麻衬衫 рубаха」),
+    只看中文字尾, 使带外文名条目照样套得上模板。"""
+    tails = _LIFE_SLOT_TAILS.get(slot)
+    if not tails:
+        return True
+    if _life_is_clause(d) or d.startswith(_LIFE_PRED_HEADS):
+        return False
+    head = d.rstrip(" \t\u3000")
+    while head and not ("\u4e00" <= head[-1] <= "\u9fff"):
+        head = head[:-1]
+    if len(head) > 1 and head[-1] in "子儿":
+        head = head[:-1]          # 「厚袍子」「木箱子」按「袍」「箱」判形
+    return head.endswith(tails)
+
+
+def _life_tier_weight(e, tier):
+    """档次贴合度权重: 与户主档位相当者优先, 低档条目按差距递减。
+
+    没有这一步, tier 只作下界, 富户会抽到茅草农舍一类低档条目 (tier 5 户与
+    tier 1 户读起来一样)。条目 tier 高于户主档位者已被 tier 下界过滤。"""
+    et = e.get("tier") or 1
+    gap = tier - et
+    if gap <= 0:
+        return 2.0
+    return {1: 1.2, 2: 0.45, 3: 0.22}.get(gap, 0.1)
+
+
+def _life_seg(rnd, slot, d, tier=1):
+    """槽位句: 按槽位语法套用变体模板 (确定性轮换), 保证与表内条目拼接通顺。
+
+    表内条目形态不一 (名词短语 / 谓语句 / 完整小句)。各槽位先用收尾字做
+    "是不是名词短语"的正向判定 (比黑名单稳): 是名词短语才套度量模板,
+    否则按成句直接出文。tier 用于挑选语气贴合户主档位的句式。"""
+    noun_ok = _life_slot_noun_ok(slot, d)
     if slot == "wear":
+        if not noun_ok:
+            return d
+        if d.rstrip().endswith(("帽", "头巾", "头饰", "斗笠", "盖头")):
+            return rnd.choice([f"头上是{d}", f"头上戴{d}", f"头戴{d}"])
         return rnd.choice([f"身上是{d}", f"家常穿{d}", f"穿的是{d}"])
     if slot == "feet":
-        if ("赤脚" in d) or ("赤足" in d) or d.startswith("赤"):
+        if ("赤脚" in d) or ("赤足" in d) or not noun_ok:
             return rnd.choice([d, f"常年{d}", "光着一双脚"])
         return rnd.choice([f"脚上{d}", f"脚上穿着{_life_bare(d)}",
                            f"脚踩{_life_bare(d)}"])
     if slot == "warm":
+        if not noun_ok:
+            return d
         return rnd.choice([f"冬日里再加{d}", f"入冬添{d}", f"冷天披上{d}"])
     if slot == "dwelling":
-        return rnd.choice([f"住在{d}", f"住处是{d}", f"一家子挤在{d}"])
+        if not noun_ok:
+            return d
+        if tier <= 2:
+            return rnd.choice([f"住在{d}", f"一家子挤在{d}", f"住处是{d}"])
+        return rnd.choice([f"住在{d}", f"住处是{d}", f"住的是{d}"])
     if slot == "heat":
+        if not noun_ok:
+            return d
         base = d
         for tail in ("兼作取暖", "兼取暖", "取暖", "御寒"):
             if base.endswith(tail) and len(base) > len(tail):
@@ -4952,9 +5047,11 @@ def _life_seg(rnd, slot, d):
         return rnd.choice([f"冬天靠{base}取暖", f"入冬靠{base}御寒",
                            f"冷天守着{base}"])
     if slot == "light":
+        if not noun_ok:
+            return d
         return rnd.choice([f"入夜点{d}", f"夜里点{d}", f"照明靠{d}"])
     if slot == "furnish":
-        if _life_is_clause(d):
+        if not noun_ok:
             return d
         return rnd.choice([f"屋里还有{d}", f"家当里有{d}", f"屋里摆着{d}"])
     if slot == "near":
@@ -4970,7 +5067,7 @@ def _life_seg(rnd, slot, d):
         if base.startswith(head) and len(base) > len(head):
             base = base[len(head):]
             break
-    return rnd.choice([f"远行时{base}", f"出远门{base}", f"远路{base}"])
+    return rnd.choice([f"远行时{base}", f"出远门{base}"])
 
 
 def _life_join(segs, nums):
@@ -5003,7 +5100,10 @@ def _living_flavor_lines(goods, year=None, religion=None, seed_key="",
 
     grouped: _consumption_breakdown_lines(regroup=True) 落下的品类数量文本
     {wear/food/home/travel/misc: [文本]}, 并入对应品类行 (方案甲合流)。
-    返回行列表 (可为空字符串过滤后为空); 无可用数据时返回 []。"""
+    返回行列表; 无篮子商品时返回 [] (与食物管线同口径: 没有消费画像就不出素材,
+    家常自给层只在"有篮子"的样本里作为补充)。"""
+    if not goods:
+        return []
     try:
         cfg = load_config()
         salt = str(cfg.get("food_flavor_salt") or "")
@@ -5034,14 +5134,20 @@ def _living_flavor_lines(goods, year=None, religion=None, seed_key="",
     grouped = grouped or {}
 
     def draw(slots):
+        """一个品类内 生态池/民系池 二选一并一以贯之 (防同一户里"毡房配俄式黑屋")。"""
         used = set()
         got = {}
+        slots = [s for s in slots
+                 if not (s in ("warm", "heat") and ctx["season"] != "winter"
+                         and "cold" not in ctx["signals"])]
+        if not slots:
+            return got
+        use_culture = rnd.random() < 0.5
         for slot in slots:
-            if slot in ("warm", "heat") and ctx["season"] != "winter" \
-                    and "cold" not in ctx["signals"]:
-                continue
-            pool = _life_pool(zbank, cbanks, slot, ctx)
-            e = _life_take(rnd, pool, used)
+            zp = _life_pool(zbank, {}, slot, ctx)
+            cp = _life_pool({}, cbanks, slot, ctx)
+            first, second = ((cp, zp) if use_culture else (zp, cp))
+            e = _life_pick(rnd, first, second, used, tier=ctx["tier"])
             if e:
                 got[slot] = e["d"]
         return got
@@ -5049,7 +5155,8 @@ def _living_flavor_lines(goods, year=None, religion=None, seed_key="",
     lines = []
     # ---- 衣着 ----
     w = draw(("wear", "feet", "warm"))
-    segs = [_life_seg(rnd, s, w[s]) for s in ("wear", "feet", "warm") if s in w]
+    segs = [_life_seg(rnd, s, w[s], ctx["tier"])
+            for s in ("wear", "feet", "warm") if s in w]
     line = _life_join(segs, grouped.get("wear"))
     if line:
         lines.append("- 衣着：" + line)
@@ -5073,14 +5180,14 @@ def _living_flavor_lines(goods, year=None, religion=None, seed_key="",
         lines.append("- 饭食：" + "、".join(food_nums) + "。")
     # ---- 居所 ----
     h = draw(("dwelling", "heat", "light", "furnish"))
-    segs = [_life_seg(rnd, s, h[s])
+    segs = [_life_seg(rnd, s, h[s], ctx["tier"])
             for s in ("dwelling", "heat", "light", "furnish") if s in h]
     line = _life_join(segs, (grouped.get("home") or []) + (grouped.get("misc") or []))
     if line:
         lines.append("- 居所：" + line)
     # ---- 出行 ----
     t = draw(("near", "far"))
-    segs = [_life_seg(rnd, s, t[s]) for s in ("near", "far") if s in t]
+    segs = [_life_seg(rnd, s, t[s], ctx["tier"]) for s in ("near", "far") if s in t]
     line = _life_join(segs, grouped.get("travel"))
     if line:
         lines.append("- 出行：" + line)

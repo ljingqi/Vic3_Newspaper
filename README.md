@@ -59,7 +59,9 @@
 > 其余运行时资产已**预载随仓库发布**（克隆即用，无需额外下载）：
 > - `data\`：宪法条文语料 `constitution_clauses.json`、东亚人名表 `ck3_ea_names.json`、
 >   食物风味圈数据 `food_cuisine.json` / `food_zones.json` / `state_food_palette.json`
->   （州→食物圈归属与半球纬度，首次生成报纸/杂志即可按当地饮食与时令取材）；
+>   （州→食物圈归属与半球纬度，首次生成报纸/杂志即可按当地饮食与时令取材）、
+>   衣食住行素材表 `life_cuisine.json`（生态圈×民系×档次×时令×**存档科技**×州级地貌/
+>   农产/路网，供采访板块的衣着/居所/出行三行取材，见下文配置键 `life_flavor_enabled`）；
 > - `tools\rakaly.exe`：熔 `.v3` 存档用（rakaly-cli，若报版本不符可在下文链接自行替换）；
 > - `tools\goods_measure.json`：19 世纪中文语境量词/单位表；
 > - `tools\build_food_zones.py` / `tools\build_state_food_palette.py`：游戏升级后重建上述
@@ -104,6 +106,11 @@
      `food_flavor_salt` 填任意串可整批换随机（留空 = 同年同样本稳定复现）；
      `food_zone_enabled`（食物按州食物圈取材，默认开，关闭则回退全局菜池）、
      `food_self_layer_enabled`（允许写篮子外的家常自给食材：自留地菜蔬/自产奶点，默认开）；
+     `life_flavor_enabled` 控制采访板块的「衣食住行」素材行（衣着/居所/出行三条 + 该品类
+     月消费数字并入同行；门槛取自存档科技 `tech_keys`、州级地貌/农产/路网档位与篮内商品，
+     不使用年代门槛），`life_self_layer_enabled`（允许写自织衣物/自建屋/步行一类家常自给项，
+     默认开；关闭即纯篮子纪律），`life_basket_regroup_enabled`（数量行按衣食住行归段，
+     默认开；关闭则回退旧的单行平铺数量行）；换批随机沿用 `food_flavor_salt`；
      `report_date_random_enabled`（报告日期随机化，默认开：自动存档恒在 1.1，报告月恒为 1
      会让时令风味永远停在冬季；开启后每存档年抽一个出版日期——年份=存档年、月份∈[存档月,12]，
      写入报头/提示词日期并驱动时令取材，真实存档日期另存 `save_date` 供法律窗口与战争判定用），

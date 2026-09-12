@@ -73,10 +73,15 @@ def _interview_baskets(raw, unit, rate):
 
 
 def _basket_items(lines):
-    """消费篮子事实行 → [(商品名, 每月数量, 单位)]; 频次写法 (约每N个月1件) 略过。"""
+    """消费篮子事实行 → [(商品名, 每月数量, 单位)]; 频次写法 (约每N个月1件) 略过。
+
+    2026-09 起数量文本并入「衣着/饭食/居所/出行」四个品类行 (方案甲), 与旧的
+    平铺「主要消费商品月消费」行并存解析; 风味分句不含「每月约N单位」句式,
+    故按品类行整行扫描即可。"""
     items = []
+    _marks = ("主要消费商品月消费", "- 衣着：", "- 饭食：", "- 居所：", "- 出行：")
     for ln in lines or []:
-        if "主要消费商品月消费" not in ln:
+        if not any(m in ln for m in _marks):
             continue
         for name, qty, unit_ in _BASKET_ITEM_RE.findall(ln):
             items.append((name, int(qty), unit_))
