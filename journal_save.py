@@ -6208,8 +6208,37 @@ def _pool_consumption_basket_lines(snap, ctx, pop_obj, unit, seed_key,
                 _g["dev_pct"] = round((_p0 - _b0) / _b0 * 100)
             else:
                 _g["dev_pct"] = None
+        _life_on = bool(flavor) and _journal._life_flavor_on()
+        _gq = {}
         lines = _journal._consumption_breakdown_lines(
-            basket, unit, _fx_rate(snap, unit))
+            basket, unit, _fx_rate(snap, unit),
+            regroup=_life_on, grouped_out=(_gq if _life_on else None))
+        if _life_on:
+            try:
+                _facts = None
+                _sf = ((snap.get("state_facts") or {}).get(str(sid))
+                       if sid is not None else None)
+                if _sf:
+                    _facts = _sf
+                else:
+                    for _k2 in ("family_interview", "top_sol_peer",
+                                "unemployed_interview"):
+                        _sm = snap.get(_k2) or {}
+                        if _sm.get("location") == sid:
+                            _facts = (_sm.get("state_flavor") or {}).get("facts")
+                            break
+                lines.extend(_journal._living_flavor_lines(
+                    basket["consumption_goods"], year=snap.get("year"),
+                    religion=pop_obj.get("religion"),
+                    sol=pop_obj.get("previous_quality_of_life"),
+                    culture_key=culture_id_to_key(pop_obj.get("culture")),
+                    region_key=(ctx.state_region_key(sid)
+                                if sid is not None else None),
+                    month=snap.get("report_month"),
+                    tech_keys=snap.get("tech_keys"),
+                    state_facts=_facts, grouped=_gq, seed_key=seed_key))
+            except Exception:
+                pass
         # 每显示单位市价 (与报纸「主要消费品市价」同口径): 谷物每千克约X分…
         price_bits = []
         for _g in basket["consumption_goods"]:
@@ -6218,7 +6247,7 @@ def _pool_consumption_basket_lines(snap, ctx, pop_obj, unit, seed_key,
                 price_bits.append(_t)
         if price_bits:
             lines.append("- 主要消费品市价：" + "、".join(price_bits) + "。")
-        if flavor:
+        if flavor and not _life_on:
             try:
                 _ff = _journal._food_flavor_lines(
                     basket["consumption_goods"], year=snap.get("year"),
@@ -16084,6 +16113,63 @@ def _state_social_prev(snap, prev_snap=None):
     return (snap.get("_prev_state_social") or {})
 
 
+def _state_infra_facts(sobj, sid, by_state, bmap, objs):
+    """州级基础设施档位 → 结构化 facts (路网/饱和/铁路/城邑/公共马车)。
+
+    2026-09 抽出: 州情速写用它出自然语言行, 人群采访「衣食住行」素材层用它
+    作州级信号门 (驿车/火车/电车/公共马车/公寓楼一类条目需本地基础设施背书)。"""
+    infra = sobj.get("infrastructure") or 0
+    usage = sobj.get("infrastructure_usage") or 0
+    rb_key, rb_zh, rb_desc = _STATE_ROAD_BANDS[0][1:]
+    for th, k, z, d in _STATE_ROAD_BANDS:
+        if infra >= th:
+            rb_key, rb_zh, rb_desc = k, z, d
+    # 铁路档位: 州内运营铁路建筑的最高生产方法级 (无运营铁路则不写铁路)
+    rail = None
+    for b in by_state.get(sid, []):
+        if bmap.get(b) != "building_railway":
+            continue
+        o = objs.get(b) or {}
+        if not (o.get("staffing") or 0) > 0:
+            continue
+        pms = set(o.get("production_methods") or [])
+        for idx, (pm, _k, _z, _d) in enumerate(_STATE_RAIL_BANDS):
+            if pm in pms and (rail is None or idx > rail[0]):
+                rail = (idx, _k, _z, _d)
+    sat_ratio = (usage / infra) if infra > 0 else 99.0
+    if sat_ratio > 1.05:
+        sat_key, sat_zh, sat_desc = _STATE_ROAD_SAT_JAM
+    else:
+        sat_key, sat_zh, sat_desc = _STATE_ROAD_SAT_BANDS[0][1:]
+        for th, k, z, d in _STATE_ROAD_SAT_BANDS:
+            if sat_ratio >= th:
+                sat_key, sat_zh, sat_desc = k, z, d
+    urban_lv = sum(int((objs.get(b) or {}).get("levels") or 0)
+                   for b in by_state.get(sid, [])
+                   if bmap.get(b) == "building_urban_center")
+    tram_txt = ""
+    tram_has = False
+    for b in by_state.get(sid, []):
+        if bmap.get(b) != "building_urban_center":
+            continue
+        pms = set((objs.get(b) or {}).get("production_methods") or [])
+        for pm, zh2 in _STATE_URBAN_TRAM_PMS:
+            if pm in pms:
+                tram_txt = f"；城中已有{zh2}"
+                tram_has = True
+                break
+        if tram_txt:
+            break
+    return {
+        "road_key": rb_key, "road_zh": rb_zh, "road_desc": rb_desc,
+        "sat_key": sat_key, "sat_zh": sat_zh, "sat_desc": sat_desc,
+        "rail_key": (rail[1] if rail else None),
+        "rail_txt": (f"；{rail[3]}" if rail else ""),
+        "urban_lv": urban_lv, "tram": tram_has, "tram_txt": tram_txt,
+        "infrastructure": infra, "infrastructure_usage": usage,
+    }
+
+
 def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
                        country=None, price_map=None, prev_snap=None):
     """单个州 → 州情档案 dict (含 lines 自然语言速写)。
@@ -16104,34 +16190,13 @@ def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
     by_state, bmap, objs = buildings
     cid = snap.get("country_id")
     lines = []
-    # ---- 路网 ----
-    infra = sobj.get("infrastructure") or 0
-    usage = sobj.get("infrastructure_usage") or 0
-    rb_key, rb_zh, rb_desc = _STATE_ROAD_BANDS[0][1:]
-    for th, k, z, d in _STATE_ROAD_BANDS:
-        if infra >= th:
-            rb_key, rb_zh, rb_desc = k, z, d
-    # 铁路档位: 州内运营铁路建筑的最高生产方法级 (无运营铁路则不写铁路)
-    rail = None
-    for b in by_state.get(sid, []):
-        if bmap.get(b) != "building_railway":
-            continue
-        o = objs.get(b) or {}
-        if not (o.get("staffing") or 0) > 0:
-            continue
-        pms = set(o.get("production_methods") or [])
-        for idx, (pm, _k, _z, _d) in enumerate(_STATE_RAIL_BANDS):
-            if pm in pms and (rail is None or idx > rail[0]):
-                rail = (idx, _k, _z, _d)
-    rail_txt = f"；{rail[3]}" if rail else ""
-    sat_ratio = (usage / infra) if infra > 0 else 99.0
-    if sat_ratio > 1.05:
-        sat_key, sat_zh, sat_desc = _STATE_ROAD_SAT_JAM
-    else:
-        sat_key, sat_zh, sat_desc = _STATE_ROAD_SAT_BANDS[0][1:]
-        for th, k, z, d in _STATE_ROAD_SAT_BANDS:
-            if sat_ratio >= th:
-                sat_key, sat_zh, sat_desc = k, z, d
+    # ---- 路网 / 城邑档位: 结构化 facts (同时供「衣食住行」素材层取用) ----
+    infra_f = _state_infra_facts(sobj, sid, by_state, bmap, objs)
+    rb_key, rb_zh, rb_desc = (infra_f["road_key"], infra_f["road_zh"],
+                              infra_f["road_desc"])
+    sat_key, sat_zh, sat_desc = (infra_f["sat_key"], infra_f["sat_zh"],
+                                 infra_f["sat_desc"])
+    rail_txt = infra_f["rail_txt"]
     incorp = sobj.get("incorporation")
     # 路网自然语句: 档位名与描述以逗号衔接, 饱和度/铁路只留描述, 不套括号
     if incorp is not None and incorp < 1:
@@ -16216,21 +16281,9 @@ def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
             dphrase = _STATE_DEVASTATION_PHRASES.get(dev_band, "")
             lines.append(f"- 州情·荒废：{dphrase}，荒废度{dev_band}。"
                          if dphrase else f"- 州情·荒废：荒废度{dev_band}。")
-    urban_lv = sum(int((objs.get(b) or {}).get("levels") or 0)
-                   for b in by_state.get(sid, [])
-                   if bmap.get(b) == "building_urban_center")
+    urban_lv = infra_f["urban_lv"]
     hubs = _hub_names(sobj) or []
-    tram_txt = ""
-    for b in by_state.get(sid, []):
-        if bmap.get(b) != "building_urban_center":
-            continue
-        pms = set((objs.get(b) or {}).get("production_methods") or [])
-        for pm, zh2 in _STATE_URBAN_TRAM_PMS:
-            if pm in pms:
-                tram_txt = f"；城中已有{zh2}"
-                break
-        if tram_txt:
-            break
+    tram_txt = infra_f["tram_txt"]
     if urban_lv <= 0:
         lines.append("- 州情·城邑：多为乡村聚落，城邑寥落。")
     elif urban_lv < 5 and not any(hubs):
@@ -16244,7 +16297,11 @@ def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
     mosaic = _state_pop_mosaic(pops, sid)
     if mosaic:
         lines.append(f"- 州情·人群：{mosaic}。")
-    return {"state": state_zh, "sid": sid, "lines": lines}
+    # 结构化州情档位 (2026-09): 供「衣食住行」素材层作州级信号门 (路网/铁路/
+    # 城邑/公共马车), 不必从自然语言行反解。旧快照无此字段时该层自动不开槽。
+    facts = {k: infra_f[k] for k in ("road_key", "sat_key", "rail_key",
+                                     "urban_lv", "tram")}
+    return {"state": state_zh, "sid": sid, "lines": lines, "facts": facts}
 
 
 def _build_state_social(melted, ctx, snap, state_ids, pops=None):
@@ -17983,6 +18040,21 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None):
                     buildings=buildings, country=country, price_map=price_map,
                     prev_snap=prev_snap)
         snap["society_flavor_lines"] = _society_flavor_lines(snap, prev_snap)
+        # 州级基础设施档位 (2026-09): 与州情速写同源同 helper, 供杂志人群样本池
+        # 的「衣食住行」素材层取州级信号 (驿车/火车/电车/公寓楼需本地设施背书)。
+        try:
+            _bys, _bmap, _objs = buildings
+            snap["state_facts"] = {}
+            for _sid in state_ids:
+                _sobj = ctx.state_object(_sid)
+                if not _sobj:
+                    continue
+                _f = _state_infra_facts(_sobj, _sid, _bys, _bmap, _objs)
+                snap["state_facts"][str(_sid)] = {
+                    k: _f[k] for k in ("road_key", "sat_key", "rail_key",
+                                       "urban_lv", "tram")}
+        except Exception:
+            snap["state_facts"] = {}
     # 上年商品市价 {str(gid): 价格}: 杂志 price 主题「较上年涨落」与访谈
     # 「主要消费品市价」同比共用 (来自上年快照 stock_market.goods_prices)。
     if prev_snap is not None:
@@ -18062,7 +18134,10 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None):
 # liberated_zh 字段, 旧缓存需重新熔化提取。
 # 版本 18: 利益集团新增 party_zh 党派字段 (存档 ig.party → parties 结构
 # 块内索引 → 12 型政党模板中文名, 如 农业党), 旧缓存需重新熔化提取。
-SNAPSHOT_CACHE_VERSION = 18
+# 版本 19: 州情速写新增结构化 facts (road_key/sat_key/rail_key/urban_lv/tram),
+# 供人群采访「衣食住行」素材层作州级信号门 (驿车/铁路/城邑/公共马车一类条目
+# 需本地基础设施背书), 旧缓存需重新熔化提取。
+SNAPSHOT_CACHE_VERSION = 19
 # raw/snapshot 携带国家名解析表版本: 跨年合并时若上一年 raw 无此表,
 # 只能沿用烘焙名, 提示用 tools/regen_data.py 重新生成。
 NAME_TABLE_VERSION = 1

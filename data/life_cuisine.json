@@ -1,0 +1,191 @@
+{
+  "_meta": {
+    "note": "人群采访「衣食住行」素材表 (2026-09)。与 data/food_cuisine.json 同构: 区(zone 生态)×族(culture 形制)×档(SoL tier)×时(报告月季节)×篮(consumption_goods)×技(存档 tech_keys)×州(州级地貌/农产/路网档位) 七重确定性过滤, 渲染层抽 1 项出文。",
+    "why": "采访板块要求「以访谈体写衣食住行」, 而旧素材只有一行平铺的商品计数(衣物约每7个月1件、家具约每3年1件…), 衣/住/行没有可写之物, 模型只能自造(实测 output/小玉兹/报纸/报纸_1837.md 自造「行则牛车代步」)。本表给衣/住/行三行硬素材, 并把该品类月消费数字并入同行(方案甲)。",
+    "gating": "门槛一律来自存档与烘焙数据, 不用年代 since: (1) tech=已研发科技(存档 tech_keys, 玩家国); (2) requires=州级信号(地貌 traits/农产 farms/生计 subsistence/路网与城邑档位); (3) good=篮内商品(该户真实买过的); (4) tier=生活水平档; (5) season=报告月季节; (6) self=家常自给层(非外购, 可关)。",
+    "slots": {
+      "wear": "衣着: 主衣形制",
+      "feet": "衣着: 鞋履",
+      "warm": "衣着: 冬衣(仅冬季开槽)",
+      "dwelling": "居所: 住屋形制",
+      "heat": "居所: 取暖(仅冬季开槽)",
+      "light": "居所: 照明",
+      "furnish": "居所: 器用陈设",
+      "near": "出行: 日常脚力",
+      "far": "出行: 远行方式"
+    },
+    "fields": {
+      "d": "出文名(必填)。全角括号内为维护者注释, 出文时自动截断",
+      "b": "主料标签(可选): 同一行内 base 互斥, 防止同料两写",
+      "w": "权重(可选, 默认 1), 不入文",
+      "tier": "最低生活水平档 1-5 (可选, 默认 1)",
+      "tier_max": "最高生活水平档 1-5 (可选): 穷相条目在富户不出现",
+      "season": "*|winter|spring|summer|autumn (可选, 默认 *)",
+      "tech": "科技键或数组(可选): 存档 tech_keys 全含才放行",
+      "requires": "州级信号或数组(可选): 见 signals, 全满足才放行",
+      "good": "商品 key 或数组(可选): 该户消费篮子全含才放行",
+      "self": "true=家常自给层条目(非外购/无需购买); life_self_layer_enabled=false 时剔除",
+      "note": "维护者备注(可选, 不入文), 写史料依据与可信度"
+    },
+    "signals": {
+      "timber": "有林地/木材: 州 traits 含 forest/siberian/scandinavian/amazon/congo/indochinese/chestnuts 等",
+      "stone": "山地石料: 州 traits 含 alps/andes/cordilleras/sierra/zagros/rocky_mountains/volcanic_soil/terra_rossa",
+      "dry": "干旱土坯带: 州 traits 含 sahara/sahel/desert/steppe/pampas",
+      "river": "河流或水域: 州 traits 含 _river 或州 fish=true",
+      "harbor": "天然良港: 州 traits 含 natural_harbors",
+      "cotton": "本州产棉: farms 含 cotton",
+      "silk": "本州产丝: farms 含 silk",
+      "livestock": "本州畜牧: farms 含 livestock",
+      "pasture": "牧区: subsistence=pasture 或 farms 含 livestock",
+      "cold": "寒带: lat_band 为 cold/arctic 或 traits 含 siberian/scandinavian",
+      "road": "有驿路以上路网: 州情路网档位 >= road_post",
+      "road_big": "大道以上路网: 州情路网档位 >= road_highway",
+      "rail": "本州有运营铁路: 州情铁路档位存在",
+      "urban": "本州城邑成规模: 州情城邑档 level >= 5",
+      "city": "本州都会: 州情城邑档 level >= 10"
+    },
+    "tech_notes": {
+      "cotton_gin": "轧棉机(era_1): 机制棉布可及",
+      "distillation": "蒸馏(era_1): 煤油等分馏燃料可及",
+      "sericulture": "养蚕业(era_1): 本地丝料",
+      "urbanization": "城镇化(era_1): 城市公共设施(煤气灯/公共马车/有轨马车)",
+      "paddle_steamer": "明轮汽船(era_1): 轮船统舱可及",
+      "chemical_bleaching": "化学漂白(era_2): 细白布",
+      "aniline": "苯胺染料(era_3): 印花/鲜色布",
+      "mechanized_workshops": "机械化作坊(era_2): 机制成衣",
+      "mechanical_tools": "机械工具(era_2): 缝纫机/暖气片/管路",
+      "crystal_glass": "水晶玻璃(era_2): 玻璃窗与玻璃器皿",
+      "modern_sewerage": "现代下水道(era_2): 自来水与户内卫生",
+      "railways": "铁路(era_2): 三等车厢等铁路客运",
+      "steel_railway_cars": "钢制铁路车厢(era_3): 长途干线客车",
+      "bessemer_process": "酸性转炉炼钢(era_2): 廉价钢材(自行车等)",
+      "electrical_generation": "发电(era_3): 电灯与电力器物",
+      "electric_railway": "电气化铁路(era_4): 电车",
+      "steel_frame_buildings": "钢框架建筑(era_3): 城市多层公寓/楼房",
+      "reinforced_concrete": "钢筋混凝土(era_3): 现代砖石与楼房",
+      "elevator": "电梯(era_4): 高层公寓",
+      "combustion_engine": "内燃机(era_4): 汽车与长途汽车",
+      "paved_roads": "铺装道路(era_5): 硬化城市道路",
+      "vulcanization": "硫化(era_3): 胶底鞋等橡胶制品",
+      "telephone": "电话(era_4): 家用电话",
+      "radio": "无线电(era_4): 家用收音机",
+      "art_silk": "人造丝(era_4): 人造丝织物"
+    },
+    "maintainer": "人工维护; 首批覆盖在测国家用 zone 与 6 个民系, 其余州由 generic_* 兜底带 + default 民系承接。"
+  },
+
+  "slots": {
+    "wear": {"zh": "衣着"},
+    "feet": {"zh": "鞋履"},
+    "warm": {"zh": "冬衣"},
+    "dwelling": {"zh": "居所"},
+    "heat": {"zh": "取暖"},
+    "light": {"zh": "照明"},
+    "furnish": {"zh": "器用"},
+    "near": {"zh": "出行"},
+    "far": {"zh": "远行"}
+  },
+
+  "zones": {
+    "generic_temperate": {
+      "label": "温带通用（未编目温带州）",
+      "note": "兜底带, 覆盖 781 州中的 436 州, 是使用量最大的一张表: 只写温带通行的家常物, 地方专名留给具体 zone 与民系表。取材见 docs/人群采访衣食住行素材层_可行性研究.md §8。",
+      "wear": [
+        {"d": "家织的粗麻布褂子", "b": "麻", "w": 5, "tier": 1, "self": true, "note": "温带农家自织自缝, 全期"},
+        {"d": "补丁摞补丁的旧衣裳", "b": "旧", "w": 3, "tier": 1, "tier_max": 2, "self": true, "note": "穷户常态"},
+        {"d": "洗得发白的棉布衬衫", "b": "棉", "w": 4, "tier": 2, "note": "市购棉布"},
+        {"d": "粗呢短外套", "b": "呢", "w": 4, "tier": 2, "requires": "livestock", "note": "毛呢=本州畜牧或市购"},
+        {"d": "一件浆洗挺括的细布衬衫", "b": "布", "w": 3, "tier": 3, "tech": "chemical_bleaching", "note": "化学漂白细布, 19c 中后期"},
+        {"d": "印花布的衣裳", "b": "布", "w": 3, "tier": 3, "tech": "aniline", "note": "苯胺染料印花, era_3 起"},
+        {"d": "现成的机制成衣", "b": "布", "w": 3, "tier": 3, "tech": "mechanized_workshops", "note": "成衣业, 19c 中后期"},
+        {"d": "一件呢料大衣", "b": "呢", "w": 2, "tier": 3, "requires": "livestock", "note": "中产外衣"},
+        {"d": "细呢裁剪的成套洋服", "b": "呢", "w": 2, "tier": 4, "note": "小康以上正式衣着"}
+      ],
+      "feet": [
+        {"d": "赤脚", "b": "足", "w": 5, "tier": 1, "tier_max": 2, "season": "summer", "self": true, "note": "夏季穷户与儿童常态"},
+        {"d": "一双草鞋", "b": "草", "w": 4, "tier": 1, "tier_max": 2, "self": true, "note": "自家编, 数日一换"},
+        {"d": "家做的布鞋", "b": "布", "w": 4, "tier": 2, "self": true, "note": "女眷纳底"},
+        {"d": "木底套鞋", "b": "木", "w": 2, "tier": 1, "tier_max": 3, "self": true, "note": "雨天套在布鞋外"},
+        {"d": "一双皮靴", "b": "皮", "w": 3, "tier": 3, "note": "靴=工匠以上体面"},
+        {"d": "一双皮鞋", "b": "皮", "w": 2, "tier": 4, "note": "城市中上"},
+        {"d": "胶底鞋", "b": "胶", "w": 1, "tier": 3, "tech": "vulcanization", "note": "硫化橡胶制品"}
+      ],
+      "warm": [
+        {"d": "一件絮了棉花的旧棉袄", "b": "棉", "w": 5, "tier": 2, "season": "winter", "self": true, "note": "冬衣主力"},
+        {"d": "一条披在肩上的旧毛毯", "b": "毯", "w": 3, "tier": 1, "season": "winter", "self": true, "note": "极穷户御寒"},
+        {"d": "一件羊毛坎肩", "b": "毛", "w": 3, "tier": 2, "season": "winter", "requires": "livestock", "note": "毛纺"},
+        {"d": "厚重的呢子大衣", "b": "呢", "w": 3, "tier": 3, "season": "winter", "requires": "livestock"},
+        {"d": "一件皮领大氅", "b": "皮", "w": 2, "tier": 4, "season": "winter", "note": "皮草大氅"}
+      ],
+      "dwelling": [
+        {"d": "编笆抹泥、茅草铺顶的土屋", "b": "土", "w": 5, "tier": 1, "self": true, "note": "wattle-and-daub, 西欧乡野穷户典型"},
+        {"d": "原木搭起来的两间木屋", "b": "木", "w": 4, "tier": 2, "requires": "timber", "note": "log house"},
+        {"d": "石砌的屋子", "b": "石", "w": 3, "tier": 2, "requires": "stone", "note": "山地石砌"},
+        {"d": "砖砌的瓦房", "b": "砖", "w": 4, "tier": 3, "note": "砖瓦=温饱以上"},
+        {"d": "装了玻璃窗的砖房", "b": "砖", "w": 3, "tier": 3, "tech": "crystal_glass", "note": "窗税废止后玻璃窗普及"},
+        {"d": "临街的两层小楼", "b": "砖", "w": 3, "tier": 4, "requires": "urban", "note": "城镇住宅"},
+        {"d": "钢架结构、有电梯的公寓楼", "b": "砖", "w": 2, "tier": 4, "tech": "steel_frame_buildings", "requires": "city", "note": "20c 城市公寓"},
+        {"d": "一座带院子的砖石宅邸", "b": "砖", "w": 2, "tier": 4, "note": "富户"}
+      ],
+      "heat": [
+        {"d": "灶火兼作取暖", "b": "灶", "w": 5, "tier": 1, "season": "winter", "self": true, "note": "穷户冬夜围灶"},
+        {"d": "一座砖砌的炉子", "b": "砖", "w": 4, "tier": 2, "season": "winter", "note": "砌炉"},
+        {"d": "一只烧煤的铁炉子", "b": "铁", "w": 4, "tier": 2, "season": "winter", "good": "coal", "note": "铸铁炉+煤"},
+        {"d": "一座砌在墙里的壁炉", "b": "砖", "w": 3, "tier": 2, "season": "winter", "good": "wood", "requires": "timber", "note": "敞口壁炉"},
+        {"d": "屋里装上暖气片", "b": "铁", "w": 2, "tier": 4, "season": "winter", "tech": "mechanical_tools", "good": "coal", "note": "中央供暖, 中产 1880s-1900s"}
+      ],
+      "light": [
+        {"d": "一束松明子", "b": "松", "w": 4, "tier": 1, "tier_max": 2, "self": true, "note": "穷户, 温饱以上改点灯烛"},
+        {"d": "一盏豆油灯", "b": "油", "w": 5, "tier": 1, "self": true, "note": "植物油灯, 全期"},
+        {"d": "几支牛羊脂蜡烛", "b": "烛", "w": 3, "tier": 1, "note": "tallow candle"},
+        {"d": "一盏煤油灯", "b": "油", "w": 5, "tier": 1, "tech": "distillation", "good": "oil", "note": "洋油灯, 穷户亦可及"},
+        {"d": "一盏煤气灯", "b": "气", "w": 3, "tier": 3, "tech": "urbanization", "requires": "urban", "good": "coal", "note": "城市煤气"},
+        {"d": "一盏电灯", "b": "电", "w": 3, "tier": 3, "tech": "electrical_generation", "requires": "urban", "good": "electricity", "note": "电灯入户"}
+      ],
+      "furnish": [
+        {"d": "一张木桌与几条板凳", "b": "木", "w": 5, "tier": 1, "self": true, "note": "穷户全部家当"},
+        {"d": "一只装衣物的旧木箱", "b": "箱", "w": 4, "tier": 1, "self": true, "note": "箱笼"},
+        {"d": "一张架在条凳上的木床", "b": "床", "w": 3, "tier": 1, "self": true},
+        {"d": "一只碗橱与一张衣柜", "b": "柜", "w": 3, "tier": 3, "good": "furniture", "note": "市购家具"},
+        {"d": "一只座钟", "b": "钟", "w": 2, "tier": 3, "good": "furniture", "note": "中产地位物"},
+        {"d": "一台缝纫机", "b": "机", "w": 2, "tier": 3, "tech": "mechanical_tools", "good": "furniture", "note": "家用缝纫机 1860s 起"},
+        {"d": "几件摆在柜上的瓷器", "b": "瓷", "w": 2, "tier": 3, "good": "porcelain", "note": "瓷器陈设"},
+        {"d": "玻璃杯盏与一面镜子", "b": "玻", "w": 2, "tier": 3, "good": "glass"},
+        {"d": "墙上挂着风景画, 地上铺了地毯", "b": "画", "w": 2, "tier": 4, "good": "fine_art", "note": "富户陈设"},
+        {"d": "桌上摆着一部电话", "b": "话", "w": 1, "tier": 4, "tech": "telephone", "good": "telephones"},
+        {"d": "柜上放着一台收音机", "b": "机", "w": 1, "tier": 4, "tech": "radio", "good": "radios"}
+      ],
+      "near": [
+        {"d": "出门全凭一双脚", "b": "步", "w": 5, "tier": 1, "self": true, "note": "全球穷人默认, 至 1936"},
+        {"d": "挑担或背篓运东西", "b": "担", "w": 3, "tier": 1, "self": true},
+        {"d": "套上牛车或骡车", "b": "车", "w": 4, "tier": 2, "requires": "livestock", "note": "畜力车"},
+        {"d": "骑驴或骑马", "b": "骑", "w": 2, "tier": 2, "requires": "livestock"},
+        {"d": "摆渡船过河", "b": "舟", "w": 3, "tier": 1, "requires": "river", "note": "渡口"},
+        {"d": "搭一程公共马车", "b": "车", "w": 3, "tier": 2, "requires": "urban", "good": "transportation", "note": "omnibus 1820s-30s"},
+        {"d": "坐一程马拉有轨车", "b": "车", "w": 2, "tier": 2, "tech": "urbanization", "requires": "urban", "good": "transportation", "note": "horsecar"},
+        {"d": "骑一辆自行车", "b": "车", "w": 3, "tier": 2, "tech": "bessemer_process", "good": "transportation", "note": "安全自行车 1885 后大众化"},
+        {"d": "乘电车穿城", "b": "车", "w": 2, "tier": 3, "tech": "electric_railway", "requires": "urban", "good": "transportation", "note": "电动电车"}
+      ],
+      "far": [
+        {"d": "走几十里路去邻县", "b": "步", "w": 4, "tier": 1, "self": true},
+        {"d": "搭一程驿车走官道", "b": "车", "w": 3, "tier": 2, "requires": "road", "good": "transportation", "note": "驿路马车"},
+        {"d": "坐一趟三等车厢", "b": "rail", "w": 4, "tier": 2, "tech": "railways", "requires": "rail", "good": "transportation", "note": "穷人的远行方式"},
+        {"d": "坐一回二等车厢", "b": "rail", "w": 2, "tier": 4, "tech": "railways", "requires": "rail", "good": "transportation"},
+        {"d": "买一张统舱船票", "b": "船", "w": 3, "tier": 2, "tech": "paddle_steamer", "requires": "harbor", "good": "transportation", "note": "甲板/统舱"},
+        {"d": "坐长途汽车进城", "b": "车", "w": 2, "tier": 3, "tech": "combustion_engine", "requires": "road_big", "good": "transportation"},
+        {"d": "自己开一辆汽车", "b": "车", "w": 2, "tier": 4, "tech": "combustion_engine", "good": "automobiles", "note": "富户自备车"}
+      ]
+    },
+    "generic_tropical": {"label": "热带通用（未编目热带州）", "note": "待编目", "wear": [], "feet": [], "warm": [], "dwelling": [], "heat": [], "light": [], "furnish": [], "near": [], "far": []},
+    "generic_boreal": {"label": "北方针叶林/寒带通用", "note": "待编目", "wear": [], "feet": [], "warm": [], "dwelling": [], "heat": [], "light": [], "furnish": [], "near": [], "far": []},
+    "steppe_central_asia": {"label": "中亚草原", "note": "待编目", "wear": [], "feet": [], "warm": [], "dwelling": [], "heat": [], "light": [], "furnish": [], "near": [], "far": []},
+    "volga_rye_wheat": {"label": "伏尔加黑麦小麦带", "note": "待编目", "wear": [], "feet": [], "warm": [], "dwelling": [], "heat": [], "light": [], "furnish": [], "near": [], "far": []},
+    "east_asia_rice": {"label": "东亚稻作圈", "note": "待编目", "wear": [], "feet": [], "warm": [], "dwelling": [], "heat": [], "light": [], "furnish": [], "near": [], "far": []},
+    "caribbean_tropical": {"label": "加勒比热带", "note": "待编目", "wear": [], "feet": [], "warm": [], "dwelling": [], "heat": [], "light": [], "furnish": [], "near": [], "far": []},
+    "mesoamerica_maize": {"label": "墨西哥玉米带", "note": "待编目", "wear": [], "feet": [], "warm": [], "dwelling": [], "heat": [], "light": [], "furnish": [], "near": [], "far": []}
+  },
+
+  "cultures": {
+    "default": {"label": "通用", "avoid": [], "banks": {}}
+  }
+}

@@ -258,6 +258,17 @@ DEFAULT_CONFIG = {
     # food_self_layer_enabled=False 时禁止写篮子外的家常自给食材 (纯篮子纪律)。
     "food_zone_enabled": True,
     "food_self_layer_enabled": True,
+    # 人群采访「衣食住行」素材层 (2026-09): 与食物风味同管线, 追加 衣着/居所/出行
+    # 三条素材行, 并把该品类月消费数字并入同行 (方案甲: 数量归段+风味合流)。
+    # 门槛一律取自存档与烘焙数据: 科技 (tech_keys) × 州级地貌/农产/路网档位 ×
+    # 篮内商品 × 生活水平档 × 报告月季令 —— 不使用年代 since 门槛。
+    # life_flavor_enabled=False 完全关闭 (回退旧平铺数量行);
+    # life_self_layer_enabled=False 剔除家常自给层条目 (自织衣物/自建屋/步行等
+    # 非外购项, 即纯篮子纪律); life_basket_regroup_enabled=False 时数量行回退
+    # 旧的单行平铺口径。
+    "life_flavor_enabled": True,
+    "life_self_layer_enabled": True,
+    "life_basket_regroup_enabled": True,
     # 报告日期随机化 (2026-09): 自动存档恒在 1.1, 报告月恒为 1, 时令风味恒为
     # 冬季; 开启后每存档年抽一个出版日期 (年份=存档年, 月份∈[存档月,12]),
     # 写入 date/report_month 并随快照/raw 持久化, 真实存档日期另存 save_date。
@@ -1353,6 +1364,14 @@ FOOD_FLAVOR_HINT = ("资料给出【灶火与饭食】行时把它们写活：�
                     "灶台边的一餐，落到受访者的时辰与具体吃食上；写到哪样菜、哪样火，"
                     "以资料出现者为限。")
 
+# 「衣食住行」素材行写作提示 (2026-09): 衣着/居所/出行三行与灶火/饭食同源,
+# 均由数据层确定性给出 (布料可及性、住屋形制、灯火与车船的年代由 life_cuisine.json
+# 与州级信号兜死), 提示词只承担把资料行化入叙事的创作性工作。
+LIVING_FLAVOR_HINT = ("资料给出【衣着】【居所】【出行】行时把它们写活："
+                      "布料的质地与旧补的针脚、屋里的光与暖、出门的脚力与路况，"
+                      "落到受访者的时辰与去处上；写到哪样衣料、哪样灯火、哪样车船，"
+                      "以资料出现者为限。")
+
 SECTION_DEFS = [
     ("headline", "头版", "一句话导语，概括本年度最大事态；须点名国名与年份。"),
     ("war", "战事专电", "报道去年（上一历年）发生的战事：对阵双方（本国参战或列强参战，仅列主要参加者）、"
@@ -1387,15 +1406,15 @@ SECTION_DEFS = [
      "以访谈体写衣食住行、收入支出、受抚养人口与生活水平；须体现该人群政治倾向"
      "（激进派/效忠派占该人群百分比）与参与比例最高的两个政治运动，"
      "以给定数据为准；「预期寿命」行为按当地死亡情形的风格化估算，融入叙事作风味。"
-     + FOOD_FLAVOR_HINT),
+     + FOOD_FLAVOR_HINT + LIVING_FLAVOR_HINT),
     ("peer", "邻里富户", "与民生访谈同一建筑内生活水平最高的人群（富户），"
      "以同样的访谈体写其衣食住行与收支，并体现该人群政治倾向与参与比例最高的两个政治运动，"
      "与民生访谈形成贫富对照，以给定数据为准；「预期寿命」行为按当地死亡情形的风格化估算，"
-     "融入叙事作风味。" + FOOD_FLAVOR_HINT),
+     "融入叙事作风味。" + FOOD_FLAVOR_HINT + LIVING_FLAVOR_HINT),
     ("unemployed", "失业民生", "仅当样本州失业率超过5%时发送：报道该州失业状况，"
      "采访失业人群中人口最多的一群（同访谈体），体现给定失业率，并体现该人群政治倾向"
      "与参与比例最高的两个政治运动，以给定数据为准；「预期寿命」行为按当地死亡情形的风格化估算，"
-     "融入叙事作风味。" + FOOD_FLAVOR_HINT),
+     "融入叙事作风味。" + FOOD_FLAVOR_HINT + LIVING_FLAVOR_HINT),
     ("comment", "本报评论", "编辑部评论，结合历年发展对照，评述国运与民生之变迁。"),
     ("ads", "广告与启示", "围绕本期提供的已研发科技创作一两条趣味广告："
      "至少一条须直接体现所选科技，富有时代气息。"),
@@ -3603,13 +3622,42 @@ def _goods_unit_price_text(data, g, unit=None):
             f"{format_money(price, unit, _fx_rate(data, unit))}")
 
 
-def _consumption_breakdown_lines(profile, unit, rate=None):
+# 家庭消费品 → 衣食住行主类别 (「衣食住行」素材层, 2026-09): 一个商品只归一个
+# 主类别, 其月消费数字只在对应品类行出现一次 (防重复计数)。燃料 (wood/coal/
+# oil/electricity) 归 home, 但其数量仍留在「灶火」行 (与既有口径一致), 居所行
+# 只写取暖/照明/器用的措辞。表外高价品 (cloth/silk/gold/automobiles/telephones/
+# radios) 一并归位, 保证分类完备。
+_LIFE_GOODS_CATEGORY = {
+    "fabric": "wear", "clothes": "wear", "luxury_clothes": "wear",
+    "cloth": "wear", "silk": "wear",
+    "grain": "food", "food": "food", "fish": "food", "fruit": "food",
+    "groceries": "food", "meat": "food", "livestock": "food",
+    "sugar": "food", "coffee": "food", "tea": "food", "wine": "food",
+    "liquor": "food", "tobacco": "food", "opium": "food",
+    "wood": "home", "coal": "home", "oil": "home", "electricity": "home",
+    "furniture": "home", "luxury_furniture": "home", "glass": "home",
+    "paper": "home", "porcelain": "home", "fine_art": "home",
+    "gold": "home", "services": "home", "telephones": "home", "radios": "home",
+    "transportation": "travel", "automobiles": "travel",
+}
+
+# 品类 key → 出文行标签见 _LIFE_CATEGORY_LABEL 的用法 (衣着/居所/出行 三行由
+# _living_flavor_lines 直接拼写; 食的数量并入食物管线的饭食行)。
+
+
+def _consumption_breakdown_lines(profile, unit, rate=None, regroup=False,
+                                 grouped_out=None):
     """访谈板块消费结构: 返回 [金额行, 数量行]; 数据不足返回 []。
     profile 为 family_interview/top_sol_peer/unemployed_interview 快照。
     实物量口径 (2026-09): 表内商品查 data/household_basket_by_sol.json 的
     SoL 分档基准篮子 (每人每月的显式函数), 表外商品回退「金额 ÷ 市价 × ppu」
     并按 SoL 阻尼; 封顶一律走饱和曲线, 不再硬截断。富户绝对金额封顶只在无
-    基准篮子时生效 (有表时实物量已由生活水平决定, 与金额脱钩)。"""
+    基准篮子时生效 (有表时实物量已由生活水平决定, 与金额脱钩)。
+
+    regroup=True (2026-09 方案甲): 不输出平铺的「主要消费商品月消费」行,
+    改把各品类数量文本写入 grouped_out (dict: wear/food/home/travel/misc →
+    [数量文本]), 由「衣食住行」素材层并入衣着/饭食/居所/出行各行同行显示;
+    grouped_out 为 None 时数量文本不落地 (仅取金额行)。"""
     br = (profile or {}).get("budget_rates") or {}
     wife_works = bool(profile.get("wife_works"))
     workers = 1 + (1 if wife_works else 0)
@@ -3750,6 +3798,7 @@ def _consumption_breakdown_lines(profile, unit, rate=None):
                     staple_qty[k] = hh_kcal_month * share / kcal_kg
     ordered = sorted(items, key=lambda it: -(it[2] or 0))
     qbits = []
+    gbits = {"wear": [], "food": [], "home": [], "travel": [], "misc": []}
     for key, nm, w, dv in ordered:
         if not nm:
             continue
@@ -3805,7 +3854,14 @@ def _consumption_breakdown_lines(profile, unit, rate=None):
             continue
         # 耐用品/稀疏商品一律按四舍六入五成双取整 (见 _fmt_month_qty);
         # 油→煤油
-        qbits.append(_fmt_month_qty(_consumption_goods_name(nm), q, unit_))
+        _qtext = _fmt_month_qty(_consumption_goods_name(nm), q, unit_)
+        qbits.append(_qtext)
+        gbits[_LIFE_GOODS_CATEGORY.get(key, "misc")].append(_qtext)
+    if regroup:
+        # 方案甲: 数量不再平铺一行, 交由衣食住行素材层并入各品类行
+        if grouped_out is not None:
+            grouped_out.update({k: v for k, v in gbits.items() if v})
+        return out
     if qbits:
         out.append("- 主要消费商品月消费：" + "、".join(qbits) + "。")
     return out
@@ -4358,6 +4414,22 @@ def _load_food_json():
     return _FOOD_JSON_CACHE
 
 
+_LIFE_JSON_CACHE = None
+
+
+def _load_life_json():
+    """读取 data/life_cuisine.json (衣食住行素材表; 惰性缓存, 失败回退空)。"""
+    global _LIFE_JSON_CACHE
+    if _LIFE_JSON_CACHE is None:
+        p = os.path.join(SCRIPT_DIR, "data", "life_cuisine.json")
+        try:
+            with open(p, encoding="utf-8") as fp:
+                _LIFE_JSON_CACHE = json.load(fp) or {}
+        except Exception:
+            _LIFE_JSON_CACHE = {}
+    return _LIFE_JSON_CACHE
+
+
 def _tier_of(sol):
     """生活水平 → 档位 1..5 (T1 果腹<5 / T2 糊口5-9 / T3 温饱10-14 /
     T4 小康15-19 / T5 富足20-39; 40+ 并入 5)。"""
@@ -4423,7 +4495,7 @@ def _food_state_facts(region_key, region_name):
     if not zid:
         zid = _band_generic_zone(st.get("lat_band") or "temperate")
     return {"zone": zid, "hemisphere": st.get("hemisphere", "north"),
-            "band": st.get("lat_band")}
+            "band": st.get("lat_band"), "state": st, "region_key": rk}
 
 
 def _food_zone_banks(cuisine, zid, band):
@@ -4688,6 +4760,333 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
     return lines
 
 
+# ===========================================================================
+# 「衣食住行」素材管线 (2026-09 方案甲): 与食物风味同构 (区×族×档×时×篮),
+# 另加两重门槛 —— 科技 (存档 tech_keys, 玩家国已研发) 与 州级地貌/农产/路网
+# 档位 —— **不使用年代 since**。候选池 = zone bank ∪ culture bank, 出文三行
+# (衣着/居所/出行); 该品类月消费数字并入同行, 食的数字并入饭食行。
+# 出文名按槽位做程序端规范化 (度量词/谓语句/动词短语), 保证表可粗写而句必通顺。
+# ===========================================================================
+
+# 州级信号 ← food_zones.json.states 的 traits / farms / subsistence
+_LIFE_TRAIT_TIMBER = ("forest", "siberian_terrain", "scandinavian", "amazon",
+                      "congo", "indochinese", "chestnuts")
+_LIFE_TRAIT_STONE = ("alps", "andes", "cordilleras", "sierra", "zagros",
+                     "rocky_mountains", "volcanic_soil", "terra_rossa")
+_LIFE_TRAIT_DRY = ("sahara", "sahel", "desert", "steppe", "pampas")
+_LIFE_TRAIT_COLD = ("siberian", "scandinavian", "arctic", "tundra")
+# 度量词前缀 (槽位模板自带度量词时先剥掉, 防「脚上是一双一双草鞋」)
+_LIFE_MEASURE_PREFIX = ("一双", "一件", "一条", "一套", "一顶", "一把", "一只",
+                        "一张", "一床", "一副", "一袭", "一杆", "一领", "一座",
+                        "一间", "几支", "一盏", "一台", "一辆", "一束", "一对")
+# 居所槽位里已是完整小句的起首 (此时不再套模板)
+_LIFE_CLAUSE_HEADS = ("墙上", "地上", "桌上", "柜上", "屋里", "床头", "灶边")
+# 九个槽位 (空槽位判定用; 目标 zone 编目为空时按纬度带回退泛型带)
+_LIFE_SLOTS = ("wear", "feet", "warm", "dwelling", "heat", "light",
+               "furnish", "near", "far")
+
+
+def _life_zone_bank(zones, zid, band):
+    """取 zone bank; 目标 zone 无编目或九槽全空时, 按纬度带回退泛型带 (宁平勿奇)。"""
+    def _has(b):
+        return bool(b) and any(b.get(s) for s in _LIFE_SLOTS)
+
+    b = (zones or {}).get(zid)
+    if _has(b):
+        return b
+    gz = _band_generic_zone(band)
+    if gz != zid and _has((zones or {}).get(gz)):
+        return zones[gz]
+    return b or (zones or {}).get(gz) or {}
+
+
+def _life_state_signals(facts, state_facts=None):
+    """州级信号集合 (requires 取值域): 烘焙的州级地貌/农产/生计 + 州情档位。
+
+    州情档位来自 build_state_flavor 落盘的结构化 facts (road_key/rail_key/
+    urban_lv); 旧快照缺该字段时, 路网/铁路/城邑一类条目自动不开槽 (宁平勿奇)。"""
+    sig = set()
+    st = (facts or {}).get("state") or {}
+    traits = " ".join(str(t) for t in (st.get("traits") or []))
+    farms = [str(f) for f in (st.get("farms") or [])]
+    if any(t in traits for t in _LIFE_TRAIT_TIMBER):
+        sig.add("timber")
+    if any(t in traits for t in _LIFE_TRAIT_STONE):
+        sig.add("stone")
+    if any(t in traits for t in _LIFE_TRAIT_DRY):
+        sig.add("dry")
+    if "_river" in traits or st.get("fish"):
+        sig.add("river")
+    if "natural_harbors" in traits:
+        sig.add("harbor")
+    if "cotton" in farms:
+        sig.add("cotton")
+    if "silk" in farms:
+        sig.add("silk")
+    if "livestock" in farms:
+        sig.add("livestock")
+    if st.get("subsistence") == "pasture" or "livestock" in farms:
+        sig.add("pasture")
+    band = st.get("lat_band") or ""
+    if band in ("cold", "arctic") or any(t in traits for t in _LIFE_TRAIT_COLD):
+        sig.add("cold")
+    sf = state_facts or {}
+    road = sf.get("road_key")
+    if road in ("road_post", "road_highway", "road_turnpike"):
+        sig.add("road")
+    if road in ("road_highway", "road_turnpike"):
+        sig.add("road_big")
+    if sf.get("rail_key"):
+        sig.add("rail")
+    try:
+        ulv = int(sf.get("urban_lv") or 0)
+    except (TypeError, ValueError):
+        ulv = 0
+    if ulv >= 5:
+        sig.add("urban")
+    if ulv >= 10:
+        sig.add("city")
+    return sig
+
+
+def _life_tech_ok(tech, tech_keys):
+    """科技门槛: 存档 tech_keys (玩家国已研发) 全含才放行; 无科技数据一律不放行。"""
+    if not tech:
+        return True
+    if not tech_keys:
+        return False
+    reqs = tech if isinstance(tech, (list, tuple)) else [tech]
+    have = tech_keys if isinstance(tech_keys, (set, frozenset)) else set(tech_keys)
+    return all(t in have for t in reqs)
+
+
+def _life_entry_ok(e, tier, season, tech_keys, have_goods, signals, self_layer):
+    """life 条目过滤: 自给层/档位/季令/科技/州级信号/篮内商品 六闸。"""
+    if not isinstance(e, dict) or not e.get("d"):
+        return False
+    if e.get("self") and not self_layer:
+        return False
+    if tier < (e.get("tier") or 1):
+        return False
+    tmax = e.get("tier_max")
+    if isinstance(tmax, (int, float)) and tier > tmax:
+        return False
+    seas = e.get("season") or "*"
+    if seas != "*" and seas != season:
+        return False
+    if not _life_tech_ok(e.get("tech"), tech_keys):
+        return False
+    req = e.get("requires")
+    if req:
+        reqs = req if isinstance(req, (list, tuple)) else [req]
+        if any(r not in signals for r in reqs):
+            return False
+    good = e.get("good")
+    if good:
+        goods_req = good if isinstance(good, (list, tuple)) else [good]
+        if any(g not in have_goods for g in goods_req):
+            return False
+    return True
+
+
+def _life_pool(zbank, cbanks, slot, ctx):
+    """合并 zone bank ∪ culture bank 并过滤; 出文名走 _dish_display 去注释。"""
+    out = []
+    for src in (zbank, cbanks):
+        for e in ((src or {}).get(slot) or []):
+            if not _life_entry_ok(e, ctx["tier"], ctx["season"], ctx["tech"],
+                                  ctx["have"], ctx["signals"], ctx["self_layer"]):
+                continue
+            raw = str(e.get("d") or "")
+            if any(tok and tok in raw for tok in ctx["avoid"]):
+                continue
+            e2 = dict(e)
+            e2["d"] = _dish_display(raw)
+            out.append(e2)
+    return out
+
+
+def _life_take(rnd, entries, used):
+    """加权抽 1 项; used 为同品类已用主料标签 (b), 排除后无候选则回退不排除。"""
+    if not entries:
+        return None
+    cand = [e for e in entries if e.get("b") not in used]
+    e = _bank_choose(rnd, cand or entries)
+    if e and e.get("b"):
+        used.add(e["b"])
+    return e
+
+
+def _life_bare(d):
+    """剥掉条目前的度量词 (槽位模板自带度量词时用)。"""
+    for p in _LIFE_MEASURE_PREFIX:
+        if d.startswith(p):
+            return d[len(p):]
+    return d
+
+
+def _life_is_clause(d):
+    """条目是否已是完整小句 (含逗号或以处所词起首), 是则不再套模板。"""
+    return ("，" in d) or d.startswith(_LIFE_CLAUSE_HEADS)
+
+
+def _life_seg(rnd, slot, d):
+    """槽位句: 按槽位语法套用变体模板 (确定性轮换), 保证与表内条目拼接通顺。"""
+    if slot == "wear":
+        return rnd.choice([f"身上是{d}", f"家常穿{d}", f"穿的是{d}"])
+    if slot == "feet":
+        if ("赤脚" in d) or ("赤足" in d) or d.startswith("赤"):
+            return rnd.choice([d, f"常年{d}", "光着一双脚"])
+        return rnd.choice([f"脚上{d}", f"脚上穿着{_life_bare(d)}",
+                           f"脚踩{_life_bare(d)}"])
+    if slot == "warm":
+        return rnd.choice([f"冬日里再加{d}", f"入冬添{d}", f"冷天披上{d}"])
+    if slot == "dwelling":
+        return rnd.choice([f"住在{d}", f"住处是{d}", f"一家子挤在{d}"])
+    if slot == "heat":
+        base = d
+        for tail in ("兼作取暖", "兼取暖", "取暖", "御寒"):
+            if base.endswith(tail) and len(base) > len(tail):
+                base = base[: -len(tail)]
+                break
+        return rnd.choice([f"冬天靠{base}取暖", f"入冬靠{base}御寒",
+                           f"冷天守着{base}"])
+    if slot == "light":
+        return rnd.choice([f"入夜点{d}", f"夜里点{d}", f"照明靠{d}"])
+    if slot == "furnish":
+        if _life_is_clause(d):
+            return d
+        return rnd.choice([f"屋里还有{d}", f"家当里有{d}", f"屋里摆着{d}"])
+    if slot == "near":
+        base = d
+        for head in ("出门", "日常", "平时", "外出"):
+            if base.startswith(head) and len(base) > len(head):
+                base = base[len(head):]
+                break
+        return rnd.choice([f"出门{base}", f"平时{base}", base])
+    # far
+    base = d
+    for head in ("出门", "远行", "出远门"):
+        if base.startswith(head) and len(base) > len(head):
+            base = base[len(head):]
+            break
+    return rnd.choice([f"远行时{base}", f"出远门{base}", f"远路{base}"])
+
+
+def _life_join(segs, nums):
+    """品类行: 风味分句以「，」连, 数量以「；」后缀; 只有数字时也能成行。"""
+    body = "，".join(s for s in segs if s)
+    if nums:
+        if body:
+            body += "；" + "、".join(nums)
+        else:
+            body = "、".join(nums)
+    return body + "。" if body else ""
+
+
+def _life_flavor_on():
+    """衣食住行素材层是否启用 (开关 + 表已就绪)。关闭时调用方回退旧平铺数量行。"""
+    try:
+        if not bool(load_config().get("life_flavor_enabled", True)):
+            return False
+    except Exception:
+        return False
+    lc = _load_life_json()
+    return bool(lc.get("zones") or lc.get("cultures"))
+
+
+def _living_flavor_lines(goods, year=None, religion=None, seed_key="",
+                         *, sol=None, culture_key=None, region_key=None,
+                         region_name=None, month=None, tech_keys=None,
+                         state_facts=None, grouped=None):
+    """衣着/灶火/饭食/居所/出行 五行素材 (确定性, 与食物风味同种子体系)。
+
+    grouped: _consumption_breakdown_lines(regroup=True) 落下的品类数量文本
+    {wear/food/home/travel/misc: [文本]}, 并入对应品类行 (方案甲合流)。
+    返回行列表 (可为空字符串过滤后为空); 无可用数据时返回 []。"""
+    try:
+        cfg = load_config()
+        salt = str(cfg.get("food_flavor_salt") or "")
+        self_layer = bool(cfg.get("life_self_layer_enabled", True))
+    except Exception:
+        salt = ""
+        self_layer = True
+    year = year if isinstance(year, (int, float)) else 9999
+    tier = _tier_of(sol)
+    lc = _load_life_json()
+    facts = _food_state_facts(region_key, region_name)
+    band = (facts or {}).get("band") or "temperate"
+    zones = lc.get("zones") or {}
+    zid = (facts or {}).get("zone") or _band_generic_zone(band)
+    zbank = _life_zone_bank(zones, zid, band)
+    cult = (lc.get("cultures") or {}).get(culture_key) or {}
+    cbanks = cult.get("banks") or {}
+    ctx = {
+        "tier": tier,
+        "season": _season_of(month, (facts or {}).get("hemisphere", "north")),
+        "tech": set(tech_keys or ()),
+        "have": {g.get("key") for g in (goods or []) if g.get("key")},
+        "signals": _life_state_signals(facts, state_facts),
+        "self_layer": self_layer,
+        "avoid": list(cult.get("avoid") or []),
+    }
+    rnd = random.Random(f"{year}|life|{salt}|{seed_key}")
+    grouped = grouped or {}
+
+    def draw(slots):
+        used = set()
+        got = {}
+        for slot in slots:
+            if slot in ("warm", "heat") and ctx["season"] != "winter" \
+                    and "cold" not in ctx["signals"]:
+                continue
+            pool = _life_pool(zbank, cbanks, slot, ctx)
+            e = _life_take(rnd, pool, used)
+            if e:
+                got[slot] = e["d"]
+        return got
+
+    lines = []
+    # ---- 衣着 ----
+    w = draw(("wear", "feet", "warm"))
+    segs = [_life_seg(rnd, s, w[s]) for s in ("wear", "feet", "warm") if s in w]
+    line = _life_join(segs, grouped.get("wear"))
+    if line:
+        lines.append("- 衣着：" + line)
+    # ---- 灶火/饭食 (食物管线, 数量并入饭食行) ----
+    food_lines = []
+    try:
+        food_lines = _food_flavor_lines(
+            goods, year=year, religion=religion, seed_key=seed_key, sol=sol,
+            culture_key=culture_key, region_key=region_key,
+            region_name=region_name, month=month) or []
+    except Exception:
+        food_lines = []
+    food_nums = grouped.get("food") or []
+    merged_food = False
+    for ln in food_lines:
+        if ln.startswith("- 饭食：") and food_nums:
+            merged_food = True
+            ln = ln[:-1] + "；" + "、".join(food_nums) + "。"
+        lines.append(ln)
+    if food_nums and not merged_food:
+        lines.append("- 饭食：" + "、".join(food_nums) + "。")
+    # ---- 居所 ----
+    h = draw(("dwelling", "heat", "light", "furnish"))
+    segs = [_life_seg(rnd, s, h[s])
+            for s in ("dwelling", "heat", "light", "furnish") if s in h]
+    line = _life_join(segs, (grouped.get("home") or []) + (grouped.get("misc") or []))
+    if line:
+        lines.append("- 居所：" + line)
+    # ---- 出行 ----
+    t = draw(("near", "far"))
+    segs = [_life_seg(rnd, s, t[s]) for s in ("near", "far") if s in t]
+    line = _life_join(segs, grouped.get("travel"))
+    if line:
+        lines.append("- 出行：" + line)
+    return lines
+
+
 def render_family(data, style=None):
     """民生访谈: 记者跟踪采访一个随机选取的平民家庭 (存档直读)。"""
     fi = data.get("family_interview")
@@ -4764,7 +5163,11 @@ def render_family(data, style=None):
     rate = _fx_rate(data, unit)
     cgoods = fi.get("consumption_goods") or []
     if cgoods:
-        bl = _consumption_breakdown_lines(fi, unit, rate)
+        life_on = _life_flavor_on()
+        gq = {}
+        bl = _consumption_breakdown_lines(
+            fi, unit, rate, regroup=life_on,
+            grouped_out=(gq if life_on else None))
         if bl:
             L.extend(bl)
         else:
@@ -4772,6 +5175,25 @@ def render_family(data, style=None):
                      for g in cgoods if g.get("name")]
             if names:
                 L.append("- 主要消费商品：" + "、".join(names))
+        if life_on:
+            L.extend(_living_flavor_lines(
+                cgoods, year=data.get("year"), religion=fi.get("religion"),
+                sol=fi.get("sol"), culture_key=fi.get("culture_key"),
+                region_key=fi.get("region_key"), region_name=fi.get("region_name"),
+                month=_report_month_of(data.get("date")),
+                tech_keys=data.get("tech_keys"),
+                state_facts=(fi.get("state_flavor") or {}).get("facts"),
+                grouped=gq,
+                seed_key=f"{data.get('year')}|food|family|{region}"))
+        else:
+            _ff = _food_flavor_lines(
+                cgoods, year=data.get("year"), religion=fi.get("religion"),
+                sol=fi.get("sol"), culture_key=fi.get("culture_key"),
+                region_key=fi.get("region_key"), region_name=fi.get("region_name"),
+                month=_report_month_of(data.get("date")),
+                seed_key=f"{data.get('year')}|food|family|{region}")
+            if _ff:
+                L.extend(_ff)
         price_bits = []
         for g in cgoods:
             t = _goods_unit_price_text(data, g, unit)
@@ -4779,14 +5201,6 @@ def render_family(data, style=None):
                 price_bits.append(t)
         if price_bits:
             L.append("- 主要消费品市价：" + "、".join(price_bits) + "。")
-        _ff = _food_flavor_lines(
-            cgoods, year=data.get("year"), religion=fi.get("religion"),
-            sol=fi.get("sol"), culture_key=fi.get("culture_key"),
-            region_key=fi.get("region_key"), region_name=fi.get("region_name"),
-            month=_report_month_of(data.get("date")),
-            seed_key=f"{data.get('year')}|food|family|{region}")
-        if _ff:
-            L.extend(_ff)
     if fi.get("unemployed"):
         L.append("- 工作状况：失业")
     engel = fi.get("engel_coefficient")
@@ -4926,7 +5340,11 @@ def render_peer(data, style=None):
     rate = _fx_rate(data, unit)
     cgoods = peer.get("consumption_goods") or []
     if cgoods:
-        bl = _consumption_breakdown_lines(peer, unit, rate)
+        life_on = _life_flavor_on()
+        gq = {}
+        bl = _consumption_breakdown_lines(
+            peer, unit, rate, regroup=life_on,
+            grouped_out=(gq if life_on else None))
         if bl:
             L.extend(bl)
         else:
@@ -4934,6 +5352,25 @@ def render_peer(data, style=None):
                      for g in cgoods if g.get("name")]
             if names:
                 L.append("- 主要消费商品：" + "、".join(names))
+        if life_on:
+            L.extend(_living_flavor_lines(
+                cgoods, year=data.get("year"), religion=peer.get("religion"),
+                sol=peer.get("sol"), culture_key=peer.get("culture_key"),
+                region_key=peer.get("region_key"), region_name=peer.get("region_name"),
+                month=_report_month_of(data.get("date")),
+                tech_keys=data.get("tech_keys"),
+                state_facts=(peer.get("state_flavor") or {}).get("facts"),
+                grouped=gq,
+                seed_key=f"{data.get('year')}|food|peer|{region}"))
+        else:
+            _ff = _food_flavor_lines(
+                cgoods, year=data.get("year"), religion=peer.get("religion"),
+                sol=peer.get("sol"), culture_key=peer.get("culture_key"),
+                region_key=peer.get("region_key"), region_name=peer.get("region_name"),
+                month=_report_month_of(data.get("date")),
+                seed_key=f"{data.get('year')}|food|peer|{region}")
+            if _ff:
+                L.extend(_ff)
         price_bits = []
         for g in cgoods:
             t = _goods_unit_price_text(data, g, unit)
@@ -4941,14 +5378,6 @@ def render_peer(data, style=None):
                 price_bits.append(t)
         if price_bits:
             L.append("- 主要消费品市价：" + "、".join(price_bits) + "。")
-        _ff = _food_flavor_lines(
-            cgoods, year=data.get("year"), religion=peer.get("religion"),
-            sol=peer.get("sol"), culture_key=peer.get("culture_key"),
-            region_key=peer.get("region_key"), region_name=peer.get("region_name"),
-            month=_report_month_of(data.get("date")),
-            seed_key=f"{data.get('year')}|food|peer|{region}")
-        if _ff:
-            L.extend(_ff)
     if peer.get("unemployed"):
         L.append("- 工作状况：失业")
     engel = peer.get("engel_coefficient")
@@ -5062,7 +5491,11 @@ def render_unemployed(data, style=None):
     rate = _fx_rate(data, unit)
     cgoods = uni.get("consumption_goods") or []
     if cgoods:
-        bl = _consumption_breakdown_lines(uni, unit, rate)
+        life_on = _life_flavor_on()
+        gq = {}
+        bl = _consumption_breakdown_lines(
+            uni, unit, rate, regroup=life_on,
+            grouped_out=(gq if life_on else None))
         if bl:
             L.extend(bl)
         else:
@@ -5070,6 +5503,25 @@ def render_unemployed(data, style=None):
                      for g in cgoods if g.get("name")]
             if names:
                 L.append("- 主要消费商品：" + "、".join(names))
+        if life_on:
+            L.extend(_living_flavor_lines(
+                cgoods, year=data.get("year"), religion=uni.get("religion"),
+                sol=uni.get("sol"), culture_key=uni.get("culture_key"),
+                region_key=uni.get("region_key"), region_name=uni.get("region_name"),
+                month=_report_month_of(data.get("date")),
+                tech_keys=data.get("tech_keys"),
+                state_facts=(uni.get("state_flavor") or {}).get("facts"),
+                grouped=gq,
+                seed_key=f"{data.get('year')}|food|unemployed|{region}"))
+        else:
+            _ff = _food_flavor_lines(
+                cgoods, year=data.get("year"), religion=uni.get("religion"),
+                sol=uni.get("sol"), culture_key=uni.get("culture_key"),
+                region_key=uni.get("region_key"), region_name=uni.get("region_name"),
+                month=_report_month_of(data.get("date")),
+                seed_key=f"{data.get('year')}|food|unemployed|{region}")
+            if _ff:
+                L.extend(_ff)
         price_bits = []
         for g in cgoods:
             t = _goods_unit_price_text(data, g, unit)
@@ -5077,14 +5529,6 @@ def render_unemployed(data, style=None):
                 price_bits.append(t)
         if price_bits:
             L.append("- 主要消费品市价：" + "、".join(price_bits) + "。")
-        _ff = _food_flavor_lines(
-            cgoods, year=data.get("year"), religion=uni.get("religion"),
-            sol=uni.get("sol"), culture_key=uni.get("culture_key"),
-            region_key=uni.get("region_key"), region_name=uni.get("region_name"),
-            month=_report_month_of(data.get("date")),
-            seed_key=f"{data.get('year')}|food|unemployed|{region}")
-        if _ff:
-            L.extend(_ff)
     if uni.get("unemployed"):
         L.append("- 工作状况：失业")
     engel = uni.get("engel_coefficient")
