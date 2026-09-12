@@ -1368,7 +1368,7 @@ def _facts_migrants(m, data):
     migs = m.get("migrations") or []
     if not migs:
         return "本年无本国州份迁出记录（可据人口与文化构成写平静的一年）。"
-    lines = ["本国各州迁出记录（人数为档案记录）："]
+    lines = ["本国各州迁出记录（人数为数据给出的人数）："]
     for r in migs[:3]:
         origin = r.get("origin_state") or "未知州"
         target = r.get("target_name") or r.get("target_state") or "未知州"
@@ -1647,7 +1647,7 @@ def _intro_framework(data):
         atk = (b.get("attacker") or {}).get("country") or "未知"
         dfd = (b.get("defender") or {}).get("country") or "未知"
         lines.append(
-            f"档案保留战役{len(battles)}场（最近一场：{b.get('place') or '未知地点'}，"
+            f"资料给出战役{len(battles)}场（最近一场：{b.get('place') or '未知地点'}，"
             f"{_fmt_date(b.get('start_date'))}起，{atk}对{dfd}，"
             f"{BATTLE_STATUS_ZH.get(b.get('status'), b.get('status') or '结果未知')}）。")
     ongoing = [w for w in wars if not w.get("ended")]
@@ -1681,7 +1681,7 @@ def _intro_framework(data):
         lines.append(f"本年度本国各州有{len(migs)}条人口迁移记录（见《迁徙与蜕变》）。")
     convs = m.get("conversions") or []
     if convs and "migration_change" in pool_keys:
-        lines.append(f"档案有{len(convs)}个正在改信/同化的人群样本（见《迁徙与蜕变》）。")
+        lines.append(f"资料给出{len(convs)}个正在改信/同化的人群样本（见《迁徙与蜕变》）。")
     return "\n".join(lines) or "（无额外数据）"
 
 
