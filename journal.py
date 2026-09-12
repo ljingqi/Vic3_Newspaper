@@ -1601,7 +1601,7 @@ def _infamy_band(infamy):
 
 def render_overview(data, history=None):
     L = []
-    capital = data.get('capital', '') or '（数据缺失，请根据国名常识补填该国的广为人知的都城名）'
+    capital = data.get('capital', '') or '（按国名常识补填该国广为人知的都城名）'
     govt_zh = GOVT_NAMES.get(data.get("govt", ""), data.get("govt", "未知"))
     full = full_country_name(data.get('player', '未知'), govt_zh,
                              data.get("govt_law"))
@@ -1686,7 +1686,7 @@ def render_war(data, history=None):
     L = []
     # 只传去年发生的战争: 玩家参战或列强参战, 仅主要参加者; 不含当前交战状态
     L.append("- 以下战事为去年（上一历年）发生的战争记录（本国参战或列强参战，"
-             "仅列主要参加者）；数据不含今年是否处于交战状态，今年战况以给定数据为准。")
+             "仅列主要参加者）；今年战况按资料给出的内容书写。")
     wars = _merged_last_year_wars(data, history)
     if not wars:
         L.append("  (去年无相关战事记录)")
@@ -6126,8 +6126,8 @@ def build_masthead_messages(data, style=DEFAULT_STYLE):
     year = data.get("year", "?")
     # 都城缺失时才下发「按国名常识补填都城名」的指引; 都城已知时不出现该句
     capital = data.get("capital", "")
-    cap_note = capital if capital else "（数据缺失，请根据国名常识选用该国广为人知的都城名）"
-    cap_fallback = ("都城数据缺失，请根据国名常识选用该国广为人知的都城名。"
+    cap_note = capital if capital else "（按国名常识选用该国广为人知的都城名）"
+    cap_fallback = ("都城按国名常识选用该国广为人知的都城名。"
                     if not capital else "")
     # 正式国名: 国名+政体 合并 (大清+专制帝国→大清帝国); 政体字段随之从抬头移除
     full = full_country_name(country, govt_zh, data.get("govt_law"))
@@ -6144,7 +6144,7 @@ def build_masthead_messages(data, style=DEFAULT_STYLE):
         f"{st['masthead']}\n\n"
         f"请据此取报名并撰写抬头。要求：\n{_numbered}"
     )
-    _user_cap = ("都城数据缺失，请根据国名常识选用该国广为人知的都城名"
+    _user_cap = ("都城按国名常识选用该国广为人知的都城名"
                  if cap_fallback else "")
     user_msg = (
         f"本期报纸的关键变量：\n"

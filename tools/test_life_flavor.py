@@ -98,13 +98,109 @@ def _audit_table():
     return d, errs, n, nc
 
 
+def _food_zones():
+    """data/food_zones.json (州 → 食物圈) 与 data/food_cuisine.json (圈池)。"""
+    fd = journal._load_food_json()
+    return (fd.get("zones") or {}).get("zones") or {}, fd.get("cuisine") or {}
+
+
+def test_food_zones_and_diet(goods):
+    """== 9. 食物圈 × 宗教忌口 (2026-09 奥斯曼帝国问题③) ==
+    · 伊斯兰世界三圈已编目且州映射生效;
+    · 穆斯林家庭的饭食行不含猪/燕麦与「0家」;
+    · 忌口两层过滤: 数据表 ban 与关键词硬闸; 非穆斯林对照组仍可出猪肉。"""
+    print("\n== 9. 食物圈 × 宗教忌口 ==")
+    zm, cuisine = _food_zones()
+    zones = cuisine.get("zones") or {}
+    for zid in ("rumelia_anatolia", "levant_arabia", "nile_valley"):
+        check(f"zone「{zid}」已编目", zid in zones, True)
+    check("STATE_SKOPIA → rumelia_anatolia",
+          zm.get("STATE_SKOPIA"), "rumelia_anatolia")
+    check("STATE_KARS → rumelia_anatolia",
+          zm.get("STATE_KARS"), "rumelia_anatolia")
+    check("STATE_ALEPPO → levant_arabia",
+          zm.get("STATE_ALEPPO"), "levant_arabia")
+    check("STATE_LOWER_EGYPT → nile_valley",
+          zm.get("STATE_LOWER_EGYPT"), "nile_valley")
+
+    # 忌口两层: ban 字段与关键词硬闸
+    check("_diet_banned: 标注 ban 的猪肉条目不放过逊尼派",
+          journal._diet_banned("炖猪肉（家常荤）", "pork", "sunni"), True)
+    check("_diet_banned: 未标 ban 但含「猪」也不放过 (关键词硬闸)",
+          journal._diet_banned("某种猪肉菜", None, "sunni"), True)
+    check("_diet_banned: 犹太教同样不放过猪肉",
+          journal._diet_banned("香肠", None, "jewish"), True)
+    check("_diet_banned: 印度教不放过牛肉",
+          journal._diet_banned("炖牛肉（逢节待客）", None, "hindu"), True)
+    check("_diet_banned: 牛奶不属牛肉忌口",
+          journal._diet_banned("鲜牛奶（煮奶）", None, "hindu"), False)
+    check("_diet_banned: 基督徒可用猪肉",
+          journal._diet_banned("炖猪肉（家常荤）", "pork", "protestant"), False)
+
+    # 端到端: 奥斯曼样本州 × 逊尼派, 六期种子全扫
+    meat_goods = [{"key": k, "name": n, "weight": w} for k, n, w in
+                  (("grain", "谷物", 1.0), ("meat", "肉类", 0.6),
+                   ("fish", "鱼类", 0.4), ("groceries", "加工食品", 0.3),
+                   ("fruit", "水果", 0.2), ("tea", "茶叶", 0.3),
+                   ("coffee", "咖啡", 0.2), ("wood", "木材", 1.8))]
+    bad = ("猪", "豕", "豚", "火腿", "培根", "腊肉", "腊肠", "香肠",
+           "咸肉", "腌肉", "熏肉", "燕麦")
+    seen_zones = set()
+    hits = []
+    for seed in ("1836|food|family|于斯屈普", "1837|food|family|东特拉基亚",
+                 "1838|food|family|于斯屈普", "1839|food|family|东特拉基亚",
+                 "1840|food|family|卡尔斯", "1841|food|family|东特拉基亚"):
+        region = seed.rsplit("|", 1)[-1]
+        rk = {"于斯屈普": "STATE_SKOPIA", "东特拉基亚": "STATE_EASTERN_THRACE",
+              "卡尔斯": "STATE_KARS"}[region]
+        zf = journal._food_state_facts(rk, region)
+        seen_zones.add((zf or {}).get("zone"))
+        lines = journal._living_flavor_lines(
+            meat_goods, year=int(seed[:4]), sol=7, month=7, seed_key=seed,
+            grouped={}, religion="sunni", culture_key="turkish",
+            region_key=rk, region_name=region, tech_keys=set())
+        for ln in lines:
+            for b in bad:
+                if b in ln:
+                    hits.append(f"{seed}: {ln}")
+    check("六期种子内 zone 全部落在新圈", seen_zones,
+          {"rumelia_anatolia"})
+    check("穆斯林饭食行不含猪/燕麦 (6 期 × 全行)", hits[:2] or [], [])
+    lines_m = journal._living_flavor_lines(
+        meat_goods, year=1841, sol=7, month=7, seed_key="1841|food|family|东特拉基亚",
+        grouped={}, religion="sunni", culture_key="turkish",
+        region_key="STATE_EASTERN_THRACE", region_name="东特拉基亚",
+        tech_keys=set())
+    joined = "\n".join(lines_m)
+    check("饭食行落在麦制饼/碎麦/抓饭一类新编目上",
+          any(t in joined for t in ("薄麦饼", "发面饼", "圆麦面包", "碎麦饭",
+                                    "抓饭", "酸麦汤", "芝麻圈")), True)
+    # 同一张表同一篮子: 穆斯林不含猪, 基督徒含猪 (忌口只对相应宗教生效)
+    gt = ((cuisine.get("zones") or {}).get("generic_temperate") or {}).get("banks") or {}
+    pork_entry = next((e for e in (gt.get("meat") or [])
+                       if "猪" in str(e.get("d"))), None)
+    check("对照组: generic_temperate 确有猪类条目", bool(pork_entry), True)
+    if pork_entry:
+        check("对照组: 该猪类条目对基督徒放行",
+              journal._bank_entry_ok(pork_entry, 1841, 2, "*", "protestant"), True)
+        check("对照组: 该猪类条目对穆斯林拦下",
+              journal._bank_entry_ok(pork_entry, 1841, 2, "*", "sunni"), False)
+    lines_c = journal._living_flavor_lines(
+        meat_goods, year=1841, sol=7, month=7, seed_key="1841|food|family|东特拉基亚",
+        grouped={}, religion="protestant", culture_key="greek",
+        region_key="STATE_EASTERN_THRACE", region_name="东特拉基亚",
+        tech_keys=set())
+    check("对照组: 基督徒饭食行非空 (忌口不误伤同州其他信仰)",
+          bool([l for l in lines_c if l.startswith("- 饭食")]), True)
+
+
 def main():
     print("== 1. 数据表 schema/覆盖审计 ==")
     d, errs, nz, nc = _audit_table()
     check("data/life_cuisine.json 表审计 (0 问题)", errs[:3] or [], [])
     check("zone 条目数 > 400", nz > 400, True)
     check("culture 条目数 > 800", nc > 800, True)
-    check("8 个 zone 全部有编目", len(d.get("zones") or {}), 8)
+    check("衣食住行表 8 个 zone 全部有编目", len(d.get("zones") or {}), 8)
     check("民系数 >= 60", len(d.get("cultures") or {}) >= 60, True)
     check("每个 zone 九槽齐备",
           all(all((z.get(s) or []) for s in SLOTS)
@@ -274,6 +370,8 @@ def main():
                                      region_key="STATE_URALSK",
                                      tech_keys={"railways"})
     check("同种子两次逐字节一致", a, b)
+
+    test_food_zones_and_diet(goods)
 
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
