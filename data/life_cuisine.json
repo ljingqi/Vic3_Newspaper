@@ -396,6 +396,14 @@
           "tech": "mechanical_tools",
           "good": "coal",
           "note": "中央供暖, 中产 1880s-1900s"
+        },
+        {
+          "d": "一座瓷砖贴面的精工壁炉",
+          "b": "瓷砖炉",
+          "w": 2,
+          "tier": 4,
+          "season": "winter",
+          "note": "Kachelofen 式瓷砖壁炉，中上之家"
         }
       ],
       "light": [
@@ -451,6 +459,20 @@
           "requires": "urban",
           "good": "electricity",
           "note": "电灯入户"
+        },
+        {
+          "d": "几支蜂蜡蜡烛",
+          "b": "蜡",
+          "w": 3,
+          "tier": 3,
+          "note": "蜂蜡蜡烛，中产以上照明"
+        },
+        {
+          "d": "一盏擦得锃亮的铜座油灯",
+          "b": "铜灯",
+          "w": 2,
+          "tier": 4,
+          "note": "富户铜座油灯（植物油/鲸油），不依赖近代科技"
         }
       ],
       "furnish": [
@@ -544,6 +566,13 @@
           "tech": "radio",
           "good": "radios",
           "note": "家用收音机，20c 富户"
+        },
+        {
+          "d": "一架带雕花的木柜与一幅装框的画像",
+          "b": "雕花柜",
+          "w": 1,
+          "tier": 4,
+          "note": "富户陈设，定制或家传"
         }
       ],
       "near": [
@@ -624,6 +653,14 @@
           "requires": "urban",
           "good": "transportation",
           "note": "电动电车"
+        },
+        {
+          "d": "坐上自家备的轻便马车",
+          "b": "马车",
+          "w": 2,
+          "tier": 4,
+          "requires": "livestock",
+          "note": "富户自备马车出行"
         }
       ],
       "far": [
@@ -692,6 +729,14 @@
           "tech": "combustion_engine",
           "good": "automobiles",
           "note": "富户自备车"
+        },
+        {
+          "d": "包一间驿车车厢远行",
+          "b": "包车",
+          "w": 2,
+          "tier": 4,
+          "requires": "road",
+          "note": "富户包驿车，免与众人同挤"
         }
       ]
     },

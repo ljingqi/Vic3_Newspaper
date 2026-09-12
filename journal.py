@@ -5005,7 +5005,13 @@ def _life_tier_weight(e, tier):
     gap = tier - et
     if gap <= 0:
         return 2.0
-    return {1: 1.2, 2: 0.45, 3: 0.22}.get(gap, 0.1)
+    return {1: 1.0, 2: 0.35, 3: 0.12}.get(gap, 0.05)
+
+
+def _life_headwear(d):
+    """是否头饰/帽巾一类的配件 (主衣槽位不取它, 且同一户至多一件头饰)。"""
+    return d.rstrip().endswith(("帽", "头巾", "头饰", "斗笠", "盖头", "包头",
+                                "毡帽", "皮帽", "礼帽", "风帽"))
 
 
 def _life_seg(rnd, slot, d, tier=1):
@@ -5143,13 +5149,23 @@ def _living_flavor_lines(goods, year=None, religion=None, seed_key="",
         if not slots:
             return got
         use_culture = rnd.random() < 0.5
+        head_used = False
         for slot in slots:
             zp = _life_pool(zbank, {}, slot, ctx)
             cp = _life_pool({}, cbanks, slot, ctx)
+            # 主衣槽位取衣着本体 (头饰留给 warm/配件); 同一户至多一件头饰
+            if slot == "wear":
+                zp = ([e for e in zp if not _life_headwear(e["d"])] or zp)
+                cp = ([e for e in cp if not _life_headwear(e["d"])] or cp)
+            elif head_used:
+                zp = [e for e in zp if not _life_headwear(e["d"])]
+                cp = [e for e in cp if not _life_headwear(e["d"])]
             first, second = ((cp, zp) if use_culture else (zp, cp))
             e = _life_pick(rnd, first, second, used, tier=ctx["tier"])
             if e:
                 got[slot] = e["d"]
+                if _life_headwear(e["d"]):
+                    head_used = True
         return got
 
     lines = []
