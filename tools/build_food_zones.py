@@ -54,10 +54,18 @@ _GEO_KEYWORD_ZONE = [
 ]
 
 # 州级覆盖: 地理分组未覆盖的测试集州 / 需要精修的州 → zone
+# 南高加索五州: geographic_region_caucasus_old 未编目, 但 1836 年这五州属奥斯曼与
+# 波斯交界的安纳托利亚东缘食俗圈 (薄饼/碎麦/酸奶同主食), 故手工归入
+# rumelia_anatolia (与 tools/patch_food_zones.py 的州集合同源)。
 _STATE_OVERRIDES = {
     "STATE_SAMARA": "volga_rye_wheat",
     "STATE_SYRDARYA": "steppe_central_asia",
     "STATE_CHELYABINSK": "generic_temperate",
+    "STATE_KARS": "rumelia_anatolia",
+    "STATE_ARMENIA": "rumelia_anatolia",
+    "STATE_AZERBAIJAN": "rumelia_anatolia",
+    "STATE_GEORGIA": "rumelia_anatolia",
+    "STATE_ELIZAVETPOL": "rumelia_anatolia",
 }
 
 _BAND_ZONE = {
