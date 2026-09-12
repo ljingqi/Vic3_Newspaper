@@ -15,6 +15,8 @@ __pycache__/
 #   test_section_normalize.py    （板块排版/体例说明行/署名回归自检）
 #   test_household_basket.py     （家庭消费基准篮子回归自检）
 #   test_life_flavor.py          （「衣食住行」素材层数据表/过滤/确定性回归自检）
+#   test_prompt_audit.py         （提示词硬门槛: 数据管道词/元指令/负向措辞扫描）
+#   test_stock_market.py         （股市回归 + 大盘概况分支自检, 读快照不重熔）
 #   check_measure_consistency.py （会话实物量/金额口径体检脚本）
 #   backfill_stock_turnover.py   （给已落盘 raw JSON 补月换手率, 免重熔存档）
 tools/*
@@ -27,6 +29,8 @@ tools/*
 !tools/test_section_normalize.py
 !tools/test_household_basket.py
 !tools/test_life_flavor.py
+!tools/test_prompt_audit.py
+!tools/test_stock_market.py
 !tools/check_measure_consistency.py
 !tools/backfill_stock_turnover.py
 Source/
