@@ -187,6 +187,23 @@ python journal_save.py watch                 :: 持续监控自动存档(建议�
 | `python journal.py regen <年份> [--player 国家名]` | 用已保存的原始数据重新生成某年报纸；`--player` 可在旧数据缺玩家名时补填并按国名决定文件夹，例如 `regen 1836 --player 法兰西`（会在全部分档文件夹中查找该年份数据） |
 | `python journal.py test-llm` | 测试 DeepSeek API 连通性 |
 | `python journal.py config` | 打印当前生效的配置（隐藏密钥） |
+| `python tools/test_life_flavor.py` | 「衣食住行/食物圈」素材层回归自检（数据表 × 过滤 × 忌口 × 确定性，不调 API） |
+| `python tools/test_prompt_audit.py` | **提示词硬门槛**：扫 `SECTION_DEFS` × 全文化圈全档位 `style` 字段 × 运行时 system/user × 杂志 `ARTICLES.req`，命中数据管道词 / 元指令 / 负向措辞即 FAIL |
+| `python tools/test_stock_market.py` | 股市回归 + 大盘概况分支自检（读快照，不重熔） |
+| `python tools/test_style_sphere.py` | 文风文化圈轴回归自检（含负向词扫描） |
+| `python tools/test_section_normalize.py` | 板块排版 / 体例说明行 / 署名回归自检 |
+| `python tools/test_household_basket.py` | 家庭消费基准篮子回归自检 |
+
+**提示词纪律**（改提示词前后各跑一次 `test_prompt_audit.py`）：
+
+1. **正向表述**：给模型的指令一律写「要做什么」（见 `.agents/skills/no-negative-prompts`）。
+2. **程序优先**：凡程序能确定性完成的事（数字、句式、家数、估算、抬头剔除）一律做在代码/数据里，
+   提示词只承担创作性写作。凡是「程序已算好、却还写在提示词里」的指令，模型都会把它写进正文
+   （奥斯曼测试集实测：模型照抄「按当地死亡情形的风格化估算」）。
+3. **分层**：`style.*` 只放文风与取材规则，`SECTION_DEFS` 只放「这一篇写什么话题」，
+   事实与数字一律走 `render_*` 的事实行。
+4. **收尾兜底**：`_normalize_section_text` 剔除抬头回显、重复标题、编辑体例说明行、自写署名行、
+   元指令短语与零家数分句；新增提示词要求之前，先想清楚能否在这一层确定性完成。
 
 ---
 
@@ -413,7 +430,7 @@ python journal_save.py watch                 :: 持续监控自动存档(建议�
   模型照写）；
 - **素材全部来自存档**：主角/反派/配角取真实人物样本（民生访谈家庭、士兵、平民、利益集团
   领袖、罪案人物等，姓名由程序按文化+种子生成），背景取都城/州/州情风味行，主题事件取
-  真实战役/法律/疫情/罪案/移民/股市记录，数字一律以资料为准；
+  真实战役/法律/疫情/罪案/移民/股市记录，数字按资料给出的写法书写；
 - **称谓随科技演进**：存档已研发 `film` 发明（或年份达 1895）前称「新剧」，之后称
   「电影剧本」；7 槽骨架与流程不变；
 - **LLM 分工**：片名 1 次 + 分幕 3 次调用（`movie_script_mode=full`，每幕 800~1200 字）；
