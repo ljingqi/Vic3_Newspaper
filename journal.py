@@ -4093,10 +4093,24 @@ _FUEL_STOVES = {
     "electricity": ("电炉", 1890, None),
 }
 
-# 宗教忌口 → 命中该忌口的宗教键集合 (与快照 religion 字段同键)
+# 宗教忌口 → 命中该忌口的宗教键集合 (与快照 religion 字段同键; 键全集见
+# tools/gen_mod.py 的宗教表: 三基督系 + 三伊斯兰系 + 犹太 + 三佛教 + 儒/印度/神道/
+# 锡克/泛灵/无神)。表内按「饮食律明文禁食」归并:
+#   pork: 伊斯兰各派 + 犹太各派 + 锡克(部分戒律) —— 猪肉及其制品一律不放行;
+#   beef: 印度教各派 + 锡克(牛为圣) —— 牛肉及其制品一律不放行。
 _RELIGION_BANS = {
-    "pork": {"sunni", "shiite", "ibadi", "jewish"},
-    "beef": {"hindu"},
+    "pork": {"sunni", "shiite", "ibadi", "ismaili", "alawi", "druze",
+             "jewish", "jewish_orthodox", "jewish_reform", "sikh"},
+    "beef": {"hindu", "sikh"},
+}
+
+# 忌口关键词硬闸 (2026-09): 数据表漏标 ban 时仍拦得住。
+# 只列**明确是该肉本身或其制品**的词: 「牛」不进表 (牛奶/牛油不属牛肉忌口,
+# 「牛」字会误伤「牛奶」「奶粥」), 「奶」「乳」「脂」同理不进表。
+_DIET_FORBIDDEN_TOKENS = {
+    "pork": ("猪", "豕", "豚", "火腿", "培根", "腊肉", "腊肠", "香肠",
+             "咸肉", "腌肉", "熏肉", "肉肠", "肉冻"),
+    "beef": ("牛肉", "牛腩", "牛腱", "牛排", "牛骨", "小牛肉", "犊肉"),
 }
 
 # 食品商品 → 菜品候选篮 (2026-09 改造): 每个候选是**单一菜品**, 不再出现
@@ -4512,8 +4526,29 @@ def _food_zone_banks(cuisine, zid, band):
     return None
 
 
-def _bank_entry_ok(e, year, tier, season, religion):
-    """zone bank 项过滤: 年代门槛/档位上限/时令/忌口。"""
+def _diet_banned(dish, ban, religion):
+    """忌口判定 (两层): ① 条目标注的 ban; ② 菜名关键词硬闸。
+
+    第二层是安全网: 数据表漏标 ban 时, 宗教忌口仍然拦得住 (2026-09 奥斯曼
+    「逊尼派吃猪肉」问题的直接成因就是 zone 表一条 ban 都没填)。"""
+    rel = religion or ""
+    if ban and rel in _RELIGION_BANS.get(ban, set()):
+        return True
+    raw = str(dish or "")
+    if not raw or not rel:
+        return False
+    for key, tokens in _DIET_FORBIDDEN_TOKENS.items():
+        if rel not in _RELIGION_BANS.get(key, set()):
+            continue
+        if any(t in raw for t in tokens):
+            return True
+    return False
+
+
+def _bank_entry_ok(e, year, tier, season, religion,
+                   tech_keys=None, have_goods=None, signals=None):
+    """zone bank 项过滤: 年代/档位/时令/忌口 四必过闸 + 科技/州级信号/篮内商品
+    三可选闸 (可选闸字段缺席即放行, 与 life 表同构)。"""
     since = e.get("since")
     if since and year < since:
         return False
@@ -4522,9 +4557,22 @@ def _bank_entry_ok(e, year, tier, season, religion):
     seas = e.get("season") or "*"
     if seas != "*" and seas != season:
         return False
-    ban = e.get("ban")
-    if ban and (religion or "") in _RELIGION_BANS.get(ban, set()):
+    if _diet_banned(e.get("d"), e.get("ban"), religion):
         return False
+    if not _life_tech_ok(e.get("tech"), tech_keys):
+        return False
+    reqs = e.get("requires")
+    if reqs:
+        need = reqs if isinstance(reqs, (list, tuple)) else [reqs]
+        have = signals if isinstance(signals, (set, frozenset)) else set(signals or ())
+        if not all(r in have for r in need):
+            return False
+    good = e.get("good")
+    if good:
+        need = good if isinstance(good, (list, tuple)) else [good]
+        have = have_goods if isinstance(have_goods, (set, frozenset)) else set(have_goods or ())
+        if not all(g in have for g in need):
+            return False
     return True
 
 
@@ -4549,7 +4597,8 @@ def _bank_choose(rnd, entries):
 
 def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
                        *, sol=None, culture_key=None, region_key=None,
-                       region_name=None, month=None):
+                       region_name=None, month=None, tech_keys=None,
+                       state_facts=None):
     """区域×民系×档次×时令 确定性素材行 (2026-09 核心管线)。
 
     候选池 = zone bank × 时令 × 档位 × 民系过滤 × 忌口; 篮子纪律保留;
@@ -4596,11 +4645,15 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
         key=lambda g: -(g.get("weight") or 0))
     have = {g["key"] for g in present}
     weights = {g.get("key"): (g.get("weight") or 0) for g in present}
+    # 可选闸的输入: 篮内商品集合 + 州级信号 (与衣食住行层同口径; 缺数据即放行)
+    signals = _life_state_signals(facts, state_facts)
 
     def pool(slot):
         out = []
         for e in banks.get(slot) or []:
-            if not _bank_entry_ok(e, year, tier, season, religion):
+            if not _bank_entry_ok(e, year, tier, season, religion,
+                                  tech_keys=tech_keys, have_goods=have,
+                                  signals=signals):
                 continue
             raw = str(e.get("d") or "")
             if any(tok in raw for tok in avoid):
@@ -5182,7 +5235,8 @@ def _living_flavor_lines(goods, year=None, religion=None, seed_key="",
         food_lines = _food_flavor_lines(
             goods, year=year, religion=religion, seed_key=seed_key, sol=sol,
             culture_key=culture_key, region_key=region_key,
-            region_name=region_name, month=month) or []
+            region_name=region_name, month=month, tech_keys=tech_keys,
+            state_facts=state_facts) or []
     except Exception:
         food_lines = []
     food_nums = grouped.get("food") or []
@@ -5314,6 +5368,8 @@ def render_family(data, style=None):
                 sol=fi.get("sol"), culture_key=fi.get("culture_key"),
                 region_key=fi.get("region_key"), region_name=fi.get("region_name"),
                 month=_report_month_of(data.get("date")),
+                tech_keys=data.get("tech_keys"),
+                state_facts=(fi.get("state_flavor") or {}).get("facts"),
                 seed_key=f"{data.get('year')}|food|family|{region}")
             if _ff:
                 L.extend(_ff)
@@ -5491,6 +5547,8 @@ def render_peer(data, style=None):
                 sol=peer.get("sol"), culture_key=peer.get("culture_key"),
                 region_key=peer.get("region_key"), region_name=peer.get("region_name"),
                 month=_report_month_of(data.get("date")),
+                tech_keys=data.get("tech_keys"),
+                state_facts=(peer.get("state_flavor") or {}).get("facts"),
                 seed_key=f"{data.get('year')}|food|peer|{region}")
             if _ff:
                 L.extend(_ff)
@@ -5642,6 +5700,8 @@ def render_unemployed(data, style=None):
                 sol=uni.get("sol"), culture_key=uni.get("culture_key"),
                 region_key=uni.get("region_key"), region_name=uni.get("region_name"),
                 month=_report_month_of(data.get("date")),
+                tech_keys=data.get("tech_keys"),
+                state_facts=(uni.get("state_flavor") or {}).get("facts"),
                 seed_key=f"{data.get('year')}|food|unemployed|{region}")
             if _ff:
                 L.extend(_ff)

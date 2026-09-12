@@ -6270,6 +6270,8 @@ def _pool_consumption_basket_lines(snap, ctx, pop_obj, unit, seed_key,
                     region_key=(ctx.state_region_key(sid)
                                 if sid is not None else None),
                     month=snap.get("report_month"),
+                    tech_keys=snap.get("tech_keys"),
+                    state_facts=_facts,
                     seed_key=seed_key)
                 if _ff:
                     lines.extend(_ff)

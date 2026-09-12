@@ -34,7 +34,16 @@ from build_state_food_palette import (  # noqa: E402
     _SUBSISTENCE_TAG, parse_state_regions, _lat_band)
 
 # 地理分组名关键词 → 食物圈 zone (键在 data/food_cuisine.json "zones")
+# 顺序敏感: 一州可命中多个分组, 取**表中靠前**的 zone (assign_zones 逐条 break)。
+# 只收**已编目**的圈; persia / north_africa / caucasus / turkestan 等尚未编目的
+# 地理分组一律不列, 由纬度带兜底到泛型带 (宁平勿奇)。
 _GEO_KEYWORD_ZONE = [
+    ("balkan", "rumelia_anatolia"),
+    ("anatol", "rumelia_anatolia"),
+    ("thrace", "rumelia_anatolia"),
+    ("rumel", "rumelia_anatolia"),
+    ("arabic", "levant_arabia"),
+    ("north_africa_egypt", "nile_valley"),
     ("turkestan", "steppe_central_asia"),
     ("japan", "east_asia_rice"),
     ("home_islands", "east_asia_rice"),
