@@ -1361,32 +1361,27 @@ def _leader_bg_phrase(home, religion, culture, data):
 # 「舌尖上的风味」素材行写作提示 (报纸采访三板块 + 杂志人群样本池共用):
 # 渲染侧给出【灶火与饭食】行时要求模型写活; 未给该行时按原节奏写作。
 FOOD_FLAVOR_HINT = ("资料给出【灶火与饭食】行时把它们写活：炉火与饭菜的气味、"
-                    "灶台边的一餐，落到受访者的时辰与具体吃食上；写到哪样菜、哪样火，"
-                    "以资料出现者为限。")
+                    "灶台边的一餐，落到受访者的时辰与具体吃食上。")
 
 # 「衣食住行」素材行写作提示 (2026-09): 衣着/居所/出行三行与灶火/饭食同源,
 # 均由数据层确定性给出 (布料可及性、住屋形制、灯火与车船的年代由 life_cuisine.json
 # 与州级信号兜死), 提示词只承担把资料行化入叙事的创作性工作。
 LIVING_FLAVOR_HINT = ("资料给出【衣着】【居所】【出行】行时把它们写活："
                       "布料的质地与旧补的针脚、屋里的光与暖、出门的脚力与路况，"
-                      "落到受访者的时辰与去处上；写到哪样衣料、哪样灯火、哪样车船，"
-                      "以资料出现者为限。")
+                      "落到受访者的时辰与去处上。")
 
 SECTION_DEFS = [
     ("headline", "头版", "一句话导语，概括本年度最大事态；须点名国名与年份。"),
     ("war", "战事专电", "报道去年（上一历年）发生的战事：对阵双方（本国参战或列强参战，仅列主要参加者）、"
-     "死伤规模、耗资、是否已结束。传输的数据只有去年发生的战争，不含今年是否处于交战状态；"
-     "今年战况以给定数据为准。"),
+     "死伤规模、耗资、是否已结束。"),
     ("diplo", "外交风云", "报道本国与列强的外交：同盟/敌对/禁运等条约关系、附庸国、世界八强态势。"),
     ("econ", "经济要闻", "报道本国经济：生产总值、人口、生活水平、识字率。"),
-    ("stock", "股市动态", "报道证券交易所开市以来的行情：仅报道资料给出的各公司/企业"
+    ("stock", "股市动态", "报道证券交易所开市以来的行情：各公司/企业"
      "（含国家级公司与地方企业）的名称、所在州域、主营商品、现价、年度涨跌幅与"
-     "景气概况，并报道资料给出的交易所指数；现价、涨跌与指数一律照抄资料给出的数字；"
-     "个股行情以资料给出者为限；行情档位词以资料给出者为限，"
+     "景气概况，并报道交易所指数与资料给出的「大盘概况」行；"
+     "现价、涨跌、指数与家数一律按资料给出的数字书写；"
      "正文写出各股现价与较上年涨跌；"
      "新上市企业须注明「新设上市」。"
-     "大盘概况按资料书写：有上涨个股时才写领涨，有下跌个股时才写领跌；"
-     "资料未给出领涨/领跌行时，大盘概况只写上涨家数、下跌家数与平均涨跌。"
      "企业跨州经营时按资料列出其各州经营范围（在X州主营…产销，在Y州主营…产销）。"),
     ("politics", "政界动态", "报道政体、统治者、当前执政利益集团（标注「执政」者即组阁集团，"
      "数据含其政治力量占比、首领姓名与首领个人意识形态）、主要利益集团力量格局、"
@@ -1394,27 +1389,26 @@ SECTION_DEFS = [
      "含名称（发起意识形态已并入名称表述）、活跃状况（如引发部分群众不满、街头抗议、"
      "街头暴力冲突）、支持者规模与支持度、"
      "本年度法律变化(新施行/废除的法律)。"
-     "报道政界动态时以执政集团为核心，结合其力量消长说明朝局与施政倾向。"
-     "每期**必须**至少有一条以「（头衔）（统治者姓名）……」为主干的统治者活动新闻，"),
+     "以执政集团为核心写当朝施政倾向，并写本期统治者活动。"),
     ("society", "民族宗教与社会", "报道民族构成、宗教构成、移民动向、社会风尚。"),
     ("epidemic", "疫情专电", "报道我国正在流行的疫病：疾病名与俗称、传播途径、"
-     "首发与蔓延的州、累计染病人数与死亡人数（数字一律照抄资料）、感染率、"
+     "首发与蔓延的州、累计染病人数与死亡人数、感染率、"
      "疫情是否越境传入邻国；并报道本国应对疫病的举措（卫生法律、卫生机构、"
      "相关科技）与民间的防治景象，写人们如何对抗这场看不见的灾难；"
-     "疫情延续多年时交代其来势与较上年的变化（以资料为准）。"),
+     "疫情延续多年时交代其来势与较上年的变化。"),
     ("family", "民生访谈", "记者在样本州的一处建筑内，采访生活水平最低的人群，"
      "以访谈体写衣食住行、收入支出、受抚养人口与生活水平；须体现该人群政治倾向"
      "（激进派/效忠派占该人群百分比）与参与比例最高的两个政治运动，"
-     "以给定数据为准；「预期寿命」行为按当地死亡情形的风格化估算，融入叙事作风味。"
+     "以给定数据为准；「预期寿命」行已由资料给出，把它化入受访者的寿数与病痛记忆中。"
      + FOOD_FLAVOR_HINT + LIVING_FLAVOR_HINT),
     ("peer", "邻里富户", "与民生访谈同一建筑内生活水平最高的人群（富户），"
      "以同样的访谈体写其衣食住行与收支，并体现该人群政治倾向与参与比例最高的两个政治运动，"
-     "与民生访谈形成贫富对照，以给定数据为准；「预期寿命」行为按当地死亡情形的风格化估算，"
-     "融入叙事作风味。" + FOOD_FLAVOR_HINT + LIVING_FLAVOR_HINT),
+     "与民生访谈形成贫富对照；「预期寿命」行已由资料给出，"
+     "把它化入这户人家的起居与年节。" + FOOD_FLAVOR_HINT + LIVING_FLAVOR_HINT),
     ("unemployed", "失业民生", "仅当样本州失业率超过5%时发送：报道该州失业状况，"
      "采访失业人群中人口最多的一群（同访谈体），体现给定失业率，并体现该人群政治倾向"
-     "与参与比例最高的两个政治运动，以给定数据为准；「预期寿命」行为按当地死亡情形的风格化估算，"
-     "融入叙事作风味。" + FOOD_FLAVOR_HINT + LIVING_FLAVOR_HINT),
+     "与参与比例最高的两个政治运动；「预期寿命」行已由资料给出，"
+     "把它化入失业者的生计与病痛。" + FOOD_FLAVOR_HINT + LIVING_FLAVOR_HINT),
     ("comment", "本报评论", "编辑部评论，结合历年发展对照，评述国运与民生之变迁。"),
     ("ads", "广告与启示", "围绕本期提供的已研发科技创作一两条趣味广告："
      "至少一条须直接体现所选科技，富有时代气息。"),
@@ -2028,6 +2022,62 @@ def _company_scope_text(c):
     return "；".join(clauses)
 
 
+def _index_compare_phrase(chg):
+    """指数较上年的说法 (无同比数据返回空串)。"""
+    if not isinstance(chg, (int, float)):
+        return ""
+    if abs(chg) < 0.05:
+        return "，与上年基本持平"
+    return f"，较上年{'涨' if chg >= 0 else '跌'}约{abs(chg):.1f}%"
+
+
+# 大盘概况的四种盘面 (2026-09): 「涨跌家数」由程序按盘面择词, 只写实际存在的方向。
+# 说明: 上涨家数为 0 时不写「0 家上涨」, 下跌家数为 0 时不写「0 家下跌」 ——
+# 「0家」是程序自己造的词, 会原样进正文。
+_MARKET_SUMMARY = {
+    "first_year": "本期为证券交易所开市首年，指数以 100 点为基准，各股按发行价开市，行情平稳",
+    "flat": "本年各股行情与上年持平，涨跌两平",
+    "up_only": "本年{adv}家上涨、无一下跌",
+    "down_only": "本年{dec}家下跌、无一家上涨",
+    "both": "本年{adv}家上涨、{dec}家下跌",
+}
+
+
+def _market_summary_text(sm, data=None):
+    """大盘概况一句话 (程序确定性生成, 供股市板块事实行)。
+
+    按盘面择词: 开市首年 / 涨跌两平 / 只涨 / 只跌 / 有涨有跌, 领涨领跌与平均涨跌
+    只在有数据且方向存在时追加。返回 None 表示无股市数据。"""
+    if not sm:
+        return None
+    if sm.get("first_year"):
+        # 开市首年由 render_stock 的开市说明承担 (无上年可较), 此处不另出概况
+        return None
+    adv = sm.get("advancers")
+    dec = sm.get("decliners")
+    adv = adv if isinstance(adv, (int, float)) else 0
+    dec = dec if isinstance(dec, (int, float)) else 0
+    if adv > 0 and dec > 0:
+        body = _MARKET_SUMMARY["both"].format(adv=int(adv), dec=int(dec))
+    elif adv > 0:
+        body = _MARKET_SUMMARY["up_only"].format(adv=int(adv), dec=int(dec))
+    elif dec > 0:
+        body = _MARKET_SUMMARY["down_only"].format(adv=int(adv), dec=int(dec))
+    else:
+        body = _MARKET_SUMMARY["flat"]
+    bits = [body]
+    avg = sm.get("avg_change")
+    if isinstance(avg, (int, float)) and (adv > 0 or dec > 0):
+        # 「约-3.3%」写成「跌约3.3%」, 与个股行的「较上年跌约X%」同一口径
+        avg_s = f"{abs(avg):.1f}%"
+        bits.append(f"平均涨{avg_s}" if avg >= 0 else f"平均跌{avg_s}")
+    if sm.get("top_gainer"):
+        bits.append(f"领涨者为{sm['top_gainer']}")
+    if sm.get("top_loser"):
+        bits.append(f"领跌者为{sm['top_loser']}")
+    return "，".join(bits) + "。"
+
+
 def render_stock(data, cfg=None):
     """股市动态: 证券交易所开市后, 国家级公司 + 地方企业的现价行情。
 
@@ -2046,7 +2096,9 @@ def render_stock(data, cfg=None):
             cfg = {}
     top_n = int(cfg.get("stock_transmit_top_n", 3) or 3)
     L = []
-    if sm.get("first_year"):
+    # 开市首年: 无上年可较, 「大盘概况」并入开市说明 (避免同一句写两遍)
+    _first = bool(sm.get("first_year"))
+    if _first:
         L.append(f"- 本期为证券交易所开市之年（{sm.get('year')}年），"
                  "下列公司/企业新设上市，交易所指数以 100 点为基准，"
                  "各股按发行价开市。")
@@ -2055,22 +2107,12 @@ def render_stock(data, cfg=None):
         ex_name = data.get("capital") or ""
         ex_s = (f"{ex_name}交易所指数约{round(ex['close'], 1)}"
                 if ex_name else f"交易所指数约{round(ex['close'], 1)}")
-        ex_chg = ex.get("change_pct")
-        if ex_chg is not None:
-            if abs(ex_chg) < 0.05:
-                ex_s += "，与上年基本持平"
-            else:
-                ex_s += (f"，较上年{'涨' if ex_chg >= 0 else '跌'}"
-                         f"约{abs(ex_chg):.1f}%")
+        ex_s += _index_compare_phrase(ex.get("change_pct"))
         L.append(f"- {ex_s}。")
-    L.append("- 大盘概况：" + "、".join(filter(None, [
-        f"{sm.get('advancers', 0)} 家上涨",
-        f"{sm.get('decliners', 0)} 家下跌",
-        (f"平均涨跌约{sm.get('avg_change', 0.0):.1f}%"
-         if sm.get('avg_change') is not None else None),
-        (f"领涨：{sm.get('top_gainer')}" if sm.get('top_gainer') else None),
-        (f"领跌：{sm.get('top_loser')}" if sm.get('top_loser') else None),
-    ])) + "。")
+    if not _first:
+        _msum = _market_summary_text(sm, data)
+        if _msum:
+            L.append("- 大盘概况：" + _msum)
     events = sm.get("events") or []
     if events:
         L.append("- 本年市场事件：")
@@ -6165,14 +6207,15 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
         # 疫情专电板块要求中的行政区域称谓随政体 (州/省) 动态替换
         div = _division_label(data.get("govt_key")) or "州"
         req = req.replace("首发与蔓延的州", f"首发与蔓延的{div}")
-    # 政界动态: 「本期统治者活动」有数据时按事实扩写, 缺失时才追加演绎指引
+    # 政界动态: 「本期统治者活动」有数据时按事实扩写, 无该行时按政体常理演绎行踪
+    # (不向模型通报「数据缺失」—— 那会引出「数据未载」式撇清句)
     if key == "politics":
         if data.get("ruler_activity"):
             req += ("以数据给出的「本期统治者活动」一行为事实基础"
                     "（人物、头衔、地点、事件按给定事实），在其上扩写细节。")
         else:
-            req += ("本期统治者活动数据缺失：头衔按政体与国名常识选用，"
-                    "在给定国名与数字范围内合理演绎统治者行踪。")
+            req += ("统治者活动头衔按政体与国名常识选用，"
+                    "在给定国名与数字范围内演绎其行踪。")
     # 缓存友好 (2026-08-27): system 只含静态规则 (文风+数据解读+数字格式+货币),
     # 同一风格+币种下逐字节一致, 整段可命中上下文缓存; 运行级动态内容
     # (国名/都城/年份/抬头) 与板块级内容 (标题/要求/数据) 全部移入 user。
@@ -6188,17 +6231,17 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
     sys_msg = "\n\n".join(parts)
     facts = render_section_facts(key, data, history, style=style)
     # 记者署名 (2026-09): 记者姓名由程序端按 国教+主流文化 pop 确定性生成,
-    # 与标题下的署名行同一人; 正文提到记者时用这个名字, 不再自拟访员称谓。
+    # 与标题下的署名行同一人; 资料区已有「- 本报记者：X」一行, 正文按该行书写,
+    # 不再把名字写进要求 (要求层出现名字会诱发模型回显整句要求)。
     bl_name = reporter_name(data, key) if key in _BYLINE_SECTIONS else None
     if bl_name:
         facts = f"- 本报记者：{bl_name}\n{facts}"
-        req += f"正文提到记者时写作「本报记者{bl_name}」。"
     # 投资结果联动 (2026-08-27): 「投资结果」行由程序端按 (mutual_funds 科技 +
     # 分红>0 + 有股市) 门槛生成, 资料含该行时才附加投资得失写作指引 (正向表述);
     # 无投资数据时不传输该指令, 模型按资料写作。
     if key in ("family", "peer", "unemployed") and "投资结果" in facts:
         req += ("该人群分红/投资收入与该企业本年行情对应写作其投资得失，"
-                "行情数字一律以资料给出者为限。")
+                "行情数字按资料给出的数字书写。")
     user_msg = (
         f"本期报纸：【国名】={country}，【都城】={capital}，"
         f"【年份】={year}{_calendar_note(data, year, st)}。"
@@ -6296,6 +6339,89 @@ def _insert_byline(body, byline):
             lines[i + 1:i + 1] = ["", byline]
             return "\n".join(lines)
     return f"{byline}\n\n{body}" if body else body
+
+
+# ---------------------------------------------------------------------------
+# 元指令残留兜底 (2026-09): 提示词层已不再要求模型做估算/写家数, 但成稿里若仍漏出
+# 程序性动作的元语, 排版端确定性剔除 (与编辑体例说明行/署名行同一思路, 属兜底)。
+# 主修在提示词层与事实层, 此处只保证成稿干净。
+# ---------------------------------------------------------------------------
+# 寿数估计的元指令短语
+_META_ESTIMATE_PHRASES = (
+    "风格化估算", "按当地死亡情形估算", "据当地死亡情形估算",
+    "按当地死亡情形成例估算", "当地死亡情形之风格化估算",
+    "以乡里死亡之常情形估之", "以本地死亡情形估之",
+)
+# 「0 家上涨 / 0 家下跌」: 涨跌家数为 0 时程序不写该方向 (见 _market_summary_text);
+# 此处兜底剔除模型回显的零家数分句 (含其前的顿号, 以及紧随其后的顿号)。
+_ZERO_HOUSEHOLD_RE = re.compile(
+    r"\s*0\s*家\s*(?:上涨|下跌|上漲|下趺)\s*[、，]?", re.M)
+_SENT_SPLIT_RE = re.compile(r"(?<=[。！？；：!?;:])")
+# 分句只切逗号与分号: 顿号连接的是并列成分 (「6家上涨、0家下跌」是一个分句),
+# 在顿号处切会误删并列成分 (曾把「出生率约5.59%」一句误删)。
+_CLAUSE_SPLIT_RE = re.compile(r"(?<=[，；])")
+
+
+def _clause_windows(text):
+    """按「。！？；」切句, 返回 [(句首, 句尾, 整句)]。"""
+    spans = []
+    pos = 0
+    for m in _SENT_SPLIT_RE.finditer(text):
+        spans.append((pos, m.end(), text[pos:m.end()]))
+        pos = m.end()
+    if pos < len(text):
+        spans.append((pos, len(text), text[pos:]))
+    return spans
+
+
+def _drop_clause_with(seg, phrases):
+    """从句子里删掉含元语的**最小成分**: 可分句 → 只删该分句; 单分句 → 删整句。"""
+    parts = _CLAUSE_SPLIT_RE.split(seg)
+    if len(parts) > 1:
+        kept = [p for p in parts if not any(ph in p for ph in phrases)]
+        return "".join(kept)
+    return ""
+
+
+def _clean_meta_instructions(text):
+    """剔除成稿里残留的元指令短语与零家数分句 (程序端确定性兜底)。"""
+    if not text:
+        return text
+    # ① 元指令: 按句定位, 删含元语的最小成分
+    out = []
+    for start, end, seg in _clause_windows(text):
+        if any(p in seg for p in _META_ESTIMATE_PHRASES):
+            out.append(_drop_clause_with(seg, _META_ESTIMATE_PHRASES))
+        else:
+            out.append(seg)
+    text = "".join(out)
+    # ② 零家数分句: 按句定位, 摘除零家数片段; 该成分被摘空时才删整个成分
+    out = []
+    for start, end, seg in _clause_windows(text):
+        if not _ZERO_HOUSEHOLD_RE.search(seg):
+            out.append(seg)
+            continue
+        parts = _CLAUSE_SPLIT_RE.split(seg)
+        kept = []
+        for p in parts:
+            if _ZERO_HOUSEHOLD_RE.search(p):
+                p2 = _ZERO_HOUSEHOLD_RE.sub("", p)
+                # 摘掉零家数后该成分只剩标点/空白 → 整个成分不保留
+                if not re.search(r"[\u4e00-\u9fff\w]", p2):
+                    continue
+                kept.append(p2)
+            else:
+                kept.append(p)
+        out.append("".join(kept))
+    text = "".join(out)
+    # ③ 收拢标点与空行
+    text = re.sub(r"^[，、]+", "", text, flags=re.M)
+    text = re.sub(r"[，、]{2,}", "，", text)
+    text = re.sub(r"[、，](?=[，、。！？；])", "", text)
+    text = re.sub(r"[（(]\s*[）)]", "", text)
+    text = re.sub(r"[，、]\s*([。！？；])", r"\1", text)
+    text = re.sub(r"(?m)^[ \t]+$", "", text)
+    return text
 
 
 def _heading_name(line):
@@ -6473,6 +6599,7 @@ def _normalize_section_text(text, title, use_separators=False, paper_name=None,
         collapsed.append(ln)
     out = collapsed
     body = "\n".join(out).strip()
+    body = _clean_meta_instructions(body)
     body = _desinicize_text(body, data)
     body = clean_number_spaces(body)
     if use_separators:
