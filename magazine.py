@@ -1575,7 +1575,7 @@ def render_facts(article_key, section_key, data):
             # 州情速写按文风档位现代化 (低档保留文言, 高档换现代白话), 与报纸同口径
             fl = journal._state_flavor_lines_for_tier(fl, data)
             base = base.rstrip("\n") + "\n\n【州情速写】\n" + "\n".join(fl)
-        return base
+        return _legacy_fact_labels(base)
     m["_player_wars"] = m.get("player_wars") or data.get("player_wars") or []
     m["_player_at_war"] = m.get("player_at_war") if m.get("player_at_war") is not None else data.get("player_at_war")
     fn = {
@@ -1594,7 +1594,15 @@ def render_facts(article_key, section_key, data):
         "assimilation": lambda: _facts_assimilation(m, data),
         "newhome": lambda: _facts_newhome(m, data),
     }[section_key]
-    return fn()
+    return _legacy_fact_labels(fn())
+
+
+def _legacy_fact_labels(text):
+    """旧缓存里固化的账本标签统一为新词 (受抚养收入/被抚养者收入 → 眷属收入)。"""
+    if not text:
+        return text
+    return text.replace("受抚养收入", "眷属收入").replace(
+        "被抚养者收入", "眷属收入")
 
 
 # ---------------------------------------------------------------------------

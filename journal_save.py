@@ -1752,7 +1752,7 @@ def _aggregate_pops(data, state_ids, pops=None):
 # ---------------------------------------------------------------------------
 
 # weekly_budget 13 分量的经验含义 (存档引擎内部顺序, 2026-08-25 全库实采校准):
-#   收入: 0=工资, 1=自给产出(农民为主), 2=被抚养者收入,
+#   收入: 0=工资, 1=自给产出(农民为主), 2=眷属收入,
 #         3=福利救济 (Social Security: 工资低于门槛者的政府补贴),
 #         4=分红/投资收入, 5=杂项收入, 6=政府转移支付
 #   支出: 7=商品消费, 8=(未用), 9=所得税, 10=人头税, 11=红利税, 12=消费税
@@ -1761,7 +1761,7 @@ def _aggregate_pops(data, state_ids, pops=None):
 #   按总人口征收 (实采: 槽10 与总人口相关 0.908 > 与劳动力相关 0.889)。
 #   第12槽=消费税, 仅当存档 taxed_goods 非空 (玩家对指定商品开征) 才征收,
 #   按劳动力均摊; taxed_goods 缺失时槽12恒为0, 提示词不得出现「消费税」。
-_FAMILY_INCOME_SLOTS = ((0, "工资"), (1, "自给收入"), (2, "被抚养者收入"),
+_FAMILY_INCOME_SLOTS = ((0, "工资"), (1, "自给收入"), (2, "眷属收入"),
                         (3, "福利救济"), (4, "分红/投资收入"),
                         (5, "杂项收入"), (6, "政府转移支付"))
 _FAMILY_EXPENSE_SLOTS = ((7, "商品消费"), (9, "所得税"), (10, "人头税"),
@@ -3207,7 +3207,7 @@ def _family_from_pop(pop, region_name, region_key=None, ig_slots=None,
         br = birth_pct if isinstance(birth_pct, (int, float)) else None
         n_child = _family_children_count(
             random.Random(children_seed), birth_rate_pct=br)
-    # 家庭收支人均率 (月): 工资/劳动力, 受抚养收入/受抚养人口,
+    # 家庭收支人均率 (月): 工资/劳动力, 眷属收入/受抚养人口,
     # 分红/投资/自给/补贴与全部支出分项均按劳动力均摊 (家庭账本口径:
     # 「支出除以劳动力人数」); 唯人头税按总人口征收 (实采校验)。游戏中妇女
     # 默认计入受抚养人口, 是否计入劳动力由女权法律决定 (wife_works 由上层判定)。
@@ -7826,7 +7826,7 @@ _CRIME_SMUGGLE_GOODS = frozenset((
     "opium", "tobacco", "liquor", "wine", "silk", "tea", "coffee",
     "sugar", "porcelain", "dye", "small_arms", "explosives",
 ))
-_CRIME_INCOME_SLOT_NAMES = ("工资", "自给产出", "被抚养者收入", "福利救济",
+_CRIME_INCOME_SLOT_NAMES = ("工资", "自给产出", "眷属收入", "福利救济",
                             "分红/投资", "杂项收入", "政府转移支付")
 # 建筑类型关键词 → 产业风味 (案发州主导产业用)
 _CRIME_INDUSTRY_FLAVOR = (

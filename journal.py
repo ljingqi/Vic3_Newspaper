@@ -3403,7 +3403,7 @@ def _family_budget_lines(fi, unit, rate=None):
         inc_items.append(f"工资约{_m(wage)}")
     dep_inc = _amt("dependent", deps)
     if dep_inc > 1e-9:
-        inc_items.append(f"受抚养收入约{_m(dep_inc)}")
+        inc_items.append(f"眷属收入约{_m(dep_inc)}")
     welf = _amt("welfare", workers)
     if welf > 1e-9:
         inc_items.append(f"福利救济约{_m(welf)}")
