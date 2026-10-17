@@ -1814,8 +1814,6 @@ def render_diplo(data):
     rivals = data.get("rivals") or []
     if rivals:
         L.append("- 宿敌（互相敌对的国家）：" + "、".join(strip_loc_formatting(r.get('name', '?')) for r in rivals))
-    else:
-        L.append("- 宿敌：(无)")
     treaties = data.get("treaties") or []
     if treaties:
         L.append("- 本国条约：")
@@ -1846,8 +1844,6 @@ def render_diplo(data):
                     L.append(f"    · {nat}")
                 elif a.get("zh"):
                     L.append(f"    · {a['zh']}")
-    else:
-        L.append("- 本国条约：(无数据)")
     subs = data.get("subjects") or []
     if subs:
         grouped = {}
@@ -1865,8 +1861,6 @@ def render_diplo(data):
         for typ, names in grouped.items():
             lines.append(f"- {PACT_NAMES.get(typ, typ)}：" + "、".join(names))
         L.extend(lines)
-    else:
-        L.append("- 附庸国：(无)")
     # 其他外交行动: pacts.database 中除宿敌与附庸外的全部生效 pact
     # (first=发起方/宗主, second=对象/附庸), 用自然语言而非箭头描述
     other_pacts = [p for p in (data.get("pacts") or [])
@@ -1879,8 +1873,6 @@ def render_diplo(data):
             f = strip_loc_formatting(p.get("first_name") or "?")
             s = strip_loc_formatting(p.get("second_name") or "?")
             L.append(f"  - 自{_format_pact_date(p.get('start_date'))}起，{f}对{s}{act}")
-    else:
-        L.append("- 其他外交行动：(无)")
     L.append(f"- 恶名：{_infamy_band(data.get('infamy'))}")
     powers = data.get("powers") or []
     if powers:
@@ -2913,8 +2905,6 @@ def render_society(data):
             else:
                 sh = SHARE_NAMES.get(c.get('share'), c.get('share')) if c.get('share') else '(占比数据缺)'
             L.append(f"  - {nm}（{sh}）")
-    else:
-        L.append("- 民族构成：(无数据)")
     religions = data.get("pop_religions") or data.get("religions") or []
     if religions:
         L.append("- 主要宗教(按占比取前三)：")
@@ -5581,7 +5571,7 @@ def render_family(data, style=None):
         if hv:
             L.append("- 收成状况：" + "、".join(HARVEST_NAMES.get(t, t) for t in hv))
         else:
-            L.append("- 收成状况：正常（无旱涝、灾害等异常）")
+            L.append("- 收成状况：正常")
     unit = data.get("currency") or "英镑"
     rate = _fx_rate(data, unit)
     cgoods = fi.get("consumption_goods") or []
@@ -5760,7 +5750,7 @@ def render_peer(data, style=None):
         if hv:
             L.append("- 收成状况：" + "、".join(HARVEST_NAMES.get(t, t) for t in hv))
         else:
-            L.append("- 收成状况：正常（无旱涝、灾害等异常）")
+            L.append("- 收成状况：正常")
     unit = data.get("currency") or "英镑"
     rate = _fx_rate(data, unit)
     cgoods = peer.get("consumption_goods") or []
@@ -5913,7 +5903,7 @@ def render_unemployed(data, style=None):
         if hv:
             L.append("- 收成状况：" + "、".join(HARVEST_NAMES.get(t, t) for t in hv))
         else:
-            L.append("- 收成状况：正常（无旱涝、灾害等异常）")
+            L.append("- 收成状况：正常")
     unit = data.get("currency") or "英镑"
     rate = _fx_rate(data, unit)
     cgoods = uni.get("consumption_goods") or []
