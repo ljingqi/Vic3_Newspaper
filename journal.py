@@ -756,6 +756,20 @@ PACT_NAMES = {
 SUBJECT_ACTIONS = {"colony", "dominion", "protectorate", "puppet", "tributary",
                    "vassal", "crown_land", "chartered_company", "personal_union"}
 
+# 其他外交行动: 名词型 pact 名 → 19 世纪公文动词句 (other 为对方国名)
+_PACT_ACTION_PHRASES = {
+    "alliance": "与{other}缔结同盟",
+    "defensive_pact": "与{other}缔结共同防御条约",
+    "embargo": "对{other}实施禁运",
+    "guarantee_independence": "担保{other}独立",
+    "trade_agreement": "与{other}订立贸易协定",
+    "increase_relations": "与{other}改善关系",
+    "damage_relations": "与{other}交恶",
+    "expel_diplomats": "驱逐{other}外交官",
+    "war_reparations": "向{other}索取战争赔款",
+    "humiliation": "羞辱{other}",
+}
+
 # 附庸国展示顺序: 每种类型单独一行, 按此固定顺序输出
 SUBJECT_DISPLAY_ORDER = ("protectorate", "puppet", "tributary", "vassal",
                          "dominion", "colony", "crown_land",
@@ -1809,6 +1823,112 @@ def _format_pact_date(sd):
         return f"{int(parts[0])}年{int(parts[1])}月{int(parts[2])}日"
     return s
 
+
+# 双方互为同一条款时可合并为一句「互相…」的条款类型
+_RECIPROCAL_MERGE_TYPES = frozenset((
+    "trade_privilege", "foreign_investment_rights", "guarantee_independence",
+    "military_assistance", "military_access", "transit_rights",
+    "no_tariffs", "no_subventions", "no_tolls",
+))
+
+
+def _article_sig(a):
+    """条款内容指纹: 双向合并时只合并内容完全相同、方向相反的两条。"""
+    m = a.get("meta") or {}
+    return (m.get("kind"), m.get("goods"), m.get("quantity"), m.get("law"),
+            m.get("state"), m.get("region"), a.get("detail"))
+
+
+def _period_article_text(a, fname, sname, meta, data, reciprocal=False):
+    """条约条款 → 19 世纪公文句; 未知类型回退存档 natural。"""
+    typ = a.get("article")
+    meta = meta or {}
+    detail = a.get("detail") or ""
+    if typ == "money_transfer":
+        qty = meta.get("quantity")
+        if isinstance(qty, (int, float)):
+            payer_tag = a.get("from_tag")
+            payer_cur = currency_unit(tag=payer_tag) if payer_tag else (
+                data.get("currency") or DEFAULT_CURRENCY)
+            conv = format_money(qty, payer_cur, _fx_rate(data, payer_cur))
+            return f"{fname}每周向{sname}交付{conv}"
+        return f"{fname}每周向{sname}交付款项"
+    if reciprocal:
+        if typ == "trade_privilege":
+            return f"{fname}与{sname}互相给予最惠国待遇"
+        if typ == "foreign_investment_rights":
+            return f"{fname}与{sname}互相准予对方在本国境内置产、建屋、设立行栈"
+        if typ == "guarantee_independence":
+            return f"{fname}与{sname}互相担保独立与领土完整"
+        if typ == "military_assistance":
+            return f"{fname}与{sname}互相允诺军事援助"
+        if typ == "military_access":
+            return f"{fname}与{sname}约定两国军队可互相借道"
+        if typ == "transit_rights":
+            return f"{fname}与{sname}约定两国商旅可互相过境贸易"
+        if typ == "no_tariffs":
+            return f"{fname}与{sname}互相免征关税"
+        if typ == "no_subventions":
+            return f"{fname}与{sname}互相不给补助金"
+        if typ == "no_tolls":
+            return f"{fname}与{sname}商货互免通行费"
+    if typ == "trade_privilege":
+        return f"{fname}给予{sname}片面最惠国待遇"
+    if typ == "foreign_investment_rights":
+        return f"{fname}准予{sname}在本国境内置产、建屋、设立行栈"
+    if typ == "guarantee_independence":
+        return f"{fname}担保{sname}的独立与领土完整"
+    if typ == "military_assistance":
+        return f"{fname}允诺向{sname}提供军事援助"
+    if typ == "military_access":
+        return f"{sname}的军队可借道{fname}"
+    if typ == "transit_rights":
+        return f"{sname}商旅可过境{fname}贸易"
+    if typ == "alliance":
+        return f"{fname}与{sname}缔结同盟"
+    if typ == "defensive_pact":
+        return (f"{fname}与{sname}缔结共同防御之约，"
+                "一方受兵则另一方出兵相助")
+    if typ == "host_power_bloc_embassy":
+        return f"{fname}在{sname}设立使馆"
+    if typ == "offer_embassy":
+        return f"{fname}在{sname}设立使馆"
+    if typ == "no_tariffs":
+        return f"{fname}约定对{sname}商品免征关税"
+    if typ == "no_subventions":
+        return f"{fname}约定不给{sname}商品补助金"
+    if typ == "no_tolls":
+        return f"{fname}约定对{sname}商货免收通行费"
+    if typ == "support_independence":
+        return f"{fname}支持{sname}独立"
+    if typ == "recognize_independence":
+        return f"{fname}正式承认{sname}独立"
+    if typ == "goods_transfer":
+        return f"{fname}按周向{sname}供应{detail or '货物'}"
+    if typ == "law_commitment":
+        law = meta.get("law") or "相关法律"
+        return f"{fname}承诺颁行《{law}》"
+    if typ == "state_transfer":
+        state = meta.get("state") or "议定州域"
+        return f"{fname}将{state}割让给{sname}"
+    if typ == "treaty_port":
+        state = meta.get("state") or "议定口岸"
+        return f"{fname}将{state}辟为条约港"
+    if typ == "non_colonization_agreement":
+        region = meta.get("region") or "议定区域"
+        return f"{fname}约定不在{region}殖民"
+    if typ == "take_on_debt":
+        return f"{fname}承担{sname}的债务"
+    if typ == "join_power_bloc":
+        return f"{fname}加入{sname}的势力集团"
+    nat = a.get("natural")
+    if nat:
+        return nat
+    if a.get("zh"):
+        return f"{fname}与{sname}就{a['zh']}达成条款"
+    return None
+
+
 def render_diplo(data):
     L = []
     rivals = data.get("rivals") or []
@@ -1820,30 +1940,44 @@ def render_diplo(data):
         for t in treaties:
             L.append(f"  - {strip_loc_formatting(t['name'])}：{strip_loc_formatting(t['first_name'])}"
                      f"与{strip_loc_formatting(t['second_name'])}签订于{_format_pact_date(t.get('date'))}")
-            for a in t.get("articles") or []:
+            arts = [a for a in (t.get("articles") or []) if isinstance(a, dict)]
+            used = set()
+            for idx, a in enumerate(arts):
+                if idx in used:
+                    continue
                 meta = a.get("meta") or {}
                 if meta.get("kind") == "free_text":
                     note = meta.get("text") or a.get("detail")
                     if note:
                         L.append(f"    · 备注：{note}")
                     continue
-                # 资金转移条款: 金额(游戏镑)按付款方币种与当年汇率换算为主辅币,
-                # 使条约金额与全篇金额口径一致 (动态汇率系统作用于条约)。
-                if a.get("article") == "money_transfer" \
-                        and isinstance(meta.get("quantity"), (int, float)):
-                    qty = meta.get("quantity")
-                    payer_tag = a.get("from_tag")
-                    payer_cur = currency_unit(tag=payer_tag) if payer_tag else unit
-                    conv = format_money(qty, payer_cur, _fx_rate(data, payer_cur))
-                    f_nm = strip_loc_formatting(a.get("from") or "？")
-                    s_nm = strip_loc_formatting(a.get("to") or "？")
-                    L.append(f"    · {f_nm}每周向{s_nm}转移{conv}")
-                    continue
-                nat = a.get("natural")
-                if nat:
-                    L.append(f"    · {nat}")
-                elif a.get("zh"):
-                    L.append(f"    · {a['zh']}")
+                f_nm = strip_loc_formatting(a.get("from") or "？")
+                s_nm = strip_loc_formatting(a.get("to") or "？")
+                # 同一份条约里方向相反、内容相同的两条 → 合并为一句「互相…」
+                partner = None
+                if a.get("article") in _RECIPROCAL_MERGE_TYPES:
+                    for j, b in enumerate(arts):
+                        if j == idx or j in used:
+                            continue
+                        if b.get("article") != a.get("article"):
+                            continue
+                        if _article_sig(b) != _article_sig(a):
+                            continue
+                        bf = strip_loc_formatting(b.get("from") or "？")
+                        bs = strip_loc_formatting(b.get("to") or "？")
+                        if bf == s_nm and bs == f_nm:
+                            partner = j
+                            break
+                if partner is not None:
+                    line = _period_article_text(
+                        a, f_nm, s_nm, meta, data, reciprocal=True)
+                    if line:
+                        L.append(f"    · {line}")
+                        used.add(partner)
+                        continue
+                line = _period_article_text(a, f_nm, s_nm, meta, data)
+                if line:
+                    L.append(f"    · {line}")
     subs = data.get("subjects") or []
     if subs:
         grouped = {}
@@ -1872,7 +2006,10 @@ def render_diplo(data):
             act = PACT_NAMES.get(p.get("action"), p.get("action"))
             f = strip_loc_formatting(p.get("first_name") or "?")
             s = strip_loc_formatting(p.get("second_name") or "?")
-            L.append(f"  - 自{_format_pact_date(p.get('start_date'))}起，{f}对{s}{act}")
+            phrase = _PACT_ACTION_PHRASES.get(p.get("action"))
+            line = (f"{f}{phrase.format(other=s)}" if phrase
+                    else f"{f}对{s}{act}")
+            L.append(f"  - 自{_format_pact_date(p.get('start_date'))}起，{line}")
     L.append(f"- 恶名：{_infamy_band(data.get('infamy'))}")
     powers = data.get("powers") or []
     if powers:
