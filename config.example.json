@@ -83,6 +83,8 @@
   "life_basket_regroup_enabled": true,
   "report_date_random_enabled": true,
   "report_date_salt": "",
-  "constitution_annex_enabled": true,
-  "constitution_annex_policy": "annual"
+  "constitution_annex_enabled": false,
+  "constitution_annex_policy": "annual",
+  "constitution_json_enabled": true,
+  "newspaper_source_cap": 1
 }

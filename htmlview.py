@@ -372,6 +372,35 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
 .view-movie p{line-height:2.1;text-indent:2em}
 .view-movie ul,.view-movie ol{margin:12px 0 12px 2em}
 
+/* 宪法悬浮窗 (2026-09): 报纸政界动态不再插《现行宪法要览》附刊, 改在页面右侧
+   固定悬浮呈现; 修正案 (法律附则/政治让步) 紧贴其所属法条之下。数据源 =
+   会话 data/constitution_<年份>.json (journal.write_constitution_json 落盘)。 */
+#const-btn[hidden]{display:none}
+#const-btn.active{background:var(--gold);border-color:var(--gold);color:#211a0c;font-weight:700}
+#constitution{position:fixed;top:62px;right:14px;width:330px;max-height:calc(100vh - 86px);overflow:auto;background:var(--paper);border:1px solid var(--paper-edge);border-radius:5px;box-shadow:0 10px 28px rgba(60,45,20,.3);padding:16px 16px 20px;z-index:30;font-size:13.5px;line-height:1.8}
+#constitution.hidden{display:none}
+#constitution .c-title{font-family:"STKaiti","KaiTi",serif;font-size:19px;font-weight:700;color:var(--accent);letter-spacing:2px;border-bottom:2px double #3a2c16;padding-bottom:6px;margin:0 0 4px;text-align:center}
+#constitution .c-sub{text-align:center;color:var(--ink-soft);font-size:12px;margin:0 0 10px}
+#constitution .c-chapter{border-top:1px solid var(--rule);padding:10px 0 4px}
+#constitution .c-head{font-weight:700;color:var(--ink)}
+#constitution .c-law{font-weight:400;color:var(--accent);font-size:12.5px;margin-left:6px}
+#constitution .c-clause{color:var(--ink-soft);margin:2px 0 0;text-indent:2em;font-size:13px}
+#constitution .c-amend{margin:6px 0 0;padding:6px 9px;background:#f3ecd8;border-left:3px solid var(--gold);font-size:12.5px;line-height:1.75}
+#constitution .c-amend b{color:var(--accent)}
+#constitution .c-date{color:#8a7a55;font-size:12px;margin-left:4px}
+#constitution .c-none{color:#8a7a55;font-size:12.5px;text-align:center;padding:14px 0}
+#constitution .c-law-row{margin:7px 0 2px}
+#constitution .c-law-name{font-weight:700;color:var(--ink)}
+#constitution .c-count{text-align:center;color:#8a7a55;font-size:12px;margin:0 0 10px}
+#constitution .c-close{position:absolute;top:7px;right:9px;border:none;background:none;font-size:15px;color:var(--ink-soft);cursor:pointer;line-height:1;padding:2px 4px}
+#constitution .c-close:hover{color:var(--accent)}
+/* 正文列保持居中: 悬浮窗打开时按可用宽度收窄正文列 (max(880, 视口-710)),
+   避免出现「只压右边距」导致的整体右偏, 也不与悬浮窗重叠 */
+@media (min-width:1240px){
+  body.const-open #stage,
+  body.const-open #meta-line{max-width:min(880px, calc(100vw - 710px))}
+}
+
 @media (max-width:640px){
   .paper{padding:22px 16px}
   .view-newspaper .masthead{font-size:27px;letter-spacing:3px}
@@ -381,6 +410,7 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
 }
 @media print{
   #toolbar{display:none}
+  #constitution{display:none}
   body{background:#fff}
   .paper{box-shadow:none;border:none;padding:0}
   #stage{max-width:none;margin:0}
@@ -392,6 +422,7 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
 <div id="toolbar">
   <span class="session">__FOLDER__</span>
   <div id="tabs"></div>
+  <button id="const-btn" class="nav-btn" type="button" hidden>宪法</button>
   <div class="years">
     <select id="year-select"></select>
     <button class="nav-btn" data-dir="prev" type="button">‹ 上一年</button>
@@ -400,6 +431,10 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
 </div>
 <div id="stage"></div>
 <div id="meta-line"></div>
+<aside id="constitution" class="hidden" aria-label="现行宪法">
+  <button id="const-close" class="c-close" type="button" title="收起">✕</button>
+  <div id="const-body"></div>
+</aside>
 <!-- 行情图库 (TradingView Lightweight Charts, Apache-2.0): 由 rebuild 复制到
      会话目录的 assets/ 下, 与 index.html 同级, 离线 file:// 亦可加载 -->
 <script src="assets/lightweight-charts.standalone.production.js"></script>
@@ -407,6 +442,7 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
 const ARTICLES = __ARTICLES__;
 const CHARTS = __CHARTS__;
 const MAPS = __MAPS__;
+const CONSTITUTIONS = __CONSTITUTIONS__;
 const kinds = ["报纸", "杂志", "电影剧本"];
 const tabsEl = document.getElementById("tabs");
 const yearSelect = document.getElementById("year-select");
@@ -1092,7 +1128,78 @@ function selectType(k) {
   render();
 }
 
+// ---- 宪法悬浮窗 (2026-09) ----
+const constBtn = document.getElementById("const-btn");
+const constPanel = document.getElementById("constitution");
+const constBody = document.getElementById("const-body");
+const constYears = Object.keys(CONSTITUTIONS).sort();
+
+function amendHtml(a, inChapter) {
+  const head = a.kind === "concession"
+    ? `<b>${esc(a.name || "政治让步")}</b>`
+    : `<b>《${esc(a.name || "法律附则")}》</b>`;
+  const where = inChapter
+    ? "（本章附则）"
+    : (a.law_zh ? `（附于《${esc(a.law_zh)}》）` : "");
+  const date = a.added_date
+    ? `<span class="c-date">自${esc(a.added_date)}起施行</span>` : "";
+  const desc = a.desc ? `：${esc(a.desc)}` : "";
+  return `<div class="c-amend">${head}${where}${desc}${date}</div>`;
+}
+
+function renderConstitution() {
+  if (!constYears.length) return;
+  const p = (year == null) ? null : CONSTITUTIONS[String(year)];
+  if (!p) {
+    constBody.innerHTML = '<div class="c-title">现行宪法</div>'
+      + '<p class="c-none">该年无宪法数据。</p>';
+    return;
+  }
+  let html = '<div class="c-title">现行宪法</div>'
+    + `<div class="c-sub">${esc(p.country || "")}`
+    + (p.govt ? `｜${esc(p.govt)}` : "") + `｜${esc(p.year)}年</div>`;
+  if (p.law_count) html += `<div class="c-count">现行法律共 ${esc(p.law_count)} 条</div>`;
+  // 新版数据用 groups (全部现行法条按法律组归集); 旧数据回退到 chapters (仅五章)
+  const groups = p.groups || (p.chapters || []).map(c => ({
+    title: c.title, chapter: c.cn_no,
+    laws: [{zh: c.law_zh, clause: c.clause, amendments: c.amendments}],
+  }));
+  groups.forEach(g => {
+    html += `<div class="c-chapter"><div class="c-head">`
+      + (g.chapter ? `第${esc(g.chapter)}章 ` : "") + `${esc(g.title)}</div>`;
+    (g.laws || []).forEach(law => {
+      html += '<div class="c-law-row">'
+        + `<span class="c-law-name">《${esc(law.zh)}》</span>`;
+      if (law.clause) html += `<p class="c-clause">${esc(law.clause)}</p>`;
+      (law.amendments || []).forEach(a => { html += amendHtml(a, true); });
+      html += "</div>";
+    });
+    html += "</div>";
+  });
+  const others = p.other_amendments || [];
+  if (others.length) {
+    html += '<div class="c-chapter"><div class="c-head">其他现行附则</div>';
+    others.forEach(a => { html += amendHtml(a, false); });
+    html += "</div>";
+  }
+  constBody.innerHTML = html;
+}
+
+function showConstitution(on) {
+  constPanel.classList.toggle("hidden", !on);
+  document.body.classList.toggle("const-open", on);
+  constBtn.classList.toggle("active", on);
+}
+
+constBtn.addEventListener("click", () => {
+  showConstitution(constPanel.classList.contains("hidden"));
+});
+document.getElementById("const-close").addEventListener("click", () => {
+  showConstitution(false);
+});
+
 function render() {
+  renderConstitution();
   const art = ARTICLES.find(a => a.type === type && a.year === year);
   if (!art) {
     stage.innerHTML = '<p class="empty">本期暂无内容</p>';
@@ -1106,7 +1213,7 @@ function render() {
   metaLine.textContent = art.meta || "";
 }
 
-document.querySelectorAll(".nav-btn").forEach(b => b.addEventListener("click", () => {
+document.querySelectorAll(".years .nav-btn").forEach(b => b.addEventListener("click", () => {
   if (type == null) return;
   const years = yearsOf(type);
   const i = years.indexOf(year);
@@ -1128,10 +1235,30 @@ if (firstKind) {
   buildTabs();
   selectType(firstKind);
 }
+// 宪法悬浮窗: 有宪法数据的会话才显示入口; 宽屏 (不与正文列重叠) 默认展开
+if (constYears.length) {
+  constBtn.hidden = false;
+  showConstitution(window.innerWidth >= 1380);
+  renderConstitution();
+}
 </script>
 </body>
 </html>
 """
+
+
+# 宪法附刊 (2026-09 前): 报纸「政界动态」正文末尾由程序端插入的《现行宪法要览》
+# 块。宪法现已改由阅读页右侧悬浮窗呈现 (data/constitution_<年份>.json), 存量 md
+# 里的该块在生成 HTML 时确定性剔除: 从「附：现行宪法要览」前的 <hr> 起, 摘到
+# 下一个 <hr> (或文章结束) 之前。
+_CONSTITUTION_ANNEX_RE = re.compile(
+    r"<hr>\s*<p><strong>附：现行宪法要览（节选）</strong></p>.*?(?=<hr>|\Z)",
+    re.S)
+
+
+def _strip_constitution_annex(html):
+    """剔除存量报纸 HTML 里的《现行宪法要览》附刊块 (改由悬浮窗呈现)。"""
+    return _CONSTITUTION_ANNEX_RE.sub("", html or "")
 
 
 def _collect_entries(base_dir):
@@ -1154,11 +1281,34 @@ def _collect_entries(base_dir):
             entries.append({
                 "type": kind,
                 "year": int(m.group(2)),
-                "html": md_to_html(text),
+                "html": _strip_constitution_annex(md_to_html(text)),
                 "meta": _article_meta(text),
             })
     entries.sort(key=lambda e: (e["type"], e["year"]))
     return entries
+
+
+def _collect_constitution_data(base_dir):
+    """读取会话 data/constitution_<年份>.json (右侧宪法悬浮窗的数据源)。
+
+    由 journal.write_constitution_json 每年落盘一份; 旧会话无该文件时返回空表,
+    页面不显示悬浮窗。返回 {"1842": {...}, ...}。"""
+    out = {}
+    data_dir = os.path.join(base_dir, "data")
+    if not os.path.isdir(data_dir):
+        return out
+    for fn in sorted(os.listdir(data_dir)):
+        m = re.fullmatch(r"constitution_(\d{4})\.json", fn)
+        if not m:
+            continue
+        try:
+            with open(os.path.join(data_dir, fn), encoding="utf-8") as f:
+                payload = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(payload, dict) and payload.get("chapters"):
+            out[m.group(1)] = payload
+    return out
 
 
 def _parse_literacy(v):
@@ -1855,6 +2005,7 @@ def rebuild_session(journal_dir, folder):
         return None
     charts = _collect_chart_data(base)
     _write_history_json(base, charts)
+    constitutions = _collect_constitution_data(base)
     _copy_assets(base)
     # 社论疆域图: 逐篇报纸注入 map SVG + 收集悬浮数据
     entries, map_data = _inject_map_figures(base, entries)
@@ -1864,6 +2015,7 @@ def rebuild_session(journal_dir, folder):
            .replace("__FOLDER__", html.escape(folder))
            .replace("__ARTICLES__", json.dumps(entries, ensure_ascii=False))
            .replace("__CHARTS__", json.dumps(charts, ensure_ascii=False))
+           .replace("__CONSTITUTIONS__", json.dumps(constitutions, ensure_ascii=False))
            .replace("__MAPS__", json.dumps(map_data, ensure_ascii=False)))
     path = os.path.join(base, "index.html")
     tmp = path + ".tmp"

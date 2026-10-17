@@ -13667,13 +13667,15 @@ def _amendments_snapshot_items(data, country_id, report_year=None, save_date=Non
             items.append({
                 "type": typ, "kind": "concession",
                 "name": loc.get(typ, "政治让步"),
+                "law_key": am.get("law_key"),
                 "law_zh": lzh, "desc": desc,
                 "added_date": added, "is_new": is_new,
             })
             continue
         name = loc.get(typ) or typ.replace("amendment_", "")
         desc = (loc.get(typ + "_desc") or "").strip()
-        items.append({"type": typ, "name": name, "law_zh": lzh, "desc": desc,
+        items.append({"type": typ, "name": name, "law_key": am.get("law_key"),
+                      "law_zh": lzh, "desc": desc,
                       "added_date": added, "is_new": is_new})
     return items
 

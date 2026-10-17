@@ -19,6 +19,10 @@ __pycache__/
 #   test_stock_market.py         （股市回归 + 大盘概况分支自检, 读快照不重熔）
 #   check_measure_consistency.py （会话实物量/金额口径体检脚本）
 #   backfill_stock_turnover.py   （给已落盘 raw JSON 补月换手率, 免重熔存档）
+#   merge_institutions.py        （合并分文化圈机构名录 → data/sphere_institutions.json）
+#   backfill_constitution.py     （给存量 output 补 data/constitution_<年>.json 悬浮窗数据）
+#   test_institutions.py         （机构名录/板块消息来源回归自检）
+#   test_constitution_panel.py   （宪法悬浮窗数据与旧附刊剔除回归自检）
 tools/*
 !tools/goods_measure.json
 !tools/rakaly.exe
@@ -33,6 +37,10 @@ tools/*
 !tools/test_stock_market.py
 !tools/check_measure_consistency.py
 !tools/backfill_stock_turnover.py
+!tools/merge_institutions.py
+!tools/backfill_constitution.py
+!tools/test_institutions.py
+!tools/test_constitution_panel.py
 Source/
 
 # 会话生成输出统一输出到 output/（报纸/杂志/原始 JSON 一律不入库）

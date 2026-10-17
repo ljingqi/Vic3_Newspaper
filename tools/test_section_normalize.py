@@ -31,8 +31,8 @@ def check(name, got, want):
           + ("" if ok else f" want={want!r}"))
 
 
-def norm(text, title):
-    return journal._normalize_section_text(text, title, data=None)
+def norm(text, title, **kw):
+    return journal._normalize_section_text(text, title, data=None, **kw)
 
 
 def main():
@@ -143,6 +143,30 @@ def main():
     fixed = norm(f"## 本报评论\n\n正文一。\n\n（本节所载为报社之见，不在官方发布之列。）\n\n"
                  "正文二。", "本报评论")
     check("评论板块说明行被剔除", "不在官方发布之列" in fixed, False)
+
+    # ---- 段首官源归属句上限 (2026-09, 问题1): 每板块只留前 cap 个 ----
+    body = ("据官方公报，本年度帝国国内生产总值计若干。\n\n"
+            "**据迪万呈报**，大不列颠与奥斯曼帝国缔结公约。\n\n"
+            "据迪万呈报，宿敌俄罗斯与奥斯曼帝国互相敌对。\n\n"
+            "据其账本，衣物约每4个月1件。\n\n"
+            "据本报记者观察，该家庭人均月收入约132库鲁什。\n\n"
+            "**据官方公报，**现将各役汇录如次。")
+    capped = norm(body, "邦交通报", source_cap=1)
+    check("cap=1 只留首个归属句", capped.count("据官方公报，本年度"), 1)
+    check("cap=1 次段归属句被摘除", "**据迪万呈报**，" in capped, False)
+    check("cap=1 三段归属句被摘除", "据迪万呈报，宿敌" in capped, False)
+    check("cap=1 段落实质内容保留", "宿敌俄罗斯与奥斯曼帝国互相敌对" in capped, True)
+    check("cap=1 加粗尾逗号写法被摘除", "**据官方公报，**现将" in capped, False)
+    check("cap=1 民间出处不误删(账本)", "据其账本，衣物约每4个月1件" in capped, True)
+    check("cap=1 记者观察不误删", "据本报记者观察" in capped, True)
+    check("cap=1 本报按不受影响", "本报按" in norm("## 社论\n\n本报按：此事有裨。",
+                                                  "社论", source_cap=1), True)
+    check("cap=0 完全保留", norm(body, "邦交通报", source_cap=0).count("据迪万呈报"), 2)
+    check("cap=2 保留第二句",
+          norm(body, "邦交通报", source_cap=2).count("**据迪万呈报**"), 1)
+    check("cap=2 第三句仍被摘除",
+          "据迪万呈报，宿敌" in norm(body, "邦交通报", source_cap=2), False)
+    check("默认不传 cap 时保留", norm(body, "邦交通报").count("据迪万呈报"), 2)
 
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0

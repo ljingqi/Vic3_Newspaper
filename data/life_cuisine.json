@@ -520,7 +520,7 @@
         {
           "d": "一台缝纫机",
           "b": "机",
-          "w": 2,
+          "w": 1,
           "tier": 3,
           "tech": "mechanical_tools",
           "good": "furniture",
@@ -574,6 +574,38 @@
           "w": 1,
           "tier": 4,
           "note": "富户陈设，定制或家传"
+        },
+        {
+          "d": "靠墙一架铸铁的暖炉",
+          "b": "暖炉",
+          "w": 2,
+          "tier": 3,
+          "tech": "mechanical_tools",
+          "good": "furniture"
+        },
+        {
+          "d": "墙角一只带铜管的水槽与洗脸架",
+          "b": "水管",
+          "w": 2,
+          "tier": 3,
+          "tech": "mechanical_tools",
+          "good": "furniture"
+        },
+        {
+          "d": "一只带玻璃门的书柜",
+          "b": "书柜",
+          "w": 2,
+          "tier": 3,
+          "tech": "crystal_glass",
+          "good": "furniture"
+        },
+        {
+          "d": "一铺机织的羊毛地毯",
+          "b": "机毯",
+          "w": 2,
+          "tier": 3,
+          "tech": "mechanized_workshops",
+          "good": "furniture"
         }
       ],
       "near": [
@@ -1104,7 +1136,7 @@
         {
           "d": "一台缝纫机与一把藤躺椅",
           "b": "机",
-          "w": 2,
+          "w": 1,
           "tier": 3,
           "tech": "mechanical_tools",
           "good": "furniture",
@@ -1117,6 +1149,38 @@
           "tier": 4,
           "good": "luxury_furniture",
           "note": "富户细木家具 [低-中]"
+        },
+        {
+          "d": "一只带铜摆的机械座钟",
+          "b": "机钟",
+          "w": 2,
+          "tier": 3,
+          "tech": "mechanical_tools",
+          "good": "furniture"
+        },
+        {
+          "d": "墙角一只带铜管的水槽",
+          "b": "水管",
+          "w": 2,
+          "tier": 3,
+          "tech": "mechanical_tools",
+          "good": "furniture"
+        },
+        {
+          "d": "一只带玻璃门的器皿柜",
+          "b": "玻柜",
+          "w": 2,
+          "tier": 3,
+          "tech": "crystal_glass",
+          "good": "glass"
+        },
+        {
+          "d": "一张铁架的行军床",
+          "b": "铁床",
+          "w": 1,
+          "tier": 3,
+          "tech": "bessemer_process",
+          "good": "furniture"
         }
       ],
       "near": [
@@ -1708,6 +1772,38 @@
           "tier": 4,
           "good": "luxury_furniture",
           "note": "城居富户陈设, 有客室与书房"
+        },
+        {
+          "d": "靠墙一架铸铁的大暖炉",
+          "b": "暖炉",
+          "w": 2,
+          "tier": 3,
+          "tech": "mechanical_tools",
+          "good": "furniture"
+        },
+        {
+          "d": "一只带铜摆的机械座钟",
+          "b": "机钟",
+          "w": 2,
+          "tier": 3,
+          "tech": "mechanical_tools",
+          "good": "furniture"
+        },
+        {
+          "d": "一只带玻璃门的挂钟柜",
+          "b": "钟柜",
+          "w": 2,
+          "tier": 3,
+          "tech": "crystal_glass",
+          "good": "furniture"
+        },
+        {
+          "d": "墙上一面大玻璃镜",
+          "b": "镜",
+          "w": 1,
+          "tier": 3,
+          "tech": "crystal_glass",
+          "good": "glass"
         }
       ],
       "near": [
@@ -2265,7 +2361,7 @@
         {
           "d": "一架手摇缝纫机",
           "b": "机",
-          "w": 2,
+          "w": 1,
           "tier": 3,
           "tech": "mechanical_tools",
           "good": "furniture",
@@ -2286,6 +2382,30 @@
           "tier": 4,
           "good": "luxury_furniture",
           "note": "商人与军官家的待客器物 [低-中]"
+        },
+        {
+          "d": "一只铁皮包角的立柜",
+          "b": "铁柜",
+          "w": 2,
+          "tier": 3,
+          "tech": "mechanical_tools",
+          "good": "furniture"
+        },
+        {
+          "d": "柜上一只带铜摆的座钟",
+          "b": "机钟",
+          "w": 2,
+          "tier": 3,
+          "tech": "mechanical_tools",
+          "good": "furniture"
+        },
+        {
+          "d": "一只镶玻璃门的器皿柜",
+          "b": "玻柜",
+          "w": 1,
+          "tier": 3,
+          "tech": "crystal_glass",
+          "good": "glass"
         }
       ],
       "near": [
@@ -2814,7 +2934,7 @@
         {
           "d": "窗下摆着一台缝纫机",
           "b": "机",
-          "w": 2,
+          "w": 1,
           "tier": 3,
           "tech": "mechanical_tools",
           "good": "furniture",
@@ -2835,6 +2955,30 @@
           "tier": 4,
           "good": "porcelain",
           "note": "城镇富户的客室陈设, 待客用瓷器与银器"
+        },
+        {
+          "d": "靠墙一架铸铁的暖炉",
+          "b": "暖炉",
+          "w": 2,
+          "tier": 3,
+          "tech": "mechanical_tools",
+          "good": "furniture"
+        },
+        {
+          "d": "一只带铜摆的挂钟",
+          "b": "机钟",
+          "w": 2,
+          "tier": 3,
+          "tech": "mechanical_tools",
+          "good": "furniture"
+        },
+        {
+          "d": "墙上一面带木框的玻璃镜",
+          "b": "镜",
+          "w": 2,
+          "tier": 3,
+          "tech": "crystal_glass",
+          "good": "glass"
         }
       ],
       "near": [
@@ -3438,6 +3582,38 @@
           "tier": 4,
           "good": "fine_art",
           "note": "富户室内陈设"
+        },
+        {
+          "d": "一只带铜摆的机械座钟",
+          "b": "机钟",
+          "w": 2,
+          "tier": 3,
+          "tech": "mechanical_tools",
+          "good": "furniture"
+        },
+        {
+          "d": "一张铁架的行军床",
+          "b": "铁床",
+          "w": 1,
+          "tier": 3,
+          "tech": "mechanical_tools",
+          "good": "furniture"
+        },
+        {
+          "d": "一只镶玻璃门的细木书柜",
+          "b": "书柜",
+          "w": 2,
+          "tier": 3,
+          "tech": "crystal_glass",
+          "good": "furniture"
+        },
+        {
+          "d": "一叠机织的棉毯与坐垫",
+          "b": "机毯",
+          "w": 2,
+          "tier": 3,
+          "tech": "mechanized_workshops",
+          "good": "furniture"
         }
       ],
       "near": [
@@ -3941,7 +4117,7 @@
         {
           "d": "一台缝纫机与一套市购家具",
           "b": "机",
-          "w": 2,
+          "w": 1,
           "tier": 3,
           "tech": "mechanical_tools",
           "good": "furniture",
@@ -3954,6 +4130,30 @@
           "tier": 4,
           "good": "fine_art",
           "note": "富户客厅陈设 [低-中]"
+        },
+        {
+          "d": "一只带铜摆的机械座钟",
+          "b": "机钟",
+          "w": 2,
+          "tier": 3,
+          "tech": "mechanical_tools",
+          "good": "furniture"
+        },
+        {
+          "d": "一张铁架床",
+          "b": "铁床",
+          "w": 2,
+          "tier": 3,
+          "tech": "mechanical_tools",
+          "good": "furniture"
+        },
+        {
+          "d": "一只带玻璃门的瓷器橱",
+          "b": "玻橱",
+          "w": 2,
+          "tier": 3,
+          "tech": "crystal_glass",
+          "good": "glass"
         }
       ],
       "near": [
@@ -4530,6 +4730,30 @@
           "tier": 4,
           "good": "luxury_furniture",
           "note": "省城富户地位物"
+        },
+        {
+          "d": "一只带铜摆的机械座钟",
+          "b": "机钟",
+          "w": 2,
+          "tier": 3,
+          "tech": "mechanical_tools",
+          "good": "furniture"
+        },
+        {
+          "d": "一张铁架床与一只铁皮箱",
+          "b": "铁床",
+          "w": 2,
+          "tier": 3,
+          "tech": "mechanical_tools",
+          "good": "furniture"
+        },
+        {
+          "d": "一只带玻璃门的细木衣柜",
+          "b": "玻柜",
+          "w": 2,
+          "tier": 3,
+          "tech": "crystal_glass",
+          "good": "furniture"
         }
       ],
       "near": [

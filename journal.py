@@ -281,8 +281,15 @@ DEFAULT_CONFIG = {
     #   change=仅宪法变动/政权更替年(旧行为) / opening=仅开局年 /
     #   opening_and_change=开局年+变动/更替年 / interval:N=开局年+变动/更替年
     #   +每N年 / annual=每年(默认)。
-    "constitution_annex_enabled": True,
+    "constitution_annex_enabled": False,
     "constitution_annex_policy": "annual",
+    # 报纸宪法数据落盘 (2026-09): 每年写 data/constitution_<年份>.json, 供
+    # htmlview 右侧宪法悬浮窗读取 (报纸正文不再插附刊)。
+    "constitution_json_enabled": True,
+    # 段首官源归属句上限 (2026-09): 1 档官报体每个板块只保留前 N 个段首归属句
+    # (「据官方公报，」「**据迪万呈报**，」…), 其余段落的归属小句整句摘除。
+    # 0 = 不限制 (回退旧行为)。仅对带 source_cap 标记的文风生效。
+    "newspaper_source_cap": 1,
 }
 
 def default_v3_user_dir():
@@ -2449,6 +2456,20 @@ CONSTITUTION_CHAPTERS = (
 
 _CONSTITUTION_CN_NUM = ("", "一", "二", "三", "四", "五", "六", "七", "八", "九")
 _CONSTITUTION_CORPUS = None
+_LAW_CATALOG = None
+
+# 非宪法性法律组的展示顺序 (五章之后的现行法条按此排列; 未列出的组按组名排在末尾)
+_LAW_GROUP_ORDER = (
+    "lawgroup_bureaucracy", "lawgroup_internal_security", "lawgroup_policing",
+    "lawgroup_army_model", "lawgroup_navy_model",
+    "lawgroup_economic_system", "lawgroup_trade_policy", "lawgroup_taxation",
+    "lawgroup_land_reform", "lawgroup_colonization",
+    "lawgroup_education_system", "lawgroup_health_system",
+    "lawgroup_labor_rights", "lawgroup_labour_associations",
+    "lawgroup_childrens_rights", "lawgroup_rights_of_women",
+    "lawgroup_welfare", "lawgroup_migration", "lawgroup_slavery",
+    "lawgroup_edo_social_system", "lawgroup_caste_hegemony",
+)
 
 
 def _load_constitution_corpus():
@@ -2466,29 +2487,212 @@ def _load_constitution_corpus():
     return _CONSTITUTION_CORPUS
 
 
+def _constitution_amendment_item(am):
+    """快照修正案条目 → 宪法数据条目 (只留出文需要的字段)。"""
+    return {
+        "type": am.get("type"),
+        "kind": am.get("kind") or "amendment",
+        "name": am.get("name") or "",
+        "law_key": am.get("law_key"),
+        "law_zh": am.get("law_zh") or "",
+        "desc": am.get("desc") or "",
+        "added_date": am.get("added_date"),
+        "is_new": bool(am.get("is_new")),
+    }
+
+
+def _law_catalog():
+    """法律名录四表: {law_group, group_zh, law_name, law_desc}。
+
+    数据源: 游戏 common/laws 的 group 字段 (journal_save._load_law_groups) 与
+    本地化 (law 键本身=法名, law_<键>_desc=官方释义, lawgroup_<组>=组中文名)。
+    游戏目录不可用时四表为空, 调用方回退 LAW_NAMES 与宪法条文语料, 页面仍可用。"""
+    global _LAW_CATALOG
+    if _LAW_CATALOG is not None:
+        return _LAW_CATALOG
+    cat = {"law_group": {}, "group_zh": {}, "law_name": {}, "law_desc": {}}
+    try:
+        from journal_save import _load_law_groups, _load_loc_all
+        loc = _load_loc_all() or {}
+        cat["law_group"] = dict(_load_law_groups() or {})
+        for law, grp in cat["law_group"].items():
+            title = loc.get(grp)
+            if title:
+                cat["group_zh"][grp] = str(title).strip()
+            name = loc.get(law)
+            if name:
+                cat["law_name"][law] = str(name).strip()
+            desc = loc.get(law + "_desc")
+            if desc:
+                cat["law_desc"][law] = str(desc).strip()
+    except Exception:
+        pass
+    _LAW_CATALOG = cat
+    return cat
+
+
+def _constitution_law_groups(data):
+    """(法律组列表, 未挂钩修正案列表)。
+
+    组 = {key, title, chapter, no, laws:[{key, zh, clause, amendments}]}。
+    前五组是宪法性法律组 (政体/选举与权力分配/公民身份/国教与信仰/言论与集会),
+    带章号 chapter="一".."五"; 其余现行法律按游戏法律组 (经济体制/赋税/军队类型…)
+    依次在后。修正案按 law_key 精确挂到所属法条, law_key 缺失时按中文法名匹配,
+    所附法律不在现行之列者归入 others。"""
+    active = [l for l in (data.get("active_laws") or []) if l]
+    cat = _law_catalog()
+    gmap = cat.get("law_group") or {}
+    gzh = cat.get("group_zh") or {}
+    names = cat.get("law_name") or {}
+    descs = cat.get("law_desc") or {}
+    corpus = _load_constitution_corpus()
+    ams = [a for a in (data.get("active_amendments") or []) if isinstance(a, dict)]
+    used = set()
+
+    def take_amendments(law_key, law_name):
+        mine = []
+        for i, am in enumerate(ams):
+            if i in used:
+                continue
+            k = am.get("law_key")
+            hit = (k == law_key) if k else (str(am.get("law_zh") or "") == law_name)
+            if hit:
+                mine.append(_constitution_amendment_item(am))
+                used.add(i)
+        return mine
+
+    def law_item(key):
+        name = names.get(key) or law_zh(key)
+        return {"key": key, "zh": name,
+                "clause": corpus.get(key) or descs.get(key) or "",
+                "amendments": take_amendments(key, name)}
+
+    groups = []
+    seen = set()
+    for _ch, title, laws in CONSTITUTION_CHAPTERS:
+        key = next((l for l in active if l in laws), None)
+        if not key:
+            continue
+        seen.add(key)
+        no = len(groups) + 1
+        groups.append({
+            "key": gmap.get(key) or key,
+            "title": title,
+            "chapter": (_CONSTITUTION_CN_NUM[no]
+                        if no < len(_CONSTITUTION_CN_NUM) else str(no)),
+            "no": no,
+            "laws": [law_item(key)],
+        })
+    buckets = {}
+    for key in active:
+        if key in seen:
+            continue
+        buckets.setdefault(gmap.get(key) or "_other", []).append(key)
+    order = [g for g in _LAW_GROUP_ORDER if g in buckets]
+    order += sorted(g for g in buckets if g not in order and g != "_other")
+    if "_other" in buckets:
+        order.append("_other")
+    for g in order:
+        groups.append({
+            "key": g,
+            "title": gzh.get(g) or ("其他法律" if g == "_other" else g),
+            "chapter": None,
+            "no": None,
+            "laws": [law_item(k) for k in buckets[g]],
+        })
+    others = [_constitution_amendment_item(am)
+              for i, am in enumerate(ams) if i not in used]
+    return groups, others
+
+
+def _constitution_parts(data):
+    """(章节列表, 未挂钩的修正案列表)。
+
+    章节只含存在现行法律者, 按章号连续重编; 每章带一句条文语料与**挂在它下面的
+    修正案**——先按 law_key 精确匹配, law_key 缺失时按中文法名匹配, 都不中者
+    (如政治让步附于《遗留奴隶制》一类非五章法律) 归入 other。"""
+    groups, others = _constitution_law_groups(data)
+    chapters = []
+    for g in groups:
+        if not g.get("chapter"):
+            continue
+        for law in g["laws"]:
+            chapters.append({
+                "no": g["no"],
+                "cn_no": g["chapter"],
+                "title": g["title"],
+                "law_key": law["key"],
+                "law_zh": law["zh"],
+                "clause": law["clause"],
+                "amendments": law["amendments"],
+            })
+    return chapters, others
+
+
+def constitution_sections(data):
+    """现行宪法各章 (结构化, 含各章所挂修正案)。"""
+    return _constitution_parts(data)[0]
+
+
+def constitution_payload(data):
+    """宪法悬浮窗/JSON 的完整数据 (不含渲染, 供 htmlview 与落盘共用)。
+
+    groups = 现行**全部**法条按法律组归集 (五章宪法性法律组在前并带章号, 其余
+    组依次在后); chapters 是五章的旧口径视图 (报纸附刊开关打开时仍按它渲染)。"""
+    groups, others = _constitution_law_groups(data)
+    chapters = []
+    for g in groups:
+        if not g.get("chapter"):
+            continue
+        for law in g["laws"]:
+            chapters.append({
+                "no": g["no"], "cn_no": g["chapter"], "title": g["title"],
+                "law_key": law["key"], "law_zh": law["zh"],
+                "clause": law["clause"], "amendments": law["amendments"],
+            })
+    return {
+        "year": data.get("year"),
+        "country": data.get("player") or "",
+        "govt": GOVT_NAMES.get(data.get("govt", ""), data.get("govt", "")),
+        "law_count": sum(len(g["laws"]) for g in groups),
+        "groups": groups,
+        "chapters": chapters,
+        "other_amendments": others,
+    }
+
+
+def write_constitution_json(data, raw_dir):
+    """落盘 data/constitution_<年份>.json (htmlview 右侧宪法悬浮窗的数据源)。
+
+    报纸正文不再插附刊 (DEFAULT_CONFIG constitution_annex_enabled=False),
+    宪法改由阅读页悬浮窗呈现, 修正案紧贴所属法条。无现行法律时不落盘。"""
+    payload = constitution_payload(data)
+    if not payload.get("chapters"):
+        return None
+    path = os.path.join(raw_dir, f"constitution_{data.get('year')}.json")
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        log(f"保存宪法数据失败: {e}")
+        return None
+    return path
+
+
 def constitution_annex_text(data):
-    """程序端拼「现行宪法要览（节选）」正文 (不经 LLM)。
+    """程序端拼「现行宪法要览（节选）」正文 (不经 LLM; 默认已不插入报纸正文)。
 
     只列出存在现行法律的章节 (按章号连续编号), 每章一句现行法条文;
-    该国现行修正案 (含政治让步) 挂为「附则」。无条文语料时只列法律名。
-    """
-    active = data.get("active_laws") or []
-    cur = {}
-    for ch, _title, laws in CONSTITUTION_CHAPTERS:
-        cur[ch] = next((l for l in active if l in laws), None)
-    corpus = _load_constitution_corpus()
-    rows = []
-    for i, (ch, title, _laws) in enumerate(CONSTITUTION_CHAPTERS, 1):
-        law = cur.get(ch)
-        if not law:
-            continue
-        clause = corpus.get(law)
-        if clause:
-            rows.append(f"**第{_CONSTITUTION_CN_NUM[i]}章 {title}（现行{law_zh(law)}）**　{clause}")
-        else:
-            rows.append(f"**第{_CONSTITUTION_CN_NUM[i]}章 {title}（现行{law_zh(law)}）**")
-    if not rows:
+    该国现行修正案 (含政治让步) 挂为「附则」。无条文语料时只列法律名。"""
+    chapters = constitution_sections(data)
+    if not chapters:
         return ""
+    rows = []
+    for c in chapters:
+        line = f"**第{c['cn_no']}章 {c['title']}（现行{c['law_zh']}）**"
+        if c["clause"]:
+            line += f"　{c['clause']}"
+        rows.append(line)
     out = ["---", "", "**附：现行宪法要览（节选）**", ""]
     out += [f"- {r}" for r in rows]
     ams = amendment_fact_lines(data)
@@ -6116,6 +6320,48 @@ def _calendar_note(data, year, style=None):
     return ""
 
 
+# ---------------------------------------------------------------------------
+# 板块消息来源机构名录 (2026-09): 报纸正文的「据〈机构〉…」归属句由程序端按
+# 文化圈 × 政体类别 × 板块, 从 data/sphere_institutions.json 确定性抽取一条
+# 随资料下发, 取代提示词里反复出现的两个硬编码例子 (奥斯曼测试集 10 期共 317 个
+# 段首归属句, 其中 94% 是同两个词)。名录缺该板块时不下发来源行。
+# 分文化圈源文件 data/institutions_<sphere>.json 由 tools/merge_institutions.py
+# 合并为下发用的 data/sphere_institutions.json。
+# ---------------------------------------------------------------------------
+
+_INSTITUTION_ROSTER = None
+
+
+def _load_institution_roster():
+    """读取 data/sphere_institutions.json (惰性缓存; 文件缺失时返回空表)。"""
+    global _INSTITUTION_ROSTER
+    if _INSTITUTION_ROSTER is None:
+        path = os.path.join(SCRIPT_DIR, "data", "sphere_institutions.json")
+        try:
+            with open(path, encoding="utf-8") as fp:
+                _INSTITUTION_ROSTER = (json.load(fp) or {}).get("spheres") or {}
+        except Exception:
+            _INSTITUTION_ROSTER = {}
+    return _INSTITUTION_ROSTER
+
+
+def section_source_label(data, style, key, year=None):
+    """本板块的消息来源短语 (如「迪万呈报」「官方公报」); 名录无该板块时返回空串。
+
+    抽取是确定性的 (种子 = 年份 | 板块 | 国名), 同一存档同一年同板块结果稳定,
+    不影响提示词缓存与复现。政府类别缺该文化圈的编目时回退该圈的 other 块。"""
+    roster = _load_institution_roster()
+    sphere = str((style or {}).get("sphere") or "other")
+    cat = str((style or {}).get("govt_category") or "other")
+    cats = ((roster.get(sphere) or {}).get("categories") or {})
+    block = cats.get(cat) or cats.get("other") or {}
+    pool = [p for p in (block.get(key) or []) if isinstance(p, str) and p.strip()]
+    if not pool:
+        return ""
+    tag = data.get("player") or data.get("player_tag") or ""
+    return random.Random(f"{year}|{key}|{tag}|source").choice(pool)
+
+
 def build_masthead_messages(data, style=DEFAULT_STYLE):
     if isinstance(style, dict):
         st = style
@@ -6171,6 +6417,7 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
     capital = data.get("capital", "未知")
     year = data.get("year", "?")
     unit = data.get("currency") or "英镑"
+    src = section_source_label(data, st, key, year)
     req = spec[2]
     if key == "politics" and not _has_law_activity(data):
         # 本年度无法律变化时, 不要求板块报道法律变化 (数据层也不再下发占位行)
@@ -6198,7 +6445,11 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
     if key == "econ":
         econ_guide = st.get("econ_guide")
         if econ_guide:
-            req = f"{req}\n{econ_guide.replace('{CURRENCY}', unit)}"
+            guide = econ_guide.replace("{CURRENCY}", unit)
+            guide = guide.replace(
+                "{SOURCE}",
+                src or str(st.get("source_fallback") or "官方公报"))
+            req = f"{req}\n{guide}"
     elif key == "ads":
         ads_guide = st.get("ads_guide")
         if ads_guide:
@@ -6230,6 +6481,10 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
                      "金额以资料给出者为限。")
     sys_msg = "\n\n".join(parts)
     facts = render_section_facts(key, data, history, style=style)
+    # 消息来源由程序端从机构名录确定性抽取一条下发 (见 section_source_label):
+    # 归属句写在资料区, 提示词的文风句负责「板块首段点明一次」。
+    if src:
+        facts = f"- 本板块消息来源：{src}\n{facts}"
     # 记者署名 (2026-09): 记者姓名由程序端按 国教+主流文化 pop 确定性生成,
     # 与标题下的署名行同一人; 资料区已有「- 本报记者：X」一行, 正文按该行书写,
     # 不再把名字写进要求 (要求层出现名字会诱发模型回显整句要求)。
@@ -6382,6 +6637,46 @@ def _drop_clause_with(seg, phrases):
         kept = [p for p in parts if not any(ph in p for ph in phrases)]
         return "".join(kept)
     return ""
+
+
+# 段首官源归属句上限 (2026-09, 问题1): 1 档官报体的文风句曾要求「消息以
+# 「据X呈报」起句」, 模型遂令每段都以归属句开头 (奥斯曼测试集 10 期共 317 个
+# 段首归属句, 其中 297 句是同两个词)。提示词已改为「板块首段点明一次」,
+# 此处是程序端确定性兜底: 每个板块只保留前 cap 个段首归属句, 其后段落的
+# 归属小句整句摘除。只命中「据 + 机构 + 官源结句」, 民间出处 (据其账本 /
+# 据乡邻口述) 与「本报按」不在其列; 加粗包裹与其后的逗号一并摘除。
+_SOURCE_ATTR_RE = re.compile(
+    r"^(?P<bold>\*{0,2})据(?P<src>[^，,。；;：:\s]{1,18}?)"
+    r"(?P<verb>呈报|公报|发布|通报|通告|奏报|咨文|邸报|电讯|通令)"
+    r"[，,、]?(?P=bold)[，,、]?[ \t]*")
+
+
+def _cap_source_attributions(body, cap):
+    """每板块只保留前 cap 个段首官源归属句; cap<=0 时原样返回。
+
+    摘除后若该段只剩标点空白, 整段不保留 (与 _clean_meta_instructions 同思路)。"""
+    if not body or not isinstance(cap, int) or cap <= 0:
+        return body
+    seen = 0
+    out = []
+    for raw in body.split("\n"):
+        s = raw.strip()
+        if not s or s[0] in "#>|" or s.startswith("- ") or s.startswith("* "):
+            out.append(raw)
+            continue
+        m = _SOURCE_ATTR_RE.match(s)
+        if not m:
+            out.append(raw)
+            continue
+        seen += 1
+        if seen <= cap:
+            out.append(raw)
+            continue
+        rest = s[m.end():].lstrip()
+        if not re.search(r"[\u4e00-\u9fff\w]", rest):
+            continue
+        out.append(rest)
+    return "\n".join(out)
 
 
 def _clean_meta_instructions(text):
@@ -6544,7 +6839,7 @@ def clean_prompt_messages(messages):
     return cleaned
 
 def _normalize_section_text(text, title, use_separators=False, paper_name=None,
-                            data=None):
+                            data=None, source_cap=0):
     """规范化板块正文的标题层级 (排版端确定性完成, 不依赖模型自觉):
     - 剔除模型回显的报名(# 《报名》)与抬头信息行(国名：…｜都城：…｜年份：1843年);
     - 剔除模型自写的编辑体例说明括号行 (见 _is_editorial_note_line);
@@ -6600,6 +6895,7 @@ def _normalize_section_text(text, title, use_separators=False, paper_name=None,
         collapsed.append(ln)
     out = collapsed
     body = "\n".join(out).strip()
+    body = _cap_source_attributions(body, source_cap)
     body = _clean_meta_instructions(body)
     body = _desinicize_text(body, data)
     body = clean_number_spaces(body)
@@ -6635,13 +6931,20 @@ def generate_newspaper(data, cfg, history=None):
     paper_name = m.group(1) if m else None
     section_cfg = dict(cfg)
     section_cfg["max_tokens"] = min(cfg.get("max_tokens", 8000), 4000)
+    # 段首官源归属句上限: 只对带 source_cap 标记的官报体文风生效 (见 style.py)
+    try:
+        _cap_cfg = int(cfg.get("newspaper_source_cap", 1))
+    except (TypeError, ValueError):
+        _cap_cfg = 1
+    source_cap = _cap_cfg if st.get("source_cap") else 0
 
     def _gen_section(key, title):
         try:
             msg = build_section_messages(key, data, cfg, history, masthead, style=st)
             text = call_deepseek(msg, section_cfg).strip()
             body = _normalize_section_text(text, title, use_separators=use_sep,
-                                           paper_name=paper_name, data=data)
+                                           paper_name=paper_name, data=data,
+                                           source_cap=source_cap)
             body = _insert_byline(body, byline_line(data, key))
             ph = _SECTION_CHART_PLACEHOLDERS.get(key)
             if ph:
@@ -6759,6 +7062,10 @@ def save_raw_data(data, cfg):
         log(f"保存原始数据失败: {e}")
         return None
     log(f"原始数据已保存: {raw_path}")
+    # 宪法数据 (2026-09): 报纸正文不再插附刊, 改由阅读页右侧悬浮窗呈现,
+    # 这里落盘每年一份, htmlview 只读 JSON (见 write_constitution_json)。
+    if bool(cfg.get("constitution_json_enabled", True)):
+        write_constitution_json(data, raw_dir)
     return raw_path
 
 def on_block_complete(data, cfg, force=False):
