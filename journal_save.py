@@ -3499,6 +3499,14 @@ def _extract_player_states(data, state_ids, ctx=None):
                 }
             em = sobj.get("last_week_pop_migration_statistics")
             if isinstance(em, dict):
+                iw = em.get("weekly_immigration")
+                if isinstance(iw, (int, float)):
+                    entry["immigration"] = {
+                        "weekly": round(float(iw), 4),
+                        "from_states": [{"state": s, "name": state_zh(s)}
+                                        for s in (em.get("immigration_states") or [])
+                                        if s is not None],
+                    }
                 ew = em.get("weekly_emigration")
                 if isinstance(ew, (int, float)):
                     entry["emigration"] = {
