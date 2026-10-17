@@ -2761,7 +2761,7 @@ def render_politics(data, history=None):
     comp = data.get("ruler_company")
     if comp:
         L.append(f"- 统治者兼任企业总裁：{comp}")
-    ruler_act = data.get("ruler_activity")
+    ruler_act = _strip_redundant_ruler_ownership(data.get("ruler_activity"))
     if ruler_act:
         L.append(f"- 本期统治者活动：{ruler_act}")
     if data.get("radicals_pct") is not None or data.get("loyalists_pct") is not None:
@@ -4247,6 +4247,28 @@ def _legacy_budget_lines(fi, unit, rate=None):
     return L
 
 
+_RULER_REDUNDANT_OWN_RE = re.compile(
+    r"（该建筑物(?:完全|主要)由本楼从业者(?:所有|持有)（[^（）]*））")
+# 金融区/庄园的自持份额天然属于本楼从业者, 不向模型追加同义反复的所有权说明
+_REDUNDANT_OWNERSHIP_WORKPLACES = ("金融区", "庄园宅邸")
+
+
+def _strip_redundant_ruler_ownership(text):
+    """旧快照兼容: 统治者视察金融区/庄园时去掉冗余所有权括注。"""
+    if not text:
+        return text
+    if "金融区" not in text and "庄园" not in text:
+        return text
+    return _RULER_REDUNDANT_OWN_RE.sub("", text)
+
+
+def _ownership_lines_for_workplace(own, workplace):
+    """采访对象在金融区/庄园时跳过所有权行 (与统治者视察同口径)。"""
+    if workplace and workplace in _REDUNDANT_OWNERSHIP_WORKPLACES:
+        return []
+    return _ownership_lines(own)
+
+
 def _ownership_lines(own):
     """workplace_ownership (旧字符串或新结构化 dict) → 提示行。
 
@@ -5536,7 +5558,8 @@ def render_family(data, style=None):
                 f"{c['label']} {c['name']}" for c in roster["children"]))
         else:
             L.append("- 子女：膝下无子")
-    L.extend(_ownership_lines(fi.get("workplace_ownership")))
+    L.extend(_ownership_lines_for_workplace(
+        fi.get("workplace_ownership"), workplace))
     pms_zh = fi.get("workplace_pms_zh") or []
     if pms_zh and not fi.get("unemployed"):
         L.append("- 工作场所生产方式：该建筑目前采用" + "、".join(pms_zh))
@@ -5715,7 +5738,8 @@ def render_peer(data, style=None):
         else:
             L.append("- 子女：膝下无子")
     if workplace:
-        L.extend(_ownership_lines(peer.get("workplace_ownership")))
+        L.extend(_ownership_lines_for_workplace(
+            peer.get("workplace_ownership"), workplace))
     pms_zh = peer.get("workplace_pms_zh") or []
     if pms_zh and workplace:
         L.append("- 工作场所生产方式：该建筑目前采用" + "、".join(pms_zh))
@@ -5880,7 +5904,8 @@ def render_unemployed(data, style=None):
         else:
             L.append("- 子女：膝下无子")
     L.append(f"- 该州失业率（失业人口/该州总人口）：{rate_s}")
-    L.extend(_ownership_lines(uni.get("workplace_ownership")))
+    L.extend(_ownership_lines_for_workplace(
+        uni.get("workplace_ownership"), uni.get("workplace")))
     homeland = uni.get("is_homeland")
     if homeland is not None:
         if homeland:

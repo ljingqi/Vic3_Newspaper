@@ -13757,6 +13757,11 @@ _RULER_ACTIVITY_POOL = [
     (5, "religious_ceremony"),
 ]
 
+# 视察这些建筑时不追加所有权说明: 自持份额天然归本楼从业者, 说明只是同义反复
+_RULER_NO_OWNERSHIP_TYPES = frozenset((
+    "building_manor_house", "building_financial_district",
+))
+
 
 def _pick_state(snap, rnd=None, prefer_capital=True):
     """从玩家州里挑一个: 优先首都所在州, 其次任一非空州。"""
@@ -13775,9 +13780,9 @@ def _pick_state(snap, rnd=None, prefer_capital=True):
 
 def _pick_building(melted, state_id, rnd=None, buildings_index=None, building_type_map=None,
                    building_objs=None):
-    """随机挑一个该州建筑, 返回 (本地化中文名, 建筑id); 挑不到返回 (None, None)。"""
+    """随机挑一个该州建筑, 返回 (本地化中文名, 建筑id, 建筑类型); 挑不到返回 (None, None, None)。"""
     if state_id is None:
-        return None, None
+        return None, None, None
     rnd = rnd or random
     if buildings_index is None:
         bids = list(_buildings_in_state(melted, state_id))
@@ -13798,9 +13803,9 @@ def _pick_building(melted, state_id, rnd=None, buildings_index=None, building_ty
                 and not t.startswith("building_port"):
             pairs.append((b, t))
     if not pairs:
-        return None, None
+        return None, None, None
     bid, t = rnd.choice(pairs)
-    return loc.get(t), bid
+    return loc.get(t), bid, t
 
 
 def _religion_zh(key):
@@ -13967,15 +13972,17 @@ def _assemble_ruler_activity(melted, snap, country_id, buildings_index=None,
         tried.add(kind)
         if kind == "inspect_building":
             st = _pick_state(snap, rnd=rnd) or {}
-            bld, bid = _pick_building(melted, st.get("id"), rnd=rnd,
-                                      buildings_index=buildings_index,
-                                      building_type_map=building_type_map,
-                                      building_objs=building_objs)
+            bld, bid, btype = _pick_building(
+                melted, st.get("id"), rnd=rnd,
+                buildings_index=buildings_index,
+                building_type_map=building_type_map,
+                building_objs=building_objs)
             if bld:
                 where = _place(st.get("name"), bool(st.get("name"))) \
                     if st.get("name") else (capital or "某地")
                 own = ""
-                if bid is not None:
+                # 金融区/庄园的自持份额天然属于本楼从业者, 追加所有权说明只是同义反复
+                if bid is not None and btype not in _RULER_NO_OWNERSHIP_TYPES:
                     bobj = (building_objs or {}).get(bid)
                     holders, _t = _ownership_holders(
                         melted, bid, country_id, building_obj=bobj,
