@@ -1916,10 +1916,13 @@ def build_intro_messages(data):
         sys_msg += (
             "\n本期我国无战事记录，各板块均按和平年代写作。"
         )
+    # 正式国名与国名相同时不再重复括注 (如「教宗国」已含国体后缀)
+    name_var = (country if full == country
+                else f"{country}（合并政体后的正式国名：{full}）")
     user_msg = (
         "本期关键变量(抬头中的国名必须原样保留正式国名):\n"
         f"【刊名】《{mag_name}》(经编辑部审定, 导言抬头一律使用该刊名)\n"
-        f"【国名】{country}（合并政体后的正式国名：{full}）\n"
+        f"【国名】{name_var}\n"
         f"【都城】{capital}\n【政体】{govt_zh}\n【年份】{year}{cal_note}\n\n"
         f"{count_txt}: {preview}。{special_note}\n\n"
         "输出格式:\n"
