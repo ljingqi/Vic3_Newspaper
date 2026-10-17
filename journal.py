@@ -6488,11 +6488,9 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
         req += ("该人群分红/投资收入与该企业本年行情对应写作其投资得失，"
                 "行情数字按资料给出的数字书写。")
     user_msg = (
-        f"本期报纸：【国名】={country}，【都城】={capital}，"
-        f"【年份】={year}{_calendar_note(data, year, st)}。"
         f"抬头如下，行文须与之呼应：\n{masthead}\n\n"
         f"请撰写「{title}」板块。要求：{req}\n\n"
-        f"以下是本期报纸关于「{title}」板块的相关数据（涉及国名、都城请用上述变量）：\n"
+        f"以下是本期报纸关于「{title}」板块的相关数据（国名、都城、年份以抬头为准）：\n"
         f"{facts}\n\n请撰写该板块正文。"
     )
     return [{"role": "system", "content": sys_msg}, {"role": "user", "content": user_msg}]
