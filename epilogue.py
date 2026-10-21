@@ -1268,16 +1268,6 @@ def bio_nodes_table(nodes):
     return "\n".join(rows)
 
 
-def bio_nodes_debug_table(nodes):
-    """Debug-only node table with the internal source column."""
-    rows = ["| 年份 | 年龄 | 地点 | 身份 | 事件 | 与国史的联系 | 数据依据 |",
-            "| --- | --- | --- | --- | --- | --- | --- |"]
-    for n in nodes:
-        rows.append(f"| {n['year']} | {n['age']} | {n['place']} | {n['role']} | "
-                    f"{n['event']} | {n['link']} | {n['source']} |")
-    return "\n".join(rows)
-
-
 def bio_timeline(camp, person):
     """国史时间线: 每年一行, 有事件写事件, 无事件写国情。"""
     fy = person["birth_year"]
@@ -1646,7 +1636,7 @@ def run(cfg, folder=None, force=False, no_bio=False, dry_run=False):
             print(f"\n===== 第{p['no']}卷材料 =====\n" + vols[p["no"]]["block"])
         if bio_mode != "off":
             print("\n===== 人物档案 =====\n" + bio_person_block(camp, person))
-            print("\n===== 人生节点（校对）=====\n" + bio_nodes_debug_table(nodes))
+            print("\n===== 人生节点 =====\n" + bio_nodes_table(nodes))
             print("\n===== 国史时间线 =====\n" + bio_timeline(camp, person))
         print(f"\n输出路径（尚未写入）：{out_path}")
         return out_path
