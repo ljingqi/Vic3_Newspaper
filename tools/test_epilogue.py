@@ -25,6 +25,7 @@ sys.path.insert(0, ROOT)
 
 import epilogue as E  # noqa: E402
 import htmlview  # noqa: E402
+import journal_save as S  # noqa: E402
 
 FAIL = []
 
@@ -69,6 +70,28 @@ def _fact(y, govt="专制君主国", gkey="gov_absolute_kingdom", gdp=None, **kw
         "treaties": [], "primary_cultures": ["南意大利"],
         "state_religion": "天主教", "religion_key": "catholic",
         "currency": "镑", "exchange_rates": {},
+        "fiscal": {
+            "weekly": {"revenue": 2000.0, "expense": 2200.0, "balance": -200.0,
+                       "tax_total": 700.0, "tax": {"tariff": 200.0, "poll": 450.0,
+                                                   "income": 50.0, "dividend": 0.0},
+                       "spending": {"army": 300.0, "civil": 900.0,
+                                    "construction": 500.0, "subsidies": 100.0,
+                                    "interest": 100.0, "other": 300.0}},
+            "annual": {"revenue": 104000.0, "expense": 114400.0, "balance": -10400.0,
+                       "tax_total": 36400.0,
+                       "tax": {"tariff": 10400.0, "poll": 23400.0,
+                               "income": 2600.0, "dividend": 0.0},
+                       "spending": {"army": 15600.0, "civil": 46800.0,
+                                    "construction": 26000.0, "subsidies": 5200.0,
+                                    "interest": 5200.0, "other": 15600.0}},
+            "gdp": 100000.0, "balance_pct_gdp": -10.4,
+            "tax_shares": {"tariff": 28.57, "poll": 64.29,
+                           "income": 7.14, "dividend": 0.0},
+            "spending_shares": {"army": 13.64, "civil": 40.91,
+                                "construction": 22.73, "subsidies": 4.55,
+                                "interest": 4.55, "other": 13.64},
+            "tax_to_revenue": 35.0,
+        },
         "family": {"region_name": "甲州", "hub_name": "甲城", "pop_type": "laborers",
                    "children_count": 3, "literacy_pct": 20.0, "sol": 8,
                    "income": 100.0, "expense": 90.0, "death_rate_pct": 3.0,
@@ -186,6 +209,56 @@ def test_materials():
         check(3 <= len(v["subsections"]) <= 5, f"子目数异常: {v['subsections']}")
         check(v["sub_block"].count("###") == len(v["subsections"]), "子目标题块与子目数不符")
         check(v["lo"] <= v["hi"], "字数区间倒挂")
+
+
+def test_fiscal_extract():
+    print("[4b] 国家财政抽取")
+    country = {
+        "gdp": {"channels": {"0": {"values": [100000.0]}}},
+        "budget": {
+            "weekly_income": [0] * 7 + [500.0, 2000.0] + [0] * 13,
+            "weekly_expenses": [0, 0, 500.0, 400.0, 0, 200.0, 100.0, 500.0,
+                                100.0, 0, 100.0] + [0] * 10 + [200.0],
+            "country_building_budget": {
+                "incomes": {
+                    "tariffs": {"values": {"x": 200.0}},
+                    "poll_taxes": 450.0,
+                    "income_taxes": 50.0,
+                    "dividends_taxes": 0.0,
+                },
+                "expenses": {
+                    "military_goods": 200.0,
+                    "military_wages": 100.0,
+                    "government_goods": 500.0,
+                    "government_wages": 400.0,
+                    "construction_goods": 500.0,
+                    "subsidies": 100.0,
+                },
+            },
+        },
+    }
+    f = S._extract_country_fiscal(country)
+    check(f is not None, "财政抽取返回 None")
+    check(abs(f["weekly"]["revenue"] - 2500.0) < 1e-6, f"岁入合计错误: {f}")
+    check(abs(f["weekly"]["expense"] - 2100.0) < 1e-6, f"岁出合计错误: {f}")
+    check(abs(f["weekly"]["balance"] - 400.0) < 1e-6, f"收支差额错误: {f}")
+    check(abs(f["tax_shares"]["tariff"] - 28.57) < 0.02, f"关税占比错误: {f}")
+    check(abs(f["spending_shares"]["construction"] - 23.81) < 0.02,
+          f"建设占比错误: {f}")
+    check(abs(f["balance_pct_gdp"] - 20.8) < 0.02, f"盈余率错误: {f}")
+    check(S._extract_country_fiscal({}) is None, "空国家对象应返回 None")
+
+
+def test_fiscal_block():
+    print("[4c] 财政材料块")
+    c = make_camp(14)
+    ps = E.periodize(c)
+    text = E._fiscal_lines(c, ps[0])
+    for token in ("岁入", "岁出", "赤字", "税项", "关税", "人头税", "支出",
+                  "军费", "官俸与行政", "建设", "国债利息", "占GDP"):
+        check(token in text, f"财政块缺 {token}: {text}")
+    block = E.volume_block(c, ps[0], ["经济与财政"])
+    check("【财政】" in block, "卷材料缺【财政】标题")
 
 
 def test_person():
@@ -321,6 +394,8 @@ def main():
     test_ticks()
     test_ledger()
     test_materials()
+    test_fiscal_extract()
+    test_fiscal_block()
     test_person()
     test_titles()
     test_assemble()

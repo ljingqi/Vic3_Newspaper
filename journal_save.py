@@ -753,6 +753,7 @@ def snapshot_from_country(country, meta):
                     else:
                         # 其他（包括 avgsoltrend / sol）：保留两位小数
                         snap[field] = round(last, 2) if isinstance(last, (int, float)) else last
+    snap["fiscal"] = _extract_country_fiscal(country)
     # 人口
     ps = country.get("pop_statistics") or {}
     raw_pop = sum(v for k, v in ps.items()
@@ -778,6 +779,128 @@ def snapshot_from_country(country, meta):
     else:
         snap["cultures"] = raw_cultures
     return snap
+
+def _budget_sum(node):
+    """Sum a country budget detail node.
+
+    The save format represents detail buckets as plain numbers, lists, or
+    ``{"values": {...}}`` wrappers; this helper accepts all three shapes.
+    """
+    if isinstance(node, (int, float)):
+        return float(node)
+    if isinstance(node, list):
+        return sum(_budget_sum(v) for v in node)
+    if isinstance(node, dict):
+        if "values" in node:
+            return _budget_sum(node["values"])
+        return sum(_budget_sum(v) for v in node.values())
+    return 0.0
+
+
+def _country_gdp_last(country):
+    """Return the last GDP sample from a country object, or None."""
+    channels = ((country or {}).get("gdp") or {}).get("channels") or {}
+    last = None
+    for channel in channels.values():
+        values = channel.get("values") or []
+        if values:
+            last = values[-1]
+    return last
+
+
+def _extract_country_fiscal(country):
+    """Extract national fiscal facts from ``country.budget``.
+
+    The returned block keeps both weekly and annual amounts in game pounds.
+    Construction is part of total expenditure: players build every year, so
+    excluding it would make the army/civil shares depend on the construction
+    cycle. The matching construction transfer is included in gross revenue,
+    therefore the balance is identical to the in-game weekly balance.
+    """
+    budget = (country or {}).get("budget") or {}
+    weekly_income = budget.get("weekly_income") or []
+    weekly_expenses = budget.get("weekly_expenses") or []
+    if not weekly_income or not weekly_expenses:
+        return None
+    gdp = _country_gdp_last(country)
+    if not isinstance(gdp, (int, float)) or gdp <= 0:
+        return None
+
+    gross_income = sum(float(v) for v in weekly_income
+                       if isinstance(v, (int, float)))
+    gross_expense = sum(float(v) for v in weekly_expenses
+                        if isinstance(v, (int, float)))
+    if gross_income <= 0 or gross_expense <= 0:
+        return None
+
+    detail = budget.get("country_building_budget") or {}
+    incomes = detail.get("incomes") or {}
+    expenses = detail.get("expenses") or {}
+
+    tax = {
+        "tariff": _budget_sum(incomes.get("tariffs")),
+        "poll": _budget_sum(incomes.get("poll_taxes")),
+        "income": _budget_sum(incomes.get("income_taxes")),
+        "dividend": _budget_sum(incomes.get("dividends_taxes")),
+    }
+    tax_total = sum(tax.values())
+
+    # Construction is a dedicated budget slot in both arrays. Keep it as a
+    # spending category and include it in the denominator.
+    construction = (float(weekly_expenses[7])
+                    if len(weekly_expenses) > 7
+                    and isinstance(weekly_expenses[7], (int, float))
+                    else _budget_sum(expenses.get("construction_goods")))
+    army = (_budget_sum(expenses.get("military_goods"))
+            + _budget_sum(expenses.get("military_wages"))
+            + _budget_sum(expenses.get("military_slaves")))
+    civil = (_budget_sum(expenses.get("government_goods"))
+             + _budget_sum(expenses.get("government_wages"))
+             + _budget_sum(expenses.get("government_slaves")))
+    subsidies = (_budget_sum(expenses.get("subsidies"))
+                 + _budget_sum(expenses.get("subventions")))
+    interest = (float(weekly_expenses[10])
+                if len(weekly_expenses) > 10
+                and isinstance(weekly_expenses[10], (int, float))
+                else 0.0)
+    known = army + civil + construction + subsidies + interest
+    other = max(0.0, gross_expense - known)
+    balance = gross_income - gross_expense
+
+    def pct(part, total):
+        return round(part / total * 100, 2) if total else 0.0
+
+    spending = {
+        "army": army,
+        "civil": civil,
+        "construction": construction,
+        "subsidies": subsidies,
+        "interest": interest,
+        "other": other,
+    }
+    weekly = {
+        "revenue": round(gross_income, 2),
+        "expense": round(gross_expense, 2),
+        "balance": round(balance, 2),
+        "tax_total": round(tax_total, 2),
+        "tax": {k: round(v, 2) for k, v in tax.items()},
+        "spending": {k: round(v, 2) for k, v in spending.items()},
+    }
+    annual = {k: round(v * 52, 2) for k, v in weekly.items()
+              if isinstance(v, (int, float))}
+    annual["tax"] = {k: round(v * 52, 2) for k, v in weekly["tax"].items()}
+    annual["spending"] = {k: round(v * 52, 2)
+                          for k, v in weekly["spending"].items()}
+    return {
+        "weekly": weekly,
+        "annual": annual,
+        "gdp": gdp,
+        "balance_pct_gdp": round(balance * 52 / gdp * 100, 2),
+        "tax_shares": {k: pct(v, tax_total) for k, v in tax.items()},
+        "spending_shares": {k: pct(v, gross_expense) for k, v in spending.items()},
+        "tax_to_revenue": pct(tax_total, gross_income),
+    }
+
 
 def query_laws_by_player(data, country_id):
     """便捷包装。"""
@@ -18169,7 +18292,9 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None):
 # 版本 19: 州情速写新增结构化 facts (road_key/sat_key/rail_key/urban_lv/tram),
 # 供人群采访「衣食住行」素材层作州级信号门 (驿车/铁路/城邑/公共马车一类条目
 # 需本地基础设施背书), 旧缓存需重新熔化提取。
-SNAPSHOT_CACHE_VERSION = 19
+# Version 20: add the national fiscal block (`fiscal`) extracted from
+# country.budget (revenue, expenditure, tax and spending shares, balance/GDP).
+SNAPSHOT_CACHE_VERSION = 20
 # raw/snapshot 携带国家名解析表版本: 跨年合并时若上一年 raw 无此表,
 # 只能沿用烘焙名, 提示用 tools/regen_data.py 重新生成。
 NAME_TABLE_VERSION = 1

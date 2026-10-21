@@ -323,6 +323,7 @@ def _year_facts(data):
         "religion_key": data.get("religion") or "",
         "currency": data.get("currency") or "",
         "exchange_rates": data.get("exchange_rates") or {},
+        "fiscal": data.get("fiscal"),
         "family": fi,
         "player_tag": player_tag,
     }
@@ -678,6 +679,54 @@ def _indicator_lines(camp, period):
     return "\n".join(lines)
 
 
+def _fiscal_lines(camp, period):
+    """Render the national fiscal block for one volume.
+
+    All amounts come from the save-extracted `fiscal` block; percentages are
+    computed there as well, so the model only has to copy them into prose.
+    """
+    rows = []
+    last = None
+    for y in camp["years"]:
+        if not (period["start"] <= y <= period["end"]):
+            continue
+        f = camp["facts"][y]
+        fiscal = f.get("fiscal") or {}
+        annual = fiscal.get("annual") or {}
+        revenue, expense = annual.get("revenue"), annual.get("expense")
+        balance = annual.get("balance")
+        if not all(isinstance(v, (int, float)) for v in (revenue, expense, balance)):
+            continue
+        last = fiscal
+        pct = abs(fiscal.get("balance_pct_gdp") or 0)
+        word = "盈余" if balance > 0 else ("赤字" if balance < 0 else "收支相抵")
+        tail = f"{word}{_fmt_money(f, _money_units(f, abs(balance)))}" if balance else word
+        rows.append(
+            f"{y}年：岁入{_fmt_money(f, _money_units(f, revenue))}，"
+            f"岁出{_fmt_money(f, _money_units(f, expense))}，"
+            f"{tail}，占GDP{pct:.1f}%。")
+    if not rows or not last:
+        return ""
+    tax = last.get("tax_shares") or {}
+    spending = last.get("spending_shares") or {}
+    tax_bits = []
+    for key, label in (("tariff", "关税"), ("poll", "人头税"),
+                       ("income", "所得税"), ("dividend", "股息税")):
+        value = tax.get(key)
+        if isinstance(value, (int, float)) and (value > 0 or key in ("tariff", "poll")):
+            tax_bits.append(f"{label}{value:.1f}%")
+    spend_bits = []
+    for key, label in (("army", "军费"), ("civil", "官俸与行政"),
+                       ("construction", "建设"), ("subsidies", "补贴"),
+                       ("interest", "国债利息"), ("other", "其他")):
+        value = spending.get(key)
+        if isinstance(value, (int, float)) and value > 0:
+            spend_bits.append(f"{label}{value:.1f}%")
+    rows.append("税项：" + "、".join(tax_bits) + "。")
+    rows.append("支出：" + "、".join(spend_bits) + "。")
+    return "\n".join(rows)
+
+
 def _war_lines(camp, period):
     lines = []
     for w in all_wars(camp):
@@ -797,11 +846,13 @@ def volume_block(camp, period, subsecs):
     lo = min(1800, max(900, int(period["years"] * 150)))
     hi = min(2200, lo + 450)
     sub_lines = "\n".join(f"### {'一二三四五六'[i]}、{name}" for i, name in enumerate(subsecs))
+    fiscal = _fiscal_lines(camp, period)
+    fiscal_part = f"\n\n【财政】\n{fiscal}" if fiscal else ""
     return (
         f"【本卷】第{period['no']}卷｜{period['start']} 年至 {period['end']} 年"
         f"（{period['years']} 年）\n"
         f"【子目】\n{sub_lines}\n\n"
-        f"【逐年指标】\n{_indicator_lines(camp, period)}\n\n"
+        f"【逐年指标】\n{_indicator_lines(camp, period)}{fiscal_part}\n\n"
         f"【事件账本】\n{ledger_text(camp, period['start'], period['end'], EVENT_CAP)}\n\n"
         f"【战争】\n{_war_lines(camp, period)}\n\n"
         f"【法制】\n{_law_lines(camp, period)}\n\n"
@@ -1528,11 +1579,14 @@ def build_materials(camp, periods):
 
 
 def _volume_messages(camp, period, shared, v, prompt):
+    fiscal = _fiscal_lines(camp, period)
+    fiscal_section = f"【财政】\n{fiscal}\n\n" if fiscal else ""
     return [{"role": "system", "content": prompt["system"]},
             {"role": "user", "content": prompt["volume_user"].format(
                 shared=shared, no=period["no"], start=period["start"], end=period["end"],
                 years=period["years"], subsections=v["sub_block"],
                 indicators=_indicator_lines(camp, period),
+                fiscal=fiscal_section,
                 ledger=ledger_text(camp, period["start"], period["end"], EVENT_CAP),
                 wars=_war_lines(camp, period),
                 laws=_law_lines(camp, period),
