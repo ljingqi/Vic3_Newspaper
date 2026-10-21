@@ -247,11 +247,16 @@ def test_titles():
     check(title == E._volume_title_fallback(3), f"句子不应作卷题: {title}")
 
     body = E._normalize_subsections(
-        "### 一、政治与制度\n甲。\n## 经济与财政\n乙。\n### 本期之变\n丙。",
+        "### 一、政治与制度\n甲。\n## 经济与财政\n乙。\n### 附记\n丙。",
         ["政治与制度", "经济与财政", "社会与人口"])
     check("### 一、政治与制度" in body and "### 二、经济与财政" in body,
           f"子目标题未规范化: {body}")
-    check("### 本期之变" in body, "非子目标题被误改")
+    check("### 附记" in body, "非子目标题被误改")
+
+    body = E._normalize_subsections(
+        "### 一、政治与制度\n甲。\n\n### 本卷之变\n\n乙丙两句。", ["政治与制度"])
+    check("### 本卷之变" not in body, "卷末小节未并回正文")
+    check("**本卷之变**：乙丙两句。" in body, f"卷末小节合并失败: {body}")
 
 
 def test_assemble():

@@ -626,7 +626,8 @@ def shared_block(camp, periods):
     ruler_title = last["ruler_title"] or first["ruler_title"]
     return (
         f"【国名】{camp['full_name']}\n"
-        f"【存档】{camp['start']}—{camp['end']}（{camp['span']} 年，末次存档 {last['report_date'] or '—'}）\n"
+        f"【存档】起始 {camp['start']} 年，末年 {camp['end']} 年，"
+        f"跨度 {camp['span']} 年（含首尾；末次存档 {last['report_date'] or '—'}）\n"
         f"【政体】{first['govt']}（{camp['start']} 年）；{last['govt']}（{camp['end']} 年）\n"
         f"【元首】{ruler}（{ruler_title}）\n"
         f"【都城】{last['capital'] or first['capital']}｜【国教】{last['state_religion'] or '—'}"
@@ -1188,7 +1189,7 @@ def bio_person_block(camp, person):
         f"家世：父为{person['father_job']}，{'供职于' if person['father_job'] in ('教士', '官僚', '军官', '学者') else '受雇于'}"
         f"{person['workplace'] or '本地作坊'}；"
         f"全家 {person['children_count']} 个孩子；家庭识字率 {_pct_text(person['literacy'], 2)}；"
-        f"生活水平 {person['sol']}；年收入 {person['income']}，年支出 {person['expense']}",
+        f"生活水平 {person['sol']}；恩格尔系数 {person['engel'] or '—'}",
         f"族裔：{person['culture']}（开局占全国人口 {person['culture_pct']:.1f}%）"
         + (f"｜公民权法《{person['cit_law_zh']}》" if person['cit_law_zh'] else "｜公民权法未记录"),
         f"宗教：{person['religion']}（开局占 {person['religion_pct']:.1f}%）"
@@ -1307,23 +1308,41 @@ def _split_volume(text, no):
 
 
 SECTION_RE = re.compile(r"^#{1,4}\s*(?:[一二三四五六]、)?\s*(.+?)\s*$")
+CLOSING_RE = re.compile(r"^#{1,4}\s*(本卷之变|本期之变)\s*[:：]?\s*$")
 
 
 def _normalize_subsections(body, subsecs):
-    """把模型写的子目标题规范成 ### 一、政治与制度, 其余标题原样保留。"""
+    """把模型写的子目标题规范成 ### 一、政治与制度; 卷末「本卷之变」并回正文。"""
+    lines = (body or "").split("\n")
     out = []
-    for line in (body or "").split("\n"):
-        m = SECTION_RE.match(line.strip())
+    i = 0
+    while i < len(lines):
+        s = lines[i].strip()
+        m_close = CLOSING_RE.match(s)
+        if m_close:
+            j = i + 1
+            while j < len(lines) and not lines[j].strip():
+                j += 1
+            para = []
+            while j < len(lines) and lines[j].strip():
+                para.append(lines[j].strip())
+                j += 1
+            out.append(f"**{m_close.group(1)}**：" + "".join(para))
+            i = j
+            continue
+        m = SECTION_RE.match(s)
         if m:
             name = m.group(1).strip()
-            for i, sub in enumerate(subsecs):
+            for k, sub in enumerate(subsecs):
                 if name == sub or name.endswith(sub):
-                    out.append(f"### {'一二三四五六'[i]}、{sub}")
+                    out.append(f"### {'一二三四五六'[k]}、{sub}")
                     break
             else:
-                out.append(line)
+                out.append(lines[i])
+            i += 1
             continue
-        out.append(line)
+        out.append(lines[i])
+        i += 1
     return "\n".join(out).strip()
 
 
@@ -1601,8 +1620,8 @@ def run(cfg, folder=None, force=False, no_bio=False, dry_run=False):
                     {"role": "user", "content": prompt[bio_key].format(
                         shared=shared, person=bio_block, nodes=bio_nodes_table(nodes),
                         timeline=timeline, lo=bio_lo, hi=bio_hi, n_lo=n_lo, n_hi=n_hi,
-                        mode_note=mode_note)}]
-        items.append((bio_msgs, int(bio_lo * 0.75), "《同龄人》", True))
+                        birth_year=person["birth_year"], mode_note=mode_note)}]
+        items.append((bio_msgs, bio_lo, "《同龄人》", True))
     print(f"撰写正文各卷与《同龄人》（{len(items)} 个请求）…", flush=True)
     texts = _draft_many(cfg, items)
 
