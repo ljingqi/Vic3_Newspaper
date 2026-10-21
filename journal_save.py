@@ -839,6 +839,8 @@ def _extract_country_fiscal(country):
     The government payroll is not one item but three: administration offices,
     universities and art academies each book their wages and goods separately,
     so the block keeps them apart for the reader instead of one "civil" lump.
+    The military splits the same way into land and sea forces, and the
+    diplomatic-pact line (tribute or access fees) is taken from its own slot.
     """
     budget = (country or {}).get("budget") or {}
     weekly_income = budget.get("weekly_income") or []
@@ -875,9 +877,24 @@ def _extract_country_fiscal(country):
                     and isinstance(weekly_expenses[7], (int, float))
                     and weekly_expenses[7] > 0
                     else _budget_sum(expenses.get("construction_goods")))
-    army = (_budget_sum(expenses.get("military_goods"))
-            + _budget_sum(expenses.get("military_wages"))
-            + _budget_sum(expenses.get("military_slaves")))
+    # Military spending is booked per building as well: barracks, conscription
+    # centres and army logistics are the land forces; naval administration,
+    # fortifications and naval logistics are the sea forces. Fleet upkeep lives
+    # outside the building budget, in its own weekly slot.
+    mil_items = {}
+    for bucket in ("military_goods", "military_wages", "military_slaves"):
+        for building, amount in _budget_items(expenses.get(bucket)).items():
+            mil_items[building] = mil_items.get(building, 0.0) + amount
+    navy = sum(v for k, v in mil_items.items() if "naval" in k)
+    army = sum(v for k, v in mil_items.items() if "naval" not in k)
+    mil_total = (_budget_sum(expenses.get("military_goods"))
+                 + _budget_sum(expenses.get("military_wages"))
+                 + _budget_sum(expenses.get("military_slaves")))
+    army += max(0.0, mil_total - army - navy)
+    navy += (float(weekly_expenses[20])
+             if len(weekly_expenses) > 20
+             and isinstance(weekly_expenses[20], (int, float))
+             else 0.0)
     # Government spending is booked per state building. The three standing
     # payrolls are administration offices (bureaucracy), universities and art
     # academies; the state-owned construction sector sits in the same bucket,
@@ -898,8 +915,14 @@ def _extract_country_fiscal(country):
                 if len(weekly_expenses) > 10
                 and isinstance(weekly_expenses[10], (int, float))
                 else 0.0)
-    known = (army + bureaucracy + university + arts + construction
-             + subsidies + interest)
+    # Weekly slot 11 is the diplomatic-pact line: the tribute a subject pays
+    # its overlord, and access fees for everyone else.
+    pacts = (float(weekly_expenses[11])
+             if len(weekly_expenses) > 11
+             and isinstance(weekly_expenses[11], (int, float))
+             else 0.0)
+    known = (army + navy + bureaucracy + university + arts + construction
+             + subsidies + interest + pacts)
     other = max(0.0, gross_expense - known)
     balance = gross_income - gross_expense
 
@@ -908,12 +931,14 @@ def _extract_country_fiscal(country):
 
     spending = {
         "army": army,
+        "navy": navy,
         "bureaucracy": bureaucracy,
         "university": university,
         "arts": arts,
         "construction": construction,
         "subsidies": subsidies,
         "interest": interest,
+        "pacts": pacts,
         "other": other,
     }
     weekly = {
@@ -18337,7 +18362,9 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None):
 # country.budget (revenue, expenditure, tax and spending shares, balance/GDP).
 # Version 21: split the government payroll into bureaucracy / university /
 # arts, and move the state construction sector's wages into construction.
-SNAPSHOT_CACHE_VERSION = 21
+# Version 22: split the military into army / navy (fleet upkeep included) and
+# name the diplomatic-pact line (subject tribute / access fees).
+SNAPSHOT_CACHE_VERSION = 22
 # raw/snapshot 携带国家名解析表版本: 跨年合并时若上一年 raw 无此表,
 # 只能沿用烘焙名, 提示用 tools/regen_data.py 重新生成。
 NAME_TABLE_VERSION = 1

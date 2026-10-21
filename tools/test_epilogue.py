@@ -12,8 +12,8 @@
   7. 成稿结构: 导言/分卷/结语/同龄人/三附录齐全;
   8. 阅读页收集: 封档总评目录下的 md 被收进 ARTICLES, 年份标签为起—止年;
   9. 真实会话 (output/两西西里) 冒烟;
- 10. 国家财政: 存档抽取 (含官僚/大学/艺术学院拆分)、卷材料、报纸经济要闻
-     与杂志导言赤字率。
+ 10. 国家财政: 存档抽取 (含官僚/大学/艺术学院与陆军/海军拆分、外交协定)、
+     卷材料、报纸经济要闻与杂志导言赤字率。
 
 用法: python tools/test_epilogue.py
 """
@@ -78,25 +78,28 @@ def _fact(y, govt="专制君主国", gkey="gov_absolute_kingdom", gdp=None, **kw
             "weekly": {"revenue": 2000.0, "expense": 2200.0, "balance": -200.0,
                        "tax_total": 700.0, "tax": {"tariff": 200.0, "poll": 450.0,
                                                    "income": 50.0, "dividend": 0.0},
-                       "spending": {"army": 300.0, "bureaucracy": 500.0,
-                                    "university": 300.0, "arts": 100.0,
-                                    "construction": 500.0, "subsidies": 100.0,
-                                    "interest": 100.0, "other": 300.0}},
+                       "spending": {"army": 300.0, "navy": 200.0,
+                                    "bureaucracy": 500.0, "university": 300.0,
+                                    "arts": 50.0, "construction": 500.0,
+                                    "subsidies": 100.0, "interest": 100.0,
+                                    "pacts": 100.0, "other": 50.0}},
             "annual": {"revenue": 104000.0, "expense": 114400.0, "balance": -10400.0,
                        "tax_total": 36400.0,
                        "tax": {"tariff": 10400.0, "poll": 23400.0,
                                "income": 2600.0, "dividend": 0.0},
-                       "spending": {"army": 15600.0, "bureaucracy": 26000.0,
-                                    "university": 15600.0, "arts": 5200.0,
-                                    "construction": 26000.0, "subsidies": 5200.0,
-                                    "interest": 5200.0, "other": 15600.0}},
+                       "spending": {"army": 15600.0, "navy": 10400.0,
+                                    "bureaucracy": 26000.0, "university": 15600.0,
+                                    "arts": 2600.0, "construction": 26000.0,
+                                    "subsidies": 5200.0, "interest": 5200.0,
+                                    "pacts": 5200.0, "other": 2600.0}},
             "gdp": 100000.0, "balance_pct_gdp": -10.4,
             "tax_shares": {"tariff": 28.57, "poll": 64.29,
                            "income": 7.14, "dividend": 0.0},
-            "spending_shares": {"army": 13.64, "bureaucracy": 22.73,
-                                "university": 13.64, "arts": 4.55,
-                                "construction": 22.73, "subsidies": 4.55,
-                                "interest": 4.55, "other": 13.64},
+            "spending_shares": {"army": 13.64, "navy": 9.09,
+                                "bureaucracy": 22.73, "university": 13.64,
+                                "arts": 2.27, "construction": 22.73,
+                                "subsidies": 4.55, "interest": 4.55,
+                                "pacts": 4.55, "other": 2.27},
             "tax_to_revenue": 35.0,
         },
         "family": {"region_name": "甲州", "hub_name": "甲城", "pop_type": "laborers",
@@ -237,7 +240,8 @@ def test_fiscal_extract():
         "budget": {
             "weekly_income": [0] * 7 + [500.0, 2000.0] + [0] * 13,
             "weekly_expenses": ([0, 0, 900.0, 0, 0, 200.0, 100.0, 500.0,
-                                 100.0, 0, 100.0] + [0] * 10 + [200.0]),
+                                 100.0, 0, 100.0, 60.0] + [0] * 7
+                                + [100.0, 40.0, 0, 0]),
             "country_building_budget": {
                 "incomes": {
                     "tariffs": {"values": {"x": 200.0}},
@@ -246,8 +250,14 @@ def test_fiscal_extract():
                     "dividends_taxes": 0.0,
                 },
                 "expenses": {
-                    "military_goods": 200.0,
-                    "military_wages": 100.0,
+                    "military_goods": {"values": {
+                        "building_barrack": 120.0,
+                        "building_naval_fortification": 80.0,
+                    }},
+                    "military_wages": {
+                        "building_barrack": 70.0,
+                        "building_naval_administration": 30.0,
+                    },
                     "government_goods": {"values": {
                         "building_government_administration": 300.0,
                         "building_university": 200.0,
@@ -271,15 +281,24 @@ def test_fiscal_extract():
     check(abs(f["tax_shares"]["tariff"] - 28.57) < 0.02, f"关税占比错误: {f}")
     # 政府工资按建筑拆分: 行政 550 / 大学 300, 建设部门工资并入建设
     spending = f["weekly"]["spending"]
+    check(abs(spending["army"] - 190.0) < 1e-6, f"陆军支出错误: {spending}")
+    check(abs(spending["navy"] - 150.0) < 1e-6,
+          f"海军支出应含舰队维持: {spending}")
+    check(abs(spending["pacts"] - 60.0) < 1e-6, f"外交协定支出错误: {spending}")
     check(abs(spending["bureaucracy"] - 550.0) < 1e-6, f"官僚支出错误: {spending}")
     check(abs(spending["university"] - 300.0) < 1e-6, f"大学支出错误: {spending}")
     check(abs(spending["arts"]) < 1e-6, f"艺术学院支出应为 0: {spending}")
+    check(abs(spending["other"] - 100.0) < 1e-6, f"其他应为 100: {spending}")
     check(abs(spending["construction"] - 550.0) < 1e-6,
           f"建设支出应含建设部门工资: {spending}")
     check(abs(f["spending_shares"]["construction"] - 26.19) < 0.02,
           f"建设占比错误: {f}")
     check(abs(f["spending_shares"]["bureaucracy"] - 26.19) < 0.02,
           f"官僚占比错误: {f}")
+    check(abs(f["spending_shares"]["army"] - 9.05) < 0.02,
+          f"陆军占比错误: {f}")
+    check(abs(f["spending_shares"]["navy"] - 7.14) < 0.02,
+          f"海军占比错误: {f}")
     check(abs(sum(f["spending_shares"].values()) - 100.0) < 0.1,
           f"支出占比合计应为 100: {f['spending_shares']}")
     check(abs(f["balance_pct_gdp"] - 20.8) < 0.02, f"盈余率错误: {f}")
@@ -294,7 +313,8 @@ def test_fiscal_block():
     ps = E.periodize(c)
     text = E._fiscal_lines(c, ps[0])
     for token in ("岁入", "岁出", "赤字", "税项", "关税", "人头税", "支出",
-                  "军费", "官僚", "大学", "艺术学院", "建设", "国债利息", "占GDP"):
+                  "陆军支出", "海军支出", "官僚", "大学", "艺术学院", "建设",
+                  "国债利息", "外交协定", "占GDP"):
         check(token in text, f"财政块缺 {token}: {text}")
     block = E.volume_block(c, ps[0], ["经济与财政"])
     check("【财政】" in block, "卷材料缺【财政】标题")
@@ -313,7 +333,8 @@ def test_fiscal_newspaper():
     data = dict(make_camp(1)["first"])
     econ = J.render_econ(data)
     for token in ("国家财政", "岁入", "岁出", "赤字", "占GDP", "关税",
-                  "人头税", "军费", "官僚", "大学", "艺术学院", "建设", "国债利息"):
+                  "人头税", "陆军支出", "海军支出", "官僚", "大学",
+                  "艺术学院", "建设", "国债利息", "外交协定"):
         check(token in econ, f"经济要闻财政块缺 {token}: {econ}")
     cfg = {"style_system": "legacy", "newspaper_style": J.DEFAULT_STYLE}
     msgs = J.build_section_messages("econ", data, cfg, [], "# 《测试报》")

@@ -2387,10 +2387,11 @@ def _fiscal_lines(data):
     if tax_bits:
         lines.append("- 税项占税收：" + "、".join(tax_bits))
     spend_bits = []
-    for key, label in (("army", "军费"), ("bureaucracy", "官僚"),
-                       ("university", "大学"), ("arts", "艺术学院"),
-                       ("construction", "建设"), ("subsidies", "补贴"),
-                       ("interest", "国债利息"), ("other", "其他")):
+    for key, label in (("army", "陆军支出"), ("navy", "海军支出"),
+                       ("bureaucracy", "官僚"), ("university", "大学"),
+                       ("arts", "艺术学院"), ("construction", "建设"),
+                       ("subsidies", "补贴"), ("interest", "国债利息"),
+                       ("pacts", "外交协定"), ("other", "其他")):
         value = (fiscal.get("spending_shares") or {}).get(key)
         if isinstance(value, (int, float)) and value > 0:
             spend_bits.append(f"{label}{value:.1f}%")
