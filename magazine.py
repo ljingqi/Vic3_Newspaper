@@ -1690,6 +1690,16 @@ def _intro_framework(data):
     convs = m.get("conversions") or []
     if convs and "migration_change" in pool_keys:
         lines.append(f"资料给出{len(convs)}个正在改信/同化的人群样本（见《迁徙与蜕变》）。")
+    # 国家财政只给赤字率/盈余率: 导言篇幅有限, 税项与支出明细留给报纸经济要闻。
+    fiscal = data.get("fiscal") or {}
+    pct = fiscal.get("balance_pct_gdp")
+    if isinstance(pct, (int, float)):
+        if pct > 0:
+            lines.append(f"国家财政盈余，占GDP{pct:.1f}%。")
+        elif pct < 0:
+            lines.append(f"国家财政赤字，占GDP{abs(pct):.1f}%。")
+        else:
+            lines.append("国家财政收支相抵。")
     return "\n".join(lines) or "（无额外数据）"
 
 
@@ -1927,6 +1937,12 @@ def build_intro_messages(data):
     # 正式国名与国名相同时不再重复括注 (如「教宗国」已含国体后缀)
     name_var = (country if full == country
                 else f"{country}（合并政体后的正式国名：{full}）")
+    framework = _intro_framework(data)
+    # 有财政数据时明确要求写进导言 (正向表述, 只给比例, 不给收支明细)
+    fiscal_rule = ""
+    if isinstance((data.get("fiscal") or {}).get("balance_pct_gdp"), (int, float)):
+        fiscal_rule = ("导言写国家财政时，盈余或赤字占GDP的比例"
+                       "按上面数据框架给出的数字书写。\n\n")
     user_msg = (
         "本期关键变量(抬头中的国名必须原样保留正式国名):\n"
         f"【刊名】《{mag_name}》(经编辑部审定, 导言抬头一律使用该刊名)\n"
@@ -1938,7 +1954,8 @@ def build_intro_messages(data):
         f"国名：{full}｜都城：{capital}｜年份：{year}\n\n"
         "导言正文...\n\n"
         "本期数据框架（以下资料为唯一事实依据）：\n"
-        f"{_intro_framework(data)}\n\n"
+        f"{framework}\n\n"
+        f"{fiscal_rule}"
         "请据此撰写导言。"
     )
     return [{"role": "system", "content": sys_msg},
