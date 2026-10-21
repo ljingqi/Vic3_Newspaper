@@ -6965,11 +6965,15 @@ def _bold_echo_heading(line, title):
 _NUM_CJK_SPACE_RES = (
     re.compile(r"(?<=[\u4e00-\u9fff])[ \t]+(?=\d)"),   # 汉字 空格 数字
     re.compile(r"(?<=\d)[ \t]+(?=[\u4e00-\u9fff])"),   # 数字 空格 汉字
+    # Chinese typography also closes the gap before Latin abbreviations and
+    # units, e.g. "GDP 达" and "GDP 数据".
+    re.compile(r"(?<=[\u4e00-\u9fff])[ \t]+(?=[A-Za-z])"),
+    re.compile(r"(?<=[A-Za-z])[ \t]+(?=[\u4e00-\u9fff])"),
 )
 
 
 def clean_number_spaces(text):
-    """去掉汉字与阿拉伯数字之间的空格 (「第 3 街」→「第3街」)。"""
+    """去掉汉字与数字、拉丁字母之间的空格 (「第 3 街」「GDP 达」→「第3街」「GDP达」)。"""
     for r in _NUM_CJK_SPACE_RES:
         text = r.sub("", text or "")
     return text

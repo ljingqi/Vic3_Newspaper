@@ -194,18 +194,30 @@ def test_ledger():
     check("1836" in rows[0], "账本首行应为开局国情")
 
 
+def test_spacing():
+    print("[3b] 中文排版空格")
+    raw = "1849 年 GDP 达 44.74 亿里拉，比 1836 年增长 137.9%"
+    fixed = E.J.clean_number_spaces(raw)
+    check(fixed == "1849年GDP达44.74亿里拉，比1836年增长137.9%",
+          f"数字/拉丁字母空格未清: {fixed!r}")
+
+
 def test_materials():
     print("[4] 材料块")
     c = make_camp(14)
     ps = E.periodize(c)
     shared, vols = E.build_materials(c, ps)
-    for token in ("【国名】", "【存档】", "【政体】", "【人口】", "【经济】", "【分期】"):
+    for token in ("【国名】", "【纪年】", "【政体】", "【人口】", "【经济】", "【卷目】"):
         check(token in shared, f"共用块缺 {token}")
+    for bad in ("【存档】", "含首尾", "末次存档", "列强威望", "报告日期"):
+        check(bad not in shared, f"共用块残留元信息: {bad}")
+    check("第1卷" not in shared, "卷目仍用阿拉伯数字")
     for p in ps:
         v = vols[p["no"]]
-        for token in ("【本卷】", "【子目】", "【逐年指标】", "【事件账本】",
-                      "【战争】", "【法制】", "【社会】", "【技术】", "【世界】"):
+        for token in ("【本卷】", "【子目】", "【逐年国情】", "【财政】", "【大事记】",
+                      "【战争】", "【法制】", "【社会】", "【技术】", "【天下大势】"):
             check(token in v["block"], f"第{p['no']}卷材料缺 {token}")
+        check("【世界】" not in v["block"], "旧【世界】标题残留")
         check(3 <= len(v["subsections"]) <= 5, f"子目数异常: {v['subsections']}")
         check(v["sub_block"].count("###") == len(v["subsections"]), "子目标题块与子目数不符")
         check(v["lo"] <= v["hi"], "字数区间倒挂")
@@ -246,6 +258,8 @@ def test_fiscal_extract():
     check(abs(f["spending_shares"]["construction"] - 23.81) < 0.02,
           f"建设占比错误: {f}")
     check(abs(f["balance_pct_gdp"] - 20.8) < 0.02, f"盈余率错误: {f}")
+    snap = S.snapshot_from_country(country, {"game_date": "1839.1.1"})
+    check(snap.get("fiscal") == f, "快照未写入 fiscal 块")
     check(S._extract_country_fiscal({}) is None, "空国家对象应返回 None")
 
 
@@ -259,6 +273,15 @@ def test_fiscal_block():
         check(token in text, f"财政块缺 {token}: {text}")
     block = E.volume_block(c, ps[0], ["经济与财政"])
     check("【财政】" in block, "卷材料缺【财政】标题")
+
+
+def test_prompt_meta():
+    print("[4d] 提示词去元信息")
+    for key in ("system", "front_system", "volume_user", "intro_user", "outro_user",
+                "bio_system", "bio_user", "bio_short_user"):
+        text = E.style.EPILOGUE[key]
+        for bad in ("存档", "事件账本", "逐年指标", "排版端", "节点表", "材料字段"):
+            check(bad not in text, f"提示词 {key} 残留元信息: {bad}")
 
 
 def test_person():
@@ -275,6 +298,11 @@ def test_person():
     check(all(n["age"] == n["year"] - 1836 for n in nodes), "节点年龄与年份不一致")
     check(nodes == sorted(nodes, key=lambda n: n["year"]), "节点未按年份排序")
     check(all(0 <= n["age"] <= c["end"] - 1836 for n in nodes), "节点超出存档跨度")
+    table = E.bio_nodes_table(nodes)
+    check("数据依据" not in table, "模型节点表残留数据依据列")
+    person_block = E.bio_person_block(c, p)
+    for bad in ("开局占", "存档止于", "未记录"):
+        check(bad not in person_block, f"人物材料残留元信息: {bad}")
 
     # 公民权法: 民族至上 → 同化; 文化多元 → 不同化
     strict = dict(c)
@@ -343,10 +371,12 @@ def test_assemble():
     md = E._assemble(c, ps, "导言正文。", parts, "结语正文。", "人物正文。", person)
     for token in ("# 《测试王国封档总评（1836—1849）》", "## 导言", "## 第一卷",
                   "## 结语", "## 《王国的同龄人》", "## 附一", "## 附二", "## 附三",
-                  "| 年份 | 事件 |", "报告日期"):
+                  "| 年份 | 事件 |", "编者：V3 Journal", "本志纪年起于"):
         check(token in md, f"成稿缺 {token}")
     check(md.count("## 第") == len(parts), "分卷数与材料不符")
-    check("本章人物依 1836 年国情样本生成" in md, "人物志缺样本说明")
+    for bad in ("报告日期", "生成时间：", "模型：", "年度块", "材料范围", "数据依据"):
+        check(bad not in md, f"成稿残留元信息: {bad}")
+    check("人物志为一代人的样本" in md, "人物志缺样本说明")
 
 
 def test_htmlview():
@@ -366,7 +396,7 @@ def test_htmlview():
         check(e["type"] == "封档总评", f"类型错误: {e['type']}")
         check(e["year"] == 1849, f"年份应取末年: {e['year']}")
         check(e.get("label") == "1836—1849 年", f"年份标签错误: {e.get('label')}")
-        check("报告日期" in e["meta"], f"元信息缺失: {e['meta']}")
+        check(e["meta"] == "", f"封档总评不应显示页脚元信息: {e['meta']}")
         check("<h1" in e["html"], "正文未渲染")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -393,9 +423,11 @@ def main():
     test_periodize()
     test_ticks()
     test_ledger()
+    test_spacing()
     test_materials()
     test_fiscal_extract()
     test_fiscal_block()
+    test_prompt_meta()
     test_person()
     test_titles()
     test_assemble()

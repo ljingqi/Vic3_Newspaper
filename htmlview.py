@@ -1298,7 +1298,8 @@ def _collect_entries(base_dir):
                 "type": kind,
                 "year": year,
                 "html": _strip_constitution_annex(md_to_html(text)),
-                "meta": _article_meta(text),
+                # Epilogue pages read as a book; keep machine dates out of the footer.
+                "meta": "" if kind == "封档总评" else _article_meta(text),
             }
             if label:
                 entry["label"] = label
