@@ -1576,12 +1576,14 @@ def build_materials(camp, periods):
 def _volume_messages(camp, period, shared, v, prompt):
     fiscal = _fiscal_lines(camp, period)
     fiscal_section = f"【财政】\n{fiscal}\n\n" if fiscal else ""
+    fiscal_rule = ("- 写财政时，按【财政】给出的岁入、岁出、盈余或赤字与各项占比行文；"
+                   "数字照录，各项占比以上面的记载为准。\n") if fiscal else ""
     return [{"role": "system", "content": prompt["system"]},
             {"role": "user", "content": prompt["volume_user"].format(
                 shared=shared, no=period["no"], start=period["start"], end=period["end"],
                 years=period["years"], subsections=v["sub_block"],
                 indicators=_indicator_lines(camp, period),
-                fiscal=fiscal_section,
+                fiscal=fiscal_section, fiscal_rule=fiscal_rule,
                 ledger=ledger_text(camp, period["start"], period["end"], EVENT_CAP),
                 wars=_war_lines(camp, period),
                 laws=_law_lines(camp, period),

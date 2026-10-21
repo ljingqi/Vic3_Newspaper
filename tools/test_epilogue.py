@@ -273,6 +273,14 @@ def test_fiscal_block():
         check(token in text, f"财政块缺 {token}: {text}")
     block = E.volume_block(c, ps[0], ["经济与财政"])
     check("【财政】" in block, "卷材料缺【财政】标题")
+    shared, vols = E.build_materials(c, ps)
+    msgs = E._volume_messages(c, ps[0], shared, vols[ps[0]["no"]], E.style.EPILOGUE)
+    check("【财政】" in msgs[1]["content"], "卷提示词缺财政材料")
+    for f in c["facts"].values():
+        f["fiscal"] = None
+    shared, vols = E.build_materials(c, ps)
+    msgs = E._volume_messages(c, ps[0], shared, vols[ps[0]["no"]], E.style.EPILOGUE)
+    check("【财政】" not in msgs[1]["content"], "无财政数据时提示词仍引用【财政】")
 
 
 def test_prompt_meta():
