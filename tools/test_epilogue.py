@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""封档总评离线单测 (不调 API)。
+
+覆盖:
+  1. 分期: 3 年 1 卷、14 年 2 卷、100 年 ≤6 卷且首尾相接、每卷 ≥3 年;
+  2. 逐年指标抽稀: 短会话逐年、长会话逢五抽点, 单卷 ≤8 行;
+  3. 事件账本: 战争/立法/疫病/世界战事分类, 我国战事与世界战事分开;
+  4. 共用块/单卷材料的必备字段与子目;
+  5. 样本人物: 姓名、生卒年、同化与皈依按公民权法/宗教法判定;
+  6. 卷题解析与子目标题规范化;
+  7. 成稿结构: 导言/分卷/结语/同龄人/三附录齐全;
+  8. 阅读页收集: 封档总评目录下的 md 被收进 ARTICLES, 年份标签为起—止年;
+  9. 真实会话 (output/两西西里) 冒烟。
+
+用法: python tools/test_epilogue.py
+"""
+import os
+import shutil
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+import epilogue as E  # noqa: E402
+import htmlview  # noqa: E402
+
+FAIL = []
+
+
+def check(cond, msg):
+    if not cond:
+        FAIL.append(msg)
+        print(f"  FAIL  {msg}")
+    return cond
+
+
+def _war(y0, y1=None, player=True, dead=1.0, opp=("甲国",), cost=1000.0, gp=True):
+    return {
+        "id": f"w{y0}{y1 or ''}", "start": f"{y0}.2.1", "start_year": y0,
+        "peace": f"{y1}.1.1" if y1 else "1.1.1", "peace_year": y1,
+        "player": player, "dead": dead * 100000,
+        "player_dead": dead * 50000, "enemy_dead": dead * 50000,
+        "cost": cost, "opponents": list(opp), "allies": [],
+        "participant_count": len(opp) + 1, "great_power": gp,
+    }
+
+
+def _fact(y, govt="专制君主国", gkey="gov_absolute_kingdom", gdp=None, **kw):
+    f = {
+        "year": y, "date": f"{y}.6.1", "report_date": f"{y}.6.1",
+        "govt": govt, "govt_key": gkey, "govt_law": "law_monarchy",
+        "full_name": "测试王国", "capital": "甲城",
+        "gdp": gdp if gdp is not None else 1000.0 * (1 + 0.04 * (y - 1836)),
+        "pop": 1000000 + 20000 * (y - 1836), "sol": 8.0 + 0.05 * (y - 1836),
+        "literacy": 10.0 + 1.5 * (y - 1836), "prestige": 50 + (y - 1836),
+        "infamy": 0.0, "radicals": 1.0, "loyalists": 5.0,
+        "ruler": "甲世", "ruler_title": "国王", "ruler_ideology": "温和主义者",
+        "laws": {"law_monarchy", "law_autocracy", "law_state_religion", "law_subjecthood"},
+        "enacted": [], "repealed": [],
+        "wars": [], "subjects": [], "rivals": [], "powers": [("大不列颠", 800), ("法兰西", 500)],
+        "states": ["甲州", "乙州"], "emigration": [],
+        "epidemic": {"active": False, "outbreaks": []},
+        "techs": ["圈地", "制造厂"],
+        "professions": [("peasants", 50.0), ("laborers", 30.0)],
+        "pop_cultures": [("南意大利", 70.0), ("希腊", 30.0)],
+        "pop_religions": [("catholic", 70.0), ("sunni", 30.0)],
+        "treaties": [], "primary_cultures": ["南意大利"],
+        "state_religion": "天主教", "religion_key": "catholic",
+        "currency": "镑", "exchange_rates": {},
+        "family": {"region_name": "甲州", "hub_name": "甲城", "pop_type": "laborers",
+                   "children_count": 3, "literacy_pct": 20.0, "sol": 8,
+                   "income": 100.0, "expense": 90.0, "death_rate_pct": 3.0,
+                   "birth_rate_pct": 5.0, "hazard_excess_pct": 5.0,
+                   "education_law": "law_no_schools",
+                   "health_law": "law_no_health_system", "workplace": "码头",
+                   "engel_coefficient": 70,
+                   "consumption_goods": [{"name": "谷物"}, {"name": "衣物"}]},
+        "player_tag": "TST",
+    }
+    f.update(kw)
+    return f
+
+
+def make_camp(years=14, start=1836):
+    facts = {}
+    for i in range(years):
+        facts[start + i] = _fact(start + i)
+
+    def put(i, key, val):
+        if start + i in facts:
+            facts[start + i][key] = val
+
+    put(0, "wars", [_war(start + 4, start + 6)])
+    put(4, "wars", [_war(start + 4, start + 6)])
+    put(5, "wars", [_war(start + 4, start + 6)])
+    put(6, "wars", [_war(start + 4, start + 6)])
+    put(6, "laws", facts[start]["laws"] | {"law_religious_schools"})
+    put(6, "enacted", ["law_religious_schools"])
+    put(6, "repealed", ["law_no_schools"])
+    put(8, "wars", [_war(start + 8, None, player=False,
+                         opp=("大不列颠",), gp=True)])
+    put(9, "epidemic", {"active": True, "outbreaks": [{
+        "disease": "霍乱", "since": start + 9, "states": ["甲州"],
+        "deaths": 12000, "infected": 40000}]})
+    years_list = sorted(facts)
+    return {
+        "folder": "测试国", "dir": os.path.join(tempfile.gettempdir(), "测试国"),
+        "years": years_list, "facts": facts,
+        "start": years_list[0], "end": years_list[-1],
+        "span": years_list[-1] - years_list[0] + 1,
+        "first": facts[years_list[0]], "last": facts[years_list[-1]],
+        "full_name": "测试王国", "folder_dir": "",
+    }
+
+
+def test_periodize():
+    print("[1] 分期")
+    short = make_camp(3)
+    ps = E.periodize(short)
+    check(len(ps) == 1, f"3 年会话应为 1 卷, 实得 {len(ps)}")
+    check(ps[0]["start"] == 1836 and ps[0]["end"] == 1838, "3 年卷范围错误")
+
+    c14 = make_camp(14)
+    ps = E.periodize(c14)
+    check(2 <= len(ps) <= 3, f"14 年会话应为 2—3 卷, 实得 {len(ps)}")
+    check(ps[0]["start"] == 1836 and ps[-1]["end"] == 1849, "14 年卷首尾不符")
+    for a, b in zip(ps, ps[1:]):
+        check(b["start"] == a["end"] + 1, f"卷间断档: {a['end']}→{b['start']}")
+    check(all(p["years"] >= 3 for p in ps), f"存在不足 3 年的卷: {[p['years'] for p in ps]}")
+
+    c100 = make_camp(100)
+    ps = E.periodize(c100)
+    check(len(ps) <= 6, f"100 年会话最多 6 卷, 实得 {len(ps)}")
+    check(ps[0]["start"] == 1836 and ps[-1]["end"] == 1935, "100 年卷首尾不符")
+    check(all(p["years"] >= 3 for p in ps), f"100 年存在过短卷: {[p['years'] for p in ps]}")
+    covered = [y for p in ps for y in range(p["start"], p["end"] + 1)]
+    check(len(covered) == len(set(covered)) == 100, "100 年分期未覆盖全部年份")
+
+
+def test_ticks():
+    print("[2] 逐年指标抽稀")
+    c14 = make_camp(14)
+    p = {"no": 1, "start": 1836, "end": 1849, "years": 14}
+    ticks = E._tick_years(c14, p)
+    check(ticks == list(range(1836, 1850)), f"短会话应逐年, 实得 {ticks}")
+    c100 = make_camp(100)
+    p = {"no": 1, "start": 1836, "end": 1935, "years": 100}
+    ticks = E._tick_years(c100, p)
+    check(len(ticks) <= 8, f"单卷抽点应 ≤8 行, 实得 {len(ticks)}")
+    check(ticks[0] == 1836 and ticks[-1] == 1935, "抽点首尾年份缺失")
+    check(all(t % 5 == 0 for t in ticks[1:-1]), f"抽点未按五年对齐: {ticks}")
+
+
+def test_ledger():
+    print("[3] 事件账本")
+    c = make_camp(14)
+    rows = E.ledger_rows(c)
+    text = "\n".join(rows)
+    check(any("与甲国开战" in r for r in rows), "战争开战事件缺失")
+    check(any("停战" in r for r in rows), "战争停战事件缺失")
+    check(any("教会学校" in r and "立法" in r for r in rows), "立法事件缺失")
+    check(any("霍乱" in r for r in rows), "疫病事件缺失")
+    check(any("世界" in r for r in rows), "世界战事缺失")
+    check(not any("世界" in r for r in E.ledger_rows(c) if "甲国" in r),
+          "世界战事与我国战事混淆")
+    check(E.ledger_text(c).count("\n") == len(rows) - 1, "账本文本行数不符")
+    capped = E.ledger_rows(c, 1836, 1849, cap=3)
+    check(len(capped) == 3, f"账本上限应生效, 实得 {len(capped)}")
+    check("1836" in rows[0], "账本首行应为开局国情")
+
+
+def test_materials():
+    print("[4] 材料块")
+    c = make_camp(14)
+    ps = E.periodize(c)
+    shared, vols = E.build_materials(c, ps)
+    for token in ("【国名】", "【存档】", "【政体】", "【人口】", "【经济】", "【分期】"):
+        check(token in shared, f"共用块缺 {token}")
+    for p in ps:
+        v = vols[p["no"]]
+        for token in ("【本卷】", "【子目】", "【逐年指标】", "【事件账本】",
+                      "【战争】", "【法制】", "【社会】", "【技术】", "【世界】"):
+            check(token in v["block"], f"第{p['no']}卷材料缺 {token}")
+        check(3 <= len(v["subsections"]) <= 5, f"子目数异常: {v['subsections']}")
+        check(v["sub_block"].count("###") == len(v["subsections"]), "子目标题块与子目数不符")
+        check(v["lo"] <= v["hi"], "字数区间倒挂")
+
+
+def test_person():
+    print("[5] 样本人物")
+    c = make_camp(14)
+    p = E.person_of(c)
+    check(bool(p["name"]) and p["name"] != "无名", f"姓名生成失败: {p['name']}")
+    check(p["birth_year"] == 1836, "出生年应为开局年")
+    check(p["culture"] in ("南意大利", "希腊"), f"文化抽取异常: {p['culture']}")
+    check(p["religion"] in ("天主教", "逊尼派"), f"宗教抽取异常: {p['religion']}")
+    check(30 <= p["death_age"] <= 90, f"寿数异常: {p['death_age']}")
+    nodes = E.life_nodes(c, p)
+    check(1 <= len(nodes) <= 14, f"节点数异常: {len(nodes)}")
+    check(all(n["age"] == n["year"] - 1836 for n in nodes), "节点年龄与年份不一致")
+    check(nodes == sorted(nodes, key=lambda n: n["year"]), "节点未按年份排序")
+    check(all(0 <= n["age"] <= c["end"] - 1836 for n in nodes), "节点超出存档跨度")
+
+    # 公民权法: 民族至上 → 同化; 文化多元 → 不同化
+    strict = dict(c)
+    strict["first"] = dict(c["first"])
+    strict["first"]["laws"] = {"law_racial_segregation", "law_state_religion"}
+    person = dict(p, culture="希腊", religion="逊尼派", is_primary=False,
+                  education_law="law_public_schools")
+    a = E._assimilation(strict, person)
+    check(a["culture_changed"] is True, "种族隔离法下应判同化")
+    check(a["assim_year"] == 1836 + 9, f"同化年份应落在入学年: {a['assim_year']}")
+    check(a["convert"] is True, "国教法下异教应判皈依")
+
+    open_c = dict(c)
+    open_c["first"] = dict(c["first"])
+    open_c["first"]["laws"] = {"law_multicultural", "law_freedom_of_conscience"}
+    b = E._assimilation(open_c, person)
+    check(b["culture_changed"] is False, "文化多元法下不应判同化")
+    check(b["convert"] is False, "信仰自由法下不应判皈依")
+
+    primary = dict(p, culture="南意大利", is_primary=True)
+    d = E._assimilation(strict, primary)
+    check(d["culture_changed"] is False and "主体文化" in d["assim_note"], "主体文化判定错误")
+
+
+def test_titles():
+    print("[6] 题名与排版")
+    c = make_camp(14)
+    check(E._bio_title(c) == "《王国的同龄人》", f"王国题名错误: {E._bio_title(c)}")
+    c2 = dict(c, first=dict(c["first"], govt="军事独裁政府",
+                            govt_key="gov_military_dictatorship",
+                            govt_law="law_presidential_republic"))
+    check(E._bio_title(c2) == "《共和国的同龄人》", f"共和国题名错误: {E._bio_title(c2)}")
+    c3 = dict(c, first=dict(c["first"], govt="神权制", govt_key="gov_theocracy"),
+              folder="教宗国")
+    check(E._bio_title(c3) == "《教宗国的同龄人》", f"无后缀政体应回国名: {E._bio_title(c3)}")
+
+    title, body = E._split_volume("# 第一卷　王座与旧秩序\n\n正文。", 1)
+    check(title == "王座与旧秩序", f"卷题解析错误: {title}")
+    check(body == "正文。", f"卷题未从正文剥离: {body!r}")
+    title, _b = E._split_volume("铁路与工厂\n\n正文。", 2)
+    check(title == "铁路与工厂", f"无序号卷题解析错误: {title}")
+    title, _b = E._split_volume("这是一句完整的话。", 3)
+    check(title == E._volume_title_fallback(3), f"句子不应作卷题: {title}")
+
+    body = E._normalize_subsections(
+        "### 一、政治与制度\n甲。\n## 经济与财政\n乙。\n### 本期之变\n丙。",
+        ["政治与制度", "经济与财政", "社会与人口"])
+    check("### 一、政治与制度" in body and "### 二、经济与财政" in body,
+          f"子目标题未规范化: {body}")
+    check("### 本期之变" in body, "非子目标题被误改")
+
+
+def test_assemble():
+    print("[7] 成稿结构")
+    c = make_camp(14)
+    ps = E.periodize(c)
+    person = E.person_of(c)
+    parts = [{"no": p["no"], "start": p["start"], "end": p["end"], "title": f"卷题{p['no']}",
+              "text": "### 一、政治与制度\n\n正文。", "subsections": ["政治与制度"]}
+             for p in ps]
+    md = E._assemble(c, ps, "导言正文。", parts, "结语正文。", "人物正文。", person)
+    for token in ("# 《测试王国封档总评（1836—1849）》", "## 导言", "## 第一卷",
+                  "## 结语", "## 《王国的同龄人》", "## 附一", "## 附二", "## 附三",
+                  "| 年份 | 事件 |", "报告日期"):
+        check(token in md, f"成稿缺 {token}")
+    check(md.count("## 第") == len(parts), "分卷数与材料不符")
+    check("本章人物依 1836 年国情样本生成" in md, "人物志缺样本说明")
+
+
+def test_htmlview():
+    print("[8] 阅读页收集")
+    tmp = os.path.join(ROOT, "_scratch", f"eph_{os.getpid()}")
+    shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(tmp)
+    try:
+        sub = os.path.join(tmp, "封档总评")
+        os.makedirs(sub)
+        with open(os.path.join(sub, "测试国_封档总评_1836_1849.md"), "w", encoding="utf-8") as f:
+            f.write("<!-- 篇目: 封档总评 | 报告日期: 1849.11.18 | 生成时间: 2026-10-21 -->\n"
+                    "\n# 《测试王国封档总评（1836—1849）》\n\n## 导言\n\n正文。\n")
+        entries = htmlview._collect_entries(tmp)
+        check(len(entries) == 1, f"应收集 1 篇, 实得 {len(entries)}")
+        e = entries[0]
+        check(e["type"] == "封档总评", f"类型错误: {e['type']}")
+        check(e["year"] == 1849, f"年份应取末年: {e['year']}")
+        check(e.get("label") == "1836—1849 年", f"年份标签错误: {e.get('label')}")
+        check("报告日期" in e["meta"], f"元信息缺失: {e['meta']}")
+        check("<h1" in e["html"], "正文未渲染")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def test_real_session():
+    print("[9] 真实会话冒烟")
+    d = os.path.join(ROOT, "output", "两西西里")
+    if not os.path.isdir(d):
+        print("      跳过: output/两西西里 不存在")
+        return
+    camp = E.load_campaign(d)
+    check(camp["span"] == 14, f"两西西里跨度应为 14 年: {camp['span']}")
+    ps = E.periodize(camp)
+    check(1 <= len(ps) <= 6, f"卷数异常: {len(ps)}")
+    check(len(E.ledger_rows(camp)) > 3, "事件账本为空")
+    person = E.person_of(camp)
+    check(bool(person["name"]), "真实会话姓名生成失败")
+    md = E.shared_block(camp, ps)
+    check("两西西里王国" in md, "正式国名缺失")
+
+
+def main():
+    test_periodize()
+    test_ticks()
+    test_ledger()
+    test_materials()
+    test_person()
+    test_titles()
+    test_assemble()
+    test_htmlview()
+    test_real_session()
+    print()
+    if FAIL:
+        print(f"共 {len(FAIL)} 项失败")
+        return 1
+    print("全部通过")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
