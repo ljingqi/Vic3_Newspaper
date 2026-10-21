@@ -29,8 +29,9 @@ import sys
 import numpy as np
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-KINDS = ("报纸", "杂志", "电影剧本")
+KINDS = ("封档总评", "报纸", "杂志", "电影剧本")
 FILE_RE = re.compile(r"^(报纸|杂志|电影剧本)_(\d{4})\.md$")
+EPILOGUE_FILE_RE = re.compile(r"^.+_封档总评_(\d{4})_(\d{4})\.md$")
 
 
 def _journal_dir():
@@ -443,7 +444,7 @@ const ARTICLES = __ARTICLES__;
 const CHARTS = __CHARTS__;
 const MAPS = __MAPS__;
 const CONSTITUTIONS = __CONSTITUTIONS__;
-const kinds = ["报纸", "杂志", "电影剧本"];
+const kinds = ["封档总评", "报纸", "杂志", "电影剧本"];
 const tabsEl = document.getElementById("tabs");
 const yearSelect = document.getElementById("year-select");
 const stage = document.getElementById("stage");
@@ -1100,6 +1101,10 @@ function yearsOf(k) {
   return ARTICLES.filter(a => a.type === k).map(a => a.year).sort((x, y) => x - y);
 }
 function has(k) { return ARTICLES.some(a => a.type === k); }
+function labelOf(k, y) {
+  const a = ARTICLES.find(a => a.type === k && a.year === y);
+  return a && a.label ? a.label : y + " 年";
+}
 
 function buildTabs() {
   tabsEl.innerHTML = "";
@@ -1118,7 +1123,7 @@ function selectType(k) {
   document.querySelectorAll(".tab-btn").forEach(b =>
     b.classList.toggle("active", b.textContent === k));
   const years = yearsOf(k);
-  yearSelect.innerHTML = years.map(y => `<option value="${y}">${y} 年</option>`).join("");
+  yearSelect.innerHTML = years.map(y => `<option value="${y}">${labelOf(k, y)}</option>`).join("");
   if (years.includes(year)) {
     yearSelect.value = year;
   } else {
@@ -1262,28 +1267,42 @@ def _strip_constitution_annex(html):
 
 
 def _collect_entries(base_dir):
-    """扫描会话文件夹下的 报纸/杂志 子目录, 汇总所有 (类型, 年份, 渲染HTML)。"""
+    """扫描会话文件夹下的 封档总评/报纸/杂志/电影剧本 子目录, 汇总 (类型, 年份, 渲染HTML)。
+
+    封档总评一篇覆盖多年, `year` 取末年, 另带 `label`（起—止年）供年份下拉显示。"""
     entries = []
     for kind in KINDS:
         sub = os.path.join(base_dir, kind)
         if not os.path.isdir(sub):
             continue
         for fn in sorted(os.listdir(sub)):
-            m = FILE_RE.match(fn)
+            if kind == "封档总评":
+                m = EPILOGUE_FILE_RE.match(fn)
+            else:
+                m = FILE_RE.match(fn)
             if not m:
                 continue
+            if kind == "封档总评":
+                year = int(m.group(2))
+                label = f"{int(m.group(1))}—{year} 年"
+            else:
+                year = int(m.group(2))
+                label = ""
             path = os.path.join(sub, fn)
             try:
                 with open(path, encoding="utf-8") as f:
                     text = f.read()
             except OSError:
                 continue
-            entries.append({
+            entry = {
                 "type": kind,
-                "year": int(m.group(2)),
+                "year": year,
                 "html": _strip_constitution_annex(md_to_html(text)),
                 "meta": _article_meta(text),
-            })
+            }
+            if label:
+                entry["label"] = label
+            entries.append(entry)
     entries.sort(key=lambda e: (e["type"], e["year"]))
     return entries
 
@@ -2009,7 +2028,7 @@ def rebuild_session(journal_dir, folder):
     _copy_assets(base)
     # 社论疆域图: 逐篇报纸注入 map SVG + 收集悬浮数据
     entries, map_data = _inject_map_figures(base, entries)
-    title = f"{folder} · 报纸/杂志/电影剧本阅读页"
+    title = f"{folder} · 封档总评/报纸/杂志/电影剧本阅读页"
     out = (TEMPLATE
            .replace("__TITLE__", html.escape(title))
            .replace("__FOLDER__", html.escape(folder))
