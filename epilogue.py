@@ -1560,7 +1560,7 @@ def run(cfg, folder=None, force=False, no_bio=False, dry_run=False):
             return None
     camp = load_campaign(row["dir"])
     out_path = epilogue_path(camp)
-    if os.path.exists(out_path) and not force:
+    if os.path.exists(out_path) and not force and not dry_run:
         print(f"已存在, 跳过 (加 --force 重新撰写): {out_path}")
         return out_path
 
