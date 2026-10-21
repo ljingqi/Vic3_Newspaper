@@ -2387,7 +2387,8 @@ def _fiscal_lines(data):
     if tax_bits:
         lines.append("- 税项占税收：" + "、".join(tax_bits))
     spend_bits = []
-    for key, label in (("army", "军费"), ("civil", "官俸与行政"),
+    for key, label in (("army", "军费"), ("bureaucracy", "官僚"),
+                       ("university", "大学"), ("arts", "艺术学院"),
                        ("construction", "建设"), ("subsidies", "补贴"),
                        ("interest", "国债利息"), ("other", "其他")):
         value = (fiscal.get("spending_shares") or {}).get(key)
@@ -6707,7 +6708,7 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
             req = f"{req}\n{guide}"
         if data.get("fiscal"):
             req += ("国家财政的岁入、岁出、盈余或赤字，以及税项与支出占比，"
-                    "按资料给出的数字书写。")
+                    "按资料给出的数字与分项名目书写。")
     elif key == "ads":
         ads_guide = st.get("ads_guide")
         if ads_guide:

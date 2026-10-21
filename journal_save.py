@@ -797,6 +797,25 @@ def _budget_sum(node):
     return 0.0
 
 
+def _budget_items(node):
+    """Split a budget detail node into ``{building_type: amount}``.
+
+    Government goods/wages buckets carry one amount per state building,
+    sometimes wrapped in ``{"values": {...}}``; empty buckets arrive as lists.
+    """
+    if isinstance(node, dict):
+        if "values" in node:
+            return _budget_items(node["values"])
+        out = {}
+        for key, value in node.items():
+            for sub_key, sub_amount in _budget_items(value).items():
+                out[sub_key] = out.get(sub_key, 0.0) + sub_amount
+            if isinstance(value, (int, float)):
+                out[key] = out.get(key, 0.0) + float(value)
+        return out
+    return {}
+
+
 def _country_gdp_last(country):
     """Return the last GDP sample from a country object, or None."""
     channels = ((country or {}).get("gdp") or {}).get("channels") or {}
@@ -813,9 +832,13 @@ def _extract_country_fiscal(country):
 
     The returned block keeps both weekly and annual amounts in game pounds.
     Construction is part of total expenditure: players build every year, so
-    excluding it would make the army/civil shares depend on the construction
+    excluding it would make the army/government shares depend on the construction
     cycle. The matching construction transfer is included in gross revenue,
     therefore the balance is identical to the in-game weekly balance.
+
+    The government payroll is not one item but three: administration offices,
+    universities and art academies each book their wages and goods separately,
+    so the block keeps them apart for the reader instead of one "civil" lump.
     """
     budget = (country or {}).get("budget") or {}
     weekly_income = budget.get("weekly_income") or []
@@ -855,16 +878,28 @@ def _extract_country_fiscal(country):
     army = (_budget_sum(expenses.get("military_goods"))
             + _budget_sum(expenses.get("military_wages"))
             + _budget_sum(expenses.get("military_slaves")))
-    civil = (_budget_sum(expenses.get("government_goods"))
-             + _budget_sum(expenses.get("government_wages"))
-             + _budget_sum(expenses.get("government_slaves")))
+    # Government spending is booked per state building. The three standing
+    # payrolls are administration offices (bureaucracy), universities and art
+    # academies; the state-owned construction sector sits in the same bucket,
+    # so its wages are moved to construction instead of the civil payroll.
+    gov_items = {}
+    for bucket in ("government_goods", "government_wages",
+                   "government_slaves"):
+        for building, amount in _budget_items(expenses.get(bucket)).items():
+            gov_items[building] = gov_items.get(building, 0.0) + amount
+    construction += gov_items.pop("building_construction_sector", 0.0)
+    bureaucracy = gov_items.get("building_government_administration", 0.0)
+    university = gov_items.get("building_university", 0.0)
+    arts = (gov_items.get("building_art_academy", 0.0)
+            + gov_items.get("building_arts_academy", 0.0))
     subsidies = (_budget_sum(expenses.get("subsidies"))
                  + _budget_sum(expenses.get("subventions")))
     interest = (float(weekly_expenses[10])
                 if len(weekly_expenses) > 10
                 and isinstance(weekly_expenses[10], (int, float))
                 else 0.0)
-    known = army + civil + construction + subsidies + interest
+    known = (army + bureaucracy + university + arts + construction
+             + subsidies + interest)
     other = max(0.0, gross_expense - known)
     balance = gross_income - gross_expense
 
@@ -873,7 +908,9 @@ def _extract_country_fiscal(country):
 
     spending = {
         "army": army,
-        "civil": civil,
+        "bureaucracy": bureaucracy,
+        "university": university,
+        "arts": arts,
         "construction": construction,
         "subsidies": subsidies,
         "interest": interest,
@@ -18298,7 +18335,9 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None):
 # 需本地基础设施背书), 旧缓存需重新熔化提取。
 # Version 20: add the national fiscal block (`fiscal`) extracted from
 # country.budget (revenue, expenditure, tax and spending shares, balance/GDP).
-SNAPSHOT_CACHE_VERSION = 20
+# Version 21: split the government payroll into bureaucracy / university /
+# arts, and move the state construction sector's wages into construction.
+SNAPSHOT_CACHE_VERSION = 21
 # raw/snapshot 携带国家名解析表版本: 跨年合并时若上一年 raw 无此表,
 # 只能沿用烘焙名, 提示用 tools/regen_data.py 重新生成。
 NAME_TABLE_VERSION = 1
