@@ -686,6 +686,7 @@ def _fiscal_lines(camp, period):
     """
     rows = []
     last = None
+    last_year = None
     for y in camp["years"]:
         if not (period["start"] <= y <= period["end"]):
             continue
@@ -697,6 +698,7 @@ def _fiscal_lines(camp, period):
         if not all(isinstance(v, (int, float)) for v in (revenue, expense, balance)):
             continue
         last = fiscal
+        last_year = y
         pct = abs(fiscal.get("balance_pct_gdp") or 0)
         word = "盈余" if balance > 0 else ("赤字" if balance < 0 else "收支相抵")
         tail = f"{word}{_fmt_money(f, _money_units(f, abs(balance)))}" if balance else word
@@ -722,9 +724,9 @@ def _fiscal_lines(camp, period):
         if isinstance(value, (int, float)) and value > 0:
             spend_bits.append(f"{label}{value:.1f}%")
     if tax_bits:
-        rows.append("税项：" + "、".join(tax_bits) + "。")
+        rows.append(f"税项（{last_year}年）：" + "、".join(tax_bits) + "。")
     if spend_bits:
-        rows.append("支出：" + "、".join(spend_bits) + "。")
+        rows.append(f"支出（{last_year}年）：" + "、".join(spend_bits) + "。")
     return "\n".join(rows)
 
 
