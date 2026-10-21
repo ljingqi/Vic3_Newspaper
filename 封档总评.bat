@@ -1,8 +1,8 @@
 @echo off
 chcp 936 >nul
-title V3Journal å°æ¡£æ€»è¯„
+title V3Journal ·âµµ×ÜÆÀ
 cd /d "%~dp0"
 python journal.py epilogue
 echo.
-echo æŒ‰ä»»æ„é”®é€€å‡º...
+echo °´ÈÎÒâ¼üÍË³ö...
 pause >nul
