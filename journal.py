@@ -2355,6 +2355,49 @@ def investment_outcome_lines(tech_keys, stock_market, region_name, dividends,
     return [head + "".join(parts) + "。"]
 
 
+def _fiscal_lines(data):
+    """Render the national fiscal block for the yearly economy section.
+
+    Amounts and shares come from the save-extracted ``fiscal`` block, so the
+    model only copies them into prose. Old snapshots without the block simply
+    omit these lines.
+    """
+    fiscal = data.get("fiscal") or {}
+    annual = fiscal.get("annual") or {}
+    revenue = annual.get("revenue")
+    expense = annual.get("expense")
+    balance = annual.get("balance")
+    if not all(isinstance(v, (int, float)) for v in (revenue, expense, balance)):
+        return ""
+    pct = abs(fiscal.get("balance_pct_gdp") or 0)
+    if balance:
+        word = "盈余" if balance > 0 else "赤字"
+        head = (f"- 国家财政：岁入{_fm(data, revenue)}，岁出{_fm(data, expense)}，"
+                f"{word}{_fm(data, abs(balance))}，占GDP{pct:.1f}%")
+    else:
+        head = (f"- 国家财政：岁入{_fm(data, revenue)}，岁出{_fm(data, expense)}，"
+                "收支相抵")
+    lines = [head]
+    tax_bits = []
+    for key, label in (("tariff", "关税"), ("poll", "人头税"),
+                       ("income", "所得税"), ("dividend", "股息税")):
+        value = (fiscal.get("tax_shares") or {}).get(key)
+        if isinstance(value, (int, float)) and value > 0:
+            tax_bits.append(f"{label}{value:.1f}%")
+    if tax_bits:
+        lines.append("- 税项占税收：" + "、".join(tax_bits))
+    spend_bits = []
+    for key, label in (("army", "军费"), ("civil", "官俸与行政"),
+                       ("construction", "建设"), ("subsidies", "补贴"),
+                       ("interest", "国债利息"), ("other", "其他")):
+        value = (fiscal.get("spending_shares") or {}).get(key)
+        if isinstance(value, (int, float)) and value > 0:
+            spend_bits.append(f"{label}{value:.1f}%")
+    if spend_bits:
+        lines.append("- 支出占岁出：" + "、".join(spend_bits))
+    return "\n".join(lines)
+
+
 def render_econ(data, history=None):
     L = []
     prev = (history[-1] or {}) if history else {}
@@ -2463,6 +2506,9 @@ def render_econ(data, history=None):
                 L.append(f"- 通胀率：物价较上年{word}约{abs(inf):.1f}%")
             else:
                 L.append("- 通胀率：基准年份，无同比")
+    fiscal_lines = _fiscal_lines(data)
+    if fiscal_lines:
+        L.append(fiscal_lines)
     return "\n".join(L)
 
 
@@ -6659,6 +6705,9 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
                 "{SOURCE}",
                 src or str(st.get("source_fallback") or "官方公报"))
             req = f"{req}\n{guide}"
+        if data.get("fiscal"):
+            req += ("国家财政的岁入、岁出、盈余或赤字，以及税项与支出占比，"
+                    "按资料给出的数字书写。")
     elif key == "ads":
         ads_guide = st.get("ads_guide")
         if ads_guide:

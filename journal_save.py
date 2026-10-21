@@ -14575,6 +14575,9 @@ def build_journal_data(snap):
     data["stock_market"] = snap.get("stock_market")
     # 价格指数/实际GDP/通胀率 (问题3, v4 2026): 游戏镑口径, 随 raw 持久化
     data["price_index"] = snap.get("price_index")
+    # 国家财政块 (岁入/岁出/税收与支出结构): 报纸经济要闻与杂志导言共用;
+    # 旧快照没有该字段时为 None, 相关板块自动省略财政行
+    data["fiscal"] = snap.get("fiscal")
     data["society_flavor_lines"] = snap.get("society_flavor_lines") or []
     # 国家名解析表: 供跨年战争合并时按 cid/tag 重新解析参与者名,
     # 避免上一年烘焙的旧名(如动态国家 D00)原样泄漏到今年

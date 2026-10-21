@@ -11,7 +11,8 @@
   6. 卷题解析与子目标题规范化;
   7. 成稿结构: 导言/分卷/结语/同龄人/三附录齐全;
   8. 阅读页收集: 封档总评目录下的 md 被收进 ARTICLES, 年份标签为起—止年;
-  9. 真实会话 (output/两西西里) 冒烟。
+  9. 真实会话 (output/两西西里) 冒烟;
+ 10. 国家财政: 存档抽取、卷材料与报纸经济要闻渲染。
 
 用法: python tools/test_epilogue.py
 """
@@ -25,6 +26,7 @@ sys.path.insert(0, ROOT)
 
 import epilogue as E  # noqa: E402
 import htmlview  # noqa: E402
+import journal as J  # noqa: E402
 import journal_save as S  # noqa: E402
 
 FAIL = []
@@ -283,6 +285,26 @@ def test_fiscal_block():
     check("【财政】" not in msgs[1]["content"], "无财政数据时提示词仍引用【财政】")
 
 
+def test_fiscal_newspaper():
+    print("[4e] 报纸经济要闻财政")
+    data = dict(make_camp(1)["first"])
+    econ = J.render_econ(data)
+    for token in ("国家财政", "岁入", "岁出", "赤字", "占GDP", "关税",
+                  "人头税", "军费", "官俸与行政", "建设", "国债利息"):
+        check(token in econ, f"经济要闻财政块缺 {token}: {econ}")
+    cfg = {"style_system": "legacy", "newspaper_style": J.DEFAULT_STYLE}
+    msgs = J.build_section_messages("econ", data, cfg, [], "# 《测试报》")
+    user = msgs[1]["content"]
+    check("国家财政：岁入" in user, "经济要闻提示词缺财政材料")
+    check("国家财政的岁入、岁出" in user, "经济要闻提示词缺财政写作要求")
+    clean = dict(data, fiscal=None)
+    check("国家财政" not in J.render_econ(clean),
+          "无财政数据时经济要闻仍输出财政行")
+    check("国家财政" not in J.build_section_messages(
+        "econ", clean, cfg, [], "# 《测试报》")[1]["content"],
+        "无财政数据时经济要闻提示词仍要求写财政")
+
+
 def test_prompt_meta():
     print("[4d] 提示词去元信息")
     for key in ("system", "front_system", "volume_user", "intro_user", "outro_user",
@@ -435,6 +457,7 @@ def main():
     test_materials()
     test_fiscal_extract()
     test_fiscal_block()
+    test_fiscal_newspaper()
     test_prompt_meta()
     test_person()
     test_titles()
