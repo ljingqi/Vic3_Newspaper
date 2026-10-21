@@ -721,8 +721,10 @@ def _fiscal_lines(camp, period):
         value = spending.get(key)
         if isinstance(value, (int, float)) and value > 0:
             spend_bits.append(f"{label}{value:.1f}%")
-    rows.append("税项：" + "、".join(tax_bits) + "。")
-    rows.append("支出：" + "、".join(spend_bits) + "。")
+    if tax_bits:
+        rows.append("税项：" + "、".join(tax_bits) + "。")
+    if spend_bits:
+        rows.append("支出：" + "、".join(spend_bits) + "。")
     return "\n".join(rows)
 
 
@@ -1267,7 +1269,7 @@ def bio_nodes_table(nodes):
 
 
 def bio_nodes_debug_table(nodes):
-    """校对用节点表: keeps the internal source column out of model messages."""
+    """Debug-only node table with the internal source column."""
     rows = ["| 年份 | 年龄 | 地点 | 身份 | 事件 | 与国史的联系 | 数据依据 |",
             "| --- | --- | --- | --- | --- | --- | --- |"]
     for n in nodes:
