@@ -850,6 +850,7 @@ def _extract_country_fiscal(country):
     construction = (float(weekly_expenses[7])
                     if len(weekly_expenses) > 7
                     and isinstance(weekly_expenses[7], (int, float))
+                    and weekly_expenses[7] > 0
                     else _budget_sum(expenses.get("construction_goods")))
     army = (_budget_sum(expenses.get("military_goods"))
             + _budget_sum(expenses.get("military_wages"))
