@@ -138,6 +138,11 @@ def main():
     for k, v in style.FREE_SPEECH_FLAVOR.items():
         scan(f"FREE_SPEECH_FLAVOR[{k}]", v)
 
+    print("[3b] style.EPILOGUE 封档总评提示词 (国史总评 + 同龄人)")
+    check(len(style.EPILOGUE) == 8, f"EPILOGUE 条数 {len(style.EPILOGUE)} != 8")
+    for k, v in style.EPILOGUE.items():
+        scan(f"EPILOGUE[{k}]", v)
+
     print("[4] 运行时实际拼出的提示词 (抽样)")
     d = {"player": "奥斯曼帝国", "capital": "科斯坦丁尼耶", "year": 1841,
          "govt": "君主制", "govt_zh": "君主制", "govt_key": "gov_monarchy",

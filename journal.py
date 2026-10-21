@@ -7470,6 +7470,16 @@ def cmd_config(cfg):
             v = v[:6] + "..." + v[-4:]
         print(f"{k}: {v}")
 
+def cmd_epilogue(cfg, folder=None, force=False, no_bio=False, dry_run=False):
+    """封档总评: 无参数时进方向键菜单, 有国名时直接撰写该会话。"""
+    import epilogue as E
+    try:
+        out = E.run(cfg, folder=folder, force=force, no_bio=no_bio, dry_run=dry_run)
+    except KeyboardInterrupt:
+        print("已中断")
+        return 1
+    return 0 if out is not False else 1
+
 # ---------------------------------------------------------------------------
 # 主入口
 # ---------------------------------------------------------------------------
@@ -7477,10 +7487,13 @@ def cmd_config(cfg):
 def main():
     parser = argparse.ArgumentParser(description="维多利亚3 年度报纸生成器 (V3 Journal)")
     parser.add_argument("command", nargs="?", default="watch",
-                        choices=["watch", "once", "regen", "test-llm", "check", "config"])
-    parser.add_argument("arg", nargs="?", help="once 的日志路径, 或 regen 的年份")
+                        choices=["watch", "once", "regen", "test-llm", "check", "config",
+                                 "epilogue"])
+    parser.add_argument("arg", nargs="?", help="once 的日志路径, regen 的年份, 或 epilogue 的国名")
     parser.add_argument("--force", action="store_true", help="发现新数据时强制重新生成已存在的报纸")
     parser.add_argument("--player", default=None, help="regen 时覆盖玩家国家名(旧数据玩家名为未知时用)")
+    parser.add_argument("--no-bio", action="store_true", help="封档总评跳过《同龄人》一章")
+    parser.add_argument("--dry-run", action="store_true", help="封档总评只打印材料, 不调模型")
     args = parser.parse_args()
 
     cfg = load_config()
@@ -7501,6 +7514,9 @@ def main():
     if args.command == "config":
         cmd_config(cfg)
         return 0
+    if args.command == "epilogue":
+        return cmd_epilogue(cfg, folder=args.arg, force=args.force,
+                            no_bio=args.no_bio, dry_run=args.dry_run)
     return 0
 
 if __name__ == "__main__":
