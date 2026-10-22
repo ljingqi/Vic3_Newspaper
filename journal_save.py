@@ -319,7 +319,7 @@ def _company_of_building(melted, ob):
     """建筑 id → (归属公司对象, 母国中文名)。
 
     公司总部 (company.building == ob) 与区域公司总部 (ob ∈ regional_hqs)
-    都解析; 供所有权展示「持有者为X国X公司」与外国公司判定。
+    都解析; 供所有权展示「业主为X国X公司」与外国公司判定。
     按 (id(data), len(data)) 缓存: 同一熔解缓存对象内只解析一次。"""
     if not melted or ob is None:
         return None, None
@@ -4393,16 +4393,16 @@ def _ownership_sentence(holders):
             if cname:
                 # 公司份额: 外国公司带母国 (区域总部可设在别国), 本国公司带州
                 if ow.get("company_country_zh") and kind == "foreign_company":
-                    extras.append("持有者为" + ow["company_country_zh"] + "的" + cname)
+                    extras.append("业主为" + ow["company_country_zh"] + "的" + cname)
                 else:
                     place = "的".join(x for x in (ow.get("state_zh"), cname) if x)
                     if place:
-                        extras.append("持有者为" + place)
+                        extras.append("业主为" + place)
             elif ow.get("building_zh"):
                 place = "的".join(x for x in (ow.get("state_zh"),
                                               ow.get("building_zh")) if x)
                 if place:
-                    extras.append("持有者为" + place)
+                    extras.append("业主为" + place)
         return "、".join(extras)
 
     top = items[0]
