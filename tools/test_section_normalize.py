@@ -171,13 +171,15 @@ def main():
     # ---- 法律名去书名号 (2026-10, 中美洲问题2/3): 法律不是书名, 报名篇名保留 ----
     quote_src = ("## 外交\n\n新格拉纳达承诺颁行《禁止蓄奴》。另据"
                  "《圣萨尔瓦多共和日报》载，《财产投票》与《国民警卫队法》"
-                 "均经议会通过。")
+                 "均经议会通过；「殖民剥削」法案与「金鸡旅舍」并见报端。")
     quoted = journal._normalize_section_text(quote_src, "外交", data=None)
     check("法律名去书名号(禁止蓄奴)", "《禁止蓄奴》" not in quoted, True)
     check("法律名去书名号(财产投票)", "《财产投票》" not in quoted, True)
     check("法律名去书名号(国民警卫队法)", "《国民警卫队法》" not in quoted, True)
     check("法律名文字保留", "禁止蓄奴" in quoted, True)
     check("报名书名号保留", "《圣萨尔瓦多共和日报》" in quoted, True)
+    check("法律名去「」", "「殖民剥削」" not in quoted, True)
+    check("非法律「」保留", "「金鸡旅舍」" in quoted, True)
     check("法律名补法后缀",
           journal._law_with_suffix("禁止蓄奴"), "禁止蓄奴法")
     check("带法后缀不重复",

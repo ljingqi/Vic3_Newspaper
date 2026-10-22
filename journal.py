@@ -1056,10 +1056,11 @@ _LAW_QUOTE_NAMES = set()
 for _law_value in LAW_NAMES.values():
     _LAW_QUOTE_NAMES.update((_law_value, _law_value + "法", _law_value + "法案"))
 _LAW_QUOTE_RE = re.compile(r"《([^》\n]{1,30})》")
+_LAW_BRACKET_RE = re.compile(r"「([^」\n]{1,30})」")
 
 
 def _strip_law_quotes(text, data=None):
-    """把法律名外层的《》去掉; 报名/篇名/条约名等其他书名保持原样。"""
+    """把法律名外层的《》与「」去掉; 报名/篇名/条约名等其他书名保持原样。"""
     if not text:
         return text
     names = set(_LAW_QUOTE_NAMES)
@@ -1073,14 +1074,21 @@ def _strip_law_quotes(text, data=None):
                     if value:
                         names.update((value, value + "法", value + "法案"))
 
-    def repl(match):
-        inner = match.group(1).strip()
+    def is_law(inner):
         # 法律名以「法/法案」收尾时直接认定; 其余按法律名表认定
-        if inner in names or (inner.endswith(("法", "法案")) and len(inner) <= 20):
-            return inner
-        return match.group(0)
+        return inner in names or (inner.endswith(("法", "法案"))
+                                 and len(inner) <= 20)
 
-    return _LAW_QUOTE_RE.sub(repl, text)
+    def book_repl(match):
+        inner = match.group(1).strip()
+        return inner if is_law(inner) else match.group(0)
+
+    def bracket_repl(match):
+        inner = match.group(1).strip()
+        return inner if is_law(inner) else match.group(0)
+
+    return _LAW_BRACKET_RE.sub(
+        bracket_repl, _LAW_QUOTE_RE.sub(book_repl, text))
 
 # 工会法短句 (下层人群采访板块): 法律名 + 一句介绍, 让模型直接了解现行工会法。
 # 介绍优先用游戏本地化自带的法律描述 (law_*_desc, 与游戏内一致, 含已启用 mod),
