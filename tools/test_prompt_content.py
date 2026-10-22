@@ -208,6 +208,7 @@ def test_tag_name_safe():
 def test_legislature_seats():
     check(journal.legislature_seats(16868266) == 251, "1866 年下院席位数不对")
     check(journal.legislature_seats(1696268) == 117, "1836 年下院席位数不对")
+    check(journal.upper_house_seats(16868266) == 151, "1866 年上院席位数不对")
     igs = [
         {"name": "ig_petty_bourgeoisie", "clout_pct": 23.4},
         {"name": "ig_industrialists", "clout_pct": 19.9},
@@ -218,11 +219,67 @@ def test_legislature_seats():
         {"name": "ig_trade_unions", "clout_pct": 5.3},
         {"name": "ig_rural_folk", "clout_pct": 3.1},
     ]
-    seats = journal.ig_seat_map(igs, 251)
-    check(sum(seats.values()) == 251, f"分席总数不等于院席数: {seats}")
-    check(seats.get("ig_intelligentsia") == 33, f"知识分子席位数不对: {seats}")
-    check(journal.ig_seat_text(igs[3], seats) == "国会33席", "席位文案不对")
-    check(journal.ig_seat_map([], 251) == {}, "无集团时仍分配席位")
+    seats = journal.ig_seat_map(igs, 151)
+    check(sum(seats.values()) == 151, f"上院分席总数不等于院席数: {seats}")
+    check(seats.get("ig_intelligentsia") == 20, f"知识分子上院席位数不对: {seats}")
+    check(journal.ig_seat_text(igs[3], seats, "参议院") == "参议院20席", "上院席位文案不对")
+    check(journal.ig_seat_map([], 151) == {}, "无集团时仍分配席位")
+
+
+def test_chamber_names():
+    table = journal.load_chamber_names()
+    names = table.get("names") or {}
+    cats = ("monarchy", "social_monarchy", "parliamentary_republic",
+            "presidential_republic", "council_republic", "theocracy",
+            "chiefdom", "other")
+    spheres = ("sinic", "west", "islam", "other")
+    for cat in cats:
+        for sphere in spheres:
+            cell = (names.get(cat) or {}).get(sphere) or {}
+            check(cell.get("upper") and cell.get("lower"),
+                  f"命名表缺格: {cat} × {sphere}")
+    uca = journal.chamber_names({"govt_law": "law_presidential_republic",
+                                 "player_tag": "UCA"})
+    check((uca["upper"], uca["lower"]) == ("参议院", "众议院"),
+          f"中美洲命名不对: {uca}")
+    gbr = journal.chamber_names({"govt_law": "law_monarchy", "player_tag": "GBR"})
+    check((gbr["upper"], gbr["lower"]) == ("贵族院", "平民院"),
+          f"英国命名不对: {gbr}")
+    fra = journal.chamber_names({"govt_law": "law_parliamentary_republic",
+                                 "govt_key": "gov_french_3rd_republic_parliamentary",
+                                 "player_tag": "FRA"})
+    check((fra["upper"], fra["lower"]) == ("参议院", "众议院"),
+          f"法国第三共和国命名不对: {fra}")
+
+
+def test_party_seat_map():
+    parties = [
+        {"name": "自由贸易党", "votes": 3765645},
+        {"name": "自由党", "votes": 3333376},
+        {"name": "保守党", "votes": 1919690},
+        {"name": "激进党", "votes": 1838223},
+    ]
+    seats = journal.party_seat_map(parties, 251)
+    check(seats == {"自由贸易党": 87, "自由党": 77, "保守党": 44, "激进党": 43},
+          f"下院政党分席不对: {seats}")
+    check(sum(seats.values()) == 251, f"下院分席总数不对: {seats}")
+    check(journal.party_seat_map([], 251) == {}, "无政党时仍分配席位")
+    check(journal.party_seat_map(parties, None) == {}, "无院席数时仍分配席位")
+
+
+def test_no_election_no_lower():
+    data = {
+        "govt_law": "law_presidential_republic", "player_tag": "UCA",
+        "pop": 16868266, "interest_groups": [
+            {"name": "小市民", "clout_pct": 60.0, "in_government": True},
+            {"name": "实业家", "clout_pct": 40.0},
+        ],
+    }
+    check(not journal.has_elections(data), "无选举数据被判为有选举")
+    txt = journal.render_politics(data)
+    check("参议院" in txt, f"无选举国家缺上院: {txt}")
+    check("下院" not in txt and "众议院" not in txt,
+          f"无选举国家仍渲染下院: {txt}")
 
 
 def test_amendment_no_effect():
@@ -241,13 +298,15 @@ def main():
                test_ad_report_date, test_war_goal_merge,
                test_defensive_pact_parties, test_tariff_goods,
                test_tag_name_safe, test_legislature_seats,
+               test_chamber_names, test_party_seat_map,
+               test_no_election_no_lower,
                test_amendment_no_effect):
         print(f"[{fn.__name__}]")
         fn()
     if FAIL:
         print(f"共 {len(FAIL)} 项失败")
         return 1
-    print("全部通过 (去空/抬头/国名/历史表/所有权/迁移/条约/眷属收入/席位/修正案)")
+    print("全部通过 (去空/抬头/国名/历史表/所有权/迁移/条约/眷属收入/两院席位/修正案)")
     return 0
 
 

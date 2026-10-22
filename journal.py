@@ -1710,6 +1710,70 @@ SEAT_BASE = 112.0
 SEAT_POP_BASE = 1_500_000.0
 SEAT_MIN, SEAT_MAX = 60, 450
 
+# Distribution-of-Power laws that produce a lower house through elections.
+VOTING_LAWS = frozenset((
+    "law_landed_voting", "law_wealth_voting", "law_census_voting",
+    "law_universal_suffrage", "law_single_party_state",
+))
+
+# Upper houses of the 19th century were smaller than lower houses
+# (Lords/Commons ~0.61, Pairs/Députés ~0.78, Central America 0.46-0.91).
+UPPER_RATIO = 0.6
+UPPER_MIN, UPPER_MAX = 20, 240
+
+_CHAMBER_NAMES = None
+
+
+def load_chamber_names():
+    """读取 data/chamber_names.json; 缺失时返回空表 (全部走运行时兜底)。"""
+    global _CHAMBER_NAMES
+    if _CHAMBER_NAMES is not None:
+        return _CHAMBER_NAMES
+    path = os.path.join(SCRIPT_DIR, "data", "chamber_names.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            _CHAMBER_NAMES = json.load(f) or {}
+    except (OSError, ValueError):
+        _CHAMBER_NAMES = {}
+    return _CHAMBER_NAMES
+
+
+def _chamber_rule_matches(rule, tag, cat, govt):
+    """一条 override 规则的全部条件 AND 匹配。"""
+    if rule.get("tag") and str(rule["tag"]).upper() != tag:
+        return False
+    cats = rule.get("cats")
+    if cats and cat not in cats:
+        return False
+    if rule.get("govt") and rule["govt"] != govt:
+        return False
+    prefix = rule.get("govt_prefix")
+    if prefix and not govt.startswith(prefix):
+        return False
+    return True
+
+
+def chamber_names(data):
+    """当前政体两院名称: 政体键/TAG 例外 → 政体类别 × 文化圈 → 兜底。"""
+    data = data or {}
+    cat = govt_category(data)
+    sphere = style_sphere_from_data(data) or "other"
+    tag = str(data.get("player_tag") or data.get("tag") or "").upper()
+    govt = str(data.get("govt_key") or data.get("govt") or "")
+    table = load_chamber_names()
+    out = {"upper": "上院", "lower": "下院", "cat": cat, "sphere": sphere,
+           "govt": govt}
+    for rule in table.get("overrides") or []:
+        if _chamber_rule_matches(rule, tag, cat, govt):
+            out["upper"] = rule.get("upper") or out["upper"]
+            out["lower"] = rule.get("lower") or out["lower"]
+            return out
+    cell = ((table.get("names") or {}).get(cat) or {}).get(sphere) or {}
+    defaults = table.get("defaults") or {}
+    out["upper"] = cell.get("upper") or defaults.get("upper") or out["upper"]
+    out["lower"] = cell.get("lower") or defaults.get("lower") or out["lower"]
+    return out
+
 
 def legislature_seats(pop):
     """Seats of the lower house derived from population; None when unknown."""
@@ -1723,15 +1787,44 @@ def legislature_seats(pop):
     return int(max(SEAT_MIN, min(SEAT_MAX, round(raw))))
 
 
+def upper_house_seats(pop):
+    """Seats of the upper house derived from the lower house; None when unknown."""
+    lower = legislature_seats(pop)
+    if not lower:
+        return None
+    return int(max(UPPER_MIN, min(UPPER_MAX, round(lower * UPPER_RATIO))))
+
+
+def has_elections(data):
+    """现行法属选举法, 且快照里有上次选举的政党得票。"""
+    data = data or {}
+    law = data.get("dop_law")
+    if law is None:
+        law = next((l for l in (data.get("laws") or []) if l in VOTING_LAWS),
+                   None)
+    if law not in VOTING_LAWS:
+        return False
+    return bool((data.get("election") or {}).get("parties"))
+
+
 def ig_seat_map(igs, total):
     """Seats per interest group, keyed by IG name, largest-remainder method."""
+    return _remainder_seats(igs, total, "clout_pct")
+
+
+def party_seat_map(parties, total):
+    """Seats per party, keyed by party name, largest-remainder method."""
+    return _remainder_seats(parties, total, "votes")
+
+
+def _remainder_seats(rows, total, weight_key):
     if not total:
         return {}
     keys, shares = [], []
-    for i, g in enumerate(igs or []):
-        keys.append(str(g.get("name") or g.get("definition") or i))
-        cl = g.get("clout_pct")
-        shares.append(max(0.0, float(cl)) if isinstance(cl, (int, float)) else 0.0)
+    for i, row in enumerate(rows or []):
+        keys.append(str(row.get("name") or row.get("definition") or i))
+        w = row.get(weight_key)
+        shares.append(max(0.0, float(w)) if isinstance(w, (int, float)) else 0.0)
     weight = sum(shares)
     if weight <= 0:
         return {}
@@ -1744,11 +1837,43 @@ def ig_seat_map(igs, total):
     return dict(zip(keys, seats))
 
 
-def ig_seat_text(g, seats):
-    """Seat phrase for one group (e.g. 「国会33席」), "" when unknown."""
+def ig_seat_text(g, seats, house="上院"):
+    """Seat phrase for one group (e.g. 「上院33席」), "" when unknown."""
     key = str(g.get("name") or g.get("definition") or "")
     n = (seats or {}).get(key)
-    return f"国会{n}席" if isinstance(n, int) else ""
+    return f"{house}{n}席" if isinstance(n, int) else ""
+
+
+def election_day_zh(value):
+    """存档日期 (1865.4.9) → 1865年4月9日; 无效值原样返回。"""
+    return _v3_date_zh(value) or ""
+
+
+def _election_party_parts(election, seats):
+    """下院各党「名N席（P%）」列表, 只含有席位的党。"""
+    parts = []
+    total = election.get("total_votes") or 0
+    for p in election.get("parties") or []:
+        nm = p.get("name") or p.get("definition") or ""
+        n = (seats or {}).get(nm)
+        if not isinstance(n, int):
+            continue
+        pct = p.get("vote_pct")
+        if not isinstance(pct, (int, float)) and total:
+            pct = 100.0 * (p.get("votes") or 0) / total
+        parts.append(f"{nm}{n}席（{pct:.1f}%）" if isinstance(pct, (int, float))
+                     else f"{nm}{n}席")
+    return parts
+
+
+def _ruling_party_seats(data, seats):
+    """执政 IG 所属政党 (去重) 的下院席位合计。"""
+    names = []
+    for g in data.get("interest_groups") or []:
+        nm = g.get("party_zh")
+        if g.get("in_government") and nm and nm not in names:
+            names.append(nm)
+    return sum((seats or {}).get(nm, 0) for nm in names)
 
 
 def render_overview(data, history=None):
@@ -1770,18 +1895,41 @@ def render_overview(data, history=None):
         L.append(f"- 政治倾向：激进派占人口约{data.get('radicals_pct', '?')}%，"
                  f"效忠派占人口约{data.get('loyalists_pct', '?')}%")
     igs = data.get("interest_groups") or []
-    total_seats = legislature_seats(data.get("pop"))
-    seat_map = ig_seat_map(igs, total_seats) if total_seats else {}
-    if total_seats:
-        L.append(f"- 国会：下院共{total_seats}席")
+    names = chamber_names(data)
+    upper_seats = upper_house_seats(data.get("pop"))
+    upper_map = ig_seat_map(igs, upper_seats) if upper_seats else {}
+    if upper_seats:
+        L.append(f"- {names['upper']}：共{upper_seats}席")
     ruling = [g for g in igs if g.get("in_government")]
     if ruling:
         parts = []
         for g in ruling:
             nm = ig_zh(g.get('name'), g.get('definition'))
-            seat = ig_seat_text(g, seat_map)
+            seat = ig_seat_text(g, upper_map, names["upper"])
             parts.append(f"{nm}（{seat}）" if seat else nm)
         L.append("- 当前执政利益集团：" + "、".join(parts))
+        if upper_seats:
+            ruling_upper = sum(
+                upper_map.get(str(g.get("name") or g.get("definition") or ""), 0)
+                for g in ruling)
+            L.append(f"- 执政各集团在{names['upper']}共{ruling_upper}席")
+    if has_elections(data):
+        election = data.get("election") or {}
+        lower_seats = legislature_seats(data.get("pop"))
+        party_seats = party_seat_map(election.get("parties"), lower_seats) \
+            if lower_seats else {}
+        when = election_day_zh(election.get("last_election"))
+        line = f"- {names['lower']}：共{lower_seats}席"
+        if when:
+            line += f"，上次选举{when}"
+        if lower_seats:
+            L.append(line)
+        party_parts = _election_party_parts(election, party_seats)
+        if party_parts:
+            L.append(f"- {names['lower']}各党：{'、'.join(party_parts)}")
+        if lower_seats and party_seats:
+            L.append(f"- 执政各党在{names['lower']}共"
+                     f"{_ruling_party_seats(data, party_seats)}席")
     L.extend(_render_territory_change(data, history))
     # 列强之间的战事 = 国际背景, 与本国无关: 每场战争单独一行,
     # 只列主要参与方; 多个列强在同一场战争则写在同一行;
@@ -3183,13 +3331,16 @@ def render_politics(data, history=None):
         L.append(f"- 民意倾向：激进派占人口约{data.get('radicals_pct', '?')}%，"
                  f"效忠派占人口约{data.get('loyalists_pct', '?')}%")
     igs = data.get("interest_groups") or []
-    total_seats = legislature_seats(data.get("pop"))
-    seat_map = ig_seat_map(igs, total_seats) if total_seats else {}
+    names = chamber_names(data)
+    upper_seats = upper_house_seats(data.get("pop"))
+    upper_map = ig_seat_map(igs, upper_seats) if upper_seats else {}
     if igs:
+        if upper_seats:
+            L.append(f"- {names['upper']}：共{upper_seats}席")
         L.append("- 主要利益集团：")
         for g in igs[:5]:
             nm = ig_zh(g.get('name'), g.get('definition'))
-            cl_s = ig_seat_text(g, seat_map) or "席位未知"
+            cl_s = ig_seat_text(g, upper_map, names["upper"]) or "席位未知"
             gov = "，执政" if g.get("in_government") else ""
             band = ""
             if g.get("approval_band"):
@@ -3208,6 +3359,28 @@ def render_politics(data, history=None):
             L.append("- 当前执政利益集团：" + "、".join(
                 ig_zh(g.get('name'), g.get('definition'))
                 for g in ruling))
+            if upper_seats:
+                ruling_upper = sum(
+                    upper_map.get(str(g.get("name") or g.get("definition") or ""), 0)
+                    for g in ruling)
+                L.append(f"- 执政各集团在{names['upper']}共{ruling_upper}席")
+    if has_elections(data):
+        election = data.get("election") or {}
+        lower_seats = legislature_seats(data.get("pop"))
+        party_seats = party_seat_map(election.get("parties"), lower_seats) \
+            if lower_seats else {}
+        when = election_day_zh(election.get("last_election"))
+        line = f"- {names['lower']}：共{lower_seats}席"
+        if when:
+            line += f"（{when}选举）"
+        if lower_seats:
+            L.append(line)
+        party_parts = _election_party_parts(election, party_seats)
+        if party_parts:
+            L.append(f"- {names['lower']}各党：{'、'.join(party_parts)}")
+        if lower_seats and party_seats:
+            L.append(f"- 执政各党在{names['lower']}共"
+                     f"{_ruling_party_seats(data, party_seats)}席")
     mvs = data.get("political_movements") or []
     if mvs:
         extra = [mv for mv in mvs[3:]

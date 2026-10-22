@@ -1230,7 +1230,8 @@ def _facts_aftermath(m, data):
 def _facts_minister(m, data):
     cab = m.get("cabinet") or []
     ruler = m.get("ruler") or {}
-    total = journal.legislature_seats((data or {}).get("pop"))
+    names = journal.chamber_names(data)
+    total = journal.upper_house_seats((data or {}).get("pop"))
     seats = journal.ig_seat_map((data or {}).get("interest_groups") or [], total)
     lines = []
     if ruler and ruler.get("name"):
@@ -1250,8 +1251,8 @@ def _facts_minister(m, data):
         bits.append(f"来自{ig_nm}")
         if g.get("leader_ideology"):
             bits.append(f"意识形态为{g['leader_ideology']}")
-        if journal.ig_seat_text(g, seats):
-            bits.append(journal.ig_seat_text(g, seats))
+        if journal.ig_seat_text(g, seats, names["upper"]):
+            bits.append(journal.ig_seat_text(g, seats, names["upper"]))
         if g.get("leader_home_region"):
             bits.append(f"家乡在{g['leader_home_region']}")
         lines.append("- " + "，".join(bits) + "。")
@@ -1275,11 +1276,12 @@ def _facts_decrees(m, data):
         lines.append(f"统治者活动：{ruler['activity']}")
     igs = data.get("interest_groups") or []
     if igs:
-        total = journal.legislature_seats(data.get("pop"))
+        names = journal.chamber_names(data)
+        total = journal.upper_house_seats(data.get("pop"))
         seats = journal.ig_seat_map(igs, total)
         ig_bits = []
         for g in igs[:6]:
-            seat = journal.ig_seat_text(g, seats)
+            seat = journal.ig_seat_text(g, seats, names["upper"])
             ig_bits.append(f"{journal.ig_zh(g.get('name'), g.get('definition'))}"
                            f"（{seat}）" if seat
                            else journal.ig_zh(g.get('name'), g.get('definition')))

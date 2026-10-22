@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "source": "docs/议院名称_政体×文化_调研.md",
+  "_note": "上院/下院名称表。解析顺序：overrides 首条命中 → names[政体类别][文化圈] → defaults。overrides 每条可带 tag / cats / govt / govt_prefix，条件全部 AND；法国按政体键锚定，不靠 TAG 猜测。",
+  "defaults": {"upper": "上院", "lower": "下院"},
+  "names": {
+    "monarchy": {
+      "sinic": {"upper": "资政院", "lower": "咨议局", "note": "清末 1909—1910 年先例"},
+      "west": {"upper": "上议院", "lower": "众议院", "note": "英国式两院"},
+      "islam": {"upper": "上议院", "lower": "下议院"},
+      "other": {"upper": "枢密院", "lower": "咨议会", "note": "拟名，无 19 世纪先例"}
+    },
+    "social_monarchy": {
+      "sinic": {"upper": "贵族院", "lower": "众议院"},
+      "west": {"upper": "参议院", "lower": "众议院"},
+      "islam": {"upper": "参议院", "lower": "众议院"},
+      "other": {"upper": "枢密院", "lower": "立法议会"}
+    },
+    "parliamentary_republic": {
+      "sinic": {"upper": "参议院", "lower": "众议院"},
+      "west": {"upper": "参议院", "lower": "众议院"},
+      "islam": {"upper": "参议院", "lower": "国民议会"},
+      "other": {"upper": "参议院", "lower": "国民议会"}
+    },
+    "presidential_republic": {
+      "sinic": {"upper": "参议院", "lower": "众议院"},
+      "west": {"upper": "参议院", "lower": "众议院"},
+      "islam": {"upper": "协商院", "lower": "人民议会", "note": "拟名，无 19 世纪先例"},
+      "other": {"upper": "参议院", "lower": "众议院"}
+    },
+    "council_republic": {
+      "sinic": {"upper": "元老院", "lower": "代表大会", "note": "拟名，无 19 世纪先例"},
+      "west": {"upper": "元老院", "lower": "公社委员会"},
+      "islam": {"upper": "长老院", "lower": "人民委员会"},
+      "other": {"upper": "长老院", "lower": "人民大会"}
+    },
+    "theocracy": {
+      "sinic": {"upper": "僧官院", "lower": "民众大会"},
+      "west": {"upper": "枢机院", "lower": "教民大会"},
+      "islam": {"upper": "长老院", "lower": "信众大会"},
+      "other": {"upper": "祭司院", "lower": "信徒大会"}
+    },
+    "chiefdom": {
+      "sinic": {"upper": "长老院", "lower": "部族大会"},
+      "west": {"upper": "酋长院", "lower": "公民大会"},
+      "islam": {"upper": "长老院", "lower": "部落大会"},
+      "other": {"upper": "头人院", "lower": "族人大会"}
+    },
+    "other": {
+      "sinic": {"upper": "议政局", "lower": "立法局"},
+      "west": {"upper": "参事院", "lower": "代议局"},
+      "islam": {"upper": "参事院", "lower": "立法议会"},
+      "other": {"upper": "行政局", "lower": "立法局"}
+    }
+  },
+  "overrides": [
+    {"govt_prefix": "gov_french_2nd_republic", "upper": "参议院", "lower": "国民议会", "note": "1848—1851 实为一院国民议会，上院为拟名"},
+    {"govt_prefix": "gov_french_3rd_republic", "upper": "参议院", "lower": "众议院", "note": "Sénat / Chambre des députés"},
+    {"govt_prefix": "gov_french_4th_republic", "upper": "参议院", "lower": "国民议会", "note": "Conseil de la République / Assemblée nationale"},
+    {"tag": "FRA", "govt": "gov_social_monarchy_empire", "upper": "参议院", "lower": "立法团", "note": "第二帝国；法国经 bonapartist_restoration_var 进入此政体"},
+    {"tag": "FRA", "govt": "gov_constitutional_empire", "upper": "参议院", "lower": "立法团", "note": "第二帝国通用帝国政体兜底"},
+    {"tag": "FRA", "govt": "gov_absolute_empire", "upper": "参议院", "lower": "立法团", "note": "第二帝国通用帝国政体兜底"},
+    {"tag": "FRA", "govt": "gov_empire", "upper": "参议院", "lower": "立法团", "note": "第二帝国通用帝国政体兜底"},
+    {"govt_prefix": "gov_fra_constitutional_monarchy", "upper": "贵族院", "lower": "众议院", "note": "七月王朝 Chambre des pairs / des députés"},
+    {"govt_prefix": "gov_fra_absolute_monarchy", "upper": "贵族院", "lower": "众议院", "note": "绝对君主制下通常无选举，下院不渲染"},
+    {"tag": "GBR", "cats": ["monarchy", "social_monarchy"], "upper": "贵族院", "lower": "平民院", "note": "House of Lords / Commons"},
+    {"tag": "JAP", "cats": ["monarchy", "social_monarchy"], "upper": "贵族院", "lower": "众议院", "note": "1890 年帝国议会"},
+    {"tag": "CHI", "cats": ["monarchy", "social_monarchy"], "upper": "资政院", "lower": "咨议局", "note": "1909—1910 年"},
+    {"tag": "RUS", "cats": ["monarchy"], "upper": "国务会议", "lower": "地方议会", "note": "1866 年无国家杜马"},
+    {"tag": "TUR", "cats": ["monarchy", "social_monarchy"], "upper": "上议院", "lower": "下议院", "note": "Meclis-i Âyan / Mebusan"},
+    {"tag": "HAW", "cats": ["monarchy", "social_monarchy"], "upper": "贵族院", "lower": "众议院", "note": "1840 年宪法"},
+    {"tag": "NET", "cats": ["social_monarchy"], "upper": "第一院", "lower": "第二院", "note": "Eerste / Tweede Kamer"},
+    {"tag": "SWI", "cats": ["parliamentary_republic"], "upper": "联邦院", "lower": "国民院", "note": "1848 年联邦议会"},
+    {"tag": "SPA", "cats": ["monarchy", "social_monarchy", "presidential_republic"], "upper": "参议院", "lower": "众议院", "note": "1837 年 Senado / Congreso"},
+    {"tag": "EGY", "cats": ["monarchy"], "upper": "枢密院", "lower": "咨议会", "note": "1866 年咨议会"},
+    {"tag": "PER", "cats": ["monarchy", "social_monarchy"], "upper": "参议院", "lower": "国民议会", "note": "1906 年 Majlis"},
+    {"tag": "IND", "cats": ["parliamentary_republic"], "upper": "联邦院", "lower": "人民院", "note": "1950 年"},
+    {"tag": "PHL", "cats": ["presidential_republic"], "upper": "参议院", "lower": "国民议会", "note": "1899 年马洛洛斯宪法"}
+  ]
+}

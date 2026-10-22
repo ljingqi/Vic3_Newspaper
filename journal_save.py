@@ -6191,11 +6191,7 @@ _POOL_DOP_LAWS = (
 # 一党制国家带 country_voting_power_base_add, 依 country_has_voting_franchise
 # 判定必有选举, 惟参选政党仅执政党一家; 实采: 一党制墨西哥各州存在
 # population_eligible_voters 数据)。
-_POOL_VOTE_LAWS = frozenset((
-    "law_landed_voting", "law_wealth_voting",
-    "law_census_voting", "law_universal_suffrage",
-    "law_single_party_state",
-))
+_POOL_VOTE_LAWS = _journal.VOTING_LAWS
 
 # 罪案与法网: 警察机构(Policing)法律组 / 国内安全(Internal Security)法律组
 _POOL_POLICING_LAWS = (
@@ -12780,8 +12776,10 @@ def _movie_antagonist(rnd, data, snap):
     if opps:
         g = rnd.choice(opps[:5])
         ig_nm = _journal.ig_zh(g.get("name"), g.get("definition"))
+        names = _journal.chamber_names(data)
         seat = _journal.ig_seat_text(
-            g, _journal.ig_seat_map(igs, _journal.legislature_seats(data.get("pop"))))
+            g, _journal.ig_seat_map(igs, _journal.upper_house_seats(data.get("pop"))),
+            names["upper"])
         return {
             "name": g.get("leader_name"),
             "role": f"{ig_nm}领袖",
