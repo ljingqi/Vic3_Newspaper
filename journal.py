@@ -1488,11 +1488,12 @@ SECTION_DEFS = [
      "新上市企业须注明「新设上市」。"
      "企业跨州经营时按资料列出其各州经营范围（在X州主营…产销，在Y州主营…产销）。"),
     ("politics", "政界动态", "报道政体、统治者、当前执政利益集团（标注「执政」者即组阁集团，"
-     "数据含其国会席位数、首领姓名与首领个人意识形态）、主要利益集团力量格局、"
+     "数据含其所在上院席位数、首领姓名与首领个人意识形态）、主要利益集团力量格局、"
      "当前影响最大的政治运动，"
      "含名称（发起意识形态已并入名称表述）、活跃状况（如引发部分群众不满、街头抗议、"
      "街头暴力冲突）、支持者规模与支持度、"
      "本年度法律变化(新施行/废除的法律)。"
+     "行选举之国另含下院政党席位、得票率与上次选举日期，上院与下院分别使用资料给出的专名。"
      "以执政集团为核心写当朝施政倾向，并写本期统治者活动。"),
     ("society", "民族宗教与社会", "报道民族构成、宗教构成、移民动向、社会风尚。"),
     ("epidemic", "疫情专电", "报道我国正在流行的疫病：疾病名与俗称、传播途径、"
@@ -1849,7 +1850,7 @@ def election_day_zh(value):
     return _v3_date_zh(value) or ""
 
 
-def _election_party_parts(election, seats):
+def election_party_parts(election, seats):
     """下院各党「名N席（P%）」列表, 只含有席位的党。"""
     parts = []
     total = election.get("total_votes") or 0
@@ -1924,7 +1925,7 @@ def render_overview(data, history=None):
             line += f"，上次选举{when}"
         if lower_seats:
             L.append(line)
-        party_parts = _election_party_parts(election, party_seats)
+        party_parts = election_party_parts(election, party_seats)
         if party_parts:
             L.append(f"- {names['lower']}各党：{'、'.join(party_parts)}")
         if lower_seats and party_seats:
@@ -3375,7 +3376,7 @@ def render_politics(data, history=None):
             line += f"（{when}选举）"
         if lower_seats:
             L.append(line)
-        party_parts = _election_party_parts(election, party_seats)
+        party_parts = election_party_parts(election, party_seats)
         if party_parts:
             L.append(f"- {names['lower']}各党：{'、'.join(party_parts)}")
         if lower_seats and party_seats:
@@ -7897,7 +7898,9 @@ def cmd_regen(cfg, year, player=None):
             data = json.load(f)
         if player:
             data["player"] = player
-            data.pop("output_dir", None)   # 按新国名重新决定文件夹
+            # 重生成写回 raw 所在会话文件夹: 国名只用于抬头, 不另建编号文件夹
+            data["output_dir"] = os.path.basename(
+                os.path.dirname(os.path.dirname(raw_path)))
         on_block_complete(data, cfg, force=True)
     return 0
 

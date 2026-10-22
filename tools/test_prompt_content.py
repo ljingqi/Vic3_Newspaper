@@ -282,6 +282,14 @@ def test_no_election_no_lower():
           f"无选举国家仍渲染下院: {txt}")
 
 
+def test_party_name_fallback():
+    import journal_save
+    check(journal_save._PARTY_NAME_FALLBACK.get("radical_party") == "激进党",
+          "激进党缺中文兜底名")
+    check(journal_save._PARTY_NAME_FALLBACK.get("revolutionary_party") == "革命党",
+          "革命党缺中文兜底名")
+
+
 def test_amendment_no_effect():
     for key, text in journal.POLITICAL_CONCESSION_TEXT.items():
         for bad in ("提高", "支持度", "增长", "上升", "大增", "极增", "两成",
@@ -299,7 +307,7 @@ def main():
                test_defensive_pact_parties, test_tariff_goods,
                test_tag_name_safe, test_legislature_seats,
                test_chamber_names, test_party_seat_map,
-               test_no_election_no_lower,
+               test_no_election_no_lower, test_party_name_fallback,
                test_amendment_no_effect):
         print(f"[{fn.__name__}]")
         fn()

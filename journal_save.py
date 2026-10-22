@@ -14665,6 +14665,7 @@ def build_journal_data(snap):
     data["rivals"] = snap.get("rivals") or []
     data["pacts"] = snap.get("pacts") or []
     data["interest_groups"] = snap.get("interest_groups") or []
+    data["election"] = snap.get("election")
     data["political_movements"] = snap.get("political_movements") or []
     data["states"] = snap.get("states") or []
     # 疫情专题: 当年疫情状态 (active=false 时各板块不发送)
@@ -14833,6 +14834,7 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     ig_slots = _country_ig_slots(melted, cid)
     price_map = _market_price_map(melted, country)
     snap["interest_groups"] = _extract_interest_groups(melted, cid, chars=chars)
+    snap["election"] = _extract_election(melted, cid, snap["interest_groups"])
     snap["powers"] = _extract_powers(melted, names, index=index, gp_ids=gp_ids,
                                      player_id=cid, player_tag=player_tag)
     # 统治者: 用与利益集团首领相同的方式解析姓名/意识形态, 再据政体键读游戏头衔;
@@ -16052,6 +16054,12 @@ def _party_template_map(melted):
     return out
 
 
+_PARTY_NAME_FALLBACK = {
+    "radical_party": "激进党",
+    "revolutionary_party": "革命党",
+}
+
+
 def _party_name_zh(party_id, melted, loc=None):
     """党 id → 中文名 (模板兜底名, 如 party_agrarian→农业党); 解析不到返回 None。"""
     if party_id is None:
@@ -16061,7 +16069,7 @@ def _party_name_zh(party_id, melted, loc=None):
         return None
     loc = _load_loc_all() if loc is None else loc
     key = "party_" + tmpl[: -len("_party")]
-    return loc.get(key) or None
+    return loc.get(key) or _PARTY_NAME_FALLBACK.get(tmpl) or None
 
 
 def _player_legal_party_name(melted, country_id, loc=None):
@@ -16078,6 +16086,116 @@ def _player_legal_party_name(melted, country_id, loc=None):
         if pid is not None:
             return _party_name_zh(pid, melted, loc)
     return None
+
+
+_ELECTION_CACHE = {"key": None, "obj": None}  # id(data) -> 解析后的选举库
+
+
+def _election_object(melted):
+    """存档 election_manager.database → {条目键: 国家选举块}。"""
+    if not melted:
+        return None
+    key = (id(melted), len(melted))
+    if _ELECTION_CACHE.get("key") == key:
+        return _ELECTION_CACHE["obj"]
+    obj = None
+    try:
+        idx = melted.find(b'"election_manager"')
+        if idx >= 0:
+            dbpos = melted.find(b'"database"', idx)
+            brace = melted.find(b'{', dbpos)
+            if brace >= 0:
+                raw, _end = extract_json_object(melted, brace)
+                if raw:
+                    obj = json.loads(raw)
+    except Exception:
+        obj = None
+    _ELECTION_CACHE["key"] = key
+    _ELECTION_CACHE["obj"] = obj
+    return obj
+
+
+def _election_vote_count(vote, last_election):
+    """选举日得票: 通道 values[0] 优先, 按通道起始日与采样率取下标。"""
+    votes = vote.get("votes")
+    if not isinstance(votes, dict):
+        return None
+    channels = votes.get("channels") or {}
+    channel = channels.get("0") if isinstance(channels, dict) else None
+    if not isinstance(channel, dict):
+        return None
+    values = channel.get("values") or []
+    if not values:
+        return None
+    idx = 0
+    start = channel.get("date")
+    if start and last_election:
+        try:
+            d0 = datetime.strptime(str(start), "%Y.%m.%d")
+            d1 = datetime.strptime(str(last_election), "%Y.%m.%d")
+            rate = int(votes.get("sample_rate") or 1) or 1
+            idx = max(0, min(len(values) - 1, (d1 - d0).days // rate))
+        except (TypeError, ValueError):
+            idx = 0
+    value = values[idx]
+    return value if isinstance(value, (int, float)) and value > 0 else None
+
+
+def _extract_election(melted, cid, igs):
+    """上次选举: 选举日各党得票、得票率与成员利益集团; 无选举返回 None。"""
+    if not melted or not cid:
+        return None
+    obj = _election_object(melted) or {}
+    entry = next((v for v in obj.values()
+                  if isinstance(v, dict) and v.get("country") == cid), None)
+    if not entry:
+        return None
+    party_db = (_parties_object(melted) or {}).get("database") or {}
+    loc = _load_loc_all()
+    id_to_def = {str(g.get("id")): g.get("definition")
+                 for g in igs or [] if g.get("id") is not None}
+    rows = []
+    for vote in entry.get("votes") or []:
+        if not isinstance(vote, dict):
+            continue
+        pid = vote.get("party")
+        pobj = party_db.get(str(pid)) or party_db.get(pid) or {}
+        count = _election_vote_count(vote, entry.get("last_election"))
+        if not isinstance(count, (int, float)) or count <= 0:
+            count = pobj.get("votes")
+        if not isinstance(count, (int, float)) or count <= 0:
+            continue
+        members = []
+        for mid in pobj.get("members") or []:
+            definition = id_to_def.get(str(mid))
+            if definition and definition not in members:
+                members.append(definition)
+        if not members:
+            members = [g.get("definition") for g in igs or []
+                       if g.get("party_id") == pid and g.get("definition")]
+        definition = pobj.get("definition")
+        rows.append({
+            "party_id": pid,
+            "definition": definition,
+            "name": (_party_name_zh(pid, melted, loc)
+                     or _PARTY_NAME_FALLBACK.get(definition)
+                     or definition or "政党"),
+            "votes": int(round(count)),
+            "members": members,
+        })
+    if not rows:
+        return None
+    rows.sort(key=lambda r: -r["votes"])
+    total = sum(r["votes"] for r in rows)
+    for row in rows:
+        row["vote_pct"] = round(100.0 * row["votes"] / total, 1)
+    return {
+        "last_election": entry.get("last_election"),
+        "next_election": entry.get("next_election"),
+        "confidence": entry.get("electoral_confidence"),
+        "total_votes": total,
+        "parties": rows,
+    }
 
 
 def _extract_interest_groups(data, player_id, chars=None):
@@ -16122,6 +16240,7 @@ def _extract_interest_groups(data, player_id, chars=None):
             lideo = (leader or {}).get("ideology")
             approval = obj.get("approval")
             groups.append({
+                "id": int(m.group(1)),
                 "name": obj.get("name") or obj.get("definition"),
                 "definition": obj.get("definition"),
                 "clout_pct": round(clout * 100, 1) if isinstance(clout, (int, float)) else None,
@@ -16129,6 +16248,7 @@ def _extract_interest_groups(data, player_id, chars=None):
                 "approval_state": obj.get("approval_state"),
                 "approval_band": _ig_approval_band(approval),
                 # 党派: 存档 ig.party 字段 → parties 结构块内索引 → 模板中文名
+                "party_id": obj.get("party"),
                 "party_zh": _party_name_zh(obj.get("party"), data, loc),
                 "leader_name": (leader or {}).get("name"),
                 "leader_last_name": (leader or {}).get("last_name"),
@@ -18423,7 +18543,9 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None):
 # arts, and move the state construction sector's wages into construction.
 # Version 22: split the military into army / navy (fleet upkeep included) and
 # name the diplomatic-pact line (subject tribute / access fees).
-SNAPSHOT_CACHE_VERSION = 22
+# Version 23: add the election block (last election date, party votes, member
+# IGs) for the lower house.
+SNAPSHOT_CACHE_VERSION = 23
 # raw/snapshot 携带国家名解析表版本: 跨年合并时若上一年 raw 无此表,
 # 只能沿用烘焙名, 提示用 tools/regen_data.py 重新生成。
 NAME_TABLE_VERSION = 1

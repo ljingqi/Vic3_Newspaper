@@ -93,7 +93,8 @@ ARTICLES = [
                 "key": "minister",
                 "title": "大臣访谈",
                 "req": (
-                    "采访一位真实执政利益集团领袖(数据给出姓名/意识形态/集团/国会席位数), "
+                    "采访一位真实执政利益集团领袖(数据给出姓名/意识形态/集团/上院席位数，"
+                    "有选举时另给下院政党席位), "
                     "围绕其政见与施政方向展开。姓名以资料给出者为限；未给出姓名时以职务与集团代称。"
                 ),
                 "facts": "minister",
@@ -1286,6 +1287,18 @@ def _facts_decrees(m, data):
                            f"（{seat}）" if seat
                            else journal.ig_zh(g.get('name'), g.get('definition')))
         lines.append("利益集团力量格局：" + "、".join(ig_bits) + "。")
+    if journal.has_elections(data):
+        names = journal.chamber_names(data)
+        election = data.get("election") or {}
+        lower = journal.legislature_seats(data.get("pop"))
+        seats = journal.party_seat_map(election.get("parties"), lower)
+        party_bits = journal.election_party_parts(election, seats)
+        if party_bits:
+            when = journal.election_day_zh(election.get("last_election"))
+            head = f"{names['lower']}共{lower}席"
+            if when:
+                head += f"（{when}选举）"
+            lines.append(head + "：" + "、".join(party_bits) + "。")
     # 本报告年新增修正案素材 (既有附则只进报纸程序端附刊, 不进新闻素材), 无则省
     lines.extend(journal.amendment_fact_lines(data, only_new=True))
     return "\n".join(lines)
@@ -1298,7 +1311,7 @@ def _facts_household(m, data):
     for p in elites[:3]:
         lines.append("- " + _fmt_pop(p))
     # 大臣之家的子女与受访大臣同姓: 取大臣访谈中首位有姓名的大臣
-    # (与「大臣访谈」板块同源, 即执政利益集团按国会席位排序的首个领袖)。
+    # (与「大臣访谈」板块同源, 即执政利益集团按上院席位排序的首个领袖)。
     surname, minister_ck = None, None
     try:
         from journal_save import surname_from_name
