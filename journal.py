@@ -4957,15 +4957,17 @@ def _ownership_lines(own):
             # 公司份额: 自定义名 company_name 优先 (如「达能食品」), 无自定义名才退回
             # 公司总部建筑名 (building_zh, 即公司类型本地化名, 如「优质食品」)
             cname = ow.get("company_name")
+            hq = ow.get("hq_kind") or "总部"
+            state = ow.get("state_zh") or ""
             if cname:
-                place = "的".join(x for x in (ow.get("state_zh"), cname) if x)
+                place = f"{cname}（{hq}设在{state}）" if state else cname
                 if place:
-                    extras.append("持有者：" + place)
+                    extras.append("所属公司：" + place)
             else:
-                place = "的".join(x for x in (ow.get("state_zh"),
-                                              ow.get("building_zh")) if x)
+                bname = ow.get("building_zh")
+                place = f"{bname}（{hq}设在{state}）" if state else bname
                 if place:
-                    extras.append("持有者：" + place)
+                    extras.append("所属公司：" + place)
             owf = ow.get("workforce") or []
             if owf:
                 names = "、".join(

@@ -929,11 +929,15 @@ def volumes_digest(camp, parts):
 
 
 def _first_sentence(text):
-    t = " ".join((text or "").split())
+    """卷首第一句: 先剥掉开头的标题行与 Markdown 记号, 再取到第一个句末标点。
+
+    取不到句末标点时整段返回 (不硬截断, 避免把句子切成半句)。"""
+    t = _strip_lead_headings(text)
+    t = " ".join(t.split()).lstrip("#*>-　 ")
     if not t:
         return ""
-    m = re.search(r"^.{10,80}?[。！？]", t)
-    return m.group(0) if m else t[:60]
+    m = re.match(r"[^。！？]{4,160}[。！？]", t)
+    return m.group(0) if m else t
 
 
 def _strip_lead_headings(text):
@@ -1209,9 +1213,12 @@ def life_nodes(camp, person):
         f"与同教的一个{'洗衣妇' if person['gender'] == 'male' else '织工'}成婚，另租一间屋",
         f"当年全国出生率 {person['birth_rate'] or '—'}%，死亡率 {person['death_rate'] or '—'}%",
         "birth_rate_pct", "转身份")
+    birth_mille = ""
+    if isinstance(person.get("birth_rate"), (int, float)):
+        birth_mille = f"，每千人约 {person['birth_rate'] * 10:.0f} 人"
     add(26, person["place"], "父亲" if person["gender"] == "male" else "母亲",
         "第一个孩子出生，家里添一张床",
-        f"当年每千人出生 {person['birth_rate'] or '—'}",
+        f"当年全国出生率 {person['birth_rate'] or '—'}%{birth_mille}",
         "children_count", "压时代")
 
     for w in all_wars(camp):

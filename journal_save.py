@@ -6352,7 +6352,7 @@ def _pool_pop_text(pid, obj, ctx, loc, unit=None, literacy_band=False,
     culture = culture_id_to_name(obj.get("culture")) or ""
     rel = _religion_zh(obj.get("religion")) or ""
     if culture and rel:
-        who = f"{rel}{culture}的{t}"
+        who = f"{culture}的{t}（{rel}）"
     elif culture:
         who = f"{culture}的{t}"
     elif rel:
@@ -6372,7 +6372,7 @@ def _pool_pop_text(pid, obj, ctx, loc, unit=None, literacy_band=False,
     if isinstance(nl, (int, float)) and isinstance(wf, (int, float)) and wf > 0:
         if literacy_band:
             tier_name, _base, _lit = _crime_literacy_tier(obj)
-            bits.append(f"识字率：{tier_name}")
+            bits.append(f"识字程度：{tier_name}")
         else:
             bits.append(f"识字率约{min(100, int(round(nl / wf * 100)))}%")
     acc = (obj.get("acceptance_data") or {}).get("acceptance_status")
@@ -6844,7 +6844,7 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
                 f"全国支持者约{format(int(round(top['supporters'])), ',')}人，"
                 f"大众支持率{round(top.get('popular_pct') or 0, 1)}%、"
                 f"军人支持率{round(top.get('military_pct') or 0, 1)}%、"
-                f"财富支持率{round(top.get('wealth_pct') or 0, 1)}%。")
+                f"有产者支持率{round(top.get('wealth_pct') or 0, 1)}%。")
         if top.get("civil_war"):
             movement_lines.append("该运动已出现内战/分离倾向。")
     else:
