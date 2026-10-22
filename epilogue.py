@@ -254,6 +254,24 @@ def _war_facts(w, player_tag):
     }
 
 
+def _ruler_ig_of(data):
+    """元首所属利益集团中文名: 优先读 raw 的 ruler_ig, 旧存档按 IG 领袖姓名现算。"""
+    ig = data.get("ruler_ig")
+    if ig:
+        return ig
+    ruler = data.get("ruler")
+    if not ruler:
+        return ""
+    groups = [g for g in (data.get("interest_groups") or []) if isinstance(g, dict)]
+    for only_govt in (True, False):
+        for g in groups:
+            if only_govt and not g.get("in_government"):
+                continue
+            if g.get("leader_name") == ruler:
+                return J.ig_zh(g.get("name"), g.get("definition"))
+    return ""
+
+
 def _year_facts(data):
     """单年 raw_*.json → 精简事实 (丢弃原始大字典, 长会话也省内存)。"""
     player_tag = data.get("player_tag")
@@ -300,6 +318,7 @@ def _year_facts(data):
         "ruler": data.get("ruler") or "",
         "ruler_title": data.get("ruler_title") or "",
         "ruler_ideology": data.get("ruler_ideology") or "",
+        "ruler_ig": _ruler_ig_of(data),
         "laws": laws,
         "enacted": list(data.get("laws_enacted") or []),
         "repealed": list(data.get("laws_repealed") or []),
@@ -498,6 +517,27 @@ def _law_names(keys):
     return [J.law_zh(k) for k in keys if k]
 
 
+def _law_text(name):
+    """法律名进正文: 补通称后缀「法」; 法律不是书名, 不加书名号。"""
+    return J._law_with_suffix(name)
+
+
+def _ruler_takes_office(govt_key):
+    """政体键 → 元首上任动词: 世袭政体「即位为」, 其余「当选为」。"""
+    low = (govt_key or "").lower()
+    for kw in ("monarchy", "empire", "kingdom", "principality", "duchy",
+               "khanate", "sultanate", "caliphate", "tsardom"):
+        if kw in low:
+            return "即位为"
+    return "当选为"
+
+
+def _ruler_ig_prefix(fb):
+    """元首所属利益集团 → 「地主集团的」; 无匹配返回空串。"""
+    ig = fb.get("ruler_ig") or ""
+    return f"{ig}集团的" if ig else ""
+
+
 def _event_rows(camp):
     """全部事件: [(year, kind, text, weight)], 已按年份与权重排序。"""
     facts = camp["facts"]
@@ -513,8 +553,9 @@ def _event_rows(camp):
         if fa["govt_key"] != fb["govt_key"]:
             rows.append((cur, "制度", f"政体由{fa['govt']}改为{fb['govt']}", 0))
         if fa["ruler"] != fb["ruler"] and fb["ruler"]:
-            title = f"称{fb['ruler_title']}" if fb["ruler_title"] else "就任"
-            rows.append((cur, "人物", f"{fb['ruler']}{title}", 0))
+            title = fb["ruler_title"] or "元首"
+            rows.append((cur, "人物", f"{_ruler_ig_prefix(fb)}{fb['ruler']}"
+                                      f"{_ruler_takes_office(fb['govt_key'])}{title}", 0))
         if fa["capital"] != fb["capital"] and fb["capital"]:
             rows.append((cur, "建制", f"都城由{fa['capital']}迁至{fb['capital']}", 0))
         gained = [s for s in fb["states"] if s not in fa["states"]]
@@ -537,9 +578,9 @@ def _event_rows(camp):
         if new_laws or old_laws:
             bits = []
             if new_laws:
-                bits.append("颁行" + "、".join(f"《{x}》" for x in new_laws))
+                bits.append("颁行" + "、".join(_law_text(x) for x in new_laws))
             if old_laws:
-                bits.append("废止" + "、".join(f"《{x}》" for x in old_laws))
+                bits.append("废止" + "、".join(_law_text(x) for x in old_laws))
             rows.append((cur, "立法", "，".join(bits), 1))
         new_tech = [t for t in fb["techs"] if t not in fa["techs"] and t in NOTABLE_TECHS]
         if new_tech:
@@ -625,11 +666,14 @@ def shared_block(camp, periods):
         f"第{cn_no(p['no'])}卷 {p['start']}—{p['end']}" for p in periods)
     ruler = last["ruler"] or first["ruler"]
     ruler_title = last["ruler_title"] or first["ruler_title"]
+    ruler_ig = last.get("ruler_ig") or first.get("ruler_ig") or ""
+    ruler_note = "，".join(x for x in (ruler_title, f"{ruler_ig}集团" if ruler_ig else "")
+                           if x)
     return (
         f"【国名】{camp['full_name']}\n"
         f"【纪年】{camp['start']}—{camp['end']}年（共{camp['span']}年）\n"
         f"【政体】{first['govt']}（{camp['start']} 年）；{last['govt']}（{camp['end']} 年）\n"
-        f"【元首】{ruler}（{ruler_title}）\n"
+        f"【元首】{ruler}（{ruler_note}）\n"
         f"【都城】{last['capital'] or first['capital']}｜【国教】{last['state_religion'] or '—'}"
         f"｜【主体文化】{'、'.join(first['primary_cultures']) or '—'}\n"
         f"【人口】{_fmt_pop(first['pop'])} → {_fmt_pop(last['pop'])}"
@@ -640,8 +684,7 @@ def shared_block(camp, periods):
         f"{_fmt_money(last, gdp1 / last['pop'], 0) if last['pop'] else '—'}\n"
         f"【社会】生活水平 {first['sol']} → {last['sol']}｜识字率 "
         f"{_pct_text(first['literacy'], 2)} → {_pct_text(last['literacy'], 2)}\n"
-        f"【对外】威望 {first['prestige']} → {last['prestige']}｜恶名 {first['infamy']} → "
-        f"{last['infamy']}｜附属国 {len(last['subjects'])}｜对手 {len(last['rivals'])}\n"
+        f"【对外】威望 {first['prestige']} → {last['prestige']}\n"
         f"【卷目】{period_line}"
     )
 
@@ -772,9 +815,9 @@ def _law_lines(camp, period):
         old = _law_names(f0["laws"] - f1["laws"])
     bits = []
     if new:
-        bits.append("本期颁行：" + "、".join(f"《{x}》" for x in new))
+        bits.append("本期颁行：" + "、".join(_law_text(x) for x in new))
     if old:
-        bits.append("本期废止：" + "、".join(f"《{x}》" for x in old))
+        bits.append("本期废止：" + "、".join(_law_text(x) for x in old))
     return "；".join(bits) if bits else "本期法律框架沿袭前制，无增废。"
 
 
@@ -1037,14 +1080,14 @@ def _assimilation(camp, person):
             out["culture_changed"] = True
             out["assim_year"] = person["birth_year"] + age
             out["assim_note"] = (
-                f"依《{out['cit_law_zh']}》，{out['assim_year']} 年"
+                f"依{_law_text(out['cit_law_zh'])}，{out['assim_year']} 年"
                 f"{'入学' if school else '登记户籍'}时改用主体文化的语文与登记名")
         elif rank == 2:
             out["children_assimilate"] = True
             out["assim_note"] = (
-                f"依《{out['cit_law_zh']}》，本人在家中保留母语，子女在学校改用主体文化语文")
+                f"依{_law_text(out['cit_law_zh'])}，本人在家中保留母语，子女在学校改用主体文化语文")
         else:
-            out["assim_note"] = f"依《{out['cit_law_zh']}》，母语与姓氏在日常生活中沿用"
+            out["assim_note"] = f"依{_law_text(out['cit_law_zh'])}，母语与姓氏在日常生活中沿用"
     elif out["is_primary"]:
         out["assim_note"] = "属主体文化，姓名与语言无需改换"
     else:
@@ -1057,12 +1100,12 @@ def _assimilation(camp, person):
             out["convert"] = True
             year = person["birth_year"] + (16 if school else 22)
             out["rel_note"] = (
-                f"依《国教》，{year} 年在{'学堂' if school else '婚配'}时改宗{state_rel}，"
+                f"依国教，{year} 年在{'学堂' if school else '婚配'}时改宗{state_rel}，"
                 f"家中仍行旧礼")
         elif rel in RELIGION_TOLERANT:
-            out["rel_note"] = f"依《{out['rel_law_zh']}》，信仰与礼仪照旧"
+            out["rel_note"] = f"依{_law_text(out['rel_law_zh'])}，信仰与礼仪照旧"
         else:
-            out["rel_note"] = f"依《{out['rel_law_zh']}》，信仰与礼仪照旧"
+            out["rel_note"] = f"依{_law_text(out['rel_law_zh'])}，信仰与礼仪照旧"
     elif state_rel:
         out["rel_note"] = f"与国教同为{state_rel}，无改宗之事"
     else:
@@ -1146,7 +1189,7 @@ def life_nodes(camp, person):
         add(8, person["place"], "学生",
             f"进{'教会' if 'religious' in (person.get('education_law') or '') else ''}学堂，"
             f"课本与教义问答各一册",
-            f"《{J.law_zh(person['education_law'])}》下的初等教育",
+            f"{_law_text(J.law_zh(person['education_law']))}下的初等教育",
             "education_law", "转身份")
     elif white_collar or (person.get("literacy") or 0) >= 25:
         add(8, person["place"], "学生",
@@ -1156,7 +1199,7 @@ def life_nodes(camp, person):
     else:
         add(9, person["workplace"] or person["place"], "童工",
             f"到{person['workplace'] or '作坊'}做童工，工钱按日结算",
-            f"《{J.law_zh(person['education_law'])}》与家中 {person['children_count']} 个孩子",
+            f"{_law_text(J.law_zh(person['education_law']))}与家中 {person['children_count']} 个孩子",
             "education_law", "立人物")
     add(15, person["place"], J.POP_TYPE_NAMES.get(fi.get("pop_type") or "", "劳工"),
         f"在{person['place']}做{person['father_job']}，第一次自己领工钱",
@@ -1213,7 +1256,7 @@ def life_nodes(camp, person):
         if touched:
             law = sorted(touched)[0]
             add(age, person["place"], "户主",
-                f"《{J.law_zh(law)}》施行，家里的文书与课本随之更换",
+                f"{_law_text(J.law_zh(law))}施行，家里的文书与课本随之更换",
                 f"{y} 年立法",
                 "laws", "压时代")
             break
@@ -1253,10 +1296,10 @@ def bio_person_block(camp, person):
         f"全家 {person['children_count']} 个孩子；家庭识字率 {_pct_text(person['literacy'], 2)}；"
         f"生活水平 {person['sol']}；恩格尔系数 {person['engel'] or '—'}",
         f"族裔：{person['culture']}（{camp['start']} 年占全国人口 {person['culture_pct']:.1f}%）"
-        + (f"｜公民权法《{person['cit_law_zh']}》"
+        + (f"｜公民权法：{person['cit_law_zh']}"
            if person['cit_law_zh'] else f"｜{camp['start']} 年国法未载公民权法"),
         f"宗教：{person['religion']}（{camp['start']} 年占 {person['religion_pct']:.1f}%）"
-        + (f"｜宗教法《{person['rel_law_zh']}》"
+        + (f"｜宗教法：{person['rel_law_zh']}"
            if person['rel_law_zh'] else f"｜{camp['start']} 年国法未载宗教法"),
         f"同化：{person['assim_note']}",
         f"信仰：{person['rel_note']}",

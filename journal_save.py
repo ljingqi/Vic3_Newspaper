@@ -14665,6 +14665,17 @@ def build_journal_data(snap):
     data["rivals"] = snap.get("rivals") or []
     data["pacts"] = snap.get("pacts") or []
     data["interest_groups"] = snap.get("interest_groups") or []
+    # 元首所属利益集团: 按 IG 领袖姓名匹配(优先执政集团), 供「X集团的某某」句式
+    data["ruler_ig"] = ""
+    for only_govt in (True, False):
+        for g in data["interest_groups"]:
+            if only_govt and not g.get("in_government"):
+                continue
+            if g.get("leader_name") and g.get("leader_name") == data.get("ruler"):
+                data["ruler_ig"] = _journal.ig_zh(g.get("name"), g.get("definition"))
+                break
+        if data["ruler_ig"]:
+            break
     data["election"] = snap.get("election")
     data["political_movements"] = snap.get("political_movements") or []
     data["states"] = snap.get("states") or []
