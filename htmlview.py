@@ -323,7 +323,7 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
 .stock-chart.stock-exchange .chart-title{margin:0 0 4px}
 /* 月K行情图 (TradingView Lightweight Charts, canvas): 宿主固定高度, 宽度撑满 */
 .lw-chart{display:block}
-.lw-host{width:100%;height:340px}
+.lw-host{width:100%;height:460px}
 .lw-host .tv-lightweight-charts{width:100%}
 .lw-legend{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:12.5px;color:var(--ink-soft);margin:0 0 6px}
 .lw-legend .lw-period{color:var(--accent);font-weight:700}
@@ -782,7 +782,7 @@ function buildMarketChart(host, rows, pal) {
   const unit = CHARTS.unit || "";
   const hasVol = pts.some(p => p.vol != null && p.vol > 0);
   // 显式宽高 (不用 autoSize): 容器尺寸即画布尺寸, 时间轴不会再被裁掉半行
-  const H = 340;
+  const H = 460;
   const W = Math.max(320, Math.round(host.clientWidth || host.offsetWidth || 820));
 
   const chart = LW.createChart(host, {
@@ -1540,13 +1540,7 @@ def _collect_chart_data(base_dir):
                 for mo in r.get("monthly") or []:
                     for k in ("open", "high", "low", "close"):
                         mo[k] = round(mo[k] * rate, 2)
-    # 交易所指数月K同口径换算
-    for r in exchange:
-        rate = rates.get(r["year"]) or first_rate
-        if rate and rate != 1.0:
-            for mo in r.get("monthly") or []:
-                for k in ("open", "high", "low", "close"):
-                    mo[k] = round(mo[k] * rate, 2)
+    # 交易所指数是点数, 年线与月线都不乘汇率 (与个股/宏观的金额口径不同)
     # 同名标的合并为一只 (兼容历史数据), 同名同年以较后企业为准 (确定性)
     merged = {}
     for rec in sorted(stock.values(),
