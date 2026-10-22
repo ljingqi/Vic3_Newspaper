@@ -1720,4 +1720,12 @@ def run(cfg, folder=None, force=False, no_bio=False, dry_run=False):
     J.log(f"封档总评已写出: {out_path}（导言 {len(intro)} 字，{len(parts)} 卷，"
           f"结语 {len(outro)} 字，同龄人 {len(bio_text)} 字）")
     print(f"已写出：{out_path}（共 {len(md)} 字）")
+    # Refresh the reading page so the new epilogue can be opened right away.
+    try:
+        import htmlview
+        page = htmlview.rebuild_session(cfg["journal_dir"], camp["folder"])
+        if page:
+            J.log(f"阅读页已更新: {page}")
+    except Exception as e:
+        J.log(f"阅读页更新失败: {e}")
     return out_path

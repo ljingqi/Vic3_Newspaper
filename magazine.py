@@ -93,7 +93,7 @@ ARTICLES = [
                 "key": "minister",
                 "title": "大臣访谈",
                 "req": (
-                    "采访一位真实执政利益集团领袖(数据给出姓名/意识形态/集团/政治力量占比), "
+                    "采访一位真实执政利益集团领袖(数据给出姓名/意识形态/集团/国会席位数), "
                     "围绕其政见与施政方向展开。姓名以资料给出者为限；未给出姓名时以职务与集团代称。"
                 ),
                 "facts": "minister",
@@ -1227,9 +1227,11 @@ def _facts_aftermath(m, data):
     return "\n".join(lines)
 
 
-def _facts_minister(m):
+def _facts_minister(m, data):
     cab = m.get("cabinet") or []
     ruler = m.get("ruler") or {}
+    total = journal.legislature_seats((data or {}).get("pop"))
+    seats = journal.ig_seat_map((data or {}).get("interest_groups") or [], total)
     lines = []
     if ruler and ruler.get("name"):
         line = (f"统治者{ruler['name']}，头衔{ruler.get('title') or '未知'}，"
@@ -1248,8 +1250,8 @@ def _facts_minister(m):
         bits.append(f"来自{ig_nm}")
         if g.get("leader_ideology"):
             bits.append(f"意识形态为{g['leader_ideology']}")
-        if isinstance(g.get("clout_pct"), (int, float)) and g["clout_pct"] >= 0.05:
-            bits.append(f"政治力量占比约{g['clout_pct']:.1f}%")
+        if journal.ig_seat_text(g, seats):
+            bits.append(journal.ig_seat_text(g, seats))
         if g.get("leader_home_region"):
             bits.append(f"家乡在{g['leader_home_region']}")
         lines.append("- " + "，".join(bits) + "。")
@@ -1273,13 +1275,14 @@ def _facts_decrees(m, data):
         lines.append(f"统治者活动：{ruler['activity']}")
     igs = data.get("interest_groups") or []
     if igs:
+        total = journal.legislature_seats(data.get("pop"))
+        seats = journal.ig_seat_map(igs, total)
         ig_bits = []
         for g in igs[:6]:
-            nm = journal.ig_zh(g.get("name"), g.get("definition"))
-            if isinstance(g.get("clout_pct"), (int, float)):
-                ig_bits.append(f"{nm}占政治力量约{g['clout_pct']:.1f}%")
-            else:
-                ig_bits.append(nm)
+            seat = journal.ig_seat_text(g, seats)
+            ig_bits.append(f"{journal.ig_zh(g.get('name'), g.get('definition'))}"
+                           f"（{seat}）" if seat
+                           else journal.ig_zh(g.get('name'), g.get('definition')))
         lines.append("利益集团力量格局：" + "、".join(ig_bits) + "。")
     # 本报告年新增修正案素材 (既有附则只进报纸程序端附刊, 不进新闻素材), 无则省
     lines.extend(journal.amendment_fact_lines(data, only_new=True))
@@ -1293,7 +1296,7 @@ def _facts_household(m, data):
     for p in elites[:3]:
         lines.append("- " + _fmt_pop(p))
     # 大臣之家的子女与受访大臣同姓: 取大臣访谈中首位有姓名的大臣
-    # (与「大臣访谈」板块同源, 即执政利益集团按政治力量排序的首个领袖)。
+    # (与「大臣访谈」板块同源, 即执政利益集团按国会席位排序的首个领袖)。
     surname, minister_ck = None, None
     try:
         from journal_save import surname_from_name
@@ -1585,7 +1588,7 @@ def render_facts(article_key, section_key, data):
             m, data, peacetime=not bool(m.get("_player_at_war"))),
         "homefront": lambda: _facts_homefront(m, data),
         "aftermath": lambda: _facts_aftermath(m, data),
-        "minister": lambda: _facts_minister(m),
+        "minister": lambda: _facts_minister(m, data),
         "decrees": lambda: _facts_decrees(m, data),
         "household": lambda: _facts_household(m, data),
         "regime": lambda: _facts_regime(m, data),

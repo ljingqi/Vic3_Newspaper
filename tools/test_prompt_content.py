@@ -170,17 +170,84 @@ def test_war_goal_merge():
     check("大清要求吞并太平天国" not in lines, f"镜像行仍在: {lines}")
 
 
+def test_defensive_pact_parties():
+    d = _base_data(treaties=[{
+        "name": "中美共同防御条约", "first_name": "美利坚合众国", "second_name": "中美洲",
+        "date": "1860.3.16",
+        "articles": [{"article": "defensive_pact", "from": None, "to": None}],
+    }])
+    txt = journal.render_diplo(d)
+    check("？" not in txt, f"条约出现问号占位: {txt}")
+    check("美利坚合众国与中美洲缔结共同防御之约" in txt,
+          f"共同防御条款未写出双方: {txt}")
+
+
+def test_tariff_goods():
+    d = _base_data(treaties=[{
+        "name": "关税条约", "first_name": "中美洲", "second_name": "美利坚合众国",
+        "date": "1860.3.16",
+        "articles": [{"article": "no_tariffs", "from": "中美洲", "to": "美利坚合众国",
+                      "meta": {"kind": "goods", "goods": "发动机", "key": "engines"}},
+                     {"article": "no_subventions", "from": "中美洲", "to": "美利坚合众国",
+                      "meta": {"kind": "goods", "goods": "发动机", "key": "engines"}}],
+    }])
+    txt = journal.render_diplo(d)
+    check("发动机" in txt, f"免税/补助条款丢了商品名: {txt}")
+    check(txt.count("发动机") == 2, f"商品名未逐条写出: {txt}")
+
+
+def test_tag_name_safe():
+    check(journal.country_display_name("D01", "D01") == "无名革命政权",
+          "D## 裸标签未转写")
+    check(journal.country_display_name("UCA", "UCA") == "无名国家",
+          "裸 TAG 未转写")
+    check(journal.country_display_name("中美洲", "UCA") == "中美洲",
+          "正常国名被改写")
+
+
+def test_legislature_seats():
+    check(journal.legislature_seats(16868266) == 251, "1866 年下院席位数不对")
+    check(journal.legislature_seats(1696268) == 117, "1836 年下院席位数不对")
+    igs = [
+        {"name": "ig_petty_bourgeoisie", "clout_pct": 23.4},
+        {"name": "ig_industrialists", "clout_pct": 19.9},
+        {"name": "ig_armed_forces", "clout_pct": 14.2},
+        {"name": "ig_intelligentsia", "clout_pct": 13.0},
+        {"name": "ig_catholic_church", "clout_pct": 11.8},
+        {"name": "ig_landowners", "clout_pct": 9.2},
+        {"name": "ig_trade_unions", "clout_pct": 5.3},
+        {"name": "ig_rural_folk", "clout_pct": 3.1},
+    ]
+    seats = journal.ig_seat_map(igs, 251)
+    check(sum(seats.values()) == 251, f"分席总数不等于院席数: {seats}")
+    check(seats.get("ig_intelligentsia") == 33, f"知识分子席位数不对: {seats}")
+    check(journal.ig_seat_text(igs[3], seats) == "国会33席", "席位文案不对")
+    check(journal.ig_seat_map([], 251) == {}, "无集团时仍分配席位")
+
+
+def test_amendment_no_effect():
+    for key, text in journal.POLITICAL_CONCESSION_TEXT.items():
+        for bad in ("提高", "支持度", "增长", "上升", "大增", "极增", "两成",
+                    "三成", "四成"):
+            check(bad not in text, f"修正案 {key} 仍含机制效果词「{bad}」: {text}")
+    check("%" not in "".join(journal.POLITICAL_CONCESSION_TEXT.values()),
+          "修正案仍写百分比")
+
+
 def main():
     for fn in (test_empty_diplo, test_section_header_once, test_full_name_dedup,
                test_history_table, test_ownership_skip, test_migration_lines,
                test_treaty_period_text, test_dependent_income_label,
-               test_ad_report_date, test_war_goal_merge):
+               test_ad_report_date, test_war_goal_merge,
+               test_defensive_pact_parties, test_tariff_goods,
+               test_tag_name_safe, test_legislature_seats,
+               test_amendment_no_effect):
         print(f"[{fn.__name__}]")
         fn()
     if FAIL:
         print(f"共 {len(FAIL)} 项失败")
         return 1
-    print("全部通过 (去空/抬头/国名/历史表/所有权/迁移/条约/眷属收入)")
+    print("全部通过 (去空/抬头/国名/历史表/所有权/迁移/条约/眷属收入/席位/修正案)")
     return 0
 
 

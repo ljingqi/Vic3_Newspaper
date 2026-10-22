@@ -480,6 +480,27 @@ def strip_loc_formatting(text):
         return orig[1:-1]
     return text.strip()
 
+_REVOLT_TAG_RE = re.compile(r"^D\d{2}$")
+_COUNTRY_TAG_RE = re.compile(r"^[A-Z][A-Z0-9]{1,3}$")
+
+
+def country_display_name(name, definition=None):
+    """Country name safe to print: a bare TAG becomes a readable placeholder.
+    The save scan returns D## for countries that have already been removed from
+    country_manager, and the same TAG can be reused later by an unrelated
+    country, so a TAG is never resolved against the current name table."""
+    nm = strip_loc_formatting(name)
+    nm = nm.strip() if isinstance(nm, str) else ""
+    tag = strip_loc_formatting(definition)
+    tag = tag.strip() if isinstance(tag, str) else ""
+    for cand in (nm, tag):
+        if _REVOLT_TAG_RE.match(cand):
+            return "无名革命政权"
+    if _COUNTRY_TAG_RE.match(nm) or (not nm and _COUNTRY_TAG_RE.match(tag)):
+        return "无名国家"
+    return nm or "无名国家"
+
+
 def extract_date(before_text):
     """从 |JOURNAL| 前缀文本中提取游戏日期字符串(兼容 1836.1.1 与 9月 14, 1836)。"""
     m = DATE_RE.search(before_text)
@@ -1467,7 +1488,7 @@ SECTION_DEFS = [
      "新上市企业须注明「新设上市」。"
      "企业跨州经营时按资料列出其各州经营范围（在X州主营…产销，在Y州主营…产销）。"),
     ("politics", "政界动态", "报道政体、统治者、当前执政利益集团（标注「执政」者即组阁集团，"
-     "数据含其政治力量占比、首领姓名与首领个人意识形态）、主要利益集团力量格局、"
+     "数据含其国会席位数、首领姓名与首领个人意识形态）、主要利益集团力量格局、"
      "当前影响最大的政治运动，"
      "含名称（发起意识形态已并入名称表述）、活跃状况（如引发部分群众不满、街头抗议、"
      "街头暴力冲突）、支持者规模与支持度、"
@@ -1644,7 +1665,7 @@ def _war_parties_line(participants):
     for p in (participants or []):
         if not isinstance(p, dict):
             continue
-        nm = strip_loc_formatting(p.get("name", "")).strip()
+        nm = country_display_name(p.get("name"), p.get("definition"))
         if nm:
             named.append((p, nm))
     if not named:
@@ -1682,6 +1703,54 @@ def _infamy_band(infamy):
     return "国际弃民"
 
 
+# Legislature size follows the cube-root law (Taagepera): the lower house
+# grows with the cube root of the population. 112 and 1.5M are fitted so that
+# 19th-century chambers fall between ~60 and ~450 seats.
+SEAT_BASE = 112.0
+SEAT_POP_BASE = 1_500_000.0
+SEAT_MIN, SEAT_MAX = 60, 450
+
+
+def legislature_seats(pop):
+    """Seats of the lower house derived from population; None when unknown."""
+    try:
+        p = float(pop)
+    except (TypeError, ValueError):
+        return None
+    if p <= 0:
+        return None
+    raw = SEAT_BASE * (p / SEAT_POP_BASE) ** (1.0 / 3.0)
+    return int(max(SEAT_MIN, min(SEAT_MAX, round(raw))))
+
+
+def ig_seat_map(igs, total):
+    """Seats per interest group, keyed by IG name, largest-remainder method."""
+    if not total:
+        return {}
+    keys, shares = [], []
+    for i, g in enumerate(igs or []):
+        keys.append(str(g.get("name") or g.get("definition") or i))
+        cl = g.get("clout_pct")
+        shares.append(max(0.0, float(cl)) if isinstance(cl, (int, float)) else 0.0)
+    weight = sum(shares)
+    if weight <= 0:
+        return {}
+    quotas = [total * x / weight for x in shares]
+    seats = [int(q) for q in quotas]
+    left = total - sum(seats)
+    order = sorted(range(len(quotas)), key=lambda i: (-(quotas[i] - seats[i]), i))
+    for i in order[:max(0, left)]:
+        seats[i] += 1
+    return dict(zip(keys, seats))
+
+
+def ig_seat_text(g, seats):
+    """Seat phrase for one group (e.g. 「国会33席」), "" when unknown."""
+    key = str(g.get("name") or g.get("definition") or "")
+    n = (seats or {}).get(key)
+    return f"国会{n}席" if isinstance(n, int) else ""
+
+
 def render_overview(data, history=None):
     L = []
     capital = data.get('capital', '') or '（按国名常识补填该国广为人知的都城名）'
@@ -1701,13 +1770,18 @@ def render_overview(data, history=None):
         L.append(f"- 政治倾向：激进派占人口约{data.get('radicals_pct', '?')}%，"
                  f"效忠派占人口约{data.get('loyalists_pct', '?')}%")
     igs = data.get("interest_groups") or []
+    total_seats = legislature_seats(data.get("pop"))
+    seat_map = ig_seat_map(igs, total_seats) if total_seats else {}
+    if total_seats:
+        L.append(f"- 国会：下院共{total_seats}席")
     ruling = [g for g in igs if g.get("in_government")]
     if ruling:
-        L.append("- 当前执政利益集团：" + "、".join(
-            f"{ig_zh(g.get('name'), g.get('definition'))}"
-            f"（政治力量约{g['clout_pct']:.1f}%）" if isinstance(g.get('clout_pct'), (int, float))
-            else f"{ig_zh(g.get('name'), g.get('definition'))}"
-            for g in ruling))
+        parts = []
+        for g in ruling:
+            nm = ig_zh(g.get('name'), g.get('definition'))
+            seat = ig_seat_text(g, seat_map)
+            parts.append(f"{nm}（{seat}）" if seat else nm)
+        L.append("- 当前执政利益集团：" + "、".join(parts))
     L.extend(_render_territory_change(data, history))
     # 列强之间的战事 = 国际背景, 与本国无关: 每场战争单独一行,
     # 只列主要参与方; 多个列强在同一场战争则写在同一行;
@@ -1736,7 +1810,7 @@ def render_overview(data, history=None):
                 continue
             if player_name and p.get("name") == player_name:
                 continue
-            opps.append(strip_loc_formatting(p.get("name", "?")))
+            opps.append(country_display_name(p.get("name"), p.get("definition")))
         start = _v3_date_zh(w.get("start_date"))
         suffix = ""
         if w.get("ended"):
@@ -1842,7 +1916,7 @@ def render_war(data, history=None):
             for p in (w.get("participants") or []):
                 if not isinstance(p, dict) or p.get("side") != side_key:
                     continue
-                nm = strip_loc_formatting(p.get("name", "")).strip()
+                nm = country_display_name(p.get("name"), p.get("definition"))
                 if nm:
                     out.append(nm)
             return out
@@ -1890,7 +1964,7 @@ def render_war(data, history=None):
                 continue
             ws = p.get("war_support")
             if isinstance(ws, (int, float)) and ws <= 0:
-                nm = strip_loc_formatting(p.get("name", "")).strip()
+                nm = country_display_name(p.get("name"), p.get("definition"))
                 if nm:
                     support.append(f"{nm}国民当前十分厌战")
         if support:
@@ -1922,6 +1996,26 @@ _RECIPROCAL_MERGE_TYPES = frozenset((
     "military_assistance", "military_access", "transit_rights",
     "no_tariffs", "no_subventions", "no_tolls",
 ))
+
+
+def _article_goods(meta):
+    """Commodity name carried by a goods-scoped article, "" when absent."""
+    if not isinstance(meta, dict):
+        return ""
+    g = meta.get("goods")
+    return strip_loc_formatting(str(g)) if g else ""
+
+
+def _article_parties(a, t):
+    """Both endpoint names of an article. Directionless articles (defensive
+    pacts, alliances) fall back to the two parties of the treaty itself, so a
+    renderer never prints 「？」 for them."""
+    f = strip_loc_formatting(a.get("from") or "")
+    s = strip_loc_formatting(a.get("to") or "")
+    if not f and not s:
+        f = strip_loc_formatting(t.get("first_name") or "")
+        s = strip_loc_formatting(t.get("second_name") or "")
+    return f or "？", s or "？"
 
 
 def _article_sig(a):
@@ -1959,9 +2053,13 @@ def _period_article_text(a, fname, sname, meta, data, reciprocal=False):
         if typ == "transit_rights":
             return f"{fname}与{sname}约定两国商旅可互相过境贸易"
         if typ == "no_tariffs":
-            return f"{fname}与{sname}互相免征关税"
+            gz = _article_goods(meta)
+            return (f"{fname}与{sname}约定互相免征{gz}关税" if gz
+                    else f"{fname}与{sname}互相免征关税")
         if typ == "no_subventions":
-            return f"{fname}与{sname}互相不给补助金"
+            gz = _article_goods(meta)
+            return (f"{fname}与{sname}约定互相不给{gz}补助金" if gz
+                    else f"{fname}与{sname}互相不给补助金")
         if typ == "no_tolls":
             return f"{fname}与{sname}商货互免通行费"
     if typ == "trade_privilege":
@@ -1986,9 +2084,13 @@ def _period_article_text(a, fname, sname, meta, data, reciprocal=False):
     if typ == "offer_embassy":
         return f"{fname}在{sname}设立使馆"
     if typ == "no_tariffs":
-        return f"{fname}约定对{sname}商品免征关税"
+        gz = _article_goods(meta)
+        return (f"{fname}约定对自{sname}输入的{gz}免征关税" if gz
+                else f"{fname}约定对{sname}商品免征关税")
     if typ == "no_subventions":
-        return f"{fname}约定不给{sname}商品补助金"
+        gz = _article_goods(meta)
+        return (f"{fname}约定对自{sname}输入的{gz}不给补助金" if gz
+                else f"{fname}约定不给{sname}商品补助金")
     if typ == "no_tolls":
         return f"{fname}约定对{sname}商货免收通行费"
     if typ == "support_independence":
@@ -2044,8 +2146,7 @@ def render_diplo(data):
                     if note:
                         L.append(f"    · 备注：{note}")
                     continue
-                f_nm = strip_loc_formatting(a.get("from") or "？")
-                s_nm = strip_loc_formatting(a.get("to") or "？")
+                f_nm, s_nm = _article_parties(a, t)
                 # 同一份条约里方向相反、内容相同的两条 → 合并为一句「互相…」
                 partner = None
                 if a.get("article") in _RECIPROCAL_MERGE_TYPES:
@@ -2056,8 +2157,7 @@ def render_diplo(data):
                             continue
                         if _article_sig(b) != _article_sig(a):
                             continue
-                        bf = strip_loc_formatting(b.get("from") or "？")
-                        bs = strip_loc_formatting(b.get("to") or "？")
+                        bf, bs = _article_parties(b, t)
                         if bf == s_nm and bs == f_nm:
                             partner = j
                             break
@@ -2159,15 +2259,15 @@ def _power_war_detail(pw, wars):
                 if x.get("definition") == me:
                     continue
                 if camp == "initiator" and (x.get("side") == "target" or x.get("id") == tgt):
-                    opponents.append(strip_loc_formatting(x.get("name", "?")))
+                    opponents.append(country_display_name(x.get("name"), x.get("definition")))
                 elif camp == "target" and (x.get("side") == "initiator" or x.get("id") == init):
-                    opponents.append(strip_loc_formatting(x.get("name", "?")))
+                    opponents.append(country_display_name(x.get("name"), x.get("definition")))
         else:
             # 阵营不明(如附庸随宗主参战且存档未记阵营): 同场只有一个列强时保守写「随其参战」
             gps = [x for x in parts if x.get("rank") == "great_power"
                    and x.get("definition") != me and x.get("side")]
             if len(gps) == 1 and not fallback:
-                fallback = f"随{strip_loc_formatting(gps[0].get('name', '?'))}参战"
+                fallback = f"随{country_display_name(gps[0].get('name'), gps[0].get('definition'))}参战"
     if opponents:
         seen = []
         for n in opponents:
@@ -2662,8 +2762,8 @@ def _has_law_activity(data):
                 or (data.get("new_amendments") or []))
 
 
-# Political Concessions (政治让步) 修正案 = 一组 generic 变体, 效果按变体等级
-# 递增 (权威耗费 / 赞助方利益集团政治力量 / 政府内支持度), 自然语言模板见下。
+# Political Concessions (政治让步) 修正案 = 一组 generic 变体, 权威耗费等级
+# 依次递增; 描述只写让渡本身, 机制数值留给存档, 自然语言模板见下。
 POLITICAL_CONCESSION_KEYS = (
     "amendment_generic_sponsor_polstr_increase",
     "amendment_generic_sponsor_polstr_approval_increase",
@@ -2675,19 +2775,15 @@ POLITICAL_CONCESSION_KEYS = (
 # {ig} 由快照侧替换为赞助利益集团中文名
 POLITICAL_CONCESSION_TEXT = {
     "amendment_generic_sponsor_polstr_increase":
-        "以国家行政权威为代价，向{ig}让渡政治权力，使其政治力量提高两成",
+        "以国家行政权威为代价，向{ig}让渡政治权力",
     "amendment_generic_sponsor_polstr_approval_increase":
-        "以国家行政权威为代价，向{ig}让渡政治权力，使其政治力量提高两成，"
-        "{ig}对当局之支持亦随之增长",
+        "以国家行政权威为代价，向{ig}让渡政治权力",
     "amendment_generic_sponsor_polstr_increase_negotiation_1":
-        "经与议会协商附入：以国家行政权威为代价，向{ig}让渡政治权力，"
-        "其政治力量提高两成，于政府内之支持度上升",
+        "经与议会协商附入：以国家行政权威为代价，向{ig}让渡政治权力",
     "amendment_generic_sponsor_polstr_increase_negotiation_2":
-        "经与议会协商附入：以更重的行政权威为代价，向{ig}让渡政治权力，"
-        "其政治力量提高三成，于政府内之支持度大增",
+        "经与议会协商附入：以更重的行政权威为代价，向{ig}让渡政治权力",
     "amendment_generic_sponsor_polstr_increase_negotiation_3":
-        "经与议会协商附入：以沉重的行政权威为代价，向{ig}让渡政治权力，"
-        "其政治力量提高四成，于政府内之支持度极增",
+        "经与议会协商附入：以沉重的行政权威为代价，向{ig}让渡政治权力",
 }
 
 
@@ -3087,12 +3183,13 @@ def render_politics(data, history=None):
         L.append(f"- 民意倾向：激进派占人口约{data.get('radicals_pct', '?')}%，"
                  f"效忠派占人口约{data.get('loyalists_pct', '?')}%")
     igs = data.get("interest_groups") or []
+    total_seats = legislature_seats(data.get("pop"))
+    seat_map = ig_seat_map(igs, total_seats) if total_seats else {}
     if igs:
         L.append("- 主要利益集团：")
         for g in igs[:5]:
             nm = ig_zh(g.get('name'), g.get('definition'))
-            cl = g.get('clout_pct')
-            cl_s = f"约{cl:.1f}%" if isinstance(cl, (int, float)) else "占比未知"
+            cl_s = ig_seat_text(g, seat_map) or "席位未知"
             gov = "，执政" if g.get("in_government") else ""
             band = ""
             if g.get("approval_band"):

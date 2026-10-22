@@ -4808,6 +4808,20 @@ def _dp_costs(dp_obj):
     """总战争花费：各国花费之和。"""
     return round(sum(_dp_costs_by_country(dp_obj).values()), 2)
 
+
+def _fallback_country_name(tag, cid=None):
+    """Readable placeholder for a country whose name is not in the save.
+    A D## TAG means a revolutionary/rebel country that has already been
+    removed from country_manager; any other bare TAG is an unnamed country."""
+    if isinstance(tag, str):
+        t = tag.strip()
+        if re.fullmatch(r"D\d{2}", t):
+            return "无名革命政权"
+        if re.fullmatch(r"[A-Z][A-Z0-9]{1,3}", t):
+            return "无名国家"
+    return f"未知国家（编号{cid}）" if isinstance(cid, int) else "未知国家"
+
+
 def parse_wars(data, names, player_id=None, index=None, gp_ids=None, dp_index=None,
                save_date=None):
     """解析 war_manager.database 中的战争, 只保留玩家或列强参与的。
@@ -4883,12 +4897,12 @@ def parse_wars(data, names, player_id=None, index=None, gp_ids=None, dp_index=No
                     elif cid == dp_target:
                         side = "target"
                 nm = id_names.get(cid)
-                if not nm and tag:
-                    nm = names.get(tag, tag)
+                if not nm and tag and not re.fullmatch(r"D\d{2}", tag):
+                    nm = names.get(tag)
                 if not nm:
-                    # 国家对象已从 country_manager 移除(存档值为 "none")时,
-                    # 避免把数字 id 直接泄漏给渲染端
-                    nm = f"未知国家（编号{cid}）" if isinstance(cid, int) else "未知国家"
+                    # The country object may be gone from country_manager
+                    # (the save stores "none" for it), so only the TAG is left.
+                    nm = _fallback_country_name(tag, cid)
                 parts.append({
                     "id": cid, "definition": tag,
                     "name": nm,
@@ -12766,6 +12780,8 @@ def _movie_antagonist(rnd, data, snap):
     if opps:
         g = rnd.choice(opps[:5])
         ig_nm = _journal.ig_zh(g.get("name"), g.get("definition"))
+        seat = _journal.ig_seat_text(
+            g, _journal.ig_seat_map(igs, _journal.legislature_seats(data.get("pop"))))
         return {
             "name": g.get("leader_name"),
             "role": f"{ig_nm}领袖",
@@ -12775,8 +12791,8 @@ def _movie_antagonist(rnd, data, snap):
             "sol": None, "literacy": None,
             "income": None, "expense": None, "family": None,
             "source": "利益集团",
-            "desc": (f"{ig_nm}领袖，意识形态为{g.get('leader_ideology') or '未知'}，"
-                     f"政治力量占比约{g.get('clout_pct') or 0}%"),
+            "desc": (f"{ig_nm}领袖，意识形态为{g.get('leader_ideology') or '未知'}"
+                     + (f"，{seat}" if seat else "")),
         }
     crime = data.get("crime") or data.get("crime_big") or {}
     if crime:
@@ -15851,6 +15867,11 @@ def _extract_treaties(data, names, index=None, gp_ids=None, player_id=None):
                         meta = dict(meta, state=zh)
                         detail = (zh if article_type == "treaty_port"
                                   else f"州{zh}")
+            # Bilateral articles (defensive pacts, alliances) store the "none"
+            # sentinel for both endpoints; fall back to the two treaty parties
+            # so the renderer never sees a directionless article.
+            if (not src or src == 4294967295) and (not tgt or tgt == 4294967295):
+                src, tgt = f, s
             f_a = (names.get((index.get(src) or {}).get("definition"), str(src))
                    if src and src != 4294967295 else None)
             t_a = (names.get((index.get(tgt) or {}).get("definition"), str(tgt))
