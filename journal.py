@@ -6913,6 +6913,9 @@ _MASTHEAD_ECHO_RE = re.compile(r"^#\s*《.+》\s*$")
 _HEADER_INFO_RE = re.compile(
     r"^\*{0,2}国名[：:]\s*.+?｜都城[：:]\s*.+?｜(?:政体[：:]\s*.+?｜)?"
     r"年份[：:]\s*\d{4}年?\*{0,2}\s*$")
+# 程序在板块 user 消息里给出「本期出版日期」, 模型偶尔把它当抬头回显;
+# 日期是程序已知的元信息, 整行剔除, 正文按叙事自然带出时节。
+_REPORT_DATE_ECHO_RE = re.compile(r"^\*{0,2}本期出版日期[：:].*$")
 _HEAD_RE = re.compile(r"^#{1,6}\s+")
 # 模型偶尔把板块标题写成加粗行 (**邦交纪要** / **头版导语：** / **《乡里访谈》**),
 # 而非 ## 标题, 导致板块名以正文段落形式出现在 HTML 里。此正则把这类行归一化为标题。
@@ -7258,7 +7261,8 @@ def _normalize_section_text(text, title, use_separators=False, paper_name=None,
         if not s:
             out.append("")
             continue
-        if _MASTHEAD_ECHO_RE.match(s) or _HEADER_INFO_RE.match(s):
+        if (_MASTHEAD_ECHO_RE.match(s) or _HEADER_INFO_RE.match(s)
+                or _REPORT_DATE_ECHO_RE.match(s)):
             continue
         if _is_editorial_note_line(s) or _is_byline_line(s):
             continue

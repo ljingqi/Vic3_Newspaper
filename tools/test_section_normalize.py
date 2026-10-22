@@ -185,6 +185,11 @@ def main():
     check("政体后缀州", journal._region_with_division("尤卡坦", "州"), "尤卡坦州")
     check("已带州后缀不重复",
           journal._region_with_division("尤卡坦州", "州"), "尤卡坦州")
+    date_echo = journal._normalize_section_text(
+        "## 社会新闻\n\n**本期出版日期：1851年10月12日｜都城：圣萨尔瓦多｜"
+        "国名：中美洲共和国**\n\n正文段落。", "社会新闻", data=None)
+    check("出版日期回显被剔除", "本期出版日期" not in date_echo, True)
+    check("出版日期回显后正文保留", "正文段落。" in date_echo, True)
 
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
