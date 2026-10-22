@@ -1934,9 +1934,8 @@ def build_intro_messages(data):
         sys_msg += (
             "\n本期我国无战事记录，各板块均按和平年代写作。"
         )
-    # 正式国名与国名相同时不再重复括注 (如「教宗国」已含国体后缀)
-    name_var = (country if full == country
-                else f"{country}（合并政体后的正式国名：{full}）")
+    # 抬头国名一律给正式全名, 不再另加通称括注
+    name_var = full
     framework = _intro_framework(data)
     # 有财政数据时明确要求写进导言 (正向表述, 只给比例, 不给收支明细)
     fiscal_rule = ""

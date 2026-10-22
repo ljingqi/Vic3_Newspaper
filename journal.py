@@ -6788,9 +6788,8 @@ def build_masthead_messages(data, style=DEFAULT_STYLE):
     )
     _user_cap = ("都城按国名常识选用该国广为人知的都城名"
                  if cap_fallback else "")
-    # 正式国名与国名相同时不再重复括注 (如「教宗国」已含国体后缀)
-    name_var = (country if full == country
-                else f"{country}（合并政体后的正式国名：{full}）")
+    # 抬头国名一律给正式全名 (中美洲 → 中美洲共和国), 不再另加通称括注
+    name_var = full
     user_msg = (
         f"本期报纸的关键变量：\n"
         f"【国名】{name_var}\n"
