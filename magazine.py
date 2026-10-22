@@ -975,8 +975,8 @@ def _facts_front(m, data):
             if wg and b.get("war") not in shown_goal_wars:
                 shown_goal_wars.add(b.get("war"))
                 lines.append("战争目的：")
-                for g in wg[:5]:
-                    lines.append(f"- {g.get('nl') or '未知'}")
+                for line in journal.war_goal_lines(wg):
+                    lines.append(f"- {line}")
     if not battles and wars:
         lines.append("本刊资料未保留我方战役细节，依战争记录报道：")
         for w in wars[:2]:
@@ -996,8 +996,8 @@ def _facts_front(m, data):
             if wg and wid not in shown_goal_wars:
                 shown_goal_wars.add(wid)
                 lines.append("战争目的：")
-                for g in wg[:5]:
-                    lines.append(f"- {g.get('nl') or '未知'}")
+                for line in journal.war_goal_lines(wg):
+                    lines.append(f"- {line}")
     return "\n".join(lines)
 
 

@@ -1757,6 +1757,36 @@ def _has_war_report(data, history=None):
     return bool(_merged_last_year_wars(data, history))
 
 
+def war_goal_lines(goals, limit=5):
+    """战争目的行: 互为目标的同型吞并条款合并为一句, 其余逐条保留。
+
+    内战双方常在同一场战争里各提一条「要求吞并对方」(holder/target 互换,
+    州可能不同), 逐条平铺会读成两行镜像; 合并为「甲与乙互求吞并」。
+    """
+    lines, used = [], set()
+    for i, g in enumerate(goals):
+        if i in used:
+            continue
+        if g.get("type") == "annex_country":
+            for j, h in enumerate(goals):
+                if (j != i and j not in used
+                        and h.get("type") == "annex_country"
+                        and h.get("holder") == g.get("target")
+                        and h.get("target") == g.get("holder")):
+                    used.add(j)
+                    a = g.get("holder_zh") or "一方"
+                    b = g.get("target_zh") or "另一方"
+                    lines.append(f"{a}与{b}互求吞并")
+                    break
+            else:
+                lines.append(g.get("nl") or "未知")
+        else:
+            lines.append(g.get("nl") or "未知")
+        if len(lines) >= limit:
+            break
+    return lines
+
+
 def render_war(data, history=None):
     L = []
     # 只传去年发生的战争: 玩家参战或列强参战, 仅主要参加者; 不含当前交战状态
@@ -1863,8 +1893,8 @@ def render_war(data, history=None):
         wg = by_war.get(str(w.get("id"))) or []
         if wg:
             L.append("战争目的：")
-            for g in wg[:5]:
-                L.append(f"- {g.get('nl') or '未知'}")
+            for line in war_goal_lines(wg):
+                L.append(f"- {line}")
     return "\n".join(L)
 
 def _format_pact_date(sd):

@@ -147,11 +147,28 @@ def test_ad_report_date():
           "文风提示词仍写死 1836 年示例")
 
 
+def test_war_goal_merge():
+    goals = [
+        {"type": "annex_country", "holder": 1, "holder_zh": "太平天国",
+         "target": 2, "target_zh": "大清", "state": 911,
+         "nl": "太平天国要求吞并大清"},
+        {"type": "annex_country", "holder": 2, "holder_zh": "大清",
+         "target": 1, "target_zh": "太平天国", "state": 934,
+         "nl": "大清要求吞并太平天国"},
+        {"type": "humiliation", "holder": 1, "holder_zh": "太平天国",
+         "target": 3, "target_zh": "英国", "nl": "太平天国要求羞辱英国"},
+    ]
+    lines = journal.war_goal_lines(goals)
+    check(len(lines) == 2, f"镜像吞并未合并: {lines}")
+    check("太平天国与大清互求吞并" in lines, f"合并句缺失: {lines}")
+    check("大清要求吞并太平天国" not in lines, f"镜像行仍在: {lines}")
+
+
 def main():
     for fn in (test_empty_diplo, test_section_header_once, test_full_name_dedup,
                test_history_table, test_ownership_skip, test_migration_lines,
                test_treaty_period_text, test_dependent_income_label,
-               test_ad_report_date):
+               test_ad_report_date, test_war_goal_merge):
         print(f"[{fn.__name__}]")
         fn()
     if FAIL:
