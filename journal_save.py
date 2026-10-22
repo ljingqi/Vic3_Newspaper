@@ -12373,7 +12373,8 @@ def _pool_epidemic_data(melted, snap, ctx, rnd, country, cid, data):
         t if t.lstrip().startswith("- ") else f"- {t}" for t in pop_lines)
 
     state_rows = "\n".join(
-        f"- 「{s.get('name')}」{s.get('status')}：累计染病{_fmt(s.get('infected'))}人"
+        f"- {_journal._region_with_division(s.get('name'), div)}{s.get('status')}："
+        f"累计染病{_fmt(s.get('infected'))}人"
         f"（约占该{div}人口{s.get('infection_rate_pct')}%）、死亡{_fmt(s.get('deaths'))}人"
         for s in states[:5])
     extra_states = (f"\n- 另有{len(states) - 5}{div}情形从略。"
@@ -12382,8 +12383,9 @@ def _pool_epidemic_data(melted, snap, ctx, rnd, country, cid, data):
     techs_txt = "、".join(resp.get("techs") or []) or "（未掌握相关科技）"
     abroad_txt = ""
     if ob.get("spread_abroad"):
-        abroad_txt = "。".join(
-            f"疫情越境传入「{x.get('country')}」之「{x.get('region')}」"
+        abroad_txt = "；".join(
+            f"今年{ob.get('disease') or '疫病'}疫情外溢至邻国{x.get('country')}的"
+            f"{_journal._region_with_division(x.get('region'), div)}"
             for x in ob["spread_abroad"][:2])
 
     sec = {
@@ -12392,7 +12394,8 @@ def _pool_epidemic_data(melted, snap, ctx, rnd, country, cid, data):
             f"在我国流行，本年已是第{ob.get('age')}年，预计持续{ob.get('total_duration')}年"
             f"（{waves_txt}）。\n"
             f"- 传播途径：{ob.get('trans')}；本时代应对此病的通行手段：{ob.get('measures')}。\n"
-            f"- 首发与蔓延：疫情首发于「{origin.get('name')}」，本年波及{len(states)}个{div}。\n"
+            f"- 首发与蔓延：疫情首发于{_journal._region_with_division(origin.get('name'), div)}，"
+            f"本年波及{len(states)}个{div}。\n"
             f"{state_rows}{extra_states}\n"
             f"- 全国累计染病{_fmt(nat.get('infected'))}人、死亡{_fmt(nat.get('deaths'))}人。"),
         "healers": (
@@ -12400,15 +12403,18 @@ def _pool_epidemic_data(melted, snap, ctx, rnd, country, cid, data):
             f"卫生机构{resp.get('health_institution')}，相关科技：{techs_txt}。\n"
             f"- 疫区人物样本（真实居民档案）：\n{pop_txt}"),
         "households": (
-            f"- 疫区实况：最重疫区「{top.get('name')}」累计染病{_fmt(top.get('infected'))}人"
+            f"- 疫区实况：最重疫区{_journal._region_with_division(top.get('name'), div)}"
+            f"累计染病{_fmt(top.get('infected'))}人"
             f"（约占该{div}人口{top.get('infection_rate_pct')}%）、死亡{_fmt(top.get('deaths'))}人。\n"
-            + (f"- 本年疫情新传至：{'、'.join(ob.get('spread_to'))}。\n"
+            + (f"- 本年疫情新传至："
+               f"{'、'.join(_journal._region_with_division(x, div) for x in ob.get('spread_to'))}。\n"
                if ob.get('spread_to') else "- 本年疫情尚无扩散。\n")
             + (f"- {abroad_txt}。\n" if abroad_txt else "")
             + (f"- 疫区人物样本：\n{pop_txt}" if pop_txt else "")),
         "aftermath": (
             f"- 伤亡结算：全国累计染病{_fmt(nat.get('infected'))}人、"
-            f"死亡{_fmt(nat.get('deaths'))}人；疫情最重的州为「{top.get('name')}」"
+            f"死亡{_fmt(nat.get('deaths'))}人；疫情最重的州为"
+            f"{_journal._region_with_division(top.get('name'), div)}"
             f"（死亡{_fmt(top.get('deaths'))}人）。\n"
             + ("- 本年已是疫期最后一年，疫情渐入尾声，善后与反思方兴未艾。"
                if ob.get("age") >= ob.get("total_duration")

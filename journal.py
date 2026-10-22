@@ -1038,6 +1038,50 @@ LAW_NAMES = {
 def law_zh(law):
     return LAW_NAMES.get(law, law.replace("law_", ""))
 
+
+def _law_with_suffix(law):
+    """法律名 → 正文里的通称: 已带法/法案/制/制度后缀的保持原样, 其余补「法」。
+    如 禁止蓄奴 → 禁止蓄奴法, 总统共和制保持原样。"""
+    name = str(law or "").strip()
+    if not name:
+        return ""
+    if name.endswith(("法", "法案", "制", "制度")):
+        return name
+    return name + "法"
+
+
+# 法律名去书名号: 条约条款、修法资料与模型自由行文里的法律名常被套《》,
+# 法律不是书名。报名、篇名、条约名不在本表, 仍保留《》。
+_LAW_QUOTE_NAMES = set()
+for _law_value in LAW_NAMES.values():
+    _LAW_QUOTE_NAMES.update((_law_value, _law_value + "法", _law_value + "法案"))
+_LAW_QUOTE_RE = re.compile(r"《([^》\n]{1,30})》")
+
+
+def _strip_law_quotes(text, data=None):
+    """把法律名外层的《》去掉; 报名/篇名/条约名等其他书名保持原样。"""
+    if not text:
+        return text
+    names = set(_LAW_QUOTE_NAMES)
+    if isinstance(data, dict):
+        for key in ("active_amendments", "new_amendments"):
+            for am in data.get(key) or []:
+                if not isinstance(am, dict):
+                    continue
+                for field in ("law_zh", "name"):
+                    value = str(am.get(field) or "").strip()
+                    if value:
+                        names.update((value, value + "法", value + "法案"))
+
+    def repl(match):
+        inner = match.group(1).strip()
+        # 法律名以「法/法案」收尾时直接认定; 其余按法律名表认定
+        if inner in names or (inner.endswith(("法", "法案")) and len(inner) <= 20):
+            return inner
+        return match.group(0)
+
+    return _LAW_QUOTE_RE.sub(repl, text)
+
 # 工会法短句 (下层人群采访板块): 法律名 + 一句介绍, 让模型直接了解现行工会法。
 # 介绍优先用游戏本地化自带的法律描述 (law_*_desc, 与游戏内一致, 含已启用 mod),
 # 未命中时回退 LABOR_LAW_NOTES 硬编码短句。顺序即优先级: 工会法组各法律互斥, 命中即用。
@@ -1144,6 +1188,16 @@ def _division_label(govt_key):
             "dictatorship", "dictator", "autocracy", "authoritarian", "despotism")):
         return "省"
     return None
+
+def _region_with_division(name, div="州"):
+    """行政区名补上政体对应的后缀 (尤卡坦 → 尤卡坦州); 已带后缀的原样返回。"""
+    name = str(name or "").strip()
+    if not name:
+        return name
+    if name.endswith(("州", "省", "地区", "邦", "道", "县", "府")):
+        return name
+    return name + (div or "州")
+
 
 def engel_band(engel):
     """恩格尔系数(%) → 档位名 (沿用原注解口径, 含上界):
@@ -1906,8 +1960,9 @@ def _period_article_text(a, fname, sname, meta, data, reciprocal=False):
     if typ == "goods_transfer":
         return f"{fname}按周向{sname}供应{detail or '货物'}"
     if typ == "law_commitment":
-        law = meta.get("law") or "相关法律"
-        return f"{fname}承诺颁行《{law}》"
+        law = meta.get("law") or ""
+        return (f"{fname}承诺颁行{_law_with_suffix(law)}"
+                if law else f"{fname}承诺颁行相关法律")
     if typ == "state_transfer":
         state = meta.get("state") or "议定州域"
         return f"{fname}将{state}割让给{sname}"
@@ -2025,12 +2080,17 @@ def render_diplo(data):
                 L.append(f"  - {nm}：和平")
     # 疫情外溢: 疫情专题推演的越境传入邻国信息 (决策2: 外交板块提及)
     ep_abroad = []
+    div = _division_label(data.get("govt_key")) or "州"
     for ob in (data.get("epidemic") or {}).get("outbreaks") or []:
+        disease = ob.get("disease") or "疫病"
         for x in ob.get("spread_abroad") or []:
-            ep_abroad.append(f"「{x.get('country')}」之「{x.get('region')}」")
+            if not x.get("country"):
+                continue
+            ep_abroad.append(
+                f"今年{disease}疫情外溢至邻国{x.get('country')}的"
+                f"{_region_with_division(x.get('region'), div)}")
     if ep_abroad:
-        L.append("- 疫情外溢：本年疫病自我国蔓延至邻国" +
-                 "、".join(dict.fromkeys(ep_abroad)))
+        L.append("- 疫情外溢：" + "；".join(dict.fromkeys(ep_abroad)))
     return "\n".join(L)
 
 
@@ -2617,7 +2677,7 @@ def amendment_fact_lines(data, only_new=False):
         if am.get("kind") == "concession":
             label = "本年度新增政治让步" if only_new else "现行政治让步"
             if desc:
-                out.append(f"- {label}（附于《{law_zh}》）：{desc}。"
+                out.append(f"- {label}（附于{law_zh}）：{desc}。"
                            if law_zh else f"- {label}：{desc}。")
             continue
         if not name:
@@ -2626,10 +2686,10 @@ def amendment_fact_lines(data, only_new=False):
         added = str(am.get("added_date") or "").strip()
         tail = f"（自{added}起施行）" if (not only_new and added) else ""
         if desc:
-            out.append(f"- {label}：「{name}」附于《{law_zh}》——{desc}{tail}"
+            out.append(f"- {label}：「{name}」附于{law_zh}——{desc}{tail}"
                        if law_zh else f"- {label}：「{name}」——{desc}{tail}")
         else:
-            out.append(f"- {label}：「{name}」附于《{law_zh}》。{tail}"
+            out.append(f"- {label}：「{name}」附于{law_zh}。{tail}"
                        if law_zh else f"- {label}：「{name}」。{tail}")
     return out
 
@@ -3247,13 +3307,18 @@ def render_epidemic(data, history=None):
         L.append(f"- 传播途径：{ob.get('trans')}；本时代应对此病的通行手段：{ob.get('measures')}。")
         L.append(f"- 蔓延情形（波及{len(ob.get('states') or [])}个{div}）：")
         for s in ob.get("states") or []:
-            L.append(f"  - 「{s.get('name')}」{s.get('status')}：累计染病"
+            sname = _region_with_division(s.get("name"), div)
+            L.append(f"  - {sname}{s.get('status')}：累计染病"
                      f"{_fmt_epidemic_num(s.get('infected'))}人（约占该{div}人口"
                      f"{s.get('infection_rate_pct')}%）、死亡{_fmt_epidemic_num(s.get('deaths'))}人")
         if ob.get("spread_to"):
-            L.append(f"- 本年疫情由疫区新传至：「{'、'.join(ob['spread_to'])}」")
+            dests = "、".join(_region_with_division(x, div)
+                              for x in ob["spread_to"])
+            L.append(f"- 本年疫情由疫区新传至：{dests}")
         for x in ob.get("spread_abroad") or []:
-            L.append(f"- 疫情越境传入邻国「{x.get('country')}」之「{x.get('region')}」")
+            L.append(f"- {ob.get('disease') or '疫病'}疫情外溢至邻国"
+                     f"{x.get('country')}的"
+                     f"{_region_with_division(x.get('region'), div)}")
         po = prev_by_id.get(ob.get("id"))
         if po and po.get("totals"):
             pt, ct = po["totals"], ob.get("totals") or {}
@@ -7195,6 +7260,7 @@ def _normalize_section_text(text, title, use_separators=False, paper_name=None,
     body = "\n".join(out).strip()
     body = _cap_source_attributions(body, source_cap)
     body = _clean_meta_instructions(body)
+    body = _strip_law_quotes(body, data)
     body = _desinicize_text(body, data)
     body = clean_number_spaces(body)
     if use_separators:

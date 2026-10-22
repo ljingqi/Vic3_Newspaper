@@ -1441,7 +1441,7 @@ def _assemble(camp, periods, intro, parts, outro, bio_text, person):
             body += [f"> {change}", ""]
         body += [bio_text.strip(), ""]
     body += _appendix(camp)
-    return "\n".join(body).rstrip() + "\n"
+    return J._strip_law_quotes("\n".join(body)).rstrip() + "\n"
 
 
 def _appendix(camp):

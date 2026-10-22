@@ -2162,6 +2162,7 @@ def _normalize_section(text, title, data=None):
         collapsed.append(ln)
     out = collapsed
     body = _strip_markdown_tables("\n".join(out)).strip()
+    body = journal._strip_law_quotes(body, data)
     body = journal._desinicize_text(body, data)
     body = journal.clean_number_spaces(body)
     # 模型偶尔重复写板块标题并以 --- 分隔 (如 ### 案件卷宗\n\n---\n### 案件卷宗),
