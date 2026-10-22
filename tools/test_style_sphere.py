@@ -148,7 +148,11 @@ def test_sphere_titles():
     rep = style.resolve_newspaper_style(
         mk(tag="HAI", religion="catholic",
            cat_law="law_presidential_republic", dop=dop, tech=tech))
-    check("总统" in rep["voice"], "共和政体 west/tier1 未用「总统」称谓")
+    check("内阁" in rep["voice"], "共和政体 west/tier1 未用「内阁」称谓")
+    check("总统" not in rep["voice"],
+          "共和政体 west/tier1 仍要求模型自选元首称谓「总统」")
+    check("按政体与国名常识选用" not in rep["voice"],
+          "共和政体 west/tier1 仍保留元首称谓括注")
     check("陛下" not in rep["voice"], "共和政体 west/tier1 出现「陛下」")
     check("朝廷" not in rep["voice"], "共和政体 west/tier1 出现「朝廷」")
     check(rep["section_titles"]["politics"] == "政府与内阁",
@@ -167,6 +171,9 @@ def test_sphere_titles():
           "伊斯兰君主政体称谓缺失")
     check(islam["section_titles"]["politics"] == "王廷与迪万",
           f"伊斯兰君主政体政界栏名异常: {islam['section_titles']['politics']}")
+    for label, st in (("west 共和", rep), ("west 君主", mon), ("伊斯兰君主", islam)):
+        check("按政体与国名常识选用" not in st["voice"],
+              f"{label} 仍让模型自选元首/君主称谓")
 
 
 def test_all_tiers_clean():
