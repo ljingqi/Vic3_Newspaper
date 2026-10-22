@@ -11,6 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 import journal
+import style
 
 FAIL = []
 
@@ -132,10 +133,25 @@ def test_dependent_income_label():
     check("眷属收入" in txt, "账本未使用「眷属收入」")
 
 
+def test_ad_report_date():
+    d = _base_data(year=1851, date="1851.10.12",
+                   techs=["蒸汽机"], tech_keys=["steam_engine"])
+    facts = journal.render_ads(d, [])
+    check("本期出版日期：1851年10月12日" in facts,
+          f"广告资料未给出本期出版日期: {facts}")
+    cfg = {"style_system": "legacy", "newspaper_style": journal.DEFAULT_STYLE}
+    msgs = journal.build_section_messages("ads", d, cfg, [], "# 《测试报》")
+    check("本期出版日期：1851年10月12日" in msgs[1]["content"],
+          "广告提示词未给出本期出版日期")
+    check("1836年7月1日" not in repr(style.NEWSPAPER_STYLES),
+          "文风提示词仍写死 1836 年示例")
+
+
 def main():
     for fn in (test_empty_diplo, test_section_header_once, test_full_name_dedup,
                test_history_table, test_ownership_skip, test_migration_lines,
-               test_treaty_period_text, test_dependent_income_label):
+               test_treaty_period_text, test_dependent_income_label,
+               test_ad_report_date):
         print(f"[{fn.__name__}]")
         fn()
     if FAIL:

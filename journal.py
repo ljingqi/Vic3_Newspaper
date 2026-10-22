@@ -6591,7 +6591,8 @@ def render_ads(data, history=None):
     techs = data.get("techs") or []
     tech_keys = data.get("tech_keys") or []
     if not techs:
-        return "(无需数据，纯趣味创作)"
+        return (f"- 本期出版日期：{_report_date_zh(data)}\n"
+                "(无需数据，纯趣味创作)")
     if tech_keys:
         pairs_all = list(zip(tech_keys, techs))
     else:
@@ -6613,7 +6614,8 @@ def render_ads(data, history=None):
     cats = sorted({_tech_category(k) for k, _ in picked})
     names = "、".join(nm for _, nm in picked)
     form = "；".join(_TECH_CATEGORY_FORM[c] for c in cats)
-    return (f"- 广告创作素材：{note}（{'、'.join(_TECH_CATEGORY_ZH[c] for c in cats)}科技）：\n"
+    return (f"- 本期出版日期：{_report_date_zh(data)}\n"
+            f"- 广告创作素材：{note}（{'、'.join(_TECH_CATEGORY_ZH[c] for c in cats)}科技）：\n"
             f"  {names}\n"
             f"- 形式：{form}。至少一条广告须直接体现所选科技。")
 
@@ -6665,6 +6667,15 @@ def render_section_facts(key, data, history=None, style=None):
     if key == "ads":
         return render_ads(data, history)
     return render_overview(data, history)
+
+
+def _report_date_zh(data):
+    """本期出版日期: 存档日期 1851.10.12 → 1851年10月12日; 旧数据回退年份。"""
+    raw = str((data or {}).get("date") or "").strip()
+    m = re.match(r"(\d{4})\.(\d{1,2})\.(\d{1,2})", raw)
+    if m:
+        return f"{int(m.group(1))}年{int(m.group(2))}月{int(m.group(3))}日"
+    return f"{(data or {}).get('year', '?')}年"
 
 
 def _calendar_note(data, year, style=None):
@@ -6860,6 +6871,7 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
                 "行情数字按资料给出的数字书写。")
     user_msg = (
         f"抬头如下，行文须与之呼应：\n{masthead}\n\n"
+        f"本期出版日期：{_report_date_zh(data)}。\n\n"
         f"请撰写「{title}」板块。要求：{req}\n\n"
         f"以下是本期报纸关于「{title}」板块的相关数据（国名、都城、年份以抬头为准）：\n"
         f"{facts}\n\n请撰写该板块正文。"
