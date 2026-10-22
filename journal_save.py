@@ -862,13 +862,40 @@ def _extract_country_fiscal(country):
     incomes = detail.get("incomes") or {}
     expenses = detail.get("expenses") or {}
 
+    def income_slot(index):
+        if len(weekly_income) > index and isinstance(weekly_income[index],
+                                                      (int, float)):
+            return float(weekly_income[index])
+        return 0.0
+
     tax = {
         "tariff": _budget_sum(incomes.get("tariffs")),
         "poll": _budget_sum(incomes.get("poll_taxes")),
         "income": _budget_sum(incomes.get("income_taxes")),
         "dividend": _budget_sum(incomes.get("dividends_taxes")),
+        # 消费税只在开征消费类商品税时非零, 明细桶未必落盘, 以周预算槽为准
+        "consumption": income_slot(3),
     }
     tax_total = sum(tax.values())
+
+    # 岁入分项: 周预算槽位对应游戏预算面板的收入条目 (顺序见
+    # game/gui/budget_panel.gui): 铸币 8、国有建筑分红 10、条约 11 是玩家
+    # 最常见的非税岁入; 投资池划转 7 与外交协定 5 偶有发生; 其余槽位
+    # (战争赔款、事件收入等) 合为「其他收入」, 保证分项合计等于岁入。
+    revenue_items = {
+        "income_tax": tax["income"],
+        "poll_tax": tax["poll"],
+        "consumption_tax": tax["consumption"],
+        "dividend_tax": tax["dividend"],
+        "tariff": tax["tariff"],
+        "minting": income_slot(8),
+        "government_dividends": _budget_sum(
+            incomes.get("government_share_dividends")),
+        "investment_pool": income_slot(7),
+        "diplomatic_pacts": income_slot(5),
+        "treaty": income_slot(11),
+    }
+    revenue_items["other"] = max(0.0, gross_income - sum(revenue_items.values()))
 
     # Construction is a dedicated budget slot in both arrays. Keep it as a
     # spending category and include it in the denominator.
@@ -947,18 +974,25 @@ def _extract_country_fiscal(country):
         "balance": round(balance, 2),
         "tax_total": round(tax_total, 2),
         "tax": {k: round(v, 2) for k, v in tax.items()},
+        "revenue_items": {k: round(v, 2) for k, v in revenue_items.items()},
         "spending": {k: round(v, 2) for k, v in spending.items()},
     }
     annual = {k: round(v * 52, 2) for k, v in weekly.items()
               if isinstance(v, (int, float))}
     annual["tax"] = {k: round(v * 52, 2) for k, v in weekly["tax"].items()}
+    annual["revenue_items"] = {k: round(v * 52, 2)
+                               for k, v in weekly["revenue_items"].items()}
     annual["spending"] = {k: round(v * 52, 2)
                           for k, v in weekly["spending"].items()}
+    revenue_shares = {k: pct(v, gross_income) for k, v in revenue_items.items()}
     return {
         "weekly": weekly,
         "annual": annual,
         "gdp": gdp,
         "balance_pct_gdp": round(balance * 52 / gdp * 100, 2),
+        "revenue": round(gross_income, 2),
+        "revenue_items": {k: round(v, 2) for k, v in revenue_items.items()},
+        "revenue_shares": revenue_shares,
         "tax_shares": {k: pct(v, tax_total) for k, v in tax.items()},
         "spending_shares": {k: pct(v, gross_expense) for k, v in spending.items()},
         "tax_to_revenue": pct(tax_total, gross_income),

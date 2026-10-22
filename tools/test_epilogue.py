@@ -93,8 +93,24 @@ def _fact(y, govt="专制君主国", gkey="gov_absolute_kingdom", gdp=None, **kw
                                     "subsidies": 5200.0, "interest": 5200.0,
                                     "pacts": 5200.0, "other": 2600.0}},
             "gdp": 100000.0, "balance_pct_gdp": -10.4,
+            "revenue": 2000.0,
+            "revenue_items": {"income_tax": 50.0, "poll_tax": 450.0,
+                              "consumption_tax": 0.0, "dividend_tax": 0.0,
+                              "tariff": 200.0, "minting": 500.0,
+                              "government_dividends": 300.0,
+                              "investment_pool": 0.0,
+                              "diplomatic_pacts": 0.0, "treaty": 500.0,
+                              "other": 0.0},
+            "revenue_shares": {"income_tax": 2.5, "poll_tax": 22.5,
+                               "consumption_tax": 0.0, "dividend_tax": 0.0,
+                               "tariff": 10.0, "minting": 25.0,
+                               "government_dividends": 15.0,
+                               "investment_pool": 0.0,
+                               "diplomatic_pacts": 0.0, "treaty": 25.0,
+                               "other": 0.0},
             "tax_shares": {"tariff": 28.57, "poll": 64.29,
-                           "income": 7.14, "dividend": 0.0},
+                           "income": 7.14, "dividend": 0.0,
+                           "consumption": 0.0},
             "spending_shares": {"army": 13.64, "navy": 9.09,
                                 "bureaucracy": 22.73, "university": 13.64,
                                 "arts": 2.27, "construction": 22.73,
@@ -312,7 +328,8 @@ def test_fiscal_block():
     c = make_camp(14)
     ps = E.periodize(c)
     text = E._fiscal_lines(c, ps[0])
-    for token in ("岁入", "岁出", "赤字", "税项", "关税", "人头税", "支出",
+    for token in ("岁入", "岁出", "赤字", "岁入（", "铸币收入", "条约收入",
+                  "税收占岁入", "支出",
                   "陆军支出", "海军支出", "官僚", "大学", "艺术学院", "建设",
                   "国债利息", "外交协定", "占GDP"):
         check(token in text, f"财政块缺 {token}: {text}")
@@ -332,9 +349,9 @@ def test_fiscal_newspaper():
     print("[4e] 报纸经济要闻财政")
     data = dict(make_camp(1)["first"])
     econ = J.render_econ(data)
-    for token in ("国家财政", "岁入", "岁出", "赤字", "占GDP", "关税",
-                  "人头税", "陆军支出", "海军支出", "官僚", "大学",
-                  "艺术学院", "建设", "国债利息", "外交协定"):
+    for token in ("国家财政", "岁入", "岁出", "赤字", "占GDP", "岁入构成",
+                  "铸币收入", "条约收入", "税收占岁入", "陆军支出", "海军支出",
+                  "官僚", "大学", "艺术学院", "建设", "国债利息", "外交协定"):
         check(token in econ, f"经济要闻财政块缺 {token}: {econ}")
     cfg = {"style_system": "legacy", "newspaper_style": J.DEFAULT_STYLE}
     msgs = J.build_section_messages("econ", data, cfg, [], "# 《测试报》")

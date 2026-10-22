@@ -708,14 +708,23 @@ def _fiscal_lines(camp, period):
             f"{tail}，占GDP{pct:.1f}%。")
     if not rows or not last:
         return ""
-    tax = last.get("tax_shares") or {}
+    revenue_bits = J.revenue_share_bits(last)
+    if revenue_bits:
+        rows.append(f"岁入（{last_year}年）：" + "、".join(revenue_bits) + "。")
+        tax_share = last.get("tax_to_revenue")
+        if isinstance(tax_share, (int, float)):
+            rows.append(f"税收占岁入：{tax_share:.1f}%。")
+    else:
+        tax = last.get("tax_shares") or {}
+        tax_bits = []
+        for key, label in (("tariff", "关税"), ("poll", "人头税"),
+                           ("income", "所得税"), ("dividend", "股息税")):
+            value = tax.get(key)
+            if isinstance(value, (int, float)) and (value > 0 or key in ("tariff", "poll")):
+                tax_bits.append(f"{label}{value:.1f}%")
+        if tax_bits:
+            rows.append(f"税项（{last_year}年）：" + "、".join(tax_bits) + "。")
     spending = last.get("spending_shares") or {}
-    tax_bits = []
-    for key, label in (("tariff", "关税"), ("poll", "人头税"),
-                       ("income", "所得税"), ("dividend", "股息税")):
-        value = tax.get(key)
-        if isinstance(value, (int, float)) and (value > 0 or key in ("tariff", "poll")):
-            tax_bits.append(f"{label}{value:.1f}%")
     spend_bits = []
     for key, label in (("army", "陆军支出"), ("navy", "海军支出"),
                        ("bureaucracy", "官僚"), ("university", "大学"),
@@ -725,8 +734,6 @@ def _fiscal_lines(camp, period):
         value = spending.get(key)
         if isinstance(value, (int, float)) and value > 0:
             spend_bits.append(f"{label}{value:.1f}%")
-    if tax_bits:
-        rows.append(f"税项（{last_year}年）：" + "、".join(tax_bits) + "。")
     if spend_bits:
         rows.append(f"支出（{last_year}年）：" + "、".join(spend_bits) + "。")
     return "\n".join(rows)

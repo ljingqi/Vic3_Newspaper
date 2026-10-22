@@ -2355,6 +2355,34 @@ def investment_outcome_lines(tech_keys, stock_market, region_name, dividends,
     return [head + "".join(parts) + "。"]
 
 
+# 岁入分项 (与 journal_save._extract_country_fiscal 的键一致): 顺序按预算面板,
+# 只列非零项; 百分比分母是全部岁入, 不是税收。
+REVENUE_ITEM_LABELS = (
+    ("income_tax", "所得税"),
+    ("poll_tax", "人头税"),
+    ("consumption_tax", "消费税"),
+    ("dividend_tax", "红利税"),
+    ("tariff", "关税"),
+    ("minting", "铸币收入"),
+    ("government_dividends", "国有建筑分红"),
+    ("investment_pool", "投资池划转"),
+    ("diplomatic_pacts", "外交协定收入"),
+    ("treaty", "条约收入"),
+    ("other", "其他收入"),
+)
+
+
+def revenue_share_bits(fiscal, min_pct=0.05):
+    """岁入分项百分比串 (占岁入), 按 REVENUE_ITEM_LABELS 顺序, 略去近零项。"""
+    shares = (fiscal or {}).get("revenue_shares") or {}
+    bits = []
+    for key, label in REVENUE_ITEM_LABELS:
+        value = shares.get(key)
+        if isinstance(value, (int, float)) and value >= min_pct:
+            bits.append(f"{label}{value:.1f}%")
+    return bits
+
+
 def _fiscal_lines(data):
     """Render the national fiscal block for the yearly economy section.
 
@@ -2378,14 +2406,22 @@ def _fiscal_lines(data):
         head = (f"- 国家财政：岁入{_fm(data, revenue)}，岁出{_fm(data, expense)}，"
                 "收支相抵")
     lines = [head]
-    tax_bits = []
-    for key, label in (("tariff", "关税"), ("poll", "人头税"),
-                       ("income", "所得税"), ("dividend", "股息税")):
-        value = (fiscal.get("tax_shares") or {}).get(key)
-        if isinstance(value, (int, float)) and value > 0:
-            tax_bits.append(f"{label}{value:.1f}%")
-    if tax_bits:
-        lines.append("- 税项占税收：" + "、".join(tax_bits))
+    revenue_bits = revenue_share_bits(fiscal)
+    if revenue_bits:
+        lines.append("- 岁入构成（占岁入）：" + "、".join(revenue_bits))
+        tax_share = fiscal.get("tax_to_revenue")
+        if isinstance(tax_share, (int, float)):
+            lines.append(f"- 税收占岁入：{tax_share:.1f}%")
+    else:
+        # 旧快照没有岁入分项时回退到「税项占税收」, 保证 1836–1850 不空白
+        tax_bits = []
+        for key, label in (("tariff", "关税"), ("poll", "人头税"),
+                           ("income", "所得税"), ("dividend", "股息税")):
+            value = (fiscal.get("tax_shares") or {}).get(key)
+            if isinstance(value, (int, float)) and value > 0:
+                tax_bits.append(f"{label}{value:.1f}%")
+        if tax_bits:
+            lines.append("- 税项占税收：" + "、".join(tax_bits))
     spend_bits = []
     for key, label in (("army", "陆军支出"), ("navy", "海军支出"),
                        ("bureaucracy", "官僚"), ("university", "大学"),
@@ -6708,7 +6744,7 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
                 src or str(st.get("source_fallback") or "官方公报"))
             req = f"{req}\n{guide}"
         if data.get("fiscal"):
-            req += ("国家财政的岁入、岁出、盈余或赤字，以及税项与支出占比，"
+            req += ("国家财政的岁入、岁出、盈余或赤字，以及岁入构成与支出占比，"
                     "按资料给出的数字与分项名目书写。")
     elif key == "ads":
         ads_guide = st.get("ads_guide")
