@@ -1062,11 +1062,15 @@ def law_zh(law):
 
 def _law_with_suffix(law):
     """法律名 → 正文里的通称: 已带法/法案/制/制度后缀的保持原样, 其余补「法」。
-    如 禁止蓄奴 → 禁止蓄奴法, 总统共和制保持原样。"""
+    如 禁止蓄奴 → 禁止蓄奴法, 总统共和制保持原样; 控制/限制一类的动词结尾
+    (无移民控制) 仍补「法」。"""
     name = str(law or "").strip()
     if not name:
         return ""
-    if name.endswith(("法", "法案", "制", "制度")):
+    if name.endswith(("法", "法案", "制度")):
+        return name
+    if name.endswith("制") and not name.endswith(
+            ("控制", "限制", "管制", "压制", "专制", "遏制", "克制")):
         return name
     return name + "法"
 
