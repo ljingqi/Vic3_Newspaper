@@ -1493,7 +1493,7 @@ SECTION_DEFS = [
      "含名称（发起意识形态已并入名称表述）、活跃状况（如引发部分群众不满、街头抗议、"
      "街头暴力冲突）、支持者规模与支持度、"
      "本年度法律变化(新施行/废除的法律)。"
-     "行选举之国另含下院政党席位、得票率与上次选举日期，上院与下院分别使用资料给出的专名。"
+     "行选举之国另含下院政党席位与上次选举日期，上院与下院分别使用资料给出的专名。"
      "以执政集团为核心写当朝施政倾向，并写本期统治者活动。"),
     ("society", "民族宗教与社会", "报道民族构成、宗教构成、移民动向、社会风尚。"),
     ("epidemic", "疫情专电", "报道我国正在流行的疫病：疾病名与俗称、传播途径、"
@@ -1851,19 +1851,14 @@ def election_day_zh(value):
 
 
 def election_party_parts(election, seats):
-    """下院各党「名N席（P%）」列表, 只含有席位的党。"""
+    """下院各党「名N席」列表, 只含有席位的党。"""
     parts = []
-    total = election.get("total_votes") or 0
     for p in election.get("parties") or []:
         nm = p.get("name") or p.get("definition") or ""
         n = (seats or {}).get(nm)
         if not isinstance(n, int):
             continue
-        pct = p.get("vote_pct")
-        if not isinstance(pct, (int, float)) and total:
-            pct = 100.0 * (p.get("votes") or 0) / total
-        parts.append(f"{nm}{n}席（{pct:.1f}%）" if isinstance(pct, (int, float))
-                     else f"{nm}{n}席")
+        parts.append(f"{nm}{n}席")
     return parts
 
 
