@@ -1832,6 +1832,58 @@ def _market_price_map(data, country):
         j = data.find(b'}', ob2) + 1
     return {}
 
+def _extract_trade_summary(ctx, state_ids, price_map, top_n=4, min_share=3.0):
+    """玩家各州对外贸易: 出超/入超与主要进出口商品占比。
+
+    存档口径: 州对象 trade.goods.<商品id>.value 正为出口、负为进口;
+    按当年市价折成同一单位后加总。存档未标注货币周期, 因此只保留
+    「出超/入超」判断与商品占比, 不给绝对金额 (见 docs/ 六问题方案)。
+    """
+    gm = build_goods_map()
+    order, zh, cost = gm["order"], gm["zh"], gm["cost"]
+    totals = {}
+    for sid in state_ids or []:
+        obj = ctx.state_object(sid) or {}
+        goods = (obj.get("trade") or {}).get("goods") or {}
+        if not isinstance(goods, dict):
+            continue
+        for gid_s, entry in goods.items():
+            try:
+                gid = int(gid_s)
+            except (TypeError, ValueError):
+                continue
+            val = entry.get("value") if isinstance(entry, dict) else entry
+            if not isinstance(val, (int, float)) or not val:
+                continue
+            key = order[gid] if 0 <= gid < len(order) else str(gid)
+            price = price_map.get(gid) or cost.get(key) or 0
+            if not price:
+                continue
+            totals[key] = totals.get(key, 0.0) + val * price
+    export = sum(v for v in totals.values() if v > 0)
+    imported = -sum(v for v in totals.values() if v < 0)
+    if export <= 0 and imported <= 0:
+        return None
+
+    def _top(sign):
+        base = export if sign > 0 else imported
+        pool = sorted(((k, abs(v)) for k, v in totals.items() if v * sign > 0),
+                      key=lambda kv: -kv[1])
+        out = []
+        for k, v in pool[:top_n]:
+            share = round(100 * v / base, 1) if base else 0
+            if share >= min_share:
+                out.append({"name": zh.get(k, k), "share": share})
+        return out
+
+    return {
+        "status": "出超" if export >= imported else "入超",
+        # 出口额/进口额: 只作趋势比较, 不作金额展示
+        "ratio": round(export / imported, 2) if imported else None,
+        "exports": _top(1),
+        "imports": _top(-1),
+    }
+
 _GOV_CACHE = None
 
 def build_gov_map():
@@ -14706,6 +14758,8 @@ def build_journal_data(snap):
     # 国家财政块 (岁入/岁出/税收与支出结构): 报纸经济要闻与杂志导言共用;
     # 旧快照没有该字段时为 None, 相关板块自动省略财政行
     data["fiscal"] = snap.get("fiscal")
+    # 对外贸易: 当年各州进出口的商品占比与出超/入超 (封档总评贸易段用)
+    data["trade"] = snap.get("trade")
     data["society_flavor_lines"] = snap.get("society_flavor_lines") or []
     # 国家名解析表: 供跨年战争合并时按 cid/tag 重新解析参与者名,
     # 避免上一年烘焙的旧名(如动态国家 D00)原样泄漏到今年
@@ -18434,6 +18488,10 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None):
     pops = ctx.player_pops(state_ids)
     buildings = ctx.buildings_index(state_ids)
     price_map = _market_price_map(melted, country)
+    try:
+        snap["trade"] = _extract_trade_summary(ctx, state_ids, price_map)
+    except Exception:
+        snap["trade"] = None
     prev_snap = None
     if journal_dir and year and year > 1:
         prev_snap = _load_prev_year_snapshot(

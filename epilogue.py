@@ -343,6 +343,7 @@ def _year_facts(data):
         "currency": data.get("currency") or "",
         "exchange_rates": data.get("exchange_rates") or {},
         "fiscal": data.get("fiscal"),
+        "trade": data.get("trade"),
         "family": fi,
         "player_tag": player_tag,
     }
@@ -669,6 +670,8 @@ def shared_block(camp, periods):
     ruler_ig = last.get("ruler_ig") or first.get("ruler_ig") or ""
     ruler_note = "，".join(x for x in (ruler_title, f"{ruler_ig}集团" if ruler_ig else "")
                            if x)
+    trade = _trade_digest(camp)
+    trade_line = f"【贸易】{trade}\n" if trade else ""
     return (
         f"【国名】{camp['full_name']}\n"
         f"【纪年】{camp['start']}—{camp['end']}年（共{camp['span']}年）\n"
@@ -685,6 +688,7 @@ def shared_block(camp, periods):
         f"【社会】生活水平 {first['sol']} → {last['sol']}｜识字率 "
         f"{_pct_text(first['literacy'], 2)} → {_pct_text(last['literacy'], 2)}\n"
         f"【对外】威望 {first['prestige']} → {last['prestige']}\n"
+        f"{trade_line}"
         f"【卷目】{period_line}"
     )
 
@@ -780,6 +784,75 @@ def _fiscal_lines(camp, period):
     if spend_bits:
         rows.append(f"支出（{last_year}年）：" + "、".join(spend_bits) + "。")
     return "\n".join(rows)
+
+
+def _trade_status(trade):
+    """「出超（出口约为进口的 1.63 倍）」; 无数据返回空串。"""
+    if not isinstance(trade, dict) or not trade.get("status"):
+        return ""
+    ratio = trade.get("ratio")
+    if isinstance(ratio, (int, float)):
+        return f"{trade['status']}（出口约为进口的 {ratio:.2f} 倍）"
+    return str(trade["status"])
+
+
+def _goods_share_text(items):
+    return "、".join(f"{x.get('name')} {x.get('share')}%" for x in items or []
+                    if x.get("name") and isinstance(x.get("share"), (int, float)))
+
+
+def _trade_points(camp, start, end):
+    """区间内可用的贸易记录 [(年, trade)]; 只回填过部分年份时自动跳过空年。"""
+    out = []
+    for y in range(start, end + 1):
+        t = (camp["facts"].get(y) or {}).get("trade")
+        if isinstance(t, dict) and t.get("status"):
+            out.append((y, t))
+    return out
+
+
+def _trade_lines(camp, period):
+    """本卷对外贸易材料: 起止年的出超/入超与主要进出口商品占比。"""
+    pts = _trade_points(camp, period["start"] - 1, period["end"])
+    if not pts:
+        return ""
+    yn, tn = pts[-1]
+    lines = []
+    if len(pts) > 1:
+        y0, t0 = pts[0]
+        lines.append(f"{y0} 年{_trade_status(t0)}；{yn} 年{_trade_status(tn)}。")
+    else:
+        lines.append(f"{yn} 年{_trade_status(tn)}。")
+    exports = _goods_share_text(tn.get("exports"))
+    imports = _goods_share_text(tn.get("imports"))
+    if exports:
+        lines.append(f"出口（{yn}年）：{exports}。")
+    if imports:
+        lines.append(f"进口（{yn}年）：{imports}。")
+    return "\n".join(lines)
+
+
+def _trade_digest(camp):
+    """全期贸易一行摘要: 供共用块与导言引用。"""
+    pts = _trade_points(camp, camp["start"], camp["end"])
+    if not pts:
+        return ""
+    y0, t0 = pts[0]
+    y1, t1 = pts[-1]
+    if y0 == y1:
+        head = f"{y1} 年{_trade_status(t1)}"
+    else:
+        head = f"{y0} 年{_trade_status(t0)} → {y1} 年{_trade_status(t1)}"
+    exp = "、".join(x.get("name") for x in (t1 or {}).get("exports") or []
+                   if x.get("name"))
+    imp = "、".join(x.get("name") for x in (t1 or {}).get("imports") or []
+                   if x.get("name"))
+    tail = []
+    if exp:
+        tail.append(f"出口以{exp}为主")
+    if imp:
+        tail.append(f"进口以{imp}为主")
+    return head + ("；" + "，".join(tail) if tail else "")
 
 
 def _war_lines(camp, period):
@@ -901,11 +974,13 @@ def volume_block(camp, period, subsecs):
     sub_lines = "\n".join(f"### {'一二三四五六'[i]}、{name}" for i, name in enumerate(subsecs))
     fiscal = _fiscal_lines(camp, period)
     fiscal_part = f"\n\n【财政】\n{fiscal}" if fiscal else ""
+    trade = _trade_lines(camp, period)
+    trade_part = f"\n\n【贸易】\n{trade}" if trade else ""
     return (
         f"【本卷】第{period['no']}卷｜{period['start']} 年至 {period['end']} 年"
         f"（{period['years']} 年）\n"
         f"【子目】\n{sub_lines}\n\n"
-        f"【逐年国情】\n{_indicator_lines(camp, period)}{fiscal_part}\n\n"
+        f"【逐年国情】\n{_indicator_lines(camp, period)}{fiscal_part}{trade_part}\n\n"
         f"【大事记】\n{ledger_text(camp, period['start'], period['end'], EVENT_CAP)}\n\n"
         f"【战争】\n{_war_lines(camp, period)}\n\n"
         f"【法制】\n{_law_lines(camp, period)}\n\n"
@@ -1639,12 +1714,17 @@ def _volume_messages(camp, period, shared, v, prompt):
     fiscal_section = f"【财政】\n{fiscal}\n\n" if fiscal else ""
     fiscal_rule = ("- 写财政时，按【财政】给出的岁入、岁出、盈余或赤字与各项占比行文；"
                    "数字照录，各项占比以上面的记载为准。\n") if fiscal else ""
+    trade = _trade_lines(camp, period)
+    trade_section = f"【贸易】\n{trade}\n\n" if trade else ""
+    trade_rule = ("- 写对外贸易时，按【贸易】给出的出超或入超、出口与进口商品占比行文，"
+                  "说明这个国家卖什么、买什么、贸易结构怎样变化。\n") if trade else ""
     return [{"role": "system", "content": prompt["system"]},
             {"role": "user", "content": prompt["volume_user"].format(
                 shared=shared, no=period["no"], start=period["start"], end=period["end"],
                 years=period["years"], subsections=v["sub_block"],
                 indicators=_indicator_lines(camp, period),
                 fiscal=fiscal_section, fiscal_rule=fiscal_rule,
+                trade=trade_section, trade_rule=trade_rule,
                 ledger=ledger_text(camp, period["start"], period["end"], EVENT_CAP),
                 wars=_war_lines(camp, period),
                 laws=_law_lines(camp, period),
