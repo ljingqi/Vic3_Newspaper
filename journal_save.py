@@ -19866,12 +19866,13 @@ def make_magazine(year=None, force=True, melted=None, snap=None, cfg=None,
         _save_snapshot_cache(snap, cfg["journal_dir"], folder, snap.get("year"))
     _merge_prev_year_wars(snap, cfg["journal_dir"], folder)
     # P3: 杂志事实层缓存命中时直接复用, 不载熔件、不重建数据
+    data_year = snap.get("year") or year
     mag_data = None
     if cfg.get("magazine_data_cache_enabled", True):
-        mag_data = _load_magazine_data_cache(session_dir, year, cfg, snap)
+        mag_data = _load_magazine_data_cache(session_dir, data_year, cfg, snap)
         if mag_data is not None:
             print(f"使用杂志事实层缓存: "
-                  f"{_magazine_data_cache_path(session_dir, year)}")
+                  f"{_magazine_data_cache_path(session_dir, data_year)}")
     if mag_data is None:
         # 缺事实层缓存: 读熔件 (约 0.5s) 并构建 (约 7s), 随后落盘
         if melted is None:
@@ -19884,11 +19885,11 @@ def make_magazine(year=None, force=True, melted=None, snap=None, cfg=None,
             if ctx is None:
                 ctx = SaveContext(melted)
         mag_data = build_magazine_data(
-            melted, snap, session_dir, snap.get("year"), ctx=ctx,
+            melted, snap, session_dir, data_year, ctx=ctx,
             pool_override=cfg.get("magazine_pool_override"),
             pool_size=cfg.get("magazine_pool_size", 3))
         if cfg.get("magazine_data_cache_enabled", True):
-            _save_magazine_data_cache(session_dir, year, mag_data, cfg, snap)
+            _save_magazine_data_cache(session_dir, data_year, mag_data, cfg, snap)
     jdata = build_journal_data(snap)
     jdata["output_dir"] = folder
     jdata["magazine"] = mag_data
