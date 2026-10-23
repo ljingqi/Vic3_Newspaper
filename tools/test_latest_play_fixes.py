@@ -7,6 +7,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import journal  # noqa: E402
+import journal_save  # noqa: E402
+import magazine  # noqa: E402
 import style  # noqa: E402
 
 PASS = 0
@@ -97,6 +99,22 @@ def main():
     # ---- 5. 裸署名行剔除 ----
     check("裸署名行识别", journal._is_byline_line("本报记者 尤勒斯·德·赫林克"), True)
     check("正文记者叙述不误删", journal._is_byline_line("本报记者在街头采访了三人"), False)
+
+    # ---- 6. 货架文与跨国企业文互斥 ----
+    check("跨国企业已入池", "multinational" in journal_save.MAGAZINE_POOL_KEYS, True)
+    check("跨国企业有构建器", "multinational" in journal_save._POOL_BUILDERS, True)
+    check("跨国企业三板块", len(magazine.POOL["multinational"]["sections"]), 3)
+    cands = ["shelf", "multinational", "railway", "service"]
+    for year in (1848, 1855):
+        picked = journal_save._drop_trade_twin(
+            ["shelf", "multinational", "railway"], cands, 3, year)
+        twins = [k for k in picked if k in ("shelf", "multinational")]
+        check(f"{year} 互斥只剩一篇", len(twins), 1)
+        check(f"{year} 互斥后仍三篇", len(picked), 3)
+    only_twins = journal_save._drop_trade_twin(
+        ["shelf", "multinational"], ["shelf", "multinational"], 3, 1855)
+    check("无替补时只留一篇", len(only_twins), 1)
+    check("无替补时确为货架文", only_twins[0] in ("shelf", "multinational"), True)
 
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0

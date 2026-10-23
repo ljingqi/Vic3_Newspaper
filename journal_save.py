@@ -5483,6 +5483,8 @@ def _character_index_scan(data, ids):
             "name": nm or None,
             "culture": (culture_id_to_name(obj.get("culture"))
                         if obj.get("culture") is not None else None),
+            "culture_key": (culture_id_to_key(obj.get("culture"))
+                            if obj.get("culture") is not None else None),
             "home_region": (_clean_loc_name(loc.get(hr, hr), loc) if hr else None),
             "ideology": (_clean_loc_name(loc.get(ideo, ideo), loc) if ideo else None),
             "roles": obj.get("character_roles") or [],
@@ -6496,8 +6498,8 @@ class SaveContext:
 # 数据不足时用兜底文章补位 (court/migration/war, 数据永远可用)。
 # ---------------------------------------------------------------------------
 
-MAGAZINE_POOL_KEYS = ("railway", "turmoil", "shelf", "service", "voting",
-                      "price", "letters", "crime", "war_family",
+MAGAZINE_POOL_KEYS = ("railway", "turmoil", "shelf", "multinational", "service",
+                      "voting", "price", "letters", "crime", "war_family",
                       "court_household", "migration_change")
 
 MAGAZINE_POOL_FALLBACK = ("court_household", "migration_change", "war_family")
@@ -12722,10 +12724,19 @@ def _magazine_pool_eligibility(melted, snap, ctx, country):
     # 幕府/独裁/寡头/技术官僚等治理法不设选举, 不入池。
     laws = query_laws(melted, snap.get("country_id"))
     voting = bool(set(laws or []) & _POOL_VOTE_LAWS)
+    pcid = snap.get("player_country_id") or (country or {}).get("id")
+    try:
+        companies = _companies_database(melted)
+        multinational = any(
+            c.get("country") == pcid and isinstance(c.get("building"), int)
+            for c in companies.values())
+    except Exception:
+        multinational = False
     return {
         "railway": railway,
         "turmoil": turmoil,
         "shelf": shelf,
+        "multinational": multinational,
         "service": True,
         "voting": voting,
         "price": prices,
@@ -12736,6 +12747,25 @@ def _magazine_pool_eligibility(melted, snap, ctx, country):
         "migration_change": True,
         "disease": bool((snap.get("epidemic") or {}).get("active")),
     }
+
+
+_TRADE_POOL_TWINS = ("shelf", "multinational")
+
+
+def _drop_trade_twin(picked, candidates, size, year):
+    """货架文与跨国企业文互斥: 同一期只保留其中一篇, 缺位用下一候选补足。"""
+    out = list(picked)
+    twins = [k for k in out if k in _TRADE_POOL_TWINS]
+    if len(twins) < 2:
+        return out
+    keep = random.Random(f"pool|{year}|trade-twin").choice(twins)
+    out = [k for k in out if k not in _TRADE_POOL_TWINS or k == keep]
+    for k in candidates:
+        if len(out) >= size:
+            break
+        if k not in out and k not in _TRADE_POOL_TWINS:
+            out.append(k)
+    return out
 
 
 def _select_magazine_pool(melted, snap, ctx, country, pool_override=None, size=3):
@@ -12752,6 +12782,7 @@ def _select_magazine_pool(melted, snap, ctx, country, pool_override=None, size=3
         rnd = random.Random(f"pool|{year}")
         picked = (rnd.sample(candidates, min(size, len(candidates)))
                   if candidates else [])
+    picked = _drop_trade_twin(picked, candidates, size, year)
     normal_picked = list(picked)
     special = None
     if "crime" in picked:
@@ -12919,6 +12950,7 @@ def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
     loc = _load_loc_all()
     gm = build_goods_map()
     order, zh = gm["order"], gm["zh"]
+    unit = snap.get("currency") or currency_unit(country_obj=country)
     comps = _companies_database(melted)
     charters = _company_charters_map(melted)
     player_sids = set(_pool_state_ids(snap))
@@ -12983,10 +13015,12 @@ def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
     m_est = re.search(r"(1[6-9]\d{2}|20\d{2})", str(est or ""))
     est_year = int(m_est.group(1)) if m_est else None
     ceo_name = None
+    ceo_ck = None
     ceo_id = cobj.get("ceo")
     if isinstance(ceo_id, int):
         info = _character_index(melted, [ceo_id], ctx).get(ceo_id) or {}
         ceo_name = info.get("name")
+        ceo_ck = info.get("culture_key")
     hq_lines = [
         f"- 公司名称：{name}",
         f"- 总部：{hq_place}",
@@ -12999,6 +13033,50 @@ def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
     hq_lines.append(
         f"- 名下资产：{len(pick['assets'])}处，其中海外生产建筑{len(pick['foreign'])}处")
 
+    # 总裁一家的生活素材: 总部所在州的上层家庭样本 + 确定性姓名。
+    family_sample = None
+    try:
+        fam_pops = ctx.player_pops([hq_state])
+        fam_rnd = random.Random(f"{snap.get('year')}|multinational|family")
+        fam = _pool_pick_pops(fam_pops, classes=("upper_class",), n=1, rnd=fam_rnd)
+        if not fam:
+            fam = _pool_pick_pops(fam_pops, classes=("middle_class",), n=1, rnd=fam_rnd)
+        if fam:
+            family_sample = fam[0]
+    except Exception:
+        family_sample = None
+    family_pop = family_sample[1] if family_sample else None
+    fam_ck = ceo_ck or (
+        culture_id_to_key(family_pop.get("culture"))
+        if family_pop is not None and family_pop.get("culture") is not None else None)
+    ceo_surname = (surname_from_name(ceo_name, ceo_ck)
+                   if ceo_name else None)
+    fam_roles = [("总裁夫人", fam_ck), ("总裁长子", fam_ck),
+                 ("总裁次子", fam_ck), ("总裁幼女", fam_ck)]
+    fam_names = person_names(
+        f"{snap.get('year')}|{cid}|multinational|family", fam_roles,
+        female_pct=women_law_female_pct(snap.get("women_law")),
+        genders={"总裁夫人": "female", "总裁长子": "male",
+                 "总裁次子": "male", "总裁幼女": "female"},
+        fixed_last=ceo_surname) if fam_ck else {}
+    fam_bits = []
+    for role, label in (("总裁夫人", "夫人"), ("总裁长子", "长子"),
+                        ("总裁次子", "次子"), ("总裁幼女", "幼女")):
+        if fam_names.get(role):
+            fam_bits.append(f"{label}{fam_names[role]}")
+    if fam_bits:
+        hq_lines.append(
+            f"- 总裁一家：{'、'.join(fam_bits)}，一家居住在{hq_place}。")
+    if family_sample:
+        pid, po = family_sample
+        hq_lines.append(
+            "- 总部所在州的上层家庭样本："
+            + _pool_pop_text(pid, po, ctx, loc, unit=unit,
+                             snap=snap).rstrip("。"))
+        hq_lines.extend(_pool_consumption_basket_lines(
+            snap, ctx, po, unit, f"{snap.get('year')}|{cid}|multinational|family",
+            flavor=True))
+
     foreign = sorted(
         pick["foreign"],
         key=lambda x: -(x[1].get("goods_sales") or 0))[:3]
@@ -13009,8 +13087,7 @@ def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
         btxt = _pool_building_text(
             melted, ctx, host, aid, b, loc, gm, place=state_zh)
         btxt = re.sub(r"，该建筑物[^。]*", "", btxt).rstrip("。")
-        plant_lines.append(
-            f"- {host_zh}：{btxt}；该厂列入{name}的资产清单。")
+        plant_lines.append(f"- {host_zh}：{btxt}。")
 
     best = max(foreign, key=lambda x: (x[1].get("goods_sales") or 0))
     _bid, best_b, best_stid, best_host = best
@@ -13060,7 +13137,17 @@ def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
         if isinstance(importer.get("tariff"), (int, float)) and importer["tariff"] > 0:
             cargo_lines.append(f"- 进口关税：{importer['tariff']:.1f}%")
         if importer.get("pop"):
-            cargo_lines.append(f"- 目的地买主：{importer['pop']}")
+            buyer_name = None
+            buyer_ck = importer.get("pop_culture")
+            if buyer_ck:
+                buyer_name = person_names(
+                    f"{snap.get('year')}|{cid}|multinational|buyer",
+                    [("目的地买主", buyer_ck)],
+                    genders={"目的地买主": "male"}).get("目的地买主")
+            pop_txt = importer["pop"].rstrip("。")
+            cargo_lines.append(
+                f"- 目的地买主：{buyer_name}，{pop_txt}。"
+                if buyer_name else f"- 目的地买主：{pop_txt}。")
         if isinstance(importer.get("weight_share"), (int, float)):
             cargo_lines.append(
                 f"- 贸易权重：该市场占本商品出口权重的{importer['weight_share']}%")
@@ -13069,7 +13156,7 @@ def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
         "plants": "\n".join(plant_lines),
         "cargo": "\n".join(cargo_lines),
     }, "section_titles": {
-        "hq": "总部与股东",
+        "hq": "总部与总裁一家",
         "plants": "海外的厂房",
         "cargo": "一船货的去处",
     }}
@@ -13079,6 +13166,7 @@ _POOL_BUILDERS = {
     "railway": _pool_railway_data,
     "turmoil": _pool_turmoil_data,
     "shelf": _pool_shelf_data,
+    "multinational": _pool_multinational_data,
     "service": _pool_service_data,
     "voting": _pool_voting_data,
     "price": _pool_price_data,
@@ -19113,7 +19201,7 @@ def _snapshot_cache_path(journal_dir, folder, year):
 
 # 杂志事实层缓存 (P3): 首次构建后落盘, 重跑同一年时直接读几十 KB,
 # 不再 load_melted + 重跑约 7s 的 build_magazine_data。
-MAGAZINE_DATA_CACHE_VERSION = 2
+MAGAZINE_DATA_CACHE_VERSION = 3
 _MAGAZINE_DATA_KEYS = ("country_id", "year", "save_date", "wars",
                        "last_year_wars", "prev_year_wars", "war_goals",
                        "epidemic")
