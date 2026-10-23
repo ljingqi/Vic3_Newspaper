@@ -69,6 +69,7 @@
     {"tag": "RUS", "cats": ["monarchy"], "upper": "国务会议", "lower": "地方议会", "note": "1866 年无国家杜马"},
     {"tag": "TUR", "cats": ["monarchy", "social_monarchy"], "upper": "上议院", "lower": "下议院", "note": "Meclis-i Âyan / Mebusan"},
     {"tag": "HAW", "cats": ["monarchy", "social_monarchy"], "upper": "贵族院", "lower": "众议院", "note": "1840 年宪法"},
+    {"tag": "BEL", "upper": "参议院", "lower": "众议院", "note": "1831 年宪法 Sénat / Chambre des représentants"},
     {"tag": "NET", "cats": ["social_monarchy"], "upper": "第一院", "lower": "第二院", "note": "Eerste / Tweede Kamer"},
     {"tag": "SWI", "cats": ["parliamentary_republic"], "upper": "联邦院", "lower": "国民院", "note": "1848 年联邦议会"},
     {"tag": "SPA", "cats": ["monarchy", "social_monarchy", "presidential_republic"], "upper": "参议院", "lower": "众议院", "note": "1837 年 Senado / Congreso"},

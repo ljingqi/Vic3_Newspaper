@@ -245,6 +245,9 @@ def test_chamber_names():
     gbr = journal.chamber_names({"govt_law": "law_monarchy", "player_tag": "GBR"})
     check((gbr["upper"], gbr["lower"]) == ("贵族院", "平民院"),
           f"英国命名不对: {gbr}")
+    bel = journal.chamber_names({"govt_law": "law_monarchy", "player_tag": "BEL"})
+    check((bel["upper"], bel["lower"]) == ("参议院", "众议院"),
+          f"比利时命名不对: {bel}")
     fra = journal.chamber_names({"govt_law": "law_parliamentary_republic",
                                  "govt_key": "gov_french_3rd_republic_parliamentary",
                                  "player_tag": "FRA"})

@@ -131,12 +131,12 @@ DEFAULT_CONFIG = {
     "llm_timeout": 120,
     # 刑事案例结局引擎 (刑法框架/破案/判决 三层), 关闭后走简化结局
     "crime_outcome_engine": True,
-    # 罪案蒙冤结局 (2026, 19世纪司法现实): 无罪开释中「无辜蒙冤被诬」占比 (默认约40%),
-    # 定罪中「错判入狱、真凶落网昭雪」占比 (默认约12%); 两种结局都会带出第四人「真凶」
+    # 罪案蒙冤结局 (2026, 19世纪司法现实): 无罪开释中「无辜蒙冤被诬」占比 (默认约55%),
+    # 定罪中「错判入狱、真凶落网昭雪」占比 (默认约16%); 两种结局都会带出第四人「真凶」
     "crime_framing_enabled": True,
-    "crime_framing_chance": 0.4,
+    "crime_framing_chance": 0.55,
     "crime_miscarriage_enabled": True,
-    "crime_miscarriage_chance": 0.12,
+    "crime_miscarriage_chance": 0.16,
     # 州情风味层: 报纸/杂志按州基础设施/行政力/社会演进指标生成州情速写
     "state_flavor_enabled": True,
     # 报纸「股市动态」专栏: 研发证券交易所后出现; 价值模型 (v10):
@@ -1206,7 +1206,8 @@ def literacy_band(pct):
 
 def _division_label(govt_key):
     """政体原始键 → 行政区划称谓 (仅"省/州"两种, 无括号):
-    共和系政体 → 州; 君主/帝国/摄政/殖民地等 → 省; 无法识别返回 None (沿用旧格式)。"""
+    共和系政体 → 州; 君主/帝国/摄政/殖民地等 → 省; 无法识别返回 None (沿用旧格式)。
+    未建制州的「殖民地」称谓不在此判定, 由数据层按 incorporation 逐州给出。"""
     if not govt_key:
         return None
     low = str(govt_key).lower()
@@ -1235,7 +1236,7 @@ def _region_with_division(name, div="州"):
     name = str(name or "").strip()
     if not name:
         return name
-    if name.endswith(("州", "省", "地区", "邦", "道", "县", "府")):
+    if name.endswith(("州", "省", "地区", "邦", "道", "县", "府", "殖民地")):
         return name
     return name + (div or "州")
 
@@ -1491,7 +1492,8 @@ SECTION_DEFS = [
     ("war", "战事专电", "报道去年（上一历年）发生的战事：对阵双方（本国参战或列强参战，仅列主要参加者）、"
      "死伤规模、耗资、是否已结束。"),
     ("diplo", "外交风云", "报道本国与列强的外交：同盟/敌对/禁运等条约关系、附庸国、世界八强态势。"),
-    ("econ", "经济要闻", "报道本国经济：生产总值、人口、生活水平、识字率。"),
+    ("econ", "经济要闻", "报道本国经济：生产总值、人口、生活水平、识字率、"
+     "国家财政与对外贸易（出超或入超、出口与进口的主要商品）。"),
     ("stock", "股市动态", "报道证券交易所开市以来的行情：各公司/企业"
      "（含国家级公司与地方企业）的名称、所在州域、主营商品、现价、年度涨跌幅与"
      "景气概况，并报道交易所指数与资料给出的「大盘概况」行；"
@@ -2790,6 +2792,37 @@ def _fiscal_lines(data):
     return "\n".join(lines)
 
 
+def _trade_lines(data):
+    """经济要闻的对外贸易行: 出超/入超 + 出口/进口前三商品占比。
+
+    数据来自快照 ``trade`` (州对象 trade.goods 按当年市价折算), 与封档总评
+    贸易段同源; 旧快照无该块时整段省略。
+    """
+    trade = data.get("trade") or {}
+    status = trade.get("status")
+    if not status:
+        return []
+    ratio = trade.get("ratio")
+    head = f"- 对外贸易：{status}"
+    if isinstance(ratio, (int, float)):
+        head += f"（出口约为进口的 {ratio:.2f} 倍）"
+    lines = [head]
+
+    def _top(items, direction):
+        bits = [f"{x.get('name')} {x.get('share')}%"
+                for x in (items or [])[:3]
+                if x.get("name") and isinstance(x.get("share"), (int, float))]
+        return f"- {direction}前三：" + "、".join(bits) if bits else ""
+
+    exports = _top(trade.get("exports"), "出口")
+    imports = _top(trade.get("imports"), "进口")
+    if exports:
+        lines.append(exports)
+    if imports:
+        lines.append(imports)
+    return lines
+
+
 def render_econ(data, history=None):
     L = []
     prev = (history[-1] or {}) if history else {}
@@ -2901,6 +2934,7 @@ def render_econ(data, history=None):
     fiscal_lines = _fiscal_lines(data)
     if fiscal_lines:
         L.append(fiscal_lines)
+    L.extend(_trade_lines(data))
     return "\n".join(L)
 
 
@@ -3621,11 +3655,12 @@ def render_epidemic(data, history=None):
                  f"流行至今，本年已第{ob.get('age')}年（预计持续{ob.get('total_duration')}年，"
                  f"{waves_txt}）。")
         L.append(f"- 传播途径：{ob.get('trans')}；本时代应对此病的通行手段：{ob.get('measures')}。")
-        L.append(f"- 蔓延情形（波及{len(ob.get('states') or [])}个{div}）：")
+        L.append(f"- 蔓延情形（波及{len(ob.get('states') or [])}个州与殖民地）：")
         for s in ob.get("states") or []:
-            sname = _region_with_division(s.get("name"), div)
+            sdiv = s.get("division") or div
+            sname = _region_with_division(s.get("name"), sdiv)
             L.append(f"  - {sname}{s.get('status')}：累计染病"
-                     f"{_fmt_epidemic_num(s.get('infected'))}人（约占该{div}人口"
+                     f"{_fmt_epidemic_num(s.get('infected'))}人（约占该{sdiv}人口"
                      f"{s.get('infection_rate_pct')}%）、死亡{_fmt_epidemic_num(s.get('deaths'))}人")
         if ob.get("spread_to"):
             dests = "、".join(_region_with_division(x, div)
@@ -6191,7 +6226,7 @@ def render_family(data, style=None):
     culture = fi.get("culture") or "（族属数据缺）"
     rel_zh = RELIGION_NAMES.get(fi.get("religion"), fi.get("religion") or "（信仰数据缺）")
     hub = fi.get("hub_name")
-    div = _division_label(data.get("govt_key"))
+    div = fi.get("division") or _division_label(data.get("govt_key"))
     loc = f"{region}{div}{hub}" if div and hub else (f"{hub}（{region}）" if hub else region)
     workplace = fi.get("workplace")
     if workplace:
@@ -6346,7 +6381,7 @@ def render_family(data, style=None):
     _sf = _state_flavor_lines_for_tier(
         (fi.get("state_flavor") or {}).get("lines") or [], data)
     if _sf:
-        L.append("- 【州情速写】")
+        L.append("- 【地方情速写】")
         L.extend(_sf)
     return "\n".join(L)
 
@@ -6363,7 +6398,7 @@ def render_peer(data, style=None):
     culture = peer.get("culture") or "（族属数据缺）"
     rel_zh = RELIGION_NAMES.get(peer.get("religion"), peer.get("religion") or "（信仰数据缺）")
     hub = peer.get("hub_name")
-    div = _division_label(data.get("govt_key"))
+    div = peer.get("division") or _division_label(data.get("govt_key"))
     loc = f"{region}{div}{hub}" if div and hub else (f"{hub}（{region}）" if hub else region)
     workplace = peer.get("workplace")
     sol = peer.get("sol")
@@ -6523,7 +6558,7 @@ def render_peer(data, style=None):
     _sf = _state_flavor_lines_for_tier(
         (peer.get("state_flavor") or {}).get("lines") or [], data)
     if _sf:
-        L.append("- 【州情速写】")
+        L.append("- 【地方情速写】")
         L.extend(_sf)
     return "\n".join(L)
 
@@ -6540,7 +6575,7 @@ def render_unemployed(data, style=None):
     culture = uni.get("culture") or "（族属数据缺）"
     rel_zh = RELIGION_NAMES.get(uni.get("religion"), uni.get("religion") or "（信仰数据缺）")
     hub = uni.get("hub_name")
-    div = _division_label(data.get("govt_key"))
+    div = uni.get("division") or _division_label(data.get("govt_key"))
     loc = f"{region}{div}{hub}" if div and hub else (f"{hub}（{region}）" if hub else region)
     rate = uni.get("unemployment_rate_pct")
     rate_s = f"约{rate:.1f}%" if isinstance(rate, (int, float)) else "（数据缺）"
@@ -6680,7 +6715,7 @@ def render_unemployed(data, style=None):
     _sf = _state_flavor_lines_for_tier(
         (uni.get("state_flavor") or {}).get("lines") or [], data)
     if _sf:
-        L.append("- 【州情速写】")
+        L.append("- 【地方情速写】")
         L.extend(_sf)
     return "\n".join(L)
 
@@ -7139,14 +7174,16 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
         if data.get("fiscal"):
             req += ("国家财政的岁入、岁出、盈余或赤字，以及岁入构成与支出占比，"
                     "按资料给出的数字与分项名目书写。")
+        if data.get("trade"):
+            req += ("对外贸易照资料给出的出超或入超、出口与进口前三商品及其占比书写，"
+                    "商品名与百分比以资料为限。")
     elif key == "ads":
         ads_guide = st.get("ads_guide")
         if ads_guide:
             req = f"{req}\n{ads_guide}"
     elif key == "epidemic":
-        # 疫情专电板块要求中的行政区域称谓随政体 (州/省) 动态替换
-        div = _division_label(data.get("govt_key")) or "州"
-        req = req.replace("首发与蔓延的州", f"首发与蔓延的{div}")
+        # 疫情可能同时波及建制州与未建制殖民地: 要求用资料里的逐州称谓
+        req = req.replace("首发与蔓延的州", "首发与蔓延的地方")
     # 政界动态: 「本期统治者活动」有数据时按事实扩写, 无该行时按政体常理演绎行踪
     # (不向模型通报「数据缺失」—— 那会引出「数据未载」式撇清句)
     if key == "politics":

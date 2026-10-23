@@ -519,6 +519,9 @@ def _reset_melt_caches():
     """熔件对象换代时清空所有按其 id 建立的缓存。"""
     _STATES_DB_BOUNDS.clear()
     _REGION_STATE_IDS_CACHE.clear()
+    _STATE_FIELDS_CACHE.clear()
+    _STATE_ZH_CACHE.clear()
+    _STATE_SPLIT_ZH_CACHE.clear()
     _LAWS_INDEX_CACHE.clear()
     _SECTION_BOUNDS_CACHE.clear()
 
@@ -2805,6 +2808,24 @@ def _state_incorporation(data, state_id):
         return 0.0
 
 
+def _state_division(incorporation, govt_key=None):
+    """州 → 行政区划称谓: 未建制 (incorporation < 1 或缺失) → 殖民地;
+    已建制按政体分州/省。"""
+    inc = None
+    if incorporation is not None:
+        try:
+            inc = float(incorporation)
+        except (TypeError, ValueError):
+            inc = None
+    if inc is None or inc < 1.0:
+        return "殖民地"
+    try:
+        from journal import _division_label
+        return _division_label(govt_key) or "州"
+    except Exception:
+        return "州"
+
+
 def _state_region_key(data, state_id):
     """州 id → 州域 key (如 STATE_HAUSALAND), 供本地化转中文名。"""
     obj = _state_object(data, state_id)
@@ -3594,7 +3615,8 @@ def _pop_budget_rates(wb, wf, dep):
 
 
 def _family_from_pop(pop, region_name, region_key=None, ig_slots=None,
-                     building_map=None, incorporation=None, harvest_conditions=None,
+                     building_map=None, incorporation=None, division=None,
+                     harvest_conditions=None,
                      pop_needs=None, hub_names=None, price_map=None, vital=None,
                      movement_names=None, workplace_ownership=None,
                      state_obj=None, building_ctx=None,
@@ -3762,6 +3784,7 @@ def _family_from_pop(pop, region_name, region_key=None, ig_slots=None,
         "religion": pop.get("religion"),
         "is_homeland": is_homeland,
         "incorporation": incorporation,
+        "division": division,
         "harvest_conditions": harvest_conditions or [],
         "workplace_pms_zh": ((building_ctx or {}).get("pms_zh")
                              if not unemployed else None),
@@ -3891,7 +3914,6 @@ def _extract_player_states(data, state_ids, ctx=None):
                     cid = int(m_cult.group(1))
                     counts[cid] = counts.get(cid, 0) + wf + dep
                 j = data.find(b'}', ob2) + 1
-    loc = _load_loc_all()
     zh_map = (build_culture_map() or {}).get("_zh") or {}
     hm = build_homeland_map()
     state_zh = (lambda sid: ctx.state_zh(sid)) if ctx else (
@@ -3903,10 +3925,9 @@ def _extract_player_states(data, state_ids, ctx=None):
             rk = ctx.state_region_key(sid)
         else:
             rk = (sobj or {}).get("region") if sobj else _state_region_key(data, sid)
-        # 州显示名: 动态命名 (naming_data.localized_name) 优先, 回退州域静态名
-        name = _state_naming_zh(sobj)
-        if not name and rk:
-            name = loc.get(rk)
+        # 州显示名: 动态命名 (naming_data.localized_name) 优先, 回退州域静态名;
+        # 分属州同州域重名时带所有者前缀 (如 比利时属海尔雷)。
+        name = state_zh(sid)
         counts = cult_by_state.get(sid) or {}
         top = None
         empty = True
@@ -3916,9 +3937,15 @@ def _extract_player_states(data, state_ids, ctx=None):
         elif rk and hm.get(rk):
             keys = sorted(hm[rk])
             top = "、".join(zh_map.get(k, k) for k in keys)
-        entry = {"id": sid, "name": name or f"州{sid}",
+        entry = {"id": sid, "name": name or "",
                  "top_culture": top, "empty": empty}
         if sobj:
+            incorp = sobj.get("incorporation")
+            try:
+                entry["incorporation"] = (float(incorp)
+                                          if incorp is not None else 0.0)
+            except (TypeError, ValueError):
+                entry["incorporation"] = 0.0
             dev = sobj.get("devastation")
             if isinstance(dev, (int, float)):
                 entry["devastation"] = round(float(dev), 3)
@@ -3932,8 +3959,9 @@ def _extract_player_states(data, state_ids, ctx=None):
                 dest = {}
                 for r in buckets:
                     tname = state_zh(r.get("target_state"))
-                    key = tname or f"州{r.get('target_state')}"
-                    dest[key] = dest.get(key, 0) + (r.get("num") or 0)
+                    if not tname:
+                        continue
+                    dest[tname] = dest.get(tname, 0) + (r.get("num") or 0)
                 top_dest = sorted(dest.items(), key=lambda kv: -kv[1])[:3]
                 entry["migration_out"] = {
                     "bucket_count": len(buckets),
@@ -3949,7 +3977,7 @@ def _extract_player_states(data, state_ids, ctx=None):
                         "weekly": round(float(iw), 4),
                         "from_states": [{"state": s, "name": state_zh(s)}
                                         for s in (em.get("immigration_states") or [])
-                                        if s is not None],
+                                        if s is not None and state_zh(s)],
                     }
                 ew = em.get("weekly_emigration")
                 if isinstance(ew, (int, float)):
@@ -3957,7 +3985,7 @@ def _extract_player_states(data, state_ids, ctx=None):
                         "weekly": round(float(ew), 4),
                         "to_states": [{"state": s, "name": state_zh(s)}
                                       for s in (em.get("emigration_states") or [])
-                                      if s is not None],
+                                      if s is not None and state_zh(s)],
                     }
         result.append(entry)
     return result
@@ -4099,6 +4127,7 @@ _WORKFORCE_SELF_OWNED_PREFIXES = ("building_subsistence_",)
 
 _STATE_FIELDS_CACHE = {}   # id(data) -> (data, {sid: {"country","region","dyn_key"}})
 _STATE_ZH_CACHE = {}       # id(data) -> (data, {sid: 中文州名})
+_STATE_SPLIT_ZH_CACHE = {} # id(data) -> (data, {sid: 带所有者前缀的中文州名})
 
 
 def _state_fields(data, sid):
@@ -4132,6 +4161,46 @@ def _state_fields_seed(data, sid, obj):
                           "dyn_key": _state_naming_key(obj)})
 
 
+def _split_state_zh_map(data):
+    """同一州域内重名的州对象 → 「所有者属+州名」显示名。
+
+    Victoria 3 的分属州 (如 1836 年 Gelre 分属比利时/尼德兰) 是同一州域下的
+    多个 state 对象, 动态州名往往相同; 只在同州域重名时加所有者前缀, 名字
+    本已不同的分属州 (如瓦隆尼亚/瓦隆宁) 保留游戏给的动态名。
+    """
+    key = id(data)
+    m = _STATE_SPLIT_ZH_CACHE.get(key)
+    if m is not None and m[0] is data:
+        return m[1]
+    loc = _load_loc_all()
+    names = build_country_id_names(data)
+    out = {}
+    for region, sids in (_state_ids_by_region(data) or {}).items():
+        if len(sids) < 2:
+            continue
+        entries = []
+        for sid in sids:
+            sobj = _state_object(data, sid)
+            base = _state_naming_zh(sobj, loc)
+            if not base:
+                base = loc.get(region) if region else None
+            if base:
+                entries.append((sid, sobj, base))
+        groups = {}
+        for sid, sobj, base in entries:
+            groups.setdefault(base, []).append((sid, sobj))
+        for base, grp in groups.items():
+            if len(grp) < 2:
+                continue
+            for sid, sobj in grp:
+                owner = (sobj or {}).get("country")
+                owner_zh = names.get(owner) if owner is not None else None
+                if owner_zh:
+                    out[sid] = f"{owner_zh}属{base}"
+    _STATE_SPLIT_ZH_CACHE[key] = (data, out)
+    return out
+
+
 def _state_zh_cached(data, sid):
     """州 id → 中文州名 (动态命名优先, 回退州域静态名; 按熔化 bytes 惰性缓存)。"""
     key = id(data)
@@ -4146,6 +4215,7 @@ def _state_zh_cached(data, sid):
     if not zh:
         rk = f.get("region")
         zh = _load_loc_all().get(rk) if rk else None
+    zh = _split_state_zh_map(data).get(sid) or zh
     m[1][sid] = zh
     return zh
 
@@ -4690,7 +4760,7 @@ def _pick_interview_set(data, state_ids, ig_slots=None, building_map=None, price
                         preferred_state=None, ruler_visited=False,
                         pops_index=None, buildings_index=None,
                         forced_family=None, rnd=None, building_objs=None,
-                        prev_interview=None, seed_year=None):
+                        prev_interview=None, seed_year=None, govt_key=None):
     """在全国候选池中随机选一栋建筑 → 取建筑内 SoL 最低与最高两个 POP
     (劳动力>MIN_POP_WORKFORCE, 与杂志各文章池同一门槛)
     分别作为「民生访谈」与「邻里富户」数据块。
@@ -4744,14 +4814,16 @@ def _pick_interview_set(data, state_ids, ig_slots=None, building_map=None, price
     # 州级上下文
     region_key = _state_region_key(data, sid)
     state_obj = _state_object(data, sid)
-    # 州显示名: 动态命名 (naming_data.localized_name) 优先, 回退州域静态名
-    region_name = _state_naming_zh(state_obj)
+    # 州显示名: 动态命名 (naming_data.localized_name) 优先, 回退州域静态名;
+    # 分属州重名时带所有者前缀 (与报纸/杂志其他地名同口径)。
+    region_name = _state_zh_cached(data, sid)
     if not region_name and region_key:
         region_name = _load_loc_all().get(region_key)
     incorporation = state_obj.get("incorporation") if state_obj else None
     if incorporation is None and state_obj:
         # 未合并殖民地: 存档不写 incorporation, 以 colony_progress 等字段标记 → 记作 0
         incorporation = 0.0
+    division = _state_division(incorporation, govt_key)
     harvest_conditions = _harvest_conditions_for(data, region_key)
     pop_needs = (state_obj or {}).get("pop_needs") or {}
     hub_names = _hub_names(state_obj)
@@ -4799,6 +4871,7 @@ def _pick_interview_set(data, state_ids, ig_slots=None, building_map=None, price
             own_block = {"summary": summary, "holders": holders}
     common = dict(region_name=region_name, region_key=region_key, ig_slots=ig_slots,
                   building_map=building_map, incorporation=incorporation,
+                  division=division,
                   harvest_conditions=harvest_conditions, pop_needs=pop_needs,
                   hub_names=hub_names, price_map=price_map,
                   state_obj=state_obj, building_ctx=building_ctx,
@@ -5316,7 +5389,11 @@ def _migration_records_zh(data, sobj):
     for r in _state_migration_buckets(sobj):
         rec = dict(r)
         rec["origin_state"] = _state_zh_from_sobj(sobj)
-        rec["target_name"] = _state_zh(data, r.get("target_state"))
+        target_name = _state_zh(data, r.get("target_state"))
+        if not target_name:
+            # 运行时州 id 已释放/重排且无上一年映射: 省略该条, 不写裸 id。
+            continue
+        rec["target_name"] = target_name
         cid = r.get("culture_id")
         rec["culture_zh"] = culture_id_to_name(cid) if cid is not None else None
         rec["culture_key"] = culture_id_to_key(cid) if cid is not None else None
@@ -6289,6 +6366,9 @@ class SaveContext:
         self._pops = {}            # state_ids_tuple -> {pid: obj}
         self._state_obj_cache = {} # sid -> obj (按州惰性缓存)
         self._state_zh_cache = {}
+        # 上一年快照的 state_id_map: 运行时州 id 重排后, 仍能按旧 id 回查
+        # 州域与所有者, 避免把已释放的 id 写成「州480」。
+        self.prev_state_map = {}
         self._buildings = {}       # state_ids_tuple -> (by_state, btype_map, objs)
         self.char_cache = {}       # ids_tuple -> {cid: info}
         self._formations = None
@@ -6338,15 +6418,49 @@ class SaveContext:
         return obj.get("region") if obj else None
 
     def state_zh(self, sid):
-        """州 id → 中文名 (动态命名优先, 回退州域静态名; 按州缓存)。"""
+        """州 id → 中文名 (动态命名优先, 回退州域静态名; 按州缓存)。
+
+        州对象已被运行时重排/释放时, 用上一年 state_id_map 的州域与所有者
+        找回当前同名州; 仍找不到返回 None, 由调用方省略该地名。"""
         if sid not in self._state_zh_cache:
             obj = self.state_object(sid)
             zh = _state_naming_zh(obj)
             if not zh:
                 rk = obj.get("region") if obj else None
                 zh = (_load_loc_all().get(rk) or rk) if rk else None
+            if not zh:
+                zh = self._state_zh_from_prev(sid)
+            else:
+                zh = _split_state_zh_map(self.data).get(sid) or zh
             self._state_zh_cache[sid] = zh
         return self._state_zh_cache[sid]
+
+    def _state_zh_from_prev(self, sid):
+        """失效州 id → 上一年同州域、同所有者的当前州名; 无匹配返回旧名。"""
+        rec = (self.prev_state_map or {}).get(str(sid))
+        if not isinstance(rec, dict):
+            return None
+        region = rec.get("region")
+        want = rec.get("country")
+        candidates = []
+        if region:
+            candidates = list((_state_ids_by_region(self.data) or {}).get(region) or [])
+        # 优先同所有者 (分属州的两半不会串名), 其次同州域任一当前州
+        for cand in candidates:
+            if cand == sid:
+                continue
+            cobj = self.state_object(cand)
+            if cobj and want is not None and cobj.get("country") == want:
+                czh = _state_naming_zh(cobj) or _load_loc_all().get(region)
+                return czh
+        for cand in candidates:
+            if cand == sid:
+                continue
+            cobj = self.state_object(cand)
+            czh = _state_naming_zh(cobj) or _load_loc_all().get(region)
+            if czh:
+                return czh
+        return rec.get("name")
 
     def player_states(self, state_ids):
         """玩家州摘要列表 (复用本上下文的 POP 与州对象缓存)。"""
@@ -6908,7 +7022,9 @@ def _pool_railway_data(melted, snap, ctx, rnd, country, cid, data):
     hub_names = _hub_names(ctx.state_object(sid))
     city_hub = hub_names[0] if hub_names else None
     st_name = ctx.state_zh(sid) or "未知州"
-    div = _pool_division_label(snap)
+    _st_entry = next((s for s in (snap.get("states") or [])
+                      if s.get("id") == sid), {})
+    div = _st_entry.get("division") or _pool_division_label(snap)
     if div and city_hub:
         main = f"本期铁道主线：{st_name}{div}{city_hub}。"
     else:
@@ -10495,6 +10611,13 @@ _PENAL_FRAMEWORK_WEIGHTS = (
 )
 
 # 破案判定: 基础难度 (按案件类型) 与法律/机构/身份修正
+# 结局门槛 (2026-10 调整): 定罪 55、无罪 35, 让「破案未定罪」只留给证据薄弱
+# 或贵势庇护的案件, 避免无罪开释成为多数结局。
+_CRIME_CONVICT_SCORE = 55
+_CRIME_ACQUIT_SCORE = 35
+# 破案基础分整体上移: 19 世纪案卷的「破案」多指锁定嫌疑人, 不等于定罪;
+# 上移后定罪线更贴近实际侦办能力, 避免多数案件停在悬案。
+_CRIME_SOLVE_BONUS = 8
 _CRIME_SOLVE_BASE = {
     "theft": 35, "blackmail": 40, "arson": 45, "robbery": 50,
     "assault": 55, "murder": 60, "kidnapping": 42, "terrorism": 30,
@@ -10721,9 +10844,10 @@ def _crime_solve_assessment(case, laws, insts, victim, murderer, witness):
         rad = (case.get("movement") or {}).get("radicalism")
         if isinstance(rad, (int, float)):
             score += -5 if rad >= 60 else (5 if rad <= 30 else 0)
+    score += _CRIME_SOLVE_BONUS
     score = max(0, min(100, score))
-    tier = ("convicted" if score >= 65
-            else "acquitted" if score >= 45 else "unsolved")
+    tier = ("convicted" if score >= _CRIME_CONVICT_SCORE
+            else "acquitted" if score >= _CRIME_ACQUIT_SCORE else "unsolved")
     return {"score": round(score, 1), "tier": tier}
 
 
@@ -10779,9 +10903,9 @@ def _crime_culprit_name(culprit, female_pct, seed):
 
 
 def _crime_framing_chance(cfg, laws, insts, case, victim, murderer):
-    """蒙冤开释概率: config 默认 0.4, 侦办能力弱/嫌疑人受歧视或下层/无目击物证案件上浮。
+    """蒙冤开释概率: config 默认 0.55, 侦办能力弱/嫌疑人受歧视或下层/无目击物证案件上浮。
     纯函数 (全部来自已播种数据与配置), 同案恒定。"""
-    chance = float(cfg.get("crime_framing_chance", 0.4) or 0.4)
+    chance = float(cfg.get("crime_framing_chance", 0.55) or 0.55)
     police = next((l for l in _POLICE_LAW_SOLVE if l in (laws or [])), None)
     if police in ("law_no_police", "law_local_police"):
         chance += 0.15
@@ -10798,13 +10922,13 @@ def _crime_framing_chance(cfg, laws, insts, case, victim, murderer):
     if case.get("crime_type") in ("theft", "robbery", "arson", "smuggling",
                                   "forgery", "counterfeiting"):
         chance += 0.05
-    return max(0.05, min(0.85, chance))
+    return max(0.35, min(0.9, chance))
 
 
 def _crime_miscarriage_chance(cfg, laws, insts, case, victim, murderer):
-    """错判入狱概率: config 默认 0.12, 侦办能力弱/嫌疑人受歧视或下层时上浮。
+    """错判入狱概率: config 默认 0.16, 侦办能力弱/嫌疑人受歧视或下层时上浮。
     纯函数, 同案恒定。"""
-    chance = float(cfg.get("crime_miscarriage_chance", 0.12) or 0.12)
+    chance = float(cfg.get("crime_miscarriage_chance", 0.16) or 0.16)
     police = next((l for l in _POLICE_LAW_SOLVE if l in (laws or [])), None)
     if police in ("law_no_police", "law_local_police"):
         chance += 0.08
@@ -11110,8 +11234,8 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
         if trick:
             solve["score"] = max(0.0, min(100.0,
                                           solve["score"] + trick["solve_delta"]))
-            solve["tier"] = ("convicted" if solve["score"] >= 65
-                             else "acquitted" if solve["score"] >= 45
+            solve["tier"] = ("convicted" if solve["score"] >= _CRIME_CONVICT_SCORE
+                             else "acquitted" if solve["score"] >= _CRIME_ACQUIT_SCORE
                              else "unsolved")
         outcome = {
             "framework": _penal_orientation_text(fw),
@@ -12722,11 +12846,13 @@ def _pool_epidemic_data(melted, snap, ctx, rnd, country, cid, data):
         t if t.lstrip().startswith("- ") else f"- {t}" for t in pop_lines)
 
     state_rows = "\n".join(
-        f"- {_journal._region_with_division(s.get('name'), div)}{s.get('status')}："
+        f"- {_journal._region_with_division(s.get('name'), s.get('division') or div)}"
+        f"{s.get('status')}："
         f"累计染病{_fmt(s.get('infected'))}人"
-        f"（约占该{div}人口{s.get('infection_rate_pct')}%）、死亡{_fmt(s.get('deaths'))}人"
+        f"（约占该{s.get('division') or div}人口{s.get('infection_rate_pct')}%）、"
+        f"死亡{_fmt(s.get('deaths'))}人"
         for s in states[:5])
-    extra_states = (f"\n- 另有{len(states) - 5}{div}情形从略。"
+    extra_states = (f"\n- 另有{len(states) - 5}处州与殖民地情形从略。"
                     if len(states) > 5 else "")
     waves_txt = "分多波袭来" if (ob.get("waves") or 1) > 1 else "一波未平"
     techs_txt = "、".join(resp.get("techs") or []) or "（未掌握相关科技）"
@@ -12743,8 +12869,9 @@ def _pool_epidemic_data(melted, snap, ctx, rnd, country, cid, data):
             f"在我国流行，本年已是第{ob.get('age')}年，预计持续{ob.get('total_duration')}年"
             f"（{waves_txt}）。\n"
             f"- 传播途径：{ob.get('trans')}；本时代应对此病的通行手段：{ob.get('measures')}。\n"
-            f"- 首发与蔓延：疫情首发于{_journal._region_with_division(origin.get('name'), div)}，"
-            f"本年波及{len(states)}个{div}。\n"
+            f"- 首发与蔓延：疫情首发于"
+            f"{_journal._region_with_division(origin.get('name'), origin.get('division') or div)}，"
+            f"本年波及{len(states)}个州与殖民地。\n"
             f"{state_rows}{extra_states}\n"
             f"- 全国累计染病{_fmt(nat.get('infected'))}人、死亡{_fmt(nat.get('deaths'))}人。"),
         "healers": (
@@ -12752,9 +12879,11 @@ def _pool_epidemic_data(melted, snap, ctx, rnd, country, cid, data):
             f"卫生机构{resp.get('health_institution')}，相关科技：{techs_txt}。\n"
             f"- 疫区人物样本（真实居民档案）：\n{pop_txt}"),
         "households": (
-            f"- 疫区实况：最重疫区{_journal._region_with_division(top.get('name'), div)}"
+            f"- 疫区实况：最重疫区"
+            f"{_journal._region_with_division(top.get('name'), top.get('division') or div)}"
             f"累计染病{_fmt(top.get('infected'))}人"
-            f"（约占该{div}人口{top.get('infection_rate_pct')}%）、死亡{_fmt(top.get('deaths'))}人。\n"
+            f"（约占该{top.get('division') or div}人口{top.get('infection_rate_pct')}%）、"
+            f"死亡{_fmt(top.get('deaths'))}人。\n"
             + (f"- 本年疫情新传至："
                f"{'、'.join(_journal._region_with_division(x, div) for x in ob.get('spread_to'))}。\n"
                if ob.get('spread_to') else "- 本年疫情尚无扩散。\n")
@@ -12763,7 +12892,7 @@ def _pool_epidemic_data(melted, snap, ctx, rnd, country, cid, data):
         "aftermath": (
             f"- 伤亡结算：全国累计染病{_fmt(nat.get('infected'))}人、"
             f"死亡{_fmt(nat.get('deaths'))}人；疫情最重的州为"
-            f"{_journal._region_with_division(top.get('name'), div)}"
+            f"{_journal._region_with_division(top.get('name'), top.get('division') or div)}"
             f"（死亡{_fmt(top.get('deaths'))}人）。\n"
             + ("- 本年已是疫期最后一年，疫情渐入尾声，善后与反思方兴未艾。"
                if ob.get("age") >= ob.get("total_duration")
@@ -14406,9 +14535,10 @@ def _assemble_ruler_activity(melted, snap, country_id, buildings_index=None,
     # 行政区划后缀 (省/州, 随政体): 引用州名时拼在州名后, 如「走访了西海地省…」
     div = _pool_division_label(snap)
 
-    def _place(state_name, is_state):
-        """州名 + 行政区划后缀 (如 西海地省); 首都等非州名原样返回。"""
-        return f"{state_name}{div}" if (is_state and div) else state_name
+    def _place(state_name, is_state, division=None):
+        """州名 + 行政区划后缀 (如 西海地省/贝宁殖民地); 首都等非州名原样返回。"""
+        d = division or div
+        return f"{state_name}{d}" if (is_state and d) else state_name
 
     pool = list(_RULER_ACTIVITY_POOL)
     tried = set()
@@ -14426,7 +14556,8 @@ def _assemble_ruler_activity(melted, snap, country_id, buildings_index=None,
                 building_type_map=building_type_map,
                 building_objs=building_objs)
             if bld:
-                where = _place(st.get("name"), bool(st.get("name"))) \
+                where = _place(st.get("name"), bool(st.get("name")),
+                               st.get("division")) \
                     if st.get("name") else (capital or "某地")
                 own = ""
                 # 金融区/庄园的自持份额天然属于本楼从业者, 追加所有权说明只是同义反复
@@ -14453,7 +14584,8 @@ def _assemble_ruler_activity(melted, snap, country_id, buildings_index=None,
                 continue
             sid = visit_pop_obj.get("location")
             st = next((s for s in states if s.get("id") == sid), {})
-            stname = _place(st.get("name"), bool(st.get("name"))) \
+            stname = _place(st.get("name"), bool(st.get("name")),
+                            st.get("division")) \
                 if st.get("name") else (capital or "某地")
             culture = culture_id_to_name(visit_pop_obj.get("culture")) or ""
             rel_zh = _religion_zh(visit_pop_obj.get("religion"))
@@ -14879,6 +15011,8 @@ def build_journal_data(snap):
     data["election"] = snap.get("election")
     data["political_movements"] = snap.get("political_movements") or []
     data["states"] = snap.get("states") or []
+    # 州 id → 州域/所有者/显示名: 供下一年解析已被运行时重排的旧 id
+    data["state_id_map"] = snap.get("state_id_map") or {}
     # 疫情专题: 当年疫情状态 (active=false 时各板块不发送)
     data["epidemic"] = snap.get("epidemic") or {}
     data["events"] = []
@@ -15009,9 +15143,29 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
         snap["player"] = (build_country_id_names(melted, index).get(cid)
                           or names.get(tag, tag))
     state_ids = (country or {}).get("states") or []
+    # 上一年快照: 州情/股市同比与失效州 id 回退共用, 只读一次。
+    prev_snap = None
+    if journal_dir and snap.get("year") and snap.get("year") > 1:
+        prev_snap = _load_prev_year_snapshot(
+            journal_dir, snap.get("year"), snap.get("player"), tag=player_tag)
+    ctx.prev_state_map = ((prev_snap or {}).get("state_id_map") or {})
     pops = ctx.aggregate_pops(state_ids)
     prim_cultures = _get_primary_cultures(melted, state_ids)
     snap["states"] = ctx.player_states(state_ids)
+    # 行政区划称谓随「该州是否已建制」而非全国政体: 殖民地一律称殖民地。
+    for _st in snap["states"]:
+        _st["division"] = _state_division(_st.get("incorporation"),
+                                          snap.get("govt"))
+    # 州 id → 州域/所有者/显示名: 供下一年解析已被运行时重排的旧 id。
+    _state_map = dict(ctx.prev_state_map or {})
+    for _st in snap["states"]:
+        _obj = ctx.state_object(_st.get("id"))
+        _state_map[str(_st.get("id"))] = {
+            "region": (_obj or {}).get("region"),
+            "country": (_obj or {}).get("country"),
+            "name": _st.get("name"),
+        }
+    snap["state_id_map"] = _state_map
     mapped = []
     for i, c in enumerate(pops["cultures"]):
         cname = culture_id_to_name(c["name"])
@@ -15094,7 +15248,8 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
                                     forced_family=forced_family, rnd=interview_rnd,
                                     building_objs=building_objs,
                                     prev_interview=prev_interview,
-                                    seed_year=snap.get("year"))
+                                    seed_year=snap.get("year"),
+                                    govt_key=snap.get("govt"))
     snap["family_interview"] = interview.get("family_interview")
     snap["top_sol_peer"] = interview.get("top_sol_peer")
     snap["unemployed_interview"] = interview.get("unemployed_interview")
@@ -15129,7 +15284,7 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     # 州情风味层 + 股市动态 (幂等; 无 journal_dir 时仍计算当前年, 不做同比)
     try:
         _attach_snapshot_extras(melted, snap, ctx, country, cid,
-                                journal_dir=journal_dir)
+                                journal_dir=journal_dir, prev_snap=prev_snap)
     except Exception as e:
         print(f"[snapshot-extras] 州情/股市附加层失败, 跳过: {e}")
     # 疆域图 (报纸社论板块): 几何缓存缺失或解析失败时 snap["map"] 为 None,
@@ -16811,25 +16966,26 @@ def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
                                  infra_f["sat_desc"])
     rail_txt = infra_f["rail_txt"]
     incorp = sobj.get("incorporation")
+    div = _state_division(incorp, snap.get("govt"))
     # 路网自然语句: 档位名与描述以逗号衔接, 饱和度/铁路只留描述, 不套括号
     if incorp is not None and incorp < 1:
-        lines.append(f"- 州情·路网：{state_zh}尚未完全并入本土，{rb_zh}，{rb_desc}；"
+        lines.append(f"- {div}情·路网：{state_zh}尚未完全并入本土，{rb_zh}，{rb_desc}；"
                      f"{sat_desc}{rail_txt}。")
     else:
-        lines.append(f"- 州情·路网：{state_zh}{rb_zh}，{rb_desc}；"
+        lines.append(f"- {div}情·路网：{state_zh}{rb_zh}，{rb_desc}；"
                      f"{sat_desc}{rail_txt}。")
     # ---- 行政 ----
     cover = _admin_cover(melted, ctx, snap, cid, state_ids)
     ab_key, ab_zh, ab_desc = cover["band"]
-    admin_bits = [f"- 州情·行政：{state_zh}{ab_zh}，{ab_desc}"]
+    admin_bits = [f"- {div}情·行政：{state_zh}{ab_zh}，{ab_desc}"]
     if incorp is not None and incorp < 1:
-        admin_bits.append(f"该州并入进度约{round(incorp * 100)}%，政令多经殖民衙门中转")
+        admin_bits.append(f"该{div}并入进度约{round(incorp * 100)}%，政令多经殖民衙门中转")
     elif snap.get("capital_id") == sid:
         admin_bits.append("首府所在，衙门文书最为齐全")
     n_admin = sum(1 for b in by_state.get(sid, [])
                   if bmap.get(b) == "building_government_administration")
     if n_admin:
-        admin_bits.append(f"州内设行政机构约{n_admin}处")
+        admin_bits.append(f"{div}内设行政机构约{n_admin}处")
     lines.append("；".join(admin_bits) + "。")
     # ---- 社会演进 ----
     lit_pct, unemp_pct = _crime_state_stats(pops, sid)
@@ -16837,12 +16993,12 @@ def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
     prev_soc = _state_social_prev(snap, prev_snap)
     pv = prev_soc.get(str(sid)) or {}
     if lit_pct is not None:
-        lit_txt = f"州识字率约{lit_pct:.0f}%（{_state_literacy_band(lit_pct)}）"
+        lit_txt = f"{div}识字率约{lit_pct:.0f}%（{_state_literacy_band(lit_pct)}）"
         if isinstance(pv.get("literacy"), (int, float)):
             dv = lit_pct - pv["literacy"]
             if abs(dv) >= 0.5:
                 lit_txt += f"，较上年{'提高' if dv > 0 else '下降'}约{abs(dv):.1f}个百分点"
-        lines.append(f"- 州情·识字：{lit_txt}。")
+        lines.append(f"- {div}情·识字：{lit_txt}。")
     ps = sobj.get("pop_statistics") or {}
     sol = _state_pop_avg_sol(pops, sid)
     if sol is None:
@@ -16853,13 +17009,13 @@ def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
             band = sol_band(sol)
         except Exception:
             band = None
-        lines.append(f"- 州情·民生：当地民众生活水平约{round(sol, 1)}"
+        lines.append(f"- {div}情·民生：当地民众生活水平约{round(sol, 1)}"
                      + (f"（{band}）" if band else "") + "。")
     if unemp_pct is not None and unemp_pct >= 0.5:
-        lines.append(f"- 州情·生计：失业率约{unemp_pct:.0f}%"
+        lines.append(f"- {div}情·生计：失业率约{unemp_pct:.0f}%"
                      f"（{_state_unemp_band(unemp_pct)}）。")
     if rad_pct >= 0.05:
-        lines.append(f"- 州情·政情：激进派占比约{rad_pct:.1f}%，"
+        lines.append(f"- {div}情·政情：激进派占比约{rad_pct:.1f}%，"
                      f"属「{_STATE_TURMOIL_ZH[min(band_n, 3)]}」。")
     ms = sobj.get("last_week_pop_migration_statistics") or {}
     wim = ms.get("weekly_immigration") or 0
@@ -16867,19 +17023,19 @@ def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
     if wim or wem:
         if wim > wem:
             dests = [ctx.state_zh(s2) for s2 in (ms.get("immigration_states") or [])[:2]]
-            lines.append("- 州情·迁移：周入移民多于周出，外地人口陆续迁入"
+            lines.append(f"- {div}情·迁移：周入移民多于周出，外地人口陆续迁入"
                          + (f"（主要来自{'、'.join(dests)}）" if dests else "") + "。")
         else:
             dests = [ctx.state_zh(s2) for s2 in (ms.get("emigration_states") or [])[:2]]
-            lines.append("- 州情·迁移：人口外流多于迁入"
+            lines.append(f"- {div}情·迁移：人口外流多于迁入"
                          + (f"（多流向{'、'.join(dests)}）" if dests else "") + "。")
     try:
         poll = _state_region_pollution_map(melted).get(sobj.get("region"))
         if isinstance(poll, (int, float)):
             band = _state_pollution_band(poll)
             phrase = _STATE_POLLUTION_PHRASES.get(band, "")
-            lines.append(f"- 州情·环境：{phrase}，污染影响{band}。"
-                         if phrase else f"- 州情·环境：污染影响{band}。")
+            lines.append(f"- {div}情·环境：{phrase}，污染影响{band}。"
+                         if phrase else f"- {div}情·环境：污染影响{band}。")
     except Exception:
         pass
     # 荒废度: 一句短语 + 档位 (与路网同口径; 仅在有实际荒废时写)
@@ -16892,24 +17048,24 @@ def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
             dev_band = None
         if dev_band:
             dphrase = _STATE_DEVASTATION_PHRASES.get(dev_band, "")
-            lines.append(f"- 州情·荒废：{dphrase}，荒废度{dev_band}。"
-                         if dphrase else f"- 州情·荒废：荒废度{dev_band}。")
+            lines.append(f"- {div}情·荒废：{dphrase}，荒废度{dev_band}。"
+                         if dphrase else f"- {div}情·荒废：荒废度{dev_band}。")
     urban_lv = infra_f["urban_lv"]
     hubs = _hub_names(sobj) or []
     tram_txt = infra_f["tram_txt"]
     if urban_lv <= 0:
-        lines.append("- 州情·城邑：多为乡村聚落，城邑寥落。")
+        lines.append(f"- {div}情·城邑：多为乡村聚落，城邑寥落。")
     elif urban_lv < 5 and not any(hubs):
-        lines.append(f"- 州情·城邑：城邑初兴，街巷渐次成形{tram_txt}。")
+        lines.append(f"- {div}情·城邑：城邑初兴，街巷渐次成形{tram_txt}。")
     elif urban_lv < 10:
-        lines.append(f"- 州情·城邑：市镇渐成规模，街巷纵横、商旅往来{tram_txt}。")
+        lines.append(f"- {div}情·城邑：市镇渐成规模，街巷纵横、商旅往来{tram_txt}。")
     elif urban_lv < 20:
-        lines.append(f"- 州情·城邑：城邑繁盛，市廛栉比、商贾辐辏{tram_txt}。")
+        lines.append(f"- {div}情·城邑：城邑繁盛，市廛栉比、商贾辐辏{tram_txt}。")
     else:
-        lines.append(f"- 州情·城邑：都会气象，楼宇连云、人烟辐辏{tram_txt}。")
+        lines.append(f"- {div}情·城邑：都会气象，楼宇连云、人烟辐辏{tram_txt}。")
     mosaic = _state_pop_mosaic(pops, sid)
     if mosaic:
-        lines.append(f"- 州情·人群：{mosaic}。")
+        lines.append(f"- {div}情·人群：{mosaic}。")
     # 结构化州情档位 (2026-09): 供「衣食住行」素材层作州级信号门 (路网/铁路/
     # 城邑/公共马车), 不必从自然语言行反解。旧快照无此字段时该层自动不开槽。
     facts = {k: infra_f[k] for k in ("road_key", "sat_key", "rail_key",
@@ -18619,7 +18775,8 @@ def _stock_market_data(melted, snap, ctx, country, cid, prev_snap=None,
     }
 
 
-def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None):
+def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None,
+                            prev_snap=None):
     """快照附加层 (幂等): 州级社会指标 + 采访州情速写 + 全国演进 + 股市动态。"""
     try:
         _cfg = _journal.load_config()
@@ -18640,8 +18797,7 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None):
         snap["trade"] = _extract_trade_summary(ctx, state_ids, price_map)
     except Exception:
         snap["trade"] = None
-    prev_snap = None
-    if journal_dir and year and year > 1:
+    if prev_snap is None and journal_dir and year and year > 1:
         prev_snap = _load_prev_year_snapshot(
             journal_dir, year, snap.get("player"), tag=snap.get("player_tag"))
     if _cfg.get("state_flavor_enabled", True):
@@ -19472,9 +19628,10 @@ def _simulate_epidemic_year(melted, snap, ctx, year, ledger):
         incorporation = (sobj or {}).get("incorporation")
         incorporated = incorporation is None or incorporation >= 1.0
         m_state = m_base + (m_inst if incorporated else 0.0)
-        name_of[sid] = loc.get(rk) or f"州{sid}"
+        name_of[sid] = ctx.state_zh(sid) or loc.get(rk) or ""
         state_ctx[sid] = {
             "pop": pop, "pollution": pollution,
+            "division": _state_division(incorporation, snap.get("govt")),
             "band": _epidemic_urban_band(by_state, btype_map, objs, sid, workforce),
             "harvest_disease": "disease_outbreak" in harvest_cache.get(rk, []),
             "malaria": rk in malaria_regions,
@@ -19615,6 +19772,7 @@ def _simulate_epidemic_year(melted, snap, ctx, year, ledger):
                 status = "渐息"
             state_rows.append({
                 "sid": sid, "name": name_of[sid], "status": status,
+                "division": sc["division"],
                 "since": st["since"],
                 "infected": st["infected"], "deaths": st["deaths"],
                 "infection_rate_pct": round(
