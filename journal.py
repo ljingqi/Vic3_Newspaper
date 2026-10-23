@@ -124,6 +124,11 @@ DEFAULT_CONFIG = {
     # 杂志事实层缓存: 首次构建后落盘 magazine_data_<年>.json,
     # 同年重跑直接复用, 不再读熔件/重跑约 7s 的数据构建
     "magazine_data_cache_enabled": True,
+    # LLM 全局并发上限与重试 (P4): 报纸板块与杂志共享同一闸门;
+    # <=0 表示不限流 (旧行为)。资源不足/超时按 Retry-After 或指数退避重试。
+    "llm_max_concurrency": 6,
+    "llm_retries": 4,
+    "llm_timeout": 120,
     # 刑事案例结局引擎 (刑法框架/破案/判决 三层), 关闭后走简化结局
     "crime_outcome_engine": True,
     # 罪案蒙冤结局 (2026, 19世纪司法现实): 无罪开释中「无辜蒙冤被诬」占比 (默认约40%),
@@ -7676,6 +7681,41 @@ def generate_newspaper(data, cfg, history=None):
 # DeepSeek API
 # ---------------------------------------------------------------------------
 
+# 全局 LLM 并发闸门 (P4): 报纸板块与杂志两条线共享一个上限, 避免同时打满
+# 触发上游限流/排队超时。上限从 config.llm_max_concurrency 读取 (默认 6),
+# <=0 表示不加闸门 (旧行为)。只包住单次 HTTP 请求, 退避等待不占名额。
+_LLM_LIMIT_LOCK = threading.Lock()
+_LLM_SEM = None
+_LLM_SEM_N = 0
+
+
+def _llm_limiter(cfg):
+    global _LLM_SEM, _LLM_SEM_N
+    try:
+        n = int(cfg.get("llm_max_concurrency", 6) or 0)
+    except (TypeError, ValueError):
+        n = 6
+    if n <= 0:
+        return None
+    with _LLM_LIMIT_LOCK:
+        if _LLM_SEM is None or _LLM_SEM_N != n:
+            _LLM_SEM = threading.BoundedSemaphore(n)
+            _LLM_SEM_N = n
+    return _LLM_SEM
+
+
+def _llm_retry_delay(err, attempt):
+    """资源不足/超时的退避秒数: 优先 Retry-After, 否则指数退避 + 抖动。"""
+    resp = getattr(err, "response", None)
+    retry_after = resp.headers.get("Retry-After") if resp is not None else None
+    if retry_after:
+        try:
+            return max(1.0, float(retry_after))
+        except (TypeError, ValueError):
+            pass
+    return min(60.0, 2.0 ** attempt) * (0.7 + random.random() * 0.6)
+
+
 def call_deepseek(messages, cfg, retries=3):
     # 提示词侧统一清理汉字与数字之间的空格 (如「死亡 174,057 人」→「死亡174,057人」),
     # 日志与发送都用清理后的文本, 与输出侧 clean_number_spaces 规范一致。
@@ -7688,6 +7728,12 @@ def call_deepseek(messages, cfg, retries=3):
         "Content-Type": "application/json",
     }
     max_tokens = cfg.get("max_tokens", 2500)
+    timeout = cfg.get("llm_timeout", 120)
+    try:
+        retries = max(1, int(cfg.get("llm_retries", retries) or retries))
+    except (TypeError, ValueError):
+        pass
+    limiter = _llm_limiter(cfg)
     last_err = None
     for i in range(retries):
         payload = {
@@ -7700,7 +7746,14 @@ def call_deepseek(messages, cfg, retries=3):
             # 关闭思考模式, 加快生成并避免 reasoning 占满预算
             payload["thinking"] = {"type": "disabled"}
         try:
-            resp = requests.post(url, json=payload, headers=headers, timeout=120)
+            if limiter is not None:
+                limiter.acquire()
+            try:
+                resp = requests.post(url, json=payload, headers=headers,
+                                     timeout=timeout)
+            finally:
+                if limiter is not None:
+                    limiter.release()
             resp.raise_for_status()
             data = resp.json()
             choice = data["choices"][0]
@@ -7726,7 +7779,10 @@ def call_deepseek(messages, cfg, retries=3):
             last_err = e
             log(f"DeepSeek 调用失败 (第{i + 1}/{retries}次): {e}")
         if i < retries - 1:
-            time.sleep(3 * (i + 1))
+            delay = _llm_retry_delay(last_err, i)
+            if delay >= 2:
+                log(f"{delay:.1f}s 后重试")
+            time.sleep(delay)
     raise last_err if last_err else Exception("生成失败")
 
 # ---------------------------------------------------------------------------
