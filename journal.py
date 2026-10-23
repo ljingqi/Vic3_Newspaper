@@ -121,6 +121,9 @@ DEFAULT_CONFIG = {
     # 杂志文章池大小与固定组合 (调试用)
     "magazine_pool_size": 3,
     "magazine_pool_override": None,
+    # 杂志事实层缓存: 首次构建后落盘 magazine_data_<年>.json,
+    # 同年重跑直接复用, 不再读熔件/重跑约 7s 的数据构建
+    "magazine_data_cache_enabled": True,
     # 刑事案例结局引擎 (刑法框架/破案/判决 三层), 关闭后走简化结局
     "crime_outcome_engine": True,
     # 罪案蒙冤结局 (2026, 19世纪司法现实): 无罪开释中「无辜蒙冤被诬」占比 (默认约40%),

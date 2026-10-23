@@ -22,6 +22,7 @@ journal.py 的分板块报纸生成管线。
   python journal_save.py continue          续传: 沿用该国家最新文件夹(海地→海地2),
                                            停止后重启不再新建文件夹; 缺当年报纸则先补生成
 """
+import hashlib
 import io
 import json
 import math
@@ -18786,6 +18787,142 @@ def _snapshot_cache_path(journal_dir, folder, year):
     return os.path.join(journal_dir, folder, "data", f"snapshot_{year}.json")
 
 
+# 杂志事实层缓存 (P3): 首次构建后落盘, 重跑同一年时直接读几十 KB,
+# 不再 load_melted + 重跑约 7s 的 build_magazine_data。
+MAGAZINE_DATA_CACHE_VERSION = 1
+_MAGAZINE_DATA_KEYS = ("country_id", "year", "save_date", "wars",
+                       "last_year_wars", "prev_year_wars", "war_goals",
+                       "epidemic")
+
+
+def _magazine_data_cache_path(session_dir, year):
+    return os.path.join(session_dir, "data", f"magazine_data_{year}.json")
+
+
+# JSON 往返会丢两类类型: 元组变成数组、整数键变成字符串。杂志事实层里
+# state_flavors 用州 id(int) 作键、movie.pop_key 是元组, 因此用一个极小的
+# 标记编码保证往返后与内存对象完全相等 (保存前会自校验, 不等则不落盘)。
+_MAG_TAG = "\u0001$"
+_MAG_TUPLE = "\u0001t"
+
+
+def _magazine_json_encode(obj):
+    if isinstance(obj, dict):
+        out = {}
+        for k, v in obj.items():
+            if isinstance(k, str):
+                nk = k
+            elif isinstance(k, bool):
+                nk = "\u0001b:" + ("1" if k else "0")
+            elif isinstance(k, int):
+                nk = "\u0001i:" + str(k)
+            elif isinstance(k, float):
+                nk = "\u0001f:" + repr(k)
+            else:
+                raise TypeError(f"不支持的键类型: {type(k).__name__}")
+            out[nk] = _magazine_json_encode(v)
+        return out
+    if isinstance(obj, list):
+        return [_magazine_json_encode(v) for v in obj]
+    if isinstance(obj, tuple):
+        return {_MAG_TAG: _MAG_TUPLE,
+                "v": [_magazine_json_encode(v) for v in obj]}
+    if isinstance(obj, (str, int, float, bool)) or obj is None:
+        return obj
+    raise TypeError(f"不支持的值类型: {type(obj).__name__}")
+
+
+def _magazine_json_decode(obj):
+    if isinstance(obj, list):
+        return [_magazine_json_decode(v) for v in obj]
+    if isinstance(obj, dict):
+        if obj.get(_MAG_TAG) == _MAG_TUPLE:
+            return tuple(_magazine_json_decode(v) for v in (obj.get("v") or []))
+        out = {}
+        for k, v in obj.items():
+            if k.startswith("\u0001i:"):
+                out[int(k[3:])] = _magazine_json_decode(v)
+            elif k.startswith("\u0001f:"):
+                out[float(k[3:])] = _magazine_json_decode(v)
+            elif k.startswith("\u0001b:"):
+                out[k[3:] == "1"] = _magazine_json_decode(v)
+            else:
+                out[k] = _magazine_json_decode(v)
+        return out
+    return obj
+
+
+def _magazine_data_digest(snap):
+    """杂志事实层依赖的快照字段摘要 (战争/疫情/年份/玩家)。"""
+    payload = {k: snap.get(k) for k in _MAGAZINE_DATA_KEYS}
+    blob = json.dumps(payload, ensure_ascii=False, sort_keys=True)
+    return hashlib.sha1(blob.encode("utf-8")).hexdigest()
+
+
+def _load_magazine_data_cache(session_dir, year, cfg, snap):
+    """读杂志事实层缓存; 存档/快照/参数任一变化则视为失效返回 None。"""
+    if not session_dir or not year:
+        return None
+    path = _magazine_data_cache_path(session_dir, year)
+    try:
+        with open(path, "r", encoding="utf-8") as fp:
+            payload = json.load(fp)
+    except (OSError, ValueError):
+        return None
+    meta = payload.get("_meta") if isinstance(payload, dict) else None
+    data = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(meta, dict) or not isinstance(data, dict):
+        return None
+    save_name, save_mtime = _current_save_stamp()
+    mt = meta.get("save_mtime")
+    mt_ok = isinstance(mt, (int, float)) and abs(mt - save_mtime) < 1e-6
+    if not (meta.get("version") == MAGAZINE_DATA_CACHE_VERSION
+            and meta.get("year") == year
+            and meta.get("save_name") == save_name
+            and mt_ok
+            and meta.get("digest") == _magazine_data_digest(snap)
+            and meta.get("pool_override") == cfg.get("magazine_pool_override")
+            and meta.get("pool_size") == cfg.get("magazine_pool_size", 3)):
+        return None
+    return _magazine_json_decode(data)
+
+
+def _save_magazine_data_cache(session_dir, year, data, cfg, snap):
+    """把杂志事实层落盘 (原子替换), 供同年重跑直接复用。"""
+    if not session_dir or not year or not isinstance(data, dict):
+        return
+    try:
+        encoded = _magazine_json_encode(data)
+        if _magazine_json_decode(encoded) != data:
+            print("杂志事实层缓存跳过: 类型往返不自洽")
+            return
+    except (TypeError, ValueError) as e:
+        print(f"杂志事实层缓存跳过: {e}")
+        return
+    save_name, save_mtime = _current_save_stamp()
+    payload = {
+        "_meta": {
+            "version": MAGAZINE_DATA_CACHE_VERSION,
+            "year": year,
+            "save_name": save_name,
+            "save_mtime": save_mtime,
+            "digest": _magazine_data_digest(snap),
+            "pool_override": cfg.get("magazine_pool_override"),
+            "pool_size": cfg.get("magazine_pool_size", 3),
+        },
+        "data": encoded,
+    }
+    path = _magazine_data_cache_path(session_dir, year)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fp:
+            json.dump(payload, fp, ensure_ascii=False)
+        os.replace(tmp, path)
+    except Exception as e:
+        print(f"写入杂志事实层缓存失败: {e}")
+
+
 def _save_snapshot_cache(snap, journal_dir, folder, year,
                          save_name=None, save_mtime=None):
     """把完整快照落盘, 附带 _meta 存档校验信息 (存档名+mtime+玩家+会话文件夹)。
@@ -19708,12 +19845,11 @@ def make_magazine(year=None, force=True, melted=None, snap=None, cfg=None,
         # 调用方(后台生成线程)已捕获本次会话文件夹: 锁定同步, 换国时不被改走
         with journal._FOLDER_LOCK:
             journal.SESSION["folder"] = folder
-    # 出版日期随机化: 缓存命中时旧快照可能未抽签, 在此补抽并回写缓存
-    rolled = journal.roll_report_date(snap, cfg)
-    if not snap_from_cache or rolled:
-        _save_snapshot_cache(snap, cfg["journal_dir"], folder, snap.get("year"))
-    # 杂志数据需要 melted 字节: 缓存命中时读 melt 缓存即可 (约 0.5s), 缺缓存再熔化
-    if snap_from_cache and melted is None:
+    # 疫情台账: 手动命令时快照可能没有 epidemic, 幂等补算/读取
+    session_dir = os.path.join(cfg["journal_dir"], folder)
+    if (cfg.get("epidemic_enabled", True) and snap.get("epidemic") is None
+            and melted is None):
+        # 旧快照未带疫情: 必须先读熔件补算 (P3 缓存命中路径通常不需要)
         melted, err = load_melted()
         if err:
             melted, err = ensure_fresh_melt()
@@ -19722,17 +19858,40 @@ def make_magazine(year=None, force=True, melted=None, snap=None, cfg=None,
                 return 1
         if ctx is None:
             ctx = SaveContext(melted)
-    _merge_prev_year_wars(snap, cfg["journal_dir"], folder)
-    # 疫情台账: 手动命令时快照可能没有 epidemic, 幂等补算/读取
-    session_dir = os.path.join(cfg["journal_dir"], folder)
     if cfg.get("epidemic_enabled", True):
         _attach_epidemic(snap, melted, ctx, session_dir)
+    # 出版日期随机化: 缓存命中时旧快照可能未抽签, 在此补抽并回写缓存
+    rolled = journal.roll_report_date(snap, cfg)
+    if not snap_from_cache or rolled:
+        _save_snapshot_cache(snap, cfg["journal_dir"], folder, snap.get("year"))
+    _merge_prev_year_wars(snap, cfg["journal_dir"], folder)
+    # P3: 杂志事实层缓存命中时直接复用, 不载熔件、不重建数据
+    mag_data = None
+    if cfg.get("magazine_data_cache_enabled", True):
+        mag_data = _load_magazine_data_cache(session_dir, year, cfg, snap)
+        if mag_data is not None:
+            print(f"使用杂志事实层缓存: "
+                  f"{_magazine_data_cache_path(session_dir, year)}")
+    if mag_data is None:
+        # 缺事实层缓存: 读熔件 (约 0.5s) 并构建 (约 7s), 随后落盘
+        if melted is None:
+            melted, err = load_melted()
+            if err:
+                melted, err = ensure_fresh_melt()
+                if err:
+                    print(err)
+                    return 1
+            if ctx is None:
+                ctx = SaveContext(melted)
+        mag_data = build_magazine_data(
+            melted, snap, session_dir, snap.get("year"), ctx=ctx,
+            pool_override=cfg.get("magazine_pool_override"),
+            pool_size=cfg.get("magazine_pool_size", 3))
+        if cfg.get("magazine_data_cache_enabled", True):
+            _save_magazine_data_cache(session_dir, year, mag_data, cfg, snap)
     jdata = build_journal_data(snap)
     jdata["output_dir"] = folder
-    jdata["magazine"] = build_magazine_data(
-        melted, snap, session_dir, snap.get("year"), ctx=ctx,
-        pool_override=cfg.get("magazine_pool_override"),
-        pool_size=cfg.get("magazine_pool_size", 3))
+    jdata["magazine"] = mag_data
     import magazine
     magazine.generate_magazine(jdata, cfg, force=force)
     print("杂志生成完成")
