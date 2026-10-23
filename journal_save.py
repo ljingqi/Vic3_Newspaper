@@ -1555,6 +1555,19 @@ def _load_consumer_goods():
     return goods
 
 
+def _pool_is_consumer_good(good_key):
+    """商品是否可直接被 POP 消费；游戏文件缺失时按已知需求表兜底。"""
+    if not good_key:
+        return False
+    try:
+        goods = _load_consumer_goods()
+    except Exception:
+        goods = set()
+    if goods:
+        return good_key in goods
+    return good_key in _POOL_NEED_INFO or good_key in _POOL_SHELF_FALLBACK_GOODS
+
+
 def _load_pm_employment():
     """生产方法 → {职业: 每级雇佣数}: 解析 building_modifiers.level_scaled 中
     building_employment_<type>_add (每级满编雇佣, 游戏文件口径)。"""
@@ -6682,13 +6695,34 @@ def _pool_building_text(melted, ctx, cid, bid, obj, loc, gm, pops=None, place=No
     return "，".join(bits) + "。"
 
 
+def _pool_pop_identity(culture, rel, pop_type, compact=False):
+    """POP 身份短语。
+
+    compact=False: 「瓦隆的贵族（天主教）」（既有文章口径）。
+    compact=True:  「瓦隆天主教贵族」（跨国企业家庭样本等紧凑上下文口径）。
+    """
+    culture = culture or ""
+    rel = rel or ""
+    pop_type = pop_type or "未知职业"
+    if culture and rel:
+        if compact:
+            return f"{culture}{rel}{pop_type}"
+        return f"{culture}的{pop_type}（{rel}）"
+    if culture:
+        return f"{culture}的{pop_type}" if not compact else f"{culture}{pop_type}"
+    if rel:
+        return f"{rel}信徒中的{pop_type}"
+    return pop_type
+
+
 def _pool_pop_text(pid, obj, ctx, loc, unit=None, literacy_band=False,
-                   snap=None):
+                   snap=None, compact_identity=False):
     """一个 POP → 自然语言: 身份/州/人数/生活水平/识字/接受度/月收支。
     unit 为货币单位字样 (如「比索」), 缺省不显示。
     snap 提供时金额按汇率换算为主辅币格式 (format_money)。
     literacy_band=True 时识字率显示为区间+档名 (罪案人物用),
-    其余文章保持数字 (默认)。"""
+    其余文章保持数字 (默认)。
+    compact_identity=True 时身份写成「瓦隆天主教贵族」。"""
     try:
         from journal import POP_TYPE_NAMES, sol_band
     except Exception:
@@ -6697,14 +6731,7 @@ def _pool_pop_text(pid, obj, ctx, loc, unit=None, literacy_band=False,
     state = ctx.state_zh(obj.get("location")) or "未知州"
     culture = culture_id_to_name(obj.get("culture")) or ""
     rel = _religion_zh(obj.get("religion")) or ""
-    if culture and rel:
-        who = f"{culture}的{t}（{rel}）"
-    elif culture:
-        who = f"{culture}的{t}"
-    elif rel:
-        who = f"{rel}信徒中的{t}"
-    else:
-        who = t
+    who = _pool_pop_identity(culture, rel, t, compact=compact_identity)
     bits = [f"{who}，居住在{state}"]
     wf = obj.get("workforce")
     if isinstance(wf, (int, float)) and wf > 0:
@@ -12618,6 +12645,8 @@ def _pool_shelf_importer(melted, ctx, snap, rnd, countries, market_prices,
     pop_text = None
     sol_note = None
     pop_culture = None
+    pop_obj = None
+    pop_id = None
     if tsid is not None:
         pops = ctx.player_pops([tsid])
         loc = _load_loc_all()
@@ -12628,6 +12657,7 @@ def _pool_shelf_importer(melted, ctx, snap, rnd, countries, market_prices,
                          and _pool_workforce_ok(o)]
             if qualified:
                 pid, o = rnd.choice(qualified)
+                pop_id, pop_obj = pid, o
                 pop_text = _pool_pop_text(pid, o, ctx, loc, unit=imp_unit, snap=snap)
                 pop_culture = (culture_id_to_key(o.get("culture"))
                                if o.get("culture") is not None else None)
@@ -12645,6 +12675,7 @@ def _pool_shelf_importer(melted, ctx, snap, rnd, countries, market_prices,
                        and _pool_workforce_ok(o)]
                 if top:
                     pid, o = rnd.choice(top)
+                    pop_id, pop_obj = pid, o
                     pop_text = _pool_pop_text(pid, o, ctx, loc, unit=imp_unit, snap=snap)
                     pop_culture = (culture_id_to_key(o.get("culture"))
                                    if o.get("culture") is not None else None)
@@ -12656,10 +12687,12 @@ def _pool_shelf_importer(melted, ctx, snap, rnd, countries, market_prices,
             picked = _pool_pick_pops(pops, classes=("lower_class", "middle_class"),
                                      n=1, rnd=rnd)
             if picked:
-                pop_text = _pool_pop_text(picked[0][0], picked[0][1], ctx, loc,
+                pid, o = picked[0]
+                pop_id, pop_obj = pid, o
+                pop_text = _pool_pop_text(pid, o, ctx, loc,
                                           unit=imp_unit, snap=snap)
-                pop_culture = (culture_id_to_key(picked[0][1].get("culture"))
-                               if picked[0][1].get("culture") is not None else None)
+                pop_culture = (culture_id_to_key(o.get("culture"))
+                               if o.get("culture") is not None else None)
     total_w = sum(r["weight"] for r in rows)
     return {
         "country": cname,
@@ -12672,6 +12705,9 @@ def _pool_shelf_importer(melted, ctx, snap, rnd, countries, market_prices,
         "policy": pick["policy"],
         "pop": pop_text,
         "pop_culture": pop_culture,
+        "pop_obj": pop_obj,
+        "pop_id": pop_id,
+        "basket_prices": market_prices.get(pick["obj"].get("market")),
         "need": need_name,
         "need_sol": need_sol,
         "sol_note": sol_note,
@@ -12939,6 +12975,44 @@ def _pool_epidemic_data(melted, snap, ctx, rnd, country, cid, data):
     return data["disease"]
 
 
+def _pool_input_facility(ctx, countries, hub_cids, gid, player_cid,
+                         exclude_cids=()):
+    """在有市场枢纽的外国中，找一栋以 gid 为投入的生产建筑。
+
+    只选仍在雇佣的建筑；按产出销售额、雇佣规模、建筑 id 确定性排序。
+    返回 (建筑id, 建筑对象, 国家id)；找不到返回 None。
+    """
+    exclude = {player_cid}
+    exclude.update(c for c in (exclude_cids or ()) if c is not None)
+    hub_cids = {c for c in (hub_cids or ()) if c is not None and c not in exclude}
+    if not hub_cids:
+        return None
+    state_ids = []
+    for hcid in sorted(hub_cids):
+        cobj = countries.get(hcid) or {}
+        state_ids.extend(cobj.get("states") or [])
+    if not state_ids:
+        return None
+    _by_state, _btype_map, objs = ctx.buildings_index(state_ids)
+    best = None
+    for bid, o in objs.items():
+        if (o.get("staffing") or 0) <= 0:
+            continue
+        ins = (o.get("input_goods") or {}).get("goods") or {}
+        if str(gid) not in ins:
+            continue
+        sobj = ctx.state_object(o.get("state")) or {}
+        fcid = sobj.get("country")
+        if fcid in exclude or fcid not in hub_cids:
+            continue
+        key = (-(o.get("goods_sales") or 0), -(o.get("staffing") or 0), bid)
+        if best is None or key < best[0]:
+            best = (key, bid, o, fcid)
+    if best is None:
+        return None
+    return best[1], best[2], best[3]
+
+
 def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
     """跨国企业: 本国总部 → 海外工厂 → 一件出口商品与目的地。
 
@@ -13077,10 +13151,19 @@ def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
             f"- 总裁一家：{'、'.join(fam_bits)}，一家居住在{hq_place}。")
     if family_sample:
         pid, po = family_sample
+        try:
+            from journal import POP_TYPE_NAMES
+        except Exception:
+            POP_TYPE_NAMES = {}
+        _fam_type = POP_TYPE_NAMES.get(po.get("type"), po.get("type") or "未知职业")
+        hq_lines.append("- 家庭身份：" + _pool_pop_identity(
+            culture_id_to_name(po.get("culture")) or "",
+            _religion_zh(po.get("religion")) or "",
+            _fam_type, compact=True))
         hq_lines.append(
             "- 总部所在州的上层家庭样本："
             + _pool_pop_text(pid, po, ctx, loc, unit=unit,
-                             snap=snap).rstrip("。"))
+                             snap=snap, compact_identity=True).rstrip("。"))
         for _ln in _pool_consumption_basket_lines(
                 snap, ctx, po, unit,
                 f"{snap.get('year')}|{cid}|multinational|family", flavor=True):
@@ -13128,20 +13211,29 @@ def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
     ]
     try:
         countries, market_prices = _pool_country_objects(melted)
-        world_prices = _pool_world_prices(melted)
-        importer = _pool_shelf_importer(
-            melted, ctx, snap, rnd, countries, market_prices, world_prices,
-            good["gid"], cid, snap.get("player") or "", good["key"],
-            laws_by_cid=_pool_all_laws(melted))
     except Exception:
-        importer = None
-    if importer:
+        countries, market_prices = {}, {}
+    world_prices = _pool_world_prices(melted)
+    world_p = world_prices.get(good["gid"])
+    is_consumer = _pool_is_consumer_good(good["key"])
+
+    if is_consumer:
+        # POP 直接消费品：目的地是外国消费者，事实附其衣食住行。
+        try:
+            importer = _pool_shelf_importer(
+                melted, ctx, snap, rnd, countries, market_prices, world_prices,
+                good["gid"], cid, snap.get("player") or "", good["key"],
+                laws_by_cid=_pool_all_laws(melted))
+        except Exception:
+            importer = None
+        if not importer:
+            return None
+        imp_cur = importer.get("currency") or snap.get("currency")
         dest = importer.get("country") or "未知国家"
         if importer.get("state_zh"):
             dest += f"，商埠{importer['state_zh']}"
         cargo_lines.append(f"- 出口去向：{dest}")
         if isinstance(importer.get("market_price"), (int, float)):
-            imp_cur = importer.get("currency") or snap.get("currency")
             cargo_lines.append(
                 "- 当地市价：" + _fm_goods_unit_price(
                     snap, good["key"], importer["market_price"], imp_cur))
@@ -13159,9 +13251,62 @@ def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
             cargo_lines.append(
                 f"- 目的地买主：{buyer_name}，{pop_txt}。"
                 if buyer_name else f"- 目的地买主：{pop_txt}。")
+            if importer.get("pop_obj"):
+                for _ln in _pool_consumption_basket_lines(
+                        snap, ctx, importer["pop_obj"], imp_cur,
+                        f"{snap.get('year')}|{cid}|multinational|buyer",
+                        prices=importer.get("basket_prices"), flavor=True):
+                    if _ln.startswith("- 主要消费品市价"):
+                        continue
+                    cargo_lines.append(_ln)
+        cargo_lines.append("- 货物用途：供当地居民直接消费。")
         if isinstance(importer.get("weight_share"), (int, float)):
             cargo_lines.append(
                 f"- 贸易权重：该市场占本商品出口权重的{importer['weight_share']}%")
+    else:
+        # 生产原料/工具：目的地是实际消耗该商品的外国生产设施。
+        try:
+            hubs = _pool_world_market_hubs(melted, ctx)
+            hub_cids = {h.get("country") for h in hubs}
+            facility = _pool_input_facility(
+                ctx, countries, hub_cids, good["gid"], cid,
+                exclude_cids=(best_host,))
+        except Exception:
+            facility = None
+        if not facility:
+            return None
+        fbid, fobj, fcid = facility
+        cobj = countries.get(fcid) or {}
+        fstate = fobj.get("state")
+        fstate_zh = ctx.state_zh(fstate) or "未知州"
+        cap = cobj.get("market_capital") or cobj.get("capital")
+        hub_zh = _pool_shelf_hub_zh(cap, ctx) or ctx.state_zh(cap) or fstate_zh
+        cname = cnames.get(fcid) or str(fcid)
+        cargo_lines.append(f"- 出口去向：{cname}，商埠{hub_zh}")
+        mid = cobj.get("market")
+        local_p = (market_prices.get(mid) or {}).get(good["gid"]) if mid is not None else None
+        if not isinstance(local_p, (int, float)):
+            local_p = world_p if isinstance(world_p, (int, float)) else None
+        index, _gp, _dp = ctx.index()
+        imp_tag = (index.get(fcid) or {}).get("definition")
+        imp_cur = currency_unit(tag=imp_tag) or snap.get("currency")
+        if isinstance(local_p, (int, float)):
+            cargo_lines.append(
+                "- 到厂价：" + _fm_goods_unit_price(
+                    snap, good["key"], local_p, imp_cur))
+        try:
+            laws = _pool_all_laws(melted).get(fcid) or []
+            policy = next((l for l in _POOL_TRADE_POLICY_MULT if l in laws), None)
+            tariff = _pool_tariff_rate(cobj.get("import_tariffs"), good["gid"],
+                                       "import", policy)
+        except Exception:
+            tariff = 0.0
+        if isinstance(tariff, (int, float)) and tariff > 0:
+            cargo_lines.append(f"- 进口关税：{tariff:.1f}%")
+        fac_text = _pool_building_text(
+            melted, ctx, fcid, fbid, fobj, loc, gm, place=fstate_zh)
+        cargo_lines.append(f"- 收货工厂：{fac_text}")
+        cargo_lines.append("- 货物用途：整批交付该厂，作为生产投入。")
     return {"sections": {
         "hq": "\n".join(hq_lines),
         "plants": "\n".join(plant_lines),

@@ -116,6 +116,50 @@ def main():
     check("无替补时只留一篇", len(only_twins), 1)
     check("无替补时确为货架文", only_twins[0] in ("shelf", "multinational"), True)
 
+    # ---- 7. 出口货物按 POP 直接消费 / 生产设施消耗分流 ----
+    check("衣物属POP直接消费", journal_save._pool_is_consumer_good("clothes"), True)
+    check("工具不属POP直接消费", journal_save._pool_is_consumer_good("tools"), False)
+    check("紧凑身份写法", journal_save._pool_pop_identity(
+        "瓦隆", "天主教", "贵族", compact=True), "瓦隆天主教贵族")
+    check("默认身份写法不变", journal_save._pool_pop_identity(
+        "瓦隆", "天主教", "贵族"), "瓦隆的贵族（天主教）")
+
+    cargo_req = next(s["req"] for s in magazine.POOL["multinational"]["sections"]
+                     if s["key"] == "cargo")
+    hq_req = next(s["req"] for s in magazine.POOL["multinational"]["sections"]
+                  if s["key"] == "hq")
+    check("总部提示词含家庭身份", "家庭身份" in hq_req, True)
+    check("货运提示词含消费分支", "商品可直接被居民消费" in cargo_req, True)
+    check("货运提示词含生产设施分支", "收货工厂" in cargo_req, True)
+    check("货运提示词不再指定买主", "买主" in cargo_req, False)
+
+    class _FacCtx:
+        def __init__(self):
+            self.country = {1: 10, 2: 11, 3: 10}
+
+        def buildings_index(self, state_ids):
+            objs = {
+                1: {"state": 1, "staffing": 5, "goods_sales": 20,
+                    "input_goods": {"goods": {"9": {"value": 2}}}},
+                2: {"state": 2, "staffing": 5, "goods_sales": 30,
+                    "input_goods": {"goods": {"9": {"value": 2}}}},
+                3: {"state": 3, "staffing": 9, "goods_sales": 100,
+                    "input_goods": {"goods": {"8": {"value": 2}}}},
+            }
+            return {}, {}, objs
+
+        def state_object(self, sid):
+            return {"country": self.country.get(sid)}
+
+    got_fac = journal_save._pool_input_facility(
+        _FacCtx(), {10: {"states": [1, 3]}, 11: {"states": [2]}},
+        {10, 11}, 9, 25)
+    check("只选消耗目标商品的工厂", got_fac[0] if got_fac else None, 2)
+    got_fac2 = journal_save._pool_input_facility(
+        _FacCtx(), {10: {"states": [1, 3]}, 11: {"states": [2]}},
+        {10, 11}, 9, 25, exclude_cids=(11,))
+    check("排除生产国后仍取目标设施", got_fac2[0] if got_fac2 else None, 1)
+
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 
