@@ -502,6 +502,7 @@ def load_melted(auto_melt=True):
     with _MeltLock():
         _STATES_DB_BOUNDS.clear()
         _REGION_STATE_IDS_CACHE.clear()
+        _LAWS_INDEX_CACHE.clear()
         if v3 and os.path.exists(MELT_CACHE):
             try:
                 with open(MELT_CACHE, "rb") as fp:
@@ -528,6 +529,7 @@ def load_melted(auto_melt=True):
         # 缓存损坏: 有存档则重熔一次, 仍失败才报错
         _STATES_DB_BOUNDS.clear()
         _REGION_STATE_IDS_CACHE.clear()
+        _LAWS_INDEX_CACHE.clear()
         if auto_melt and v3:
             print("[警告] 熔化缓存不完整 (缺少 states.database 或 JSON 截断), 重新熔化...")
             path, err = melt_with_rakaly(v3, force=True)
@@ -6184,6 +6186,10 @@ class SaveContext:
         if self._index is None:
             self._index = _build_indexes(self.data)
         return self._index
+
+    def laws_index(self):
+        """laws.database 共享视图只解析一次 (与模块级 _laws_index 同一份缓存)。"""
+        return _laws_index(self.data)
 
     def player_pops(self, state_ids):
         """玩家州 {pid: pop对象} 只扫描解析一次。"""
@@ -12151,36 +12157,143 @@ def _pool_world_market_hubs(melted, ctx):
     return out
 
 
-def _pool_all_laws(melted):
-    """单次扫描 laws.database → {cid: [法律key]}。"""
-    out = {}
-    idx = melted.find(b'"laws"')
+class _LawsIndex:
+    """laws.database 一次解析后的只读视图 (P1)。
+
+    存档里 laws.database 约 57k 条实例 / 3.6 MB, 六个查询原先各扫一遍
+    (每遍逐对象 json.loads), 合计约 3.8 s。这里整段解析一次, 派生出各查询
+    需要的紧凑视图, 后续查询只读字典:
+      - active      {cid: [law_key]}          现行法律 (数据库顺序)
+      - in_progress {cid: [dict]}             正在制定的法律
+      - instances   {实例id: (law_key, cid)}  修正案回指法条
+      - baseline    {cid: (y, m, d)}          开局默认法基线日期
+      - rows        {cid: [(sort, (y,m,d), law, replace)]}  现行且带施行日期
+
+    只保留查询真正用到的字段, 不驻留 57k 个原始 dict。
+    """
+
+    __slots__ = ("active", "in_progress", "instances", "baseline", "rows")
+
+    def __init__(self):
+        self.active = {}
+        self.in_progress = {}
+        self.instances = {}
+        self.baseline = {}
+        self.rows = {}
+
+
+_LAWS_INDEX_CACHE = {}  # id(data) -> (data, _LawsIndex)
+_LAWS_INDEX_LOCK = threading.Lock()
+_LAWS_INDEX_EMPTY = _LawsIndex()
+
+
+def _laws_db_bounds(data):
+    """laws.database 的 (start, end) 字节边界; 缺失返回 None。
+
+    与 states 的边界表同款: 只做一次 _object_end, 供整段解析与后续扩展复用。
+    """
+    if data is None:
+        return None
+    idx = data.find(b'"laws"')
     if idx < 0:
-        return out
-    laws_end = _object_end(melted, melted.find(b'{', idx))
-    db = melted.find(b'"database"', idx)
+        return None
+    db = data.find(b'"database"', idx)
     if db < 0:
-        return out
-    _IDOBJ = re.compile(rb'"(\d+)":\{')
-    j = melted.find(b'{', db)
-    while True:
-        m = _IDOBJ.search(melted, j, laws_end - 1)
-        if not m:
-            break
-        ob2 = m.start() + len(m.group(0)) - 1
-        raw, end = extract_json_object(melted, ob2)
-        if not raw:
-            break
-        try:
-            obj = json.loads(raw)
-        except Exception:
-            j = end
+        return None
+    sob = data.find(b'{', db)
+    if sob < 0:
+        return None
+    end = _object_end(data, sob)
+    if end <= sob + 1:
+        return None
+    return sob, end
+
+
+def _build_laws_index(data):
+    """整段 json.loads 一次 → _LawsIndex; 结构异常时返回 None (走旧扫描回退)。"""
+    span = _laws_db_bounds(data)
+    if span is None:
+        return _LAWS_INDEX_EMPTY
+    try:
+        parsed = json.loads(bytes(data[span[0]:span[1]]))
+    except Exception:
+        return None
+    if not isinstance(parsed, dict):
+        return None
+    idx = _LawsIndex()
+    intern = sys.intern
+    for key, obj in parsed.items():
+        if not isinstance(obj, dict):
             continue
-        if (isinstance(obj, dict) and obj.get("law") and obj.get("active")
-                and obj.get("country") is not None):
-            out.setdefault(obj["country"], []).append(obj["law"])
-        j = end
-    return out
+        law = obj.get("law")
+        if not isinstance(law, str) or not law:
+            continue
+        law = intern(law)
+        cid = obj.get("country")
+        active = bool(obj.get("active"))
+        ad = obj.get("activation_date")
+        if isinstance(ad, str):
+            ad = intern(ad)
+        else:
+            ad = None
+        if cid is not None:
+            if active:
+                idx.active.setdefault(cid, []).append(law)
+                if ad:
+                    t = _v3_date_tuple(ad)
+                    if t:
+                        rep = obj.get("replace")
+                        if isinstance(rep, str) and rep:
+                            rep = intern(rep)
+                        else:
+                            rep = None
+                        idx.rows.setdefault(cid, []).append((ad, t, law, rep))
+                        best = idx.baseline.get(cid)
+                        if best is None or t < best:
+                            idx.baseline[cid] = t
+            elif obj.get("enactment_start_date"):
+                idx.in_progress.setdefault(cid, []).append({
+                    "law": law,
+                    "phase": obj.get("phase") or 0,
+                    "progress": obj.get("progress"),
+                    "start_date": obj.get("enactment_start_date"),
+                    "last_checkpoint_result": obj.get("enactment_last_checkpoint_result"),
+                    "last_checkpoint_date": obj.get("enactment_last_checkpoint_or_stop_date"),
+                })
+        try:
+            idx.instances[int(key)] = (law, cid)
+        except (TypeError, ValueError):
+            pass
+    return idx
+
+
+def _laws_index(data):
+    """按熔件对象同一性缓存 _LawsIndex (同 _STATES_DB_BOUNDS 口径)。"""
+    if data is None:
+        return _LAWS_INDEX_EMPTY
+    key = id(data)
+    m = _LAWS_INDEX_CACHE.get(key)
+    if m is not None and m[0] is data:
+        return m[1]
+    with _LAWS_INDEX_LOCK:
+        m = _LAWS_INDEX_CACHE.get(key)
+        if m is not None and m[0] is data:
+            return m[1]
+        idx = _build_laws_index(data)
+        if idx is None:
+            # 整段解析失败: 不缓存, 交给旧逐对象扫描, 下次仍可重试
+            return _LAWS_INDEX_EMPTY
+        # 只保留最近两份熔件, 防止历史回溯时缓存无限增长
+        while len(_LAWS_INDEX_CACHE) >= 2:
+            _LAWS_INDEX_CACHE.pop(next(iter(_LAWS_INDEX_CACHE)))
+        _LAWS_INDEX_CACHE[key] = (data, idx)
+        return idx
+
+
+def _pool_all_laws(melted):
+    """laws.database → {cid: [法律key]} (active 且带 country)。"""
+    idx = _laws_index(melted)
+    return {cid: list(keys) for cid, keys in idx.active.items()}
 
 
 def _pool_shelf_importer(melted, ctx, snap, rnd, countries, market_prices,
@@ -13690,36 +13803,11 @@ def _merge_prev_year_wars(snap, journal_dir, folder):
 
 def query_laws(data, country_id):
     """从 laws.database 找该国的法律。每项 {law, country, ...}
-    单次顺序扫描 (与 query_laws_changed 同款), 避免旧的 rfind 反向查找造成 O(n²)。"""
-    laws = []
-    idx = data.find(b'"laws"')
-    if idx < 0 or not country_id:
-        return laws
-    laws_end = _object_end(data, data.find(b'{', idx))
-    db = data.find(b'"database"', idx)
-    if db < 0:
-        return laws
-    j = data.find(b'{', db)
-    _IDOBJ = re.compile(rb'"(\d+)":\{')
-    while True:
-        m = _IDOBJ.search(data, j, laws_end - 1)
-        if not m:
-            break
-        ob2 = m.start() + len(m.group(0)) - 1
-        raw, end = extract_json_object(data, ob2)
-        if not raw:
-            break
-        try:
-            obj = json.loads(raw)
-        except Exception:
-            j = end
-            continue
-        if (isinstance(obj, dict) and obj.get("country") == country_id
-                and obj.get("law") and obj.get("active")):
-            laws.append(obj["law"])
-        j = end
-    # 去重
-    return list(dict.fromkeys(laws))
+    走 _laws_index 的共享视图 (整段只解析一次), 不再逐对象扫描。"""
+    if not country_id:
+        return []
+    idx = _laws_index(data)
+    return list(dict.fromkeys(idx.active.get(country_id) or []))
 
 
 def _enactment_phase_suffix(laws):
@@ -13770,74 +13858,15 @@ def query_laws_in_progress(data, country_id):
     out = []
     if not country_id:
         return out
-    idx = data.find(b'"laws"')
-    if idx < 0:
-        return out
-    laws_end = _object_end(data, data.find(b'{', idx))
-    db = data.find(b'"database"', idx)
-    if db < 0:
-        return out
-    j = data.find(b'{', db)
-    _IDOBJ = re.compile(rb'"(\d+)":\{')
-    while True:
-        m = _IDOBJ.search(data, j, laws_end - 1)
-        if not m:
-            break
-        ob2 = m.start() + len(m.group(0)) - 1
-        raw, end = extract_json_object(data, ob2)
-        if not raw:
-            break
-        try:
-            obj = json.loads(raw)
-        except Exception:
-            j = end
-            continue
-        if (isinstance(obj, dict) and obj.get("law")
-                and obj.get("country") == country_id
-                and obj.get("enactment_start_date") and not obj.get("active")):
-            out.append({
-                "law": obj["law"],
-                "phase": obj.get("phase") or 0,
-                "progress": obj.get("progress"),
-                "start_date": obj.get("enactment_start_date"),
-                "last_checkpoint_result": obj.get("enactment_last_checkpoint_result"),
-                "last_checkpoint_date": obj.get("enactment_last_checkpoint_or_stop_date"),
-            })
-        j = end
-    return out
+    idx = _laws_index(data)
+    return [dict(item) for item in (idx.in_progress.get(country_id) or [])]
 
 
 def _law_instance_map(data):
     """laws.database → {实例id: (law_key, country_id)} (含未生效候选实例)。"""
-    out = {}
     if data is None:
-        return out
-    idx = data.find(b'"laws"')
-    if idx < 0:
-        return out
-    end = _object_end(data, data.find(b'{', idx))
-    db = data.find(b'"database"', idx)
-    if db < 0:
-        return out
-    _IDOBJ = re.compile(rb'"(\d+)":\{')
-    j = data.find(b'{', db)
-    while True:
-        m = _IDOBJ.search(data, j, end - 1)
-        if not m:
-            break
-        ob2 = m.start() + len(m.group(0)) - 1
-        raw, e2 = extract_json_object(data, ob2)
-        if not raw:
-            break
-        try:
-            obj = json.loads(raw)
-        except Exception:
-            j = e2
-            continue
-        if isinstance(obj, dict) and obj.get("law"):
-            out[int(m.group(1))] = (obj.get("law"), obj.get("country"))
-        j = e2
-    return out
+        return {}
+    return dict(_laws_index(data).instances)
 
 
 def _ig_instances_of(data, country_id):
@@ -13935,41 +13964,11 @@ def query_amendments(data, country_id):
 def _law_baseline_tuple(data, country_id):
     """该国现行法律中最早的 activation_date 元组 (开局默认法的基线日期)。
 
-    与 query_laws_changed 同款单次顺序扫描; 用于把"开局即有的附则"
+    走 _laws_index 预先算好的 per-country 基线; 用于把"开局即有的附则"
     (添加日期 = 开局日) 排除在"本报告年新增"之外。无数据返回 None。"""
     if data is None or not country_id:
         return None
-    idx = data.find(b'"laws"')
-    if idx < 0:
-        return None
-    laws_end = _object_end(data, data.find(b'{', idx))
-    db = data.find(b'"database"', idx)
-    if db < 0:
-        return None
-    j = data.find(b'{', db)
-    _IDOBJ = re.compile(rb'"(\d+)":\{')
-    best = None
-    while True:
-        m = _IDOBJ.search(data, j, laws_end - 1)
-        if not m:
-            break
-        ob2 = m.start() + len(m.group(0)) - 1
-        raw, end = extract_json_object(data, ob2)
-        if not raw:
-            break
-        try:
-            obj = json.loads(raw)
-        except Exception:
-            j = end
-            continue
-        if (isinstance(obj, dict) and obj.get("law") and obj.get("active")
-                and obj.get("country") == country_id
-                and obj.get("activation_date")):
-            t = _v3_date_tuple(obj["activation_date"])
-            if t and (best is None or t < best):
-                best = t
-        j = end
-    return best
+    return _laws_index(data).baseline.get(country_id)
 
 
 def _amendment_added_date(am):
@@ -14057,46 +14056,21 @@ def query_laws_changed(data, country_id, report_date=None):
     enacted, repealed = [], []
     if not country_id:
         return enacted, repealed
-    idx = data.find(b'"laws"')
-    if idx < 0:
+    idx = _laws_index(data)
+    rows = idx.rows.get(country_id)
+    if not rows:
         return enacted, repealed
-    laws_end = _object_end(data, data.find(b'{', idx))
-    db = data.find(b'"database"', idx)
-    if db < 0:
+    baseline = idx.baseline.get(country_id)
+    if baseline is None:
         return enacted, repealed
-    j = data.find(b'{', db)
-    _IDOBJ = re.compile(rb'"(\d+)":\{')
-    objs = []
-    while True:
-        m = _IDOBJ.search(data, j, laws_end - 1)
-        if not m:
-            break
-        ob2 = m.start() + len(m.group(0)) - 1
-        raw, end = extract_json_object(data, ob2)
-        if not raw:
-            break
-        try:
-            obj = json.loads(raw)
-        except Exception:
-            j = end
-            continue
-        if isinstance(obj, dict) and obj.get("law") and obj.get("country") == country_id:
-            objs.append(obj)
-        j = end
-    active = [o for o in objs if o.get("active") and o.get("activation_date")]
-    if not active:
-        return enacted, repealed
-    baseline = min(_v3_date_tuple(o["activation_date"]) for o in active)
     rdate = _v3_date_tuple(report_date) or (9999, 12, 30)
     window_start = (rdate[0] - 1, 1, 1)
-    active_laws = {o["law"] for o in active}
-    for o in sorted(active, key=lambda x: str(x.get("activation_date", ""))):
-        ad = _v3_date_tuple(o.get("activation_date"))
-        if not ad or ad <= baseline or not (window_start <= ad < rdate):
+    active_laws = set(idx.active.get(country_id) or [])
+    for _ad, ad, law, rep in sorted(rows, key=lambda r: r[0]):
+        if ad <= baseline or not (window_start <= ad < rdate):
             continue
-        if o["law"] not in enacted:
-            enacted.append(o["law"])
-        rep = o.get("replace")
+        if law not in enacted:
+            enacted.append(law)
         if rep and rep not in active_laws and rep not in repealed:
             repealed.append(rep)
     return enacted, repealed
