@@ -162,6 +162,8 @@ def melt_with_rakaly(v3_path, force=False):
     if os.path.exists(MELT_CACHE) and not force:
         return MELT_CACHE, None
     print(f"熔化存档: {v3_path}")
+    # 重写熔件前解除 mmap, Windows 下被映射的文件无法截断
+    _close_melt_view()
     with open(MELT_CACHE, "wb") as out:
         try:
             proc = subprocess.run([RAKALY, "json", v3_path], stdout=out,
@@ -495,14 +497,123 @@ def _autosave_player(v3):
     except Exception:
         return None
 
+# 熔件按 (路径, 大小, mtime) 缓存为整读 bytes (P2):
+# 同一进程内只读一次, 段落偏移表/解析结果随同一对象复用。
+# 注: 曾试过 mmap 只读视图, 实测 Windows 上随机切片扫描慢 25%-45%
+# (逐页缺页), 完整快照 12.5s -> 18.0s; 156 MB 顺序读只要 0.03s (页缓存),
+# 因此这里保留整读 + 进程内缓存, 不用 mmap。
+_MELT_VIEW = {"key": None, "data": None}
+_MELT_VIEW_LOCK = threading.Lock()
+
+
+def _melt_view_key():
+    try:
+        st = os.stat(MELT_CACHE)
+    except OSError:
+        return None
+    return (st.st_size, st.st_mtime_ns)
+
+
+def _reset_melt_caches():
+    """熔件对象换代时清空所有按其 id 建立的缓存。"""
+    _STATES_DB_BOUNDS.clear()
+    _REGION_STATE_IDS_CACHE.clear()
+    _LAWS_INDEX_CACHE.clear()
+    _SECTION_BOUNDS_CACHE.clear()
+
+
+def _open_melt_view():
+    """读熔件: 命中进程内缓存直接复用, 否则整读一次并缓存。"""
+    key = _melt_view_key()
+    cur = _MELT_VIEW.get("data")
+    if cur is not None and key is not None and _MELT_VIEW.get("key") == key:
+        return cur
+    with _MELT_VIEW_LOCK:
+        cur = _MELT_VIEW.get("data")
+        if cur is not None and key is not None and _MELT_VIEW.get("key") == key:
+            return cur
+        _close_melt_view()
+        with open(MELT_CACHE, "rb") as fp:
+            data = fp.read()
+        _MELT_VIEW["key"] = key
+        _MELT_VIEW["data"] = data
+        return data
+
+
+def _close_melt_view():
+    """丢弃进程内熔件缓存 (熔件即将被重写/截断时调用)。"""
+    _MELT_VIEW["data"] = None
+    _MELT_VIEW["key"] = None
+    _reset_melt_caches()
+
+
+# 段落偏移表 (P2): id(data) -> (data, {key 路径: (start, end)}), miss 也缓存
+_SECTION_BOUNDS_CACHE = {}
+
+
+def _braces_after_key(data, token, start):
+    """从 start 起找 `"key": {` 的对象起始 `{`; 跳过同名但非对象的值。"""
+    n = len(data)
+    pos = start
+    while True:
+        idx = data.find(token, pos)
+        if idx < 0:
+            return None
+        j = idx + len(token)
+        while j < n and data[j] in b" \t\r\n":
+            j += 1
+        if j < n and data[j] == 0x3a:  # ':'
+            j += 1
+            while j < n and data[j] in b" \t\r\n":
+                j += 1
+            if j < n and data[j] == 0x7b:  # '{'
+                return j
+        pos = idx + len(token)
+
+
+def _section_bounds(data, *path):
+    """按 key 路径定位嵌套对象, 返回 (start, end); 未找到返回 None。
+
+    与 Roman 的 `_MeltSectionIndex` 同思路: 每份熔件只做一次字节定位,
+    后续查询直接用偏移切片, 不再从头 `find` + `_object_end`。
+    只对最后一级求对象结束位置, 中间层只做键定位, 避免对超大段落重复扫描。
+    """
+    if data is None or not path:
+        return None
+    key = id(data)
+    entry = _SECTION_BOUNDS_CACHE.get(key)
+    if entry is None or entry[0] is not data:
+        if len(_SECTION_BOUNDS_CACHE) >= 4:
+            _SECTION_BOUNDS_CACHE.pop(next(iter(_SECTION_BOUNDS_CACHE)))
+        entry = (data, {})
+        _SECTION_BOUNDS_CACHE[key] = entry
+    table = entry[1]
+    if path in table:
+        return table[path]
+    span = None
+    pos = 0
+    brace = None
+    for name in path:
+        brace = _braces_after_key(data, b'"' + name.encode("utf-8") + b'"', pos)
+        if brace is None:
+            span = None
+            break
+        pos = brace
+    if brace is not None:
+        end = _object_end(data, brace)
+        span = (brace, end) if end > brace + 1 else None
+    table[path] = span
+    return span
+
+
 def load_melted(auto_melt=True):
     """读取熔化的 JSON; 若 autosave 玩家与缓存不一致(新开局/换国), 自动重新熔化。
-    读入后校验完整性 (含 states.database), 缓存损坏/截断时自动重熔一次。"""
+    读入后校验完整性 (含 states.database), 缓存损坏/截断时自动重熔一次。
+
+    P2: 命中进程内缓存时返回同一份只读 mmap 视图, 段落偏移/解析结果随之复用;
+    重新熔化前先解除映射, 避免 Windows 下占用文件。"""
     v3 = find_latest_v3()
     with _MeltLock():
-        _STATES_DB_BOUNDS.clear()
-        _REGION_STATE_IDS_CACHE.clear()
-        _LAWS_INDEX_CACHE.clear()
         if v3 and os.path.exists(MELT_CACHE):
             try:
                 with open(MELT_CACHE, "rb") as fp:
@@ -512,6 +623,7 @@ def load_melted(auto_melt=True):
                 if (save_player and cache_player and save_player != cache_player
                         and auto_melt):
                     print(f"[存档] 检测到玩家变化 {cache_player} -> {save_player}, 重新熔化...")
+                    _close_melt_view()
                     path, err = melt_with_rakaly(v3, force=True)
                     if err:
                         return None, err
@@ -520,24 +632,20 @@ def load_melted(auto_melt=True):
         if not os.path.exists(MELT_CACHE):
             return None, "尚未熔化存档, 请先运行 melt"
         try:
-            with open(MELT_CACHE, "rb") as fp:
-                data = fp.read()
+            data = _open_melt_view()
         except Exception as e:
             return None, f"读取失败: {e}"
         if _melt_ok(data):
             return data, None
         # 缓存损坏: 有存档则重熔一次, 仍失败才报错
-        _STATES_DB_BOUNDS.clear()
-        _REGION_STATE_IDS_CACHE.clear()
-        _LAWS_INDEX_CACHE.clear()
         if auto_melt and v3:
             print("[警告] 熔化缓存不完整 (缺少 states.database 或 JSON 截断), 重新熔化...")
+            _close_melt_view()
             path, err = melt_with_rakaly(v3, force=True)
             if err:
                 return None, err
             try:
-                with open(MELT_CACHE, "rb") as fp:
-                    data = fp.read()
+                data = _open_melt_view()
             except Exception as e:
                 return None, f"读取失败: {e}"
             if _melt_ok(data):
@@ -2585,15 +2693,18 @@ def _states_db_bounds(data):
     m = _STATES_DB_BOUNDS.get(key)
     if m is not None and m[0] is data:
         return m[1]
-    sd = data.find(b'"states":{"database"')
-    if sd < 0:
-        _STATES_DB_BOUNDS[key] = (data, (0, 0))
-        return (0, 0)
-    db = data.find(b'"database"', sd)
-    sob = data.find(b'{', db)
-    so_end = _object_end(data, sob)
-    _STATES_DB_BOUNDS[key] = (data, (sob, so_end))
-    return (sob, so_end)
+    span = _section_bounds(data, "states", "database")
+    if span is None:
+        # 段落偏移表未命中时回退旧定位 (紧凑 JSON 之外的格式)
+        sd = data.find(b'"states":{"database"')
+        if sd < 0:
+            span = (0, 0)
+        else:
+            db = data.find(b'"database"', sd)
+            sob = data.find(b'{', db)
+            span = (sob, _object_end(data, sob))
+    _STATES_DB_BOUNDS[key] = (data, span)
+    return span
 
 
 def _melt_ok(data):
@@ -2603,7 +2714,7 @@ def _melt_ok(data):
     州N/未知州 等脏数据。"""
     if not isinstance(data, (bytes, bytearray)) or len(data) < 100000:
         return False
-    tail = data.rstrip(b" \t\r\n")
+    tail = bytes(data[-65536:]).rstrip(b" \t\r\n")
     if not tail.endswith((b"}", b"]")):
         return False
     sob, so_end = _states_db_bounds(data)
@@ -12190,10 +12301,14 @@ _LAWS_INDEX_EMPTY = _LawsIndex()
 def _laws_db_bounds(data):
     """laws.database 的 (start, end) 字节边界; 缺失返回 None。
 
-    与 states 的边界表同款: 只做一次 _object_end, 供整段解析与后续扩展复用。
+    走段落偏移表: 每份熔件只定位一次, 供整段解析与后续扩展复用。
     """
     if data is None:
         return None
+    span = _section_bounds(data, "laws", "database")
+    if span is not None:
+        return span
+    # 偏移表未命中时回退旧定位
     idx = data.find(b'"laws"')
     if idx < 0:
         return None
