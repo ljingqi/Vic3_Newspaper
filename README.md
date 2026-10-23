@@ -50,6 +50,7 @@
 | `<项目目录>\output\<国名>\data\raw_<年份>.json` | 每年导出的原始数据（随报纸同放于该会话文件夹，用于 regen 重试） |
 | `<项目目录>\output\<国名>\data\pops_<年份>.json` | 每年玩家州 POP 指纹（跨年比对升职/迁移） |
 | `<项目目录>\output\<国名>\data\magazine_<年份>.json` | 每年杂志专属数据（战役/移民/改信样本） |
+| `<项目目录>\output\<国名>\data\magazine_data_<年份>.json` | 杂志事实层缓存：同年重跑直接复用，省掉读熔件与约 7s 的数据构建 |
 
 > 注意：GitHub 仓库**不包含**以下内容（已在 `.gitignore` 中排除），使用前需自行准备：
 > - `config.json`（含你的 DeepSeek API Key，切勿上传；仓库提供 `config.example.json` 模板，复制改名即可）
@@ -104,6 +105,10 @@
      `epidemic_enabled` 控制疫情专题（报纸「疫情专电」板块 + 杂志第4篇疫情特稿，见下文）；
      `style_system` 切换文风系统（`legacy` / `dynamic`）；`crime_outcome_engine` 控制刑事
      案例结局引擎；`parallel_generation_enabled` 控制 watch 时报纸/杂志是否并行生成；
+     `magazine_data_cache_enabled` 控制杂志事实层缓存（默认开：首次构建后落盘
+     `data/magazine_data_<年份>.json`，同年重跑不再读熔件，构建从约 7s 降到秒内）；
+     `llm_max_concurrency` 是报纸+杂志共享的 LLM 并发上限（默认 6，`0` 表示不限流），
+     `llm_retries` / `llm_timeout` 控制资源不足时的重试次数与单次超时（默认 4 次 / 120s）；
      `prompt_log_enabled` 控制是否把请求原文写入 `logs\prompts.log`；`llm_thinking_disabled`
      控制是否发送 `thinking: disabled` 关闭模型思考模式；`food_flavor_enabled` 控制采访板块
      「舌尖上的风味」素材行（灶火/饭食，报纸民生访谈/邻里富户/失业民生与杂志人群样本池共用），

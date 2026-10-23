@@ -22,6 +22,7 @@
   "epidemic_enabled": true,
   "magazine_pool_size": 3,
   "magazine_pool_override": null,
+  "magazine_data_cache_enabled": true,
   "crime_outcome_engine": true,
   "crime_trick_enabled": true,
   "crime_trick_chance": 0.6,
@@ -37,6 +38,9 @@
   "parallel_generation_enabled": true,
   "prompt_log_enabled": true,
   "llm_thinking_disabled": true,
+  "llm_max_concurrency": 6,
+  "llm_retries": 4,
+  "llm_timeout": 120,
   "female_pct_by_women_law": {
     "law_no_womens_rights": 0.05,
     "law_women_in_the_fields": 0.05,
