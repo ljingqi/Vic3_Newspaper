@@ -12722,7 +12722,7 @@ def _magazine_pool_eligibility(melted, snap, ctx, country):
     # 地产/财产/资格/普选四法带 inherit_free_elections_effect; 一党制虽无
     # 自由竞选, 但依游戏机制照常举行选举 (参选政党仅执政党一家), 故一并入池;
     # 幕府/独裁/寡头/技术官僚等治理法不设选举, 不入池。
-    laws = query_laws(melted, snap.get("country_id"))
+    laws = query_laws(melted, snap.get("country_id") or snap.get("player_country_id"))
     voting = bool(set(laws or []) & _POOL_VOTE_LAWS)
     pcid = snap.get("player_country_id") or (country or {}).get("id")
     try:
@@ -12946,6 +12946,13 @@ def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
     贸易优势代理 (_pool_shelf_importer), 不声称是存档实录商路。
     """
     if country is None or cid is None:
+        try:
+            _country, _meta, _tag, cid = find_player_country(melted)
+            if country is None:
+                country = _country
+        except Exception:
+            pass
+    if country is None or cid is None:
         return None
     loc = _load_loc_all()
     gm = build_goods_map()
@@ -13031,7 +13038,8 @@ def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
     if ceo_name:
         hq_lines.append(f"- 总裁：{ceo_name}")
     hq_lines.append(
-        f"- 名下资产：{len(pick['assets'])}处，其中海外生产建筑{len(pick['foreign'])}处")
+        f"- 名下资产：{len(pick['assets'])}处，其中海外生产建筑{len(pick['foreign'])}处；"
+        "下列销售额最高的3处。")
 
     # 总裁一家的生活素材: 总部所在州的上层家庭样本 + 确定性姓名。
     family_sample = None
@@ -13073,14 +13081,17 @@ def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
             "- 总部所在州的上层家庭样本："
             + _pool_pop_text(pid, po, ctx, loc, unit=unit,
                              snap=snap).rstrip("。"))
-        hq_lines.extend(_pool_consumption_basket_lines(
-            snap, ctx, po, unit, f"{snap.get('year')}|{cid}|multinational|family",
-            flavor=True))
+        for _ln in _pool_consumption_basket_lines(
+                snap, ctx, po, unit,
+                f"{snap.get('year')}|{cid}|multinational|family", flavor=True):
+            if _ln.startswith("- 主要消费品市价"):
+                continue
+            hq_lines.append(_ln)
 
     foreign = sorted(
         pick["foreign"],
         key=lambda x: -(x[1].get("goods_sales") or 0))[:3]
-    plant_lines = ["- 海外工厂："]
+    plant_lines = ["- 海外工厂（按销售额列出三处）："]
     for aid, b, stid, host in foreign:
         host_zh = cnames.get(host) or str(host)
         state_zh = ctx.state_zh(stid) or "未知州"
@@ -13834,7 +13845,7 @@ def build_magazine_data(melted, snap, folder, year, ctx=None,
             tag_names=load_current_country_names(melted, index0))
 
     # 军团 / 营 / 舰船
-    cid = snap.get("country_id")
+    cid = snap.get("country_id") or snap.get("player_country_id")
     formations = ctx.formations()
     data["formations"] = [f for f in formations if f.get("country") == cid]
     data["units"] = parse_combat_units(melted, cid, formations=formations)
