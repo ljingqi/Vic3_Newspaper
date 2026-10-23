@@ -645,9 +645,62 @@ def _find_country_by_dynamic_name(data, dyn_key):
                 return obj, int(m.group(1))
         j = end
 
+def _manager_player_ids(data):
+    """原生 player_manager.database 里的玩家国 id 列表 (无 mod 依赖)。
+
+    单机存档恰好一个槽位: {"0":{"user":"...","country":25}}; 多人存档会有多个
+    槽位, 调用方据此退回旧识别链。槽位里的 country 是 country_manager 的国家
+    id, 与国家是否改名、是否动态国名无关。字段缺失/JSON 截断时返回 []。"""
+    pm = data.find(b'"player_manager"')
+    if pm < 0:
+        return []
+    db = data.find(b'"database"', pm)
+    if db < 0:
+        return []
+    j = data.find(b'{', db)
+    if j < 0:
+        return []
+    raw, _ = extract_json_object(data, j)
+    if not raw:
+        return []
+    try:
+        obj = json.loads(raw)
+    except Exception:
+        return []
+    entries = obj if isinstance(obj, dict) else None
+    if not isinstance(entries, dict):
+        return []
+    ids = []
+    for rec in entries.values():
+        if not isinstance(rec, dict):
+            continue
+        cid = rec.get("country")
+        if isinstance(cid, str) and cid.isdigit():
+            cid = int(cid)
+        if isinstance(cid, int) and cid > 0 and cid not in ids:
+            ids.append(cid)
+    return ids
+
+
+def _find_player_by_manager(data):
+    """按原生 player_manager 找玩家国家对象, 返回 (obj, country_id)。
+
+    单机存档只有一个玩家槽位, 这是引擎自己的玩家归属, 不需要 mod 标记,
+    也不依赖 meta_data.name 的本地化反查; 多人存档 (多个槽位) 返回 (None, None)
+    让 find_player_country 回退旧链。国家对象找不到时同样回退。"""
+    ids = _manager_player_ids(data)
+    if len(ids) != 1:
+        return None, None
+    country = _find_country_by_id(data, ids[0])
+    if not country:
+        return None, None
+    return country, ids[0]
+
+
 def _find_player_by_flag(data):
     """存档中找带 v3journal_player 标记的国家对象 (v3journal_player_flag mod 开局打标记)。
-    标记存为国家对象 variables.data 里的 flag, 100% 可靠, 不依赖国名。"""
+    标记存为国家对象 variables.data 里的 flag, 100% 可靠, 不依赖国名。
+    保留为可选回退: 原生 player_manager 优先, 老存档或多人存档仍可用本标记。"""
     cm = data.find(b'"country_manager"')
     if cm < 0:
         return None, None
@@ -677,16 +730,21 @@ def _find_player_by_flag(data):
         j = end
 
 def find_player_country(data):
-    """定位玩家国家对象, 三级识别:
-    0. 存档国家对象带 v3journal_player 标记 (v3journal_player_flag mod) — 100% 可靠
-    1. meta_data.name 反查本地化 → TAG → definition 匹配 (原版国家名)
-    2. meta_data.name 反查本地化 → 动态名 key → dynamic_name 匹配 (mod/动态命名改名, 如 dyn_c_papal_states)
+    """定位玩家国家对象, 四级识别:
+    0. 存档原生 player_manager.database 的玩家国 id → country_manager 对象 — 单机
+       不需要 mod, 也不依赖国名; 多人存档有多个槽位时本层跳过
+    1. 存档国家对象带 v3journal_player 标记 (v3journal_player_flag mod) — 可选回退
+    2. meta_data.name 反查本地化 → TAG → definition 匹配 (原版国家名)
+    3. meta_data.name 反查本地化 → 动态名 key → dynamic_name 匹配 (mod/动态命名改名, 如 dyn_c_papal_states)
     匹配失败不再猜 is_main_tag (会误认成英国等首个大国), 返回 None 让上层明确报错。"""
     md_obj = _parse_meta(data)
     player_name = md_obj.get("name", "")
+    country, country_id = _find_player_by_manager(data)
+    if country:
+        return country, md_obj, country.get("definition"), country_id
     country, country_id = _find_player_by_flag(data)
     if country:
-        return country, md_obj, None, country_id
+        return country, md_obj, country.get("definition"), country_id
     loc = _load_loc_all()
     # 收集 meta.name 对应的所有 key (可能多个: 原版名 + 动态名)
     keys = [k for k, v in loc.items() if v == player_name]

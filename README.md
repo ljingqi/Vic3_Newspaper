@@ -6,8 +6,8 @@
 
 ```
 ┌────────────────────┐   自动存档     ┌──────────────────┐
-│ 游戏端 mod（旗帜标记）│ ────────────▶ │  autosave.v3     │
-│ 给玩家国家打标记     │               │  (save games)    │
+│ Victoria 3 游戏本体 │ ────────────▶ │  autosave.v3     │
+│ 原生 player_manager │               │  (save games)    │
 └────────────────────┘               └────────┬─────────┘
                                               │ Rakaly 熔化
                                  ┌────────────▼─────────┐
@@ -30,7 +30,7 @@
 
 | 路径 | 说明 |
 | --- | --- |
-| `<项目目录>\mod\v3journal_player_flag\` | **游戏 mod（旗帜标记）**：开局给玩家国家打 `v3journal_player` 标记，供存档直读 100% 识别玩家（`descriptor.mod` + `common/on_actions`，随仓库发布） |
+| `<项目目录>\mod\v3journal_player_flag\` | **可选回退 mod（旗帜标记）**：老存档或多人存档没有可用 `player_manager` 时，给玩家国家打 `v3journal_player` 标记供识别；单机新档已优先读存档原生的 `player_manager.database`，不需要本 mod（`descriptor.mod` + `common/on_actions`，随仓库发布） |
 | `<项目目录>\journal_save.py` | **Python 伴生程序（存档直读主入口）**：`watch`/`continue` 监控存档，`newspaper`/`magazine` 按年份生成 |
 | `<项目目录>\journal.py` | **渲染库**：分板块生成报纸；另提供 `regen` / `test-llm` / `config` 命令 |
 | `<项目目录>\magazine.py` | **杂志生成程序**（复用 journal.py 的 API 调用，按政体定制基调） |
@@ -133,7 +133,18 @@
 
 ---
 
-## 第一步：安装游戏 mod（玩家旗帜标记）
+## 第一步：启动游戏（可选的玩家标记 mod）
+
+**单机新档不需要安装任何 mod。** 伴生程序优先读取存档原生的
+`player_manager.database`（引擎记录的玩家国 id），再按国家对象取 TAG，
+不依赖国名本地化，也不怕动态改名（内战国 D00~D99、教宗国等）。
+
+只有这两种情况才需要可选的 `mod\v3journal_player_flag`：
+
+1. 很老的存档没有 `player_manager`；
+2. 多人存档有多个玩家槽位，程序无法确定本地玩家。
+
+需要时按下面步骤启用（不需要则直接跳到第二步）：
 
 1. 把仓库 `mod\v3journal_player_flag` 整个文件夹**手动复制**到
    `Documents\Paradox Interactive\Victoria 3\mod\` 下。
@@ -142,10 +153,8 @@
    （如果列表里没出现：Launcher 界面左下角 → **Mods** 标签页，确认能看到该 mod；再回到 playset 启用。）
 3. 用该 playset **启动游戏**，开始或载入一个存档。
 
-> 该 mod 的作用：开局给玩家选择的国家打上 `v3journal_player` 标记，伴生程序读取
-> 存档时据此**100% 识别玩家国家**。若不安装，程序会回退到"本地化国名匹配"，
-> 部分动态国家（如内战国 D00~D99）可能识别不准。游戏版本 1.13.x 已支持
-> （`supported_version: 1.13.*`）。
+> 识别顺序：原生 `player_manager` → `v3journal_player` 标记 → 本地化国名匹配。
+> 前两层都拿不到时才回退国名匹配，因此单机日常使用不必再挂 mod。
 
 ## 第二步：配置 DeepSeek API Key
 
@@ -345,7 +354,7 @@ python journal_save.py watch                 :: 持续监控自动存档(建议�
 | --- | --- |
 | `journal_save.py check` 提示找不到存档 | 确认 `config.json` 的 `save_dir` 正确（默认自动探测 `Documents\...\Victoria 3\save games\`），并已用该 playset 启动过游戏 |
 | `journal_save.py check` 提示 rakaly 未就绪 | 把 `rakaly.exe` 放到 `<项目目录>\tools\`（路径可由 `config.json` 的 `tools_dir` 调整） |
-| 存档识别不到玩家国家 | 确认已在 Launcher 启用 **V3Journal 玩家标记** mod；未启用时程序回退"本地化国名匹配"，部分动态国家（内战国 D00~D99）可能不准 |
+| 存档识别不到玩家国家 | 先确认 `player_manager` 存在（单机新档默认可用）；老存档/多人存档可启用 **V3Journal 玩家标记** mod，程序会按 `v3journal_player` 标记回退；再不行才回退"本地化国名匹配"，部分动态国家（内战国 D00~D99）可能不准 |
 | `test-llm` 失败 | 检查网络、Key 是否正确、`deepseek_base_url` 是否为 `https://api.deepseek.com/chat/completions` |
 | 重复生成/想重试某年 | 用 `regen <年份>`；`watch` 默认跳过已存在的年份，加 `--force` 强制重生成 |
 | 报纸太短/太长 | 调 `config.json` 的 `max_tokens`（默认 8000） |
