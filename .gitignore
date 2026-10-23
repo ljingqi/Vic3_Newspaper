@@ -43,6 +43,7 @@ tools/*
 !tools/test_institutions.py
 !tools/test_constitution_panel.py
 !tools/test_prompt_content.py
+!tools/test_latest_play_fixes.py
 Source/
 
 # 会话生成输出统一输出到 output/（报纸/杂志/原始 JSON 一律不入库）

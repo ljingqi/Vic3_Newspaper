@@ -138,8 +138,8 @@ def main():
              "木材每月约1立方米（每立方米约19里拉34分）。")
     fixed = norm(mixed, "行情公报")
     check("体例说明行被剔除", "不加评断" in fixed, False)
-    check("正文括号保留", "每立方米约19里拉34分" in fixed, True)
-    check("正文消息保留", "指数约219.8" in fixed, True)
+    check("正文括号保留", "每立方米19里拉34分" in fixed, True)
+    check("正文消息保留", "指数219.8" in fixed, True)
     fixed = norm(f"## 本报评论\n\n正文一。\n\n（本节所载为报社之见，不在官方发布之列。）\n\n"
                  "正文二。", "本报评论")
     check("评论板块说明行被剔除", "不在官方发布之列" in fixed, False)
@@ -157,7 +157,7 @@ def main():
     check("cap=1 三段归属句被摘除", "据迪万呈报，宿敌" in capped, False)
     check("cap=1 段落实质内容保留", "宿敌俄罗斯与奥斯曼帝国互相敌对" in capped, True)
     check("cap=1 加粗尾逗号写法被摘除", "**据官方公报，**现将" in capped, False)
-    check("cap=1 民间出处不误删(账本)", "据其账本，衣物约每4个月1件" in capped, True)
+    check("cap=1 民间出处不误删(账本)", "据其账本，衣物每4个月1件" in capped, True)
     check("cap=1 记者观察不误删", "据本报记者观察" in capped, True)
     check("cap=1 本报按不受影响", "本报按" in norm("## 社论\n\n本报按：此事有裨。",
                                                   "社论", source_cap=1), True)

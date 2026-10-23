@@ -2462,6 +2462,14 @@ def _fm(data, v, currency=None):
     return format_money(v, unit, _fx_rate(data, unit))
 
 
+def _gbp_text(data, v):
+    """游戏镑数值 → 「…英镑」文本; format_money 的短名「镑」补全为「英镑」。"""
+    txt = _fm(data, v, "英镑")
+    if "英镑" not in txt and "镑" in txt:
+        txt = txt.replace("镑", "英镑", 1)
+    return txt
+
+
 def _yoy_delta(prev, cur):
     """同比绝对差值 (生活水平/识字率等使用), 数据缺失或非法时返回 None。"""
     if prev is None or cur is None:
@@ -2793,19 +2801,24 @@ def _fiscal_lines(data):
 
 
 def _trade_lines(data):
-    """经济要闻的对外贸易行: 出超/入超 + 出口/进口前三商品占比。
+    """经济要闻的对外贸易行: 出超/入超 + 顺差/逆差额 (本币, 折合英镑) + 前三商品占比。
 
-    数据来自快照 ``trade`` (州对象 trade.goods 按当年市价折算), 与封档总评
-    贸易段同源; 旧快照无该块时整段省略。
+    数据来自快照 ``trade`` (州对象 trade.goods 按当年市价折算, 每周额 ×52 年化),
+    与封档总评贸易段同源; 旧快照无金额时只写出超/入超。
     """
     trade = data.get("trade") or {}
     status = trade.get("status")
     if not status:
         return []
-    ratio = trade.get("ratio")
+    balance = trade.get("balance_value")
     head = f"- 对外贸易：{status}"
-    if isinstance(ratio, (int, float)):
-        head += f"（出口约为进口的 {ratio:.2f} 倍）"
+    if isinstance(balance, (int, float)):
+        kind = "顺差额" if status == "出超" else "逆差额"
+        local = _fm(data, balance)
+        if (data.get("currency") or "英镑") == "英镑":
+            head += f"，{kind}{local}。"
+        else:
+            head += f"，{kind}{local}（折合{_gbp_text(data, balance)}）。"
     lines = [head]
 
     def _top(items, direction):
@@ -3959,6 +3972,19 @@ def _reporter_culture_key(data):
 _BYLINE_SECTIONS = ("war", "diplo", "econ", "stock", "politics", "society",
                     "epidemic", "family", "peer", "unemployed")
 
+# 记者亲赴现场采访的板块: 不注入官署消息来源行, 文风句改为现场采访。
+_INTERVIEW_SECTIONS = ("family", "peer", "unemployed")
+_SOURCE_ATTRIBUTION_SENTENCE_RE = re.compile(
+    r"消息归属在板块首段点明一次[^；。]*[；。]")
+
+
+def _interview_voice(voice):
+    """采访板块文风: 把「据官署」归属句换成记者现场采访的正面要求。"""
+    if not voice:
+        return voice
+    return _SOURCE_ATTRIBUTION_SENTENCE_RE.sub(
+        "本板块由记者亲赴现场采访，首段以记者到访的见闻起笔。", voice)
+
 
 def reporter_name(data, section_key):
     """该板块的记者姓名 (确定性, 同年同板块稳定); 无姓名池返回 None。"""
@@ -4875,6 +4901,12 @@ _STATE_FLAVOR_SPHERE_REPL = (
 )
 
 
+def _flavor_sol_band_only(line):
+    """州情民生行只留档位: 「生活水平约6.7（艰难糊口）」→「生活水平艰难糊口」。"""
+    return re.sub(r"生活水平约\s*\d+(?:\.\d+)?（([^）]+)）",
+                  r"生活水平\1", line or "")
+
+
 def _state_flavor_lines_for_tier(lines, data):
     """州情速写行按文风档位与文化圈切换措辞。
 
@@ -4884,6 +4916,7 @@ def _state_flavor_lines_for_tier(lines, data):
     档位或文化圈解析失败时原样返回。"""
     if not lines:
         return lines
+    lines = [_flavor_sol_band_only(ln) for ln in lines]
     try:
         from style import style_tier_from_data, style_sphere_from_data
         tier = style_tier_from_data(data)
@@ -6402,18 +6435,14 @@ def render_peer(data, style=None):
     loc = f"{region}{div}{hub}" if div and hub else (f"{hub}（{region}）" if hub else region)
     workplace = peer.get("workplace")
     sol = peer.get("sol")
+    if workplace:
+        L.append(f"- 追踪对象：在{loc}的{workplace}工作的、生活水平最高的一群{culture}人{rel_zh}{pop_zh}")
+    else:
+        L.append(f"- 追踪对象：{loc}中生活水平最高的一群{culture}人{rel_zh}{pop_zh}")
     if isinstance(sol, (int, float)):
         band = sol_band(sol)
-        sol_txt = f"【生活水平约{sol}" + (f"（{band}）" if band else "") + "】"
-        if workplace:
-            L.append(f"- 追踪对象：在{loc}的{workplace}工作的、生活水平最高的一群{culture}人{rel_zh}{pop_zh}{sol_txt}")
-        else:
-            L.append(f"- 追踪对象：{loc}中生活水平最高的一群{culture}人{rel_zh}{pop_zh}{sol_txt}")
-    else:
-        if workplace:
-            L.append(f"- 追踪对象：在{loc}的{workplace}工作的、生活水平最高的一群{culture}人{rel_zh}{pop_zh}")
-        else:
-            L.append(f"- 追踪对象：{loc}中生活水平最高的一群{culture}人{rel_zh}{pop_zh}")
+        if band:
+            L.append(f"- 生活水平{band}")
     roster = None
     if peer.get("budget_rates"):
         roster = _family_roster(data, peer, "peer")
@@ -7157,7 +7186,7 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
             req = req.replace("（富户）", "（殷实之家）")
     # 采访板块: 受访人群不参与任何政治运动时, 只要求体现政治倾向,
     # 不要求「参与比例最高的两个政治运动」, 避免模型无数据可写时编造「数据缺失」。
-    if key in ("family", "peer", "unemployed"):
+    if key in _INTERVIEW_SECTIONS:
         iv_key = {"family": "family_interview", "peer": "top_sol_peer",
                   "unemployed": "unemployed_interview"}[key]
         iv = data.get(iv_key)
@@ -7175,8 +7204,8 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
             req += ("国家财政的岁入、岁出、盈余或赤字，以及岁入构成与支出占比，"
                     "按资料给出的数字与分项名目书写。")
         if data.get("trade"):
-            req += ("对外贸易照资料给出的出超或入超、出口与进口前三商品及其占比书写，"
-                    "商品名与百分比以资料为限。")
+            req += ("对外贸易照资料给出的出超或入超、顺差或逆差额（本币及折合英镑）、"
+                    "出口与进口前三商品及其占比书写，商品名与百分比按资料给出的内容书写。")
     elif key == "ads":
         ads_guide = st.get("ads_guide")
         if ads_guide:
@@ -7196,7 +7225,8 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
     # 缓存友好 (2026-08-27): system 只含静态规则 (文风+数据解读+数字格式+货币),
     # 同一风格+币种下逐字节一致, 整段可命中上下文缓存; 运行级动态内容
     # (国名/都城/年份/抬头) 与板块级内容 (标题/要求/数据) 全部移入 user。
-    parts = [st["voice"], FACT_GUIDE]
+    parts = [_interview_voice(st["voice"]) if key in _INTERVIEW_SECTIONS
+             else st["voice"], FACT_GUIDE]
     num_guide = st.get("number_guide")
     if num_guide:
         parts.append(f"数字格式要求：{num_guide.replace('{CURRENCY}', unit)}")
@@ -7209,7 +7239,7 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
     facts = render_section_facts(key, data, history, style=style)
     # 消息来源由程序端从机构名录确定性抽取一条下发 (见 section_source_label):
     # 归属句写在资料区, 提示词的文风句负责「板块首段点明一次」。
-    if src:
+    if src and key not in _INTERVIEW_SECTIONS:
         facts = f"- 本板块消息来源：{src}\n{facts}"
     # 记者署名 (2026-09): 记者姓名由程序端按 国教+主流文化 pop 确定性生成,
     # 与标题下的署名行同一人; 资料区已有「- 本报记者：X」一行, 正文按该行书写,
@@ -7220,7 +7250,7 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
     # 投资结果联动 (2026-08-27): 「投资结果」行由程序端按 (mutual_funds 科技 +
     # 分红>0 + 有股市) 门槛生成, 资料含该行时才附加投资得失写作指引 (正向表述);
     # 无投资数据时不传输该指令, 模型按资料写作。
-    if key in ("family", "peer", "unemployed") and "投资结果" in facts:
+    if key in _INTERVIEW_SECTIONS and "投资结果" in facts:
         req += ("该人群分红/投资收入与该企业本年行情对应写作其投资得失，"
                 "行情数字按资料给出的数字书写。")
     user_msg = (
@@ -7291,6 +7321,8 @@ def _is_editorial_note_line(line):
 _BYLINE_MARKERS = ("本报记者", "本报访员", "本报通讯员", "本报驻", "特派记者",
                    "特派访员", "本报道员", "本报编辑部特派")
 _BOLD_LINE_RE = re.compile(r"^\*{1,2}(.+?)\*{1,2}[:：]?\s*$")
+_PLAIN_BYLINE_RE = re.compile(
+    r"^本报记者(?:[ \t　]+|[：:][ \t　]*)[^\s，。；：]{1,12}$")
 _BYLINE_MAX_LEN = 40
 
 
@@ -7299,6 +7331,8 @@ def _is_byline_line(line):
     s = (line or "").strip()
     if not s or "生成失败" in s:
         return False
+    if _PLAIN_BYLINE_RE.match(s):
+        return True
     inner = None
     m = _BRACKET_LINE_RE.match(s)
     if m:
@@ -7500,6 +7534,30 @@ def clean_number_spaces(text):
     return text
 
 
+# 约数前缀清理 (2026-10): 数据本身是真值, 输出不写「约47」「约每4个月」。
+# 只删表示约数的「约」; 条约/公约/和约/盟约/契约/节约/约束/违约/制约/合约/
+# 纽约/约克/约旦等词义用字由负向后顾与后接字表保护。
+_APPROX_WORD_RE = re.compile(r"大约|约莫|约计|约略")
+_APPROX_GUARD = "条和公盟契节约制违合俭守续"
+_APPROX_NUM_RE = re.compile(
+    r"(?<![" + _APPROX_GUARD + r"])约[ \t]*(?=\s*(?:\d|"
+    r"[零〇一二三四五六七八九十百千万亿两半几]|[%％]|每))")
+_APPROX_VERB_RE = re.compile(
+    r"(?<![" + _APPROX_GUARD + r"])约[ \t]*(?=[有为达占合需值当计处于在自从至到经等成"
+    r"添花用走长宽高重过超近吃穿住行])")
+
+
+def strip_approx(text):
+    """去掉表示约数的「约」，保留条约/节约/纽约等词义用字。"""
+    if not text:
+        return text
+    text = text.replace("折合约", "折合")
+    text = _APPROX_WORD_RE.sub("", text)
+    text = _APPROX_NUM_RE.sub("", text)
+    text = _APPROX_VERB_RE.sub("", text)
+    return text
+
+
 # 非中华文化圈输出兜底 (2026): 提示词已给出本国称谓, 模型偶发回潮中式制度词;
 # 渲染期按文化圈做确定性替换 (与程序端把「油」改写为「煤油」同一思路)。
 _DESINIC_COMMON = (
@@ -7566,7 +7624,7 @@ def clean_prompt_messages(messages):
     for m in messages:
         c = m.get("content")
         if isinstance(c, str):
-            c = clean_number_spaces(c)
+            c = clean_number_spaces(strip_approx(c))
         cleaned.append({**m, "content": c})
     return cleaned
 
@@ -7632,6 +7690,7 @@ def _normalize_section_text(text, title, use_separators=False, paper_name=None,
     body = _clean_meta_instructions(body)
     body = _strip_law_quotes(body, data)
     body = _desinicize_text(body, data)
+    body = strip_approx(body)
     body = clean_number_spaces(body)
     if use_separators:
         body = _insert_thousand_separators(body)
@@ -7660,7 +7719,7 @@ def generate_newspaper(data, cfg, history=None):
     st = resolve_style(cfg, data)
     use_sep = st.get("number_format") == "arabic"
     masthead = call_deepseek(build_masthead_messages(data, st), cfg).strip()
-    masthead = _desinicize_text(masthead, data)
+    masthead = strip_approx(_desinicize_text(masthead, data))
     m = re.search(r"《([^《》]+)》", masthead)
     paper_name = m.group(1) if m else None
     section_cfg = dict(cfg)
@@ -7993,6 +8052,11 @@ def cmd_regen(cfg, year, player=None):
     for raw_path in matches:
         with open(raw_path, "r", encoding="utf-8") as f:
             data = json.load(f)
+        # --player 只用于修正「玩家名未知」的旧数据; 其他国家的同名 raw 跳过,
+        # 否则 regen 会把所有会话的该年份一起重写成同一个国名。
+        if player and data.get("player") and data["player"] != player:
+            log(f"跳过 {raw_path}: 玩家为 {data['player']}, 与 --player {player} 不符")
+            continue
         if player:
             data["player"] = player
             # 重生成写回 raw 所在会话文件夹: 国名只用于抬头, 不另建编号文件夹

@@ -786,14 +786,20 @@ def _fiscal_lines(camp, period):
     return "\n".join(rows)
 
 
-def _trade_status(trade):
-    """「出超（出口约为进口的 1.63 倍）」; 无数据返回空串。"""
+def _trade_status(trade, fact=None):
+    """「入超（逆差额…法郎，折合…英镑）」; 无金额时只写出超/入超。"""
     if not isinstance(trade, dict) or not trade.get("status"):
         return ""
-    ratio = trade.get("ratio")
-    if isinstance(ratio, (int, float)):
-        return f"{trade['status']}（出口约为进口的 {ratio:.2f} 倍）"
-    return str(trade["status"])
+    status = str(trade["status"])
+    balance = trade.get("balance_value")
+    if (isinstance(balance, (int, float)) and isinstance(fact, dict)
+            and fact.get("currency")):
+        kind = "顺差额" if status == "出超" else "逆差额"
+        local = J._fm(fact, balance)
+        if fact.get("currency") == "英镑":
+            return f"{status}（{kind}{local}）"
+        return f"{status}（{kind}{local}，折合{J._gbp_text(fact, balance)}）"
+    return status
 
 
 def _goods_share_text(items):
@@ -820,9 +826,10 @@ def _trade_lines(camp, period):
     lines = []
     if len(pts) > 1:
         y0, t0 = pts[0]
-        lines.append(f"{y0} 年{_trade_status(t0)}；{yn} 年{_trade_status(tn)}。")
+        lines.append(f"{y0} 年{_trade_status(t0, camp['facts'].get(y0))}；"
+                     f"{yn} 年{_trade_status(tn, camp['facts'].get(yn))}。")
     else:
-        lines.append(f"{yn} 年{_trade_status(tn)}。")
+        lines.append(f"{yn} 年{_trade_status(tn, camp['facts'].get(yn))}。")
     exports = _goods_share_text(tn.get("exports"))
     imports = _goods_share_text(tn.get("imports"))
     if exports:
@@ -840,9 +847,10 @@ def _trade_digest(camp):
     y0, t0 = pts[0]
     y1, t1 = pts[-1]
     if y0 == y1:
-        head = f"{y1} 年{_trade_status(t1)}"
+        head = f"{y1} 年{_trade_status(t1, camp['facts'].get(y1))}"
     else:
-        head = f"{y0} 年{_trade_status(t0)} → {y1} 年{_trade_status(t1)}"
+        head = (f"{y0} 年{_trade_status(t0, camp['facts'].get(y0))} → "
+                f"{y1} 年{_trade_status(t1, camp['facts'].get(y1))}")
     exp = "、".join(x.get("name") for x in (t1 or {}).get("exports") or []
                    if x.get("name"))
     imp = "、".join(x.get("name") for x in (t1 or {}).get("imports") or []

@@ -2005,11 +2005,11 @@ def _market_price_map(data, country):
     return {}
 
 def _extract_trade_summary(ctx, state_ids, price_map, top_n=4, min_share=3.0):
-    """玩家各州对外贸易: 出超/入超与主要进出口商品占比。
+    """玩家各州对外贸易: 出超/入超、年化贸易差额与主要进出口商品占比。
 
     存档口径: 州对象 trade.goods.<商品id>.value 正为出口、负为进口;
-    按当年市价折成同一单位后加总。存档未标注货币周期, 因此只保留
-    「出超/入超」判断与商品占比, 不给绝对金额 (见 docs/ 六问题方案)。
+    按当年市价折成每周游戏镑后加总。项目对贸易/产出统一按每年 52 周年化,
+    因此 balance_value = |出口-进口| × 52 (游戏镑/年), 供报纸写顺差/逆差额。
     """
     gm = build_goods_map()
     order, zh, cost = gm["order"], gm["zh"], gm["cost"]
@@ -2050,7 +2050,9 @@ def _extract_trade_summary(ctx, state_ids, price_map, top_n=4, min_share=3.0):
 
     return {
         "status": "出超" if export >= imported else "入超",
-        # 出口额/进口额: 只作趋势比较, 不作金额展示
+        # 年化贸易差额 (游戏镑/年): 报纸只写顺差/逆差额, 不再写倍数。
+        "balance_value": round(abs(export - imported) * 52.0, 2),
+        # 出口额/进口额之比: 仅作内部分析, 不作金额展示
         "ratio": round(export / imported, 2) if imported else None,
         "exports": _top(1),
         "imports": _top(-1),
@@ -12906,6 +12908,173 @@ def _pool_epidemic_data(melted, snap, ctx, rnd, country, cid, data):
     return data["disease"]
 
 
+def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
+    """跨国企业: 本国总部 → 海外工厂 → 一件出口商品与目的地。
+
+    公司、总部、行业、海外资产与商品来自存档; 出口目的地沿用货架文章的
+    贸易优势代理 (_pool_shelf_importer), 不声称是存档实录商路。
+    """
+    if country is None or cid is None:
+        return None
+    loc = _load_loc_all()
+    gm = build_goods_map()
+    order, zh = gm["order"], gm["zh"]
+    comps = _companies_database(melted)
+    charters = _company_charters_map(melted)
+    player_sids = set(_pool_state_ids(snap))
+    index, _gp, _dp = ctx.index()
+    try:
+        cnames = build_country_id_names(melted, index)
+    except Exception:
+        cnames = {}
+
+    candidates = []
+    for comp_id, cobj in comps.items():
+        if cobj.get("country") != cid:
+            continue
+        bid = cobj.get("building")
+        if not isinstance(bid, int):
+            continue
+        hq = _building_object(melted, bid) or {}
+        hq_state = hq.get("state")
+        if hq_state not in player_sids:
+            continue
+        foreign = []
+        for aid in hq.get("assets") or []:
+            try:
+                aid = int(aid)
+            except (TypeError, ValueError):
+                continue
+            b = _building_object(melted, aid) or {}
+            stid = b.get("state")
+            if stid is None or stid in player_sids:
+                continue
+            if not (b.get("output_goods") or {}).get("goods"):
+                continue
+            sobj = ctx.state_object(stid) or {}
+            host = sobj.get("country")
+            if host is None or host == cid:
+                continue
+            foreign.append((aid, b, stid, host))
+        if not foreign:
+            continue
+        name = _company_display_name(cobj, loc)
+        if not name:
+            continue
+        candidates.append({
+            "id": comp_id, "obj": cobj, "name": name,
+            "hq_state": hq_state, "hq": hq, "assets": hq.get("assets") or [],
+            "foreign": foreign,
+        })
+    if not candidates:
+        return None
+    candidates.sort(key=lambda c: (-len(c["foreign"]), c["id"]))
+    pick = candidates[0]
+    cobj = pick["obj"]
+    name = pick["name"]
+    hq_state = pick["hq_state"]
+    hq_state_zh = ctx.state_zh(hq_state) or "未知州"
+    hq_place = hq_state_zh
+
+    industries = _company_industries_zh(cobj, loc, charters)
+    est = cobj.get("establishment_date")
+    if isinstance(est, dict):
+        est = est.get("year") or est.get("date")
+    m_est = re.search(r"(1[6-9]\d{2}|20\d{2})", str(est or ""))
+    est_year = int(m_est.group(1)) if m_est else None
+    ceo_name = None
+    ceo_id = cobj.get("ceo")
+    if isinstance(ceo_id, int):
+        info = _character_index(melted, [ceo_id], ctx).get(ceo_id) or {}
+        ceo_name = info.get("name")
+    hq_lines = [
+        f"- 公司名称：{name}",
+        f"- 总部：{hq_place}",
+        f"- 主营行业：{industries or '多种经营'}",
+    ]
+    if est_year:
+        hq_lines.append(f"- 创立年份：{est_year}年")
+    if ceo_name:
+        hq_lines.append(f"- 总裁：{ceo_name}")
+    hq_lines.append(
+        f"- 名下资产：{len(pick['assets'])}处，其中海外生产建筑{len(pick['foreign'])}处")
+
+    foreign = sorted(
+        pick["foreign"],
+        key=lambda x: -(x[1].get("goods_sales") or 0))[:3]
+    plant_lines = ["- 海外工厂："]
+    for aid, b, stid, host in foreign:
+        host_zh = cnames.get(host) or str(host)
+        state_zh = ctx.state_zh(stid) or "未知州"
+        btxt = _pool_building_text(
+            melted, ctx, host, aid, b, loc, gm, place=state_zh)
+        btxt = re.sub(r"，该建筑物[^。]*", "", btxt).rstrip("。")
+        plant_lines.append(
+            f"- {host_zh}：{btxt}；该厂列入{name}的资产清单。")
+
+    best = max(foreign, key=lambda x: (x[1].get("goods_sales") or 0))
+    _bid, best_b, best_stid, best_host = best
+    goods = ((best_b.get("output_goods") or {}).get("goods") or {})
+    good = None
+    for gid_s, val in goods.items():
+        if isinstance(val, dict):
+            val = val.get("value")
+        if not isinstance(val, (int, float)) or val <= 0:
+            continue
+        try:
+            gid = int(gid_s)
+        except (TypeError, ValueError):
+            continue
+        key = order[gid] if 0 <= gid < len(order) else None
+        if not key:
+            continue
+        if good is None or val > good["qty"]:
+            good = {"gid": gid, "key": key, "qty": val,
+                    "zh": zh.get(key, key)}
+    if not good:
+        return None
+    best_host_zh = cnames.get(best_host) or str(best_host)
+    best_state_zh = ctx.state_zh(best_stid) or "未知州"
+    cargo_lines = [
+        f"- 出口商品：{good['zh']}（{name}在{best_host_zh}·{best_state_zh}的工厂生产）",
+    ]
+    try:
+        countries, market_prices = _pool_country_objects(melted)
+        world_prices = _pool_world_prices(melted)
+        importer = _pool_shelf_importer(
+            melted, ctx, snap, rnd, countries, market_prices, world_prices,
+            good["gid"], cid, snap.get("player") or "", good["key"],
+            laws_by_cid=_pool_all_laws(melted))
+    except Exception:
+        importer = None
+    if importer:
+        dest = importer.get("country") or "未知国家"
+        if importer.get("state_zh"):
+            dest += f"，商埠{importer['state_zh']}"
+        cargo_lines.append(f"- 出口去向：{dest}")
+        if isinstance(importer.get("market_price"), (int, float)):
+            imp_cur = importer.get("currency") or snap.get("currency")
+            cargo_lines.append(
+                "- 当地市价：" + _fm_goods_unit_price(
+                    snap, good["key"], importer["market_price"], imp_cur))
+        if isinstance(importer.get("tariff"), (int, float)) and importer["tariff"] > 0:
+            cargo_lines.append(f"- 进口关税：{importer['tariff']:.1f}%")
+        if importer.get("pop"):
+            cargo_lines.append(f"- 目的地买主：{importer['pop']}")
+        if isinstance(importer.get("weight_share"), (int, float)):
+            cargo_lines.append(
+                f"- 贸易权重：该市场占本商品出口权重的{importer['weight_share']}%")
+    return {"sections": {
+        "hq": "\n".join(hq_lines),
+        "plants": "\n".join(plant_lines),
+        "cargo": "\n".join(cargo_lines),
+    }, "section_titles": {
+        "hq": "总部与股东",
+        "plants": "海外的厂房",
+        "cargo": "一船货的去处",
+    }}
+
+
 _POOL_BUILDERS = {
     "railway": _pool_railway_data,
     "turmoil": _pool_turmoil_data,
@@ -17009,8 +17178,7 @@ def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
             band = sol_band(sol)
         except Exception:
             band = None
-        lines.append(f"- {div}情·民生：当地民众生活水平约{round(sol, 1)}"
-                     + (f"（{band}）" if band else "") + "。")
+        lines.append(f"- {div}情·民生：当地民众生活水平{band or '档位数据缺'}。")
     if unemp_pct is not None and unemp_pct >= 0.5:
         lines.append(f"- {div}情·生计：失业率约{unemp_pct:.0f}%"
                      f"（{_state_unemp_band(unemp_pct)}）。")
@@ -18945,7 +19113,7 @@ def _snapshot_cache_path(journal_dir, folder, year):
 
 # 杂志事实层缓存 (P3): 首次构建后落盘, 重跑同一年时直接读几十 KB,
 # 不再 load_melted + 重跑约 7s 的 build_magazine_data。
-MAGAZINE_DATA_CACHE_VERSION = 1
+MAGAZINE_DATA_CACHE_VERSION = 2
 _MAGAZINE_DATA_KEYS = ("country_id", "year", "save_date", "wars",
                        "last_year_wars", "prev_year_wars", "war_goals",
                        "epidemic")

@@ -2181,6 +2181,7 @@ def _normalize_section(text, title, data=None):
     body = _strip_markdown_tables("\n".join(out)).strip()
     body = journal._strip_law_quotes(body, data)
     body = journal._desinicize_text(body, data)
+    body = journal.strip_approx(body)
     body = journal.clean_number_spaces(body)
     # 模型偶尔重复写板块标题并以 --- 分隔 (如 ### 案件卷宗\n\n---\n### 案件卷宗),
     # 折叠为单个标题, 避免正文出现空板块头。
@@ -2389,7 +2390,8 @@ def generate_magazine(data, cfg, force=True):
     intro_cfg = dict(cfg)
     intro_cfg["max_tokens"] = min(cfg.get("max_tokens", 8000), 1500)
     intro = journal.call_deepseek(build_intro_messages(data), intro_cfg).strip()
-    intro = journal._desinicize_text(journal.clean_number_spaces(intro), data)
+    intro = journal.strip_approx(
+        journal._desinicize_text(journal.clean_number_spaces(intro), data))
     sec_cfg = dict(cfg)
     sec_cfg["max_tokens"] = min(cfg.get("max_tokens", 8000), 4000)
 
@@ -2400,7 +2402,7 @@ def generate_magazine(data, cfg, force=True):
             return fallback, text
         first = re.sub(r"^#+\s*", "", lines[0]).strip()
         cand = re.sub(r"^(?:文章标题[：:]|标题[：:])?\s*", "", first)
-        cand = cand.strip("《》 \t").strip()
+        cand = journal.strip_approx(cand.strip("《》 \t").strip())
         if 2 <= len(cand) <= 24:
             # 去掉模型在正文开头重复写一遍标题的行
             body_lines = [ln for ln in lines[1:]
