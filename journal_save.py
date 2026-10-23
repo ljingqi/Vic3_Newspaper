@@ -4380,6 +4380,33 @@ def _ownership_entry(data, oid):
     return _ownership_index(data)["by_oid"].get(oid)
 
 
+def _company_asset_buildings(melted, hq, hq_bid):
+    """公司总部 assets → [(资产条目id, 实际建筑id, 条目)]，按实际建筑去重。
+
+    V3 的 hq.assets 存 building_ownership_manager 的条目 id；当条目的
+    identity.building 等于公司总部建筑 id 时，条目里的 building 才是真正被持有的
+    建筑。旧会话若直接存建筑 id，则按原 id 读取。
+    """
+    out = []
+    seen = set()
+    for aid in (hq or {}).get("assets") or []:
+        try:
+            aid = int(aid)
+        except (TypeError, ValueError):
+            continue
+        oe = _ownership_entry(melted, aid) or {}
+        ident = oe.get("identity") or {}
+        if hq_bid is not None and ident.get("building") == hq_bid:
+            bid = oe.get("building")
+        else:
+            bid = aid
+        if not isinstance(bid, int) or bid in seen:
+            continue
+        seen.add(bid)
+        out.append((aid, bid, oe))
+    return out
+
+
 def _building_ownership(data, bid, player_id=None, building_obj=None):
     """返回 ({类别: 等级数}, 总等级数); 类别见 _OWNERSHIP_ORDER。
 
@@ -13052,12 +13079,9 @@ def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
         hq_state = hq.get("state")
         if hq_state not in player_sids:
             continue
+        asset_rows = _company_asset_buildings(melted, hq, bid)
         foreign = []
-        for aid in hq.get("assets") or []:
-            try:
-                aid = int(aid)
-            except (TypeError, ValueError):
-                continue
+        for _oid, aid, _oe in asset_rows:
             b = _building_object(melted, aid) or {}
             stid = b.get("state")
             if stid is None or stid in player_sids:
@@ -13076,7 +13100,7 @@ def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
             continue
         candidates.append({
             "id": comp_id, "obj": cobj, "name": name,
-            "hq_state": hq_state, "hq": hq, "assets": hq.get("assets") or [],
+            "hq_state": hq_state, "hq": hq, "assets": asset_rows,
             "foreign": foreign,
         })
     if not candidates:
@@ -13112,8 +13136,8 @@ def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
     if ceo_name:
         hq_lines.append(f"- 总裁：{ceo_name}")
     hq_lines.append(
-        f"- 名下资产：{len(pick['assets'])}处，其中海外生产建筑{len(pick['foreign'])}处；"
-        "下列销售额最高的3处。")
+        f"- 名下资产：{len(pick['assets'])}处，"
+        f"其中海外生产建筑{len(pick['foreign'])}处；下列销售额最高的3处。")
 
     # 总裁一家的生活素材: 总部所在州的上层家庭样本 + 确定性姓名。
     family_sample = None
@@ -13174,7 +13198,7 @@ def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
     foreign = sorted(
         pick["foreign"],
         key=lambda x: -(x[1].get("goods_sales") or 0))[:3]
-    plant_lines = ["- 海外工厂（按销售额列出三处）："]
+    plant_lines = ["- 海外厂矿（按销售额列出三处）："]
     for aid, b, stid, host in foreign:
         host_zh = cnames.get(host) or str(host)
         state_zh = ctx.state_zh(stid) or "未知州"
@@ -13206,8 +13230,10 @@ def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
         return None
     best_host_zh = cnames.get(best_host) or str(best_host)
     best_state_zh = ctx.state_zh(best_stid) or "未知州"
+    src_type = _building_type_zh(best_b.get("building"), loc) or "厂矿"
     cargo_lines = [
-        f"- 出口商品：{good['zh']}（{name}在{best_host_zh}·{best_state_zh}的工厂生产）",
+        f"- 出口商品：{good['zh']}（{name}在{best_host_zh}·{best_state_zh}的{src_type}出产）",
+        "- 货运批次：一批",
     ]
     try:
         countries, market_prices = _pool_country_objects(melted)
@@ -13313,7 +13339,7 @@ def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
         "cargo": "\n".join(cargo_lines),
     }, "section_titles": {
         "hq": "总部与总裁一家",
-        "plants": "海外的厂房",
+        "plants": "海外的厂矿",
         "cargo": "一船货的去处",
     }}
 
@@ -18873,15 +18899,12 @@ def _company_asset_financials(melted, cobj):
     if not isinstance(bid, int):
         return None, None
     hq = _building_object(melted, bid) or {}
-    aids = hq.get("assets") or []
-    if not aids:
+    rows = _company_asset_buildings(melted, hq, bid)
+    if not rows:
         return None, None
     gdp = profit = 0.0
-    for aid in aids:
-        try:
-            b = _building_object(melted, int(aid)) or {}
-        except (TypeError, ValueError):
-            continue
+    for _oid, aid, _oe in rows:
+        b = _building_object(melted, aid) or {}
         gs = b.get("goods_sales")
         if isinstance(gs, (int, float)) and gs > 0:
             gdp += gs

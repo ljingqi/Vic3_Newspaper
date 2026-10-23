@@ -133,6 +133,22 @@ def main():
     check("货运提示词含生产设施分支", "收货工厂" in cargo_req, True)
     check("货运提示词不再指定买主", "买主" in cargo_req, False)
 
+    # ---- 8. 公司 assets 是所有权条目 id, 须解析到实际建筑 ----
+    orig_entry = journal_save._ownership_entry
+    ledger = {
+        900: {"levels": 5, "identity": {"building": 437}, "building": 441},
+        901: {"levels": 2, "identity": {"building": 437}, "building": 441},
+        902: {"levels": 1, "identity": {"building": 11}, "building": 7864},
+    }
+    journal_save._ownership_entry = lambda _melted, oid: ledger.get(oid)
+    try:
+        rows = journal_save._company_asset_buildings(
+            None, {"assets": [900, 901, 902, 903]}, 437)
+    finally:
+        journal_save._ownership_entry = orig_entry
+    check("资产条目解析为实际建筑", [r[1] for r in rows], [441, 902, 903])
+    check("资产按实际建筑去重", len(rows), 3)
+
     class _FacCtx:
         def __init__(self):
             self.country = {1: 10, 2: 11, 3: 10}
