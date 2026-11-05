@@ -1734,7 +1734,7 @@ SEAT_MIN, SEAT_MAX = 60, 450
 # Distribution-of-Power laws that produce a lower house through elections.
 VOTING_LAWS = frozenset((
     "law_landed_voting", "law_wealth_voting", "law_census_voting",
-    "law_universal_suffrage", "law_single_party_state",
+    "law_universal_suffrage", "law_single_party_state", "law_labour_suffrage",
 ))
 
 # Upper houses of the 19th century were smaller than lower houses

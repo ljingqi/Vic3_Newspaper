@@ -4187,7 +4187,7 @@ _OWNERSHIP_ORDER_ALL = ("state", "foreign", "company", "foreign_company",
 _WORKFORCE_SELF_OWNED_TYPES = frozenset((
     "building_manor_house", "building_financial_district",
     "building_trade_center", "building_urban_center", "building_railway",
-    "building_art_academy",
+    "building_art_academy", "building_cossack_host",
 ))
 _WORKFORCE_SELF_OWNED_PREFIXES = ("building_subsistence_",)
 
@@ -6597,14 +6597,17 @@ MAGAZINE_POOL_FALLBACK = ("court_household", "migration_change", "war_family")
 
 _POOL_CITIZENSHIP_LAWS = (
     "law_ethnostate", "law_national_supremacy", "law_racial_segregation",
-    "law_multiculturalism",
+    "law_multicultural", "law_subjecthood", "law_cultural_exclusion",
+    "law_official_nationality",
 )
 _POOL_SECURITY_LAWS = (
     "law_national_guard", "law_secret_police", "law_guaranteed_liberties",
+    "law_third_section", "law_okhrana", "law_extraordinary_commission",
 )
 _POOL_CHURCH_LAWS = (
     "law_state_religion", "law_freedom_of_conscience", "law_total_separation",
-    "law_state_atheism",
+    "law_state_atheism", "law_caesaropapism", "law_millet_system",
+    "law_people_of_the_book",
 )
 _POOL_SPEECH_LAWS = (
     "law_outlawed_dissent", "law_censorship", "law_right_of_assembly",
@@ -6623,6 +6626,7 @@ _POOL_DOP_LAWS = (
     "law_oligarchy", "law_organic_regulation", "law_elder_council",
     "law_landed_voting", "law_wealth_voting", "law_census_voting",
     "law_universal_suffrage", "law_anarchy", "law_single_party_state",
+    "law_labour_suffrage",
 )
 # 神圣庄严的权利入池资格: 实行四类选举法律之一, 或实行一党制 (游戏内
 # 一党制国家带 country_voting_power_base_add, 依 country_has_voting_franchise
@@ -6638,6 +6642,7 @@ _POOL_POLICING_LAWS = (
 _POOL_INTERNAL_SECURITY_LAWS = (
     "law_no_home_affairs", "law_national_guard", "law_secret_police",
     "law_shinsengumi", "law_guaranteed_liberties",
+    "law_third_section", "law_okhrana", "law_extraordinary_commission",
 )
 # 为人民服务: 其余机构的现行法组 (福利/劳工权利/殖民事务)
 _POOL_WELFARE_LAWS = (
@@ -6669,6 +6674,7 @@ def _labor_union_line(melted, cid, loc=None):
 _POOL_COLONIAL_LAWS = (
     "law_no_colonial_affairs", "law_frontier_colonization",
     "law_colonial_resettlement", "law_colonial_exploitation",
+    "law_internal_colonization",
 )
 # 机构 → (法律称谓, 该机构对应的法律组): 国家机构投入须点出当下施行的具体法律
 # (如内务法律为秘密警察), 否则模型不知道法律细节而写作失真。
@@ -12652,13 +12658,20 @@ def _pool_shelf_importer(melted, ctx, snap, rnd, countries, market_prices,
     if gid is None:
         return None
     hubs = _pool_world_market_hubs(melted, ctx)
+    # 1.15 允许一国拥有多个世界市场枢纽: 贸易中心数累加, 州取中心最多者。
     cand = {}
     for h in hubs:
         cid = h.get("country")
         if cid is None or cid == player_cid:
             continue
-        cand.setdefault(cid, {"state": h["state"],
-                              "tcs": len(h.get("trade_centers") or [])})
+        n_tc = len(h.get("trade_centers") or [])
+        info = cand.get(cid)
+        if info is None:
+            cand[cid] = {"state": h["state"], "tcs": n_tc, "best": n_tc}
+        else:
+            info["tcs"] += n_tc
+            if n_tc > info["best"]:
+                info["state"], info["best"] = h["state"], n_tc
     if not cand:
         return None
     at_war = set()
@@ -16875,6 +16888,30 @@ _PARTY_TEMPLATE_ORDER = (
     "radical_party", "religious_party", "revolutionary_party",
     "social_democrats_party",
 )
+# 1.15 将第 12 个模板 social_democrats_party 改名为 socialist_party, 索引不变。
+_PARTY_TEMPLATE_ORDER_115 = (
+    "agrarian_party", "anarchist_party", "communist_party", "conservative_party",
+    "fascist_party", "free_trade_party", "liberal_party", "military_party",
+    "radical_party", "religious_party", "revolutionary_party",
+    "socialist_party",
+)
+_PARTY_ORDER_CACHE = {"key": None, "order": None}
+
+
+def _party_template_order(melted):
+    """按存档版本选择政党模板名: 1.15 起第 12 党为 socialist_party。"""
+    key = (id(melted), len(melted)) if melted is not None else None
+    if _PARTY_ORDER_CACHE.get("key") == key:
+        return _PARTY_ORDER_CACHE["order"]
+    ver = (str((_parse_meta(melted) or {}).get("version") or "")
+           if melted is not None else "")
+    m = re.match(r"(\d+)\.(\d+)", ver)
+    order = (_PARTY_TEMPLATE_ORDER_115
+             if m and (int(m.group(1)), int(m.group(2))) >= (1, 15)
+             else _PARTY_TEMPLATE_ORDER)
+    _PARTY_ORDER_CACHE["key"] = key
+    _PARTY_ORDER_CACHE["order"] = order
+    return order
 
 _PARTIES_CACHE = {"key": None, "obj": None}  # id(data) -> 解析后的 parties 对象
 
@@ -16905,12 +16942,13 @@ def _parties_object(melted):
 def _party_template_map(melted):
     """parties 结构 → {party_id: 模板 key} (全国家, 按国家块内索引映射)。"""
     out = {}
+    order = _party_template_order(melted)
     obj = _parties_object(melted) or {}
     for c in obj.get("countries") or []:
         pot = c.get("potential") or []
         for i, pid in enumerate(pot):
-            if i < len(_PARTY_TEMPLATE_ORDER):
-                out[int(pid)] = _PARTY_TEMPLATE_ORDER[i]
+            if i < len(order):
+                out[int(pid)] = order[i]
     return out
 
 
