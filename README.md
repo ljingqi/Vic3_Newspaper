@@ -69,8 +69,9 @@
 >   农产/路网，供采访板块的衣着/居所/出行三行取材，见下文配置键 `life_flavor_enabled`）；
 > - `tools\rakaly.exe`：熔 `.v3` 存档用（rakaly-cli，若报版本不符可在下文链接自行替换）；
 > - `tools\goods_measure.json`：19 世纪中文语境量词/单位表；
-> - `tools\build_food_zones.py` / `tools\build_state_food_palette.py`：游戏升级后重建上述
->   州食物数据（需本机装有游戏并配置好 `config.json` 的 `game_dir`）。
+> - `tools\build_state_shapes.py` / `build_state_food_palette.py` / `build_food_zones.py` /
+>   `build_state_adjacency.py`：游戏升级后按此顺序重建四份州域缓存（几何 → 食物画像 →
+>   食物圈 → 相邻表；首个需在 QGIS Python 环境运行，其余用普通 Python）。
 
 > 每次开始一个新存档并运行 `watch`/`continue`，都会在 **`output\` 内新建一个以国名命名的
 > 文件夹**（如 `output\法兰西`）；若同名文件夹已存在（再次用同一国家开新档），自动在名字后
@@ -81,6 +82,13 @@
 ## 工具与环境准备
 
 克隆仓库后，按下面三步准备（`tools\rakaly.exe` 与 `data\` 已随仓库预载，通常无需再下载）：
+
+> **游戏版本支持**：本程序已适配 Victoria 3 **1.15（State and Revolution）**。
+> 1.13/1.14 旧档继续可读：53 商品编号自动识别，旧政党模板名自动回退；
+> 战争支持按 1.15 的 0–100% 口径书写（旧档仍用旧口径）。
+> 州域四份静态缓存已按 1.15 重建，旧档中的 `STATE_GALICH` / `STATE_KAUNAS` /
+> `STATE_TARTARIA` / `STATE_CHUKOTKA` 已并入新州，旧年份对应州缺疆域图或食物圈
+> 属已知限制（重新生成该年会按新州键补齐）。
 
 1. **检查 Rakaly**：`tools\rakaly.exe` 已在仓库内（`journal_save.py` 会从
    `<项目目录>\tools\rakaly.exe` 调用它熔化 `.v3` 存档）。若你的运行环境需要更新版本，

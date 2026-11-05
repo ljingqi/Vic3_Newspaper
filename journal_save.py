@@ -19477,7 +19477,9 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None,
 # name the diplomatic-pact line (subject tribute / access fees).
 # Version 23: add the election block (last election date, party votes, member
 # IGs) for the lower house.
-SNAPSHOT_CACHE_VERSION = 23
+# Version 24 (1.15): carry game_version / goods_count, and war support fields
+# (leader_support / war_months / stalemate_watch / attrition).
+SNAPSHOT_CACHE_VERSION = 24
 # raw/snapshot 携带国家名解析表版本: 跨年合并时若上一年 raw 无此表,
 # 只能沿用烘焙名, 提示用 tools/regen_data.py 重新生成。
 NAME_TABLE_VERSION = 1
@@ -19504,7 +19506,8 @@ def _snapshot_cache_path(journal_dir, folder, year):
 
 # 杂志事实层缓存 (P3): 首次构建后落盘, 重跑同一年时直接读几十 KB,
 # 不再 load_melted + 重跑约 7s 的 build_magazine_data。
-MAGAZINE_DATA_CACHE_VERSION = 3
+# 版本 4 (1.15): 战争对象新增支持率与拉锯/僵局判定, 战争目的含 executed。
+MAGAZINE_DATA_CACHE_VERSION = 4
 _MAGAZINE_DATA_KEYS = ("country_id", "year", "save_date", "wars",
                        "last_year_wars", "prev_year_wars", "war_goals",
                        "epidemic")
