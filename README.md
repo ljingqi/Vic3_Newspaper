@@ -407,12 +407,12 @@ python journal_save.py watch                 :: 持续监控自动存档(建议�
 - **交互**（阅读页）：鼠标悬停任一州显示**州名、首府、GDP 及占比、文化/宗教
   饼图**（数据来自存档 POP 聚合，前 4 项）。
 - **几何缓存**：`<项目目录>\state_geojson.json`（由 `tools/build_state_shapes.py`
-  在 **QGIS 安装的 Python 环境**（如 `C:\Program Files\QGIS 4.0.3\bin\python-qgis.bat`，
+  在 **QGIS 安装的 Python 环境**（如 `C:\Program Files\QGIS 4.2.2\bin\python-qgis.bat`，
   自带 GDAL + shapely）一次性生成：GDAL Polygonize 把省份栅格转成拓扑正确的
   州多边形（州间无缝不重叠），剔除纯海域州，每州附内陆代表点）。该缓存只依赖
   游戏地图，与战役无关，**游戏版本更新时才需重跑**：
   ```
-  "C:\Program Files\QGIS 4.0.3\bin\python-qgis.bat" tools/build_state_shapes.py
+  "C:\Program Files\QGIS 4.2.2\bin\python-qgis.bat" tools/build_state_shapes.py
   ```
 - **数据流**：`journal_save.py` 快照期提取州详情（hub 名/GDP/文化宗教）落盘进
   `data/raw_<年>.json` 的 `map` 字段 → `htmlview.py` 重建阅读页时用 matplotlib

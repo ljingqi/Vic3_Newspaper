@@ -59,6 +59,7 @@ _GEO_KEYWORD_ZONE = [
 # rumelia_anatolia (与 tools/patch_food_zones.py 的州集合同源)。
 _STATE_OVERRIDES = {
     "STATE_SAMARA": "volga_rye_wheat",
+    "STATE_SARATOV": "volga_rye_wheat",
     "STATE_SYRDARYA": "steppe_central_asia",
     "STATE_CHELYABINSK": "generic_temperate",
     "STATE_KARS": "rumelia_anatolia",

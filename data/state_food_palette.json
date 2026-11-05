@@ -21,7 +21,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 13.7,
+  "lat": 13.6,
   "lat_band": "tropical",
   "subsistence": "pasture",
   "traits": []
@@ -39,7 +39,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -11.3,
+  "lat": -11.2,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -56,7 +56,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -25.1,
+  "lat": -25.2,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -74,7 +74,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 29.6,
+  "lat": 29.5,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -104,7 +104,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 18.0,
+  "lat": 18.2,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -118,7 +118,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 49.9,
+  "lat": 49.8,
   "lat_band": "temperate",
   "subsistence": "pasture",
   "traits": [
@@ -131,7 +131,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 44.9,
+  "lat": 45.0,
   "lat_band": "temperate",
   "subsistence": "pasture",
   "traits": [
@@ -148,7 +148,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 23.5,
+  "lat": 25.0,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -162,7 +162,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 63.4,
+  "lat": 63.3,
   "lat_band": "cold",
   "subsistence": "fishing_village",
   "traits": []
@@ -173,7 +173,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 69.0,
+  "lat": 69.4,
   "lat_band": "arctic",
   "subsistence": "pasture",
   "traits": [
@@ -205,7 +205,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 55.1,
+  "lat": 57.1,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": [
@@ -256,7 +256,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 26.5,
+  "lat": 27.0,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -272,7 +272,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 44.8,
+  "lat": 44.9,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -299,7 +299,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -41.3,
+  "lat": -41.5,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -311,7 +311,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 33.3,
+  "lat": 33.5,
   "lat_band": "subtropical",
   "subsistence": "pasture",
   "traits": [
@@ -329,7 +329,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 27.0,
+  "lat": 27.1,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -344,7 +344,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -17.5,
+  "lat": -17.6,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -369,7 +369,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -6.6,
+  "lat": -6.4,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -395,7 +395,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 50.0,
+  "lat": 49.6,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -414,7 +414,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 32.4,
+  "lat": 32.6,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -454,7 +454,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -5.4,
+  "lat": -5.5,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -467,12 +467,13 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -41.9,
+  "lat": -41.6,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
    "state_trait_andes",
-   "state_trait_atacama_desert"
+   "state_trait_atacama_desert",
+   "state_trait_domeyko_fault"
   ]
  },
  "STATE_APULIA": {
@@ -485,7 +486,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 34.4,
+  "lat": 34.3,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -500,7 +501,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 38.7,
+  "lat": 38.8,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -518,7 +519,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 35.1,
+  "lat": 35.3,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -536,7 +537,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 7.8,
+  "lat": 7.9,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": []
@@ -547,7 +548,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -72.8,
+  "lat": -82.9,
   "lat_band": "arctic",
   "subsistence": "pasture",
   "traits": [
@@ -584,10 +585,12 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 25.6,
+  "lat": 25.5,
   "lat_band": "subtropical",
   "subsistence": "pasture",
-  "traits": []
+  "traits": [
+   "state_trait_american_copper_belt"
+  ]
  },
  "STATE_ARKANSAS": {
   "farms": [
@@ -598,7 +601,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 26.1,
+  "lat": 26.0,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -612,7 +615,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 68.1,
+  "lat": 67.7,
   "lat_band": "arctic",
   "subsistence": "farm",
   "traits": [
@@ -628,7 +631,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 33.3,
+  "lat": 33.4,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -680,7 +683,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 37.7,
+  "lat": 37.5,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -712,7 +715,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 44.6,
+  "lat": 44.5,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -727,7 +730,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 41.0,
+  "lat": 41.3,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -746,7 +749,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 15.8,
+  "lat": 15.7,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -765,7 +768,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 31.1,
+  "lat": 31.2,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -784,7 +787,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 33.3,
+  "lat": 33.2,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -801,7 +804,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 31.2,
+  "lat": 30.4,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -816,7 +819,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 45.1,
+  "lat": 44.9,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -857,7 +860,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 9.5,
+  "lat": 16.2,
   "lat_band": "tropical",
   "subsistence": "fishing_village",
   "traits": []
@@ -894,7 +897,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 17.5,
+  "lat": 17.4,
   "lat_band": "tropical",
   "subsistence": "pasture",
   "traits": []
@@ -929,7 +932,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -43.5,
+  "lat": -43.6,
   "lat_band": "temperate",
   "subsistence": "rice_farm",
   "traits": [
@@ -969,7 +972,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 29.3,
+  "lat": 29.4,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -989,7 +992,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 17.5,
+  "lat": 17.7,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": []
@@ -1002,7 +1005,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 40.5,
+  "lat": 40.9,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -1024,7 +1027,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 1.6,
+  "lat": 1.4,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -1045,7 +1048,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 36.8,
+  "lat": 36.7,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -1062,7 +1065,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 21.2,
+  "lat": 21.3,
   "lat_band": "tropical",
   "subsistence": "orchard",
   "traits": [
@@ -1133,7 +1136,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 35.9,
+  "lat": 35.8,
   "lat_band": "temperate",
   "subsistence": "rice_farm",
   "traits": [
@@ -1151,7 +1154,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 34.0,
+  "lat": 34.1,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -1166,7 +1169,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 43.1,
+  "lat": 43.2,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -1191,7 +1194,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -6.6,
+  "lat": -6.7,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -1213,7 +1216,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 23.6,
+  "lat": 23.8,
   "lat_band": "subtropical",
   "subsistence": "fishing_village",
   "traits": []
@@ -1227,7 +1230,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 42.6,
+  "lat": 42.7,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -1244,7 +1247,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 13.9,
+  "lat": 13.5,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -1263,7 +1266,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 0.3,
+  "lat": 0.4,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -1295,7 +1298,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -8.2,
+  "lat": -8.4,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": []
@@ -1315,7 +1318,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 5.9,
+  "lat": 5.7,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -1335,7 +1338,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -1.0,
+  "lat": -1.1,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -1352,7 +1355,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 38.5,
+  "lat": 38.4,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -1379,7 +1382,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -21.0,
+  "lat": -21.5,
   "lat_band": "tropical",
   "subsistence": "fishing_village",
   "traits": [
@@ -1393,7 +1396,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 51.0,
+  "lat": 50.7,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -1419,7 +1422,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 54.4,
+  "lat": 54.2,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -1435,7 +1438,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 44.2,
+  "lat": 44.1,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -1449,7 +1452,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 49.7,
+  "lat": 49.8,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -1462,7 +1465,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -59.0,
+  "lat": -59.1,
   "lat_band": "cold",
   "subsistence": "pasture",
   "traits": [
@@ -1478,7 +1481,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 43.9,
+  "lat": 44.0,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -1492,7 +1495,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 37.4,
+  "lat": 37.3,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -1510,7 +1513,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 12.9,
+  "lat": 12.7,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": []
@@ -1538,7 +1541,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 52.9,
+  "lat": 52.8,
   "lat_band": "temperate",
   "subsistence": "pasture",
   "traits": []
@@ -1554,7 +1557,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 27.4,
+  "lat": 27.0,
   "lat_band": "subtropical",
   "subsistence": "rice_farm",
   "traits": []
@@ -1572,7 +1575,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -21.9,
+  "lat": -22.0,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -1603,7 +1606,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 29.5,
+  "lat": 29.8,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -1624,7 +1627,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -0.7,
+  "lat": -0.8,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -1643,7 +1646,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 34.4,
+  "lat": 34.3,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -1660,7 +1663,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 19.2,
+  "lat": 17.8,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -1677,7 +1680,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -51.7,
+  "lat": -51.4,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -1703,7 +1706,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 4.2,
+  "lat": 4.5,
   "lat_band": "tropical",
   "subsistence": "pasture",
   "traits": [
@@ -1726,7 +1729,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 35.4,
+  "lat": 35.2,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -1743,7 +1746,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -11.8,
+  "lat": -11.9,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -1761,7 +1764,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -20.8,
+  "lat": -20.7,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": []
@@ -1778,7 +1781,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -17.0,
+  "lat": -17.1,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -1801,7 +1804,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 10.6,
+  "lat": 10.5,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -1821,7 +1824,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 25.9,
+  "lat": 26.0,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -1834,7 +1837,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 43.1,
+  "lat": 43.0,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -1881,7 +1884,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 9.6,
+  "lat": 9.4,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": []
@@ -1905,7 +1908,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -5.8,
+  "lat": -5.9,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -1923,7 +1926,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -46.1,
+  "lat": -46.3,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -1936,7 +1939,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 5.6,
+  "lat": 6.1,
   "lat_band": "tropical",
   "subsistence": "pasture",
   "traits": [
@@ -1952,7 +1955,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 45.3,
+  "lat": 45.1,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -1980,7 +1983,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 50.0,
+  "lat": 49.9,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -1995,7 +1998,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 43.7,
+  "lat": 43.8,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -2017,7 +2020,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 6.1,
+  "lat": 6.3,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": []
@@ -2034,7 +2037,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 3.9,
+  "lat": 4.0,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -2050,7 +2053,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 18.7,
+  "lat": 18.8,
   "lat_band": "tropical",
   "subsistence": "pasture",
   "traits": [
@@ -2102,19 +2105,6 @@
    "state_trait_seto_inland_sea"
   ]
  },
- "STATE_CHUKOTKA": {
-  "farms": [
-   "livestock"
-  ],
-  "fish": true,
-  "hemisphere": "north",
-  "lat": 74.0,
-  "lat_band": "arctic",
-  "subsistence": "fishing_village",
-  "traits": [
-   "state_trait_siberian_terrain"
-  ]
- },
  "STATE_CHUVASHIA": {
   "farms": [
    "rye",
@@ -2143,7 +2133,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 4.6,
+  "lat": 4.5,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": []
@@ -2180,7 +2170,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -15.9,
+  "lat": -16.3,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -2202,7 +2192,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -15.3,
+  "lat": -15.4,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -2218,7 +2208,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 52.8,
+  "lat": 52.9,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -2232,7 +2222,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 35.1,
+  "lat": 35.4,
   "lat_band": "temperate",
   "subsistence": "fishing_village",
   "traits": [
@@ -2272,7 +2262,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -47.5,
+  "lat": -47.1,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -2319,7 +2309,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 57.5,
+  "lat": 57.6,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": []
@@ -2348,7 +2338,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 40.4,
+  "lat": 40.3,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -2364,7 +2354,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 40.4,
+  "lat": 40.3,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -2403,7 +2393,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 26.8,
+  "lat": 26.9,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -2418,7 +2408,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 37.4,
+  "lat": 37.8,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -2438,7 +2428,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -4.2,
+  "lat": -4.1,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -2453,7 +2443,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 37.7,
+  "lat": 38.2,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -2467,7 +2457,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 2.1,
+  "lat": 2.3,
   "lat_band": "tropical",
   "subsistence": "pasture",
   "traits": [
@@ -2487,7 +2477,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 27.7,
+  "lat": 27.6,
   "lat_band": "subtropical",
   "subsistence": "pasture",
   "traits": [
@@ -2504,7 +2494,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 32.2,
+  "lat": 32.4,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -2520,7 +2510,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 19.3,
+  "lat": 19.2,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -2535,7 +2525,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 40.5,
+  "lat": 40.4,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -2552,7 +2542,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 31.3,
+  "lat": 31.2,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -2568,7 +2558,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 30.5,
+  "lat": 30.4,
   "lat_band": "subtropical",
   "subsistence": "orchard",
   "traits": [
@@ -2587,7 +2577,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 39.1,
+  "lat": 38.9,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -2604,7 +2594,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 7.9,
+  "lat": 7.5,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -2653,7 +2643,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -52.6,
+  "lat": -52.5,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -2674,7 +2664,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 9.0,
+  "lat": 8.9,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -2691,7 +2681,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 17.9,
+  "lat": 18.0,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -2709,7 +2699,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 21.5,
+  "lat": 21.7,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -2731,7 +2721,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 0.4,
+  "lat": 0.5,
   "lat_band": "tropical",
   "subsistence": "orchard",
   "traits": [
@@ -2755,7 +2745,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -22.4,
+  "lat": -22.8,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -2769,7 +2759,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 64.4,
+  "lat": 64.2,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": [
@@ -2809,7 +2799,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 34.6,
+  "lat": 34.9,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -2826,7 +2816,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 32.1,
+  "lat": 33.1,
   "lat_band": "subtropical",
   "subsistence": "orchard",
   "traits": []
@@ -2838,7 +2828,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 50.6,
+  "lat": 50.8,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -2877,7 +2867,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 12.8,
+  "lat": 12.7,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -2897,7 +2887,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -14.9,
+  "lat": -15.0,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -2916,7 +2906,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 46.2,
+  "lat": 46.0,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -2934,7 +2924,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -2.8,
+  "lat": -3.2,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -2955,7 +2945,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -23.5,
+  "lat": -23.8,
   "lat_band": "subtropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -2970,7 +2960,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 69.7,
+  "lat": 69.8,
   "lat_band": "arctic",
   "subsistence": "farm",
   "traits": [
@@ -2984,7 +2974,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -4.4,
+  "lat": -4.2,
   "lat_band": "tropical",
   "subsistence": "fishing_village",
   "traits": [
@@ -2998,7 +2988,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 54.1,
+  "lat": 54.3,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -3009,7 +2999,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 16.4,
+  "lat": 16.7,
   "lat_band": "tropical",
   "subsistence": "pasture",
   "traits": [
@@ -3050,7 +3040,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -16.8,
+  "lat": -16.5,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -3064,7 +3054,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 14.9,
+  "lat": 14.1,
   "lat_band": "tropical",
   "subsistence": "pasture",
   "traits": [
@@ -3167,7 +3157,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -6.9,
+  "lat": -7.0,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -3228,7 +3218,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 31.8,
+  "lat": 32.1,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -3265,7 +3255,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 19.4,
+  "lat": 19.5,
   "lat_band": "tropical",
   "subsistence": "orchard",
   "traits": [
@@ -3309,7 +3299,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -35.1,
+  "lat": -35.3,
   "lat_band": "temperate",
   "subsistence": "fishing_village",
   "traits": [
@@ -3338,7 +3328,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 18.0,
+  "lat": 18.2,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -3357,7 +3347,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 12.6,
+  "lat": 12.4,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": []
@@ -3370,7 +3360,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 43.1,
+  "lat": 42.6,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -3383,7 +3373,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 46.5,
+  "lat": 46.6,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -3395,7 +3385,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 48.0,
+  "lat": 48.1,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -3410,7 +3400,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 51.6,
+  "lat": 51.7,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -3427,7 +3417,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 15.4,
+  "lat": 15.5,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": []
@@ -3457,20 +3447,6 @@
   "fish": false,
   "traits": []
  },
- "STATE_GALICH": {
-  "farms": [
-   "rye",
-   "livestock"
-  ],
-  "fish": false,
-  "hemisphere": "north",
-  "lat": 65.5,
-  "lat_band": "cold",
-  "subsistence": "farm",
-  "traits": [
-   "state_trait_russian_forest"
-  ]
- },
  "STATE_GALICIA": {
   "farms": [
    "maize",
@@ -3495,7 +3471,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 31.9,
+  "lat": 32.0,
   "lat_band": "subtropical",
   "subsistence": "rice_farm",
   "traits": []
@@ -3526,7 +3502,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 23.5,
+  "lat": 23.7,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -3542,7 +3518,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -28.8,
+  "lat": -28.7,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -3562,7 +3538,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -5.7,
+  "lat": -5.8,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -3582,7 +3558,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -0.7,
+  "lat": -1.0,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -3596,7 +3572,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 59.1,
+  "lat": 59.0,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": [
@@ -3610,7 +3586,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 58.7,
+  "lat": 59.3,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": [
@@ -3647,7 +3623,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 49.2,
+  "lat": 49.0,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -3687,7 +3663,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 10.9,
+  "lat": 10.8,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -3707,7 +3683,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 13.7,
+  "lat": 13.6,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -3727,7 +3703,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 3.6,
+  "lat": 3.7,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -3781,7 +3757,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 5.6,
+  "lat": 5.0,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -3801,7 +3777,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -3.4,
+  "lat": -3.5,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -3846,7 +3822,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 10.7,
+  "lat": 10.3,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -3886,7 +3862,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 39.5,
+  "lat": 39.3,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -3897,7 +3873,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 20.0,
+  "lat": 20.2,
   "lat_band": "tropical",
   "subsistence": "pasture",
   "traits": [
@@ -3916,7 +3892,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 7.0,
+  "lat": 7.3,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -3930,7 +3906,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 51.5,
+  "lat": 51.4,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -3969,7 +3945,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 7.6,
+  "lat": 7.7,
   "lat_band": "tropical",
   "subsistence": "fishing_village",
   "traits": [
@@ -3983,7 +3959,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 12.2,
+  "lat": 12.4,
   "lat_band": "tropical",
   "subsistence": "pasture",
   "traits": [
@@ -4001,7 +3977,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 25.8,
+  "lat": 25.4,
   "lat_band": "subtropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -4020,7 +3996,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 24.9,
+  "lat": 25.0,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -4046,7 +4022,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 47.7,
+  "lat": 47.6,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -4058,7 +4034,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 58.1,
+  "lat": 58.2,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": [
@@ -4097,7 +4073,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 18.4,
+  "lat": 18.5,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -4126,7 +4102,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 37.9,
+  "lat": 38.0,
   "lat_band": "temperate",
   "subsistence": "pasture",
   "traits": [
@@ -4157,7 +4133,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 50.4,
+  "lat": 50.3,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -4172,7 +4148,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 49.4,
+  "lat": 49.2,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -4193,7 +4169,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 1.8,
+  "lat": 1.9,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -4217,7 +4193,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 33.5,
+  "lat": 33.4,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -4238,7 +4214,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 18.0,
+  "lat": 17.9,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -4259,7 +4235,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 5.7,
+  "lat": 5.5,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": []
@@ -4278,7 +4254,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -29.5,
+  "lat": -29.7,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -4310,7 +4286,8 @@
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
-   "state_trait_rocky_mountains"
+   "state_trait_rocky_mountains",
+   "state_trait_american_copper_belt"
   ]
  },
  "STATE_ILE_DE_FRANCE": {
@@ -4321,7 +4298,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 45.4,
+  "lat": 45.0,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -4338,7 +4315,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 32.6,
+  "lat": 32.3,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -4354,7 +4331,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 33.8,
+  "lat": 33.5,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -4370,7 +4347,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -39.1,
+  "lat": -38.1,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -4385,7 +4362,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 61.7,
+  "lat": 61.6,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": [
@@ -4413,7 +4390,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 22.1,
+  "lat": 21.8,
   "lat_band": "tropical",
   "subsistence": "pasture",
   "traits": [
@@ -4435,7 +4412,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 30.9,
+  "lat": 30.2,
   "lat_band": "subtropical",
   "subsistence": "orchard",
   "traits": []
@@ -4485,7 +4462,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 59.7,
+  "lat": 59.5,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": [
@@ -4505,7 +4482,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 22.4,
+  "lat": 22.1,
   "lat_band": "tropical",
   "subsistence": "orchard",
   "traits": [
@@ -4541,7 +4518,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -5.9,
+  "lat": -5.7,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -4560,7 +4537,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 8.9,
+  "lat": 9.1,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -4604,7 +4581,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 42.4,
+  "lat": 42.5,
   "lat_band": "temperate",
   "subsistence": "pasture",
   "traits": []
@@ -4636,7 +4613,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 17.1,
+  "lat": 16.9,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -4666,7 +4643,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 57.2,
+  "lat": 57.1,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": [
@@ -4701,7 +4678,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 14.2,
+  "lat": 14.5,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -4715,7 +4692,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 42.0,
+  "lat": 41.9,
   "lat_band": "temperate",
   "subsistence": "pasture",
   "traits": [
@@ -4728,7 +4705,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 60.5,
+  "lat": 65.1,
   "lat_band": "cold",
   "subsistence": "fishing_village",
   "traits": []
@@ -4741,7 +4718,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -39.4,
+  "lat": -39.5,
   "lat_band": "temperate",
   "subsistence": "fishing_village",
   "traits": [
@@ -4760,7 +4737,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 22.5,
+  "lat": 22.7,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": []
@@ -4813,7 +4790,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 27.9,
+  "lat": 28.1,
   "lat_band": "subtropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -4918,20 +4895,9 @@
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
-   "state_trait_severe_malaria"
+   "state_trait_severe_malaria",
+   "state_trait_african_copper_belt"
   ]
- },
- "STATE_KAUNAS": {
-  "farms": [
-   "rye",
-   "livestock"
-  ],
-  "fish": true,
-  "hemisphere": "north",
-  "lat": 55.1,
-  "lat_band": "cold",
-  "subsistence": "farm",
-  "traits": []
  },
  "STATE_KAZAN": {
   "farms": [
@@ -4961,7 +4927,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -28.2,
+  "lat": -28.0,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -4978,7 +4944,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 30.1,
+  "lat": 30.0,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -5002,7 +4968,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -15.0,
+  "lat": -14.3,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -5036,7 +5002,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 47.2,
+  "lat": 47.3,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -5071,7 +5037,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 26.3,
+  "lat": 26.7,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -5089,7 +5055,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 22.0,
+  "lat": 22.1,
   "lat_band": "tropical",
   "subsistence": "orchard",
   "traits": []
@@ -5101,7 +5067,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 46.7,
+  "lat": 46.8,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -5117,7 +5083,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 34.8,
+  "lat": 34.7,
   "lat_band": "subtropical",
   "subsistence": "pasture",
   "traits": []
@@ -5141,7 +5107,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 74.5,
+  "lat": 74.8,
   "lat_band": "arctic",
   "subsistence": "pasture",
   "traits": [
@@ -5172,8 +5138,8 @@
    "livestock"
   ],
   "fish": false,
-  "hemisphere": "north",
-  "lat": 0.0,
+  "hemisphere": "south",
+  "lat": -0.4,
   "lat_band": "tropical",
   "subsistence": "pasture",
   "traits": [
@@ -5188,10 +5154,25 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 36.7,
+  "lat": 36.5,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
+ },
+ "STATE_KOSTROMA": {
+  "farms": [
+   "rye",
+   "livestock"
+  ],
+  "fish": false,
+  "hemisphere": "north",
+  "lat": 59.5,
+  "lat_band": "cold",
+  "subsistence": "farm",
+  "traits": [
+   "state_trait_volga_river",
+   "state_trait_russian_forest"
+  ]
  },
  "STATE_KRASNOYARSK": {
   "farms": [
@@ -5218,7 +5199,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 40.2,
+  "lat": 40.0,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -5253,7 +5234,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 2.1,
+  "lat": 2.3,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": []
@@ -5265,7 +5246,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 49.0,
+  "lat": 48.9,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -5327,7 +5308,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 53.4,
+  "lat": 53.5,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -5344,7 +5325,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 38.2,
+  "lat": 38.1,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -5365,7 +5346,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 6.0,
+  "lat": 6.2,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -5441,7 +5422,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -30.9,
+  "lat": -31.0,
   "lat_band": "subtropical",
   "subsistence": "rice_farm",
   "traits": []
@@ -5458,7 +5439,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 25.2,
+  "lat": 25.3,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -5472,7 +5453,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 52.1,
+  "lat": 52.5,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -5499,7 +5480,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 49.2,
+  "lat": 49.0,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -5511,7 +5492,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 20.7,
+  "lat": 20.9,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -5531,7 +5512,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -7.5,
+  "lat": -7.4,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -5546,7 +5527,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 14.5,
+  "lat": 14.0,
   "lat_band": "tropical",
   "subsistence": "pasture",
   "traits": [
@@ -5559,7 +5540,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 15.1,
+  "lat": 14.5,
   "lat_band": "tropical",
   "subsistence": "pasture",
   "traits": [
@@ -5580,7 +5561,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -27.2,
+  "lat": -27.3,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -5602,12 +5583,24 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -23.8,
+  "lat": -23.7,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
    "state_trait_malaria"
   ]
+ },
+ "STATE_LITHUANIA": {
+  "farms": [
+   "rye",
+   "livestock"
+  ],
+  "fish": true,
+  "hemisphere": "north",
+  "lat": 55.2,
+  "lat_band": "cold",
+  "subsistence": "farm",
+  "traits": []
  },
  "STATE_LOMBARDY": {
   "farms": [
@@ -5619,7 +5612,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 41.1,
+  "lat": 40.8,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -5649,7 +5642,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -59.3,
+  "lat": -59.4,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": [
@@ -5668,7 +5661,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 21.4,
+  "lat": 21.2,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -5689,7 +5682,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -41.2,
+  "lat": -41.6,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -5708,7 +5701,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 29.7,
+  "lat": 30.0,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -5730,7 +5723,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 20.9,
+  "lat": 21.1,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -5744,7 +5737,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 48.7,
+  "lat": 48.9,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -5822,7 +5815,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 34.0,
+  "lat": 33.8,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -5876,7 +5869,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 40.5,
+  "lat": 40.3,
   "lat_band": "temperate",
   "subsistence": "fishing_village",
   "traits": [
@@ -5892,7 +5885,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 43.7,
+  "lat": 43.9,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -5920,7 +5913,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -10.5,
+  "lat": -11.0,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -5941,7 +5934,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 27.7,
+  "lat": 27.6,
   "lat_band": "subtropical",
   "subsistence": "orchard",
   "traits": [
@@ -5981,7 +5974,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 9.5,
+  "lat": 9.7,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -5996,7 +5989,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 54.4,
+  "lat": 54.3,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -6014,7 +6007,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -21.3,
+  "lat": -21.6,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -6032,7 +6025,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 22.9,
+  "lat": 23.0,
   "lat_band": "tropical",
   "subsistence": "orchard",
   "traits": [
@@ -6049,7 +6042,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 31.0,
+  "lat": 31.4,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -6082,7 +6075,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -33.0,
+  "lat": -33.1,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -6096,7 +6089,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 19.1,
+  "lat": 18.5,
   "lat_band": "tropical",
   "subsistence": "pasture",
   "traits": [
@@ -6109,7 +6102,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 6.0,
+  "lat": 6.1,
   "lat_band": "tropical",
   "subsistence": "pasture",
   "traits": [
@@ -6130,7 +6123,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 29.3,
+  "lat": 29.4,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -6145,7 +6138,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 52.1,
+  "lat": 52.4,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -6157,7 +6150,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 52.9,
+  "lat": 53.0,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -6176,7 +6169,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -1.3,
+  "lat": -1.4,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -6192,7 +6185,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 30.9,
+  "lat": 31.0,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -6210,7 +6203,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 7.7,
+  "lat": 7.9,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -6225,11 +6218,12 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 42.0,
+  "lat": 41.9,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
-   "state_trait_great_lakes"
+   "state_trait_great_lakes",
+   "state_trait_copper_country"
   ]
  },
  "STATE_MICRONESIAN_SEA": {
@@ -6263,7 +6257,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 51.5,
+  "lat": 51.6,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -6285,7 +6279,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -36.1,
+  "lat": -36.2,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -6303,7 +6297,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -5.6,
+  "lat": -5.7,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": []
@@ -6315,7 +6309,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 42.0,
+  "lat": 41.7,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -6329,7 +6323,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 51.7,
+  "lat": 51.9,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -6346,7 +6340,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -5.2,
+  "lat": -5.4,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": []
@@ -6361,7 +6355,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 23.5,
+  "lat": 23.8,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -6379,7 +6373,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 30.8,
+  "lat": 31.1,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -6400,7 +6394,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -30.9,
+  "lat": -31.0,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -6414,7 +6408,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 52.7,
+  "lat": 52.8,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -6431,7 +6425,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 42.6,
+  "lat": 42.3,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -6448,7 +6442,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -18.7,
+  "lat": -18.6,
   "lat_band": "tropical",
   "subsistence": "fishing_village",
   "traits": []
@@ -6465,11 +6459,12 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 42.6,
+  "lat": 41.7,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
-   "state_trait_rocky_mountains"
+   "state_trait_rocky_mountains",
+   "state_trait_american_copper_belt"
   ]
  },
  "STATE_MONTENEGRO": {
@@ -6480,7 +6475,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 36.8,
+  "lat": 36.9,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -6495,7 +6490,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 46.6,
+  "lat": 46.5,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -6507,7 +6502,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 56.4,
+  "lat": 56.5,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": [
@@ -6543,7 +6538,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 50.6,
+  "lat": 50.7,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -6583,7 +6578,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 0.0,
+  "lat": 0.1,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -6617,7 +6612,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -44.6,
+  "lat": -44.1,
   "lat_band": "temperate",
   "subsistence": "pasture",
   "traits": [
@@ -6635,7 +6630,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 23.1,
+  "lat": 23.3,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -6650,7 +6645,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -15.3,
+  "lat": -15.2,
   "lat_band": "tropical",
   "subsistence": "fishing_village",
   "traits": [
@@ -6677,7 +6672,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 10.5,
+  "lat": 10.8,
   "lat_band": "tropical",
   "subsistence": "pasture",
   "traits": [
@@ -6690,7 +6685,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 74.8,
+  "lat": 75.1,
   "lat_band": "arctic",
   "subsistence": "pasture",
   "traits": [
@@ -6703,7 +6698,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 31.1,
+  "lat": 30.8,
   "lat_band": "subtropical",
   "subsistence": "pasture",
   "traits": [
@@ -6716,7 +6711,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 45.9,
+  "lat": 46.1,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -6729,7 +6724,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 41.0,
+  "lat": 41.1,
   "lat_band": "temperate",
   "subsistence": "fishing_village",
   "traits": [
@@ -6746,7 +6741,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 32.9,
+  "lat": 33.1,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -6761,7 +6756,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 38.6,
+  "lat": 38.7,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -6779,7 +6774,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 33.4,
+  "lat": 33.1,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -6795,11 +6790,12 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 24.2,
+  "lat": 25.9,
   "lat_band": "subtropical",
   "subsistence": "pasture",
   "traits": [
-   "state_trait_rio_grande_river"
+   "state_trait_rio_grande_river",
+   "state_trait_american_copper_belt"
   ]
  },
  "STATE_NEW_SOUTH_WALES": {
@@ -6813,7 +6809,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -53.4,
+  "lat": -53.6,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -6831,7 +6827,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 36.9,
+  "lat": 37.2,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -6846,7 +6842,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 22.9,
+  "lat": 22.8,
   "lat_band": "tropical",
   "subsistence": "pasture",
   "traits": [
@@ -6865,8 +6861,8 @@
    "banana"
   ],
   "fish": true,
-  "hemisphere": "south",
-  "lat": -0.1,
+  "hemisphere": "north",
+  "lat": 0.0,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -6900,7 +6896,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -4.8,
+  "lat": -4.5,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -6920,7 +6916,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -8.5,
+  "lat": -8.9,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -6939,7 +6935,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 27.9,
+  "lat": 28.4,
   "lat_band": "subtropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -6953,7 +6949,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 57.0,
+  "lat": 56.1,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": [
@@ -7012,7 +7008,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 24.8,
+  "lat": 24.7,
   "lat_band": "subtropical",
   "subsistence": "rice_farm",
   "traits": []
@@ -7042,7 +7038,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -48.7,
+  "lat": -48.8,
   "lat_band": "temperate",
   "subsistence": "orchard",
   "traits": []
@@ -7057,7 +7053,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 45.9,
+  "lat": 46.0,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -7113,7 +7109,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 36.1,
+  "lat": 36.3,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -7126,7 +7122,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 42.4,
+  "lat": 42.3,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -7147,7 +7143,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 73.0,
+  "lat": 72.9,
   "lat_band": "arctic",
   "subsistence": "pasture",
   "traits": [
@@ -7166,7 +7162,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -24.4,
+  "lat": -24.5,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -7195,7 +7191,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -10.2,
+  "lat": -10.9,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -7216,7 +7212,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -6.4,
+  "lat": -6.5,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -7262,7 +7258,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 42.9,
+  "lat": 43.5,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -7276,7 +7272,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -60.1,
+  "lat": -60.3,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": []
@@ -7294,7 +7290,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -33.9,
+  "lat": -34.0,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -7314,7 +7310,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 48.6,
+  "lat": 48.5,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -7340,7 +7336,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -14.5,
+  "lat": -14.8,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": []
@@ -7357,7 +7353,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 61.9,
+  "lat": 62.0,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": [
@@ -7370,7 +7366,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 76.5,
+  "lat": 76.6,
   "lat_band": "arctic",
   "subsistence": "pasture",
   "traits": [
@@ -7390,7 +7386,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 4.9,
+  "lat": 4.8,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -7403,7 +7399,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 77.1,
+  "lat": 77.2,
   "lat_band": "arctic",
   "subsistence": "pasture",
   "traits": [
@@ -7433,7 +7429,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 63.3,
+  "lat": 62.9,
   "lat_band": "cold",
   "subsistence": "fishing_village",
   "traits": [
@@ -7448,7 +7444,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 26.8,
+  "lat": 27.2,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -7463,7 +7459,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 35.8,
+  "lat": 35.9,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -7479,7 +7475,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 9.2,
+  "lat": 9.3,
   "lat_band": "tropical",
   "subsistence": "pasture",
   "traits": []
@@ -7493,7 +7489,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 46.8,
+  "lat": 47.1,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -7510,7 +7506,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 26.1,
+  "lat": 25.8,
   "lat_band": "subtropical",
   "subsistence": "orchard",
   "traits": [
@@ -7547,7 +7543,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 9.1,
+  "lat": 8.9,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": []
@@ -7560,7 +7556,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 43.8,
+  "lat": 43.6,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -7582,7 +7578,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -6.0,
+  "lat": -6.3,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -7596,7 +7592,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 52.7,
+  "lat": 51.7,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -7608,7 +7604,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 68.3,
+  "lat": 68.4,
   "lat_band": "arctic",
   "subsistence": "farm",
   "traits": [
@@ -7651,7 +7647,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 44.1,
+  "lat": 43.9,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -7675,7 +7671,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 22.1,
+  "lat": 21.2,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": []
@@ -7690,7 +7686,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -5.2,
+  "lat": -5.3,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": []
@@ -7705,7 +7701,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -17.7,
+  "lat": -18.5,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -7724,7 +7720,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -22.7,
+  "lat": -22.8,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": []
@@ -7743,7 +7739,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -43.2,
+  "lat": -43.4,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -7760,7 +7756,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 25.7,
+  "lat": 26.1,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -7779,7 +7775,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -19.0,
+  "lat": -18.8,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -7792,7 +7788,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -68.9,
+  "lat": -69.0,
   "lat_band": "arctic",
   "subsistence": "pasture",
   "traits": [
@@ -7821,7 +7817,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 5.5,
+  "lat": 5.7,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -7853,7 +7849,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 34.4,
+  "lat": 34.0,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -7869,7 +7865,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 61.9,
+  "lat": 61.3,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": [
@@ -7889,7 +7885,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -25.5,
+  "lat": -25.4,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -7912,7 +7908,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 26.9,
+  "lat": 26.8,
   "lat_band": "subtropical",
   "subsistence": "orchard",
   "traits": [
@@ -7940,7 +7936,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -22.6,
+  "lat": -22.5,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": []
@@ -7952,7 +7948,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 46.6,
+  "lat": 46.4,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -7968,7 +7964,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 40.2,
+  "lat": 40.3,
   "lat_band": "temperate",
   "subsistence": "rice_farm",
   "traits": [
@@ -7995,7 +7991,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 52.8,
+  "lat": 52.9,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -8009,7 +8005,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 50.5,
+  "lat": 50.6,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -8025,7 +8021,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -38.0,
+  "lat": -37.9,
   "lat_band": "temperate",
   "subsistence": "rice_farm",
   "traits": [
@@ -8042,7 +8038,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 38.4,
+  "lat": 38.3,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -8057,7 +8053,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 57.5,
+  "lat": 57.9,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": [
@@ -8096,7 +8092,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 21.7,
+  "lat": 21.8,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -8115,7 +8111,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 32.8,
+  "lat": 32.9,
   "lat_band": "subtropical",
   "subsistence": "rice_farm",
   "traits": []
@@ -8126,7 +8122,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 27.3,
+  "lat": 27.4,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -8158,7 +8154,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -37.9,
+  "lat": -38.2,
   "lat_band": "temperate",
   "subsistence": "pasture",
   "traits": [
@@ -8175,7 +8171,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 21.6,
+  "lat": 21.3,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": []
@@ -8192,7 +8188,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 16.3,
+  "lat": 15.8,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": []
@@ -8210,7 +8206,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 46.8,
+  "lat": 46.7,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -8227,7 +8223,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 35.3,
+  "lat": 35.4,
   "lat_band": "temperate",
   "subsistence": "fishing_village",
   "traits": [
@@ -8245,7 +8241,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 40.3,
+  "lat": 40.4,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -8267,7 +8263,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -13.9,
+  "lat": -14.0,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -8282,7 +8278,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 57.9,
+  "lat": 58.1,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": []
@@ -8313,7 +8309,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 15.1,
+  "lat": 14.9,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -8331,7 +8327,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -21.4,
+  "lat": -21.0,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": []
@@ -8367,7 +8363,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -58.0,
+  "lat": -57.7,
   "lat_band": "cold",
   "subsistence": "pasture",
   "traits": [
@@ -8388,7 +8384,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 39.1,
+  "lat": 38.9,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -8446,7 +8442,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 53.7,
+  "lat": 54.1,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -8462,7 +8458,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 18.2,
+  "lat": 13.4,
   "lat_band": "tropical",
   "subsistence": "orchard",
   "traits": [
@@ -8475,7 +8471,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 18.6,
+  "lat": 18.2,
   "lat_band": "tropical",
   "subsistence": "pasture",
   "traits": [
@@ -8488,7 +8484,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 47.7,
+  "lat": 48.1,
   "lat_band": "temperate",
   "subsistence": "pasture",
   "traits": []
@@ -8500,7 +8496,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 50.8,
+  "lat": 50.6,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -8522,7 +8518,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -46.9,
+  "lat": -47.3,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -8538,7 +8534,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -35.5,
+  "lat": -35.7,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -8554,7 +8550,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -51.3,
+  "lat": -51.1,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -8572,7 +8568,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -50.2,
+  "lat": -50.3,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -8593,7 +8589,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 6.8,
+  "lat": 6.9,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -8612,7 +8608,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 0.9,
+  "lat": 1.0,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -8639,6 +8635,22 @@
    "state_trait_parana_river"
   ]
  },
+ "STATE_SARATOV": {
+  "farms": [
+   "rye",
+   "livestock"
+  ],
+  "fish": false,
+  "hemisphere": "north",
+  "lat": 50.6,
+  "lat_band": "temperate",
+  "subsistence": "farm",
+  "traits": [
+   "state_trait_volga_river",
+   "state_trait_western_steppe",
+   "state_trait_black_soil"
+  ]
+ },
  "STATE_SARDINIA": {
   "farms": [
    "wheat",
@@ -8648,7 +8660,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 33.3,
+  "lat": 33.7,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -8669,7 +8681,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 34.2,
+  "lat": 34.6,
   "lat_band": "subtropical",
   "subsistence": "rice_farm",
   "traits": []
@@ -8681,7 +8693,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 53.5,
+  "lat": 54.6,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -8697,7 +8709,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 40.9,
+  "lat": 41.0,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -8712,7 +8724,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 48.2,
+  "lat": 48.3,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -8726,7 +8738,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 57.1,
+  "lat": 57.0,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": [
@@ -8741,7 +8753,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 53.8,
+  "lat": 53.9,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -8767,7 +8779,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 47.8,
+  "lat": 47.7,
   "lat_band": "temperate",
   "subsistence": "pasture",
   "traits": [
@@ -8784,7 +8796,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 26.3,
+  "lat": 26.5,
   "lat_band": "subtropical",
   "subsistence": "pasture",
   "traits": []
@@ -8817,7 +8829,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 30.4,
+  "lat": 30.8,
   "lat_band": "subtropical",
   "subsistence": "rice_farm",
   "traits": []
@@ -8849,7 +8861,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 30.5,
+  "lat": 30.6,
   "lat_band": "subtropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -8888,7 +8900,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 12.8,
+  "lat": 12.9,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -8905,7 +8917,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 34.4,
+  "lat": 34.3,
   "lat_band": "subtropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -8924,7 +8936,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 24.8,
+  "lat": 25.0,
   "lat_band": "subtropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -8942,7 +8954,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 20.7,
+  "lat": 21.0,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -8961,7 +8973,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 29.9,
+  "lat": 29.8,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -8982,7 +8994,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -5.2,
+  "lat": -4.9,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -8995,7 +9007,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 19.9,
+  "lat": 19.6,
   "lat_band": "tropical",
   "subsistence": "orchard",
   "traits": []
@@ -9008,7 +9020,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 14.1,
+  "lat": 14.2,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -9028,7 +9040,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 15.9,
+  "lat": 15.8,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -9047,7 +9059,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 18.4,
+  "lat": 18.3,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": []
@@ -9075,7 +9087,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 40.5,
+  "lat": 40.3,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -9090,7 +9102,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 45.2,
+  "lat": 45.0,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -9119,8 +9131,8 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 55.0,
-  "lat_band": "temperate",
+  "lat": 55.3,
+  "lat_band": "cold",
   "subsistence": "farm",
   "traits": [
    "state_trait_russian_forest"
@@ -9134,7 +9146,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -25.5,
+  "lat": -25.7,
   "lat_band": "subtropical",
   "subsistence": "fishing_village",
   "traits": [
@@ -9151,7 +9163,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -8.9,
+  "lat": -9.0,
   "lat_band": "tropical",
   "subsistence": "orchard",
   "traits": [
@@ -9217,7 +9229,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 39.6,
+  "lat": 39.7,
   "lat_band": "temperate",
   "subsistence": "rice_farm",
   "traits": []
@@ -9241,7 +9253,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 41.4,
+  "lat": 41.2,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -9258,7 +9270,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -31.3,
+  "lat": -30.8,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -9276,7 +9288,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -79.4,
+  "lat": -79.2,
   "lat_band": "arctic",
   "subsistence": "pasture",
   "traits": [
@@ -9340,7 +9352,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 24.8,
+  "lat": 24.5,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -9357,7 +9369,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 39.2,
+  "lat": 39.3,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -9419,7 +9431,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -19.2,
+  "lat": -19.8,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": []
@@ -9432,7 +9444,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 41.9,
+  "lat": 41.8,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -9449,7 +9461,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 40.3,
+  "lat": 40.0,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -9465,7 +9477,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 43.0,
+  "lat": 42.9,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -9484,7 +9496,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -24.4,
+  "lat": -24.6,
   "lat_band": "subtropical",
   "subsistence": "rice_farm",
   "traits": []
@@ -9496,7 +9508,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 66.9,
+  "lat": 66.8,
   "lat_band": "arctic",
   "subsistence": "pasture",
   "traits": [
@@ -9529,7 +9541,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 62.6,
+  "lat": 62.7,
   "lat_band": "cold",
   "subsistence": "pasture",
   "traits": [
@@ -9544,7 +9556,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 40.5,
+  "lat": 40.6,
   "lat_band": "temperate",
   "subsistence": "pasture",
   "traits": []
@@ -9560,7 +9572,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 25.5,
+  "lat": 25.8,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -9581,7 +9593,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 30.1,
+  "lat": 30.3,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -9593,7 +9605,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -46.5,
+  "lat": -46.4,
   "lat_band": "temperate",
   "subsistence": "fishing_village",
   "traits": [
@@ -9609,7 +9621,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 30.9,
+  "lat": 31.1,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -9621,7 +9633,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 61.4,
+  "lat": 61.3,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": []
@@ -9677,22 +9689,6 @@
    "state_trait_andes",
    "state_trait_atacama_desert",
    "state_trait_cordillera_de_la_costa"
-  ]
- },
- "STATE_TARTARIA": {
-  "farms": [
-   "rye",
-   "livestock"
-  ],
-  "fish": false,
-  "hemisphere": "north",
-  "lat": 50.6,
-  "lat_band": "temperate",
-  "subsistence": "farm",
-  "traits": [
-   "state_trait_volga_river",
-   "state_trait_western_steppe",
-   "state_trait_black_soil"
   ]
  },
  "STATE_TARTU": {
@@ -9761,7 +9757,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -1.6,
+  "lat": -1.7,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": []
@@ -9775,7 +9771,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 27.5,
+  "lat": 27.4,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -9793,7 +9789,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 21.9,
+  "lat": 21.8,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -9810,7 +9806,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 32.7,
+  "lat": 32.6,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -9823,7 +9819,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 31.4,
+  "lat": 31.3,
   "lat_band": "subtropical",
   "subsistence": "pasture",
   "traits": [
@@ -9836,7 +9832,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 8.2,
+  "lat": 8.4,
   "lat_band": "tropical",
   "subsistence": "pasture",
   "traits": [
@@ -9891,7 +9887,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 32.2,
+  "lat": 32.1,
   "lat_band": "subtropical",
   "subsistence": "rice_farm",
   "traits": []
@@ -9975,7 +9971,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 34.4,
+  "lat": 34.3,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -9990,7 +9986,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 42.7,
+  "lat": 42.8,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -10006,7 +10002,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 21.8,
+  "lat": 21.1,
   "lat_band": "tropical",
   "subsistence": "orchard",
   "traits": []
@@ -10022,7 +10018,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -44.0,
+  "lat": -44.2,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -10037,7 +10033,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 53.3,
+  "lat": 53.2,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -10056,7 +10052,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -3.2,
+  "lat": -2.9,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -10093,6 +10089,18 @@
   "traits": [
    "state_trait_andes"
   ]
+ },
+ "STATE_TULA": {
+  "farms": [
+   "rye",
+   "livestock"
+  ],
+  "fish": false,
+  "hemisphere": "north",
+  "lat": 53.2,
+  "lat_band": "temperate",
+  "subsistence": "farm",
+  "traits": []
  },
  "STATE_TUNISIA": {
   "farms": [
@@ -10133,7 +10141,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 37.5,
+  "lat": 37.6,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -10147,7 +10155,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 49.8,
+  "lat": 49.7,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -10161,7 +10169,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 58.5,
+  "lat": 58.2,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": [
@@ -10177,7 +10185,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 43.3,
+  "lat": 43.2,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -10202,7 +10210,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -7.4,
+  "lat": -7.5,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -10216,7 +10224,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 53.1,
+  "lat": 53.6,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -10238,7 +10246,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -13.3,
+  "lat": -13.2,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -10252,7 +10260,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 43.5,
+  "lat": 43.2,
   "lat_band": "temperate",
   "subsistence": "pasture",
   "traits": [
@@ -10266,7 +10274,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 54.4,
+  "lat": 54.5,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -10280,7 +10288,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 37.6,
+  "lat": 37.5,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -10297,7 +10305,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 29.6,
+  "lat": 30.3,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -10316,7 +10324,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 14.3,
+  "lat": 14.2,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -10330,7 +10338,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 47.8,
+  "lat": 48.0,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -10344,7 +10352,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 74.1,
+  "lat": 73.9,
   "lat_band": "arctic",
   "subsistence": "pasture",
   "traits": [
@@ -10359,7 +10367,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 59.7,
+  "lat": 59.6,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": [
@@ -10386,7 +10394,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 42.0,
+  "lat": 41.8,
   "lat_band": "temperate",
   "subsistence": "pasture",
   "traits": [
@@ -10407,7 +10415,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 30.3,
+  "lat": 30.4,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -10438,11 +10446,12 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 31.4,
+  "lat": 31.5,
   "lat_band": "subtropical",
   "subsistence": "pasture",
   "traits": [
-   "state_trait_wasatch_range"
+   "state_trait_wasatch_range",
+   "state_trait_american_copper_belt"
   ]
  },
  "STATE_UUSIMAA": {
@@ -10470,7 +10479,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 33.8,
+  "lat": 33.9,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -10499,7 +10508,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -32.4,
+  "lat": -32.3,
   "lat_band": "subtropical",
   "subsistence": "fishing_village",
   "traits": [
@@ -10515,7 +10524,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 41.0,
+  "lat": 41.2,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -10535,7 +10544,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 7.7,
+  "lat": 7.9,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -10550,7 +10559,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 38.5,
+  "lat": 38.3,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -10568,7 +10577,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -58.3,
+  "lat": -58.1,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": []
@@ -10580,7 +10589,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 54.5,
+  "lat": 54.7,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -10595,7 +10604,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 30.2,
+  "lat": 30.1,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -10617,7 +10626,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -1.9,
+  "lat": -1.8,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": []
@@ -10629,7 +10638,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 55.5,
+  "lat": 55.6,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": [
@@ -10643,10 +10652,24 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 48.4,
+  "lat": 48.5,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
+ },
+ "STATE_VOLOGDA": {
+  "farms": [
+   "rye",
+   "livestock"
+  ],
+  "fish": false,
+  "hemisphere": "north",
+  "lat": 66.5,
+  "lat_band": "arctic",
+  "subsistence": "farm",
+  "traits": [
+   "state_trait_russian_forest"
+  ]
  },
  "STATE_VOLTA": {
   "farms": [
@@ -10659,7 +10682,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -0.9,
+  "lat": -1.0,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -10677,7 +10700,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -48.5,
+  "lat": -48.4,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -10689,7 +10712,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 60.1,
+  "lat": 60.2,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": [
@@ -10720,7 +10743,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 50.8,
+  "lat": 51.0,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -10751,7 +10774,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 47.3,
+  "lat": 47.5,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -10766,7 +10789,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 43.2,
+  "lat": 42.9,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -10782,7 +10805,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -43.5,
+  "lat": -43.3,
   "lat_band": "temperate",
   "subsistence": "pasture",
   "traits": [
@@ -10829,7 +10852,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 22.0,
+  "lat": 21.8,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -10875,7 +10898,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -20.1,
+  "lat": -20.4,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -10889,7 +10912,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 63.3,
+  "lat": 63.2,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": [
@@ -10910,7 +10933,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 38.5,
+  "lat": 38.4,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -10928,7 +10951,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 34.9,
+  "lat": 34.7,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": []
@@ -10957,7 +10980,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 29.3,
+  "lat": 30.2,
   "lat_band": "subtropical",
   "subsistence": "orchard",
   "traits": [
@@ -10978,7 +11001,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 13.4,
+  "lat": 11.4,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -10999,7 +11022,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -15.7,
+  "lat": -15.9,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -11015,7 +11038,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 48.8,
+  "lat": 49.0,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -11029,7 +11052,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 47.0,
+  "lat": 47.1,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": []
@@ -11046,7 +11069,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -2.2,
+  "lat": -2.7,
   "lat_band": "tropical",
   "subsistence": "fishing_village",
   "traits": [
@@ -11067,7 +11090,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -22.5,
+  "lat": -22.6,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -11081,7 +11104,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 65.6,
+  "lat": 65.7,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": [
@@ -11095,7 +11118,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -6.2,
+  "lat": -6.3,
   "lat_band": "tropical",
   "subsistence": "fishing_village",
   "traits": [
@@ -11109,7 +11132,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 53.0,
+  "lat": 52.9,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -11122,7 +11145,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 13.7,
+  "lat": 13.3,
   "lat_band": "tropical",
   "subsistence": "pasture",
   "traits": [
@@ -11156,7 +11179,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 31.7,
+  "lat": 31.9,
   "lat_band": "subtropical",
   "subsistence": "farm",
   "traits": [
@@ -11177,7 +11200,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -6.3,
+  "lat": -6.7,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -11192,7 +11215,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 39.6,
+  "lat": 39.5,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -11207,7 +11230,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 45.0,
+  "lat": 44.9,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -11241,7 +11264,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 27.6,
+  "lat": 27.5,
   "lat_band": "subtropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -11254,7 +11277,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 72.9,
+  "lat": 72.8,
   "lat_band": "arctic",
   "subsistence": "pasture",
   "traits": [
@@ -11272,7 +11295,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 27.6,
+  "lat": 27.3,
   "lat_band": "subtropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -11286,7 +11309,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 57.8,
+  "lat": 58.2,
   "lat_band": "cold",
   "subsistence": "farm",
   "traits": [
@@ -11323,7 +11346,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 54.2,
+  "lat": 54.3,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -11343,7 +11366,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -6.2,
+  "lat": -6.4,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -11361,7 +11384,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 7.6,
+  "lat": 7.7,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": []
@@ -11372,7 +11395,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 75.0,
+  "lat": 75.1,
   "lat_band": "arctic",
   "subsistence": "pasture",
   "traits": [
@@ -11410,7 +11433,7 @@
   ],
   "fish": false,
   "hemisphere": "north",
-  "lat": 11.8,
+  "lat": 11.6,
   "lat_band": "tropical",
   "subsistence": "pasture",
   "traits": [
@@ -11429,7 +11452,7 @@
   ],
   "fish": false,
   "hemisphere": "south",
-  "lat": -36.7,
+  "lat": -36.8,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
@@ -11451,7 +11474,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -35.1,
+  "lat": -35.5,
   "lat_band": "temperate",
   "subsistence": "orchard",
   "traits": [
@@ -11475,7 +11498,8 @@
   "subsistence": "farm",
   "traits": [
    "state_trait_severe_malaria",
-   "state_trait_zambezi_river"
+   "state_trait_zambezi_river",
+   "state_trait_african_copper_belt"
   ]
  },
  "STATE_ZANZIBAR": {
@@ -11492,7 +11516,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -23.0,
+  "lat": -23.2,
   "lat_band": "tropical",
   "subsistence": "farm",
   "traits": [
@@ -11529,7 +11553,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 19.3,
+  "lat": 19.2,
   "lat_band": "tropical",
   "subsistence": "rice_farm",
   "traits": []
@@ -11544,7 +11568,7 @@
   ],
   "fish": true,
   "hemisphere": "north",
-  "lat": 29.8,
+  "lat": 29.7,
   "lat_band": "subtropical",
   "subsistence": "rice_farm",
   "traits": [
@@ -11580,7 +11604,7 @@
   ],
   "fish": true,
   "hemisphere": "south",
-  "lat": -48.6,
+  "lat": -48.9,
   "lat_band": "temperate",
   "subsistence": "farm",
   "traits": [
