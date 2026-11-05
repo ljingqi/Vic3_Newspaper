@@ -978,12 +978,15 @@ LAW_NAMES = {
     # 选举 / 权力分配
     "law_landed_voting": "地产投票", "law_wealth_voting": "财产投票",
     "law_census_voting": "资格性选举制", "law_universal_suffrage": "普选制",
+    "law_labour_suffrage": "劳工普选",
     "law_appointed_bureaucrats": "任命官僚制", "law_elected_bureaucrats": "选举官僚制",
     "law_hereditary_bureaucrats": "世袭官僚制",
+    "law_military_bureaucrats": "军事官僚", "law_communal_administration": "集体参政",
     # 宗教
     "law_state_religion": "国教", "law_freedom_of_conscience": "信仰自由",
     "law_state_atheism": "国家无神论", "law_total_separation": "完全分离",
     "law_millet_system": "米勒特制", "law_people_of_the_book": "有经人",
+    "law_caesaropapism": "普世政教合一",
     # 奴隶制 / 公民权
     "law_slavery_banned": "禁止蓄奴", "law_legacy_slavery": "遗留奴隶制",
     "law_debt_slavery": "债务奴隶制", "law_slave_trade": "奴隶贸易",
@@ -991,6 +994,7 @@ LAW_NAMES = {
     "law_racial_segregation": "种族隔离", "law_cultural_exclusion": "文化排斥",
     "law_national_supremacy": "民族至上", "law_ethnostate": "族裔国家",
     "law_multicultural": "文化多元", "law_subjecthood": "臣民身份",
+    "law_official_nationality": "官方民族性",
     "law_hindu_caste_codified": "种姓制度法典化", "law_hindu_caste_enforced": "实施种姓制度",
     "law_hindu_caste_not_enforced": "不实施种姓制度", "law_warrior_caste": "武士阶级",
     # 言论自由
@@ -1015,7 +1019,7 @@ LAW_NAMES = {
     # 殖民事务
     "law_colonial_administration": "殖民政府", "law_colonial_exploitation": "殖民剥削",
     "law_colonial_resettlement": "殖民安置", "law_no_colonial_affairs": "无殖民事务",
-    "law_frontier_colonization": "边疆殖民",
+    "law_frontier_colonization": "边疆殖民", "law_internal_colonization": "内向殖民",
     # 教育
     "law_public_schools": "公立学校", "law_private_schools": "私立学校",
     "law_no_schools": "无学校", "law_religious_schools": "教会学校",
@@ -1025,13 +1029,15 @@ LAW_NAMES = {
     "law_no_police": "无警察", "law_local_police": "地方警察部队",
     "law_dedicated_police": "专职警察部队", "law_secret_police": "秘密警察",
     "law_militarized_police": "军事化警察部队", "law_no_home_affairs": "无内务机构",
+    "law_third_section": "第三办公厅", "law_okhrana": "暗探局",
+    "law_extraordinary_commission": "非常委员会",
     # 医疗
     "law_no_health_system": "无卫生系统", "law_charitable_health_system": "慈善医院",
     "law_private_health_insurance": "私人医疗保险", "law_public_health_insurance": "公共医疗保险",
     # 军队 / 海军
     "law_peasant_levies": "征召农兵", "law_professional_army": "职业军队",
     "law_national_guard": "国民警卫队", "law_national_militia": "国家民兵",
-    "law_mass_conscription": "大规模征兵",
+    "law_mass_conscription": "大规模征兵", "law_revolutionary_guard": "革命卫队",
     "law_diplomatic_navy": "外交舰队", "law_professional_navy": "主力舰队",
     "law_merchant_navy": "商业海军", "law_jeune_ecole": "绿水学派",
     # 劳工 / 工会
@@ -3050,15 +3056,16 @@ CONSTITUTION_CHAPTERS = (
                 "law_technocracy", "law_oligarchy", "law_organic_regulation",
                 "law_elder_council", "law_landed_voting", "law_wealth_voting",
                 "law_census_voting", "law_universal_suffrage", "law_anarchy",
-                "law_single_party_state"})),
+                "law_single_party_state", "law_labour_suffrage"})),
     ("citizenship", "公民身份",
      frozenset({"law_subjecthood", "law_ethnostate", "law_national_supremacy",
                 "law_racial_segregation", "law_cultural_exclusion",
-                "law_multicultural"})),
+                "law_multicultural", "law_official_nationality"})),
     ("church", "国教与信仰",
      frozenset({"law_state_religion", "law_millet_system",
                 "law_people_of_the_book", "law_freedom_of_conscience",
-                "law_total_separation", "law_state_atheism"})),
+                "law_total_separation", "law_state_atheism",
+                "law_caesaropapism"})),
     ("speech", "言论与集会",
      frozenset({"law_outlawed_dissent", "law_censorship",
                 "law_right_of_assembly", "law_protected_speech"})),
