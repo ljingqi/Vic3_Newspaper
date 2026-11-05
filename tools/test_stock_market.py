@@ -101,7 +101,10 @@ def main():
             prev = prev_by_name.get(c["name"]) or {}
             if prev:
                 expect = prev["price"] * (1.0 + c["change_pct"] / 100.0)
-                assert abs(c["price"] - expect) < 0.05, (c["name"], c["price"], expect)
+                # 价格与涨跌幅各自四舍五入 (分 / 0.1%), 反推会有微小漂移
+                tol = prev["price"] * 0.0005 + 0.011
+                assert abs(c["price"] - expect) <= tol, (
+                    c["name"], c["price"], expect, tol)
             if c["kind"] == "local":
                 assert c["note"] is None, f"非首年不应再标新设上市: {c}"
             _assert_monthly(c, c.get("name"))
