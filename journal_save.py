@@ -524,6 +524,9 @@ def _reset_melt_caches():
     _STATE_SPLIT_ZH_CACHE.clear()
     _LAWS_INDEX_CACHE.clear()
     _SECTION_BOUNDS_CACHE.clear()
+    _GOODS_CACHE.clear()
+    global _GOODS_COUNT
+    _GOODS_COUNT = 0
 
 
 def _open_melt_view():
@@ -541,6 +544,7 @@ def _open_melt_view():
             data = fp.read()
         _MELT_VIEW["key"] = key
         _MELT_VIEW["data"] = data
+        set_goods_count_from_melt(data)
         return data
 
 
@@ -892,6 +896,7 @@ def snapshot_from_country(country, meta):
         snap["save_date"] = snap["date"]
         snap["save_month"] = snap["report_month"]
         snap["player"] = meta.get("name", "未知")
+        snap["game_version"] = meta.get("version")
     if not country:
         return snap
     snap["govt"] = country.get("government", "other")
@@ -1183,7 +1188,11 @@ HOMELAND_STATES_DIR = (os.path.join(GAME_DIR, "game", "common", "history", "stat
 GOODS_DIR = os.path.join(GAME_DIR, "game", "common", "goods") if GAME_DIR else ""
 _CULTURE_MAP = None
 _HOMELAND_CACHE = None
-_GOODS_CACHE = None
+_GOODS_CACHE = {}
+_GOODS_GAME_TABLE = None
+# 当前存档的商品数: 1.13/1.14 为 53 (无 copper), 1.15 起为 54。
+# 0 表示尚未从存档判定, build_goods_map() 此时按完整游戏表输出。
+_GOODS_COUNT = 0
 
 # 需求条目顺序 (与 common/pop_needs/00_pop_needs.txt 及存档 pop_needs 完全一致)
 _NEED_KEYS = (
@@ -1355,12 +1364,11 @@ def build_homeland_map():
     _HOMELAND_CACHE = hm
     return hm
 
-def build_goods_map():
-    """建立 商品id → key / key → 基准价(cost) / key → 中文名 / key → 分类(cat) 映射。
-    商品 id 按 common/goods 文件顺序递增, 与存档 price report / pop_needs 权重一致。"""
-    global _GOODS_CACHE
-    if _GOODS_CACHE is not None:
-        return _GOODS_CACHE
+def _load_game_goods_table():
+    """游戏 1.15 的完整商品表 (54 种, copper 在 lead 之后)。"""
+    global _GOODS_GAME_TABLE
+    if _GOODS_GAME_TABLE is not None:
+        return _GOODS_GAME_TABLE
     order, cost, zh, cat = [], {}, {}, {}
     try:
         import glob
@@ -1396,8 +1404,51 @@ def build_goods_map():
                             zh[m.group(1)] = m.group(2).strip()
         except Exception:
             pass
-    _GOODS_CACHE = {"order": order, "cost": cost, "zh": zh, "cat": cat}
-    return _GOODS_CACHE
+    _GOODS_GAME_TABLE = {"order": order, "cost": cost, "zh": zh, "cat": cat}
+    return _GOODS_GAME_TABLE
+
+
+def _save_goods_count(data):
+    """存档商品数: price report 的 goods 条数 (旧档 53 / 1.15 起 54)。"""
+    try:
+        idx = data.find(b'"current_price_report"')
+        if idx < 0:
+            return 0
+        ob = data.find(b'{', idx)
+        raw, _ = extract_json_object(data, ob)
+        obj = json.loads(raw)
+        return len(obj.get("goods") or {})
+    except Exception:
+        return 0
+
+
+def set_goods_count_from_melt(data):
+    """按熔件判定商品序 (旧档 53 / 新档 54), 供 build_goods_map 选择映射。"""
+    global _GOODS_COUNT
+    n = _save_goods_count(data)
+    if n:
+        _GOODS_COUNT = n
+
+
+def build_goods_map(count=None):
+    """建立 商品id → key / key → 基准价(cost) / key → 中文名 / key → 分类(cat) 映射。
+    商品 id 按 common/goods 文件顺序递增, 与存档 price report / pop_needs 权重一致。
+
+    count 为存档商品数: 53 时剔除 1.15 新增的 copper (插在 lead 之后, 会使旧档
+    id 27 以后整体错位); 54 或未判定时用完整游戏表。"""
+    table = _load_game_goods_table()
+    n = _GOODS_COUNT if count is None else count
+    key = n if n in (53, 54) else 0
+    cached = _GOODS_CACHE.get(key)
+    if cached is not None:
+        return cached
+    order = list(table["order"])
+    if key == 53 and "copper" in order:
+        order.remove("copper")
+    out = {"order": order, "cost": table["cost"],
+           "zh": table["zh"], "cat": table["cat"]}
+    _GOODS_CACHE[key] = out
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -15503,6 +15554,7 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     家庭采访抽选会排除其所在州 (防连年重复)。"""
     if ctx is None:
         ctx = SaveContext(melted)
+    set_goods_count_from_melt(melted)
     if cid is None:
         country, meta, tag, cid = find_player_country(melted)
     else:
@@ -15510,6 +15562,7 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
         meta = _parse_meta(melted)
         tag = (country or {}).get("definition")
     snap = snapshot_from_country(country, meta)
+    snap["goods_count"] = _GOODS_COUNT or None
     if not country:
         return snap
     snap["tag"] = tag
@@ -15925,7 +15978,7 @@ ARTICLE_CONCEPT_MAP = {
     "military_access": "concept_military_access",
 }
 ARTICLE_GOODS = {
-    # 原版 53 商品 (官方简体中文译名, 与游戏内一致)
+    # 原版 54 商品 (官方简体中文译名, 与游戏内一致; 1.15 起含 copper)
     "ammunition": "弹药", "small_arms": "轻武器", "artillery": "火炮",
     "tanks": "坦克", "aeroplanes": "飞机", "manowars": "风帆战舰",
     "ironclads": "铁甲舰",
@@ -15934,7 +15987,7 @@ ARTICLE_GOODS = {
     "paper": "纸张", "services": "服务", "transportation": "运力",
     "electricity": "电力", "merchant_marine": "商船", "clippers": "帆船",
     "steamers": "蒸汽船", "silk": "丝绸", "dye": "染料", "sulfur": "硫磺",
-    "coal": "煤炭", "iron": "铁", "lead": "铅", "hardwood": "硬木",
+    "coal": "煤炭", "iron": "铁", "lead": "铅", "copper": "铜", "hardwood": "硬木",
     "rubber": "橡胶", "oil": "油", "engines": "发动机", "steel": "钢",
     "glass": "玻璃", "fertilizer": "肥料", "tools": "工具",
     "explosives": "炸药", "porcelain": "瓷器", "meat": "肉类",
