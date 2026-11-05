@@ -213,6 +213,7 @@ python journal_save.py watch                 :: 持续监控自动存档(建议�
 | `python tools/test_life_flavor.py` | 「衣食住行/食物圈」素材层回归自检（数据表 × 过滤 × 忌口 × 确定性，不调 API） |
 | `python tools/test_prompt_audit.py` | **提示词硬门槛**：扫 `SECTION_DEFS` × 全文化圈全档位 `style` 字段 × 运行时 system/user × 杂志 `ARTICLES.req`，命中数据管道词 / 元指令 / 负向措辞即 FAIL |
 | `python tools/test_stock_market.py` | 股市回归 + 大盘概况分支自检（读快照，不重熔） |
+| `python tools/test_war_news.py` | 战争新闻回归 + 1.15 拉锯/僵局口径自检（支持率区间、双方主帅判定、已实现战争目的） |
 | `python tools/test_style_sphere.py` | 文风文化圈轴回归自检（含负向词扫描） |
 | `python tools/test_section_normalize.py` | 板块排版 / 体例说明行 / 署名回归自检 |
 | `python tools/test_household_basket.py` | 家庭消费基准篮子回归自检 |

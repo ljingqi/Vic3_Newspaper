@@ -5212,6 +5212,27 @@ def _fallback_country_name(tag, cid=None):
     return f"未知国家（编号{cid}）" if isinstance(cid, int) else "未知国家"
 
 
+def _months_between(start, end):
+    """两个 V3 日期之间的整月数 (供战事迁延/僵局判定)。"""
+    a, b = _v3_date_tuple(start), _v3_date_tuple(end)
+    if not a or not b:
+        return None
+    return (b[0] - a[0]) * 12 + (b[1] - a[1])
+
+
+def _war_leader_support(parts, dp_initiator, dp_target):
+    """战争双方主帅 (dp 发起方/应战方) 的当前战争支持 {side: 0-100}。"""
+    out = {}
+    for side, cid in (("initiator", dp_initiator), ("target", dp_target)):
+        if cid is None:
+            continue
+        for p in parts:
+            if p.get("id") == cid and isinstance(p.get("war_support"), (int, float)):
+                out[side] = p["war_support"]
+                break
+    return out
+
+
 def parse_wars(data, names, player_id=None, index=None, gp_ids=None, dp_index=None,
                save_date=None):
     """解析 war_manager.database 中的战争, 只保留玩家或列强参与的。
@@ -5328,6 +5349,14 @@ def parse_wars(data, names, player_id=None, index=None, gp_ids=None, dp_index=No
         if not (player_involved or has_great_power):
             j = end
             continue
+        # 1.15 拉锯/僵局判定: 双方主帅支持均跌破四分之一 (危险区间) 且战事
+        # 已逾半年 (游戏 WAR_STALEMATE_MONTHS=6); 支持均不足半数则记作迁延。
+        leader_support = _war_leader_support(parts, dp_initiator, dp_target)
+        war_months = _months_between(wobj.get("start_date"), save_date)
+        ls = list(leader_support.values())
+        both_led = len(ls) == 2 and war_months is not None and war_months >= 6
+        stalemate_watch = bool(both_led and all(v <= 25 for v in ls))
+        attrition = bool(both_led and all(v <= 50 for v in ls))
         # 和平日期判定: 晚于存档日期的和约只是计划, 视作不存在和平
         peace = wobj.get("peace_date")
         ended = False
@@ -5345,6 +5374,10 @@ def parse_wars(data, names, player_id=None, index=None, gp_ids=None, dp_index=No
             "peace_date": peace,
             "ended": ended,
             "player_involved": player_involved,
+            "war_months": war_months,
+            "leader_support": leader_support,
+            "stalemate_watch": stalemate_watch,
+            "attrition": attrition,
             "casualties": cas_by_cid,
             "casualties_total": round(sum(cas_by_cid.values()), 3) if cas_by_cid else None,
             "casualties_by_side": casualties_by_side,
@@ -5953,7 +5986,7 @@ def parse_war_goals(data, wars=None, player_id=None, zh=None, gp_ids=None,
         return []
     out = []
     for _wid, v in wg.items():
-        if not isinstance(v, dict) or v.get("status") != "active":
+        if not isinstance(v, dict) or v.get("status") not in ("active", "executed"):
             continue
         typ = v.get("type")
         if not typ:

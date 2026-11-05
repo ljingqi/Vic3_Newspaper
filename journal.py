@@ -1496,7 +1496,8 @@ LIVING_FLAVOR_HINT = ("资料给出【衣着】【居所】【出行】行时把
 SECTION_DEFS = [
     ("headline", "头版", "一句话导语，概括本年度最大事态；须点名国名与年份。"),
     ("war", "战事专电", "报道去年（上一历年）发生的战事：对阵双方（本国参战或列强参战，仅列主要参加者）、"
-     "死伤规模、耗资、是否已结束。"),
+     "死伤规模、耗资、战争支持与是否已结束；资料给出拉锯/僵持判断时，"
+     "按资料给出的战争支持百分比写战局态势。"),
     ("diplo", "外交风云", "报道本国与列强的外交：同盟/敌对/禁运等条约关系、附庸国、世界八强态势。"),
     ("econ", "经济要闻", "报道本国经济：生产总值、人口、生活水平、识字率、"
      "国家财政与对外贸易（出超或入超、出口与进口的主要商品）。"),
@@ -2008,7 +2009,11 @@ def war_goal_lines(goals, limit=5):
 
     内战双方常在同一场战争里各提一条「要求吞并对方」(holder/target 互换,
     州可能不同), 逐条平铺会读成两行镜像; 合并为「甲与乙互求吞并」。
+    1.15 起战争目的可中途实现 (status=executed), 行尾标注「已实现」。
     """
+    def _with_status(g, text):
+        return text + ("（已实现）" if g.get("status") == "executed" else "")
+
     lines, used = [], set()
     for i, g in enumerate(goals):
         if i in used:
@@ -2017,20 +2022,64 @@ def war_goal_lines(goals, limit=5):
             for j, h in enumerate(goals):
                 if (j != i and j not in used
                         and h.get("type") == "annex_country"
+                        and h.get("status") == g.get("status")
                         and h.get("holder") == g.get("target")
                         and h.get("target") == g.get("holder")):
                     used.add(j)
                     a = g.get("holder_zh") or "一方"
                     b = g.get("target_zh") or "另一方"
-                    lines.append(f"{a}与{b}互求吞并")
+                    lines.append(_with_status(g, f"{a}与{b}互求吞并"))
                     break
             else:
-                lines.append(g.get("nl") or "未知")
+                lines.append(_with_status(g, g.get("nl") or "未知"))
         else:
-            lines.append(g.get("nl") or "未知")
+            lines.append(_with_status(g, g.get("nl") or "未知"))
         if len(lines) >= limit:
             break
     return lines
+
+
+def _save_version_at_least(data, major, minor):
+    """快照 game_version (如 1.15.0) 是否不低于指定版本。"""
+    m = re.match(r"(\d+)\.(\d+)", str((data or {}).get("game_version") or ""))
+    return bool(m and (int(m.group(1)), int(m.group(2))) >= (major, minor))
+
+
+def _war_support_lines(w, modern):
+    """战争支持行: 1.15 起口径为 0-100%, 旧档为 0 以下才触发厌战。"""
+    out = []
+    for p in (w.get("participants") or []):
+        if not isinstance(p, dict):
+            continue
+        ws = p.get("war_support")
+        if not isinstance(ws, (int, float)):
+            continue
+        nm = country_display_name(p.get("name"), p.get("definition"))
+        if not nm:
+            continue
+        if not modern:
+            if ws <= 0:
+                out.append(f"{nm}国民当前十分厌战")
+            continue
+        # 只报主战方与已入危险区间者, 避免附庸国的百分之百刷屏
+        if not (p.get("primary") or ws <= 25):
+            continue
+        if ws <= 25:
+            out.append(f"{nm}战争支持约{ws:.0f}%，厌战已入危险区间")
+        elif ws < 50:
+            out.append(f"{nm}战争支持约{ws:.0f}%，厌战情绪渐长")
+        elif ws >= 75:
+            out.append(f"{nm}战争支持约{ws:.0f}%，主战意志尚坚")
+        else:
+            out.append(f"{nm}战争支持约{ws:.0f}%")
+    if modern and not w.get("ended"):
+        if w.get("stalemate_watch"):
+            out.append("双方主帅战争支持均已跌破四分之一，战局呈拉锯僵持；"
+                       "若低谷再持续半年，战事将以僵局收场，"
+                       "各自控制的战争目的被强制执行")
+        elif w.get("attrition"):
+            out.append("战事已逾半年，双方主帅战争支持均低于半数，战线呈拉锯之势")
+    return out
 
 
 def render_war(data, history=None):
@@ -2122,15 +2171,7 @@ def render_war(data, history=None):
                 bits.append(f"耗资约{_fm(data, cost)}")
             if bits:
                 tail.append("，".join(bits))
-        support = []
-        for p in (w.get("participants") or []):
-            if not isinstance(p, dict):
-                continue
-            ws = p.get("war_support")
-            if isinstance(ws, (int, float)) and ws <= 0:
-                nm = country_display_name(p.get("name"), p.get("definition"))
-                if nm:
-                    support.append(f"{nm}国民当前十分厌战")
+        support = _war_support_lines(w, _save_version_at_least(data, 1, 15))
         if support:
             tail.append("；".join(support))
         if tail:

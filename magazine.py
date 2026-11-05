@@ -669,8 +669,9 @@ def _war_article_variant(data):
         elif wars:
             front_req = (
                 "本板块依战争记录写战局态势："
-                "依据给定的参战方、起止时间与战争目的写态势，"
-                "战役地点、将领、日期、兵力等数字按数据给出的内容书写。"
+                "依据给定的参战方、起止时间、战争目的与战争支持写态势，"
+                "战役地点、将领、日期、兵力等数字按数据给出的内容书写；"
+                "战争支持百分比与拉锯/僵持判断按资料给出的内容书写。"
             )
         else:
             front_req = (
@@ -1030,6 +1031,12 @@ def _facts_front(m, data):
                 lines.append("战争目的：")
                 for line in journal.war_goal_lines(wg):
                     lines.append(f"- {line}")
+    # 1.15 起战争支持为 0-100%: 给出主帅支持率与拉锯/僵局判定, 战局态势有据可依
+    modern_ws = journal._save_version_at_least(data, 1, 15)
+    for w in wars[:2]:
+        sup = journal._war_support_lines(w, modern_ws)
+        if sup:
+            lines.append("- 战争支持：" + "；".join(sup) + "。")
     return "\n".join(lines)
 
 
@@ -1233,6 +1240,10 @@ def _facts_aftermath(m, data):
             if bits:
                 lines.append(f"- 参战方{'、'.join(str(x) for x in parts[:6])}的战争累计"
                              + "，".join(bits) + "。")
+            sup = journal._war_support_lines(
+                w, journal._save_version_at_least(data, 1, 15))
+            if sup:
+                lines.append("- 战争支持：" + "；".join(sup) + "。")
     battles = m.get("battles") or []
     if battles:
         for b in battles[:2]:
