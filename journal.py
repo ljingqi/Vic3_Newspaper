@@ -7211,8 +7211,8 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
     user_msg = (
         f"抬头如下，行文与报头气韵相合：\n{masthead}\n\n"
         f"本期出版日期：{_report_date_zh(data)}。\n\n"
-        f"【本栏要旨】《{title}》\n{brief_pack['brief']}\n\n"
-        f"【本期采写材料】\n{facts}\n\n"
+        f"栏目：《{title}》\n{brief_pack['brief']}\n\n"
+        f"本期采写材料：\n{facts}\n\n"
         f"直切「{title}」正文落笔，以自然段落展开。"
     )
     return [{"role": "system", "content": sys_msg}, {"role": "user", "content": user_msg}]
@@ -7600,7 +7600,8 @@ def _normalize_section_text(text, title, use_separators=False, paper_name=None,
             out.append("")
             continue
         if (_MASTHEAD_ECHO_RE.match(s) or _HEADER_INFO_RE.match(s)
-                or _REPORT_DATE_ECHO_RE.match(s)):
+                or _REPORT_DATE_ECHO_RE.match(s)
+                or re.match(r"^【(?:本栏要旨|本期采写材料)】", s)):
             continue
         if _is_editorial_note_line(s) or _is_byline_line(s):
             continue
@@ -7609,9 +7610,11 @@ def _normalize_section_text(text, title, use_separators=False, paper_name=None,
             out.append(head)          # 加粗回显的板块标题 → ## 板块名
             continue
         if _HEAD_RE.match(s):
-            if _heading_is_title(s, title):
+            s_bare = re.sub(r"^(#{1,6})\s*【([^】]+)】\s*$", r"\1 \2", s)
+            if _heading_is_title(s_bare, title):
                 out.append(f"## {title}")   # 模型自写的板块标题归一化
                 continue
+            s = s_bare
             if s.startswith("# "):
                 s = "## " + s[2:]
             if paper_name and s.startswith("#"):

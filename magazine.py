@@ -432,21 +432,21 @@ def _war_article_variant(data):
 
 
 NONFICTION_RULE = (
-    "【以实立文】文中涉事的国名、人名、地名、日期、数目、职业、族群与教派皆依循既定事实；"
+    "文中涉事的国名、人名、地名、日期、数目、职业、族群与教派皆依循既定事实；"
     "具名人物直接使用其名，未具名者以身份或职业自然代称；"
     "人物的心绪、言谈、场景与尺素在此时此地的情理中自然展开，简略处从容留白，"
     "每段叙述落到具体的人、时、地、事。"
 )
 
 WORLD_FRAME_RULE = (
-    "【自足之世】本刊所记世界自成一体，国家、战事、疆界、元首、人物、纪年与数目皆依循本期既定事实；"
+    "本刊所记世界自成一体，国家、战事、疆界、元首、人物、纪年与数目皆依循本期既定事实；"
     "行文含蓄克制，度量衡统一采用公制（吨、千克、千米、米、升、度、平方米）。"
 )
 
 _CRIME_KEYS = ("crime", "crime_big", "crime_small_a", "crime_small_b")
 
 CRIME_TERM_RULE = (
-    "【涉案称谓】全篇提及被控加害人时统一使用「犯罪嫌疑人」（行文中可简称「嫌疑人」），"
+    "全篇提及被控加害人时统一使用「犯罪嫌疑人」（行文中可简称「嫌疑人」），"
     "叙述、引语与街巷议论保持一致，其姓名与身份依循案卷所记。"
 )
 
@@ -1286,7 +1286,7 @@ def _mag_flavor_block(m, sids, data=None):
 
 
 STATE_FLAVOR_RULE = (
-    "【地方风土】所附州情速写勾勒了当地路网、治理、文教与民风的真实底色，"
+    "所附州情速写勾勒了当地路网、治理、文教与民风的真实底色，"
     "请将其风土细节自然织入街景与人物日常之中。"
 )
 
@@ -1849,6 +1849,15 @@ def _normalize_section(text, title, data=None):
                     continue
                 saw_title = True
                 out.append(f"### {title}")
+                continue
+        # 剔除段首裸子标题回显: 如「总部与总裁一家」「《一船货的去处》」「《文章名》·《海外的厂矿》」
+        if not any(x.strip() and not x.startswith("#") for x in out):
+            bare = s.strip("《》「」【】 \t").rstrip("：:")
+            if (bare == title
+                    or re.match(rf"^《[^》]+》\s*[·・\-—]\s*《?{re.escape(title)}》?$", s)):
+                if not saw_title:
+                    saw_title = True
+                    out.append(f"### {title}")
                 continue
         out.append(s)
     # 剔除行后残留的连续空行折叠为一行 (纯排版整理)
