@@ -43,6 +43,7 @@ tools/*
 !tools/test_institutions.py
 !tools/test_constitution_panel.py
 !tools/test_prompt_content.py
+!tools/test_prompt_engine.py
 !tools/test_latest_play_fixes.py
 !tools/test_war_news.py
 Source/

@@ -240,13 +240,15 @@ def test_materials():
     check("第1卷" not in shared, "卷目仍用阿拉伯数字")
     for p in ps:
         v = vols[p["no"]]
-        for token in ("【本卷】", "【子目】", "【逐年国情】", "【财政】", "【大事记】",
-                      "【战争】", "【法制】", "【社会】", "【技术】", "【天下大势】"):
+        for token in ("【本卷概览】", "【逐年国情】", "【财政收支】", "【大事编年】",
+                      "【人口与社会】", "本卷政体", "本卷关键走势"):
             check(token in v["block"], f"第{p['no']}卷材料缺 {token}")
-        check("【世界】" not in v["block"], "旧【世界】标题残留")
+        check("【世界】" not in v["block"] and "【天下大势】" not in v["block"],
+              "旧【世界】/【天下大势】标题残留")
         check(3 <= len(v["subsections"]) <= 5, f"子目数异常: {v['subsections']}")
         check(v["sub_block"].count("###") == len(v["subsections"]), "子目标题块与子目数不符")
         check(v["lo"] <= v["hi"], "字数区间倒挂")
+        check(v["density_tier"] in ("lean", "standard", "rich"), f"密度档位异常: {v['density_tier']}")
 
 
 def test_fiscal_extract():
@@ -334,15 +336,15 @@ def test_fiscal_block():
                   "国债利息", "外交协定", "占GDP"):
         check(token in text, f"财政块缺 {token}: {text}")
     block = E.volume_block(c, ps[0], ["经济与财政"])
-    check("【财政】" in block, "卷材料缺【财政】标题")
+    check("【财政收支】" in block, "卷材料缺【财政收支】标题")
     shared, vols = E.build_materials(c, ps)
     msgs = E._volume_messages(c, ps[0], shared, vols[ps[0]["no"]], E.style.EPILOGUE)
-    check("【财政】" in msgs[1]["content"], "卷提示词缺财政材料")
+    check("【财政收支】" in msgs[1]["content"], "卷提示词缺财政材料")
     for f in c["facts"].values():
         f["fiscal"] = None
     shared, vols = E.build_materials(c, ps)
     msgs = E._volume_messages(c, ps[0], shared, vols[ps[0]["no"]], E.style.EPILOGUE)
-    check("【财政】" not in msgs[1]["content"], "无财政数据时提示词仍引用【财政】")
+    check("【财政收支】" not in msgs[1]["content"], "无财政数据时提示词仍引用【财政收支】")
 
 
 def test_fiscal_newspaper():
@@ -474,15 +476,17 @@ def test_assemble():
     parts = [{"no": p["no"], "start": p["start"], "end": p["end"], "title": f"卷题{p['no']}",
               "text": "### 一、政治与制度\n\n正文。", "subsections": ["政治与制度"]}
              for p in ps]
-    md = E._assemble(c, ps, "导言正文。", parts, "结语正文。", "人物正文。", person)
-    for token in ("# 《测试王国封档总评（1836—1849）》", "## 导言", "## 第一卷",
-                  "## 结语", "## 《王国的同龄人》", "## 附一", "## 附二", "## 附三",
+    md = E._assemble(c, ps, "序论正文。", parts, "尾声正文。", "人物正文。", person)
+    for token in ("# 《测试王国封档总评（1836—1849）》", "## 序论", "## 第一卷",
+                  "## 尾声", "## 《王国的同龄人》", "## 附一", "## 附二", "## 附三",
                   "| 年份 | 事件 |", "编者：V3 Journal", "本志纪年起于"):
         check(token in md, f"成稿缺 {token}")
     check(md.count("## 第") == len(parts), "分卷数与材料不符")
     for bad in ("报告日期", "生成时间：", "模型：", "年度块", "材料范围", "数据依据"):
         check(bad not in md, f"成稿残留元信息: {bad}")
     check("人物志为一代人的样本" in md, "人物志缺样本说明")
+    check("【天下大势】" not in E._normalize_subsections("【天下大势】所记一战。", []),
+          "块标签泄漏未清洗")
 
 
 def test_htmlview():

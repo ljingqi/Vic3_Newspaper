@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
-"""封档总评: 一个存档会话的国史总评, 按历史教科书体分卷写作, 末附《同龄人》人物志。
+"""封档总评: 一个存档会话的国史总评, 按现代通史著作体分卷写作, 末附社会微史《同龄人》人物志。
 
 数据只取 `output/<国名>/data/raw_<年份>.json` 与 `history.json`, 不读存档、不熔化 melt,
 因此任何一台留有 output/ 的机器都能离线封档。
 
-分工遵循 prompt-last 铁律: 分期、事件账本、逐年指标、年表、统计表、人物档案、人生节点、
-姓名、字数与标题层级全部由程序确定性生成; 模型只负责把已给的事实写成段落。
+分工遵循 prompt-last 铁律: 分期、政体沿革、指标走势方向、旧战活跃区间、事件编年、
+年表、统计表、人物生平与时间上限、姓名、篇幅档位与标题层级全部由程序确定性生成;
+模型只负责以史家笔法将史实写成通史与人物志正文。
 """
 import datetime
 import glob
@@ -17,6 +18,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 import journal as J
+import prompt_engine as PE
 import style
 
 KIND_DIR = "封档总评"
@@ -504,14 +506,27 @@ def periodize(camp):
 # ---------------------------------------------------------------------------
 
 def all_wars(camp):
-    """会话内出现过的全部战争, 同一战事取伤亡最完整的一条。"""
+    """会话内出现过的全部战争, 同一战事取伤亡最完整的一条, 并记录实际活跃末年 last_year。"""
     seen = {}
+    last_seen = {}
     for y in camp["years"]:
         for w in camp["facts"][y]["wars"]:
-            old = seen.get(w["id"])
+            wid = w["id"]
+            if y > last_seen.get(wid, 0):
+                last_seen[wid] = y
+            old = seen.get(wid)
             if old is None or w["dead"] >= old["dead"]:
-                seen[w["id"]] = w
-    return list(seen.values())
+                seen[wid] = dict(w)
+    out = []
+    for wid, w in seen.items():
+        if w.get("peace_year"):
+            w["last_year"] = w["peace_year"]
+        elif last_seen.get(wid):
+            w["last_year"] = max(last_seen[wid], w.get("start_year") or 0)
+        else:
+            w["last_year"] = w.get("start_year")
+        out.append(w)
+    return out
 
 
 def _law_names(keys):
@@ -863,22 +878,49 @@ def _trade_digest(camp):
     return head + ("；" + "，".join(tail) if tail else "")
 
 
-def _war_lines(camp, period):
-    lines = []
+def _camp_sphere(camp):
+    """按末年存档国情判定本国文化圈: sinic / west / islam / other。"""
+    f = camp.get("last") or camp.get("first") or {}
+    probe = {
+        "player_tag": f.get("player_tag"),
+        "religion": f.get("religion_key"),
+        "primary_cultures": f.get("primary_cultures") or [],
+        "pop_cultures": [{"name": n, "pct": p} for n, p in (f.get("pop_cultures") or [])],
+    }
+    return style.style_sphere_from_data(probe)
+
+
+def _period_wars(camp, period):
+    """本卷内实际活跃的我国参战战争列表 (过滤已结束旧战)。"""
+    out = []
     for w in all_wars(camp):
         if not w["player"]:
             continue
         s = w["start_year"] or period["start"]
-        e = w["peace_year"] or camp["end"]
+        e = w.get("last_year") or w["peace_year"] or s
         if s > period["end"] or e < period["start"]:
             continue
+        out.append((s, e, w))
+    return out
+
+
+def _war_lines(camp, period):
+    lines = []
+    for s, e, w in _period_wars(camp, period):
         cost = _money_units(camp["facts"].get(s) or camp["first"], w["cost"])
-        span = f"{s}—{e}" if w["peace_year"] else f"{s} 年起"
+        if w["peace_year"]:
+            span = f"{s}—{w['peace_year']}"
+        elif e and e > s and e < camp["end"]:
+            span = f"{s}—{e}"
+        elif e and e == s and e < camp["end"]:
+            span = f"{s} 年"
+        else:
+            span = f"{s} 年起"
         lines.append(
             f"{span}｜对手：{_join(w['opponents'], 4)}｜我国阵亡 {_fmt_people(w['player_dead'])}，"
             f"对方 {_fmt_people(w['enemy_dead'])}｜耗资 {_fmt_money(camp['facts'].get(s) or camp['first'], cost)}"
             f"｜参战方 {w['participant_count']} 国")
-    return "\n".join(lines) if lines else "本期无我国参战的战事。"
+    return "\n".join(lines)
 
 
 def _law_lines(camp, period):
@@ -899,7 +941,7 @@ def _law_lines(camp, period):
         bits.append("本期颁行：" + "、".join(_law_text(x) for x in new))
     if old:
         bits.append("本期废止：" + "、".join(_law_text(x) for x in old))
-    return "；".join(bits) if bits else "本期法律框架沿袭前制，无增废。"
+    return "；".join(bits)
 
 
 def _society_lines(camp, period):
@@ -943,7 +985,7 @@ def _tech_lines(camp, period):
     f1 = camp["facts"][period["end"]]
     new = [t for t in f1["techs"] if t not in f0["techs"]]
     if not new:
-        return "本期无新技术投入使用。"
+        return ""
     return "本期投入使用：" + "、".join(new[:12])
 
 
@@ -952,19 +994,145 @@ def _world_lines(camp, period):
             if not w["player"] and w["great_power"]
             and period["start"] <= (w["start_year"] or 0) <= period["end"]]
     lines = []
-    for w in wars[:3]:
+    for w in wars[:4]:
         lines.append(f"{w['start_year']} 年：{_join(w['opponents'], 2)}与{_join(w['allies'], 2)}交战")
-    return "\n".join(lines) if lines else "本期天下无大战。"
+    return "\n".join(lines)
+
+
+def _volume_polity_and_rulers(camp, period):
+    """本卷当期政体与元首沿革 (根治改制后后卷沿用旧政体称谓的问题)。"""
+    ys = [y for y in camp["years"] if period["start"] <= y <= period["end"]]
+    govts, rulers = [], []
+    for y in ys:
+        f = camp["facts"][y]
+        g = f.get("govt") or ""
+        if g and (not govts or govts[-1][1] != g):
+            govts.append((y, g))
+        r = f.get("ruler") or ""
+        if r and (not rulers or rulers[-1][1] != r):
+            rulers.append((y, r, f.get("ruler_title") or "", f.get("ruler_ig") or ""))
+    if len(govts) <= 1:
+        g_name = govts[0][1] if govts else (camp["last"].get("govt") or "")
+        polity_part = f"本卷政体：全程为{g_name}"
+    else:
+        polity_part = "本卷政体沿革：" + " → ".join(f"{g}（{y}年起）" for y, g in govts)
+    if rulers:
+        r_bits = []
+        for y, r, title, ig in rulers:
+            meta = "、".join(x for x in (title, f"{ig}集团" if ig else "") if x)
+            tag = f"{r}（{meta}，{y}年起）" if meta else f"{r}（{y}年起）"
+            r_bits.append(tag)
+        ruler_part = "本卷元首：" + " → ".join(r_bits)
+    else:
+        ruler_part = ""
+    line = polity_part + (f"\n{ruler_part}" if ruler_part else "")
+    start_govt = govts[0][1] if govts else ""
+    end_govt = govts[-1][1] if govts else ""
+    ruler_names = [r for _y, r, _t, _ig in rulers]
+    return line, start_govt, end_govt, ruler_names
+
+
+def _dir_pct(a, b):
+    """相对增减方向文案，如「增长 51.4%」「下降 8.8%」「基本持平」。"""
+    if not isinstance(a, (int, float)) or not isinstance(b, (int, float)) or a == 0:
+        return ""
+    pct = (b - a) / abs(a) * 100.0
+    if abs(pct) < 0.05:
+        return "基本持平"
+    return f"增长 {pct:.1f}%" if pct > 0 else f"下降 {abs(pct):.1f}%"
+
+
+def _dir_pp(a, b, digits=1, unit="个百分点"):
+    """百分点/绝对差值方向文案，如「上升 21.18 个百分点」「下降 26.8 个百分点」。"""
+    if not isinstance(a, (int, float)) or not isinstance(b, (int, float)):
+        return ""
+    diff = b - a
+    if abs(diff) < 10 ** (-digits) * 0.5:
+        return "基本持平"
+    verb = "上升" if diff > 0 else "下降"
+    return f"{verb} {abs(diff):.{digits}f} {unit}".strip()
+
+
+def _volume_summary_line(camp, period):
+    """预计算本卷核心指标起止变化及明确方向词 (杜绝模型把下降误写成上升)。"""
+    f0 = camp["facts"][period["start"]]
+    f1 = camp["facts"][period["end"]]
+    y0, y1 = period["start"], period["end"]
+    bits = []
+    g0, g1 = _money_units(f0, f0.get("gdp")), _money_units(f1, f1.get("gdp"))
+    if g0 and g1:
+        d = _dir_pct(g0, g1)
+        bits.append(f"GDP {_fmt_money(f0, g0)} → {_fmt_money(f1, g1)}" + (f"（{d}）" if d else ""))
+    if f0.get("pop") and f1.get("pop"):
+        d = _dir_pct(f0["pop"], f1["pop"])
+        bits.append(f"人口 {_fmt_pop(f0['pop'])} → {_fmt_pop(f1['pop'])}" + (f"（{d}）" if d else ""))
+    if f0.get("sol") is not None and f1.get("sol") is not None:
+        d = _dir_pp(f0["sol"], f1["sol"], digits=2, unit="")
+        bits.append(f"生活水平 {f0['sol']} → {f1['sol']}" + (f"（{d}）" if d else ""))
+    if f0.get("literacy") is not None and f1.get("literacy") is not None:
+        d = _dir_pp(f0["literacy"], f1["literacy"], digits=2)
+        bits.append(f"识字率 {_pct_text(f0['literacy'], 2)} → {_pct_text(f1['literacy'], 2)}"
+                    + (f"（{d}）" if d else ""))
+    if f0.get("radicals") is not None and f1.get("radicals") is not None:
+        d = _dir_pp(f0["radicals"], f1["radicals"], digits=1)
+        bits.append(f"激进派 {_pct_text(f0['radicals'], 1)} → {_pct_text(f1['radicals'], 1)}"
+                    + (f"（{d}）" if d else ""))
+    if f0.get("prestige") is not None and f1.get("prestige") is not None:
+        bits.append(f"威望 {f0['prestige']} → {f1['prestige']}")
+    return f"本卷关键走势（{y0} → {y1} 年）：" + "｜".join(bits)
+
+
+def _fiscal_dominant(camp, period):
+    """判定本卷财政主势: deficit / surplus / mixed / ''。"""
+    deficits = surpluses = 0
+    for y in camp["years"]:
+        if not (period["start"] <= y <= period["end"]):
+            continue
+        bal = ((camp["facts"][y].get("fiscal") or {}).get("annual") or {}).get("balance")
+        if isinstance(bal, (int, float)):
+            if bal < 0:
+                deficits += 1
+            elif bal > 0:
+                surpluses += 1
+    if not deficits and not surpluses:
+        return ""
+    if deficits and not surpluses:
+        return "deficit"
+    if surpluses and not deficits:
+        return "surplus"
+    return "deficit" if deficits >= surpluses * 2 else ("surplus" if surpluses >= deficits * 2 else "mixed")
+
+
+def _trade_dominant_status(camp, period):
+    pts = _trade_points(camp, period["start"] - 1, period["end"])
+    return str(pts[-1][1].get("status") or "") if pts else ""
+
+
+def _has_epidemic_in_period(camp, period):
+    for y in camp["years"]:
+        if period["start"] <= y <= period["end"]:
+            for o in camp["facts"][y]["epidemic"]["outbreaks"]:
+                if o["since"] == y:
+                    return True
+    return False
+
+
+def _has_territory_change_in_period(camp, period):
+    for y in camp["years"]:
+        if period["start"] <= y <= period["end"] and (y - 1) in camp["facts"]:
+            fa, fb = camp["facts"][y - 1], camp["facts"][y]
+            if set(fa["states"]) != set(fb["states"]) or set(fa["subjects"]) != set(fb["subjects"]):
+                return True
+    return False
 
 
 def subsections(camp, period):
-    """本期有材料的子目 (顺序固定)。"""
+    """兼容旧接口: 返回本卷实有材料的专题维度名列表。"""
     out = ["政治与制度", "经济与财政", "社会与人口"]
     f0 = camp["facts"].get(period["start"] - 1) or camp["facts"][period["start"]]
     f1 = camp["facts"][period["end"]]
     has_foreign = bool(
-        [w for w in all_wars(camp) if w["player"] and
-         period["start"] <= (w["start_year"] or 0) <= period["end"]]
+        _period_wars(camp, period)
         or f1["subjects"] or f1["rivals"]
         or f1["treaties"] != f0["treaties"]
         or f1["prestige"] != f0["prestige"])
@@ -976,38 +1144,73 @@ def subsections(camp, period):
     return out
 
 
-def volume_block(camp, period, subsecs):
-    lo = min(1800, max(900, int(period["years"] * 150)))
-    hi = min(2200, lo + 450)
-    sub_lines = "\n".join(f"### {'一二三四五六'[i]}、{name}" for i, name in enumerate(subsecs))
+def volume_sections_block(camp, period):
+    """按「无则不发」原则组装本卷全部实有史料块，返回 (sections_txt, parts_dict)。"""
+    indicators = _indicator_lines(camp, period)
     fiscal = _fiscal_lines(camp, period)
-    fiscal_part = f"\n\n【财政】\n{fiscal}" if fiscal else ""
     trade = _trade_lines(camp, period)
-    trade_part = f"\n\n【贸易】\n{trade}" if trade else ""
+    ledger_list = ledger_rows(camp, period["start"], period["end"], EVENT_CAP)
+    ledger = "\n".join(ledger_list)
+    wars = _war_lines(camp, period)
+    laws = _law_lines(camp, period)
+    society = _society_lines(camp, period)
+    tech = _tech_lines(camp, period)
+    world = _world_lines(camp, period)
+
+    blocks = [f"【逐年国情】\n{indicators}"]
+    if fiscal:
+        blocks.append(f"【财政收支】\n{fiscal}")
+    if trade:
+        blocks.append(f"【对外贸易】\n{trade}")
+    if ledger:
+        blocks.append(f"【大事编年】\n{ledger}")
+    if wars:
+        blocks.append(f"【本卷战事】\n{wars}")
+    if laws:
+        blocks.append(f"【制度与立法】\n{laws}")
+    if society:
+        blocks.append(f"【人口与社会】\n{society}")
+    if tech:
+        blocks.append(f"【技术演进】\n{tech}")
+    if world:
+        blocks.append(f"【同期世界】\n{world}")
+    parts = {
+        "indicators": indicators, "fiscal": fiscal, "trade": trade,
+        "ledger": ledger, "ledger_count": len(ledger_list),
+        "wars": wars, "laws": laws, "society": society,
+        "tech": tech, "world": world,
+    }
+    return "\n\n".join(blocks), parts
+
+
+def volume_block(camp, period, subsecs=None):
+    """兼容 dry_run 与单测: 输出本卷完整史料快照文本。"""
+    polity_line, _sg, _eg, _rs = _volume_polity_and_rulers(camp, period)
+    summary_line = _volume_summary_line(camp, period)
+    sections_txt, parts = volume_sections_block(camp, period)
+    tier = PE.epilogue_density_tier(len(sections_txt), parts["ledger_count"], period["years"])
+    lo, hi, _guide = PE.epilogue_volume_length(tier)
     return (
-        f"【本卷】第{period['no']}卷｜{period['start']} 年至 {period['end']} 年"
-        f"（{period['years']} 年）\n"
-        f"【子目】\n{sub_lines}\n\n"
-        f"【逐年国情】\n{_indicator_lines(camp, period)}{fiscal_part}{trade_part}\n\n"
-        f"【大事记】\n{ledger_text(camp, period['start'], period['end'], EVENT_CAP)}\n\n"
-        f"【战争】\n{_war_lines(camp, period)}\n\n"
-        f"【法制】\n{_law_lines(camp, period)}\n\n"
-        f"【社会】\n{_society_lines(camp, period)}\n\n"
-        f"【技术】\n{_tech_lines(camp, period)}\n\n"
-        f"【天下大势】\n{_world_lines(camp, period)}\n\n"
-        f"【字数】{lo} 至 {hi} 字；每节 {max(180, lo // max(1, len(subsecs)))} 至 "
-        f"{max(260, hi // max(1, len(subsecs)))} 字"
+        f"【本卷概览】\n第{cn_no(period['no'])}卷｜{period['start']}—{period['end']} 年"
+        f"（共 {period['years']} 年）\n"
+        f"{polity_line}\n"
+        f"{summary_line}\n\n"
+        f"{sections_txt}\n\n"
+        f"【篇幅档位】{tier}（约 {lo}—{hi} 字）"
     )
 
 
 def volumes_digest(camp, parts):
-    """各卷卷题与卷首判断句, 供导言/结语引用。"""
+    """各卷卷题、卷内专题节题与卷首句, 供序论与尾声统筹全书脉络。"""
     lines = []
     for p in parts:
         title = p.get("title") or _volume_title_fallback(p["no"])
-        first = _first_sentence(p.get("text") or "")
+        body = p.get("text") or ""
+        first = _first_sentence(body)
+        headings = re.findall(r"^###\s+(.+?)\s*$", body, re.M)
+        sec_part = ("｜专题：" + "、".join(headings[:5])) if headings else ""
         lines.append(f"第{cn_no(p['no'])}卷《{title}》（{p['start']}—{p['end']}）"
-                     f"｜首句：{first}")
+                     f"{sec_part}｜卷首：{first}")
     return "\n".join(lines)
 
 
@@ -1176,10 +1379,9 @@ def _assimilation(camp, person):
         else:
             out["assim_note"] = f"依{_law_text(out['cit_law_zh'])}，母语与姓氏在日常生活中沿用"
     elif out["is_primary"]:
-        out["assim_note"] = "属主体文化，姓名与语言无需改换"
+        out["assim_note"] = "属主体文化，姓名与语言照旧"
     else:
-        out["assim_note"] = (
-            f"{first['year']} 年国法未载公民权法，族裔按当时惯例处理")
+        out["assim_note"] = "族裔与语言依当地旧例自处"
 
     state_rel = first["state_religion"]
     if rel and state_rel and person["religion"] != state_rel:
@@ -1194,9 +1396,9 @@ def _assimilation(camp, person):
         else:
             out["rel_note"] = f"依{_law_text(out['rel_law_zh'])}，信仰与礼仪照旧"
     elif state_rel:
-        out["rel_note"] = f"与国教同为{state_rel}，无改宗之事"
+        out["rel_note"] = f"与国教同为{state_rel}，信仰照旧"
     else:
-        out["rel_note"] = f"{first['year']} 年国法未载宗教法，信仰按家中旧例"
+        out["rel_note"] = "信仰与礼仪依家中旧例"
 
     if out["culture_changed"]:
         try:
@@ -1230,13 +1432,40 @@ def _goods_line(person):
     return "家里常买" + "、".join(goods[:4])
 
 
-def life_nodes(camp, person):
-    """人生节点表: 10—14 行, 每行一个可叙述的动作; 年龄越出存档跨度时整条跳过。"""
+def bio_mode_of(camp, person, no_bio=False):
+    """判定《同龄人》模式: 严守封档时间红线，杜绝越过封档年向未来编造。
+
+    - off: 禁用人物志;
+    - short: 跨度不足 10 年，只写童年与家计片段;
+    - full: 传主预设寿终落在封档年（含宽限 3 年）以内，写完整一生;
+    - truncate: 封档时传主尚在人世，严格写至封档年定格。
+    """
+    if no_bio:
+        return "off"
+    if camp["span"] < BIO_SHORT_SPAN:
+        return "short"
+    if person["death_year"] <= camp["end"] + 3:
+        return "full"
+    return "truncate"
+
+
+def _family_tier(pop_type):
+    if pop_type in ("aristocrats", "capitalists", "officers"):
+        return "upper"
+    if pop_type in ("clergymen", "bureaucrats", "academics", "shopkeepers",
+                    "clerks", "engineers", "machinists"):
+        return "middle"
+    return "lower"
+
+
+def life_nodes(camp, person, bio_mode=None):
+    """人生关键节点表: 6—12 行, 依阶层与实际史事生成, 严格不越过封档时间红线。"""
     fy = person["birth_year"]
     end = camp["end"]
-    truncate = camp["span"] < BIO_MIN_SPAN
-    limit = end if truncate else min(person["death_year"], end + 5)
-    max_age = limit - fy
+    mode = bio_mode or bio_mode_of(camp, person)
+    is_full = (mode == "full")
+    limit = min(person["death_year"], end + 3) if is_full else end
+    max_age = max(0, limit - fy)
     nodes = []
 
     def add(age, place, role, event, link, source, func):
@@ -1252,55 +1481,75 @@ def life_nodes(camp, person):
         return (f or {}).get("sol") or person["sol"]
 
     fi = camp["first"].get("family") or {}
-    add(0, person["place"], "婴儿",
-        f"出生在{person['place']}的{person['father_job']}人家，排行第{person['rank_in_family']}",
-        f"当年全国人口 {_fmt_pop(camp['first']['pop'])}",
+    pop_type = fi.get("pop_type") or ""
+    tier = _family_tier(pop_type)
+
+    add(0, person["place"], "初生",
+        f"出生在{person['place']}的{person['father_job']}人家，家中排行第{person['rank_in_family']}",
+        f"当年全国人口 {_fmt_pop(camp['first']['pop'])}，家庭生活水平 {person['sol']}",
         "family_interview", "立人物")
-    add(1, person["place"], "幼儿",
-        "断奶，母亲回到作坊上工，由姐姐背着",
-        f"家里 {person['children_count']} 个孩子，靠一份工资过活",
-        "children_count", "立人物")
-    add(2, person["place"], "幼儿",
-        "会走路，在巷子里跟着大孩子捡柴",
-        _goods_line(person),
-        "consumption_goods", "立人物")
-    add(3, person["place"], "幼儿",
-        _goods_line(person),
-        f"家庭生活水平 {person['sol']}，恩格尔系数 {person['engel'] or '—'}",
-        "consumption_goods", "立人物")
+
+    if mode == "short":
+        if tier == "upper":
+            child_ev = f"随父母居于{person['place']}府邸，家中账目与家产由管事与父亲打理"
+        elif tier == "middle":
+            child_ev = f"在{person['place']}的书案与铺面间长大，耳濡目染父辈的{person['father_job']}营生"
+        else:
+            child_ev = f"在{person['place']}的街巷间长大，家里靠{person['father_job']}工钱过活，{_goods_line(person)}"
+        add(min(2, max_age), person["place"], "幼童",
+            child_ev,
+            f"全家 {person['children_count']} 个孩子，恩格尔系数 {person['engel'] or '—'}",
+            "consumption_goods", "立人物")
+        if max_age >= 3:
+            add(max_age, person["place"], "幼童",
+                f"{end} 年的寻常家景，家里照旧按时节采买日常用度",
+                f"{end} 年全国人口 {_fmt_pop(camp['last']['pop'])}，生活水平 {camp['last']['sol']}",
+                "sol", "收束")
+
     school = person.get("education_law") not in ("", "law_no_schools")
-    white_collar = fi.get("pop_type") in (
-        "clergymen", "bureaucrats", "officers", "aristocrats", "academics",
-        "capitalists", "shopkeepers", "clerks", "engineers", "machinists")
     if school and (person.get("literacy") or 0) >= 15:
-        add(8, person["place"], "学生",
-            f"进{'教会' if 'religious' in (person.get('education_law') or '') else ''}学堂，"
-            f"课本与教义问答各一册",
+        add(8, person["place"], "学童",
+            f"入读{'教会' if 'religious' in (person.get('education_law') or '') else ''}学堂，习读写与算学",
             f"{_law_text(J.law_zh(person['education_law']))}下的初等教育",
             "education_law", "转身份")
-    elif white_collar or (person.get("literacy") or 0) >= 25:
-        add(8, person["place"], "学生",
-            "在家中随父亲识字，抄写教区名册与账目",
-            f"家庭识字率 {_pct_text(person['literacy'], 2)}，本地无公立学校",
+    elif tier in ("upper", "middle") or (person.get("literacy") or 0) >= 25:
+        add(8, person["place"], "蒙童",
+            "在家中随父辈或家庭教师识字、理账",
+            f"家庭识字率 {_pct_text(person['literacy'], 2)}",
             "literacy_pct", "转身份")
     else:
         add(9, person["workplace"] or person["place"], "童工",
-            f"到{person['workplace'] or '作坊'}做童工，工钱按日结算",
-            f"{_law_text(J.law_zh(person['education_law']))}与家中 {person['children_count']} 个孩子",
+            f"到{person['workplace'] or '作坊'}帮工，工钱按日结算",
+            f"家中 {person['children_count']} 个孩子，早早分担生计",
             "education_law", "立人物")
-    add(15, person["place"], J.POP_TYPE_NAMES.get(fi.get("pop_type") or "", "劳工"),
-        f"在{person['place']}做{person['father_job']}，第一次自己领工钱",
+
+    if tier == "upper":
+        youth_ev = f"开始接手家族在{person['place']}的产业事务或军政历练"
+    elif tier == "middle":
+        youth_ev = f"在{person['place']}入行做{person['father_job']}，初次独立领薪"
+    else:
+        youth_ev = f"在{person['place']}做{person['father_job']}，第一次自己领工钱"
+    add(15, person["place"], J.POP_TYPE_NAMES.get(pop_type, person["father_job"]),
+        youth_ev,
         f"当年生活水平 {sol_at(15)}",
         "professions", "转身份")
+
+    if tier == "upper":
+        spouse_desc = "门当户对的同教人家"
+    elif tier == "middle":
+        spouse_desc = "同教的商贾或职员人家"
+    else:
+        spouse_desc = "同教的寻常人家"
     add(22, person["place"], "丈夫" if person["gender"] == "male" else "妻子",
-        f"与同教的一个{'洗衣妇' if person['gender'] == 'male' else '织工'}成婚，另租一间屋",
+        f"与{spouse_desc}结亲，另立门户",
         f"当年全国出生率 {person['birth_rate'] or '—'}%，死亡率 {person['death_rate'] or '—'}%",
         "birth_rate_pct", "转身份")
+
     birth_mille = ""
     if isinstance(person.get("birth_rate"), (int, float)):
         birth_mille = f"，每千人约 {person['birth_rate'] * 10:.0f} 人"
     add(26, person["place"], "父亲" if person["gender"] == "male" else "母亲",
-        "第一个孩子出生，家里添一张床",
+        "长子或长女出生，家计添了一副碗筷",
         f"当年全国出生率 {person['birth_rate'] or '—'}%{birth_mille}",
         "children_count", "压时代")
 
@@ -1308,10 +1557,12 @@ def life_nodes(camp, person):
         if not w["player"] or not w["start_year"]:
             continue
         age = w["start_year"] - fy
-        if 16 <= age <= 45:
-            role = "士兵" if person["father_job"] in ("军人", "军官") else "军需工"
+        if 14 <= age <= min(48, max_age):
+            role = "士兵" if person["father_job"] in ("军人", "军官") else "战时民众"
+            ev = ("随征兵名册入伍" if role == "士兵"
+                  else f"战事起后，{person['place']}的工坊与市集随之紧绷，亲历征发与物价波动")
             add(age, person["place"], role,
-                "随征兵名册入伍" if role == "士兵" else f"转到{person['workplace'] or '工场'}赶制军需",
+                ev,
                 f"{w['start_year']} 年与{_join(w['opponents'], 2)}开战，我国阵亡 "
                 f"{_fmt_people(w['player_dead'])}",
                 "wars", "压时代")
@@ -1321,19 +1572,19 @@ def life_nodes(camp, person):
         if not epr["active"] or not epr["outbreaks"]:
             continue
         age = y - fy
-        if not (4 <= age <= 60):
+        if not (4 <= age <= min(60, max_age)):
             continue
         o = epr["outbreaks"][0]
         if person["state"] and o["states"] and person["state"] not in o["states"]:
             continue
-        add(age, person["place"], "病愈者",
-            f"{o['disease']}传到{person['state'] or person['place']}，邻家有人病殁",
+        add(age, person["place"], "疫后生还者",
+            f"{o['disease']}传到{person['state'] or person['place']}，街巷闻钟，邻里有人病殁",
             f"{y} 年疫情，全境病殁 {_fmt_people(o['deaths'])}",
             "epidemic", "压时代")
         break
     for y in camp["years"]:
         age = y - fy
-        if not (20 <= age <= max_age):
+        if not (15 <= age <= max_age):
             continue
         f0 = camp["facts"].get(y - 1) or camp["facts"].get(y)
         f1 = camp["facts"].get(y)
@@ -1346,37 +1597,48 @@ def life_nodes(camp, person):
         if touched:
             law = sorted(touched)[0]
             add(age, person["place"], "户主",
-                f"{_law_text(J.law_zh(law))}施行，家里的文书与课本随之更换",
+                f"{_law_text(J.law_zh(law))}施行，家里的文书、税单或课本随之更易",
                 f"{y} 年立法",
                 "laws", "压时代")
             break
-    if person["gender"] == "male" and person["father_job"] in ("劳工", "农民", "自给农"):
-        add(47, person["place"], "老工人",
-            "腰伤之后改做零工，工钱按件计",
-            f"当年生活水平 {sol_at(47)}",
-            "hazard_excess_pct", "收束")
-    add(60, person["place"], "祖母" if person["gender"] == "female" else "祖父",
-        "搬去子女家，随身带一口旧箱子",
-        f"当年生活水平 {sol_at(60)}",
-        "sol", "收束")
-    if truncate and max_age >= 5 and not any(n["age"] == max_age for n in nodes):
-        add(max_age, person["place"], "学徒",
-            f"在{person['workplace'] or '作坊'}当学徒，跟着师傅记账",
-            f"{camp['end']} 年，本志止于此",
-            "professions", "收束")
-    if not truncate:
-        add(person["death_age"], person["place"], "死者",
-            f"死于{person['place']}，年 {person['death_age']}",
+
+    if is_full:
+        if person["gender"] == "male" and person["father_job"] in ("劳工", "农民", "自给农"):
+            add(47, person["place"], "老工匠",
+                "劳作多年后体力渐衰，改做轻省零活",
+                f"当年生活水平 {sol_at(47)}",
+                "hazard_excess_pct", "收束")
+        add(60, person["place"], "祖母" if person["gender"] == "female" else "祖父",
+            "年届花甲，与子女同住或守着旧宅过日子",
+            f"当年生活水平 {sol_at(60)}",
+            "sol", "收束")
+        add(person["death_age"], person["place"], "终老",
+            f"在{person['place']}去世，享年 {person['death_age']} 岁",
             f"当年死亡率 {person['death_rate'] or '—'}%，高危劳动 {person['hazard'] or '—'}%",
             "death_rate_pct", "收尾")
-    nodes.sort(key=lambda n: n["year"])
-    return nodes[:14]
+    elif mode == "truncate" and max_age >= 10:
+        if not any(n["age"] == max_age for n in nodes):
+            add(max_age, person["place"], J.POP_TYPE_NAMES.get(pop_type, person["father_job"]),
+                f"{end} 年时年 {max_age} 岁，仍在{person['place']}操持生计与家事，前路未尽",
+                f"{end} 年全国人口 {_fmt_pop(camp['last']['pop'])}，生活水平 {camp['last']['sol']}",
+                "sol", "收束")
+
+    # 同一岁去重（保留更贴时代的那一条），按年份排序
+    by_year = {}
+    for n in nodes:
+        old = by_year.get(n["year"])
+        if old is None or n["func"] in ("压时代", "收尾", "收束"):
+            by_year[n["year"]] = n
+    return sorted(by_year.values(), key=lambda n: n["year"])[:12]
 
 
-def bio_person_block(camp, person):
-    """传主档案: 程序判定的事实, 一行一项。"""
+def bio_person_block(camp, person, bio_mode=None):
+    """人物小传: 程序判定的事实, 一行一项。"""
+    mode = bio_mode or bio_mode_of(camp, person)
     title = _bio_title(camp)
     change = _bio_change_line(camp)
+    cit_tail = f"｜公民权法：{person['cit_law_zh']}" if person['cit_law_zh'] else ""
+    rel_tail = f"｜宗教法：{person['rel_law_zh']}" if person['rel_law_zh'] else ""
     lines = [
         f"{title}" + (f"（{change}）" if change else ""),
         f"姓名：{person['name']}（{person['gender_zh']}，{person['birth_year']} 年生，"
@@ -1385,21 +1647,19 @@ def bio_person_block(camp, person):
         f"{person['workplace'] or '本地作坊'}；"
         f"全家 {person['children_count']} 个孩子；家庭识字率 {_pct_text(person['literacy'], 2)}；"
         f"生活水平 {person['sol']}；恩格尔系数 {person['engel'] or '—'}",
-        f"族裔：{person['culture']}（{camp['start']} 年占全国人口 {person['culture_pct']:.1f}%）"
-        + (f"｜公民权法：{person['cit_law_zh']}"
-           if person['cit_law_zh'] else f"｜{camp['start']} 年国法未载公民权法"),
-        f"宗教：{person['religion']}（{camp['start']} 年占 {person['religion_pct']:.1f}%）"
-        + (f"｜宗教法：{person['rel_law_zh']}"
-           if person['rel_law_zh'] else f"｜{camp['start']} 年国法未载宗教法"),
+        f"族裔：{person['culture']}（{camp['start']} 年占全国人口 {person['culture_pct']:.1f}%）{cit_tail}",
+        f"宗教：{person['religion']}（{camp['start']} 年占 {person['religion_pct']:.1f}%）{rel_tail}",
         f"同化：{person['assim_note']}",
         f"信仰：{person['rel_note']}",
     ]
-    if person["culture_changed"]:
+    if person["culture_changed"] and person.get("official_name"):
         lines.append(f"登记名：{person['official_name']}（本名 {person['name']} 留在家中）")
-    if camp["span"] >= BIO_MIN_SPAN:
-        lines.append(f"卒年：{person['death_year']}，年 {person['death_age']}")
+    if mode == "full":
+        lines.append(f"卒年：{person['death_year']} 年，享年 {person['death_age']} 岁")
     else:
-        lines.append(f"本志止于 {camp['end']} 年，时年 {camp['end'] - person['birth_year']} 岁")
+        lines.append(
+            f"截至 {camp['end']} 年：时年 {camp['end'] - person['birth_year']} 岁，仍在世"
+        )
     return "\n".join(lines)
 
 
@@ -1506,11 +1766,21 @@ def _split_volume(text, no):
 
 SECTION_RE = re.compile(r"^#{1,4}\s*(?:[一二三四五六]、)?\s*(.+?)\s*$")
 CLOSING_RE = re.compile(r"^#{1,4}\s*(本卷之变|本期之变)\s*[:：]?\s*$")
+_LEAKED_BLOCK_TAG_RE = re.compile(
+    r"【(?:逐年国情|财政收支|对外贸易|大事编年|本卷战事|制度与立法|"
+    r"人口与社会|技术演进|同期世界|天下大势|大事记|本卷概览|撰稿说明)】"
+)
 
 
-def _normalize_subsections(body, subsecs):
-    """把模型写的子目标题规范成 ### 一、政治与制度; 卷末「本卷之变」并回正文。"""
-    lines = (body or "").split("\n")
+def _clean_epilogue_prose(text):
+    """确定性清洗偶发泄入正文的史料块标签（如【天下大势】）。"""
+    return _LEAKED_BLOCK_TAG_RE.sub("", text or "")
+
+
+def _normalize_subsections(body, subsecs=None):
+    """规范卷内节标题为 ### 级，清理偶发块标签，兼容旧式「本卷之变」并回正文。"""
+    subsecs = list(subsecs or [])
+    lines = _clean_epilogue_prose(body).split("\n")
     out = []
     i = 0
     while i < len(lines):
@@ -1530,12 +1800,16 @@ def _normalize_subsections(body, subsecs):
         m = SECTION_RE.match(s)
         if m:
             name = m.group(1).strip()
+            matched = False
             for k, sub in enumerate(subsecs):
                 if name == sub or name.endswith(sub):
                     out.append(f"### {'一二三四五六'[k]}、{sub}")
+                    matched = True
                     break
-            else:
-                out.append(lines[i])
+            if not matched:
+                # 史书专题节题统一归一化为三级标题 ###
+                raw_name = re.sub(r"^#{1,6}\s*", "", s).strip()
+                out.append(f"### {raw_name}")
             i += 1
             continue
         out.append(lines[i])
@@ -1545,8 +1819,6 @@ def _normalize_subsections(body, subsecs):
 
 def _assemble(camp, periods, intro, parts, outro, bio_text, person):
     first, last = camp["first"], camp["last"]
-    gdp0 = _money_units(first, first["gdp"])
-    gdp1 = _money_units(last, last["gdp"])
     now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     body = [
         f"<!-- 篇目: 封档总评 | 国名: {camp['folder']} | 起止: {camp['start']}-{camp['end']} | "
@@ -1558,21 +1830,21 @@ def _assemble(camp, periods, intro, parts, outro, bio_text, person):
         f"元首：{last['ruler'] or first['ruler']}｜人口：{_fmt_pop(first['pop'])} → "
         f"{_fmt_pop(last['pop'])}｜疆域：{len(last['states'])} 州｜编者：V3 Journal",
         "",
-        "## 导言",
+        "## 序论",
         "",
-        intro.strip(),
+        _clean_epilogue_prose(intro).strip(),
         "",
     ]
     for p in parts:
         body += [f"## 第{cn_no(p['no'])}卷　{p['title']}（{p['start']}—{p['end']}）", "",
-                 _normalize_subsections(p["text"], p["subsections"]), ""]
-    body += ["## 结语", "", outro.strip(), "", "---", ""]
+                 _normalize_subsections(p["text"], p.get("subsections")), ""]
+    body += ["## 尾声", "", _clean_epilogue_prose(outro).strip(), "", "---", ""]
     if bio_text:
         body += [f"## {_bio_title(camp)}", ""]
         change = _bio_change_line(camp)
         if change:
             body += [f"> {change}", ""]
-        body += [bio_text.strip(), ""]
+        body += [_clean_epilogue_prose(bio_text).strip(), ""]
     body += _appendix(camp)
     return J._strip_law_quotes("\n".join(body)).rstrip() + "\n"
 
@@ -1700,51 +1972,150 @@ def menu(cands):
 
 
 def build_materials(camp, periods):
-    """共用块 + 各卷材料; 返回 (shared, {卷号: {...}})。"""
+    """共用块 + 各卷材料与条件信号; 返回 (shared, {卷号: {...}})。"""
     shared = shared_block(camp, periods)
+    sphere = _camp_sphere(camp)
+    n_vols = len(periods)
     vols = {}
     for p in periods:
         subs = subsections(camp, p)
         sub_lines = "\n".join(f"### {'一二三四五六'[i]}、{name}" for i, name in enumerate(subs))
-        lo = min(1800, max(900, int(p["years"] * 150)))
+        polity_line, start_govt, end_govt, rulers = _volume_polity_and_rulers(camp, p)
+        summary_line = _volume_summary_line(camp, p)
+        sections_txt, parts = volume_sections_block(camp, p)
+        wars = _period_wars(camp, p)
+        sig = PE.extract_epilogue_volume_signals(
+            sphere=sphere,
+            vol_no=p["no"],
+            n_volumes=n_vols,
+            start=p["start"],
+            end=p["end"],
+            years=p["years"],
+            start_govt=start_govt,
+            end_govt=end_govt,
+            rulers=rulers,
+            has_war=bool(wars),
+            war_count=len(wars),
+            has_fiscal=bool(parts["fiscal"]),
+            fiscal_dominant=_fiscal_dominant(camp, p),
+            has_trade=bool(parts["trade"]),
+            trade_status=_trade_dominant_status(camp, p),
+            has_law=bool(parts["laws"]),
+            has_epidemic=_has_epidemic_in_period(camp, p),
+            has_territory_change=_has_territory_change_in_period(camp, p),
+            has_tech=bool(parts["tech"]),
+            has_world_wars=bool(parts["world"]),
+            n_events=parts["ledger_count"],
+            facts_chars=len(sections_txt),
+        )
+        brief = PE.compose_epilogue_volume_brief(sig)
         vols[p["no"]] = {
             "block": volume_block(camp, p, subs),
+            "polity_line": polity_line,
+            "summary_line": summary_line,
+            "sections_block": sections_txt,
             "subsections": subs,
             "sub_block": sub_lines,
-            "lo": lo,
-            "hi": min(2200, lo + 450),
+            "signals": sig,
+            "brief": brief,
+            "lo": brief["lo"],
+            "hi": brief["hi"],
+            "density_tier": brief["density_tier"],
         }
     return shared, vols
 
 
-def _volume_messages(camp, period, shared, v, prompt):
-    fiscal = _fiscal_lines(camp, period)
-    fiscal_section = f"【财政】\n{fiscal}\n\n" if fiscal else ""
-    fiscal_rule = ("- 写财政时，按【财政】给出的岁入、岁出、盈余或赤字与各项占比行文；"
-                   "数字照录，各项占比以上面的记载为准。\n") if fiscal else ""
-    trade = _trade_lines(camp, period)
-    trade_section = f"【贸易】\n{trade}\n\n" if trade else ""
-    trade_rule = ("- 写对外贸易时，按【贸易】给出的出超或入超、出口与进口商品占比行文，"
-                  "说明这个国家卖什么、买什么、贸易结构怎样变化。\n") if trade else ""
-    return [{"role": "system", "content": prompt["system"]},
-            {"role": "user", "content": prompt["volume_user"].format(
-                shared=shared, no=period["no"], start=period["start"], end=period["end"],
-                years=period["years"], subsections=v["sub_block"],
-                indicators=_indicator_lines(camp, period),
-                fiscal=fiscal_section, fiscal_rule=fiscal_rule,
-                trade=trade_section, trade_rule=trade_rule,
-                ledger=ledger_text(camp, period["start"], period["end"], EVENT_CAP),
-                wars=_war_lines(camp, period),
-                laws=_law_lines(camp, period),
-                society=_society_lines(camp, period),
-                tech=_tech_lines(camp, period),
-                world=_world_lines(camp, period),
-                lo=v["lo"], hi=v["hi"],
-                sec_lo=max(180, v["lo"] // max(1, len(v["subsections"]))),
-                sec_hi=max(260, v["hi"] // max(1, len(v["subsections"]))))}]
+def _volume_messages(camp, period, shared, v, prompt=None, sys_msg=None):
+    prompt = prompt or style.EPILOGUE
+    system_text = sys_msg or style.epilogue_system_prompt(_camp_sphere(camp))
+    brief = v.get("brief")
+    if brief is None:
+        _sh, vs = build_materials(camp, [period])
+        v = vs[period["no"]]
+        brief = v["brief"]
+    user_text = prompt["volume_user"].format(
+        shared=shared,
+        cn_no=cn_no(period["no"]),
+        start=period["start"],
+        end=period["end"],
+        years=period["years"],
+        polity_line=v["polity_line"],
+        summary_line=v["summary_line"],
+        sections_block=v["sections_block"],
+        dynamic_brief=brief["dynamic_brief"],
+        structure_guide=brief["structure_guide"],
+        length_guide=brief["length_guide"],
+    )
+    return [{"role": "system", "content": system_text},
+            {"role": "user", "content": user_text}]
 
 
-def run(cfg, folder=None, force=False, no_bio=False, dry_run=False):
+def _front_messages(camp, periods, shared, digest, prompt=None, sys_msg=None):
+    """构建序论与尾声请求消息，与各卷共用同一 system 前缀缓存。"""
+    prompt = prompt or style.EPILOGUE
+    system_text = sys_msg or style.epilogue_system_prompt(_camp_sphere(camp))
+    first, last = camp["first"], camp["last"]
+    start_govt = first.get("govt") or ""
+    end_govt = last.get("govt") or ""
+    govt_changed = bool(start_govt and end_govt and start_govt != end_govt)
+    has_war = any(w["player"] for w in all_wars(camp))
+    has_trade = bool(_trade_points(camp, camp["start"], camp["end"]))
+
+    intro_brief = PE.compose_epilogue_intro_brief(
+        start=camp["start"], end=camp["end"], span=camp["span"],
+        n_volumes=len(periods), govt_changed=govt_changed,
+        start_govt=start_govt, end_govt=end_govt,
+        has_trade=has_trade, has_war=has_war,
+    )
+    outro_brief = PE.compose_epilogue_outro_brief(
+        start=camp["start"], end=camp["end"], span=camp["span"],
+        n_volumes=len(periods), govt_changed=govt_changed,
+        start_govt=start_govt, end_govt=end_govt,
+        has_war=has_war, has_trade=has_trade,
+    )
+    intro_msgs = [
+        {"role": "system", "content": system_text},
+        {"role": "user", "content": prompt["intro_user"].format(
+            shared=shared, volumes=digest, start=camp["start"], end=camp["end"],
+            n_volumes=len(periods),
+            dynamic_brief=intro_brief["dynamic_brief"],
+            length_guide=intro_brief["length_guide"],
+        )},
+    ]
+    outro_msgs = [
+        {"role": "system", "content": system_text},
+        {"role": "user", "content": prompt["outro_user"].format(
+            shared=shared, volumes=digest,
+            dynamic_brief=outro_brief["dynamic_brief"],
+            length_guide=outro_brief["length_guide"],
+        )},
+    ]
+    return (intro_msgs, intro_brief["min_chars"]), (outro_msgs, outro_brief["min_chars"])
+
+
+def _bio_messages(camp, shared, person, nodes, bio_mode, prompt=None):
+    """构建《同龄人》人物志请求消息。"""
+    prompt = prompt or style.EPILOGUE
+    bio_block = bio_person_block(camp, person, bio_mode=bio_mode)
+    timeline = bio_timeline(camp, person)
+    bio_key = "bio_short_user" if bio_mode == "short" else "bio_user"
+    brief = PE.compose_epilogue_bio_brief(
+        bio_mode=bio_mode, person=person,
+        start=camp["start"], end=camp["end"], nodes=nodes,
+    )
+    msgs = [
+        {"role": "system", "content": prompt["bio_system"]},
+        {"role": "user", "content": prompt[bio_key].format(
+            shared=shared, person=bio_block, nodes=bio_nodes_table(nodes),
+            timeline=timeline,
+            dynamic_brief=brief["dynamic_brief"],
+            length_guide=brief["length_guide"],
+        )},
+    ]
+    return msgs, int(brief["lo"] * 0.85)
+
+
+def run(cfg, folder=None, force=False, no_bio=False, dry_run=False, out_path=None):
     """撰写一个会话的封档总评; 返回写出的路径、None (取消) 或 False (找不到会话)。"""
     cands = candidates(cfg)
     if folder:
@@ -1759,7 +2130,8 @@ def run(cfg, folder=None, force=False, no_bio=False, dry_run=False):
             print("已取消")
             return None
     camp = load_campaign(row["dir"])
-    out_path = epilogue_path(camp)
+    custom_out = bool(out_path)
+    out_path = out_path or epilogue_path(camp)
     if os.path.exists(out_path) and not force and not dry_run:
         print(f"已存在, 跳过 (加 --force 重新撰写): {out_path}")
         return out_path
@@ -1767,26 +2139,23 @@ def run(cfg, folder=None, force=False, no_bio=False, dry_run=False):
     periods = periodize(camp)
     shared, vols = build_materials(camp, periods)
     person = person_of(camp)
-    nodes = life_nodes(camp, person)
-    if no_bio:
-        bio_mode = "off"
-    elif camp["span"] >= BIO_MIN_SPAN:
-        bio_mode = "full"
-    elif camp["span"] < BIO_SHORT_SPAN:
-        bio_mode = "short"
-    else:
-        bio_mode = "truncate"
+    bio_mode = bio_mode_of(camp, person, no_bio=no_bio)
+    nodes = life_nodes(camp, person, bio_mode=bio_mode) if bio_mode != "off" else []
+    sphere = _camp_sphere(camp)
     print(f"会话 {camp['folder']}：{camp['start']}—{camp['end']}（{camp['span']} 年），"
-          f"分 {len(periods)} 卷，{camp['full_name']}", flush=True)
+          f"分 {len(periods)} 卷，{camp['full_name']}（文化圈：{style.SPHERE_NAMES.get(sphere, sphere)}，"
+          f"同龄人模式：{bio_mode}）", flush=True)
     print(f"材料：共用块 {len(shared)} 字，各卷 "
-          + "、".join(f"第{p['no']}卷 {len(vols[p['no']]['block'])} 字" for p in periods)
+          + "、".join(f"第{p['no']}卷 {len(vols[p['no']]['sections_block'])} 字[{vols[p['no']]['density_tier']}]"
+                      for p in periods)
           + f"；人物节点 {len(nodes)} 条", flush=True)
     if dry_run:
         print("\n===== 共用块 =====\n" + shared)
         for p in periods:
             print(f"\n===== 第{p['no']}卷材料 =====\n" + vols[p["no"]]["block"])
+            print("\n----- 动态约稿说明 -----\n" + vols[p["no"]]["brief"]["dynamic_brief"])
         if bio_mode != "off":
-            print("\n===== 人物档案 =====\n" + bio_person_block(camp, person))
+            print("\n===== 人物小传 =====\n" + bio_person_block(camp, person, bio_mode=bio_mode))
             print("\n===== 人生节点 =====\n" + bio_nodes_table(nodes))
             print("\n===== 国史时间线 =====\n" + bio_timeline(camp, person))
         print(f"\n输出路径（尚未写入）：{out_path}")
@@ -1794,34 +2163,18 @@ def run(cfg, folder=None, force=False, no_bio=False, dry_run=False):
 
     J.check_api_key(cfg)
     prompt = style.EPILOGUE
+    hist_sys = style.epilogue_system_prompt(sphere)
 
-    # 第一轮: 各卷 + 同龄人 (互不依赖)
+    # 第一轮: 各卷 + 同龄人 (互不依赖; 所有历史分卷共享同一 hist_sys 前缀缓存)
     items = []
     for per in periods:
         v = vols[per["no"]]
-        items.append((_volume_messages(camp, per, shared, v, prompt),
-                      int(v["lo"] * 0.8), f"第{per['no']}卷", False))
-    bio_block = bio_text = ""
+        items.append((_volume_messages(camp, per, shared, v, prompt, sys_msg=hist_sys),
+                      int(v["lo"] * 0.75), f"第{per['no']}卷", False))
+    bio_text = ""
     if bio_mode != "off":
-        bio_block = bio_person_block(camp, person)
-        timeline = bio_timeline(camp, person)
-        bio_key = "bio_short_user" if bio_mode == "short" else "bio_user"
-        if bio_mode == "short":
-            bio_lo, bio_hi, n_lo, n_hi = 800, 1200, 3, 3
-            mode_note = ""
-        elif bio_mode == "full":
-            bio_lo, bio_hi, n_lo, n_hi = 2200, 3200, 5, 7
-            mode_note = "- 写到死亡；死亡年份与地点按上面列出的节点。\n"
-        else:
-            bio_lo, bio_hi, n_lo, n_hi = 1600, 2400, 5, 5
-            mode_note = (f"- 写到 {camp['end']} 年为止；末节写到此年的一次日常，"
-                         f"收在具体物件上。\n")
-        bio_msgs = [{"role": "system", "content": prompt["bio_system"]},
-                    {"role": "user", "content": prompt[bio_key].format(
-                        shared=shared, person=bio_block, nodes=bio_nodes_table(nodes),
-                        timeline=timeline, lo=bio_lo, hi=bio_hi, n_lo=n_lo, n_hi=n_hi,
-                        birth_year=person["birth_year"], mode_note=mode_note)}]
-        items.append((bio_msgs, bio_lo, "《同龄人》", True))
+        bio_msgs, bio_min = _bio_messages(camp, shared, person, nodes, bio_mode, prompt)
+        items.append((bio_msgs, bio_min, "《同龄人》", True))
     print(f"撰写正文各卷与《同龄人》（{len(items)} 个请求）…", flush=True)
     texts = _draft_many(cfg, items)
 
@@ -1830,40 +2183,36 @@ def run(cfg, folder=None, force=False, no_bio=False, dry_run=False):
         title, body = _split_volume(texts[i], per["no"])
         parts.append({"no": per["no"], "start": per["start"], "end": per["end"],
                       "title": title, "text": body,
-                      "subsections": vols[per["no"]]["subsections"]})
+                      "subsections": []})
         print(f"  第{per['no']}卷《{title}》 {len(body)} 字", flush=True)
     if bio_mode != "off":
         bio_text = _normalize_bio_headings(texts[-1])
         print(f"  《同龄人》 {len(bio_text)} 字", flush=True)
 
-    # 第二轮: 导言 + 结语 (需要各卷卷题与卷首判断句)
+    # 第二轮: 序论 + 尾声 (与各卷共享同一 hist_sys 前缀缓存)
     digest = volumes_digest(camp, parts)
-    intro_msgs = [{"role": "system", "content": prompt["front_system"]},
-                  {"role": "user", "content": prompt["intro_user"].format(
-                      shared=shared, volumes=digest, start=camp["start"], end=camp["end"],
-                      n_volumes=len(parts))}]
-    outro_msgs = [{"role": "system", "content": prompt["front_system"]},
-                  {"role": "user", "content": prompt["outro_user"].format(
-                      shared=shared, volumes=digest)}]
-    print("撰写导言与结语…", flush=True)
-    tail = _draft_many(cfg, [(intro_msgs, 320, "导言", True),
-                             (outro_msgs, 240, "结语", True)])
+    (intro_msgs, intro_min), (outro_msgs, outro_min) = _front_messages(
+        camp, periods, shared, digest, prompt, sys_msg=hist_sys
+    )
+    print("撰写序论与尾声…", flush=True)
+    tail = _draft_many(cfg, [(intro_msgs, intro_min, "序论", True),
+                             (outro_msgs, outro_min, "尾声", True)])
     intro, outro = tail[0], tail[1]
-    print(f"  导言 {len(intro)} 字，结语 {len(outro)} 字", flush=True)
+    print(f"  序论 {len(intro)} 字，尾声 {len(outro)} 字", flush=True)
 
     md = _assemble(camp, periods, intro, parts, outro, bio_text, person)
-    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, "w", encoding="utf-8", newline="") as f:
         f.write(md)
-    J.log(f"封档总评已写出: {out_path}（导言 {len(intro)} 字，{len(parts)} 卷，"
-          f"结语 {len(outro)} 字，同龄人 {len(bio_text)} 字）")
+    J.log(f"封档总评已写出: {out_path}（序论 {len(intro)} 字，{len(parts)} 卷，"
+          f"尾声 {len(outro)} 字，同龄人 {len(bio_text)} 字）")
     print(f"已写出：{out_path}（共 {len(md)} 字）")
-    # Refresh the reading page so the new epilogue can be opened right away.
-    try:
-        import htmlview
-        page = htmlview.rebuild_session(cfg["journal_dir"], camp["folder"])
-        if page:
-            J.log(f"阅读页已更新: {page}")
-    except Exception as e:
-        J.log(f"阅读页更新失败: {e}")
+    if not custom_out:
+        try:
+            import htmlview
+            page = htmlview.rebuild_session(cfg["journal_dir"], camp["folder"])
+            if page:
+                J.log(f"阅读页已更新: {page}")
+        except Exception as e:
+            J.log(f"阅读页更新失败: {e}")
     return out_path

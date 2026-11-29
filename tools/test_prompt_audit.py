@@ -138,10 +138,22 @@ def main():
     for k, v in style.FREE_SPEECH_FLAVOR.items():
         scan(f"FREE_SPEECH_FLAVOR[{k}]", v)
 
-    print("[3b] style.EPILOGUE 封档总评提示词 (国史总评 + 同龄人)")
+    print("[3b] style.EPILOGUE 封档总评提示词 (三脉史笔 + 心法 + 同龄人)")
     check(len(style.EPILOGUE) == 8, f"EPILOGUE 条数 {len(style.EPILOGUE)} != 8")
     for k, v in style.EPILOGUE.items():
         scan(f"EPILOGUE[{k}]", v)
+    for sp, v in (getattr(style, "EPILOGUE_VOICES", None) or {}).items():
+        scan(f"EPILOGUE_VOICES[{sp}]", v)
+    for i, v in enumerate(getattr(style, "EPILOGUE_CRAFT_RULES", ()) or ()):
+        scan(f"EPILOGUE_CRAFT_RULES[{i}]", v)
+    # 罐头例句防回退检查 (2026-11 封档总评史书化)
+    canned = ("下一个十年才显出全部后果", "码头工人、纺织女工", "从田赋转向关税",
+              "八成人口在田间", "一种解释认为", "思想—载体—传播")
+    ep_all = "\n".join(list(style.EPILOGUE.values())
+                       + list((getattr(style, "EPILOGUE_VOICES", None) or {}).values())
+                       + list(getattr(style, "EPILOGUE_CRAFT_RULES", ()) or ()))
+    for phrase in canned:
+        check(phrase not in ep_all, f"[罐头例句回退] EPILOGUE 含「{phrase}」")
 
     print("[4] 运行时实际拼出的提示词 (抽样)")
     d = {"player": "奥斯曼帝国", "capital": "科斯坦丁尼耶", "year": 1841,
