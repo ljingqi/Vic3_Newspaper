@@ -219,14 +219,161 @@ def test_real_campaigns():
                   f"中美洲 V2 激进派未标明下降方向: {v2['summary_line']}")
 
 
+def test_newspaper_matrix():
+    print("[3] 报纸 13 板块条件引擎全排列")
+    keys = ("headline", "war", "diplo", "econ", "stock", "politics",
+            "society", "epidemic", "family", "peer", "unemployed", "comment", "ads")
+    st = style.resolve_newspaper_style({
+        "player_tag": "PRU", "religion": "protestant",
+        "govt_law": "law_monarchy", "dop_law": "law_autocracy",
+        "tech_keys": ["rationalism", "democracy"],
+    })
+    for key in keys:
+        # 空/薄料态
+        d_empty = {"free_speech_law": "law_censorship"}
+        s_empty = PE.extract_newspaper_signals(key, d_empty, st, "短素材。")
+        b_empty = PE.compose_newspaper_brief(key, s_empty, st, "马克", "财政部公报")
+        audit_text(f"news[{key}].empty", b_empty["brief"])
+        if key == "econ":
+            check("国家财政" not in b_empty["brief"], f"econ 无财政仍提国家财政: {b_empty['brief']}")
+            check("对外贸易" not in b_empty["brief"], f"econ 无贸易仍提对外贸易: {b_empty['brief']}")
+        if key == "diplo":
+            check("附庸" not in b_empty["brief"], f"diplo 无附庸仍提附庸: {b_empty['brief']}")
+        if key in ("family", "peer", "unemployed"):
+            check("灶火" not in b_empty["brief"], f"{key} 无风味行仍提灶火: {b_empty['brief']}")
+            check("投资" not in b_empty["brief"], f"{key} 无投资行仍提投资: {b_empty['brief']}")
+
+        # 满载态
+        d_full = {
+            "free_speech_law": "law_protected_speech",
+            "player_wars": [{"id": 1}],
+            "treaties": [{"name": "商约"}], "rivals": [{"name": "甲国"}],
+            "subjects": [{"name": "乙国"}], "pacts": [{"name": "协定"}],
+            "powers": [{"name": "英国"}],
+            "fiscal": {"balance_pct_gdp": -3.2},
+            "trade": {"status": "出超"},
+            "price_index": {"index": 1.12},
+            "stock_market": {"companies": []},
+            "ruler_activity": "巡视船厂",
+            "top_sol_peer": {"sol": 11.0, "political_movements": [{"name": "自由运动"}]},
+            "family_interview": {"political_movements": [{"name": "劳工运动"}]},
+            "unemployed_interview": {"political_movements": [{"name": "饥民运动"}]},
+            "techs": ["蒸汽机"],
+        }
+        rich_facts = (
+            "国家财政 对外贸易 拉锯 结束战事 疆域变动 新设上市 跨州 大盘概况 "
+            "政治运动 本期统治者活动 移民动向 州情速写 较上年 邻国 预期寿命 "
+            "投资结果 【灶火与饭食】麦粥 【衣着】粗布 通胀率 已研发科技 "
+        ) * 15
+        s_full = PE.extract_newspaper_signals(
+            key, d_full, st, rich_facts,
+            has_law_activity=True, has_elections=True, family_title="本报专访",
+        )
+        b_full = PE.compose_newspaper_brief(key, s_full, st, "马克", "财政部公报")
+        audit_text(f"news[{key}].full", b_full["brief"])
+        if key == "econ":
+            check("国家财政的岁入、岁出" in b_full["brief"], f"econ 有财政缺财政引导: {b_full['brief']}")
+            check("对外贸易" in b_full["brief"], f"econ 有贸易缺贸易引导: {b_full['brief']}")
+            check("据财政部公报，" in b_full["brief"], f"econ 未替换 SOURCE: {b_full['brief']}")
+        if key == "peer":
+            check("殷实之家" in b_full["brief"] and "本报专访" in b_full["brief"],
+                  f"peer 降格/对齐失效: {b_full['brief']}")
+        if key in ("family", "peer", "unemployed"):
+            check("灶火与饭食" in b_full["brief"] and "分红收益" in b_full["brief"],
+                  f"{key} 满载态缺风味/投资引导: {b_full['brief']}")
+
+
+def test_magazine_matrix():
+    print("[4] 杂志 14 题材与全分支动态装配")
+    # 1) 罪案分流: 非暴力盗窃绝不出现绑架/恐怖/死刑/诡计
+    d_theft = {"magazine": {"crime": {"type": "盗窃", "outcome": {"solved": True, "sentence": "罚金十镑"}}}}
+    for sk in ("case", "victim", "perpetrator", "justice", "impact"):
+        s = PE.extract_magazine_signals("crime", sk, d_theft, "普通盗窃案事实。", is_lead=(sk == "case"))
+        b = PE.compose_magazine_brief("crime", sk, s)
+        audit_text(f"mag.crime_theft.{sk}", b["voice_guide"] + "\n" + b["dynamic_brief"] + "\n" + b["length_guide"] + "\n" + b["bridge_guide"])
+        for bad in ("绑架", "恐怖", "死刑", "盗尸", "双重生活", "须与开篇呼应"):
+            check(bad not in b["dynamic_brief"] and bad not in b["bridge_guide"],
+                  f"盗窃案 {sk} 混入无关词「{bad}」")
+
+    # 2) 罪案大案: 双重生活 + 死刑 + 诡计 + 第一目击者
+    d_big = {"magazine": {"crime_big": {"type": "双重生活", "outcome": {"solved": True, "sentence": "判处死刑"}}}}
+    big_facts = "嫌疑人使计伪造不在场证明；第一目击者死里逃生；判处死刑。" * 20
+    s_j = PE.extract_magazine_signals("crime_big", "justice", d_big, big_facts)
+    b_j = PE.compose_magazine_brief("crime_big", "justice", s_j)
+    audit_text("mag.crime_big.justice", b_j["dynamic_brief"] + "\n" + b_j["length_guide"])
+    for want in ("判处死刑", "计谋", "第一目击者"):
+        check(want in b_j["dynamic_brief"], f"大案 justice 缺「{want}」: {b_j['dynamic_brief']}")
+
+    # 3) 跨国货运二选一: 收货工厂 vs 外国消费者
+    s_fac = PE.extract_magazine_signals("multinational", "cargo", {}, "收货工厂：炼钢厂；生产投入；货运批次：一批。")
+    b_fac = PE.compose_magazine_brief("multinational", "cargo", s_fac)
+    audit_text("mag.multinational.factory", b_fac["dynamic_brief"])
+    check("收货工厂" in b_fac["dynamic_brief"] and "外国消费者" not in b_fac["dynamic_brief"],
+          f"工厂分支混入消费者: {b_fac['dynamic_brief']}")
+    check("单一批次" in b_fac["dynamic_brief"], f"单批次未识别: {b_fac['dynamic_brief']}")
+
+    s_con = PE.extract_magazine_signals("multinational", "cargo", {}, "外国消费者：甲某；居民消费。")
+    b_con = PE.compose_magazine_brief("multinational", "cargo", s_con)
+    audit_text("mag.multinational.consumer", b_con["dynamic_brief"])
+    check("外国消费者" in b_con["dynamic_brief"] and "收货工厂" not in b_con["dynamic_brief"],
+          f"消费分支混入收货工厂: {b_con['dynamic_brief']}")
+
+    # 4) 战地/和平驻军 + 疫情进行/尾声 + 导言有/无财政
+    for at_war in (True, False):
+        d_w = {"player_at_war": at_war, "magazine": {"battles": [{"id": 1}] if at_war else []}}
+        sk = "front" if at_war else "garrison"
+        sw = PE.extract_magazine_signals("war_family", sk, d_w, "驻军与前线事实。", is_lead=True, garrison_tone="violent_hostility")
+        bw = PE.compose_magazine_brief("war_family", sk, sw)
+        audit_text(f"mag.war_family.{sk}", bw["dynamic_brief"] + "\n" + bw["voice_guide"])
+    for end_txt, want in (("疫病仍在蔓延", "未息"), ("疫病已入尾声", "渐退")):
+        sd = PE.extract_magazine_signals("disease", "aftermath", {}, end_txt)
+        bd = PE.compose_magazine_brief("disease", "aftermath", sd)
+        audit_text(f"mag.disease.{want}", bd["dynamic_brief"])
+        check(want in bd["dynamic_brief"], f"疫情 {end_txt} 收束不对: {bd['dynamic_brief']}")
+
+    ib_no = PE.compose_magazine_intro_brief({"fiscal": None, "player_at_war": False}, 3)
+    audit_text("mag.intro.no_fiscal", ib_no["dynamic_brief"] + "\n" + ib_no["length_guide"])
+    check("国家财政" not in ib_no["dynamic_brief"], "无财政导言误提国家财政")
+    ib_yes = PE.compose_magazine_intro_brief({"fiscal": {"balance_pct_gdp": -4.5}, "player_at_war": True,
+                                              "magazine": {"pool": {"special": True, "picked": ["disease"]}}}, 4)
+    audit_text("mag.intro.with_fiscal", ib_yes["dynamic_brief"])
+    check("国家财政" in ib_yes["dynamic_brief"] and "社会与法" in ib_yes["dynamic_brief"],
+          f"导言财政/专版缺失: {ib_yes['dynamic_brief']}")
+
+
+def test_movie_matrix():
+    print("[5] 电影剧本 11 体裁 × 电影/新剧动态装配")
+    for gid in PE.MOVIE_GENRE_TONES:
+        for term in ("新剧", "电影剧本"):
+            mv = {
+                "term": term,
+                "genre": [{"id": gid, "zh": gid, "percent": 100}],
+                "supporting": [{"name": "甲"}] if term == "电影剧本" else [],
+                "themes": [{"facts": "商约风波"}] if term == "电影剧本" else [],
+                "finale": {"zh": "真相大白"},
+            }
+            for act_idx, act_name in enumerate(("序幕与第一幕", "第二幕", "第三幕与尾声")):
+                sig = PE.extract_movie_signals(mv, act_idx=act_idx, slots_text="测试槽位" * (60 if term == "电影剧本" else 10))
+                ab = PE.compose_movie_act_brief(act_name, sig)
+                audit_text(f"movie[{gid}/{term}/act{act_idx}]",
+                           ab["tone_guide"] + "\n" + ab["dynamic_brief"] + "\n" + ab["length_guide"])
+            sig_full = PE.extract_movie_signals(mv, slots_text="测试槽位" * 40)
+            fb = PE.compose_movie_full_brief(sig_full)
+            audit_text(f"movie[{gid}/{term}/full]",
+                       fb["tone_guide"] + "\n" + fb["dynamic_brief"] + "\n" + fb["length_guide"])
+
+
 def main():
     test_synthetic_epilogue_matrix()
     test_real_campaigns()
+    test_newspaper_matrix()
+    test_magazine_matrix()
+    test_movie_matrix()
     print()
     if FAIL:
         print(f"共 {len(FAIL)} 项失败")
         return 1
-    print("全部通过 (条件引擎全排列 + 真实存档回归 + 零负向/工程腔/罐头句)")
+    print("全部通过 (封档总评 + 报纸13板块 + 杂志14题材 + 电影11体裁，零负向/工程腔/罐头句)")
     return 0
 
 

@@ -363,3 +363,771 @@ def compose_epilogue_bio_brief(*, bio_mode, person, start, end, nodes):
         "lo": lo,
         "hi": hi,
     }
+
+
+# ---------------------------------------------------------------------------
+# 二、报纸专栏：13 板块信号抽取与动态约稿装配
+# ---------------------------------------------------------------------------
+
+_FREE_SPEECH_KEYS = (
+    "law_outlawed_dissent",
+    "law_censorship",
+    "law_right_of_assembly",
+    "law_protected_speech",
+    "law_free_speech",
+)
+
+_NEWSPAPER_PACING_GUIDES = {
+    "lean": "本栏实料精悍，笔墨洗练紧致，写足既有筋骨即可自然收束。",
+    "standard": "",
+    "rich": "本栏实料丰赡，按轻重缓急择要展开，同类细目合笔带过。",
+}
+
+
+def free_speech_posture(data):
+    """返回当前言论自由法律对应的编辑部行文分寸短语；缺失时返回空串。"""
+    if not isinstance(data, dict):
+        return ""
+    fs_law = data.get("free_speech_law")
+    if not fs_law:
+        laws = data.get("laws") or []
+        fs_law = next((l for l in laws if l in _FREE_SPEECH_KEYS), None)
+    if not fs_law:
+        return ""
+    return style.FREE_SPEECH_FLAVOR.get(fs_law, "")
+
+
+def newspaper_density_tier(key, facts_chars):
+    """按报纸单栏实发素材字数给出温和的详略档位 (不设死字数框)。"""
+    if key in ("headline", "ads"):
+        return "standard"
+    if facts_chars < 220:
+        return "lean"
+    if facts_chars > 1200:
+        return "rich"
+    return "standard"
+
+
+def extract_newspaper_signals(
+    key,
+    data,
+    st,
+    facts,
+    *,
+    has_law_activity=False,
+    has_elections=False,
+    family_title="民生访谈",
+):
+    """在 render_section_facts 之后抽取报纸单栏的确定性信号 (纯函数)。"""
+    data = data or {}
+    facts = facts or ""
+    peer = data.get("top_sol_peer") or {}
+    psol = peer.get("sol")
+    peer_modest = (
+        key == "peer" and isinstance(psol, (int, float)) and psol < 15
+    )
+
+    iv_map = {
+        "family": "family_interview",
+        "peer": "top_sol_peer",
+        "unemployed": "unemployed_interview",
+    }
+    iv_has_movements = False
+    if key in iv_map:
+        iv = data.get(iv_map[key])
+        if isinstance(iv, dict):
+            iv_has_movements = bool(iv.get("political_movements"))
+        else:
+            iv_has_movements = "政治运动" in facts
+
+    fiscal = data.get("fiscal") or {}
+    has_fiscal = bool(fiscal) or ("国家财政" in facts)
+    pct = fiscal.get("balance_pct_gdp")
+    fiscal_status = ""
+    if isinstance(pct, (int, float)):
+        fiscal_status = "盈余" if pct > 0 else ("赤字" if pct < 0 else "收支相抵")
+
+    trade = data.get("trade") or {}
+    has_trade = bool(trade) or ("对外贸易" in facts)
+    trade_status = str(trade.get("status") or "")
+
+    posture = free_speech_posture(data) if key in ("headline", "comment", "politics") else ""
+
+    return {
+        "key": key,
+        "facts_chars": len(facts),
+        "density_tier": newspaper_density_tier(key, len(facts)),
+        "press_posture": posture,
+        "has_war": bool(data.get("player_wars") or data.get("war_opponents") or ("交战" in facts)),
+        "has_stalemate": ("拉锯" in facts) or ("僵持" in facts),
+        "has_ended_war": ("结束战事" in facts) or ("停战" in facts) or ("已结束" in facts),
+        "has_treaties": bool(data.get("treaties")) or ("条约" in facts),
+        "has_rivals": bool(data.get("rivals")) or ("宿敌" in facts),
+        "has_subjects": bool(data.get("subjects")) or ("附庸" in facts),
+        "has_pacts": bool(data.get("pacts")) or ("外交行动" in facts),
+        "has_powers": bool(data.get("powers")) or ("世界八强" in facts) or ("列强" in facts),
+        "has_territory_change": ("新获" in facts) or ("失去" in facts) or ("疆域变动" in facts),
+        "has_fiscal": has_fiscal,
+        "fiscal_status": fiscal_status,
+        "has_trade": has_trade,
+        "trade_status": trade_status,
+        "has_pi": bool((data.get("price_index") or {}).get("index")) or ("通胀率" in facts),
+        "has_stock_index": ("大盘概况" in facts) or ("交易所指数" in facts),
+        "has_new_ipo": "新设上市" in facts,
+        "has_cross_state": ("各州经营" in facts) or ("跨州" in facts) or (facts.count("主营") >= 2),
+        "has_law_activity": bool(has_law_activity),
+        "has_elections": bool(has_elections),
+        "has_politics_movements": ("政治运动" in facts) or bool(data.get("political_movements")),
+        "has_ruler_activity": bool(data.get("ruler_activity")) or ("本期统治者活动" in facts),
+        "has_migration": "移民动向" in facts,
+        "has_state_flavor": "州情速写" in facts,
+        "epidemic_multi_year": ("较上年" in facts) or ("延续" in facts) or ("波次" in facts),
+        "epidemic_cross_border": ("邻国" in facts) or ("越境" in facts),
+        "peer_modest": peer_modest,
+        "family_title": family_title or "民生访谈",
+        "iv_has_movements": iv_has_movements,
+        "iv_has_life_exp": "预期寿命" in facts,
+        "iv_has_investment": "投资结果" in facts,
+        "iv_has_food_flavor": "【灶火与饭食】" in facts,
+        "iv_has_living_flavor": any(t in facts for t in ("【衣着】", "【居所】", "【出行】")),
+        "has_stock": bool(data.get("stock_market")) or ("交易所指数" in facts),
+        "has_techs": bool(data.get("techs")) or ("已研发科技" in facts),
+    }
+
+
+def _interview_flavor_clauses(s):
+    """采访类板块共用的感官与投资动态短语 (实有才注入)。"""
+    extra = []
+    if s["iv_has_life_exp"]:
+        extra.append("将预期寿命自然化入受访者的寿数感受、病痛记忆或家常年景")
+    if s["iv_has_food_flavor"]:
+        extra.append("把灶火与饭食写活，带出炉火气味、时辰与具体吃食")
+    if s["iv_has_living_flavor"]:
+        extra.append("把衣着、居所与出行写活，落到布料针脚、屋内光暖与出门脚力上")
+    if s["iv_has_investment"]:
+        extra.append("顺势写出该户分红收益与所投企业本年股市行情的盈亏得失")
+    return extra
+
+
+def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
+    """由报纸单栏信号装配自然语言写作要旨 (零工程腔、零空索素材)。"""
+    s = signals
+    st = st or {}
+    parts = []
+
+    if key == "headline":
+        core = "以凝练有力的一句话导语概括本年度头等大事，点明正式国名与年份"
+        if s["has_war"] and s["has_territory_change"]:
+            core += "，突出战局与疆域进退"
+        elif s["has_war"]:
+            core += "，突出战事动态"
+        elif s["has_territory_change"]:
+            core += "，突出疆域进退"
+        parts.append(core + "。")
+    elif key == "war":
+        line = "报道上一历年发生的战事：交战双方主力、死伤规模、耗资、战争支持度与战事结局"
+        if s["has_stalemate"]:
+            line += "；结合战局拉锯或僵持态势与各方战争支持度写清前线相持局面"
+        parts.append(line + "。")
+    elif key == "diplo":
+        items = []
+        if s["has_treaties"]:
+            items.append("同盟、商约与各项条约往来")
+        if s["has_rivals"]:
+            items.append("敌对与宿敌动向")
+        if s["has_subjects"]:
+            items.append("附庸属国关系")
+        if s["has_pacts"]:
+            items.append("其余双边外交举措")
+        if s["has_territory_change"]:
+            items.append("边疆与领土变动")
+        if s["has_powers"]:
+            items.append("世界列强格局")
+        focus = "、".join(items) if items else "本国对外往来与国际局势"
+        parts.append(f"围绕{focus}展开报道，勾勒本国在国际格局中的处境。")
+    elif key == "econ":
+        core = "报道本国经济总貌：国民生产总值、人口、生活水平与识字率"
+        if s["has_fiscal"]:
+            core += "，以及国家财政的岁入、岁出、盈余或赤字与收支分项占比"
+        if s["has_trade"]:
+            core += "，并交代对外贸易的出超或入超、顺逆差额及大宗进出口商品"
+        parts.append(core + "。")
+        econ_guide = st.get("econ_guide")
+        if econ_guide:
+            guide = econ_guide.replace("{CURRENCY}", unit)
+            guide = guide.replace(
+                "{SOURCE}",
+                src or str(st.get("source_fallback") or "官方公报"),
+            )
+            parts.append(guide)
+    elif key == "stock":
+        clauses = ["报道证券交易所各公司与地方企业的名称、所在州域、主营商品、现价、年度涨跌与景气概况"]
+        if s["has_stock_index"]:
+            clauses.append("交代交易所指数与大盘整体走势")
+        if s["has_new_ipo"]:
+            clauses.append("新上市企业标明「新设上市」")
+        if s["has_cross_state"]:
+            clauses.append("跨州经营的企业分州交代各自的主营产销")
+        parts.append("；".join(clauses) + "。")
+    elif key == "politics":
+        clauses = ["以执政利益集团、上院席位与首领政见为主轴，写清政体运转、中枢势力格局与当期施政倾向"]
+        if s["has_elections"]:
+            clauses.append("交代下院政党席位与上次选期，上下两院各用专名")
+        if s["has_politics_movements"]:
+            clauses.append("报道当前影响最大的政治运动、民间诉求、支持规模与街头动态")
+        if s["has_law_activity"]:
+            clauses.append("报道本年度新颁、废止或推进中的法律变化")
+        if s["has_ruler_activity"]:
+            clauses.append("围绕本期统治者活动展开具体细节")
+        else:
+            clauses.append("顺笔交代统治者在当前政体下的姿态与动向")
+        parts.append("；".join(clauses) + "。")
+    elif key == "society":
+        clauses = ["报道本国族群构成、宗教分布与社会风尚"]
+        if s["has_migration"]:
+            clauses.append("写清各州间的人口迁移潮汐")
+        if s["has_state_flavor"]:
+            clauses.append("将地方风土速写自然织入街巷景象")
+        parts.append("；".join(clauses) + "。")
+    elif key == "epidemic":
+        clauses = [
+            "报道当前流行疫病的名称与俗称、传播途径、首发与蔓延地方、染病与病亡规模及感染率",
+            "写清官府卫生法律、机构与医疗应对以及民间的防治众生相",
+        ]
+        if s["epidemic_cross_border"]:
+            clauses.append("交代疫情越境传入邻国的情形")
+        if s["epidemic_multi_year"]:
+            clauses.append("写明疫病延续以来的来势起伏与较上年变化")
+        parts.append("；".join(clauses) + "。")
+    elif key == "family":
+        clauses = [
+            "以记者实地走访的访谈体，写样本州处所内生活水平最低人群的衣食住行、收支账本、眷属负担与生活冷暖",
+            "体现其激进派与效忠派政治倾向"
+            + ("，并带出所参与的主要政治运动" if s["iv_has_movements"] else ""),
+        ]
+        clauses.extend(_interview_flavor_clauses(s))
+        parts.append("；".join(clauses) + "。")
+    elif key == "peer":
+        role_label = "殷实之家" if s["peer_modest"] else "富户"
+        clauses = [
+            f"以同建筑内生活水平最高的{role_label}为对象，用访谈体写其衣食住行与家计收支，"
+            f"与《{s['family_title']}》形成鲜明对照",
+            "体现其政治倾向"
+            + ("及所参与的主要政治运动" if s["iv_has_movements"] else ""),
+        ]
+        clauses.extend(_interview_flavor_clauses(s))
+        parts.append("；".join(clauses) + "。")
+    elif key == "unemployed":
+        clauses = [
+            "报道样本州失业情势，以访谈体聚焦失业人数最多的群体，写清失业率、生计窘迫与日常煎熬",
+            "体现其政治倾向"
+            + ("及所参与的主要政治运动" if s["iv_has_movements"] else ""),
+        ]
+        clauses.extend(_interview_flavor_clauses(s))
+        parts.append("；".join(clauses) + "。")
+    elif key == "comment":
+        clauses = ["以编辑部评论视角，纵览历年走势对照，评述国运兴衰与民生冷暖之变迁"]
+        if s["has_pi"]:
+            clauses.append("结合物价通胀与实际产出起伏衡量民间体感")
+        if s["has_stock"]:
+            clauses.append("顺带观照证券市况所折射的工商景气")
+        parts.append("；".join(clauses) + "。")
+    elif key == "ads":
+        parts.append("围绕本期所列已研发科技创作一两则时代感十足的趣味广告，至少一则将科技器物直接化入商号、服务或启事之中。")
+        ads_guide = st.get("ads_guide")
+        if ads_guide:
+            parts.append(ads_guide)
+
+    pacing = _NEWSPAPER_PACING_GUIDES.get(s["density_tier"], "")
+    if pacing:
+        parts.append(pacing)
+    if s["press_posture"]:
+        parts.append(s["press_posture"])
+
+    return {
+        "brief": "\n".join(parts),
+        "density_tier": s["density_tier"],
+        "peer_modest": s["peer_modest"],
+    }
+
+
+# ---------------------------------------------------------------------------
+# 三、杂志特稿：14 题材信号抽取、四大文体声部与弹性篇幅
+# ---------------------------------------------------------------------------
+
+MAGAZINE_VOICE_MAP = {
+    "railway": "feature_report",
+    "shelf": "feature_report",
+    "multinational": "feature_report",
+    "letters": "feature_report",
+    "turmoil": "social_chronicle",
+    "service": "social_chronicle",
+    "voting": "social_chronicle",
+    "price": "social_chronicle",
+    "disease": "social_chronicle",
+    "migration_change": "social_chronicle",
+    "crime": "legal_nonfiction",
+    "crime_big": "legal_nonfiction",
+    "crime_small_a": "legal_nonfiction",
+    "crime_small_b": "legal_nonfiction",
+    "war_family": "court_war_chronicle",
+    "court_household": "court_war_chronicle",
+}
+
+MAGAZINE_LENGTH_GUIDES = {
+    "lead": {
+        "lean": ((550, 850), "正文约 550 至 850 字，分 2 至 3 个自然段展开；实料精悍，笔墨洗练紧致，顺势留白。"),
+        "standard": ((750, 1100), "正文约 750 至 1100 字，分 2 至 4 个自然段展开；详略得当，立起人物与现场质感。"),
+        "rich": ((950, 1300), "正文约 950 至 1300 字，分 3 至 4 个自然段展开；实料丰赡，择重落笔、主次清朗。"),
+    },
+    "section": {
+        "lean": ((650, 950), "正文约 650 至 950 字，分 2 至 3 个自然段展开；实料精悍，凝练写足既有筋骨。"),
+        "standard": ((950, 1400), "正文约 950 至 1400 字，分 3 至 4 个自然段展开；详略得当，重笔落在核心现场与冲突上。"),
+        "rich": ((1300, 1800), "正文约 1300 至 1800 字，分 3 至 5 个自然段展开；实料丰赡，按叙事主线择重铺展、同类细节合笔收束。"),
+    },
+}
+
+MAGAZINE_GARRISON_TONES = {
+    "full_acceptance": (
+        "军民鱼水情",
+        "当地社会充分接纳驻军，军民互信互助，可着墨于同乐共建的融洽日常",
+    ),
+    "open_prejudice": (
+        "军民隔阂",
+        "当地人对驻军心存疏离，双方礼节往来而各自保持分寸",
+    ),
+    "second_rate_citizen": (
+        "身份落差",
+        "当地与驻军存在明显的身份高下，日常里隐忍与隔膜并存",
+    ),
+    "cultural_erasure": (
+        "文化压制",
+        "驻军所代表的文化在当地居于强势，写清教化推行与本地风俗失语的张力",
+    ),
+    "violent_hostility": (
+        "占领与敌对",
+        "当地社会与驻军敌对紧张，写清戒严巡防、暗涌敌意与摩擦对峙",
+    ),
+}
+
+_CRIME_ARTICLE_KEYS = ("crime", "crime_big", "crime_small_a", "crime_small_b")
+_NONVIOLENT_CRIME_HINTS = (
+    "盗窃", "勒索", "欺诈", "走私", "贪腐", "伪造货币", "伪造文书", "骗婚", "盗粮",
+)
+_TERROR_CRIME_HINTS = ("恐怖", "刺杀", "炸弹", "冲击政府", "政治绑架", "街头骚乱")
+
+
+def magazine_density_tier(facts_chars):
+    """按杂志板块最终事实文本长度定档: lean / standard / rich。"""
+    if facts_chars < 480:
+        return "lean"
+    if facts_chars > 1500:
+        return "rich"
+    return "standard"
+
+
+def extract_magazine_signals(
+    article_key,
+    section_key,
+    data,
+    facts,
+    *,
+    is_lead=False,
+    garrison_tone=None,
+):
+    """在 render_facts 之后抽取杂志板块的确定性信号 (纯函数)。"""
+    data = data or {}
+    m = data.get("magazine") or {}
+    art_data = m.get(article_key) or {}
+    facts = facts or ""
+
+    at_war = data.get("player_at_war")
+    if at_war is None:
+        at_war = m.get("player_at_war")
+    battles = m.get("battles") or []
+    wars = m.get("player_wars")
+    if wars is None:
+        wars = data.get("player_wars") or []
+
+    has_law_change = bool(
+        data.get("laws_enacted")
+        or data.get("laws_repealed")
+        or data.get("laws_in_progress")
+        or data.get("new_amendments")
+    )
+
+    # 罪案专项信号
+    crime_type = str(art_data.get("type") or art_data.get("crime_type") or "")
+    oc = art_data.get("outcome") or {}
+    sentence = str(oc.get("sentence") or "")
+    crime_blob = f"{crime_type}\n{sentence}\n{facts}"
+
+    is_crime = article_key in _CRIME_ARTICLE_KEYS
+    is_kidnap = is_crime and ("绑架" in crime_blob)
+    is_terrorism = is_crime and any(k in crime_blob for k in _TERROR_CRIME_HINTS)
+    is_nonviolent = is_crime and any(k in crime_blob for k in _NONVIOLENT_CRIME_HINTS) and not is_terrorism
+    is_serial = is_crime and ("连环" in crime_blob)
+    is_grave_rob = is_crime and (("盗尸" in crime_blob) or ("盗掘" in crime_blob))
+    is_double_life = is_crime and ("双重生活" in crime_blob)
+    is_ritual = is_crime and ("献祭" in crime_blob)
+    has_trick = is_crime and (("嫌疑人使计" in facts) or ("诡计" in facts))
+    has_first_witness = is_crime and ("第一目击者" in facts)
+    is_death_penalty = is_crime and (("判处死刑" in crime_blob) or ("死刑" in sentence))
+    is_solved = is_crime and not (
+        oc.get("solved") is False or ("悬案" in sentence) or ("尚未破获" in facts) or ("悬而未决" in facts)
+    )
+
+    # 跨国货运分流信号
+    cargo_mode = "general"
+    if article_key == "multinational" and section_key == "cargo":
+        if ("收货工厂" in facts) or ("生产投入" in facts):
+            cargo_mode = "factory"
+        elif ("外国消费者" in facts) or ("消费者" in facts) or ("居民消费" in facts):
+            cargo_mode = "consumer"
+    is_single_batch = ("货运批次" in facts) and ("一批" in facts)
+
+    # 疫情进程信号
+    disease_ongoing = not any(w in facts for w in ("入尾", "尾声", "已平息", "渐息"))
+
+    return {
+        "article_key": article_key,
+        "section_key": section_key,
+        "voice_key": MAGAZINE_VOICE_MAP.get(article_key, "social_chronicle"),
+        "is_lead": bool(is_lead),
+        "facts_chars": len(facts),
+        "density_tier": magazine_density_tier(len(facts)),
+        "at_war": bool(at_war),
+        "has_battles": bool(battles),
+        "has_wars": bool(wars),
+        "garrison_tone": garrison_tone,
+        "has_law_change": has_law_change,
+        "has_investment": "投资结果" in facts,
+        "has_food_flavor": "【灶火与饭食】" in facts,
+        "has_living_flavor": any(t in facts for t in ("【衣着】", "【居所】", "【出行】")),
+        "has_state_flavor": "【州情速写】" in facts,
+        "crime_type": crime_type,
+        "is_crime": is_crime,
+        "is_nonviolent": is_nonviolent,
+        "is_kidnap": is_kidnap,
+        "is_terrorism": is_terrorism,
+        "is_serial": is_serial,
+        "is_grave_rob": is_grave_rob,
+        "is_double_life": is_double_life,
+        "is_ritual": is_ritual,
+        "has_trick": has_trick,
+        "has_first_witness": has_first_witness,
+        "is_death_penalty": is_death_penalty,
+        "is_solved": is_solved,
+        "cargo_mode": cargo_mode,
+        "is_single_batch": is_single_batch,
+        "disease_ongoing": disease_ongoing,
+    }
+
+
+def _crime_dynamic_clauses(section_key, s):
+    """按罪案真实特征动态装配 1~3 条精准写作引导 (零无关案型干扰)。"""
+    clauses = []
+    if section_key in ("case", "brief"):
+        if s["crime_type"]:
+            clauses.append(f"围绕这宗{s['crime_type']}展开现场纪实，写清案发聚落、涉案三方身份关系与关键物证")
+        else:
+            clauses.append("围绕这宗案件展开现场纪实，写清案发聚落、涉案三方身份关系与关键物证")
+        if s["is_serial"]:
+            clauses.append("按时序写清多名受害者先后遇害的脉络")
+        if s["is_grave_rob"]:
+            clauses.append("紧扣遗体失踪与解剖房疑云铺开悬念")
+        if s["is_double_life"]:
+            clauses.append("勾勒嫌疑人公开体面与隐秘行迹之间的反差")
+        if s["is_ritual"]:
+            clauses.append("所涉献祭动机作为民间传闻与迷信之说克制呈现")
+        if s["is_kidnap"]:
+            clauses.append("紧扣胁迫、囚禁、赎金交涉与受害者脱险安好展开")
+        elif s["is_nonviolent"]:
+            clauses.append("紧扣本案非暴力特质，聚焦财物、账目或智计周旋，在案人物皆安好")
+        clauses.append("收束于破案结果" if s["is_solved"] else "收束于侦办受阻与悬案未决的余音")
+    elif section_key == "victim":
+        clauses.append("从受害者与证人的日常视角出发，写案发前后他们在同一聚落的生计、见闻与亲历物证")
+        if s["is_kidnap"]:
+            clauses.append("落笔于受害者获救归家后的惊悸与安稳")
+        elif s["is_nonviolent"]:
+            clauses.append("紧扣非暴力案情与财产损失对日常的冲击")
+    elif section_key == "perpetrator":
+        clauses.append("专从犯罪嫌疑人一人的视角切入，写其生计窘境、怨愤或动念如何在既定处境中滋长")
+        if s["is_terrorism"]:
+            clauses.append("结合其投身的政治运动、运动领袖与具体行动形式交代心理轨迹")
+        if s["is_double_life"]:
+            clauses.append("展开其别名、隐秘住所与双重身份的维持")
+        clauses.append("笔墨聚焦案发前后的处境与心路，把庭审与判词留给后续司法章节")
+    elif section_key in ("justice", "close"):
+        clauses.append("写案件进入法网后的侦办、缉捕与司法处置，结合现行警政、国内安全法、机构投入与刑法取向展开")
+        if s["is_solved"]:
+            clauses.append("完整落笔于破案经过与判词所记刑种、刑期或罚金")
+        else:
+            clauses.append("如实写清追查线索中断、案卷暂搁的悬案收束")
+        if s["is_death_penalty"]:
+            clauses.append("判决保留「判处死刑」原称，行刑方式可依当地惯例合情勾勒")
+        if s["has_trick"]:
+            clauses.append("写明嫌疑人所施计谋如何得逞或被办案人员识破")
+        if s["has_first_witness"]:
+            clauses.append("交代第一目击者的关键作用与最终命运")
+    elif section_key in ("impact", "street"):
+        clauses.append("报道案件在街巷掀起的舆论反响，以及受害与加害两方家庭的后续境遇")
+        if s["has_trick"]:
+            clauses.append("顺势写清民间对嫌疑人诡计得逞或败露的议论")
+        if s["has_first_witness"]:
+            clauses.append("带出第一目击者结局在邻里间引发的唏嘘")
+        clauses.append("结合当地动乱情绪、执法风气与社会思潮沉着收束")
+    return clauses
+
+
+def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
+    """装配杂志单节的声部笔调、动态写作要旨、弹性篇幅与推进指引。"""
+    s = signals
+    clauses = []
+
+    if s["is_crime"]:
+        clauses.extend(_crime_dynamic_clauses(section_key, s))
+    elif article_key == "multinational" and section_key == "cargo":
+        clauses.append("追踪这批出口货物自海外厂矿起运至目标商埠的航路、当地市价与关税")
+        if s["cargo_mode"] == "factory":
+            clauses.append("聚焦指定收货工厂的行业、雇工与年度产耗，写货物整批入厂并在车间工序中被加工消耗的过程，结尾落回厂房与工人")
+        elif s["cargo_mode"] == "consumer":
+            clauses.append("镜头落向具名外国消费者的身份、家计收支与衣食起居，写其买下、使用或转售这件货物的寻常光景")
+        else:
+            clauses.append("顺着货物流转落到目的地商埠与接货人手中")
+        if s["is_single_batch"]:
+            clauses.append("全篇按单一批次货船叙写，吨数与件数依循所记")
+    elif article_key == "war_family":
+        if s["at_war"]:
+            if section_key == "front":
+                if s["has_battles"]:
+                    clauses.append("报道前线真实战役的发生地、起止日期、攻守双方将领与兵力胜负，军队名可据将领与家乡州合情拟称")
+                elif s["has_wars"]:
+                    clauses.append("围绕参战各方、开战时日、战争目的与战争支持度写清当前战局拉锯态势")
+                else:
+                    clauses.append("写战云之下国内各州与民生的真实气象")
+            else:
+                if base_focus:
+                    clauses.append(base_focus)
+        else:
+            tone_name, tone_desc = MAGAZINE_GARRISON_TONES.get(
+                s["garrison_tone"],
+                ("军民日常相处", "平实写清驻军与当地居民的日常往来"),
+            )
+            if section_key == "garrison":
+                clauses.append(f"报道我国军队在和平年代的驻地操演、营务整饬与兵员风貌；军民关系基调为「{tone_name}」，{tone_desc}")
+            elif section_key == "soldier":
+                clauses.append(f"以我方营中步兵与驻地平民为主角，写营房日常与军民互动；基调为「{tone_name}」，{tone_desc}")
+            elif section_key == "homefront":
+                clauses.append("以家书或邻人口述体，写士兵家乡亲人在和平岁月的日常生计与远方牵挂")
+            elif section_key == "aftermath":
+                clauses.append(f"报道驻军所在地的恢复建设与地方民生，兼顾当地荒废或污染实况；基调为「{tone_name}」，{tone_desc}")
+            elif base_focus:
+                clauses.append(base_focus)
+    elif article_key == "disease" and section_key == "aftermath":
+        clauses.append("以全国累计染病与病亡数目及最重疫区实况写清瘟疫代价，写遗属处境与官府善后得失")
+        if s["disease_ongoing"]:
+            clauses.append("落笔于疫势未息之下的警醒与来年忧思")
+        else:
+            clauses.append("落笔于疫潮渐退后的创痕、整顿与教训")
+    elif article_key == "court_household" and section_key == "decrees":
+        if s["has_law_change"]:
+            clauses.append("报道本年度新颁与废止法律、统治者活动及执政集团格局，写出庙堂决策如何落到民间")
+        else:
+            clauses.append("报道统治者活动与执政集团格局，写出庙堂施政取向如何落到民间")
+    else:
+        if base_focus:
+            clauses.append(base_focus)
+
+    # 横切感官、风土与投资短语 (实有才注入)
+    if s["has_state_flavor"] and article_key in ("railway", "service", "turmoil", "letters", "disease"):
+        clauses.append("将州情速写所记的路网、治理与民风自然化入场景")
+    if s["has_food_flavor"]:
+        clauses.append("把灶火与饭食写活，带出炉火气味、时辰与具体吃食")
+    if s["has_living_flavor"]:
+        clauses.append("把衣着、居所与出行写活，落到布料针脚、屋内光暖与出门脚力上")
+    if s["has_investment"]:
+        clauses.append("顺势写出该户分红收益与所投企业本年市况的盈亏冷暖")
+
+    kind = "lead" if s["is_lead"] else "section"
+    tier = s["density_tier"]
+    (lo, hi), length_guide = MAGAZINE_LENGTH_GUIDES[kind][tier]
+    voice_guide = style.MAGAZINE_VOICES.get(
+        s["voice_key"], style.MAGAZINE_VOICES["social_chronicle"]
+    )
+
+    if s["is_lead"]:
+        bridge_guide = "作为本篇开篇，立起全篇人物、核心物事与现场气息。"
+    elif s["is_crime"]:
+        bridge_guide = "承接既有案卷事实顺势向前推进，本节另辟新景与新细节，展开专属视角下的故事。"
+    else:
+        bridge_guide = "承接开篇立起的线索向前延展，本节聚焦自身现场与新人物，句式与意象另起新章。"
+
+    dynamic_brief = "；".join(c.rstrip("。；") for c in clauses if c.strip()) + "。"
+    return {
+        "voice_key": s["voice_key"],
+        "voice_guide": voice_guide,
+        "dynamic_brief": dynamic_brief,
+        "length_guide": length_guide,
+        "bridge_guide": bridge_guide,
+        "density_tier": tier,
+        "lo": lo,
+        "hi": hi,
+    }
+
+
+def compose_magazine_intro_brief(data, n_arts):
+    """装配杂志导言的动态约稿说明 (无财政时不提国家财政，满足回归测试)。"""
+    data = data or {}
+    m = data.get("magazine") or {}
+    pool = m.get("pool") or {}
+    clauses = ["总览本年度国内大势，自然预告本期各篇特稿，体现本刊的编辑视野与时代气质"]
+    if pool.get("special"):
+        spec = "点明本期为《社会与法》专版，统领头版大案与两则案情简报"
+        if "disease" in (pool.get("picked") or []):
+            spec += "，并顺带预告同期刊发的疫情特稿"
+        clauses.append(spec)
+    pct = (data.get("fiscal") or {}).get("balance_pct_gdp")
+    if isinstance(pct, (int, float)):
+        clauses.append("提及国家财政盈余或赤字占GDP比例时，依本期所记数字自然嵌入")
+    at_war = data.get("player_at_war")
+    if at_war is None:
+        at_war = m.get("player_at_war")
+    if not at_war:
+        clauses.append("全篇立足和平年代的日常与社会变迁展开")
+    return {
+        "dynamic_brief": "；".join(clauses) + "。",
+        "length_guide": "导言正文约 400 至 600 字，分 2 至 3 段自然展开。",
+    }
+
+
+# ---------------------------------------------------------------------------
+# 四、电影剧本 / 新剧：11 体裁戏剧笔调与分幕动态约稿装配
+# ---------------------------------------------------------------------------
+
+MOVIE_GENRE_TONES = {
+    "drama": "笔调沉实饱满，重人物在时代挤压下的内心抉择与命运张力，悲喜从日常细节中自然沉淀。",
+    "comedy": "笔调轻快机敏，善用身份错位、机锋对白与巧合误会制造谐趣，笑声中仍带世情温度。",
+    "action": "节奏利落紧绷，以干脆的动作调度、追逐对峙与危机化解推动场面，画面感强。",
+    "romance": "笔致温婉细腻，着重眼神、书信、聚散与门第世俗的阻隔，情感克制而动人。",
+    "detective": "结构缜密克制，以细微物证、矛盾证词与步步逼近的推演牵引悬念，线索伏笔呼应。",
+    "adventure": "笔调开阔昂扬，突出远途跋涉、异域风物与绝境求生的奇遇感，场面富有流动感。",
+    "thriller": "氛围步步收紧，借时间压迫、暗流猜忌与骤然反转营造窒息般的紧迫感。",
+    "historical": "格局庄重厚实，将个人沉浮置于时代风浪与家国变局之中，服化道与礼俗贴合年代质感。",
+    "horror": "笔调幽冷压抑，善用寂静、阴影、异响与未知灾厄烘托惊惧，克制留白更添寒意。",
+    "scifi": "笔调奇崛而具时代想象力，以当年人对蒸汽、电气或未来技艺的惊奇与忧思展开奇想。",
+    "slapstick": "节奏明快夸张，以连环失误、阴差阳错的肢体喜剧与荒诞场面层层推高笑料。",
+}
+
+MOVIE_LENGTH_GUIDES = {
+    "act": {
+        "lean": ((650, 950), "本幕约 650 至 950 字，分 2 至 3 个自然段展开；笔墨紧凑利落，留足戏剧张力。"),
+        "standard": ((800, 1150), "本幕约 800 至 1150 字，分 2 至 4 个自然段展开；场面鲜活，对白与动作交错推进。"),
+        "rich": ((950, 1300), "本幕约 950 至 1300 字，分 3 至 4 个自然段展开；人物与事件丰赡，节奏张弛有度。"),
+    },
+    "compact": {
+        "lean": ((1400, 2000), "全剧约 1400 至 2000 字，以二级标题分「序幕与第一幕」「第二幕」「第三幕与尾声」三部分展开，每部分 2 至 3 段。"),
+        "standard": ((1600, 2400), "全剧约 1600 至 2400 字，以二级标题分「序幕与第一幕」「第二幕」「第三幕与尾声」三部分展开，每部分 2 至 3 段。"),
+        "rich": ((1800, 2600), "全剧约 1800 至 2600 字，以二级标题分「序幕与第一幕」「第二幕」「第三幕与尾声」三部分展开，每部分 2 至 4 段。"),
+    },
+}
+
+
+def movie_density_tier(slots_chars, n_supporting, n_themes):
+    """按剧本槽位丰俭定档: lean / standard / rich。"""
+    if slots_chars < 180 or (n_supporting == 0 and n_themes == 0):
+        return "lean"
+    if slots_chars > 420 or (n_supporting >= 2 and n_themes >= 2):
+        return "rich"
+    return "standard"
+
+
+def extract_movie_signals(movie, *, act_idx=None, slots_text=""):
+    """抽取电影剧本 / 新剧的体裁、剧种与槽位密度信号 (纯函数)。"""
+    movie = movie or {}
+    term = str(movie.get("term") or "新剧")
+    genres = movie.get("genre") or []
+    genre_ids = [str(g.get("id") or "") for g in genres if isinstance(g, dict)]
+    genre_names = [str(g.get("zh") or g.get("id") or "") for g in genres if isinstance(g, dict)]
+    sup = movie.get("supporting") or []
+    themes = movie.get("themes") or []
+    finale = movie.get("finale") or {}
+    tier = movie_density_tier(len(slots_text or ""), len(sup), len(themes))
+    return {
+        "term": term,
+        "is_film": "电影" in term,
+        "genre_ids": genre_ids,
+        "genre_names": genre_names,
+        "has_supporting": bool(sup),
+        "has_themes": bool(themes),
+        "finale_zh": str(finale.get("zh") or ""),
+        "act_idx": act_idx,
+        "density_tier": tier,
+    }
+
+
+def _movie_tone_text(signals):
+    """将单/双体裁与剧种融合为自然的戏剧笔调引导。"""
+    medium = (
+        "采用电影叙事手法，善用景别切换、光影声响与凝练台词推进情节。"
+        if signals["is_film"]
+        else "采用近代舞台新剧笔法，重幕景转换、人物上下场调度与富于表现力的台词冲突。"
+    )
+    tones = [
+        MOVIE_GENRE_TONES[gid]
+        for gid in signals["genre_ids"][:2]
+        if gid in MOVIE_GENRE_TONES
+    ]
+    if not tones:
+        tones = [MOVIE_GENRE_TONES["drama"]]
+    return medium + "".join(tones)
+
+
+def compose_movie_act_brief(act_name, signals):
+    """装配电影剧本单幕的戏剧笔调、写作要旨与弹性篇幅。"""
+    idx = signals.get("act_idx")
+    if idx == 0:
+        focus = (
+            "立起时代舞台、主角与反派之间的第一次交锋，顺势带出配角群像与人物各自的处境欲求。"
+            if signals["has_supporting"]
+            else "立起时代舞台与人物处境，让主角与反派在开场便形成鲜明对峙。"
+        )
+    elif idx == 1:
+        focus = (
+            "以所列时代事件为戏剧引擎推高矛盾，写主角与反派在风浪中的抉择、博弈与代价，顺承前幕向前推进。"
+            if signals["has_themes"]
+            else "围绕主角与反派的核心冲突层层加压，写人物在进退维谷中的抉择与转折，顺承前幕向前推进。"
+        )
+    else:
+        fin = f"「{signals['finale_zh']}」" if signals["finale_zh"] else "既定结局"
+        focus = f"顺承前幕悬念推向高潮，稳妥落脚于{fin}的结局，交代主角与关键人物的最终去向并留出余韵。"
+
+    tier = signals["density_tier"]
+    (lo, hi), length_guide = MOVIE_LENGTH_GUIDES["act"][tier]
+    return {
+        "tone_guide": _movie_tone_text(signals),
+        "dynamic_brief": focus,
+        "length_guide": length_guide,
+        "density_tier": tier,
+        "lo": lo,
+        "hi": hi,
+    }
+
+
+def compose_movie_full_brief(signals):
+    """装配 compact 全剧模式的戏剧笔调、写作要旨与弹性篇幅。"""
+    fin = f"「{signals['finale_zh']}」" if signals["finale_zh"] else "既定结局"
+    focus = (
+        f"按「序幕与第一幕」立人物与初起冲突、「第二幕」借时代风浪推高博弈、"
+        f"「第三幕与尾声」落脚于{fin}的完整三幕结构一气呵成，人物性格与伏笔前后呼应。"
+    )
+    tier = signals["density_tier"]
+    (lo, hi), length_guide = MOVIE_LENGTH_GUIDES["compact"][tier]
+    return {
+        "tone_guide": _movie_tone_text(signals),
+        "dynamic_brief": focus,
+        "length_guide": length_guide,
+        "density_tier": tier,
+        "lo": lo,
+        "hi": hi,
+    }
