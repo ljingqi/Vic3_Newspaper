@@ -50,6 +50,7 @@ except Exception:
 from style import (DEFAULT_STYLE, FREE_SPEECH_FLAVOR, NEWSPAPER_STYLES,
                    resolve_newspaper_style, style_sphere_from_data,
                    govt_category)
+import prompt_engine
 from currency import (currency_unit, format_money, currency_system_text,
                       DEFAULT_CURRENCY)
 
@@ -1481,63 +1482,25 @@ def _leader_bg_phrase(home, religion, culture, data):
 # 分板块生成: 每次请求只生成一个板块, 最后由程序组合成完整报纸
 # ---------------------------------------------------------------------------
 
-# 「舌尖上的风味」素材行写作提示 (报纸采访三板块 + 杂志人群样本池共用):
-# 渲染侧给出【灶火与饭食】行时要求模型写活; 未给该行时按原节奏写作。
-FOOD_FLAVOR_HINT = ("资料给出【灶火与饭食】行时把它们写活：炉火与饭菜的气味、"
-                    "灶台边的一餐，落到受访者的时辰与具体吃食上。")
-
-# 「衣食住行」素材行写作提示 (2026-09): 衣着/居所/出行三行与灶火/饭食同源,
-# 均由数据层确定性给出 (布料可及性、住屋形制、灯火与车船的年代由 life_cuisine.json
-# 与州级信号兜死), 提示词只承担把资料行化入叙事的创作性工作。
-LIVING_FLAVOR_HINT = ("资料给出【衣着】【居所】【出行】行时把它们写活："
-                      "布料的质地与旧补的针脚、屋里的光与暖、出门的脚力与路况，"
-                      "落到受访者的时辰与去处上。")
+# 「舌尖上的风味」与「衣食住行」感官描写提示 (2026-11: 已由 prompt_engine
+# 按实发事实是否含对应风味行动态注入，保留两常量作兼容导出与干净文案)
+FOOD_FLAVOR_HINT = "把灶火与饭食写活，带出炉火气味、时辰与具体吃食。"
+LIVING_FLAVOR_HINT = "把衣着、居所与出行写活，落到布料针脚、屋内光暖与出门脚力上。"
 
 SECTION_DEFS = [
-    ("headline", "头版", "一句话导语，概括本年度最大事态；须点名国名与年份。"),
-    ("war", "战事专电", "报道去年（上一历年）发生的战事：对阵双方（本国参战或列强参战，仅列主要参加者）、"
-     "死伤规模、耗资、战争支持与是否已结束；资料给出拉锯/僵持判断时，"
-     "按资料给出的战争支持百分比写战局态势。"),
-    ("diplo", "外交风云", "报道本国与列强的外交：同盟/敌对/禁运等条约关系、附庸国、世界八强态势。"),
-    ("econ", "经济要闻", "报道本国经济：生产总值、人口、生活水平、识字率、"
-     "国家财政与对外贸易（出超或入超、出口与进口的主要商品）。"),
-    ("stock", "股市动态", "报道证券交易所开市以来的行情：各公司/企业"
-     "（含国家级公司与地方企业）的名称、所在州域、主营商品、现价、年度涨跌幅与"
-     "景气概况，并报道交易所指数与资料给出的「大盘概况」行；"
-     "现价、涨跌、指数与家数一律按资料给出的数字书写；"
-     "正文写出各股现价与较上年涨跌；"
-     "新上市企业须注明「新设上市」。"
-     "企业跨州经营时按资料列出其各州经营范围（在X州主营…产销，在Y州主营…产销）。"),
-    ("politics", "政界动态", "报道政体、统治者、当前执政利益集团（标注「执政」者即组阁集团，"
-     "数据含其所在上院席位数、首领姓名与首领个人意识形态）、主要利益集团力量格局、"
-     "当前影响最大的政治运动，"
-     "含名称（发起意识形态已并入名称表述）、活跃状况（如引发部分群众不满、街头抗议、"
-     "街头暴力冲突）、支持者规模与支持度、"
-     "本年度法律变化(新施行/废除的法律)。"
-     "行选举之国另含下院政党席位与上次选举日期，上院与下院分别使用资料给出的专名。"
-     "以执政集团为核心写当朝施政倾向，并写本期统治者活动。"),
-    ("society", "民族宗教与社会", "报道民族构成、宗教构成、移民动向、社会风尚。"),
-    ("epidemic", "疫情专电", "报道我国正在流行的疫病：疾病名与俗称、传播途径、"
-     "首发与蔓延的州、累计染病人数与死亡人数、感染率、"
-     "疫情是否越境传入邻国；并报道本国应对疫病的举措（卫生法律、卫生机构、"
-     "相关科技）与民间的防治景象，写人们如何对抗这场看不见的灾难；"
-     "疫情延续多年时交代其来势与较上年的变化。"),
-    ("family", "民生访谈", "记者在样本州的一处建筑内，采访生活水平最低的人群，"
-     "以访谈体写衣食住行、收入支出、受抚养人口与生活水平；须体现该人群政治倾向"
-     "（激进派/效忠派占该人群百分比）与参与比例最高的两个政治运动，"
-     "以给定数据为准；「预期寿命」行已由资料给出，把它化入受访者的寿数与病痛记忆中。"
-     + FOOD_FLAVOR_HINT + LIVING_FLAVOR_HINT),
-    ("peer", "邻里富户", "与民生访谈同一建筑内生活水平最高的人群（富户），"
-     "以同样的访谈体写其衣食住行与收支，并体现该人群政治倾向与参与比例最高的两个政治运动，"
-     "与民生访谈形成贫富对照；「预期寿命」行已由资料给出，"
-     "把它化入这户人家的起居与年节。" + FOOD_FLAVOR_HINT + LIVING_FLAVOR_HINT),
-    ("unemployed", "失业民生", "仅当样本州失业率超过5%时发送：报道该州失业状况，"
-     "采访失业人群中人口最多的一群（同访谈体），体现给定失业率，并体现该人群政治倾向"
-     "与参与比例最高的两个政治运动；「预期寿命」行已由资料给出，"
-     "把它化入失业者的生计与病痛。" + FOOD_FLAVOR_HINT + LIVING_FLAVOR_HINT),
-    ("comment", "本报评论", "编辑部评论，结合历年发展对照，评述国运与民生之变迁。"),
-    ("ads", "广告与启示", "围绕本期提供的已研发科技创作一两条趣味广告："
-     "至少一条须直接体现所选科技，富有时代气息。"),
+    ("headline", "头版", "以凝练有力的一句话导语概括本年度头等大事，点明正式国名与年份。"),
+    ("war", "战事专电", "报道上一历年发生的战事：交战双方主力、死伤规模、耗资、战争支持度与战局结果。"),
+    ("diplo", "外交风云", "报道本国对外往来、条约关系与国际列强格局。"),
+    ("econ", "经济要闻", "报道本国经济总貌：国民生产总值、人口、生活水平与识字率。"),
+    ("stock", "股市动态", "报道证券交易所各公司与地方企业的名称、所在州域、主营商品、现价、年度涨跌与景气概况。"),
+    ("politics", "政界动态", "以执政利益集团、议院席位与首领政见为主轴，写清政体运转、中枢势力格局与当期施政倾向。"),
+    ("society", "民族宗教与社会", "报道本国族群构成、宗教分布与社会风尚。"),
+    ("epidemic", "疫情专电", "报道当前流行疫病的名称与俗称、传播途径、波及地方、染病与病亡规模，以及官府举措与民间防治景象。"),
+    ("family", "民生访谈", "以记者实地走访的访谈体，写样本州处所内生活水平最低人群的衣食住行、收支账本、眷属负担与政治倾向。"),
+    ("peer", "邻里富户", "以同建筑内生活水平最高的人群为对象，用访谈体写其衣食住行、家计收支与政治倾向，与民生访谈形成对照。"),
+    ("unemployed", "失业民生", "报道样本州失业情势，以访谈体聚焦失业人数最多的群体，写清失业率、生计窘迫与政治倾向。"),
+    ("comment", "本报评论", "以编辑部评论视角，纵览历年走势对照，评述国运兴衰与民生冷暖之变迁。"),
+    ("ads", "广告与启示", "围绕本期所列已研发科技创作一两则时代感十足的趣味广告，至少一则将科技器物直接化入商号或启事之中。"),
 ]
 
 # 报纸板块 → HTML 图表占位标记 (htmlview.py 重建时替换为内嵌 SVG 图表:
@@ -1549,9 +1512,9 @@ _SECTION_CHART_PLACEHOLDERS = {
     "stock": "<!--CHART stock-->",
 }
 
-# 所有风格共用的「数据解读规则」：与具体风格无关, 保证各风格拿到的事实口径一致
+# 所有风格共用的「人物称谓规则」：与具体风格无关, 保证各风格口径一致
 FACT_GUIDE = (
-    "数据中给出的姓名直接使用；未给出姓名的直接描写对象用身份/职业代称。"
+    "人物称谓：所涉具名人物直接使用其姓名，未具名者以身份或职业自然代称。"
 )
 
 # 货币规则只注入有金额数据的板块 (广告/政界/社会板块无金额数据, 不注入,
@@ -1992,9 +1955,7 @@ def render_overview(data, history=None):
     ended = [e for e in (data.get("events") or []) if e.get("kind") == "war_end"]
     if ended:
         L.append("- 结束战事：" + "；".join(f"{e.get('actor', '?')}对{e.get('target', '?')}" for e in ended))
-    pf = _press_freedom_line(data)
-    if pf:
-        L.append(pf)
+    # 言论自由分寸已由 prompt_engine 写入编辑部约稿姿态，不再冒充事实行塞入数据区
     return "\n".join(L)
 
 def _has_war_report(data, history=None):
@@ -4031,7 +3992,7 @@ def _interview_voice(voice):
     if not voice:
         return voice
     return _SOURCE_ATTRIBUTION_SENTENCE_RE.sub(
-        "本板块由记者亲赴现场采访，首段以记者到访的见闻起笔。", voice)
+        "本栏由记者亲赴现场采访，首段以记者到访的见闻起笔。", voice)
 
 
 def reporter_name(data, section_key):
@@ -6863,10 +6824,7 @@ def _top_religion_name(rs):
 
 def render_history_table(data, history=None, include_flavor=True):
     L = ["历年发展对照："]
-    if include_flavor:
-        pf = _press_freedom_line(data)
-        if pf:
-            L.append(pf)
+    # 言论自由分寸已迁至 prompt_engine 约稿姿态，不再作为事实行混入历史表
     # 交易所指数列: 仅当本年股票模块触发 (stock_market 存在) 时出现;
     # 未开市年份显示 "—"
     has_stock = bool(data.get("stock_market"))
@@ -7173,30 +7131,29 @@ def build_masthead_messages(data, style=DEFAULT_STYLE):
                     if not capital else "")
     # 正式国名: 国名+政体 合并 (大清+专制帝国→大清帝国); 政体字段随之从抬头移除
     full = full_country_name(country, govt_zh, data.get("govt_law"))
-    _reqs = ["抬头中的国名按正式国名**一字不改**写入。"]
+    _reqs = ["报头中的国名完整保留正式全称。"]
     if cap_fallback:
         _reqs.append(cap_fallback)
-    _reqs.append(f"只输出 Markdown 抬头，格式：\n# 《报名》"
+    _reqs.append(f"直接输出两行 Markdown 报头：\n# 《报名》"
                  f"\n国名：{full}｜都城：{cap_note}｜年份：{year}")
     _numbered = "\n".join(f"{i}. {r}" for i, r in enumerate(_reqs, 1))
-    # 缓存友好 (2026-08-27): system 只含静态文风与取报名指引 (动态变量移入 user),
+    # 缓存友好: system 只含静态文风与取报名指引 (动态变量移入 user),
     # 同风格下 system 前缀跨年一致, 可命中上下文缓存。
     sys_msg = (
         f"你是这份{st['name']}报纸的总编辑。\n\n"
         f"{st['masthead']}\n\n"
-        f"请据此取报名并撰写抬头。要求：\n{_numbered}"
+        f"请据此拟定报名并排好报头：\n{_numbered}"
     )
     _user_cap = ("都城按国名常识选用该国广为人知的都城名"
                  if cap_fallback else "")
-    # 抬头国名一律给正式全名 (中美洲 → 中美洲共和国), 不再另加通称括注
     name_var = full
     user_msg = (
-        f"本期报纸的关键变量：\n"
+        f"本期报纸信息：\n"
         f"【国名】{name_var}\n"
         f"【都城】{cap_note}\n"
         f"【政体】{govt_zh}\n"
         f"【年份】{year}{_calendar_note(data, year, st)}\n\n"
-        f"请据此撰写抬头（抬头中的国名须按正式国名「{full}」一字不改写入"
+        f"请据此排定报头（正式国名完整保留「{full}」"
         + (f"；{_user_cap}" if _user_cap else "")
         + "）。"
     )
@@ -7211,102 +7168,52 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
         st = NEWSPAPER_STYLES.get(style, NEWSPAPER_STYLES[DEFAULT_STYLE])
     spec = next(s for s in SECTION_DEFS if s[0] == key)
     title = st["section_titles"].get(key, spec[1])
-    country = data.get("player", "未知")
-    capital = data.get("capital", "未知")
     year = data.get("year", "?")
     unit = data.get("currency") or "英镑"
     src = section_source_label(data, st, key, year)
-    req = spec[2]
-    if key == "politics" and not _has_law_activity(data):
-        # 本年度无法律变化时, 不要求板块报道法律变化 (数据层也不再下发占位行)
-        req = req.replace("、本年度法律变化(新施行/废除的法律)。", "。")
-    if key == "peer":
-        family_title = _section_title(style, "family", "民生访谈")
-        req = req.replace("民生访谈", family_title)
-        # 富户降格: 追踪对象生活水平未达「富户」档 (SoL<15) 时, 板块称谓
-        # 降为「殷实之家」, 避免「富户」头衔与温饱档数据打架 (如 SoL 9 的富户)。
-        _peer = data.get("top_sol_peer") or {}
-        _psol = _peer.get("sol")
-        if isinstance(_psol, (int, float)) and _psol < 15:
-            title = (title.replace("先富观察", "邻里观察")
-                     .replace("富户", "殷实之家")
-                     .replace("富室", "殷实之家"))
-            req = req.replace("（富户）", "（殷实之家）")
-    # 采访板块: 受访人群不参与任何政治运动时, 只要求体现政治倾向,
-    # 不要求「参与比例最高的两个政治运动」, 避免模型无数据可写时编造「数据缺失」。
-    if key in _INTERVIEW_SECTIONS:
-        iv_key = {"family": "family_interview", "peer": "top_sol_peer",
-                  "unemployed": "unemployed_interview"}[key]
-        iv = data.get(iv_key)
-        if isinstance(iv, dict) and not (iv.get("political_movements") or []):
-            req = req.replace("与参与比例最高的两个政治运动", "")
-    if key == "econ":
-        econ_guide = st.get("econ_guide")
-        if econ_guide:
-            guide = econ_guide.replace("{CURRENCY}", unit)
-            guide = guide.replace(
-                "{SOURCE}",
-                src or str(st.get("source_fallback") or "官方公报"))
-            req = f"{req}\n{guide}"
-        if data.get("fiscal"):
-            req += ("国家财政的岁入、岁出、盈余或赤字，以及岁入构成与支出占比，"
-                    "按资料给出的数字与分项名目书写。")
-        if data.get("trade"):
-            req += ("对外贸易照资料给出的出超或入超、顺差或逆差额（本币及折合英镑）、"
-                    "出口与进口前三商品及其占比书写，商品名与百分比按资料给出的内容书写。")
-    elif key == "ads":
-        ads_guide = st.get("ads_guide")
-        if ads_guide:
-            req = f"{req}\n{ads_guide}"
-    elif key == "epidemic":
-        # 疫情可能同时波及建制州与未建制殖民地: 要求用资料里的逐州称谓
-        req = req.replace("首发与蔓延的州", "首发与蔓延的地方")
-    # 政界动态: 「本期统治者活动」有数据时按事实扩写, 无该行时按政体常理演绎行踪
-    # (不向模型通报「数据缺失」—— 那会引出「数据未载」式撇清句)
-    if key == "politics":
-        if data.get("ruler_activity"):
-            req += ("以数据给出的「本期统治者活动」一行为事实基础"
-                    "（人物、头衔、地点、事件按给定事实），在其上扩写细节。")
-        else:
-            req += ("统治者活动头衔按政体与国名常识选用，"
-                    "在给定国名与数字范围内演绎其行踪。")
-    # 缓存友好 (2026-08-27): system 只含静态规则 (文风+数据解读+数字格式+货币),
-    # 同一风格+币种下逐字节一致, 整段可命中上下文缓存; 运行级动态内容
-    # (国名/都城/年份/抬头) 与板块级内容 (标题/要求/数据) 全部移入 user。
+    family_title = _section_title(style, "family", "民生访谈")
+
+    # 1. 先渲染最终事实文本，再抽取确定性信号 (保证提示词 100% 与实发素材对齐)
+    facts = render_section_facts(key, data, history, style=style)
+    # 消息来源由程序端从机构名录确定性抽取一条下发 (兼容 test_institutions)
+    if src and key not in _INTERVIEW_SECTIONS:
+        facts = f"- 本板块消息来源：{src}\n{facts}"
+    bl_name = reporter_name(data, key) if key in _BYLINE_SECTIONS else None
+    if bl_name:
+        facts = f"- 本报记者：{bl_name}\n{facts}"
+
+    signals = prompt_engine.extract_newspaper_signals(
+        key, data, st, facts,
+        has_law_activity=_has_law_activity(data),
+        has_elections=has_elections(data),
+        family_title=family_title,
+    )
+    brief_pack = prompt_engine.compose_newspaper_brief(
+        key, signals, st, unit=unit, src=src,
+    )
+    # 富户降格: 生活水平未达 15 时，标题同步降格为「殷实之家」
+    if brief_pack.get("peer_modest"):
+        title = (title.replace("先富观察", "邻里观察")
+                 .replace("富户", "殷实之家")
+                 .replace("富室", "殷实之家"))
+
+    # 2. 缓存友好 system: 静态文风 + 人物称谓 + 数字格式 + 货币口径
     parts = [_interview_voice(st["voice"]) if key in _INTERVIEW_SECTIONS
              else st["voice"], FACT_GUIDE]
     num_guide = st.get("number_guide")
     if num_guide:
-        parts.append(f"数字格式要求：{num_guide.replace('{CURRENCY}', unit)}")
-    # 主辅币制: 仅注入有金额数据的板块 (头版/战事/外交/经济/股市/访谈/社论);
-    # 政界/社会/广告等板块没有金额数据, 不注入币制规则, 避免模型自拟金额并换算。
+        parts.append(f"数字格式：{num_guide.replace('{CURRENCY}', unit)}")
     if key in _MONEY_SECTIONS:
-        parts.append(f"货币规则：金额一律按资料币种（{unit}）的主辅币书写；"
-                     "金额以资料给出者为限。")
+        parts.append(f"货币口径：金额统一使用{unit}的主辅币体系，数额依循本期所记。")
     sys_msg = "\n\n".join(parts)
-    facts = render_section_facts(key, data, history, style=style)
-    # 消息来源由程序端从机构名录确定性抽取一条下发 (见 section_source_label):
-    # 归属句写在资料区, 提示词的文风句负责「板块首段点明一次」。
-    if src and key not in _INTERVIEW_SECTIONS:
-        facts = f"- 本板块消息来源：{src}\n{facts}"
-    # 记者署名 (2026-09): 记者姓名由程序端按 国教+主流文化 pop 确定性生成,
-    # 与标题下的署名行同一人; 资料区已有「- 本报记者：X」一行, 正文按该行书写,
-    # 不再把名字写进要求 (要求层出现名字会诱发模型回显整句要求)。
-    bl_name = reporter_name(data, key) if key in _BYLINE_SECTIONS else None
-    if bl_name:
-        facts = f"- 本报记者：{bl_name}\n{facts}"
-    # 投资结果联动 (2026-08-27): 「投资结果」行由程序端按 (mutual_funds 科技 +
-    # 分红>0 + 有股市) 门槛生成, 资料含该行时才附加投资得失写作指引 (正向表述);
-    # 无投资数据时不传输该指令, 模型按资料写作。
-    if key in _INTERVIEW_SECTIONS and "投资结果" in facts:
-        req += ("该人群分红/投资收入与该企业本年行情对应写作其投资得失，"
-                "行情数字按资料给出的数字书写。")
+
+    # 3. 清爽报社约稿单 (保留「抬头如下」开头兼容既有回归测试)
     user_msg = (
-        f"抬头如下，行文须与之呼应：\n{masthead}\n\n"
+        f"抬头如下，行文与报头气韵相合：\n{masthead}\n\n"
         f"本期出版日期：{_report_date_zh(data)}。\n\n"
-        f"请撰写「{title}」板块。要求：{req}\n\n"
-        f"以下是本期报纸关于「{title}」板块的相关数据（国名、都城、年份以抬头为准）：\n"
-        f"{facts}\n\n请撰写该板块正文。"
+        f"【本栏要旨】《{title}》\n{brief_pack['brief']}\n\n"
+        f"【本期采写材料】\n{facts}\n\n"
+        f"直切「{title}」正文落笔，以自然段落展开。"
     )
     return [{"role": "system", "content": sys_msg}, {"role": "user", "content": user_msg}]
 

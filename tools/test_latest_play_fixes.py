@@ -124,14 +124,22 @@ def main():
     check("默认身份写法不变", journal_save._pool_pop_identity(
         "瓦隆", "天主教", "贵族"), "瓦隆的贵族（天主教）")
 
-    cargo_req = next(s["req"] for s in magazine.POOL["multinational"]["sections"]
-                     if s["key"] == "cargo")
     hq_req = next(s["req"] for s in magazine.POOL["multinational"]["sections"]
                   if s["key"] == "hq")
     check("总部提示词含家庭身份", "家庭身份" in hq_req, True)
-    check("货运提示词含消费分支", "商品可直接被居民消费" in cargo_req, True)
-    check("货运提示词含生产设施分支", "收货工厂" in cargo_req, True)
-    check("货运提示词不再指定买主", "买主" in cargo_req, False)
+    art_m = dict(magazine.POOL["multinational"], key="multinational")
+    sec_cargo = next(s for s in art_m["sections"] if s["key"] == "cargo")
+    d_con = dict(DATA, magazine={"multinational": {"sections": {
+        "cargo": "出口商品：衣物；外国消费者：张三（居民消费）。"}}})
+    u_con = magazine.build_section_messages(art_m, sec_cargo, d_con, "导言", "开篇")[1]["content"]
+    check("消费品动态分流含外国消费者", "外国消费者" in u_con, True)
+    check("消费品动态分流不含收货工厂", "收货工厂" in u_con, False)
+    d_fac = dict(DATA, magazine={"multinational": {"sections": {
+        "cargo": "出口商品：钢铁；收货工厂：甲厂（全部作为生产投入）；货运批次：一批。"}}})
+    u_fac = magazine.build_section_messages(art_m, sec_cargo, d_fac, "导言", "开篇")[1]["content"]
+    check("原料动态分流含收货工厂", "收货工厂" in u_fac, True)
+    check("原料动态分流不含外国消费者", "外国消费者" in u_fac, False)
+    check("货运提示词不再指定买主", "买主" in u_con and "买主" in u_fac, False)
 
     # ---- 8. 公司 assets 是所有权条目 id, 须解析到实际建筑 ----
     orig_entry = journal_save._ownership_entry
