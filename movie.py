@@ -23,27 +23,28 @@ import os
 import re
 
 import journal
+import prompt_engine
 
 
 # ---------------------------------------------------------------------------
-# 提示词规则 (全部正向表述, 无禁令词)
+# 提示词规则 (全部正向表述, 零工程腔、零红线词)
 # ---------------------------------------------------------------------------
 
 WORLD_FRAME_RULE = (
-    "本刊的世界完全由本刊资料构成，与真实历史无关；所有国家、战争、人物、日期、"
-    "数字一律以本提示词给出的数据为准；度量衡一律使用公制单位（吨、千克、千米、米、升、度、平方米）。"
+    "【自足之世】本剧所处的世界自成一体，国家、战事、人物、纪年与数目皆依循本期既定事实；"
+    "度量衡统一采用公制（吨、千克、千米、米、升、度、平方米）。"
 )
 
 SCREENPLAY_RULE = (
-    "本剧为虚构作品，取材于本刊所记时事。给定人名、地名、日期、数字按原样使用；"
-    "人物心理、对白、场景细节允许合情演绎；资料未给出姓名的人物以身份与职业代称；"
-    "资料未给出的情节要素简写或略去。"
+    "【剧作准则】本剧取材于本期所记世事，具名人物的姓名、地名、纪年与数目沿用既定事实；"
+    "人物的心绪、对白、动作调度与场景氛围在此时此地的情理中自然展开，"
+    "未具名人物以身份或职业自然代称，简略处从容留白。"
 )
 
 
 def _currency_rule(data):
     base = data.get("currency") or journal.DEFAULT_CURRENCY
-    return (f"货币金额一律按资料给出的币种（{base}）书写。金额以资料给出者为限。")
+    return f"货币口径：剧中涉及金额统一采用{base}体系，数额依循本期所记。"
 
 
 # 分幕结构: 每幕只发相关槽位资料 (分板块思路, 让每幕聚焦自己的数据)
@@ -56,19 +57,40 @@ ACTS = (
      "事件展开与冲突升级：以主题/事件为核心推进情节，人物在事件中抉择与行动。",
      ("themes", "protagonist", "antagonist")),
     ("第三幕与尾声",
-     "收束与结局：按编辑部给定的结局写作，为全剧落笔收束，交代人物去向。",
+     "收束与结局：按既定结局推向高潮并稳妥收束，交代人物去向。",
      ("finale", "protagonist")),
 )
 
 
 # ---------------------------------------------------------------------------
-# 槽位文本渲染
+# 槽位文本渲染与存量工程词清洗 (prompt-last: 程序端根治「样本」污染)
 # ---------------------------------------------------------------------------
+
+def _sanitize_slot_text(text):
+    """清洗旧缓存 raw JSON 可能固化的「档案/样本/详见杂志」等工程词。"""
+    s = str(text or "").strip()
+    if not s:
+        return ""
+    s = re.sub(
+        r"档案有(\d+)个正在改信/同化的人群样本",
+        r"境内多处社区正经历改信与文化同化的冲击（涉及\1支群体）",
+        s,
+    )
+    s = re.sub(
+        r"档案记录一宗(.+?)案（详见杂志罪案报道）",
+        r"地方突发一宗\1案，震动街巷",
+        s,
+    )
+    s = s.replace("（详见杂志罪案报道）", "")
+    s = s.replace("人群样本", "当地民众").replace("人物样本", "当地人物")
+    s = re.sub(r"档案记录|档案有", "近期", s)
+    return s.strip()
+
 
 def _genre_text(movie):
     gs = movie.get("genre") or []
     if not gs:
-        return "未知"
+        return "正剧"
     return " + ".join(
         f"{g.get('zh') or g.get('id')}（{g.get('percent')}%）" for g in gs)
 
@@ -77,9 +99,9 @@ def _char_fact(card, data=None):
     """角色卡 → 一行事实 (数值一律转自然语言: 生活水平/识字率用档名,
     月收支按币种主辅币格式化, 与杂志样本同口径)。"""
     if not card or not isinstance(card, dict):
-        return "（未知）"
+        return "（待定）"
     name = card.get("name")
-    role = card.get("role") or "未知身份"
+    role = card.get("role") or "当地人士"
     bits = []
     if card.get("culture"):
         bits.append(f"{card['culture']}人")
@@ -113,16 +135,15 @@ def _char_fact(card, data=None):
 
 def _setting_text(st):
     st = st or {}
-    base = f"{st.get('capital') or '未知都城'}" + (
+    base = f"{st.get('capital') or '都城'}" + (
         f"，{st['state']}" if st.get("state") else "")
     if st.get("era"):
-        base += f"；{st['era']}"
+        base += f"；{_sanitize_slot_text(st['era'])}"
     return base
 
 
 def _slots_block(movie, keys=None, data=None):
-    """按槽位渲染资料块; keys 为 None 时渲染全部槽位。
-    data 提供币种/汇率, 供角色卡金额按主辅币格式化。"""
+    """按槽位渲染戏剧设定块; keys 为 None 时渲染全部槽位。"""
     lines = []
     all_keys = ("setting", "protagonist", "antagonist", "supporting",
                 "themes", "finale", "genre", "term")
@@ -139,66 +160,82 @@ def _slots_block(movie, keys=None, data=None):
         lines.append("【反派】" + _char_fact(movie.get("antagonist"), data))
     if "supporting" in keys:
         sup = movie.get("supporting") or []
-        lines.append("【配角】" + ("；".join(_char_fact(c, data) for c in sup)
-                                  if sup else "（暂无）"))
+        if sup:
+            lines.append("【配角】" + "；".join(_char_fact(c, data) for c in sup))
     if "themes" in keys:
         th = movie.get("themes") or []
-        lines.append("【主题/事件】" + ("；".join(
-            str(t.get("facts") or "") for t in th) if th else "（暂无）"))
+        clean_th = [_sanitize_slot_text(t.get("facts")) for t in th if t.get("facts")]
+        if clean_th:
+            lines.append("【时代事件】" + "；".join(clean_th))
     if "finale" in keys:
         fn = movie.get("finale") or {}
-        lines.append("【结局】" + f"{fn.get('zh') or '未知'}（{fn.get('desc') or ''}）")
+        lines.append("【结局】" + f"{fn.get('zh') or '未尽之约'}（{fn.get('desc') or ''}）")
     return "\n".join(lines)
 
 
 def _cast_names(movie):
-    """人物名单块 (姓名已给定, 全文直接使用)。"""
-    lines = ["人物名单（姓名已给定，全文直接使用）："]
+    """登场人物名单块。"""
+    lines = ["【登场人物】"]
     p = movie.get("protagonist") or {}
     a = movie.get("antagonist") or {}
     for label, c in (("主角", p), ("反派", a)):
         if c.get("name"):
             lines.append(f"- {label}：{c['name']}")
         else:
-            lines.append(f"- {label}：{c.get('role') or '未知身份'}（姓名未给出，以身份代称）")
+            lines.append(f"- {label}：{c.get('role') or '当地人士'}（以身份自然代称）")
     for i, c in enumerate((movie.get("supporting") or [])[:3], 1):
         if c.get("name"):
             lines.append(f"- 配角{i}：{c['name']}")
         else:
-            lines.append(f"- 配角{i}：{c.get('role') or '未知身份'}（姓名未给出，以身份代称）")
+            lines.append(f"- 配角{i}：{c.get('role') or '当地人士'}（以身份自然代称）")
     return "\n".join(lines)
 
 
 # ---------------------------------------------------------------------------
-# 消息构建
+# 消息构建 (接入 prompt_engine 11 体裁戏剧笔调 + 弹性篇幅)
 # ---------------------------------------------------------------------------
 
-def build_title_messages(movie, data):
-    sys_msg = (
-        "你是本刊特约的编剧。本刊的世界完全由本刊资料构成，与真实历史无关。\n\n"
-        + SCREENPLAY_RULE + "\n" + WORLD_FRAME_RULE
-        + "\n为本期剧本拟定一个正式片名：不超过12字，与给定要素一一对应。"
-          "输出时只输出片名一行，紧贴行首。"
+def _screenplay_system_msg(data):
+    """分幕与全剧共用同一 system，最大化前缀缓存命中。"""
+    return (
+        "你是本刊特约剧作家，擅长以富于时代气息与人物张力的文学笔法创作剧本故事。\n\n"
+        + SCREENPLAY_RULE + "\n" + WORLD_FRAME_RULE + "\n" + _currency_rule(data)
     )
-    user_msg = _slots_block(movie, data=data)
+
+
+def build_title_messages(movie, data):
+    slots = _slots_block(movie, data=data)
+    sig = prompt_engine.extract_movie_signals(movie, slots_text=slots)
+    tone = prompt_engine.compose_movie_full_brief(sig)["tone_guide"]
+    sys_msg = (
+        "你是本刊特约剧作家。\n\n"
+        + SCREENPLAY_RULE + "\n" + WORLD_FRAME_RULE
+        + "\n为本期剧作拟定一个凝练贴切、富有戏剧感的正式剧名（2 至 12 字），直接写出剧名一行。"
+    )
+    user_msg = f"{slots}\n\n【体裁气质】\n{tone}"
     return [{"role": "system", "content": sys_msg},
             {"role": "user", "content": user_msg}]
 
 
 def build_act_messages(act_name, act_req, slot_keys, movie, data, title,
-                       prev=None):
-    sys_msg = (
-        "你是本刊特约的编剧。本刊的世界完全由本刊资料构成，与真实历史无关。\n\n"
-        + SCREENPLAY_RULE + "\n" + WORLD_FRAME_RULE + "\n" + _currency_rule(data)
-    )
+                       prev=None, act_idx=None):
+    slots = _slots_block(movie, slot_keys, data=data)
+    if act_idx is None:
+        act_idx = next((i for i, a in enumerate(ACTS) if a[0] == act_name), 0)
+    sig = prompt_engine.extract_movie_signals(movie, act_idx=act_idx, slots_text=slots)
+    brief = prompt_engine.compose_movie_act_brief(act_name, sig)
+    sys_msg = _screenplay_system_msg(data)
+    prev_block = f"【前幕脉络】\n{prev}\n\n" if prev else ""
     user_msg = (
-        f"本期剧本片名已定为《{title}》。\n\n"
-        f"这是本剧的「{act_name}」部分。要求：{act_req}\n\n"
-        f"篇幅要求：本部分正文800–1200字，分为2~4个自然段，段与段之间以空行分隔（Markdown段落）。\n\n"
-        "正文使用Markdown格式，只输出本部分正文。\n\n"
-        "相关数据如下（以资料给出者为限）：\n"
-        + _slots_block(movie, slot_keys, data=data) + "\n\n" + _cast_names(movie)
-        + (f"\n\n前文梗概：{prev}" if prev else "")
+        f"【剧名】《{title}》·「{act_name}」\n\n"
+        f"{prev_block}"
+        f"【本幕设定】\n{slots}\n\n"
+        f"{_cast_names(movie)}\n\n"
+        "【编剧说明】\n"
+        f"笔调：{brief['tone_guide']}\n"
+        f"写法：{brief['dynamic_brief']}\n"
+        f"篇幅：{brief['length_guide']}\n"
+        f"直切「{act_name}」正文落笔，以空行自然分段。"
     )
     return [{"role": "system", "content": sys_msg},
             {"role": "user", "content": user_msg}]
@@ -206,18 +243,19 @@ def build_act_messages(act_name, act_req, slot_keys, movie, data, title,
 
 def build_full_messages(movie, data, title):
     """compact 模式: 一次生成全剧。"""
-    sys_msg = (
-        "你是本刊特约的编剧。本刊的世界完全由本刊资料构成，与真实历史无关。\n\n"
-        + SCREENPLAY_RULE + "\n" + WORLD_FRAME_RULE + "\n" + _currency_rule(data)
-    )
+    slots = _slots_block(movie, data=data)
+    sig = prompt_engine.extract_movie_signals(movie, slots_text=slots)
+    brief = prompt_engine.compose_movie_full_brief(sig)
+    sys_msg = _screenplay_system_msg(data)
     user_msg = (
-        f"本期剧本片名已定为《{title}》。请按给定要素写全剧正文：\n\n"
-        f"篇幅要求：全剧正文1500–2500字，按「序幕与第一幕／第二幕／第三幕与尾声」"
-        "三部分展开，每部分2~3个自然段，段与段之间以空行分隔（Markdown段落），"
-        "各部分之间以Markdown二级标题分隔。\n\n"
-        "正文使用Markdown格式。\n\n"
-        "相关数据如下（以资料给出者为限）：\n"
-        + _slots_block(movie, data=data) + "\n\n" + _cast_names(movie)
+        f"【剧名】《{title}》（全剧）\n\n"
+        f"【全剧设定】\n{slots}\n\n"
+        f"{_cast_names(movie)}\n\n"
+        "【编剧说明】\n"
+        f"笔调：{brief['tone_guide']}\n"
+        f"写法：{brief['dynamic_brief']}\n"
+        f"篇幅：{brief['length_guide']}\n"
+        "直切正文展开，各幕以二级标题分隔、段间空行。"
     )
     return [{"role": "system", "content": sys_msg},
             {"role": "user", "content": user_msg}]
@@ -227,11 +265,32 @@ def build_full_messages(movie, data, title):
 # 生成
 # ---------------------------------------------------------------------------
 
-def _normalize_act(text):
-    """清洗模型输出: 去掉开头的标题行, 单换行统一为空行分隔的段落。"""
+def _normalize_act(text, act_name=None):
+    """清洗模型输出: 剥离开头重复的幕标题/加粗标题/空行，单换行统一为空行段落。"""
     lines = [ln.rstrip() for ln in (text or "").split("\n")]
-    while lines and re.match(r"^#{1,4}\s*", lines[0]):
-        lines.pop(0)
+    bold_re = re.compile(r"^\*\*(.+?)\*\*[:：]?\s*$")
+    while lines:
+        s = lines[0].strip()
+        if not s:
+            lines.pop(0)
+            continue
+        if re.match(r"^#{1,4}\s*", s):
+            lines.pop(0)
+            continue
+        m = bold_re.match(s)
+        if m and (not act_name or act_name in m.group(1) or "幕" in m.group(1) or "尾声" in m.group(1)):
+            lines.pop(0)
+            continue
+        if act_name and s.strip("《》「」【】 ：:") == act_name:
+            lines.pop(0)
+            continue
+        break
+    # 剔除正文中偶发重复输出与本幕同名的二级标题行
+    if act_name:
+        lines = [
+            ln for ln in lines
+            if not re.match(rf"^#{{1,4}}\s*{re.escape(act_name)}\s*$", ln.strip())
+        ]
     body = "\n".join(lines).strip()
     body = re.sub(r"(?<!\n)\n(?!\n)", "\n\n", body)
     return body
@@ -245,7 +304,7 @@ def _generate_title(movie, data, cfg):
         if not lines:
             return "未名之作"
         cand = re.sub(r"^[#\s]*", "", lines[0])
-        cand = re.sub(r"^(?:片名[：:]|标题[：:])?\s*", "", cand).strip("《》 \t")
+        cand = re.sub(r"^(?:片名[：:]|标题[：:]|剧名[：:])?\s*", "", cand).strip("《》 \t")
         if 2 <= len(cand) <= 12:
             return cand
     except Exception as e:
@@ -258,11 +317,11 @@ def _generate_full(movie, data, cfg, title):
     sec_cfg["max_tokens"] = min(cfg.get("max_tokens", 8000), 4000)
     acts = {}
     prev = None
-    for act_name, act_req, slot_keys in ACTS:
+    for idx, (act_name, act_req, slot_keys) in enumerate(ACTS):
         msg = build_act_messages(act_name, act_req, slot_keys, movie, data,
-                                 title, prev=prev)
+                                 title, prev=prev, act_idx=idx)
         text = journal.call_deepseek(msg, sec_cfg).strip()
-        body = _normalize_act(text)
+        body = _normalize_act(text, act_name=act_name)
         acts[act_name] = body
         prev = body[-300:]
     return acts
@@ -279,7 +338,7 @@ def _generate_compact(movie, data, cfg, title):
 def _char_line(prefix, card):
     """登场人物表一行。"""
     if not card or not isinstance(card, dict):
-        return f"- {prefix}（资料未给出人物）"
+        return f"- {prefix}（待定人物）"
     name = card.get("name")
     role = card.get("role") or "未知身份"
     bits = []

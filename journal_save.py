@@ -13911,7 +13911,7 @@ def _movie_themes(rnd, data, snap):
     crime = data.get("crime") or data.get("crime_big") or {}
     if crime:
         ct = crime.get("type") or crime.get("crime_type") or "罪案"
-        candidates.append(("罪案", f"档案记录一宗{ct}案（详见杂志罪案报道）"))
+        candidates.append(("罪案", f"地方突发一宗{ct}案，震动街巷"))
     migs = data.get("migrations") or []
     if migs:
         m0 = migs[0]
@@ -13924,7 +13924,7 @@ def _movie_themes(rnd, data, snap):
         candidates.append(("移民", f"人口迁移：{fr}至{to}，人数{n}"))
     convs = data.get("conversions") or []
     if convs:
-        candidates.append(("改信", f"档案有{len(convs)}个正在改信/同化的人群样本"))
+        candidates.append(("改信", f"境内多处社区正经历改信与文化同化的冲击（涉及{len(convs)}支群体）"))
     sm = snap.get("stock_market") or {}
     if isinstance(sm.get("avg_change"), (int, float)):
         candidates.append(("股市", f"本年度股市平均涨跌{sm['avg_change']}%"))

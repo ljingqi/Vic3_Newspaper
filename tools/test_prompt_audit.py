@@ -169,9 +169,9 @@ def main():
         for msg in journal.build_section_messages(key, d, {}, [], "# 《X》", style=st):
             scan(f"section[{key}].{msg['role']}", msg["content"])
 
-    print("[5] magazine.py 提示词字段 (AST: ARTICLES.req/title 与规则常量)")
+    print("[5] magazine.py 提示词字段 (ARTICLES + POOL + 规则常量)")
     n = scan_articles(os.path.join(ROOT, "magazine.py"))
-    print(f"      扫描 {n} 条板块要求/标题")
+    print(f"      AST 扫描 {n} 条 ARTICLES 要求/标题")
     import magazine
     for name in ("NONFICTION_RULE", "WORLD_FRAME_RULE", "CRIME_TERM_RULE",
                  "STATE_FLAVOR_RULE"):
@@ -180,12 +180,81 @@ def main():
         for sec in (art.get("sections") or []):
             scan(f"ARTICLES[{art.get('key')}].{sec.get('key')}.req",
                  sec.get("req") or "")
+    for pk, art in (magazine.POOL or {}).items():
+        for sec in (art.get("sections") or []):
+            scan(f"POOL[{pk}].{sec.get('key')}.req", sec.get("req") or "")
+    for k, v in (getattr(style, "DOP_NOTES", None) or {}).items():
+        scan(f"DOP_NOTES[{k}]", v)
+    for k, v in (getattr(style, "GOVT_WAR_LENS", None) or {}).items():
+        scan(f"GOVT_WAR_LENS[{k}]", v)
+    for k, v in (getattr(style, "MAGAZINE_VOICES", None) or {}).items():
+        scan(f"MAGAZINE_VOICES[{k}]", v)
+
+    print("[6] movie.py 提示词与样本词清洗审计")
+    import movie
+    for name in ("WORLD_FRAME_RULE", "SCREENPLAY_RULE"):
+        scan(f"movie.{name}", getattr(movie, name, ""))
+    sample_mv = {
+        "term": "新剧",
+        "genre": [{"id": "adventure", "zh": "冒险", "percent": 50},
+                  {"id": "comedy", "zh": "喜剧", "percent": 50}],
+        "setting": {"capital": "太子港", "state": "海地", "era": "1836年"},
+        "protagonist": {"name": "让·皮埃尔", "role": "劳工", "culture": "非裔安的列斯"},
+        "antagonist": {"name": "保罗·杜邦", "role": "地主"},
+        "supporting": [{"name": "玛丽", "role": "农民"}],
+        "themes": [{"facts": "档案有7个正在改信/同化的人群样本"},
+                   {"facts": "档案记录一宗盗窃案（详见杂志罪案报道）"}],
+        "finale": {"zh": "真相大白", "desc": "疑云散尽"},
+    }
+    for m_fn, label in (
+        (movie.build_title_messages(sample_mv, d), "movie.title"),
+        (movie.build_act_messages("序幕与第一幕", "", ("setting", "protagonist", "supporting", "antagonist"), sample_mv, d, "测试剧", act_idx=0), "movie.act0"),
+        (movie.build_act_messages("第二幕", "", ("themes", "protagonist", "antagonist"), sample_mv, d, "测试剧", prev="前幕", act_idx=1), "movie.act1"),
+        (movie.build_full_messages(sample_mv, d, "测试剧"), "movie.full"),
+    ):
+        for msg in m_fn:
+            scan(f"{label}.{msg['role']}", msg["content"])
+            check("样本" not in msg["content"], f"[{label}] 仍含「样本」污染: {msg['content'][:80]}")
+    # 重复幕标题归一化检查
+    normed = movie._normalize_act("\n## 序幕与第一幕\n**序幕与第一幕**\n\n幕启。\n\n## 序幕与第一幕\n场中。", act_name="序幕与第一幕")
+    check("## 序幕与第一幕" not in normed and "**序幕与第一幕**" not in normed,
+          f"[movie._normalize_act] 重复幕标题未清洗: {normed!r}")
+
+    print("[7] 工程流水线腔全仓防回退检查")
+    import prompt_engine
+    eng_re = re.compile(
+        r"按原样书写|按原样使用|照录|照写|照抄|按资料给出|按数据给出|以资料给出|"
+        r"以本提示词给出|相关数据如下|本篇文章标题已定为|本期剧本片名已定为|"
+        r"篇幅要求|输出格式|一字不改|紧贴行首|须与开篇呼应"
+    )
+    eng_targets = [
+        ("style.MATERIAL_HEAD", style.MATERIAL_HEAD),
+        ("movie.WORLD_FRAME_RULE", movie.WORLD_FRAME_RULE),
+        ("movie.SCREENPLAY_RULE", movie.SCREENPLAY_RULE),
+        ("magazine.NONFICTION_RULE", magazine.NONFICTION_RULE),
+        ("magazine.WORLD_FRAME_RULE", magazine.WORLD_FRAME_RULE),
+        ("magazine.CRIME_TERM_RULE", magazine.CRIME_TERM_RULE),
+        ("magazine.STATE_FLAVOR_RULE", magazine.STATE_FLAVOR_RULE),
+    ]
+    for k, _t, req in journal.SECTION_DEFS:
+        eng_targets.append((f"journal.SECTION_DEFS[{k}]", req))
+    for art in magazine.ARTICLES:
+        for sec in art["sections"]:
+            eng_targets.append((f"magazine.ARTICLES[{art['key']}].{sec['key']}", sec["req"]))
+    for pk, art in magazine.POOL.items():
+        for sec in art["sections"]:
+            eng_targets.append((f"magazine.POOL[{pk}].{sec['key']}", sec["req"]))
+    for k, v in prompt_engine.MOVIE_GENRE_TONES.items():
+        eng_targets.append((f"prompt_engine.MOVIE_GENRE_TONES[{k}]", v))
+    for where, text in eng_targets:
+        m = eng_re.search(text or "")
+        check(not m, f"[D 工程腔回退] {where}: 命中「{m.group(0) if m else ''}」")
 
     print()
     if FAIL:
         print(f"共 {len(FAIL)} 项失败")
         return 1
-    print("全部通过 (提示词无数据管道词 / 无元指令 / 无负向措辞)")
+    print("全部通过 (全仓 6 文件无数据管道词 / 无元指令 / 无负向措辞 / 无工程腔)")
     return 0
 
 
