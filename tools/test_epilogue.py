@@ -452,6 +452,13 @@ def test_titles():
     check(body == "正文。", f"卷题未从正文剥离: {body!r}")
     title, _b = E._split_volume("铁路与工厂\n\n正文。", 2)
     check(title == "铁路与工厂", f"无序号卷题解析错误: {title}")
+    title, _b = E._split_volume("卷二·共和初基（1858—1860）\n\n正文。", 2)
+    check(title == "共和初基", f"卷号/年份括注剥离失败: {title}")
+    title, _b = E._split_volume("### 铁轨与账簿：立宪奠基（1836—1857）\n\n正文。", 1)
+    check(title == "铁轨与账簿：立宪奠基", f"含冒号副题解析失败: {title}")
+    check(E._strip_lead_headings("【尾声】\n\n正文。") == "正文。", "首行【尾声】未剥离")
+    check("卷末总束" not in E._normalize_subsections("### 卷末总束\n\n收束段。", []),
+          "机械小标「卷末总束」未剥离")
     title, _b = E._split_volume("这是一句完整的话。", 3)
     check(title == E._volume_title_fallback(3), f"句子不应作卷题: {title}")
 

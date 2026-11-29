@@ -1229,8 +1229,12 @@ def _first_sentence(text):
 def _strip_lead_headings(text):
     lines = (text or "").strip().split("\n")
     i = 0
-    while i < len(lines) and (not lines[i].strip() or lines[i].lstrip().startswith("#")):
-        i += 1
+    while i < len(lines):
+        s = lines[i].strip()
+        if not s or s.startswith("#") or re.match(r"^【(?:序论|导言|尾声|结语)】$", s):
+            i += 1
+            continue
+        break
     return "\n".join(lines[i:]).strip()
 
 
@@ -1747,7 +1751,7 @@ def _draft_many(cfg, items):
 
 
 def _split_volume(text, no):
-    """把模型输出拆成 (卷题, 正文); 卷题是首行短句, 缺失时用回退题。"""
+    """把模型输出拆成 (卷题, 正文); 自动剥离卷号前缀、起止年括注与引号/书名号。"""
     text = (text or "").strip()
     lines = text.split("\n")
     title = ""
@@ -1756,8 +1760,10 @@ def _split_volume(text, no):
         i += 1
     if i < len(lines):
         head = lines[i].strip().lstrip("#").strip()
-        head = re.sub(r"^第[一二三四五六七八九十\d]+卷[　\s、.．:：]*", "", head).strip()
-        if head and len(head) <= 24 and not re.search(r"[。！？，、；：]", head):
+        head = re.sub(r"^(?:第[一二三四五六七八九十\d]+卷|卷[一二三四五六七八九十\d]+)[·•　\s、.．:：\-—]*", "", head).strip()
+        head = re.sub(r"[（(]\s*\d{4}\s*[—–\-至~～]\s*\d{4}\s*年?\s*[）)]\s*$", "", head).strip()
+        head = head.strip("《》「」\"' ")
+        if head and len(head) <= 24 and not re.search(r"[。！？，；]", head):
             title = head
             lines = lines[i + 1:]
     body = "\n".join(lines).strip()
@@ -1766,25 +1772,29 @@ def _split_volume(text, no):
 
 SECTION_RE = re.compile(r"^#{1,4}\s*(?:[一二三四五六]、)?\s*(.+?)\s*$")
 CLOSING_RE = re.compile(r"^#{1,4}\s*(本卷之变|本期之变)\s*[:：]?\s*$")
+_DROP_HEADING_RE = re.compile(r"^#{1,4}\s*(?:卷末总束|卷末收束|本卷总束|结语|小结)\s*[:：]?\s*$")
 _LEAKED_BLOCK_TAG_RE = re.compile(
     r"【(?:逐年国情|财政收支|对外贸易|大事编年|本卷战事|制度与立法|"
-    r"人口与社会|技术演进|同期世界|天下大势|大事记|本卷概览|撰稿说明)】"
+    r"人口与社会|技术演进|同期世界|天下大势|大事记|本卷概览|撰稿说明|序论|尾声|导言|结语)】"
 )
 
 
 def _clean_epilogue_prose(text):
-    """确定性清洗偶发泄入正文的史料块标签（如【天下大势】）。"""
+    """确定性清洗偶发泄入正文的史料块标签（如【天下大势】【尾声】）。"""
     return _LEAKED_BLOCK_TAG_RE.sub("", text or "")
 
 
 def _normalize_subsections(body, subsecs=None):
-    """规范卷内节标题为 ### 级，清理偶发块标签，兼容旧式「本卷之变」并回正文。"""
+    """规范卷内节标题为 ### 级，清理偶发块标签，剥离机械总束小标，兼容旧式「本卷之变」。"""
     subsecs = list(subsecs or [])
     lines = _clean_epilogue_prose(body).split("\n")
     out = []
     i = 0
     while i < len(lines):
         s = lines[i].strip()
+        if _DROP_HEADING_RE.match(s):
+            i += 1
+            continue
         m_close = CLOSING_RE.match(s)
         if m_close:
             j = i + 1
