@@ -3881,7 +3881,11 @@ def _render_pop_igs(obj, data=None):
         line = "- 政治阵营：该人群前三利益集团为" + "、".join(segs)
         una = obj.get("unaffiliated_pct")
         if isinstance(una, (int, float)) and una >= 0.5:
-            line += f"，其余约{una:.0f}%为无政治阵营"
+            sol_v = obj.get("sol")
+            if una >= 55 and isinstance(sol_v, (int, float)) and sol_v < 13:
+                line += f"，其余约{una:.0f}%为无政治阵营（多数人为生计奔忙而未入党派）"
+            else:
+                line += f"，其余约{una:.0f}%为无政治阵营"
         L.append(line)
     elif obj.get("interest_group"):
         ig = obj.get("interest_group")
@@ -4208,6 +4212,91 @@ def _family_budget_lines(fi, unit, rate=None):
     if pop > 0:
         L.append(f"- 家庭人均月收入：约{_m(total_inc / pop)}"
                  f"（全家{pop}口均摊）；人均月支出约{_m(total_exp / pop)}")
+    return L
+
+
+def _household_tension_lines(fi, unit, rate=None):
+    """家计余量、采买痛点与家底安全垫（确定性语义提炼，至多 2 行）。
+    紧日子（SoL<15）算清刚性开销后的月度余钱或倒贴，并标出显著溢价（>=18%）的篮中商品；
+    优渥家庭（SoL>=15 且有分红）点出分红占月入比重所提供的安全垫与退路。"""
+    if not isinstance(fi, dict):
+        return []
+    L = []
+    sol = fi.get("sol")
+    wealth = fi.get("wealth")
+    r = fi.get("budget_rates") or {}
+    if r and isinstance(sol, (int, float)):
+        n = int(fi.get("children_count") or 0)
+        wife_works = bool(fi.get("wife_works"))
+        workers = 1 + (1 if wife_works else 0)
+        deps = n + (0 if wife_works else 1)
+        pop = workers + deps
+
+        def _amt(key, denom):
+            return (r.get(key) or 0) * denom
+
+        def _m(v):
+            return format_money(v, unit, rate)
+
+        inv = _amt("dividends", workers)
+        if inv > 1e-9:
+            try:
+                from journal_save import _pool_pop_class
+            except Exception:
+                _pool_pop_class = None
+            sc = (_pool_pop_class({"social_class": fi.get("social_class")})
+                  if _pool_pop_class is not None else fi.get("social_class"))
+            if sc == "lower_class":
+                inv = 0.0
+        total_inc = (_amt("wage", workers) + _amt("dependent", deps)
+                     + _amt("welfare", workers) + inv
+                     + _amt("subsistence", workers) + _amt("other", workers)
+                     + _amt("transfers", workers))
+        total_exp = (_amt("goods", workers) + _amt("income_tax", workers)
+                     + _amt("consumption_tax", workers)
+                     + _amt("dividend_tax", workers) + _amt("poll_tax", pop))
+        bal = total_inc - total_exp
+        if sol < 15:
+            if bal >= 0 and total_inc > 1e-9 and (bal / total_inc) < 0.12:
+                L.append(
+                    f"- 家计余量：口粮与税捐等刚性开销占去大头，"
+                    f"全月可腾挪余钱仅约{_m(bal)}，一遇添衣修屋或病痛便捉襟见肘"
+                )
+            elif bal < 0 and (wealth is None
+                              or (isinstance(wealth, (int, float))
+                                  and wealth < 15)):
+                L.append(
+                    f"- 家计余量：月入抵不过口粮与税捐开销，"
+                    f"每月倒贴约{_m(abs(bal))}，靠微薄积蓄与省吃俭用硬撑"
+                )
+        elif inv > 1e-9 and total_inc > 1e-9:
+            div_share = inv / total_inc * 100.0
+            L.append(
+                f"- 家底与退路：除薪俸外另有稳定分红进项"
+                f"（约占月入{div_share:.0f}%），家底宽裕，"
+                f"足以从容应对市面起伏与子女教养"
+            )
+    if isinstance(sol, (int, float)) and sol < 15:
+        cgoods = fi.get("consumption_goods") or []
+        hot = [
+            g for g in cgoods
+            if isinstance(g, dict) and g.get("name")
+            and isinstance(g.get("dev_pct"), (int, float))
+            and g["dev_pct"] >= 18
+        ]
+        if hot:
+            hot.sort(key=lambda g: -g["dev_pct"])
+            top = hot[:2]
+            if len(top) == 1:
+                names = top[0]["name"]
+                pct_s = f"高约{top[0]['dev_pct']:.0f}%"
+            else:
+                names = f"{top[0]['name']}、{top[1]['name']}"
+                pct_s = f"分别高约{top[0]['dev_pct']:.0f}%与{top[1]['dev_pct']:.0f}%"
+            L.append(
+                f"- 采买痛点：篮中{names}市价显著偏高"
+                f"（较常年基准{pct_s}），日常采买尤须精打细算、能省则省"
+            )
     return L
 
 
@@ -6410,6 +6499,7 @@ def render_family(data, style=None):
                      f"受抚养人口{dependents}人，受抚养比例约{dr * 100:.1f}%）"
                      f"——以下收支为该人群全体居民合计，采访家庭为其代表")
         L.extend(_legacy_budget_lines(fi, unit, rate))
+    L.extend(_household_tension_lines(fi, unit, rate))
     L.extend(investment_outcome_lines(
         data.get("tech_keys"), data.get("stock_market"), region,
         (fi.get("budget_rates") or {}).get("dividends", 0.0),
@@ -6583,6 +6673,7 @@ def render_peer(data, style=None):
                      f"受抚养人口{dependents}人，受抚养比例约{dr * 100:.1f}%）"
                      f"——以下收支为该人群全体居民合计，采访家庭为其代表")
         L.extend(_legacy_budget_lines(peer, unit, rate))
+    L.extend(_household_tension_lines(peer, unit, rate))
     L.extend(investment_outcome_lines(
         data.get("tech_keys"), data.get("stock_market"), region,
         (peer.get("budget_rates") or {}).get("dividends", 0.0),
@@ -6740,6 +6831,7 @@ def render_unemployed(data, style=None):
                      f"受抚养人口{dependents}人，受抚养比例约{dr * 100:.1f}%）"
                      f"——以下收支为该人群全体居民合计，采访家庭为其代表")
         L.extend(_legacy_budget_lines(uni, unit, rate))
+    L.extend(_household_tension_lines(uni, unit, rate))
     L.extend(investment_outcome_lines(
         data.get("tech_keys"), data.get("stock_market"), region,
         (uni.get("budget_rates") or {}).get("dividends", 0.0),
