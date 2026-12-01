@@ -396,7 +396,7 @@ def _acceptance_zh(status):
     """接受度状态 key → 中文区间文字; 未知返回 None。"""
     if not status:
         return None
-    return journal.ACCEPTANCE_NAMES.get(status, status)
+    return journal.ACCEPTANCE_NAMES.get(status)
 
 
 def _war_article_variant(data):
@@ -774,8 +774,9 @@ def _facts_soldier(m, data, peacetime=False):
         lines.append("当前我国无战事记录。")
         dom = _garrison_tone(m)
         tone_name, _tone_req = ACCEPTANCE_GARRISON_TONES.get(dom, (None, None))
-        if dom and tone_name:
-            lines.append(f"驻地军民关系基调：{tone_name}（当地接受度为{_acceptance_zh(dom)}）。")
+        acc_dom = _acceptance_zh(dom)
+        if dom and tone_name and acc_dom:
+            lines.append(f"驻地军民关系基调：{tone_name}（当地接受度为{acc_dom}）。")
     formations = m.get("formations") or []
     units = m.get("units") or []
     if formations or units:
@@ -1156,8 +1157,11 @@ def _facts_migrants(m, data):
         return "本年无本国州份迁出记录（可据人口与文化构成写平静的一年）。"
     lines = ["本国各州迁出记录："]
     for r in migs[:3]:
-        origin = r.get("origin_state") or "未知州"
-        target = r.get("target_name") or r.get("target_state") or "未知州"
+        origin = r.get("origin_state")
+        target = r.get("target_name") or r.get("target_state")
+        n = r.get("num_people")
+        if not origin or not target or not isinstance(n, (int, float)) or n < 1:
+            continue
         cul = r.get("culture_zh")
         rel = r.get("religion_zh")
         if rel and cul:
@@ -1168,14 +1172,12 @@ def _facts_migrants(m, data):
             who = f"的{rel}信徒"
         else:
             who = ""
-        n = r.get("num_people")
-        n_txt = f"约{_fmt_int(n)}人" if n is not None else "人数未知"
+        n_txt = f"约{_fmt_int(n)}人"
         acc = _acceptance_zh(r.get("target_acceptance_status"))
-        if acc:
-            acc_txt = f"，在新家园接受度为{acc}"
-        else:
-            acc_txt = "，在新家园接受度未知"
+        acc_txt = f"，在新家园接受度为{acc}" if acc else ""
         lines.append(f"- 从{origin}迁入{target}{who}，共{n_txt}{acc_txt}。")
+    if len(lines) == 1:
+        return "本年无本国州份迁出记录（可据人口与文化构成写平静的一年）。"
     ck = next((r.get("culture_key") for r in migs if r.get("culture_key")), None)
     blk = _mag_person_names(data, "migration_change", [("移民代表", ck)])
     if blk:

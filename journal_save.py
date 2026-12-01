@@ -14455,7 +14455,7 @@ def build_magazine_data(melted, snap, folder, year, ctx=None,
     export_pop_fingerprint(pops, folder, year)
 
     # 新家园接受度: 按 (目标州, 文化id) 汇总同文化POP的接受状态,
-    # 供移民板块以区间文字描述「在新家园的接受度」; 目标州无同文化样本时保持未知。
+    # 供移民板块以区间文字描述「在新家园的接受度」; 目标州无同文化样本时整句不写。
     acc_by_state_culture = {}
     for _pid, obj in pops.items():
         st = obj.get("location")

@@ -772,10 +772,7 @@ def _fiscal_lines(camp, period):
         return ""
     revenue_bits = J.revenue_share_bits(last)
     if revenue_bits:
-        rows.append(f"岁入（{last_year}年）：" + "、".join(revenue_bits) + "。")
-        tax_share = last.get("tax_to_revenue")
-        if isinstance(tax_share, (int, float)):
-            rows.append(f"税收占岁入：{tax_share:.1f}%。")
+        rows.append(f"岁入构成（{last_year}年）：" + "、".join(revenue_bits) + "。")
     else:
         tax = last.get("tax_shares") or {}
         tax_bits = []

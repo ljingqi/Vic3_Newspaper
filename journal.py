@@ -2859,10 +2859,7 @@ def _fiscal_lines(data):
     lines = [head]
     revenue_bits = revenue_share_bits(fiscal)
     if revenue_bits:
-        lines.append("- 岁入构成（占岁入）：" + "、".join(revenue_bits))
-        tax_share = fiscal.get("tax_to_revenue")
-        if isinstance(tax_share, (int, float)):
-            lines.append(f"- 税收占岁入：{tax_share:.1f}%")
+        lines.append("- 岁入构成：" + "、".join(revenue_bits))
     else:
         # 旧快照没有岁入分项时回退到「税项占税收」, 保证 1836–1850 不空白
         tax_bits = []

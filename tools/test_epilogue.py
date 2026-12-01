@@ -330,11 +330,12 @@ def test_fiscal_block():
     c = make_camp(14)
     ps = E.periodize(c)
     text = E._fiscal_lines(c, ps[0])
-    for token in ("岁入", "岁出", "赤字", "岁入（", "铸币收入", "条约收入",
-                  "税收占岁入", "支出",
+    for token in ("岁入", "岁出", "赤字", "岁入构成（", "铸币收入", "条约收入",
+                  "支出",
                   "陆军支出", "海军支出", "官僚", "大学", "艺术学院", "建设",
                   "国债利息", "外交协定", "占GDP"):
         check(token in text, f"财政块缺 {token}: {text}")
+    check("税收占岁入" not in text, "财政块仍附带税收占比行")
     block = E.volume_block(c, ps[0], ["经济与财政"])
     check("【财政收支】" in block, "卷材料缺【财政收支】标题")
     shared, vols = E.build_materials(c, ps)
@@ -352,9 +353,11 @@ def test_fiscal_newspaper():
     data = dict(make_camp(1)["first"])
     econ = J.render_econ(data)
     for token in ("国家财政", "岁入", "岁出", "赤字", "占GDP", "岁入构成",
-                  "铸币收入", "条约收入", "税收占岁入", "陆军支出", "海军支出",
+                  "铸币收入", "条约收入", "陆军支出", "海军支出",
                   "官僚", "大学", "艺术学院", "建设", "国债利息", "外交协定"):
         check(token in econ, f"经济要闻财政块缺 {token}: {econ}")
+    check("税收占岁入" not in econ, "岁入构成仍附带税收占比行")
+    check("岁入构成（" not in econ, "岁入构成仍带括注")
     cfg = {"style_system": "legacy", "newspaper_style": J.DEFAULT_STYLE}
     msgs = J.build_section_messages("econ", data, cfg, [], "# 《测试报》")
     user = msgs[1]["content"]
