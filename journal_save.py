@@ -4527,9 +4527,11 @@ def _self_owned_kind(btype):
         return "laborer", "当地劳动力"
     if _is_company_building_type(btype):
         return "company", "公司"
+    if btype.startswith("building_subsistence_"):
+        return "workforce", "当地农户"
     if (btype in _WORKFORCE_SELF_OWNED_TYPES
             or btype.startswith(_WORKFORCE_SELF_OWNED_PREFIXES)):
-        return "workforce", "本楼从业者"
+        return "workforce", "本处从业者"
     return "laborer", "当地劳动力"
 
 
@@ -4599,6 +4601,7 @@ def _owner_building_info(data, ob, objs=None, workforce=None):
         "building_id": ob,
         "building_type": bt,
         "building_zh": bzh,
+        "state_id": st,
         "state_zh": _state_zh_cached(data, st) if st is not None else None,
     }
     if _is_company_building_type(bt):
@@ -4645,7 +4648,7 @@ def _ownership_holders(data, bid, player_id=None, building_obj=None,
     btype = building_obj.get("building")
     self_kind, self_zh = _self_owned_kind(btype)
     idx = _ownership_index(data)
-    by_kind = {}   # kind -> {"levels": n, "owner_bids": {ob: levels}}
+    by_kind = {}   # kind -> {"levels": n, "owner_bids": {ob: levels}, "owner_ctrys": {c: levels}}
     for oid in owners:
         oe = idx["by_oid"].get(oid)
         if not oe:
@@ -4655,12 +4658,14 @@ def _ownership_holders(data, bid, player_id=None, building_obj=None,
         if "country" in ident:
             c = ident["country"]
             k = "state" if c == owner_ctry else "foreign"
-            d = by_kind.setdefault(k, {"levels": 0, "owner_bids": {}})
+            d = by_kind.setdefault(k, {"levels": 0, "owner_bids": {}, "owner_ctrys": {}})
             d["levels"] += lv
+            if k == "foreign" and c is not None:
+                d["owner_ctrys"][c] = d["owner_ctrys"].get(c, 0) + lv
             continue
         ob = ident.get("building")
         if ob == bid:
-            d = by_kind.setdefault(self_kind, {"levels": 0, "owner_bids": {}})
+            d = by_kind.setdefault(self_kind, {"levels": 0, "owner_bids": {}, "owner_ctrys": {}})
             d["levels"] += lv
             continue
         ob_bt, ob_st = _building_head(data, ob)
@@ -4677,9 +4682,10 @@ def _ownership_holders(data, bid, player_id=None, building_obj=None,
                  if (_ref is not None and _ref != owner_ctry) else "company")
         else:
             k = "foreign" if (octry is not None and octry != owner_ctry) else "private"
-        d = by_kind.setdefault(k, {"levels": 0, "owner_bids": {}})
+        d = by_kind.setdefault(k, {"levels": 0, "owner_bids": {}, "owner_ctrys": {}})
         d["levels"] += lv
         d["owner_bids"][ob] = d["owner_bids"].get(ob, 0) + lv
+    ctry_names = None
     holders = []
     for k, v in sorted(by_kind.items(),
                        key=lambda kv: (-kv[1]["levels"],
@@ -4687,73 +4693,171 @@ def _ownership_holders(data, bid, player_id=None, building_obj=None,
         lv = v["levels"]
         if not lv:
             continue
+        zh_label = self_zh if k == self_kind else _OWNERSHIP_HOLDER.get(k, k)
         h = {"kind": k,
-             "zh": _OWNERSHIP_HOLDER.get(k, k),
+             "zh": zh_label,
              "levels": int(round(lv)),
              "pct": round(lv / total * 100, 1) if total else None}
         if k in ("workforce", "laborer"):
             wf = _workforce_summary(workforce, bid)
             if wf:
                 h["workforce"] = wf
-        elif k in ("private", "company", "foreign_company"):
-            if v["owner_bids"]:
-                ob = max(v["owner_bids"], key=v["owner_bids"].get)
+        elif k in ("private", "company", "foreign_company", "foreign"):
+            owner_list = []
+            for ob, olv in sorted(v["owner_bids"].items(),
+                                  key=lambda kv: -kv[1]):
                 info = _owner_building_info(data, ob, objs=objs,
-                                           workforce=workforce)
+                                            workforce=workforce)
                 if info:
-                    h["owner"] = info
+                    info = dict(info,
+                                levels=int(round(olv)),
+                                pct=round(olv / total * 100, 1) if total else None)
+                    owner_list.append(info)
+            if k == "foreign" and v["owner_ctrys"]:
+                if ctry_names is None:
+                    try:
+                        _idx, _gp, _dp = _build_indexes(data)
+                        ctry_names = build_country_id_names(data, _idx)
+                    except Exception:
+                        ctry_names = {}
+                for oc, olv in sorted(v["owner_ctrys"].items(),
+                                      key=lambda kv: -kv[1]):
+                    owner_list.append({
+                        "country_id": oc,
+                        "country_zh": ctry_names.get(oc),
+                        "levels": int(round(olv)),
+                        "pct": round(olv / total * 100, 1) if total else None,
+                    })
+            if owner_list:
+                owner_list.sort(key=lambda x: -(x.get("levels") or 0))
+                h["owner"] = owner_list[0]
+                h["owners"] = owner_list
         holders.append(h)
     return holders, total
 
 
-def _ownership_sentence(holders):
-    """按持有人明细生成一句话; 混合时只列份额前三。无数据返回 None。"""
+def _local_division_label(where_or_div):
+    """按州/省/殖民地后缀自适应当地称谓: 州→本州, 省→本省, 其余→本地。"""
+    s = (where_or_div or "").strip()
+    if s.endswith("州"):
+        return "本州"
+    if s.endswith("省"):
+        return "本省"
+    return "本地"
+
+
+def _strip_div_suffix(name):
+    return re.sub(r"(?:州|省|殖民地)$", "", (name or "").strip())
+
+
+def _ownership_entities(holders):
+    """将按 kind 聚合的 holders 展开为具体持有人实体列表 (按份额降序)。"""
+    entities = []
+    for h in (holders or []):
+        k = h.get("kind")
+        owners = h.get("owners")
+        if owners:
+            for ow in owners:
+                entities.append({
+                    "kind": k,
+                    "zh": h.get("zh"),
+                    "levels": ow.get("levels") or h.get("levels") or 0,
+                    "pct": ow.get("pct") if ow.get("pct") is not None else (h.get("pct") or 0),
+                    "owner": ow,
+                })
+        elif h.get("owner"):
+            entities.append({
+                "kind": k,
+                "zh": h.get("zh"),
+                "levels": h.get("levels") or 0,
+                "pct": h.get("pct") or 0,
+                "owner": h["owner"],
+            })
+        else:
+            entities.append({
+                "kind": k,
+                "zh": h.get("zh"),
+                "levels": h.get("levels") or 0,
+                "pct": h.get("pct") or 0,
+                "owner": None,
+            })
+    entities.sort(key=lambda e: (-(e.get("pct") or 0), -(e.get("levels") or 0)))
+    return entities
+
+
+def _format_holder_entity(ent, local_state_id=None, local_state_zh=None,
+                          local_label="本州"):
+    """单个持有人实体 → 自然中文称谓 (当地用本州/本省/本地, 外地用州名)。"""
+    kind = ent.get("kind")
+    ow = ent.get("owner") or {}
+    if kind == "state":
+        return "国家"
+    if kind == "foreign_company":
+        cname = ow.get("company_name") or ow.get("building_zh")
+        ctry = ow.get("company_country_zh")
+        if ctry and cname:
+            return f"{ctry}的{cname}"
+        return cname or "外国公司"
+    if kind in ("private", "company"):
+        name = ow.get("company_name") or ow.get("building_zh")
+        if name:
+            ow_sid = ow.get("state_id")
+            ow_szh = ow.get("state_zh")
+            is_local = (
+                (local_state_id is not None and ow_sid is not None
+                 and ow_sid == local_state_id)
+                or (local_state_zh and ow_szh
+                    and _strip_div_suffix(ow_szh) == _strip_div_suffix(local_state_zh))
+            )
+            if is_local:
+                return f"{local_label}{name}"
+            if ow_szh:
+                return f"{ow_szh}的{name}"
+            return name
+        return ent.get("zh") or ("公司" if kind == "company" else "私人")
+    if kind == "foreign":
+        if ow.get("country_zh"):
+            return f"{ow['country_zh']}政府"
+        if ow.get("building_zh"):
+            if ow.get("state_zh"):
+                return f"{ow['state_zh']}的{ow['building_zh']}"
+            return f"外国{ow['building_zh']}"
+        return "外国"
+    if kind in ("workforce", "laborer"):
+        zh = ent.get("zh")
+        if zh == "本楼从业者":
+            return "本处从业者"
+        return zh or ("当地劳动力" if kind == "laborer" else "本处从业者")
+    return ent.get("zh") or kind or "未知持有人"
+
+
+def _formatted_holder_names(holders, local_state_id=None, local_state_zh=None,
+                            local_label="本州"):
+    """holders → 去重后的具体持有人称谓列表 (按份额降序)。"""
+    names = []
+    for ent in _ownership_entities(holders):
+        nm = _format_holder_entity(
+            ent, local_state_id=local_state_id,
+            local_state_zh=local_state_zh, local_label=local_label)
+        if nm and nm not in names:
+            names.append(nm)
+    return names
+
+
+def _ownership_sentence(holders, local_state_id=None, local_state_zh=None,
+                        local_label="本州"):
+    """按具体持有人生成单层自然句 (消除双层括号); 无数据返回 None。"""
     if not holders:
         return None
-    items = sorted(holders,
-                   key=lambda h: (-(h.get("pct") or 0),
-                                  _OWNERSHIP_ORDER_ALL.index(h.get("kind"))))
-
-    def _extra(h):
-        extras = []
-        wf = h.get("workforce") or []
-        if wf:
-            top = "、".join(x.get("zh") or x.get("pop_type") for x in wf[:2])
-            if top:
-                extras.append("从业者以" + top + "为主")
-        ow = h.get("owner")
-        kind = h.get("kind")
-        if kind in ("private", "company", "foreign_company") and ow:
-            cname = ow.get("company_name")
-            if cname:
-                # 公司份额: 外国公司带母国 (区域总部可设在别国), 本国公司带州
-                if ow.get("company_country_zh") and kind == "foreign_company":
-                    extras.append("业主为" + ow["company_country_zh"] + "的" + cname)
-                else:
-                    place = "的".join(x for x in (ow.get("state_zh"), cname) if x)
-                    if place:
-                        extras.append("业主为" + place)
-            elif ow.get("building_zh"):
-                place = "的".join(x for x in (ow.get("state_zh"),
-                                              ow.get("building_zh")) if x)
-                if place:
-                    extras.append("业主为" + place)
-        return "、".join(extras)
-
-    top = items[0]
-    share = top.get("pct") or 0
-    verb = "持有" if top.get("kind") in ("company", "foreign_company") else "所有"
-    zh = top.get("zh") or top.get("kind") or "未知持有人"
-    extra = _extra(top)
-    if share >= 100 - 1e-6:
-        return (f"该建筑物完全由{zh}{verb}"
-                + (f"（{extra}）" if extra else ""))
-    if share > 50:
-        return (f"该建筑物主要由{zh}{verb}"
-                + (f"（{extra}）" if extra else ""))
-    parts = "、".join(f"{h.get('zh') or h.get('kind')}约{h.get('pct', 0):.0f}%"
-                      for h in items[:3])
-    return f"该建筑物所有权构成：{parts}"
+    names = _formatted_holder_names(
+        holders, local_state_id=local_state_id,
+        local_state_zh=local_state_zh, local_label=local_label)
+    if not names:
+        return None
+    if len(names) == 1:
+        return f"该建筑物由{names[0]}完全持有"
+    joined = "、".join(names[:3]) + ("等" if len(names) > 3 else "")
+    return f"该建筑物由{joined}共同持有"
 
 
 def _pops_by_state(data, state_ids, pops_index=None):
@@ -4959,7 +5063,9 @@ def _pick_interview_set(data, state_ids, ig_slots=None, building_map=None, price
         holders, _own_total = _ownership_holders(
             data, bid, cid, building_obj=bobj, objs=building_objs,
             workforce=_workforce_by_building(pops_index))
-        summary = _ownership_sentence(holders)
+        summary = _ownership_sentence(
+            holders, local_state_id=sid, local_state_zh=region_name,
+            local_label=_local_division_label(division or ""))
         if holders:
             own_block = {"summary": summary, "holders": holders}
     common = dict(region_name=region_name, region_key=region_key, ig_slots=ig_slots,
@@ -6841,7 +6947,9 @@ def _pool_building_text(melted, ctx, cid, bid, obj, loc, gm, pops=None, place=No
         holders, _t = _ownership_holders(
             melted, bid, cid, building_obj=obj,
             workforce=_workforce_by_building(pops))
-        own = _ownership_sentence(holders)
+        own = _ownership_sentence(
+            holders, local_state_id=obj.get("state"),
+            local_state_zh=state, local_label=_local_division_label(state))
         if own:
             bits.append(own)
     except Exception:
@@ -15281,17 +15389,26 @@ def _assemble_ruler_activity(melted, snap, country_id, buildings_index=None,
                 where = _place(st.get("name"), bool(st.get("name")),
                                st.get("division")) \
                     if st.get("name") else (capital or "某地")
-                own = ""
                 # 金融区/庄园的自持份额天然属于本楼从业者, 追加所有权说明只是同义反复
                 if bid is not None and btype not in _RULER_NO_OWNERSHIP_TYPES:
                     bobj = (building_objs or {}).get(bid)
                     holders, _t = _ownership_holders(
                         melted, bid, country_id, building_obj=bobj,
                         objs=building_objs, workforce=workforce_map)
-                    own_sentence = _ownership_sentence(holders)
-                    if own_sentence:
-                        own = f"（{own_sentence}）"
-                return f"{ruler}视察了位于{where}的{bld}{own}", kind, None
+                    local_label = _local_division_label(where)
+                    names = _formatted_holder_names(
+                        holders, local_state_id=st.get("id"),
+                        local_state_zh=st.get("name"),
+                        local_label=local_label)
+                    if len(names) == 1:
+                        return (f"{ruler}视察了位于{where}，由{names[0]}完全持有的{bld}",
+                                kind, None)
+                    if len(names) >= 2:
+                        joined = ("、".join(names[:3])
+                                  + ("等" if len(names) > 3 else ""))
+                        return (f"{ruler}视察了位于{where}的{bld}"
+                                f"（该建筑物由{joined}共同持有）", kind, None)
+                return f"{ruler}视察了位于{where}的{bld}", kind, None
         elif kind == "cabinet_meeting":
             leaders = [g.get("leader_name") for g in igs
                        if g.get("in_government") and g.get("leader_name")]

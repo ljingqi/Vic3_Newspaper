@@ -5123,18 +5123,94 @@ def _legacy_budget_lines(fi, unit, rate=None):
 
 
 _RULER_REDUNDANT_OWN_RE = re.compile(
-    r"（该建筑物(?:完全|主要)由本楼从业者(?:所有|持有)（[^（）]*））")
+    r"（该建筑物(?:完全|主要)由(?:本楼从业者|本处从业者)(?:所有|持有)(?:（[^（）]*）)?）")
 # 金融区/庄园的自持份额天然属于本楼从业者, 不向模型追加同义反复的所有权说明
 _REDUNDANT_OWNERSHIP_WORKPLACES = ("金融区", "庄园宅邸")
+_RULER_LEGACY_SINGLE_RE = re.compile(
+    r"^(?P<ruler>.+?)视察了位于(?P<where>[^的]+)的(?P<bld>[^（]+)"
+    r"（该建筑物完全由(?P<kind>私人|公司|外国公司|国家|本楼从业者|本处从业者|当地农户|当地劳动力|外国)(?:所有|持有)"
+    r"(?:（(?:持有者|业主)为(?P<owner>[^（）]+)）|(?:（[^（）]*）))?）$"
+)
+_RULER_LEGACY_MAJOR_RE = re.compile(
+    r"^(?P<ruler>.+?)视察了位于(?P<where>[^的]+)的(?P<bld>[^（]+)"
+    r"（该建筑物主要由(?P<kind>[^（）]+?)(?:所有|持有)"
+    r"(?:（(?:持有者|业主)为(?P<owner>[^（）]+)）|(?:（[^（）]*）))?）$"
+)
+_RULER_LEGACY_MIXED_RE = re.compile(
+    r"^(?P<ruler>.+?)视察了位于(?P<where>[^的]+)的(?P<bld>[^（]+)"
+    r"（该建筑物所有权构成：(?P<parts>[^（）]+)）$"
+)
 
 
-def _strip_redundant_ruler_ownership(text):
-    """旧快照兼容: 统治者视察金融区/庄园时去掉冗余所有权括注。"""
+def _local_div_label(where):
+    s = (where or "").strip()
+    if s.endswith("州"):
+        return "本州"
+    if s.endswith("省"):
+        return "本省"
+    return "本地"
+
+
+def _localize_owner_label(owner, where):
+    """把「圣萨尔瓦多的庄园宅邸」在「圣萨尔瓦多州」下改写为「本州庄园宅邸」(省→本省, 其余→本地)。"""
+    if not owner or not where:
+        return owner
+    base = re.sub(r"(?:州|省|殖民地)$", "", where.strip())
+    if base and owner.startswith(base + "的"):
+        return _local_div_label(where) + owner[len(base) + 1:]
+    return owner
+
+
+def _normalize_ruler_activity(text):
+    """统治者视察句式规范化 (兼容存量 raw_*.json / magazine_*.json):
+    1. 视察金融区/庄园时去掉冗余自持括注;
+    2. 单一持有改为前置定语「位于{where}，由{X}完全持有的{bld}」(当地自适应本州/本省/本地);
+    3. 共有产权改为单层括注「（该建筑物由{X}、{Y}共同持有）」。"""
     if not text:
         return text
-    if "金融区" not in text and "庄园" not in text:
-        return text
-    return _RULER_REDUNDANT_OWN_RE.sub("", text)
+    if "金融区" in text or "庄园" in text:
+        text = _RULER_REDUNDANT_OWN_RE.sub("", text)
+    m = _RULER_LEGACY_SINGLE_RE.match(text)
+    if m:
+        ruler, where, bld = m.group("ruler"), m.group("where"), m.group("bld")
+        owner = m.group("owner")
+        kind = m.group("kind")
+        if owner:
+            holder = _localize_owner_label(owner, where)
+        elif kind == "本楼从业者":
+            holder = "当地农户" if bld.startswith("自给") else "本处从业者"
+        else:
+            holder = kind
+        return f"{ruler}视察了位于{where}，由{holder}完全持有的{bld}"
+    m = _RULER_LEGACY_MAJOR_RE.match(text)
+    if m:
+        ruler, where, bld = m.group("ruler"), m.group("where"), m.group("bld")
+        owner = m.group("owner")
+        kind = m.group("kind")
+        if owner:
+            holder = _localize_owner_label(owner, where)
+        elif kind == "本楼从业者":
+            holder = "当地农户" if bld.startswith("自给") else "本处从业者"
+        else:
+            holder = kind
+        return f"{ruler}视察了位于{where}的{bld}（该建筑物由{holder}等共同持有）"
+    m = _RULER_LEGACY_MIXED_RE.match(text)
+    if m:
+        ruler, where, bld, parts = (
+            m.group("ruler"), m.group("where"), m.group("bld"), m.group("parts"))
+        items = []
+        for p in parts.split("、"):
+            p = re.sub(r"约\d+(?:\.\d+)?%", "", p).strip()
+            if p == "本楼从业者":
+                p = "当地农户" if bld.startswith("自给") else "本处从业者"
+            if p and p not in items:
+                items.append(p)
+        if items:
+            return f"{ruler}视察了位于{where}的{bld}（该建筑物由{'、'.join(items[:3])}共同持有）"
+    return text
+
+
+_strip_redundant_ruler_ownership = _normalize_ruler_activity
 
 
 def _ownership_lines_for_workplace(own, workplace):

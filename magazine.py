@@ -1012,7 +1012,7 @@ def _facts_decrees(m, data):
             for x in data["laws_in_progress"][:4]))
     ruler = m.get("ruler") or {}
     if ruler.get("activity"):
-        lines.append(f"统治者活动：{ruler['activity']}")
+        lines.append(f"统治者活动：{journal._normalize_ruler_activity(ruler['activity'])}")
     igs = data.get("interest_groups") or []
     if igs:
         names = journal.chamber_names(data)
@@ -1447,7 +1447,9 @@ def _intro_framework(data):
         lines.append("；".join(a.replace("- ", "", 1) for a in ams))
     ruler = m.get("ruler") or {}
     if ruler.get("name") and ruler.get("activity"):
-        lines.append(f"统治者{ruler['name']}的活动：{ruler['activity']}。")
+        lines.append(
+            f"统治者{ruler['name']}的活动："
+            f"{journal._normalize_ruler_activity(ruler['activity'])}。")
     pool_keys = set((m.get("pool") or {}).get("picked") or [])
     pool_keys |= set((m.get("pool") or {}).get("fallback") or [])
     migs = m.get("migrations") or []
