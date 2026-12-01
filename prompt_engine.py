@@ -453,6 +453,28 @@ def extract_newspaper_signals(
 
     posture = free_speech_posture(data) if key in ("headline", "comment", "politics") else ""
 
+    st_dict = st if isinstance(st, dict) else {}
+    tier_v = st_dict.get("tier")
+    if isinstance(tier_v, (int, float)):
+        modern_tier = tier_v >= 3
+    else:
+        sid_v = st_dict.get("id")
+        modern_tier = (sid_v != 1) if sid_v is not None else True
+
+    iv_obj = data.get(iv_map[key]) if key in iv_map else None
+    iv_sol = iv_obj.get("sol") if isinstance(iv_obj, dict) else None
+    iv_tight_budget = (
+        ("家计余量：" in facts)
+        or ("收支缺口" in facts and (not isinstance(iv_sol, (int, float)) or iv_sol < 15))
+        or ("恩格尔系数：约" in facts and isinstance(iv_sol, (int, float)) and iv_sol < 15)
+    )
+    iv_price_squeeze = "采买痛点：" in facts
+    iv_cushion = "家底与退路：" in facts
+    iv_migrant = "系外来/迁徙定居" in facts
+    iv_discriminated = any(
+        t in facts for t in ("暴力敌视", "文化抹除", "公开歧视", "二等公民")
+    )
+
     return {
         "key": key,
         "facts_chars": len(facts),
@@ -480,16 +502,22 @@ def extract_newspaper_signals(
         "has_politics_movements": ("政治运动" in facts) or bool(data.get("political_movements")),
         "has_ruler_activity": bool(data.get("ruler_activity")) or ("本期统治者活动" in facts),
         "has_migration": "移民动向" in facts,
-        "has_state_flavor": "州情速写" in facts,
+        "has_state_flavor": any(t in facts for t in ("州情速写", "地方情速写", "全国社会演进")),
         "epidemic_multi_year": ("较上年" in facts) or ("延续" in facts) or ("波次" in facts),
         "epidemic_cross_border": ("邻国" in facts) or ("越境" in facts),
         "peer_modest": peer_modest,
+        "modern_tier": modern_tier,
         "family_title": family_title or "民生访谈",
         "iv_has_movements": iv_has_movements,
         "iv_has_life_exp": "预期寿命" in facts,
         "iv_has_investment": "投资结果" in facts,
-        "iv_has_food_flavor": "【灶火与饭食】" in facts,
-        "iv_has_living_flavor": any(t in facts for t in ("【衣着】", "【居所】", "【出行】")),
+        "iv_has_food_flavor": any(t in facts for t in ("- 灶火：", "- 饭食：", "【灶火与饭食】")),
+        "iv_has_living_flavor": any(t in facts for t in ("- 衣着：", "- 居所：", "- 出行：", "【衣着】", "【居所】", "【出行】")),
+        "iv_tight_budget": iv_tight_budget,
+        "iv_price_squeeze": iv_price_squeeze,
+        "iv_cushion": iv_cushion,
+        "iv_migrant": iv_migrant,
+        "iv_discriminated": iv_discriminated,
         "has_stock": bool(data.get("stock_market")) or ("交易所指数" in facts),
         "has_techs": bool(data.get("techs")) or ("已研发科技" in facts),
     }
@@ -583,11 +611,14 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
             clauses.append("顺笔交代统治者在当前政体下的姿态与动向")
         parts.append("；".join(clauses) + "。")
     elif key == "society":
-        clauses = ["报道本国族群构成、宗教分布与社会风尚"]
+        clauses = [
+            "从集市、铺面、礼拜堂、车站或乡间学堂等公共空间的日常切面起笔，"
+            "自然分段展开，将全国族群构成、宗教并置与识字风尚织入市井众生相与街巷见闻之中"
+        ]
         if s["has_migration"]:
-            clauses.append("写清各州间的人口迁移潮汐")
+            clauses.append("写清各州间的人口迁移潮汐与落脚景象")
         if s["has_state_flavor"]:
-            clauses.append("将地方风土速写自然织入街巷景象")
+            clauses.append("将地方风土与社会演进细节自然织入街巷见闻")
         parts.append("；".join(clauses) + "。")
     elif key == "epidemic":
         clauses = [
@@ -600,29 +631,82 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
             clauses.append("写明疫病延续以来的来势起伏与较上年变化")
         parts.append("；".join(clauses) + "。")
     elif key == "family":
-        clauses = [
-            "以记者实地走访的访谈体，写样本州处所内生活水平最低人群的衣食住行、收支账本、眷属负担与生活冷暖",
-            "体现其激进派与效忠派政治倾向"
-            + ("，并带出所参与的主要政治运动" if s["iv_has_movements"] else ""),
-        ]
+        lead = (
+            "以记者实地登门的连贯人物特写自然分段展开，每段聚焦一个生活切面以利阅读，"
+            "将衣食住行、收支账目与眷属负担融进一日生计场景之中"
+        )
+        if s["modern_tier"]:
+            lead += "，可用受访者一句直白原话领起关键段落"
+        clauses = [lead]
+        if s["iv_tight_budget"]:
+            clauses.append(
+                "算清刚性开销扣减后的月度余钱或贴补缺口，写出旧器物的修补凑合以及对突发开销的提防"
+            )
+        if s["iv_price_squeeze"]:
+            clauses.append("写出涨价物事面前的采买取舍与降级替代")
+        if s["iv_migrant"] or s["iv_discriminated"]:
+            clauses.append("顺势带出异乡落脚或受排挤处境下同乡邻里的搭伙帮衬")
+        clauses.append(
+            "把群体政治阵营"
+            + ("与所参与的主要政治运动" if s["iv_has_movements"] else "")
+            + "化入受访者及工友邻里的日常言谈与生计顾虑之中"
+        )
         clauses.extend(_interview_flavor_clauses(s))
         parts.append("；".join(clauses) + "。")
     elif key == "peer":
-        role_label = "殷实之家" if s["peer_modest"] else "富户"
-        clauses = [
-            f"以同建筑内生活水平最高的{role_label}为对象，用访谈体写其衣食住行与家计收支，"
-            f"与《{s['family_title']}》形成鲜明对照",
-            "体现其政治倾向"
-            + ("及所参与的主要政治运动" if s["iv_has_movements"] else ""),
-        ]
+        if s["peer_modest"]:
+            clauses = [
+                f"以实地访谈体自然分段写同处生计稍稳一筹的殷实之家，与《{s['family_title']}》形成贴近对照",
+                "写出虽多一分余钱或微薄进项、日子略宽一线，却仍须精打细算、凭勤俭与家什维护守住体面的真实处境",
+                "将政治倾向"
+                + ("及所参与的主要政治运动" if s["iv_has_movements"] else "")
+                + "融进日常盘算之中",
+            ]
+        else:
+            if s["modern_tier"]:
+                lead = (
+                    "以深度人物专访笔法自然分段展开，主体采用受访者第一人称口述实录，"
+                    f"首尾配记者简短现场按语，与《{s['family_title']}》的走访体形成文体与处境的双重对照"
+                )
+            else:
+                lead = (
+                    "以记者登门深度专访笔法自然分段展开，写同处生活水平最高的富户家世来路与居室日常，"
+                    f"与《{s['family_title']}》形成鲜明对照"
+                )
+            origin = "先从其家世来路与在本处产业中的职司谈起"
+            if s["iv_migrant"]:
+                origin += "，带出跨地阅历与眼界"
+            clauses = [lead, origin]
+            if s["iv_cushion"]:
+                clauses.append(
+                    "借家计收支与分红资产写出优渥家底所提供的安全垫与退路，"
+                    "细腻勾勒其舒适体面生活与当下政治思潮、邻里劳工处境之间的微妙心境"
+                )
+            else:
+                clauses.append(
+                    "结合其衣食住行与家计宽裕处境，勾勒体面生活与当下政治思潮、邻里劳工处境之间的微妙心境"
+                )
+            clauses.append(
+                "将群体政治倾向"
+                + ("及所参与的主要政治运动" if s["iv_has_movements"] else "")
+                + "自然化入其谈吐与立场之中"
+            )
         clauses.extend(_interview_flavor_clauses(s))
         parts.append("；".join(clauses) + "。")
     elif key == "unemployed":
         clauses = [
-            "报道样本州失业情势，以访谈体聚焦失业人数最多的群体，写清失业率、生计窘迫与日常煎熬",
-            "体现其政治倾向"
-            + ("及所参与的主要政治运动" if s["iv_has_movements"] else ""),
+            "结合样本州失业情势，以实地纪实特写自然分段聚焦断薪家庭的日常煎熬："
+            "写清靠积蓄、眷属微薄进项或救济腾挪度日的窘迫，带出四处寻活时的路费计较与现实门槛"
         ]
+        if s["iv_price_squeeze"]:
+            clauses.append("写出物价偏高下柴米采买的捉襟见肘")
+        if s["iv_migrant"] or s["iv_discriminated"]:
+            clauses.append("带出同乡邻里互相搭手或受排挤的冷暖")
+        clauses.append(
+            "刻画失业群体在隐忍体面、心灰意冷与街头政治风潮"
+            + ("（含所参与的主要政治运动）" if s["iv_has_movements"] else "")
+            + "感召之间的真实分化"
+        )
         clauses.extend(_interview_flavor_clauses(s))
         parts.append("；".join(clauses) + "。")
     elif key == "comment":
@@ -802,9 +886,14 @@ def extract_magazine_signals(
         "garrison_tone": garrison_tone,
         "has_law_change": has_law_change,
         "has_investment": "投资结果" in facts,
-        "has_food_flavor": "【灶火与饭食】" in facts,
-        "has_living_flavor": any(t in facts for t in ("【衣着】", "【居所】", "【出行】")),
-        "has_state_flavor": "【州情速写】" in facts,
+        "has_food_flavor": any(t in facts for t in ("- 灶火：", "- 饭食：", "【灶火与饭食】")),
+        "has_living_flavor": any(t in facts for t in ("- 衣着：", "- 居所：", "- 出行：", "【衣着】", "【居所】", "【出行】")),
+        "has_state_flavor": any(t in facts for t in ("【州情速写】", "州情速写", "地方情速写")),
+        "price_hit": ("直接推高灶头开销" in facts) or ("采买痛点：" in facts) or ("涨价约" in facts),
+        "has_street_voices": any(t in facts for t in ("街面铺户", "掌柜", "小店主")),
+        "turmoil_has_pop": any(t in facts for t in ("受访样本", "代表人物", "当地基层", "当地铺户")),
+        "transform_up": "阶层跃升" in facts,
+        "transform_down": ("生计下沉" in facts) or ("同行当转换" in facts),
         "crime_type": crime_type,
         "is_crime": is_crime,
         "is_nonviolent": is_nonviolent,
@@ -935,6 +1024,39 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
             clauses.append("报道本年度新颁与废止法律、统治者活动及执政集团格局，写出庙堂决策如何落到民间")
         else:
             clauses.append("报道统治者活动与执政集团格局，写出庙堂施政取向如何落到民间")
+    elif article_key == "price":
+        if base_focus:
+            clauses.append(base_focus)
+        if section_key == "household" and s["price_hit"]:
+            clauses.append("紧扣主妇按斤两升斗算账的日常，写出面对涨价物事时的放回与替代、刚性开销后的紧巴余钱")
+        elif section_key == "street" and s["has_street_voices"]:
+            clauses.append("以街面小铺掌柜眼中的客流赊账变化为晴雨表，交织普通劳工按实物斤两盘算工钱的市井对白，并带出街坊邻里互通有无的谋生韧性")
+    elif article_key == "turmoil":
+        if base_focus:
+            clauses.append(base_focus)
+        if section_key == "movement" and s["turmoil_has_pop"]:
+            clauses.append("结合动乱州具体劳作者样本，写清生计挤压与身份际遇如何把普通人推向街头旗帜")
+        elif section_key == "institutions" and s["turmoil_has_pop"]:
+            clauses.append("结合当地基层经办人物与机构投入档位，写出官署或堂区人员在现行法度与民间积怨之间的周旋与吃紧")
+        elif section_key == "clash" and s["turmoil_has_pop"]:
+            clauses.append("交织街头抗争者、守着铺面叹息的生意人、心力交瘁只求温饱的沉默家庭，以及民间分化或邻里守望的复杂众生相")
+    elif article_key == "migration_change":
+        if base_focus:
+            clauses.append(base_focus)
+        if section_key in ("migrants", "newhome"):
+            clauses.append("带出异乡落脚的车马房舍开销、向故土亲人捎信寄钱的牵挂，以及同乡结伴搭伙、凑份互助的安身之道")
+        elif section_key == "transformed":
+            if s["transform_up"] and s["transform_down"]:
+                clauses.append("按当事人的阶层走向拉开对照：跃升者写出初入新行当后的眼界开阔、家计宽展及与旧出身的微妙距离；下沉或转行者写出体面收缩、重算柴米与咬牙立身的韧性")
+            elif s["transform_up"]:
+                clauses.append("写出当事人在阶层跃升后的眼界开阔、家计宽展以及与旧出身之间的微妙距离")
+            elif s["transform_down"]:
+                clauses.append("写出旧行当变动后的体面收缩、重新算计柴米与咬牙立身的韧性")
+    elif article_key == "service":
+        if base_focus:
+            clauses.append(base_focus)
+        if section_key in ("classroom", "grassroots"):
+            clauses.append("点出基层教员、医护或书吏在既定投入档位下的日常奔忙，以及普通家庭跨越识字与文书门槛时的真实冷暖")
     else:
         if base_focus:
             clauses.append(base_focus)
