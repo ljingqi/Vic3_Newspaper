@@ -2068,7 +2068,7 @@ def render_war(data, history=None):
     L = []
     # 只传去年发生的战争: 玩家参战或列强参战, 仅主要参加者; 不含当前交战状态
     L.append("- 以下战事为去年（上一历年）发生的战争记录（本国参战或列强参战，"
-             "仅列主要参加者）；今年战况按资料给出的内容书写。")
+             "仅列主要参加者）；今年战况按战报所载书写。")
     wars = _merged_last_year_wars(data, history)
     if not wars:
         L.append("  (去年无相关战事记录)")
@@ -2675,7 +2675,7 @@ def render_stock(data, cfg=None):
     新设上市标记通过 note 传输。"""
     sm = data.get("stock_market")
     if not sm:
-        return "- (资料缺失：本期未开设证券交易所)"
+        return "- 本期未开设证券交易所。"
     if cfg is None:
         try:
             cfg = load_config()
@@ -6521,7 +6521,7 @@ def render_family(data, style=None):
     """民生访谈: 记者跟踪采访一个随机选取的平民家庭 (存档直读)。"""
     fi = data.get("family_interview")
     if not fi:
-        return "- (资料缺失：本期未提供家庭采访样本)"
+        return "- 本期民生访谈版面从略。"
     L = []
     region = fi.get("region_name") or "（州名数据缺）"
     pop_zh = POP_TYPE_NAMES.get(fi.get("pop_type"), fi.get("pop_type") or "平民")
@@ -6693,7 +6693,7 @@ def render_peer(data, style=None):
     与 render_family 同风格渲染, 供模型写作贫富对照访谈。"""
     peer = data.get("top_sol_peer")
     if not peer:
-        return "- (资料缺失：本期未提供邻里富户样本)"
+        return "- 本期邻里富户版面从略。"
     L = []
     region = peer.get("region_name") or "（州名数据缺）"
     pop_zh = POP_TYPE_NAMES.get(peer.get("pop_type"), peer.get("pop_type") or "平民")

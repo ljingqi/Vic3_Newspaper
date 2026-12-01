@@ -737,7 +737,7 @@ def _facts_front(m, data):
                 for line in journal.war_goal_lines(wg):
                     lines.append(f"- {line}")
     if not battles and wars:
-        lines.append("本刊资料未保留我方战役细节，依战争记录报道：")
+        lines.append("本期依战争记录报道我方战事：")
         for w in wars[:2]:
             ps = [p.get("name") for p in (w.get("participants") or []) if p.get("name")]
             status = "已结束" if w.get("ended") else "仍在进行"
@@ -771,7 +771,7 @@ def _facts_soldier(m, data, peacetime=False):
     civilians = m.get("civilians") or []
     lines = []
     if peacetime:
-        lines.append("当前我国无战事记录，亦无敌军资料。")
+        lines.append("当前我国无战事记录。")
         dom = _garrison_tone(m)
         tone_name, _tone_req = ACCEPTANCE_GARRISON_TONES.get(dom, (None, None))
         if dom and tone_name:
@@ -1154,7 +1154,7 @@ def _facts_migrants(m, data):
     migs = m.get("migrations") or []
     if not migs:
         return "本年无本国州份迁出记录（可据人口与文化构成写平静的一年）。"
-    lines = ["本国各州迁出记录（人数为数据给出的人数）："]
+    lines = ["本国各州迁出记录："]
     for r in migs[:3]:
         origin = r.get("origin_state") or "未知州"
         target = r.get("target_name") or r.get("target_state") or "未知州"
@@ -1651,7 +1651,7 @@ def _crime_card_outcome_text(oc):
         tier_zh = "错判昭雪"
         if culprit:
             tier_zh += f"，真凶{culprit}落网、原判撤销"
-    return f"{tier_zh}；受害者是否死亡按资料给出的内容书写。"
+    return f"{tier_zh}；受害者是否死亡按案情所载书写。"
 
 
 def _build_crime_card(data, key="crime"):
@@ -1680,7 +1680,7 @@ def _build_crime_card(data, key="crime"):
     # 3. 案发经过: 动机简述
     motive = _crime_card_motive(case_facts)
     lines.append("案发经过：" + (motive if motive
-                                 else "以资料给出的案件类型与案发现场为准。"))
+                                 else "按案情所载的案件类型与案发现场书写。"))
     # 4. 结局
     lines.append("结局：" + _crime_card_outcome_text(oc))
     # 5. 判决

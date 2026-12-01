@@ -9048,8 +9048,8 @@ CRIME_TRICKS = (
                "dismemberment", "lynching"),
      "need_railway": False, "solve_delta": -38, "severity_delta": 0,
      "keywords": ("灭口", "目击者"),
-     "desc": "灭口目击者：嫌疑人灭口一名第一目击者（与证人同文化宗教的人名，"
-             "资料给定；生效时该人已死亡，失败时死里逃生），固定证人仍存活。"},
+     "desc": "灭口目击者：嫌疑人灭口一名第一目击者（与证人同文化宗教的人名；"
+             "生效时该人已死亡，失败时死里逃生），固定证人仍存活。"},
     {"key": "destroy_evidence", "name": "毁灭证据", "min_tier": "目不识丁",
      "types": ("murder", "arson", "assault", "robbery", "kidnapping",
                "terrorism", "serial_murder", "poison_series",
@@ -9832,7 +9832,7 @@ def person_names_block(seed, roles, female_pct=None, genders=None,
                          fixed_last=fixed_last)
     if not names:
         return ""
-    lines = ["人物名单（姓名已由数据给定，全文直接使用）："]
+    lines = ["人物名单："]
     for role, _ck in roles:
         if role in names:
             lines.append(f"- {role}：{names[role]}")
@@ -10226,7 +10226,7 @@ def _crime_type_motive_text(crime_type, victim, murderer, rnd, unit=None):
         return "动机（骗婚）：以婚约为饵，骗财骗色，事败即遁。"
     if crime_type == "forgery":
         return "动机（图利）：伪造文书契据，冒名取利。"
-    return "动机：以资料为准。"
+    return "动机：从嫌疑人的职业、处境与来往冲突中写出一处可信动机。"
 
 
 def _crime_terror_motive_text(subtype, ch=None):
@@ -10250,7 +10250,7 @@ def _crime_nonviolence_note(crime_type, subtype=None):
     if crime_type == "kidnapping" or subtype == "political_kidnapping":
         return "绑架案受害者获救或放归、安然无恙。"
     if crime_type in CRIME_NONVIOLENT:
-        return "本案按非暴力性质写（图财/欺诈类，不涉流血）。"
+        return "本案按非暴力性质写（图财/欺诈类，以谈判与骗局推进）。"
     return ""
 
 
@@ -10290,7 +10290,7 @@ def _crime_evidence_lines(case, profiles, freq, price_map, objs, vbid, ctx,
     """方案A 组合证据卡: 常购商品/物证/在场证明/现场实物/勘验结局。
     scope: full=三角色全卡 (开篇/简报), suspect=仅嫌疑人+现场 (其余板块),
     impact=仅现场实物+结局 (判决之后)。"""
-    lines = ["物证与在场证明（资料）："] if scope != "impact" else []
+    lines = ["物证与在场证明："] if scope != "impact" else []
     role_map = (("受害者", "victim"), ("犯罪嫌疑人", "murderer"),
                 ("证人", "witness"))
     roles_used = (role_map if scope == "full"
@@ -10352,7 +10352,7 @@ def _crime_evidence_lines(case, profiles, freq, price_map, objs, vbid, ctx,
 
 def _crime_role_extra_lines(case, snap, ctx):
     """方案C 角色层补充: 宗教与国教异同 / 入息主来源 / 是否本土文化。"""
-    lines = ["角色补充资料："]
+    lines = ["角色补充："]
     state_rel = snap.get("religion")
     hm = build_homeland_map()
     for role, key in (("受害者", "victim"), ("犯罪嫌疑人", "murderer"),
@@ -10888,13 +10888,13 @@ def _crime_big_motive_text(mkey, victim, murderer, rnd, unit=None):
     if mkey == "occult":
         rel = _religion_zh((murderer or {}).get("religion")) or "当地"
         return (f"动机（神秘学献祭）：按{rel}教门与当地民俗的献祭/驱邪之说，"
-                "疑以受害人为祭行事（叙述克制，不渲染暴力细节）。")
+                "疑以受害人为祭行事（叙述克制，暴力只作侧写）。")
     if mkey == "body_trade":
         return ("动机（卖尸牟利）：医学院与解剖房高价收购尸体，"
                 "嫌疑人疑以活人充尸售卖。")
     if mkey == "inheritance":
         return "动机（遗产/债务）：疑为图财害命，夺产或灭债主。"
-    return "动机：以资料为准。"
+    return "动机：从嫌疑人的职业、处境与来往冲突中写出一处可信动机。"
 
 
 def _crime_pick_big_case(melted, snap, ctx, rnd, cid, pops, objs,
@@ -11237,7 +11237,7 @@ def _crime_penal_framework(laws):
                      or "law_census_voting" in laws)
                 and "law_guaranteed_liberties" in laws)
         ),
-        "basis": basis or "（资料缺失）",
+        "basis": basis,
     }
 
 
@@ -11629,7 +11629,7 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
                                else ("未知建筑", None,
                                      ctx.state_zh(victim[1].get("location")),
                                      None))
-    place = vhub or vstate or "未知地点"
+    place = vhub or vstate or "本地"
     hub_label = _crime_hub_label(vcat)
     if profile == "big":
         crime_zh = CRIME_BIG_TYPE_ZH.get(case["crime_type"],
@@ -11667,12 +11667,12 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
             extra_names.append(_crime_make_name(ck, rnd2, gender=gender))
     mov_line = ""
     mv = case.get("movement")
-    if mv:
-        mov_line = (
-            f"犯罪嫌疑人参与的抗议政治运动：{mv.get('name') or '未知'}（"
-            f"{mv.get('ideology') or '未知思潮'}），当前处于「{mv.get('activism')}」"
-            f"状态。"
-        )
+    if mv and mv.get("name"):
+        ideo = f"（{mv['ideology']}）" if mv.get("ideology") else ""
+        act = (f"，当前处于「{mv['activism']}」状态"
+               if mv.get("activism") else "")
+        mov_line = (f"犯罪嫌疑人参与的抗议政治运动：{mv['name']}"
+                    f"{ideo}{act}。")
     # 法律与机构 (需求: Policing / Internal Security 法律 + 两机构自然语言等级)
     policing = next((l for l in _POOL_POLICING_LAWS if l in laws), None)
     internal = next((l for l in _POOL_INTERNAL_SECURITY_LAWS if l in laws), None)
@@ -11804,7 +11804,7 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
         outcome_line = (
             f"本案结局：{_CRIME_SOLVE_TIER_ZH[outcome['solve_tier']]}"
             f"——{_crime_outcome_reason(outcome['solve_tier'], police_lv, outcome)}；"
-            "正文按此结局收束，庭审与判决详情由《法网与衙门》板块按资料叙述。"
+            "正文按此结局收束，庭审与判决详情由《法网与衙门》板块叙述。"
         )
 
     # 方案A 证据卡 + 方案C 风味素材 (确定性: 全部来自已播种的 case/pops/市价)
@@ -11857,7 +11857,6 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
             f"本期罪案特稿：一桩{crime_zh}案（社会与法专版·头版大案）。"
             f"案发地：{place}（受害者工作建筑所在的{hub_label}）；"
             f"案发现场为{scene}。"
-            "案件类型、案发地与案发现场全篇以给定资料为准；"
             "案件发生在本刊的平行世界中，与现实人物、地名无关。"
         )
     elif profile == "small":
@@ -11865,25 +11864,18 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
             f"本期罪案特稿：一桩{crime_zh}案（社会与法专版·案情简报）。"
             f"案发地：{place}（受害者工作建筑所在的{hub_label}）；"
             f"案发现场为{scene}。"
-            "案件类型、案发地与案发现场全篇以给定资料为准"
-            + ("；" + nv_note if nv_note else "。")
+            + (nv_note if nv_note else "")
         )
     else:
         case_head = (
             f"本期罪案特稿：一桩{crime_zh}案。"
             f"案发地：{place}（受害者工作建筑所在的{hub_label}）；案发现场为{scene}。"
-            "案件类型、案发地与案发现场全篇以给定资料为准"
-            + ("；" + nv_note if nv_note else "。")
+            + (nv_note if nv_note else "")
         )
-    if profile == "big":
-        name_rule = ("涉案人物（含其余受害者）中文姓名已由资料给定，"
-                     "全篇必须原样使用。")
-    else:
-        if all((names.get(r) or (None, None))[1]
-               for r in ("受害者", "犯罪嫌疑人", "证人")):
-            name_rule = ("三人中文姓名已由资料给定，全篇必须原样使用"
-                         "。")
-        else:
+    name_rule = ""
+    if profile != "big":
+        if not all((names.get(r) or (None, None))[1]
+                   for r in ("受害者", "犯罪嫌疑人", "证人")):
             name_rule = ("姓名未给出时，以「受害者」「犯罪嫌疑人」「证人」"
                          "及职业身份代称。")
     # 蒙冤/错判结局: 第四人「真凶」(蒙冤开释案为逍遥法外的真凶, 错判昭雪案为
@@ -11894,15 +11886,14 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
                               literacy_band=True, snap=snap)
         if culprit_name:
             culprit_line = f"\n- 【真凶】{culprit_name}，{ctxt}"
-            name_rule += "真凶（第四人）姓名已由资料给定，全篇必须原样使用。"
         else:
             culprit_line = f"\n- 【真凶】{ctxt}"
-            name_rule += "真凶身份资料已给定，全篇按资料写作（姓名未给出时以「真凶」代称）。"
+            name_rule += "真凶姓名未给出时以「真凶」代称。"
     # 全角色表: 每个板块都原样附带, 防止模型在分板块写作时互换角色
     role_table = (
         "全篇" + ("四角色身份固定" if culprit else "三角色身份固定")
-        + "（身份/职业/文化/宗教/人数/"
-        f"生活水平一律以资料为准；{name_rule}）：\n"
+        + (("；" + name_rule) if name_rule else "")
+        + "：\n"
         + _role_line(victim, "受害者") + "\n"
         + _role_line(murderer, "犯罪嫌疑人") + "\n"
         + _role_line(witness, "证人")
@@ -11938,14 +11929,14 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
         if outcome_line:
             brief_lines.append(outcome_line)
         brief_lines.append(
-            "开篇以《案件简报》体例立起案件：案发地、三角色与动机以资料为准，"
-            "按案件类型简述案发经过，伤亡数字与日期以资料为准。"
+            "开篇以《案件简报》体例立起案件：按案件类型简述案发经过。"
         )
         sid2 = victim[1].get("location")
-        st_zh = vstate or ctx.state_zh(sid2) or "未知州"
+        st_zh = vstate or ctx.state_zh(sid2)
         band_n, band_pct = _crime_turmoil_band(ctx.state_object(sid2))
         lit_pct, unemp_pct = _crime_state_stats(pops, sid2)
-        st_line = (f"案发州：{st_zh}；动乱度：{_CRIME_TURMOIL_ZH[band_n]}"
+        st_line = ((f"案发州：{st_zh}；" if st_zh else "")
+                   + f"动乱度：{_CRIME_TURMOIL_ZH[band_n]}"
                    + (f"（激进派占比约{band_pct:.1f}%）" if band_pct >= 0.05 else "")
                    + f"；执法机构投入：{police_lv}；")
         if lit_pct is not None:
@@ -11953,8 +11944,6 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
             if unemp_pct is not None and unemp_pct >= 0.5:
                 st_line += f"，州失业率约{unemp_pct:.0f}%"
             st_line += "。"
-        else:
-            st_line += "（州识字/失业数据不足。）"
         mov_info = {mv2.get("id"): mv2
                     for mv2 in (snap.get("political_movements") or [])}
         state_top = _state_top_movement(pops, sid2, mov_info)
@@ -11971,34 +11960,34 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
                 street_lines.append(
                     f"嫌疑人使计：{trick['name']}（嫌疑人识字档：{trick['tier']}），"
                     f"结果：{'诡计得逞' if trick['success'] else '诡计被识破'}。")
-        else:
-            street_lines.append("（本案结局资料未给出，余波以资料缺失简写。）")
         if direction:
             street_lines.append(f"社会舆论方向：{direction}。")
         street_lines.extend(ev_suspect)
         if state_top and state_top.get("name"):
             street_lines.append(
                 f"案发州内支持度最高的运动：{state_top.get('name')}"
-                f"（{state_top.get('ideology') or '未知思潮'}）。")
+                + (f"（{state_top['ideology']}）"
+                   if state_top.get("ideology") else "")
+                + "。")
         street_lines.append(
-            "写案发后街巷的即时反响：以给定动乱/识字/失业与舆论方向为限，"
-            "写邻里议论、受害与加害两方家庭的情形；"
-            "事件、人名与数字以资料给出者为限。"
+            "写案发后街巷的即时反响：结合本地动乱度、识字率、失业率与舆论方向，"
+            "写邻里议论、受害与加害两方家庭的情形。"
         )
-        close_lines = [
-            case_head,
-            role_table,
-            "现行警察机构法律："
-            + (law_zh(policing) if policing else "（资料缺失）") + "。",
-            "现行国内安全法律："
-            + (law_zh(internal) if internal else "（资料缺失）") + "。",
+        close_lines = [case_head, role_table]
+        if policing:
+            close_lines.append(f"现行警察机构法律：{law_zh(policing)}。")
+        if internal:
+            close_lines.append(f"现行国内安全法律：{law_zh(internal)}。")
+        close_lines.extend([
             f"执法机构投入：{police_lv}。",
             f"内务机构投入：{home_lv}。",
-        ]
+        ])
         close_lines.extend(ev_suspect)
         if outcome:
-            close_lines.append(f"现行刑法框架：{outcome['framework']}"
-                               f"（依据：{outcome['basis']}）。")
+            fw_line = f"现行刑法框架：{outcome['framework']}"
+            if outcome.get("basis"):
+                fw_line += f"（依据：{outcome['basis']}）"
+            close_lines.append(fw_line + "。")
             close_lines.append(
                 f"破案结果：{_CRIME_SOLVE_TIER_ZH[outcome['solve_tier']]}——"
                 f"{_crime_outcome_reason(outcome['solve_tier'], police_lv, outcome)}")
@@ -12008,16 +11997,12 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
                 close_lines.append(
                     f"嫌疑人使计：{trick['name']}（嫌疑人识字档：{trick['tier']}），"
                     f"结果：{'诡计得逞' if trick['success'] else '诡计被识破'}。")
-            close_lines.append(
-                "破案结果与判决已由资料给定，按原样照写；悬案时以资料为准。"
-            )
         else:
             close_lines.append(
-                "本板块写案件进入法网后的收束，判决与刑期以给定资料为准。"
+                "本板块写案件进入法网后的收束，写出判决与刑期。"
             )
         close_lines.append(
-            "本板块以简报体例收束：侦办、判决或悬案皆照资料原文，"
-            "不另拟刑种/刑期/金额。"
+            "本板块以简报体例收束：刑种、刑期与金额沿用案情所载。"
         )
         ret = {"sections": {
             "brief": "\n".join(brief_lines),
@@ -12058,7 +12043,7 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
         fw2 = trick["first_witness"]
         case_lines.append(
             f"第一目击者：{fw2['name']}（{fw2['identity']}），"
-            f"资料结局：{fw2['status']}。")
+            f"结局：{fw2['status']}。")
     if outcome_line:
         case_lines.append(outcome_line)
     case_lines.extend(ev_full)
@@ -12067,12 +12052,11 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
     if profile == "big":
         case_lines.append(
             f"开篇请立起案发地（{hub_label}）的场景与人物，按大案类型还原案发经过"
-            "与多名受害者的先后遭遇；伤亡数字与日期以资料为准。"
+            "与多名受害者的先后遭遇。"
         )
     else:
         case_lines.append(
-            f"开篇请立起案发地（{hub_label}）的场景与人物，可按案件类型还原案发经过，"
-            "伤亡数字与日期以资料为准。"
+            f"开篇请立起案发地（{hub_label}）的场景与人物，可按案件类型还原案发经过。"
         )
     victim_lines = [
         case_head,
@@ -12086,13 +12070,13 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
     if profile == "big":
         victim_lines.append(
             "本板块从【受害者】与【证人】两位的视角写案发前后的生活、现场与听闻，"
-            "多名受害者按资料逐个交代结局（资料未写明死亡的人物皆安好）；"
-            "以资料中的职业/文化/宗教/生活水平塑造人物。"
+            "多名受害者逐个交代结局（名单中未注明死亡的人物均按安好书写）；"
+            "以名单所列的职业/文化/宗教/生活水平塑造人物。"
         )
     else:
         victim_lines.append(
             "本板块从【受害者】与【证人】两位的视角写案发前后的生活、现场与听闻，"
-            "以资料中的职业/文化/宗教/生活水平塑造人物。"
+            "以名单所列的职业/文化/宗教/生活水平塑造人物。"
         )
     if outcome_line:
         victim_lines.append(outcome_line)
@@ -12105,34 +12089,35 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
         perp_lines.append(mov_line)
     if profile == "big":
         perp_lines.append(
-            "本板块从【犯罪嫌疑人】一人的视角写犯罪嫌疑人的处境与动机如何从资料中"
-            "生长出来：骗保/私奔/丑闻/神秘学献祭/卖尸牟利/遗产债务以给定动机为准；"
-            "双重生活案写其公开身份与秘密生活（别名、重婚、第二处住所以资料为准）。"
+            "本板块从【犯罪嫌疑人】一人的视角写犯罪嫌疑人的处境与动机："
+            "骗保/私奔/丑闻/神秘学献祭/卖尸牟利/遗产债务按上文动机展开；"
+            "双重生活案写其公开身份与秘密生活（别名、重婚与第二处住所）。"
         )
     else:
         perp_lines.append(
-            "本板块从【犯罪嫌疑人】一人的视角写犯罪嫌疑人的处境与动机如何从资料中"
-            "生长出来：经济落差/文化隔阂/政治怨愤以给定动机为准；恐怖主义案件写其"
+            "本板块从【犯罪嫌疑人】一人的视角写犯罪嫌疑人的处境与动机："
+            "经济落差/文化隔阂/政治怨愤按上文动机展开；恐怖主义案件写其"
             "政治运动背景与细分类型（刺杀要员/炸弹袭击/冲击政府机构/政治绑架/"
-            "街头骚乱按资料为准），运动领袖姓名与具体行动细节以资料为准。"
+            "街头骚乱），运动领袖姓名与具体行动细节用上文所列。"
         )
     perp_lines.extend(ev_suspect)
     if outcome_line:
         perp_lines.append(outcome_line)
-    justice_lines = [
-        case_head,
-        role_table,
-        "现行警察机构法律："
-        + (law_zh(policing) if policing else "（资料缺失）") + "。",
-        "现行国内安全法律："
-        + (law_zh(internal) if internal else "（资料缺失）") + "。",
+    justice_lines = [case_head, role_table]
+    if policing:
+        justice_lines.append(f"现行警察机构法律：{law_zh(policing)}。")
+    if internal:
+        justice_lines.append(f"现行国内安全法律：{law_zh(internal)}。")
+    justice_lines.extend([
         f"执法机构投入：{police_lv}。",
         f"内务机构投入：{home_lv}。",
-    ]
+    ])
     justice_lines.extend(ev_suspect)
     if outcome:
-        justice_lines.append(f"现行刑法框架：{outcome['framework']}"
-                             f"（依据：{outcome['basis']}）。")
+        fw_line = f"现行刑法框架：{outcome['framework']}"
+        if outcome.get("basis"):
+            fw_line += f"（依据：{outcome['basis']}）"
+        justice_lines.append(fw_line + "。")
         justice_lines.append(
             f"破案结果：{_CRIME_SOLVE_TIER_ZH[outcome['solve_tier']]}——"
             f"{_crime_outcome_reason(outcome['solve_tier'], police_lv, outcome)}")
@@ -12146,31 +12131,26 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
                 fw2 = trick["first_witness"]
                 justice_lines.append(
                     f"第一目击者：{fw2['name']}（{fw2['identity']}），"
-                    f"资料结局：{fw2['status']}。")
-        justice_lines.append(
-            "破案结果与判决已由资料给定，按原样照写；"
-            "悬案时以资料为准。"
-        )
+                    f"结局：{fw2['status']}。")
         justice_lines.append(
             "本板块请写案件进入法网后的后续——侦办、缉凶、庭审或悬案收束，"
-            "尺度以给定法律与机构为限。"
+            "尺度落在上文所列法律与机构之内。"
         )
     else:
         justice_lines.append(
             "本板块请写案件进入法网后的后续——侦办、缉凶、庭审或悬案收束，"
-            "尺度以给定法律与机构为限，判决与刑期以给定资料为准。"
+            "尺度落在上文所列法律与机构之内，写出判决与刑期。"
         )
     # ---- 判决之后 (impact): 案件了结后的社会余波素材 ----
     sid2 = victim[1].get("location")
-    st_zh = vstate or ctx.state_zh(sid2) or "未知州"
+    st_zh = vstate or ctx.state_zh(sid2)
     impact_lines = [
         "本期为案件了结后的社会余波报道（《判决之后》板块素材）：",
     ]
     if outcome:
         impact_lines.append(verdict_line)
         impact_lines.append(f"判决理由：{verdict_reason}")
-    else:
-        impact_lines.append("（本案结局资料未给出，余波以资料缺失简写。）")
+
     if trick:
         impact_lines.append(
             f"嫌疑人使计：{trick['name']}（嫌疑人识字档：{trick['tier']}，"
@@ -12179,10 +12159,11 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
             fw2 = trick["first_witness"]
             impact_lines.append(
                 f"第一目击者：{fw2['name']}（{fw2['identity']}），"
-                f"资料结局：{fw2['status']}。")
+                f"结局：{fw2['status']}。")
     band_n, band_pct = _crime_turmoil_band(ctx.state_object(sid2))
     lit_pct, unemp_pct = _crime_state_stats(pops, sid2)
-    st_line = (f"案发州：{st_zh}；动乱度：{_CRIME_TURMOIL_ZH[band_n]}"
+    st_line = ((f"案发州：{st_zh}；" if st_zh else "")
+               + f"动乱度：{_CRIME_TURMOIL_ZH[band_n]}"
                + (f"（激进派占比约{band_pct:.1f}%）" if band_pct >= 0.05 else "")
                + f"；执法机构投入：{police_lv}；")
     if lit_pct is not None:
@@ -12190,8 +12171,6 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
         if unemp_pct is not None and unemp_pct >= 0.5:
             st_line += f"，州失业率约{unemp_pct:.0f}%"
         st_line += "。"
-    else:
-        st_line += "（州识字/失业数据不足。）"
     impact_lines.append(st_line)
     nat_parts = []
     rp = snap.get("radicals_pct")
@@ -12212,25 +12191,29 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
                 for mv2 in (snap.get("political_movements") or [])}
     nat_top = (snap.get("political_movements") or [None])[0]
     if nat_top and nat_top.get("name"):
+        bits = [nat_top["name"]]
+        if nat_top.get("ideology"):
+            bits.append(nat_top["ideology"])
+        if nat_top.get("activism"):
+            bits.append(f"处于「{nat_top['activism']}」")
+        bits.append(f"支持度{round(nat_top.get('support_pct') or 0, 1)}%")
         impact_lines.append(
-            f"全国支持度最高的政治运动：{nat_top.get('name')}"
-            f"（{nat_top.get('ideology') or '未知思潮'}，"
-            f"处于「{nat_top.get('activism')}」，支持度"
-            f"{round(nat_top.get('support_pct') or 0, 1)}%）。")
+            "全国支持度最高的政治运动：" + "，".join(bits) + "。")
     state_top = _state_top_movement(pops, sid2, mov_info)
     if state_top and state_top.get("name"):
         impact_lines.append(
             f"案发州内支持度最高的运动：{state_top.get('name')}"
-            f"（{state_top.get('ideology') or '未知思潮'}）。")
+            + (f"（{state_top['ideology']}）"
+               if state_top.get("ideology") else "")
+            + "。")
     if outcome:
         impact_lines.append(
             f"社会舆论方向：{_crime_impact_direction(outcome, trick)}。")
     impact_lines.extend(ev_impact)
     impact_lines.append(
-        "本板块写案件了结后的社会余波，以给定判决、诡计、机构与动乱数据为限；"
-        "正文中的判决、诡计结局与人物均出自资料。非暴力案（盗窃/勒索/欺诈/"
-        "走私等）按资料的非暴力性质写，绑架/政治绑架案受害者获救或放归、"
-        "安然无恙。"
+        "本板块写案件了结后的社会余波，围绕上文判决、诡计、机构与动乱数据展开；"
+        "非暴力案（盗窃/勒索/欺诈/走私等）按非暴力性质写，"
+        "绑架/政治绑架案受害者获救或放归、安然无恙。"
     )
     ret = {"sections": {
         "case": "\n".join(case_lines),
