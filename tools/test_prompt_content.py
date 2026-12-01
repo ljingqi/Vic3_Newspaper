@@ -182,6 +182,33 @@ def test_defensive_pact_parties():
           f"共同防御条款未写出双方: {txt}")
 
 
+def test_pact_subject_direction():
+    pacts = []
+    for i, (action, _phrases) in enumerate(journal._PACT_ACTION_PHRASES.items()):
+        fname, sname = f"甲{i}", f"乙{i}"
+        pacts.append({
+            "action": action, "first": 1, "second": 100 + i,
+            "first_name": "大清", "second_name": fname,
+            "start_date": "1836.1.8",
+        })
+        pacts.append({
+            "action": action, "first": 200 + i, "second": 1,
+            "first_name": sname, "second_name": "大清",
+            "start_date": "1836.1.9",
+        })
+    txt = journal.render_diplo(_base_data(
+        player="大清", player_country_id=1, pacts=pacts))
+    for i, (action, (first_tpl, second_tpl)) in enumerate(
+            journal._PACT_ACTION_PHRASES.items()):
+        other_f, other_s = f"甲{i}", f"乙{i}"
+        check(first_tpl.format(other=other_f) in txt,
+              f"{action} 玩家为 first 时主语/方向错误: {txt}")
+        check(second_tpl.format(other=other_s) in txt,
+              f"{action} 玩家为 second 时主语/方向错误: {txt}")
+    check("大清与甲" not in txt and "乙0与大清" not in txt,
+          f"外交行动仍以国名而非「我国」作主谓: {txt}")
+
+
 def test_tariff_goods():
     d = _base_data(treaties=[{
         "name": "关税条约", "first_name": "中美洲", "second_name": "美利坚合众国",
@@ -411,7 +438,8 @@ def main():
                test_history_table, test_ownership_skip, test_migration_lines,
                test_treaty_period_text, test_dependent_income_label,
                test_ad_report_date, test_war_goal_merge,
-               test_defensive_pact_parties, test_tariff_goods,
+               test_defensive_pact_parties, test_pact_subject_direction,
+               test_tariff_goods,
                test_tag_name_safe, test_legislature_seats,
                test_chamber_names, test_party_seat_map,
                test_no_election_no_lower, test_party_name_fallback,

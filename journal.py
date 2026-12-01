@@ -786,19 +786,40 @@ PACT_NAMES = {
 SUBJECT_ACTIONS = {"colony", "dominion", "protectorate", "puppet", "tributary",
                    "vassal", "crown_land", "chartered_company", "personal_union"}
 
-# 其他外交行动: 名词型 pact 名 → 19 世纪公文动词句 (other 为对方国名)
+# 其他外交行动: 名词型 pact 名 → 19 世纪公文动词句 (other 为对方国名)。
+# 两项分别为玩家为 first / second 时的句子, 统一以「我国」指玩家。
 _PACT_ACTION_PHRASES = {
-    "alliance": "与{other}缔结同盟",
-    "defensive_pact": "与{other}缔结共同防御条约",
-    "embargo": "对{other}实施禁运",
-    "guarantee_independence": "担保{other}独立",
-    "trade_agreement": "与{other}订立贸易协定",
-    "increase_relations": "与{other}改善关系",
-    "damage_relations": "与{other}交恶",
-    "expel_diplomats": "驱逐{other}外交官",
-    "war_reparations": "向{other}索取战争赔款",
-    "humiliation": "羞辱{other}",
+    "alliance": ("我国与{other}缔结同盟", "{other}与我国缔结同盟"),
+    "defensive_pact": ("我国与{other}缔结共同防御条约",
+                       "{other}与我国缔结共同防御条约"),
+    "embargo": ("我国对{other}实施禁运", "{other}对我国实施禁运"),
+    "guarantee_independence": ("我国担保{other}独立", "{other}担保我国独立"),
+    "trade_agreement": ("我国与{other}订立贸易协定",
+                        "{other}与我国订立贸易协定"),
+    "increase_relations": ("我国对{other}改善关系", "{other}对我国改善关系"),
+    "damage_relations": ("我国对{other}交恶", "{other}对我国交恶"),
+    "expel_diplomats": ("我国驱逐{other}外交官", "{other}驱逐我国外交官"),
+    "war_reparations": ("我国向{other}索取战争赔款",
+                        "{other}向我国索取战争赔款"),
+    "humiliation": ("我国羞辱{other}", "{other}羞辱我国"),
 }
+
+
+def _pact_player_side(p, data):
+    """pact 中玩家处于 first 还是 second; 旧数据无 id 时按国名兜底。"""
+    pid = data.get("player_country_id")
+    if pid is not None:
+        if p.get("first") == pid:
+            return "first"
+        if p.get("second") == pid:
+            return "second"
+    player = data.get("player")
+    if player:
+        if p.get("first_name") == player:
+            return "first"
+        if p.get("second_name") == player:
+            return "second"
+    return None
 
 # 附庸国展示顺序: 每种类型单独一行, 按此固定顺序输出
 SUBJECT_DISPLAY_ORDER = ("protectorate", "puppet", "tributary", "vassal",
@@ -2419,8 +2440,13 @@ def render_diplo(data):
             f = strip_loc_formatting(p.get("first_name") or "?")
             s = strip_loc_formatting(p.get("second_name") or "?")
             phrase = _PACT_ACTION_PHRASES.get(p.get("action"))
-            line = (f"{f}{phrase.format(other=s)}" if phrase
-                    else f"{f}对{s}{act}")
+            side = _pact_player_side(p, data)
+            if phrase and side == "first":
+                line = phrase[0].format(other=s)
+            elif phrase and side == "second":
+                line = phrase[1].format(other=f)
+            else:
+                line = f"{f}对{s}{act}"
             L.append(f"  - 自{_format_pact_date(p.get('start_date'))}起，{line}")
     L.append(f"- 恶名：{_infamy_band(data.get('infamy'))}")
     powers = data.get("powers") or []
