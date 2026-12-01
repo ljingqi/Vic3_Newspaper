@@ -363,17 +363,125 @@ def test_movie_matrix():
                        fb["tone_guide"] + "\n" + fb["dynamic_brief"] + "\n" + fb["length_guide"])
 
 
+def test_population_journalism_upgrade():
+    print("[6] 人群纪实写法升级回归 (信号修复 / 富户双轨 / 杂志多声部 / 工程腔清洗)")
+    import journal
+    import magazine
+
+    # 1) 信号断链修复：- 灶火： / - 衣着： / 【地方情速写】 / 【全国社会演进】
+    real_like_facts = (
+        "- 灶火：煤炉微火\n- 衣着：粗布外衣\n- 居所：窄小砖房\n"
+        "- 家计余量：口粮与税捐等刚性开销占去大头，全月可腾挪余钱仅约2分\n"
+        "- 采买痛点：篮中肉类市价显著偏高（较常年基准高约24%）\n"
+        "- 【地方情速写】\n- 街市早晚热闹\n"
+    )
+    st_modern = {"tier": 4}
+    st_trad = {"tier": 1}
+    sf = PE.extract_newspaper_signals(
+        "family", {"family_interview": {"sol": 10.5}}, st_modern, real_like_facts
+    )
+    check(sf["iv_has_food_flavor"], "family - 灶火： 信号漏检")
+    check(sf["iv_has_living_flavor"], "family - 衣着： 信号漏检")
+    check(sf["has_state_flavor"], "family 【地方情速写】 信号漏检")
+    check(sf["iv_tight_budget"], "family 家计余量 信号漏检")
+    check(sf["iv_price_squeeze"], "family 采买痛点 信号漏检")
+    bf = PE.compose_newspaper_brief("family", sf, st_modern)
+    audit_text("pop.family", bf["brief"])
+    check("自然分段" in bf["brief"], f"family 缺自然分段引导: {bf['brief']}")
+    check("刚性开销" in bf["brief"] and "降级替代" in bf["brief"],
+          f"family 缺紧日子/采买痛点引导: {bf['brief']}")
+
+    ss = PE.extract_newspaper_signals("society", {}, st_modern, "- 【全国社会演进】\n- 街市喧嚣")
+    check(ss["has_state_flavor"], "society 【全国社会演进】 信号漏检")
+    bs = PE.compose_newspaper_brief("society", ss, st_modern)
+    audit_text("pop.society", bs["brief"])
+    check("公共空间" in bs["brief"], f"society 缺公共空间切面引导: {bs['brief']}")
+
+    # 2) peer 三分支：现代富户第一人称口述 vs 1档深访 vs 微末殷实对照
+    rich_peer_facts = "- 家底与退路：除薪俸外另有稳定分红进项（约占月入42%）\n- 饭食：红酒炖肉"
+    sp_mod = PE.extract_newspaper_signals(
+        "peer", {"top_sol_peer": {"sol": 22.0}}, st_modern, rich_peer_facts, family_title="民生一线"
+    )
+    bp_mod = PE.compose_newspaper_brief("peer", sp_mod, st_modern)
+    audit_text("pop.peer.modern_rich", bp_mod["brief"])
+    check("第一人称口述实录" in bp_mod["brief"] and "安全垫与退路" in bp_mod["brief"],
+          f"现代档真富户未启用口述实录/安全垫: {bp_mod['brief']}")
+
+    sp_trad = PE.extract_newspaper_signals(
+        "peer", {"top_sol_peer": {"sol": 22.0}}, st_trad, rich_peer_facts, family_title="民生一线"
+    )
+    bp_trad = PE.compose_newspaper_brief("peer", sp_trad, st_trad)
+    audit_text("pop.peer.trad_rich", bp_trad["brief"])
+    check("第一人称口述实录" not in bp_trad["brief"] and "深度专访" in bp_trad["brief"],
+          f"1档传统报不应启用现代口述实录: {bp_trad['brief']}")
+
+    sp_low = PE.extract_newspaper_signals(
+        "peer", {"top_sol_peer": {"sol": 11.5}}, st_modern, "- 灶火：木炭炉", family_title="民生一线"
+    )
+    bp_low = PE.compose_newspaper_brief("peer", sp_low, st_modern)
+    audit_text("pop.peer.modest", bp_low["brief"])
+    check("殷实之家" in bp_low["brief"] and "第一人称口述实录" not in bp_low["brief"],
+          f"微末殷实户分流异常: {bp_low['brief']}")
+
+    # 3) _household_tension_lines 确定性提炼
+    low_fi = {
+        "sol": 10.0, "wealth": 9.0, "children_count": 2, "wife_works": False,
+        "social_class": "lower_class",
+        "budget_rates": {"wage": 10.0, "goods": 9.2, "poll_tax": 0.1},
+        "consumption_goods": [{"key": "meat", "name": "肉类", "dev_pct": 25.0}],
+    }
+    tl_low = journal._household_tension_lines(low_fi, "镑")
+    check(len(tl_low) == 2 and "家计余量" in tl_low[0] and "采买痛点" in tl_low[1],
+          f"低SoL张力行异常: {tl_low}")
+
+    rich_fi = {
+        "sol": 22.0, "wealth": 24.0, "children_count": 1, "wife_works": False,
+        "social_class": "upper_class",
+        "budget_rates": {"wage": 30.0, "dividends": 20.0, "goods": 25.0},
+        "consumption_goods": [{"key": "wine", "name": "葡萄酒", "dev_pct": 30.0}],
+    }
+    tl_rich = journal._household_tension_lines(rich_fi, "镑")
+    check(len(tl_rich) == 1 and "家底与退路" in tl_rich[0],
+          f"富户张力行异常: {tl_rich}")
+
+    # 4) 杂志四大重点题材动态装配 + 感官信号修复
+    for ak, sk, ftxt, want in (
+        ("price", "household", "其中该户常买的谷物（本年涨价约22%）直接推高灶头开销。\n- 灶火：炭炉", "放回与替代"),
+        ("price", "street", "街面铺户代表（小店主/账房）：甲。\n街市买主代表（普通劳工）：乙。", "赊账"),
+        ("turmoil", "movement", "受访样本（运动支持者）：劳工。", "推向街头旗帜"),
+        ("turmoil", "institutions", "当地基层经办人物：教士。", "周旋与吃紧"),
+        ("turmoil", "clash", "当地铺户代表：掌柜。\n当地困顿家庭代表：劳工。", "沉默家庭"),
+        ("migration_change", "migrants", "跨州迁徙样本。", "同乡结伴搭伙"),
+        ("migration_change", "transformed", "- 甲州由农民转为工程师（阶层跃升）。", "眼界开阔"),
+        ("migration_change", "transformed", "- 乙州由技工转为劳工（生计下沉）。", "体面收缩"),
+        ("service", "classroom", "当地学堂与教员。", "识字与文书门槛"),
+    ):
+        sm = PE.extract_magazine_signals(ak, sk, {}, ftxt)
+        bm = PE.compose_magazine_brief(ak, sk, sm, base_focus="基础导引")
+        audit_text(f"pop.mag.{ak}.{sk}", bm["voice_guide"] + "\n" + bm["dynamic_brief"])
+        check(want in bm["dynamic_brief"], f"杂志 {ak}.{sk} 缺「{want}」: {bm['dynamic_brief']}")
+        if ak == "price" and sk == "household":
+            check(sm["has_food_flavor"], "杂志 - 灶火： 信号漏检")
+
+    # 5) 杂志旧缓存工程腔清洗
+    cleaned = magazine._legacy_fact_labels(
+        "拉动沿线外运；行文以给定数据为准。物价底色，行文以给定数字为准。"
+    )
+    check("以给定" not in cleaned, f"旧缓存工程腔未清净: {cleaned}")
+
+
 def main():
     test_synthetic_epilogue_matrix()
     test_real_campaigns()
     test_newspaper_matrix()
     test_magazine_matrix()
     test_movie_matrix()
+    test_population_journalism_upgrade()
     print()
     if FAIL:
         print(f"共 {len(FAIL)} 项失败")
         return 1
-    print("全部通过 (封档总评 + 报纸13板块 + 杂志14题材 + 电影11体裁，零负向/工程腔/罐头句)")
+    print("全部通过 (封档总评 + 报纸13板块 + 杂志14题材 + 电影11体裁 + 人群纪实升级，零负向/工程腔/罐头句)")
     return 0
 
 
