@@ -3530,10 +3530,7 @@ def render_politics(data, history=None):
                  if (mv.get("radicalism") or 0) >= 0.5]
         extra.sort(key=lambda mv: -(mv.get("radicalism") or 0))
         shown = list(mvs[:3]) + extra
-        if extra:
-            L.append("- 政治运动（支持度前三，另列出开始抗议和暴力冲突的运动）：")
-        else:
-            L.append("- 政治运动（支持度前三）：")
+        L.append("- 政治运动：")
         for mv in shown:
             nm = mv.get("name") or mv.get("type") or "未知运动"
             if mv.get("ideology"):

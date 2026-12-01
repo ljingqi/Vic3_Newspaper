@@ -232,6 +232,46 @@ def test_tag_name_safe():
           "正常国名被改写")
 
 
+def test_movement_custom_loc():
+    import journal_save
+    loc = {
+        "movement_royalist_absolutist":
+            "[COUNTRY.GetCustom('absolutist_or_tsarist_movement')]运动",
+        "movement_royalist_absolutist_name":
+            "$movement_royalist_absolutist$",
+        "movement_royalist_absolutist_short": "专制",
+        "absolutist_movement": "专制",
+        "tsarist_movement": "沙皇",
+        "movement_yugoslav_national_name":
+            "[COUNTRY.GetCustom('illyrian_or_yugoslav_movement')]民族主义运动",
+        "illyrian_movement": "伊利里亚",
+        "yugoslav_movement": "南斯拉夫",
+        "movement_unknown": "[COUNTRY.GetCustom('unknown')]运动",
+        "movement_unknown_name": "$movement_unknown$",
+        "movement_unknown_short": "未知",
+    }
+    name = journal_save._movement_display_name(
+        "movement_royalist_absolutist", {}, loc,
+        primary_culture_keys=["han"])
+    check(name == "专制运动", f"大清专制运动名错误: {name}")
+    name = journal_save._movement_display_name(
+        "movement_royalist_absolutist", {}, loc,
+        primary_culture_keys=["russian"])
+    check(name == "沙皇运动", f"俄国专制运动名错误: {name}")
+    name = journal_save._movement_display_name(
+        "movement_yugoslav_national", {}, loc,
+        primary_culture_keys=["croat"])
+    check(name == "伊利里亚民族主义运动", f"克罗地亚运动名错误: {name}")
+    name = journal_save._movement_display_name(
+        "movement_yugoslav_national", {}, loc,
+        primary_culture_keys=["serbian"])
+    check(name == "南斯拉夫民族主义运动", f"塞尔维亚运动名错误: {name}")
+    name = journal_save._movement_display_name(
+        "movement_unknown", {}, loc, primary_culture_keys=["han"])
+    check(name == "未知" and "[" not in name,
+          f"未知 GetCustom 未退回短名: {name}")
+
+
 def test_legislature_seats():
     check(journal.legislature_seats(16868266) == 251, "1866 年下院席位数不对")
     check(journal.legislature_seats(1696268) == 117, "1836 年下院席位数不对")
@@ -440,7 +480,8 @@ def main():
                test_ad_report_date, test_war_goal_merge,
                test_defensive_pact_parties, test_pact_subject_direction,
                test_tariff_goods,
-               test_tag_name_safe, test_legislature_seats,
+               test_tag_name_safe, test_movement_custom_loc,
+               test_legislature_seats,
                test_chamber_names, test_party_seat_map,
                test_no_election_no_lower, test_party_name_fallback,
                test_amendment_no_effect,

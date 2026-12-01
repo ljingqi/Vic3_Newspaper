@@ -3050,15 +3050,39 @@ def _movement_type_names(data):
         j = end
     return names
 
-def _movement_display_name(mtype, ident, loc, player_tag=None):
+# 游戏 custom loc: key → (触发文化, 命中键, 否则键)。
+_MOVEMENT_CUSTOM_LOC = {
+    "absolutist_or_tsarist_movement":
+        ("russian", "tsarist_movement", "absolutist_movement"),
+    "royalist_or_tsarist_movement":
+        ("russian", "tsarist_movement", "royalist_movement"),
+    "illyrian_or_yugoslav_movement":
+        ("croat", "illyrian_movement", "yugoslav_movement"),
+}
+
+
+def _resolve_movement_custom_loc(val, loc, primary_culture_keys=None):
+    """解析运动名里的 [COUNTRY.GetCustom('…')], 按国家主流文化选分支。"""
+    if not val or "COUNTRY.GetCustom(" not in val:
+        return val
+    keys = set(primary_culture_keys or [])
+    for custom, (culture, hit_key, miss_key) in _MOVEMENT_CUSTOM_LOC.items():
+        token = f"[COUNTRY.GetCustom('{custom}')]"
+        if token in val:
+            chosen = hit_key if culture in keys else miss_key
+            val = val.replace(token, _clean_loc_name(loc.get(chosen, chosen), loc))
+    return val
+
+
+def _movement_display_name(mtype, ident, loc, player_tag=None,
+                           primary_culture_keys=None):
     """政治运动显示名: 游戏面板取 <类型>_name 本地化键并解析动态占位符
     ([COUNTRY.GetAdjectiveNoFormatting] / [RELIGION.GetNameNoFormatting] /
-    [CULTURE.GetNameNoFormatting]), 无该键时回退基础类型名。
-    例: movement_cultural_majority_name → "旁遮普至上主义运动"。"""
+    [CULTURE.GetNameNoFormatting] / [COUNTRY.GetCustom('…')]), 无该键时回退
+    基础类型名或短名。例: movement_cultural_majority_name → "旁遮普至上主义运动"。"""
     key = f"{mtype}_name"
-    val = loc.get(key)
-    if not val:
-        return _clean_loc_name(loc.get(mtype, mtype), loc)
+    val = loc.get(key) or loc.get(mtype, mtype)
+    val = _clean_loc_name(val, loc)
     if isinstance(ident, dict):
         rel = ident.get("religion")
         if rel:
@@ -3074,13 +3098,22 @@ def _movement_display_name(mtype, ident, loc, player_tag=None):
             adj = (loc.get(f"{player_tag}_ADJ")
                    or loc.get(f"{player_tag}_ADJ_NO_FORMAT") or "")
         val = val.replace("[COUNTRY.GetAdjectiveNoFormatting]", adj)
+    val = _resolve_movement_custom_loc(val, loc, primary_culture_keys)
     val = _clean_loc_name(val, loc)
+    if "[" in val:
+        # 未知动态占位符: 退回短名, 保证任何情况下不把 key 传给模型。
+        short = loc.get(f"{mtype}_short")
+        if short:
+            val = _clean_loc_name(short, loc)
+    val = re.sub(r"\[[^\]]+\]", "", val)
     return val.strip() or _clean_loc_name(loc.get(mtype, mtype), loc)
 
-def _movement_names_zh(data, player_tag=None):
+def _movement_names_zh(data, player_tag=None, primary_culture_keys=None):
     """所有政治运动 id → 中文显示名（<类型>_name 本地化 + 动态占位符解析）。"""
     loc = _load_loc_all()
-    return {mid: _movement_display_name(info.get("type"), info, loc, player_tag)
+    return {mid: _movement_display_name(
+                info.get("type"), info, loc, player_tag,
+                primary_culture_keys=primary_culture_keys)
             for mid, info in _movement_type_names(data).items()}
 
 def _civil_war_progress(data, country_id):
@@ -3476,7 +3509,7 @@ def _iter_pops_in_states(data, state_ids):
         j = end
 
 def _extract_political_movements(data, country_id, state_ids, pop_stats, player_tag=None,
-                                 pops=None):
+                                 pops=None, primary_culture_keys=None):
     """提取玩家政治运动列表（按支持度降序）。
 
     存档字段口径（经实测校准，与游戏面板一致）：
@@ -3571,7 +3604,9 @@ def _extract_political_movements(data, country_id, state_ids, pop_stats, player_
         moves.append({
             "id": mid,
             "type": mtype,
-            "name": _movement_display_name(mtype, ident, loc, player_tag) if mtype else None,
+            "name": _movement_display_name(
+                mtype, ident, loc, player_tag,
+                primary_culture_keys=primary_culture_keys) if mtype else None,
             "ideology": (_clean_loc_name(loc.get(ideology, ideology), loc)
                          if ideology else None),
             "radicalism": round(rad, 4),
@@ -4957,7 +4992,8 @@ def _pick_interview_set(data, state_ids, ig_slots=None, building_map=None, price
                         preferred_state=None, ruler_visited=False,
                         pops_index=None, buildings_index=None,
                         forced_family=None, rnd=None, building_objs=None,
-                        prev_interview=None, seed_year=None, govt_key=None):
+                        prev_interview=None, seed_year=None, govt_key=None,
+                        primary_culture_keys=None):
     """在全国候选池中随机选一栋建筑 → 取建筑内 SoL 最低与最高两个 POP
     (劳动力>MIN_POP_WORKFORCE, 与杂志各文章池同一门槛)
     分别作为「民生访谈」与「邻里富户」数据块。
@@ -5057,7 +5093,8 @@ def _pick_interview_set(data, state_ids, ig_slots=None, building_map=None, price
             elif hub_names:
                 building_ctx["hub_name"] = hub_names[HUB_ORDER.index(hub_cat)]
     building_ctx["pms_zh"] = _pm_names_zh(active_pms, drop_raw=True) if bid is not None else None
-    movement_names = _movement_names_zh(data, player_tag)
+    movement_names = _movement_names_zh(
+        data, player_tag, primary_culture_keys=primary_culture_keys)
     own_block = None
     if bid is not None and cid is not None:
         holders, _own_total = _ownership_holders(
@@ -16079,6 +16116,8 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
             journal_dir, snap.get("year") or 0, snap.get("player"),
             tag=snap.get("player_tag"))
     forced_family = visit_pop_obj if (act_kind == "visit_pop" and visit_pop_obj is not None) else None
+    primary_culture_keys = [c.get("key") for c in (snap.get("cultures") or [])
+                            if isinstance(c, dict) and c.get("key")]
     interview_rnd = random.Random(snap.get("year") or 0)
     interview = _pick_interview_set(melted, state_ids, ig_slots, building_map, price_map,
                                     cid=cid, player_tag=player_tag,
@@ -16090,7 +16129,8 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
                                     building_objs=building_objs,
                                     prev_interview=prev_interview,
                                     seed_year=snap.get("year"),
-                                    govt_key=snap.get("govt"))
+                                    govt_key=snap.get("govt"),
+                                    primary_culture_keys=primary_culture_keys)
     snap["family_interview"] = interview.get("family_interview")
     snap["top_sol_peer"] = interview.get("top_sol_peer")
     snap["unemployed_interview"] = interview.get("unemployed_interview")
@@ -16114,7 +16154,8 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     snap["rivals"] = _extract_rivals(melted, cid, names, index=index, pacts=pact_list)
     snap["political_movements"] = _extract_political_movements(
         melted, cid, state_ids, (country.get("pop_statistics") or {}),
-        player_tag=player_tag, pops=ctx.player_pops(state_ids))
+        player_tag=player_tag, pops=ctx.player_pops(state_ids),
+        primary_culture_keys=primary_culture_keys)
     # 列强交战状态: 依据进行中战争的参与者
     gp_war_ids = {p.get("id") for w in snap["wars"] if not w.get("ended")
                   for p in w.get("participants", []) if p.get("rank") == "great_power"}
