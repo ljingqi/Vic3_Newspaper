@@ -15870,6 +15870,8 @@ def build_journal_data(snap):
     data["election"] = snap.get("election")
     data["political_movements"] = snap.get("political_movements") or []
     data["states"] = snap.get("states") or []
+    # 本国各州迁出记录: 移民动向逐条抽取具体流向 (迁出州→迁入地)
+    data["migrations"] = snap.get("migrations") or []
     # 州 id → 州域/所有者/显示名: 供下一年解析已被运行时重排的旧 id
     data["state_id_map"] = snap.get("state_id_map") or {}
     # 疫情专题: 当年疫情状态 (active=false 时各板块不发送)
@@ -16013,6 +16015,13 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     pops = ctx.aggregate_pops(state_ids)
     prim_cultures = _get_primary_cultures(melted, state_ids)
     snap["states"] = ctx.player_states(state_ids)
+    # 本国各州迁出记录 (migration_buckets): 报纸移民动向与杂志共用同一批明细
+    _migrations = []
+    for _sid in state_ids:
+        _sobj = ctx.state_object(_sid)
+        if _sobj:
+            _migrations.extend(_migration_records_zh(melted, _sobj))
+    snap["migrations"] = _migrations
     # 行政区划称谓随「该州是否已建制」而非全国政体: 殖民地一律称殖民地。
     for _st in snap["states"]:
         _st["division"] = _state_division(_st.get("incorporation"),
@@ -18046,18 +18055,16 @@ def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
     if rad_pct >= 0.05:
         lines.append(f"- {div}情·政情：激进派占比约{rad_pct:.1f}%，"
                      f"属「{_STATE_TURMOIL_ZH[min(band_n, 3)]}」。")
-    ms = sobj.get("last_week_pop_migration_statistics") or {}
-    wim = ms.get("weekly_immigration") or 0
-    wem = ms.get("weekly_emigration") or 0
-    if wim or wem:
-        if wim > wem:
-            dests = [ctx.state_zh(s2) for s2 in (ms.get("immigration_states") or [])[:2]]
-            lines.append(f"- {div}情·迁移：周入移民多于周出，外地人口陆续迁入"
-                         + (f"（主要来自{'、'.join(dests)}）" if dests else "") + "。")
-        else:
-            dests = [ctx.state_zh(s2) for s2 in (ms.get("emigration_states") or [])[:2]]
-            lines.append(f"- {div}情·迁移：人口外流多于迁入"
-                         + (f"（多流向{'、'.join(dests)}）" if dests else "") + "。")
+    _mig_flows = {}
+    for _r in _migration_records_zh(melted, sobj):
+        _t = _r.get("target_name")
+        _n = _r.get("num_people")
+        if _t and isinstance(_n, (int, float)) and _n >= 1:
+            _mig_flows[_t] = _mig_flows.get(_t, 0) + int(_n)
+    if _mig_flows:
+        _top = sorted(_mig_flows.items(), key=lambda kv: -kv[1])[:2]
+        _txt = "、".join(f"{n:,}人移居{t}" for t, n in _top)
+        lines.append(f"- {div}情·迁移：{state_zh}有{_txt}。")
     try:
         poll = _state_region_pollution_map(melted).get(sobj.get("region"))
         if isinstance(poll, (int, float)):

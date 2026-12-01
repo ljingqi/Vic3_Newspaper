@@ -100,18 +100,24 @@ def test_ownership_skip():
 
 def test_migration_lines():
     txt = "\n".join(journal._migration_fact_lines({
-        "states": [
-            {"name": "拉齐奥", "emigration": {
-                "weekly": 0.0128,
-                "to_states": [{"state": 1082, "name": "翁布里亚"}]}},
-            {"name": "翁布里亚", "immigration": {
-                "weekly": 0.02,
-                "from_states": [{"state": 261, "name": "拉齐奥"}]}},
+        "migrations": [
+            {"origin_state": "苏州", "target_name": "阿拉善",
+             "num_people": 72},
+            {"origin_state": "苏州", "target_name": "阿拉善",
+             "num_people": 28},
+            {"origin_state": "绍兴", "target_name": "江西", "num_people": 5},
         ]}))
-    check("移民动向" in txt and "拉齐奥" in txt and "翁布里亚" in txt,
-          "州级迁移数据未接入社会板块")
+    check("苏州有100人移居阿拉善" in txt, "迁出记录未按流向汇总")
+    check("绍兴有5人移居江西" in txt, "迁出记录未逐条输出")
+    check("外流多于迁入" not in txt and "多流向" not in txt,
+          "移民动向仍输出总量判断")
     check("\n".join(journal._migration_fact_lines({})) == "",
           "无迁移数据时仍输出移民行动")
+    many = {"migrations": [
+        {"origin_state": f"州{i}", "target_name": "某州", "num_people": 10 - i}
+        for i in range(8)]}
+    check(len(journal._migration_fact_lines(many)) == 5,
+          "移民动向条数未限制为前五")
 
 
 def test_treaty_period_text():

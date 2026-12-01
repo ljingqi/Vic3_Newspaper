@@ -3601,59 +3601,21 @@ def render_politics(data, history=None):
     return "\n".join(L)
 
 def _migration_fact_lines(data):
-    """移民动向: 优先存档派生明细, 其次各州周度迁入/迁出统计; 无记录返回 []。"""
-    lines = []
-    migs = [m for m in (data.get("migrations") or []) if isinstance(m, dict)]
-    for r in migs[:3]:
-        origin = strip_loc_formatting(r.get("origin_state") or "本州")
-        target = strip_loc_formatting(
-            r.get("target_name") or r.get("target_state") or "邻州")
-        cul = r.get("culture_zh")
-        rel = r.get("religion_zh")
-        if rel and cul:
-            who = f"的{rel}{cul}人"
-        elif cul:
-            who = f"的{cul}人"
-        elif rel:
-            who = f"的{rel}信徒"
-        else:
-            who = ""
-        n = r.get("num_people")
-        if isinstance(n, (int, float)):
-            lines.append(f"- 移民动向：自{origin}迁往{target}{who}约{int(n):,}人。")
-        else:
-            lines.append(f"- 移民动向：自{origin}迁往{target}{who}一批人。")
-    if lines:
-        return lines
-    outflows, inflows = [], []
-    for s in data.get("states") or []:
-        if not isinstance(s, dict):
+    """移民动向: 本国迁出记录按 (迁出州, 迁入地) 汇总, 取前五条具体流向。"""
+    agg = {}
+    for r in (data.get("migrations") or []):
+        if not isinstance(r, dict):
             continue
-        name = strip_loc_formatting(s.get("name") or "本州")
-        em = s.get("emigration") or {}
-        mo = s.get("migration_out") or {}
-        if em or mo:
-            dests = [strip_loc_formatting(d.get("name") or d.get("state") or "")
-                     for d in ((em.get("to_states") or [])
-                               or (mo.get("top_destinations") or []))]
-            outflows.append((name, [d for d in dests if d][:2]))
-        im = s.get("immigration") or {}
-        if im:
-            origins = [strip_loc_formatting(d.get("name") or d.get("state") or "")
-                       for d in (im.get("from_states") or [])]
-            inflows.append((name, [d for d in origins if d][:2]))
-    for name, dests in outflows[:3]:
-        tail = f"，多流向{'、'.join(dests)}" if dests else ""
-        lines.append(f"- 移民动向：{name}人口外流多于迁入{tail}。")
-    for name, origins in inflows[:3]:
-        tail = f"，多来自{'、'.join(origins)}" if origins else ""
-        lines.append(f"- 移民动向：{name}迁入多于迁出{tail}。")
-    if lines:
-        return lines
-    migr = [e for e in (data.get("events") or []) if e.get("kind") == "migration"]
-    if migr:
-        lines.append(f"- 移民动向：本年度有{len(migr)}处地区成为新的移民目的地")
-    return lines
+        origin = strip_loc_formatting(r.get("origin_state") or "")
+        target = strip_loc_formatting(
+            r.get("target_name") or r.get("target_state") or "")
+        n = r.get("num_people")
+        if not origin or not target or not isinstance(n, (int, float)) or n < 1:
+            continue
+        key = (origin, target)
+        agg[key] = agg.get(key, 0) + int(n)
+    flows = sorted(agg.items(), key=lambda kv: -kv[1])[:5]
+    return [f"- 移民动向：{o}有{n:,}人移居{t}。" for (o, t), n in flows]
 
 
 def render_society(data):
