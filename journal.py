@@ -5107,6 +5107,25 @@ def _state_flavor_lines_for_tier(lines, data):
     return out
 
 
+def _state_flavor_paragraph(lines):
+    """州情速写行 → 单段文字: 去 bullet 与「省情·类别：」标签, 句末补句号。"""
+    parts = []
+    for ln in lines or []:
+        t = (ln or "").strip()
+        if t.startswith("- "):
+            t = t[2:].strip()
+        t = re.sub(r"^[^：]*情·[^：]*：", "", t).strip()
+        if not t:
+            continue
+        t = t.rstrip("。；; ")
+        if not t:
+            continue
+        if not t.endswith(("。", "！", "？", "…")):
+            t += "。"
+        parts.append(t)
+    return "".join(parts)
+
+
 def _replace_flavor_phrases(line, repl):
     for src, dst in repl:
         if src in line:
@@ -6665,8 +6684,7 @@ def render_family(data, style=None):
     _sf = _state_flavor_lines_for_tier(
         (fi.get("state_flavor") or {}).get("lines") or [], data)
     if _sf:
-        L.append("- 【地方情速写】")
-        L.extend(_sf)
+        L.append("- 【地方情速写】" + _state_flavor_paragraph(_sf))
     return "\n".join(L)
 
 
@@ -6839,8 +6857,7 @@ def render_peer(data, style=None):
     _sf = _state_flavor_lines_for_tier(
         (peer.get("state_flavor") or {}).get("lines") or [], data)
     if _sf:
-        L.append("- 【地方情速写】")
-        L.extend(_sf)
+        L.append("- 【地方情速写】" + _state_flavor_paragraph(_sf))
     return "\n".join(L)
 
 
@@ -6997,8 +7014,7 @@ def render_unemployed(data, style=None):
     _sf = _state_flavor_lines_for_tier(
         (uni.get("state_flavor") or {}).get("lines") or [], data)
     if _sf:
-        L.append("- 【地方情速写】")
-        L.extend(_sf)
+        L.append("- 【地方情速写】" + _state_flavor_paragraph(_sf))
     return "\n".join(L)
 
 

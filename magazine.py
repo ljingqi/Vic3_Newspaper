@@ -1318,7 +1318,7 @@ def _facts_newhome(m, data):
 
 
 def _mag_flavor_block(m, sids, data=None):
-    """按州 id 列表取州情速写行 (去重, 只取首个有数据的州)。
+    """按州 id 列表取州情速写行 (去重, 只取首个有数据的州), 压成单段。
     data 提供时按文风档位现代化 (低档保留文言, 高档换现代白话)。"""
     out = []
     seen = set()
@@ -1334,7 +1334,8 @@ def _mag_flavor_block(m, sids, data=None):
             break
     if out and data is not None:
         out = journal._state_flavor_lines_for_tier(out, data)
-    return out
+    para = journal._state_flavor_paragraph(out) if out else ""
+    return [para] if para else []
 
 
 STATE_FLAVOR_RULE = (

@@ -232,6 +232,20 @@ def test_tag_name_safe():
           "正常国名被改写")
 
 
+def test_state_flavor_paragraph():
+    para = journal._state_flavor_paragraph([
+        "- 省情·路网：苏州官道纵横。",
+        "- 省情·行政：苏州政令通畅；",
+        "- 殖民地情·人群：以蒙古、哈萨克裔居多！",
+    ])
+    check(para == "苏州官道纵横。苏州政令通畅。以蒙古、哈萨克裔居多！",
+          f"州情速写未合成单段: {para}")
+    check("\n" not in para and "- " not in para and "省情·" not in para
+          and "殖民地情·" not in para, f"州情速写仍残留列表标签: {para}")
+    check(journal._state_flavor_paragraph([]) == "",
+          "空州情行仍产出文本")
+
+
 def test_movement_custom_loc():
     import journal_save
     loc = {
@@ -480,7 +494,8 @@ def main():
                test_ad_report_date, test_war_goal_merge,
                test_defensive_pact_parties, test_pact_subject_direction,
                test_tariff_goods,
-               test_tag_name_safe, test_movement_custom_loc,
+               test_tag_name_safe, test_state_flavor_paragraph,
+               test_movement_custom_loc,
                test_legislature_seats,
                test_chamber_names, test_party_seat_map,
                test_no_election_no_lower, test_party_name_fallback,
