@@ -9850,6 +9850,9 @@ def culture_key_from_zh(zh_name):
     if _ZH_CULTURE_INDEX is None:
         idx = {}
         for k, v in (build_culture_map().get("_zh") or {}).items():
+            # 形容词/传承键与真实文化同译名时, 优先真实文化键 (如「希腊」→greek)
+            if k.startswith(("dyn_c_", "heritage_")):
+                continue
             idx.setdefault(v, k)
         _ZH_CULTURE_INDEX = idx
     return _ZH_CULTURE_INDEX.get(zh_name)
