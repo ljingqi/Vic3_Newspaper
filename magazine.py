@@ -438,6 +438,36 @@ NONFICTION_RULE = (
     "每段叙述落到具体的人、时、地、事。"
 )
 
+NONFICTION_RULE_SCENE = (
+    "文中涉事的国名、人名、地名、日期、数目、职业、族群与教派皆依循既定事实；"
+    "具名人物直接使用其名，未具名者以身份或职业自然代称；"
+    "人物的心绪、言谈与场景在此时此地的情理中自然展开，简略处从容留白，"
+    "每段叙述落到具体的人、时、地、事。"
+)
+
+NONFICTION_RULE_MACRO = (
+    "文中涉事的国名、人名、地名、日期、数目、制度与物价皆依循既定事实；"
+    "具名人物直接使用其名，未具名者以身份或职业自然代称；"
+    "简略处从容留白，每段叙述落到具体的时、地、事。"
+)
+
+_MAG_LETTER_SECTIONS = {("letters",), ("homefront",)}
+_MAG_MACRO_SECTIONS = frozenset((
+    "decrees", "economy", "prices", "market", "industry", "trade",
+    "diplomacy", "front", "campaign", "finance", "reform",
+))
+
+
+def _section_nonfiction_rule(article_key, section_key):
+    """按杂志板块题材选择对应的纪实准则: 书信栏带尺素, 宏观制度/物价栏用史实准则, 人物现场栏用场景准则。"""
+    if section_key in ("letters", "homefront") or (
+        article_key == "railway" and section_key == "life"
+    ):
+        return NONFICTION_RULE
+    if section_key in _MAG_MACRO_SECTIONS:
+        return NONFICTION_RULE_MACRO
+    return NONFICTION_RULE_SCENE
+
 WORLD_FRAME_RULE = (
     "本刊所记世界自成一体，国家、战事、疆界、元首、人物、纪年与数目皆依循本期既定事实；"
     "行文含蓄克制，度量衡统一采用公制（吨、千克、千米、米、升、度、平方米）。"
@@ -1682,7 +1712,7 @@ def build_intro_messages(data):
         f"你是《{mag_name}》杂志的总编辑。本刊定位为19世纪的非虚构文学月刊，"
         "聚焦具体人物的命运，以小人物与大人物映照时代大局。\n\n"
         f"本刊基调：\n{_voice(data)}\n\n"
-        f"{NONFICTION_RULE}\n{WORLD_FRAME_RULE}"
+        f"{NONFICTION_RULE_MACRO}\n{WORLD_FRAME_RULE}"
     )
     framework = _intro_framework(data)
     user_msg = (
@@ -1723,11 +1753,13 @@ def _article_display_title(article, generated=None):
             or article.get("title") or article.get("key"))
 
 
-def _article_system_msg(article, data):
-    """同篇开篇与后续板块共用逐字节一致的 system (最大化前缀缓存命中)。"""
+def _article_system_msg(article, data, section_key=None):
+    """按特稿与小节题材装配 system 提示词。"""
+    rule = (_section_nonfiction_rule(article["key"], section_key)
+            if section_key else NONFICTION_RULE_SCENE)
     sys_msg = (
         "你是本刊特稿的主笔。本刊基调：\n" + _voice(data) + "\n\n"
-        + NONFICTION_RULE + "\n" + WORLD_FRAME_RULE
+        + rule + "\n" + WORLD_FRAME_RULE
     )
     if _article_has_flavor(data, article["key"]):
         sys_msg += f"\n{STATE_FLAVOR_RULE}"
@@ -1749,7 +1781,7 @@ def build_lead_messages(article, data, intro):
     brief = prompt_engine.compose_magazine_brief(
         article["key"], sec["key"], signals, base_focus=sec.get("req") or "",
     )
-    sys_msg = _article_system_msg(article, data)
+    sys_msg = _article_system_msg(article, data, section_key=sec["key"])
     user_msg = (
         f"【本期导言】\n{intro}\n\n"
         f"【本节采写材料】\n{facts}\n\n"
@@ -1776,7 +1808,7 @@ def build_section_messages(article, section, data, intro, lead_text,
     brief = prompt_engine.compose_magazine_brief(
         article["key"], section["key"], signals, base_focus=section.get("req") or "",
     )
-    sys_msg = _article_system_msg(article, data)
+    sys_msg = _article_system_msg(article, data, section_key=section["key"])
     lead_title = article["sections"][0]["title"]
 
     # 后续板块不再重复灌入整篇杂志导言 intro，改用精炼前节脉络 + 正向视角推进

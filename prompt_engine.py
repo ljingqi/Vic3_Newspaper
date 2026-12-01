@@ -11,6 +11,7 @@
      本引擎只生成文学与史学层面的写作引导。
 """
 
+import re
 import style
 
 # ---------------------------------------------------------------------------
@@ -1253,3 +1254,71 @@ def compose_movie_full_brief(signals):
         "lo": lo,
         "hi": hi,
     }
+
+
+# ---------------------------------------------------------------------------
+# 五、报纸系统提示词按板块动态装配
+# ---------------------------------------------------------------------------
+
+_SOURCE_ATTR_SENTENCE_RE = re.compile(r"消息归属在板块首段点明一次[^；。]*[；。]")
+_INTERVIEW_SECTIONS = frozenset(("family", "peer", "unemployed"))
+_PERSON_FACT_GUIDE_SECTIONS = frozenset((
+    "politics", "war", "society", "epidemic", "family", "peer", "unemployed",
+))
+_MONEY_NUM_EXAMPLE_RE = re.compile(r"46,077,267\s*\{CURRENCY\}、")
+_GENERIC_MONEY_RE = re.compile(
+    r"[\d一二三四五六七八九十百千万亿]+(?:\.\d+)?(?:万|亿)?"
+    r"(?:英镑|镑|法郎|马克|比索|美元|卢布|里拉|盾|克朗|日元|银元|银圆|两|元|分|便士|先令|生丁|戈比)"
+)
+
+
+def _facts_contain_money(facts, unit):
+    """判定实发事实文本中是否确含货币金额。"""
+    if not facts:
+        return False
+    if unit and unit in facts:
+        return True
+    return bool(_GENERIC_MONEY_RE.search(facts))
+
+
+def compose_newspaper_system_prompt(
+    key, signals, st, facts, *, unit="英镑", src="", fact_guide=None,
+):
+    """按板块题材与实发 facts 动态装配报纸 system 提示词 (纯函数)。
+
+    1. 报格与消息来源起笔:
+       - 有 src 的新闻板块保留首段一次机构归属;
+       - 采访三栏切换为记者实地登门见闻起笔;
+       - 无 src 的板块 (headline/comment/ads 等) 自动剥离官源归属句。
+    2. 按板块装配正向采写准则 (style.SECTION_MATERIAL_GUIDES)。
+    3. 人物称谓规则仅在含人物/群像的板块挂载。
+    4. 数字格式: ads 不挂载; 无金额板块剔除货币金额示例。
+    5. 货币口径: 仅在非 ads 且实发 facts 确含货币金额时挂载。
+    """
+    voice = (st or {}).get("voice") or ""
+    if key in _INTERVIEW_SECTIONS:
+        voice = _SOURCE_ATTR_SENTENCE_RE.sub(
+            "本栏由记者亲赴现场采访，首段以记者到访的见闻起笔。", voice
+        )
+    elif not src:
+        voice = _SOURCE_ATTR_SENTENCE_RE.sub("", voice)
+
+    parts = [voice] if voice else []
+    mat_guide = style.SECTION_MATERIAL_GUIDES.get(key) or style.MATERIAL_HEAD
+    if mat_guide:
+        parts.append(mat_guide)
+
+    if key in _PERSON_FACT_GUIDE_SECTIONS and fact_guide:
+        parts.append(fact_guide)
+
+    has_money = (key != "ads") and _facts_contain_money(facts, unit)
+    if key != "ads":
+        num_guide = (st or {}).get("number_guide")
+        if num_guide:
+            if not has_money:
+                num_guide = _MONEY_NUM_EXAMPLE_RE.sub("", num_guide)
+            parts.append(f"数字格式：{num_guide.replace('{CURRENCY}', unit)}")
+    if has_money:
+        parts.append(f"货币口径：金额统一使用{unit}的主辅币体系，数额依循本期所记。")
+
+    return "\n\n".join(parts)

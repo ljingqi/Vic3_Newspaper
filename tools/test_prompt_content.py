@@ -302,6 +302,110 @@ def test_amendment_no_effect():
           "修正案仍写百分比")
 
 
+def test_treaty_monopoly_and_extras():
+    import journal_save
+    # 1. acquire_monopoly_for_company: company + building_type
+    detail, meta = journal_save._article_detail(
+        {"article": "acquire_monopoly_for_company",
+         "inputs": [{"company": 42}, {"building_type": "building_textile_mills"}]},
+        company_names={42: "中美纺织公司"},
+    )
+    check(meta and meta.get("kind") == "monopoly", f"monopoly meta 错误: {meta}")
+    check(meta.get("company") == "中美纺织公司", f"company 解析错误: {meta}")
+    check(bool(meta.get("building")), f"building 解析为空: {meta}")
+    nat = journal_save._article_natural(
+        "acquire_monopoly_for_company", "法兰西共和国", "中美洲", meta)
+    check("中美纺织公司" in nat and meta["building"] in nat, f"垄断 natural 错误: {nat}")
+    # 2. transfer_subject
+    d2, m2 = journal_save._article_detail(
+        {"article": "transfer_subject", "inputs": [{"country": 99}]},
+        country_id_names={99: "尼加拉瓜"},
+    )
+    check(m2 and m2.get("country") == "尼加拉瓜", f"属国 meta 错误: {m2}")
+    t2 = journal._period_article_text(
+        {"article": "transfer_subject", "meta": m2}, "西班牙", "中美洲", m2, {})
+    check(t2 == "西班牙将属国尼加拉瓜转让给中美洲", f"属国公文句错误: {t2}")
+    # 3. ship_transfer
+    d3, m3 = journal_save._article_detail(
+        {"article": "ship_transfer", "inputs": [{"ship": 7}]},
+        ship_names={7: "圣萨尔瓦多"},
+    )
+    t3 = journal._period_article_text(
+        {"article": "ship_transfer", "meta": m3}, "法兰西共和国", "中美洲", m3, {})
+    check(t3 == "法兰西共和国将「圣萨尔瓦多」号舰船移交给中美洲", f"舰船移交句错误: {t3}")
+    # 4. host_power_bloc_embassy 方向修正
+    t4 = journal._period_article_text(
+        {"article": "host_power_bloc_embassy"}, "法兰西共和国", "中美洲", {}, {})
+    check(t4 == "法兰西共和国准许中美洲在本国设立势力集团领事馆", f"领事馆方向错误: {t4}")
+
+
+def test_ruler_inspection_and_ownership():
+    import journal_save
+    # 存量快照改写: 州 → 本州, 省 → 本省, 殖民地 → 本地, 外地 → 保留州名
+    s_state = "总统莫里·莫雷尔视察了位于圣萨尔瓦多州的自给农场（该建筑物完全由私人所有（持有者为圣萨尔瓦多的庄园宅邸））"
+    out_state = journal._normalize_ruler_activity(s_state)
+    check(out_state == "总统莫里·莫雷尔视察了位于圣萨尔瓦多州，由本州庄园宅邸完全持有的自给农场",
+          f"州自适应失败: {out_state}")
+
+    s_prov = "苏丹视察了位于东特拉基亚省的自给农场（该建筑物完全由私人所有（持有者为东特拉基亚的庄园宅邸））"
+    out_prov = journal._normalize_ruler_activity(s_prov)
+    check(out_prov == "苏丹视察了位于东特拉基亚省，由本省庄园宅邸完全持有的自给农场",
+          f"省自适应失败: {out_prov}")
+
+    s_col = "总督视察了位于贝宁殖民地的自给农场（该建筑物完全由私人所有（持有者为贝宁的庄园宅邸））"
+    out_col = journal._normalize_ruler_activity(s_col)
+    check(out_col == "总督视察了位于贝宁殖民地，由本地庄园宅邸完全持有的自给农场",
+          f"殖民地自适应失败: {out_col}")
+
+    s_other = "总统视察了位于圣萨尔瓦多州的自给农场（该建筑物完全由私人所有（持有者为危地马拉的庄园宅邸））"
+    out_other = journal._normalize_ruler_activity(s_other)
+    check(out_other == "总统视察了位于圣萨尔瓦多州，由危地马拉的庄园宅邸完全持有的自给农场",
+          f"外地州名保留失败: {out_other}")
+
+    s_mix = "国王视察了位于瓦隆尼亚省的自给农场（该建筑物所有权构成：私人约50%、本楼从业者约50%）"
+    out_mix = journal._normalize_ruler_activity(s_mix)
+    check(out_mix == "国王视察了位于瓦隆尼亚省的自给农场（该建筑物由私人、当地农户共同持有）",
+          f"共有产权改写失败: {out_mix}")
+
+    # 结构化多持有者 (同为 private 桶内的两栋不同建筑)
+    holders = [{
+        "kind": "private", "zh": "私人", "levels": 5, "pct": 100.0,
+        "owners": [
+            {"building_zh": "庄园宅邸", "state_id": 10, "state_zh": "圣萨尔瓦多", "levels": 3, "pct": 60.0},
+            {"building_zh": "金融区", "state_id": 20, "state_zh": "危地马拉", "levels": 2, "pct": 40.0},
+        ],
+    }]
+    sent = journal_save._ownership_sentence(
+        holders, local_state_id=10, local_state_zh="圣萨尔瓦多", local_label="本州")
+    check(sent == "该建筑物由本州庄园宅邸、危地马拉的金融区共同持有", f"多私有建筑展开失败: {sent}")
+
+
+def test_dynamic_section_system_prompt():
+    import style
+    d = {
+        "player": "中美洲", "player_tag": "UCA", "capital": "圣萨尔瓦多",
+        "year": 1875, "date": "1875.1.2", "govt": "总统共和制",
+        "govt_law": "law_presidential_republic", "dop_law": "law_wealth_voting",
+        "tech_keys": ["rationalism", "democracy"], "religion": "catholic",
+        "primary_cultures": ["中美洲"], "currency": "比索",
+        "treaties": [], "rivals": [], "techs": ["铁路"],
+    }
+    st = style.resolve_newspaper_style(d)
+    diplo_sys = journal.build_section_messages("diplo", d, {}, [], "# 《报》", style=st)[0]["content"]
+    check("神情、言谈" not in diplo_sys, f"diplo 仍含神情言谈: {diplo_sys}")
+    check("人物称谓" not in diplo_sys, f"diplo 仍含人物称谓: {diplo_sys}")
+    check("货币口径" not in diplo_sys, f"无金额 diplo 仍含货币口径: {diplo_sys}")
+
+    fam_sys = journal.build_section_messages("family", d, {}, [], "# 《报》", style=st)[0]["content"]
+    check("神情、言谈" in fam_sys, f"family 缺神情言谈准则: {fam_sys}")
+    check("人物称谓" in fam_sys, f"family 缺人物称谓: {fam_sys}")
+
+    ads_sys = journal.build_section_messages("ads", d, {}, [], "# 《报》", style=st)[0]["content"]
+    check("数字格式" not in ads_sys, f"ads 仍含数字格式: {ads_sys}")
+    check("货币口径" not in ads_sys, f"ads 仍含货币口径: {ads_sys}")
+    check("板块首段点明一次" not in ads_sys, f"ads 仍含官源归属句: {ads_sys}")
+
+
 def main():
     for fn in (test_empty_diplo, test_section_header_once, test_full_name_dedup,
                test_history_table, test_ownership_skip, test_migration_lines,
@@ -311,7 +415,10 @@ def main():
                test_tag_name_safe, test_legislature_seats,
                test_chamber_names, test_party_seat_map,
                test_no_election_no_lower, test_party_name_fallback,
-               test_amendment_no_effect):
+               test_amendment_no_effect,
+               test_treaty_monopoly_and_extras,
+               test_ruler_inspection_and_ownership,
+               test_dynamic_section_system_prompt):
         print(f"[{fn.__name__}]")
         fn()
     if FAIL:

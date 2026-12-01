@@ -135,6 +135,8 @@ def main():
             for k, v in (st.get("section_titles") or {}).items():
                 scan(f"{tag}/{rel}/tier{tier}.title[{k}]", v)
     scan("MATERIAL_HEAD", style.MATERIAL_HEAD)
+    for k, v in (getattr(style, "SECTION_MATERIAL_GUIDES", None) or {}).items():
+        scan(f"SECTION_MATERIAL_GUIDES[{k}]", v)
     for k, v in style.FREE_SPEECH_FLAVOR.items():
         scan(f"FREE_SPEECH_FLAVOR[{k}]", v)
 
@@ -173,8 +175,9 @@ def main():
     n = scan_articles(os.path.join(ROOT, "magazine.py"))
     print(f"      AST 扫描 {n} 条 ARTICLES 要求/标题")
     import magazine
-    for name in ("NONFICTION_RULE", "WORLD_FRAME_RULE", "CRIME_TERM_RULE",
-                 "STATE_FLAVOR_RULE"):
+    for name in ("NONFICTION_RULE", "NONFICTION_RULE_SCENE",
+                 "NONFICTION_RULE_MACRO", "WORLD_FRAME_RULE",
+                 "CRIME_TERM_RULE", "STATE_FLAVOR_RULE"):
         scan(name, getattr(magazine, name, ""))
     for art in (magazine.ARTICLES or []):
         for sec in (art.get("sections") or []):

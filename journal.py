@@ -7418,15 +7418,10 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
                  .replace("富户", "殷实之家")
                  .replace("富室", "殷实之家"))
 
-    # 2. 缓存友好 system: 静态文风 + 人物称谓 + 数字格式 + 货币口径
-    parts = [_interview_voice(st["voice"]) if key in _INTERVIEW_SECTIONS
-             else st["voice"], FACT_GUIDE]
-    num_guide = st.get("number_guide")
-    if num_guide:
-        parts.append(f"数字格式：{num_guide.replace('{CURRENCY}', unit)}")
-    if key in _MONEY_SECTIONS:
-        parts.append(f"货币口径：金额统一使用{unit}的主辅币体系，数额依循本期所记。")
-    sys_msg = "\n\n".join(parts)
+    # 2. 按板块题材与实发事实动态装配 system 提示词
+    sys_msg = prompt_engine.compose_newspaper_system_prompt(
+        key, signals, st, facts, unit=unit, src=src, fact_guide=FACT_GUIDE,
+    )
 
     # 3. 清爽报社约稿单 (保留「抬头如下」开头兼容既有回归测试)
     user_msg = (
