@@ -6012,10 +6012,17 @@ def parse_war_goals(data, wars=None, player_id=None, zh=None, gp_ids=None,
         demand_zh = ("主战目的" if demand == "primary_demand"
                      else "次生目的" if demand == "secondary_demand" else demand)
         article_zh = None
+        article_meta = None
+        article_detail = None
         opts = target.get("options") or {}
         art = opts.get("article")
         if art:
-            article_zh = loc.get(art) or art
+            article_zh = _article_zh(art)
+            art_inputs = opts.get("inputs") or []
+            if art_inputs:
+                article_detail, article_meta = _article_detail(
+                    {"article": art, "inputs": art_inputs},
+                    data=data, country_names=tag_names, country_id_names=zh)
         st = state_zh or region_zh
         if typ == "conquer_state":
             demand_nl = (f"征服{target_zh}的{st}"
@@ -6050,7 +6057,15 @@ def parse_war_goals(data, wars=None, player_id=None, zh=None, gp_ids=None,
         elif typ == "colonization_rights":
             demand_nl = f"索取{target_zh or '该国'}的殖民权"
         elif typ == "enforce_treaty_article":
-            demand_nl = f"在{target_zh or '该国'}强制执行{article_zh or '条约'}"
+            art_nl = None
+            if art and article_meta:
+                art_nl = _article_natural(
+                    art, target_zh or "该国", holder_zh or "本国",
+                    article_meta)
+            if art_nl:
+                demand_nl = art_nl
+            else:
+                demand_nl = f"在{target_zh or '该国'}强制执行{article_zh or '条约'}"
         elif typ == "independence":
             demand_nl = f"自{other_zh}独立" if other_zh else "独立"
         else:
@@ -6065,6 +6080,8 @@ def parse_war_goals(data, wars=None, player_id=None, zh=None, gp_ids=None,
             "demand_type": demand, "demand_type_zh": demand_zh,
             "country_definition": cd, "liberated_zh": cd_zh,
             "status": v.get("status"), "nl": nl, "article_zh": article_zh,
+            "article": art, "article_detail": article_detail,
+            "article_meta": article_meta,
         })
     return out
 
@@ -6256,9 +6273,16 @@ def _ship_name_definitions():
 
 def _resolve_ship_name(ship, loc, defs):
     """舰船 name 字段 → 中文舰名 (prefix + 舰名), 无法解析返回 None。"""
-    nm = ship.get("name") or {}
+    nm = ship.get("name")
+    if isinstance(nm, str) and nm.strip():
+        return nm.strip()
     if not isinstance(nm, dict):
         return None
+    cust = nm.get("custom_name")
+    if isinstance(cust, str) and cust.strip():
+        return cust.strip()
+    if isinstance(cust, dict) and cust.get("custom_name"):
+        return str(cust["custom_name"]).strip()
     ln = nm.get("localizable_name")
     if isinstance(ln, dict) and ln.get("name"):
         return loc.get(ln["name"], ln["name"])
@@ -6295,6 +6319,41 @@ def _resolve_ship_name(ship, loc, defs):
     if not name_key:
         return None
     return prefix + loc.get(name_key, name_key)
+
+
+_SHIP_NAMES_CACHE = {"key": None, "map": {}}
+
+
+def _ship_display_name(data, sid):
+    """ship_manager.database → 按舰船 id 取中文舰名 (按熔化 bytes 缓存)。"""
+    if not data or sid is None:
+        return None
+    key = (id(data), len(data))
+    if _SHIP_NAMES_CACHE.get("key") != key:
+        mp = {}
+        i = data.find(b'"ship_manager"')
+        if i >= 0:
+            db = data.find(b'"database"', i)
+            ob = data.find(b'{', db)
+            raw, _end = extract_json_object(data, ob)
+            if raw:
+                try:
+                    ships = json.loads(raw)
+                    if isinstance(ships, dict) and "database" in ships:
+                        ships = ships["database"]
+                    if isinstance(ships, dict):
+                        defs = _ship_name_definitions()
+                        loc = _load_loc_all()
+                        for k, s in ships.items():
+                            if isinstance(s, dict):
+                                nm = _resolve_ship_name(s, loc, defs)
+                                if nm:
+                                    mp[str(k)] = nm
+                except Exception:
+                    pass
+        _SHIP_NAMES_CACHE["key"] = key
+        _SHIP_NAMES_CACHE["map"] = mp
+    return _SHIP_NAMES_CACHE["map"].get(str(sid))
 
 
 def parse_ships(data, country_ids=None, formations=None):
@@ -16531,16 +16590,46 @@ def _iter_treaty_articles(data):
             yield obj
         j = end
 
-def _article_detail(a):
+def _resolve_treaty_state_zh(data, sid, article_type=None):
+    """条款里的州 id → 中文名 (条约港优先港口 hub 名, 其余取州域名)。"""
+    try:
+        sid = int(sid)
+    except (TypeError, ValueError):
+        return None
+    sobj = _state_object(data, sid)
+    if article_type == "treaty_port":
+        hubs = _hub_names(sobj) if sobj else []
+        for h in (hubs[1] if len(hubs) > 1 else None,
+                  hubs[0] if hubs else None):
+            if h:
+                return h
+    if sobj:
+        zh = _state_naming_zh(sobj)
+        if zh:
+            return zh
+        if sobj.get("region"):
+            return _load_loc_all().get(sobj["region"]) or sobj["region"]
+    rk = _state_region_key(data, sid)
+    if rk:
+        return _load_loc_all().get(rk) or rk
+    return None
+
+
+def _article_detail(a, data=None, country_names=None, index=None,
+                    country_id_names=None, company_names=None,
+                    ship_names=None):
     """条款附加数据 → (展示文本, 结构化信息)。
     inputs 为键值对列表(如 [{"goods": X}, {"quantity": N}]), 成对拼成"轻武器15支";
     结构化信息供渲染层拼自然语句 (如"巴西向奥地利移交27袋咖啡")。
-    free_text 条款的 inputs 为 [{"text": "..."}], 原文直出。
+    覆盖全部带 required_inputs 的条约条款:
+      goods / quantity / law_type / state / strategic_region / text /
+      company + building_type (公司垄断) / country (转让属国/禁运) / ship (移交舰船)。
     商品数量走动态量词系统 (_goods_qty_text): 量词+换算系数见 tools/goods_measure.json。"""
     inputs = (a.get("inputs") or [])
     if not inputs:
         return None, None
     goods = qty = law = state = text = sr = None
+    company = bld_type = country = ship = None
     for it in inputs:
         if not isinstance(it, dict):
             continue
@@ -16556,12 +16645,95 @@ def _article_detail(a):
             sr = it["strategic_region"]
         elif "text" in it:
             text = it["text"]
+        elif "company" in it:
+            company = it["company"]
+        elif "building_type" in it:
+            bld_type = it["building_type"]
+        elif "country" in it:
+            country = it["country"]
+        elif "ship" in it:
+            ship = it["ship"]
+
+    def _resolve_country(cval):
+        if cval is None:
+            return None
+        if isinstance(cval, int) or (isinstance(cval, str) and cval.lstrip("-").isdigit()):
+            cid = int(cval)
+            if country_id_names and cid in country_id_names:
+                return country_id_names[cid]
+            if index and cid in index:
+                tag = (index.get(cid) or {}).get("definition")
+                if tag:
+                    if country_names and tag in country_names:
+                        return country_names[tag]
+                    return load_country_names().get(tag, tag)
+            return None
+        if isinstance(cval, str):
+            if country_names and cval in country_names:
+                return country_names[cval]
+            return load_country_names().get(cval) or _load_loc_all().get(cval) or cval
+        return None
+
+    if company is not None or bld_type is not None:
+        comp_zh = None
+        if company is not None:
+            cmap = company_names
+            if cmap is None and data is not None:
+                try:
+                    cmap = _company_display_names_map(data)
+                except Exception:
+                    cmap = {}
+            if isinstance(cmap, dict):
+                comp_zh = cmap.get(company)
+                if not comp_zh and isinstance(company, str) and company.isdigit():
+                    comp_zh = cmap.get(int(company))
+                if not comp_zh and isinstance(company, int):
+                    comp_zh = cmap.get(str(company))
+            if not comp_zh and isinstance(company, str) and not company.isdigit():
+                comp_zh = _load_loc_all().get(company, company)
+        bld_zh = _building_type_zh(bld_type) if bld_type else None
+        meta = {
+            "kind": "monopoly",
+            "company": comp_zh,
+            "company_id": company,
+            "building": bld_zh,
+            "building_key": bld_type,
+        }
+        if comp_zh and bld_zh:
+            return f"{comp_zh}垄断{bld_zh}", meta
+        if bld_zh:
+            return f"垄断{bld_zh}", meta
+        if comp_zh:
+            return comp_zh, meta
+        return None, meta
+
+    if ship is not None:
+        ship_zh = None
+        if isinstance(ship_names, dict):
+            ship_zh = ship_names.get(ship) or ship_names.get(str(ship))
+        elif data is not None:
+            ship_zh = _ship_display_name(data, ship)
+        if not ship_zh and isinstance(ship, str) and not ship.isdigit():
+            ship_zh = _load_loc_all().get(ship, ship)
+        meta = {"kind": "ship", "ship": ship_zh, "ship_id": ship}
+        return ship_zh, meta
+
     if goods is not None:
         gz = _goods_zh(goods)
         meta = {"kind": "goods", "goods": gz, "quantity": qty, "key": goods}
+        if country is not None:
+            ctry_zh = _resolve_country(country)
+            meta["country"] = ctry_zh
+            meta["country_key"] = country
         if qty is not None:
             return f"{gz}{_goods_qty_text(goods, qty)}", meta
         return gz, meta
+
+    if country is not None:
+        subj_zh = _resolve_country(country)
+        meta = {"kind": "subject", "country": subj_zh, "country_key": country}
+        return subj_zh, meta
+
     if sr is not None:
         # 非殖民化协议条款: 存档 inputs 为 {"strategic_region": "region_great_plains"},
         # 查本地化得「大平原」; 解析不了回退去除前缀的键名, 再不济「战略区域」。
@@ -16578,11 +16750,15 @@ def _article_detail(a):
         law_zh = _load_loc_all().get(law, law.replace("law_", ""))
         return f"施行法律{law_zh}", {"kind": "law", "law": law_zh, "law_key": law}
     if state is not None:
-        if isinstance(state, str):
+        art_type = a.get("article")
+        if isinstance(state, str) and not state.lstrip("-").isdigit():
             state_zh = _load_loc_all().get(state, state.replace("STATE_", ""))
+        elif data is not None:
+            state_zh = _resolve_treaty_state_zh(data, state, art_type) or str(state)
         else:
             state_zh = str(state)
-        return f"州{state_zh}", {"kind": "state", "state": state_zh, "state_key": state}
+        detail_str = state_zh if art_type == "treaty_port" else f"州{state_zh}"
+        return detail_str, {"kind": "state", "state": state_zh, "state_key": state}
     if qty is not None:
         return f"{qty}单位", {"kind": "quantity", "quantity": qty}
     return None, None
@@ -16603,6 +16779,33 @@ def _article_natural(article_type, fname, sname, meta, f_tag=None, t_tag=None):
         return f"{fname}强制{sname}接受该条约"
     meta = meta or {}
     kind = meta.get("kind")
+    if article_type == "acquire_monopoly_for_company":
+        comp = meta.get("company")
+        bld = meta.get("building")
+        if comp and bld:
+            return f"{fname}授予{sname}所属{comp}在本国经营{bld}的垄断权"
+        if bld:
+            return f"{fname}授予{sname}公司在本国经营{bld}的垄断权"
+        if comp:
+            return f"{fname}授予{sname}所属{comp}在本国的垄断权"
+    if article_type == "transfer_subject":
+        subj = meta.get("country")
+        if subj:
+            return f"{fname}将属国{subj}转让给{sname}"
+    if article_type == "ship_transfer":
+        ship = meta.get("ship")
+        if ship:
+            return f"{fname}将「{ship}」号舰船移交给{sname}"
+        return f"{fname}将一艘舰船移交给{sname}"
+    if article_type == "enforce_embargo":
+        ctry = meta.get("country")
+        gz = meta.get("goods")
+        if ctry and gz:
+            return f"{fname}对{ctry}实施{gz}禁运"
+        if ctry:
+            return f"{fname}对{ctry}实施禁运"
+        if gz:
+            return f"{fname}实施{gz}禁运"
     if article_type == "non_colonization_agreement" and kind == "strategic_region":
         # 非殖民化协议: 模板占位 $concept_strategic_region$ 填区域名 (如「大平原」),
         # 避免通用词「战略区域」丢失具体区域。
@@ -16640,10 +16843,6 @@ def _article_natural(article_type, fname, sname, meta, f_tag=None, t_tag=None):
             elif article_type in ("no_tariffs", "no_subventions",
                                   "prohibit_trade_with_global_market"):
                 s = s.replace("$concept_good$", gz)
-            elif article_type == "acquire_monopoly_for_company":
-                s = s.replace("$concept_company_monopoly$", f"{gz}的垄断权")
-            elif article_type == "ship_transfer":
-                s = s.replace("$concept_ship$", gz)
         elif kind == "state" and article_type == "treaty_port":
             st = meta.get("state") or "该州"
             s = s.replace("$concept_treaty_port$", f"{st}（条约港）")
@@ -16889,12 +17088,12 @@ def _extract_treaties(data, names, index=None, gp_ids=None, player_id=None):
             azh = _article_zh(article_type)
             src = a.get("source_country")
             tgt = a.get("target_country")
-            detail, meta = _article_detail(a)
-            # 数字州 id 条款: 解析成本地名 (条约港→港口名, 其余→州域名),
-            # 杜绝「州805」这类裸 ID 泄漏。
+            detail, meta = _article_detail(
+                a, data=data, country_names=names, index=index)
+            # 数字州 id 条款: 兜底解析 (已在 _article_detail 中优先走 _resolve_treaty_state_zh)
             if meta and meta.get("kind") == "state":
                 sk = meta.get("state_key")
-                if isinstance(sk, (int, str)) and str(sk).lstrip("-").isdigit():
+                if isinstance(sk, (int, str)) and str(sk).lstrip("-").isdigit() and str(meta.get("state")) == str(sk):
                     zh = resolve_state_zh(sk, article_type)
                     if zh:
                         meta = dict(meta, state=zh)
@@ -19606,7 +19805,9 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None,
 # IGs) for the lower house.
 # Version 24 (1.15): carry game_version / goods_count, and war support fields
 # (leader_support / war_months / stalemate_watch / attrition).
-SNAPSHOT_CACHE_VERSION = 24
+# Version 25: treaty/war-goal article inputs full parsing (company monopoly,
+# transfer_subject, ship_transfer, enforce_treaty_article) + ownership entities.
+SNAPSHOT_CACHE_VERSION = 25
 # raw/snapshot 携带国家名解析表版本: 跨年合并时若上一年 raw 无此表,
 # 只能沿用烘焙名, 提示用 tools/regen_data.py 重新生成。
 NAME_TABLE_VERSION = 1

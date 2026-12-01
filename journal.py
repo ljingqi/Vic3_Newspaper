@@ -2188,7 +2188,9 @@ def _article_sig(a):
     """条款内容指纹: 双向合并时只合并内容完全相同、方向相反的两条。"""
     m = a.get("meta") or {}
     return (m.get("kind"), m.get("goods"), m.get("quantity"), m.get("law"),
-            m.get("state"), m.get("region"), a.get("detail"))
+            m.get("state"), m.get("region"), m.get("company"),
+            m.get("building"), m.get("country"), m.get("ship"),
+            a.get("detail"))
 
 
 def _period_article_text(a, fname, sname, meta, data, reciprocal=False):
@@ -2196,6 +2198,9 @@ def _period_article_text(a, fname, sname, meta, data, reciprocal=False):
     typ = a.get("article")
     meta = meta or {}
     detail = a.get("detail") or ""
+    if typ == "free_text":
+        txt = (meta.get("text") or detail or "").strip()
+        return txt or None
     if typ == "money_transfer":
         qty = meta.get("quantity")
         if isinstance(qty, (int, float)):
@@ -2228,6 +2233,42 @@ def _period_article_text(a, fname, sname, meta, data, reciprocal=False):
                     else f"{fname}与{sname}互相不给补助金")
         if typ == "no_tolls":
             return f"{fname}与{sname}商货互免通行费"
+        if typ == "prohibit_trade_with_global_market":
+            gz = _article_goods(meta)
+            return (f"{fname}与{sname}约定互相限制{gz}对外贸易" if gz
+                    else f"{fname}与{sname}约定互相限制对外贸易")
+        if typ == "strait_access":
+            return f"{fname}与{sname}约定互相准许对方船只通行海峡"
+        if typ == "toll_exemption":
+            return f"{fname}与{sname}互免海峡通行费"
+    if typ == "acquire_monopoly_for_company":
+        comp = meta.get("company") or ""
+        bld = meta.get("building") or ""
+        if comp and bld:
+            return f"{fname}授予{sname}所属{comp}在本国经营{bld}的垄断权"
+        if bld:
+            return f"{fname}授予{sname}公司在本国经营{bld}的垄断权"
+        if comp:
+            return f"{fname}授予{sname}所属{comp}在本国的垄断权"
+    if typ == "transfer_subject":
+        subj = meta.get("country") or ""
+        if subj:
+            return f"{fname}将属国{subj}转让给{sname}"
+    if typ == "ship_transfer":
+        ship = meta.get("ship") or ""
+        if ship:
+            return f"{fname}将「{ship}」号舰船移交给{sname}"
+        return f"{fname}将一艘舰船移交给{sname}"
+    if typ == "enforce_embargo":
+        ctry = meta.get("country") or ""
+        gz = _article_goods(meta)
+        if ctry and gz:
+            return f"{fname}对{ctry}实施{gz}禁运"
+        if ctry:
+            return f"{fname}对{ctry}实施禁运"
+        if gz:
+            return f"{fname}实施{gz}禁运"
+        return f"{fname}按约实施禁运"
     if typ == "trade_privilege":
         return f"{fname}给予{sname}片面最惠国待遇"
     if typ == "foreign_investment_rights":
@@ -2246,7 +2287,7 @@ def _period_article_text(a, fname, sname, meta, data, reciprocal=False):
         return (f"{fname}与{sname}缔结共同防御之约，"
                 "一方受兵则另一方出兵相助")
     if typ == "host_power_bloc_embassy":
-        return f"{fname}在{sname}设立使馆"
+        return f"{fname}准许{sname}在本国设立势力集团领事馆"
     if typ == "offer_embassy":
         return f"{fname}在{sname}设立使馆"
     if typ == "no_tariffs":
@@ -2259,6 +2300,18 @@ def _period_article_text(a, fname, sname, meta, data, reciprocal=False):
                 else f"{fname}约定不给{sname}商品补助金")
     if typ == "no_tolls":
         return f"{fname}约定对{sname}商货免收通行费"
+    if typ == "prohibit_trade_with_global_market":
+        gz = _article_goods(meta)
+        return (f"{fname}约定限制{gz}对外贸易" if gz
+                else f"{fname}约定限制对外贸易")
+    if typ == "strait_access":
+        return f"{fname}准许{sname}船只通行海峡"
+    if typ == "no_strait_closure":
+        return f"{fname}承诺保障{sname}船只海峡畅通"
+    if typ == "toll_exemption":
+        return f"{fname}免除{sname}海峡通行费"
+    if typ == "amend_succession":
+        return f"{fname}与{sname}议定修改王位继承法"
     if typ == "support_independence":
         return f"{fname}支持{sname}独立"
     if typ == "recognize_independence":
