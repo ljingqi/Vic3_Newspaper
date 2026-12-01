@@ -7182,8 +7182,7 @@ def _pool_railway_data(melted, snap, ctx, rnd, country, cid, data):
     lead = [
         main,
         _pool_building_text(melted, ctx, cid, rb, robj, loc, gm, pops=pops),
-        "这条铁路连接城镇与乡村，运送旅客与货物，并拉动沿线农矿产品外运；"
-        "行文以给定数据为准。",
+        "这条铁路连接城镇与乡村，运送旅客与货物，并拉动沿线农矿产品外运。",
     ]
     rural = []
     for hub_cat in ("farm", "mine", "wood", "port"):
@@ -7366,22 +7365,96 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
     incorp = (ctx.state_object(sid) or {}).get("incorporation")
     if incorp is not None and incorp < 1:
         law_lines.append(f"该州尚未完全并入本土（并入进度约{round(incorp * 100)}%），机构覆盖有限。")
-    rep = next((obj for pid, obj in sorted(pops.items())
-                if obj.get("location") == sid
-                and obj.get("culture") is not None), None)
-    rep_ck = culture_id_to_key(rep.get("culture")) if rep is not None else None
+    unit = currency_unit(country_obj=country)
+    st_pops = {pid: obj for pid, obj in pops.items()
+               if obj.get("location") == sid} or pops
+    # 1) movement 节：优先挑激进/下层劳作者作为运动支持者样本
+    mov_cand = [
+        (pid, obj) for pid, obj in sorted(st_pops.items())
+        if obj.get("type") in ("laborers", "machinists", "peasants", "farmers", "clerks")
+    ] or sorted(st_pops.items())
+    mov_cand.sort(key=lambda kv: (
+        0 if (kv[1].get("loyalists_and_radicals") or 0) < 0 else 1,
+        -(kv[1].get("workforce") or 0),
+    ))
+    rep_pid, rep = mov_cand[0] if mov_cand else (None, None)
+    if rep is not None:
+        movement_lines.append(
+            "受访样本（运动支持者）："
+            + _pool_pop_text(rep_pid, rep, ctx, loc, unit=unit, snap=snap)
+        )
+    rep_ck = culture_id_to_key(rep.get("culture")) if rep is not None and rep.get("culture") is not None else None
     _blk = person_names_block(f"{snap.get('year')}|{cid}|turmoil",
                               [("运动支持者代表", rep_ck)],
                               female_pct=women_law_female_pct(snap.get("women_law")))
     if _blk:
         movement_lines.append(_blk)
+    # 2) institutions 节：补当地基层经办人员（公职/教士/书吏）观察视角
+    inst_cand = [
+        (pid, obj) for pid, obj in sorted(st_pops.items())
+        if obj.get("type") in ("clerks", "clergymen", "bureaucrats")
+    ] or [
+        (pid, obj) for pid, obj in sorted(pops.items())
+        if obj.get("type") in ("clerks", "clergymen", "bureaucrats")
+    ]
+    if inst_cand:
+        inst_pid, inst_obj = rnd.choice(inst_cand[:8])
+        law_lines.append(
+            "当地基层经办人物："
+            + _pool_pop_text(inst_pid, inst_obj, ctx, loc, unit=unit, snap=snap)
+        )
+        inst_ck = (culture_id_to_key(inst_obj.get("culture"))
+                   if inst_obj.get("culture") is not None else rep_ck)
+        _iblk = person_names_block(
+            f"{snap.get('year')}|{cid}|turmoil|inst",
+            [("当地基层经办人员", inst_ck)],
+            female_pct=women_law_female_pct(snap.get("women_law")),
+        )
+        if _iblk:
+            law_lines.append(_iblk)
+    # 3) clash 节：补当地铺户 + 困顿下层家庭双声部切片
     clash_lines = [
         f"政府立场素材：本刊按现行政体（{snap.get('govt_zh') or '未知'}）"
         f"与言论法报道；该州激进派占比约{pct:.1f}%，"
-        "执政集团需直面街头与议会的压力，冲突的尺度以给定运动与法律数据为限。"
+        "执政集团直面街头抗争与议会压力。"
     ]
+    shop_cand = [
+        (pid, obj) for pid, obj in sorted(st_pops.items())
+        if obj.get("type") in ("shopkeepers", "clerks") and pid != rep_pid
+    ]
+    clash_roles = []
+    if shop_cand:
+        sp_pid, sp_obj = rnd.choice(shop_cand[:8])
+        clash_lines.append(
+            "当地铺户代表："
+            + _pool_pop_text(sp_pid, sp_obj, ctx, loc, unit=unit, snap=snap)
+        )
+        sp_ck = (culture_id_to_key(sp_obj.get("culture"))
+                 if sp_obj.get("culture") is not None else rep_ck)
+        clash_roles.append(("当地铺户掌柜", sp_ck))
+    low_cand = [
+        (pid, obj) for pid, obj in sorted(st_pops.items())
+        if _pool_pop_class(obj) == "lower_class" and pid != rep_pid
+    ]
+    if low_cand:
+        low_cand.sort(key=lambda kv: (
+            kv[1].get("previous_quality_of_life")
+            if isinstance(kv[1].get("previous_quality_of_life"), (int, float))
+            else 99.0,
+            -(kv[1].get("dependents") or 0),
+        ))
+        lw_pid, lw_obj = low_cand[0]
+        clash_lines.append(
+            "当地困顿家庭代表："
+            + _pool_pop_text(lw_pid, lw_obj, ctx, loc, unit=unit, snap=snap)
+        )
+        lw_ck = (culture_id_to_key(lw_obj.get("culture"))
+                 if lw_obj.get("culture") is not None else rep_ck)
+        clash_roles.append(("困顿家庭户主", lw_ck))
+    if not clash_roles:
+        clash_roles.append(("街垒边的人", rep_ck))
     _blk = person_names_block(f"{snap.get('year')}|{cid}|turmoil",
-                              [("街垒边的人", rep_ck)],
+                              clash_roles,
                               female_pct=women_law_female_pct(snap.get("women_law")))
     if _blk:
         clash_lines.append(_blk)
@@ -8227,6 +8300,22 @@ def _pool_price_data(melted, snap, ctx, rnd, country, cid, data):
                         for g in prof["goods"][:10]) + "。")
                 if prof and prof.get("engel") is not None:
                     household.append(f"恩格尔系数约{prof['engel']}%。")
+                # 将本年涨幅榜/高溢价商品与该户篮子求交集，定向标出灶头痛点
+                if prof and prof.get("goods"):
+                    hh_keys = {g.get("key") for g in prof["goods"] if g.get("key")}
+                    hits = []
+                    for r in (up if have_prev else hi):
+                        if r.get("key") in hh_keys:
+                            yp = _yoy_pct(r) if have_prev else None
+                            if yp is not None and yp > 0:
+                                hits.append(f"{r['zh']}（本年涨价约{yp:.0f}%）")
+                            elif not have_prev:
+                                hits.append(f"{r['zh']}（市价居高）")
+                    if hits:
+                        household.append(
+                            "其中该户常买的" + "、".join(hits[:2])
+                            + "直接推高灶头开销。"
+                        )
             except Exception:
                 pass
         # 家庭分项账本 (与人群采访同口径): 抽出该下层人群的月人均收支率,
@@ -8240,15 +8329,18 @@ def _pool_price_data(melted, snap, ctx, rnd, country, cid, data):
                     f"{snap.get('year')}|{cid}|price|family")),
                 "wife_works": snap.get("women_law") in (
                     "law_women_in_the_workplace", "law_womens_suffrage"),
+                "sol": o.get("previous_quality_of_life"),
                 "wealth": o.get("wealth"),
                 "social_class": _pool_pop_class(o),
+                "consumption_goods": (prof.get("goods") if prof else []),
             }
             # 方案D2: 下层阶级不显示分红/投资收入
             if _fi.get("social_class") == "lower_class":
                 _fi["budget_rates"]["dividends"] = 0.0
-            _bl = _journal._family_budget_lines(
-                _fi, unit, _fx_rate(snap, unit))
+            _fx = _fx_rate(snap, unit)
+            _bl = _journal._family_budget_lines(_fi, unit, _fx)
             household.extend(_bl)
+            household.extend(_journal._household_tension_lines(_fi, unit, _fx))
         except Exception:
             pass
         # 每月消费篮子 (与报纸民生访谈同口径): 主要消费商品月消费量 +
@@ -8263,16 +8355,51 @@ def _pool_price_data(melted, snap, ctx, rnd, country, cid, data):
     market = ["本刊关注的几件商品与市价："]
     for r in rows[:5]:
         market.append(f"- {r['zh']}：{_fm_unit_price(r)}{_yoy_txt(r)}")
-    street = ["街市与生计收束素材："]
+    street = ["街市与生计现场素材："]
     if wage is not None:
         street.append(f"{st_zh}劳动力人均月薪约{_fm_pounds(snap, wage)}，"
                       "可作家庭支出参照。")
-    street.append("物价涨落与工资、识字率、阶层结构共同构成百姓餐桌的底色，"
-                  "行文以给定数字为准。")
+    hh_pid = lows[0][0] if lows else None
     hh_ck = (culture_id_to_key(lows[0][1].get("culture"))
              if lows and lows[0][1].get("culture") is not None else None)
+    st_pool = state_pool or pops
+    shop_cand = [
+        (pid, obj) for pid, obj in sorted(st_pool.items())
+        if obj.get("type") in ("shopkeepers", "clerks") and pid != hh_pid
+    ] or [
+        (pid, obj) for pid, obj in sorted(pops.items())
+        if obj.get("type") in ("shopkeepers", "clerks") and pid != hh_pid
+    ]
+    buyer_cand = [
+        (pid, obj) for pid, obj in sorted(st_pool.items())
+        if _pool_pop_class(obj) == "lower_class" and pid != hh_pid
+    ] or [
+        (pid, obj) for pid, obj in sorted(pops.items())
+        if _pool_pop_class(obj) == "lower_class" and pid != hh_pid
+    ]
+    street_roles = []
+    if shop_cand:
+        sp_pid, sp_obj = rnd.choice(shop_cand[:8])
+        street.append(
+            "街面铺户代表（小店主/账房）："
+            + _pool_pop_text(sp_pid, sp_obj, ctx, loc, unit=unit, snap=snap)
+        )
+        sp_ck = (culture_id_to_key(sp_obj.get("culture"))
+                 if sp_obj.get("culture") is not None else hh_ck)
+        street_roles.append(("街面小铺掌柜", sp_ck))
+    if buyer_cand:
+        by_pid, by_obj = rnd.choice(buyer_cand[:8])
+        street.append(
+            "街市买主代表（普通劳工）："
+            + _pool_pop_text(by_pid, by_obj, ctx, loc, unit=unit, snap=snap)
+        )
+        by_ck = (culture_id_to_key(by_obj.get("culture"))
+                 if by_obj.get("culture") is not None else hh_ck)
+        street_roles.append(("街市劳工买主", by_ck))
+    if not street_roles:
+        street_roles.append(("街市百姓代表", hh_ck))
     _blk = person_names_block(f"{snap.get('year')}|{cid}|price",
-                              [("街市百姓代表", hh_ck)],
+                              street_roles,
                               female_pct=women_law_female_pct(snap.get("women_law")))
     if _blk:
         street.append(_blk)

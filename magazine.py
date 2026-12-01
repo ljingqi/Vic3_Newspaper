@@ -1157,14 +1157,25 @@ def _facts_migrants(m, data):
     return "\n".join(lines)
 
 
+_POP_STRATA_RANK = {
+    "slaves": 0, "peasants": 0, "laborers": 0,
+    "farmers": 1, "soldiers": 1, "machinists": 1, "clerks": 1,
+    "shopkeepers": 2, "clergymen": 2, "officers": 2,
+    "academics": 2, "bureaucrats": 2, "engineers": 2,
+    "aristocrats": 3, "capitalists": 3,
+}
+
+
 def _facts_transformed(m, data):
     pros = m.get("promotions") or []
     if not pros:
         return "本年无跨年可比的职业转变样本（首次生成年无上年指纹，或无人转变）。"
     lines = []
     for p in pros[:3]:
-        old = journal.POP_TYPE_NAMES.get(p.get("old_type"), p.get("old_type") or "未知职业")
-        new = journal.POP_TYPE_NAMES.get(p.get("new_type"), p.get("new_type") or "未知职业")
+        old_k = p.get("old_type")
+        new_k = p.get("new_type")
+        old = journal.POP_TYPE_NAMES.get(old_k, old_k or "未知职业")
+        new = journal.POP_TYPE_NAMES.get(new_k, new_k or "未知职业")
         state = p.get("state_name") or p.get("state") or "未知州"
         who = ""
         if p.get("culture_zh") and p.get("religion_zh"):
@@ -1173,7 +1184,18 @@ def _facts_transformed(m, data):
             who = f"{p['culture_zh']}人群中的"
         wf = p.get("workforce")
         wf_txt = f"{_fmt_int(wf)}名劳动力" if wf is not None else "部分劳动力"
-        lines.append(f"- {state}的{who}{wf_txt}由{old}转为{new}。")
+        orank = _POP_STRATA_RANK.get(old_k)
+        nrank = _POP_STRATA_RANK.get(new_k)
+        if orank is not None and nrank is not None:
+            if nrank > orank:
+                shift = "（阶层跃升）"
+            elif nrank < orank:
+                shift = "（生计下沉）"
+            else:
+                shift = "（同行当转换）"
+        else:
+            shift = ""
+        lines.append(f"- {state}的{who}{wf_txt}由{old}转为{new}{shift}。")
     ck = next((p.get("culture_key") for p in pros if p.get("culture_key")), None)
     blk = _mag_person_names(data, "migration_change", [("职业转变者代表", ck)])
     if blk:
@@ -1349,11 +1371,20 @@ def render_facts(article_key, section_key, data):
 
 
 def _legacy_fact_labels(text):
-    """旧缓存里固化的账本标签统一为新词 (受抚养收入/被抚养者收入 → 眷属收入)。"""
+    """旧缓存里固化的账本标签统一为新词，并清理早期残留的工程腔尾句。"""
     if not text:
         return text
-    return text.replace("受抚养收入", "眷属收入").replace(
+    text = text.replace("受抚养收入", "眷属收入").replace(
         "被抚养者收入", "眷属收入")
+    for junk in (
+        "；行文以给定数据为准",
+        "行文以给定数据为准。",
+        "，行文以给定数字为准",
+        "行文以给定数字为准。",
+        "，冲突的尺度以给定运动与法律数据为限",
+    ):
+        text = text.replace(junk, "")
+    return text
 
 
 # ---------------------------------------------------------------------------
