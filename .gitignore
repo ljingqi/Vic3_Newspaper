@@ -1,5 +1,6 @@
-# 配置文件（含 DeepSeek API Key，切勿上传）
+# 配置与缓存（含游戏/Mod 文本，体积约 8MB，按 Roman 做法不入库）
 config.json
+data/localization_zh.json
 
 # 日志与 Python 缓存
 logs/

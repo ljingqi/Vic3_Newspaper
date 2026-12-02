@@ -21,6 +21,9 @@ journal.py 的分板块报纸生成管线。
   python journal_save.py watch             监控 autosave, 每年生成报纸
   python journal_save.py continue          续传: 沿用该国家最新文件夹(海地→海地2),
                                            停止后重启不再新建文件夹; 缺当年报纸则先补生成
+  python journal_save.py build-loc         重建本地化缓存 data/localization_zh.json
+                                           (游戏升级/启停 Mod 后运行 重建本地化表.bat)
+  python journal_save.py loc-status        只读查看本地化缓存是否与当前游戏/playset 一致
 """
 import hashlib
 import io
@@ -200,6 +203,10 @@ STATE_REGIONS_DIR = os.path.join(GAME_DIR, "map_data", "state_regions") if GAME_
 
 _NAME_CACHE = None
 _LOC_ALL = None
+LOC_CACHE_PATH = os.path.join(SCRIPT_DIR, "data", "localization_zh.json")
+LOC_CACHE_SCHEMA = 1
+_LOC_CACHE_LOCK = threading.Lock()
+_LOC_FP_CACHE = None
 _LOC_PLACEHOLDER_RE = re.compile(r"\$[A-Za-z_][A-Za-z_0-9-]*\$")
 _PROVINCE_ID_BY_COLOR = None
 _REGION_HUB_KEYS = None
@@ -207,29 +214,72 @@ _PROVINCE_HUB_TYPES = None
 # 特许公司名映射缓存: {"key": (id(data), len(data)), "map": {公司id: 显示名}}
 _COMPANY_NAMES_CACHE = {"key": None, "map": {}}
 
+def _loc_roots():
+    """本地化来源根目录 (游戏 → 启用 mod, playset 顺序)。
+
+    游戏根是 <GAME_DIR>/game (其下有 localization/); mod 根是 mod 目录本身。
+    读不到启用 playset 时退回扫描已安装 mod, 与旧行为一致。
+    """
+    roots = []
+    if GAME_DIR:
+        roots.append(("game", os.path.join(GAME_DIR, "game")))
+    enabled = _enabled_mod_dirs()
+    if enabled:
+        for i, base in enumerate(enabled):
+            roots.append((f"mod{i}", base))
+        return roots
+    for i, base in enumerate((WORKSHOP_DIR,
+                              os.path.join(_CFG_PATHS["v3_user_dir"], "mod"))):
+        if not os.path.isdir(base):
+            continue
+        for d in sorted(os.listdir(base)):
+            p = os.path.join(base, d)
+            if os.path.isdir(os.path.join(p, "localization")):
+                roots.append((f"all{i}_{d}", p))
+    return roots
+
+
+def _loc_lang_dirs(root, lang):
+    """一个根目录下某语言的本地化目录, 按加载顺序:
+    localization/<lang> (增补) → localization/replace/<lang> (覆盖)。"""
+    out = []
+    for sub in ("", "replace"):
+        p = (os.path.join(root, "localization", sub, lang) if sub
+             else os.path.join(root, "localization", lang))
+        if os.path.isdir(p):
+            out.append(p)
+    return out
+
+
+def _loc_signature(root, lang):
+    """一个根目录某语言的来源签名: [文件数, 总字节, 最新 mtime_ns]。"""
+    n = 0
+    size = 0
+    newest = 0
+    for d in _loc_lang_dirs(root, lang):
+        for dp, _dn, fns in os.walk(d):
+            for fn in sorted(fns):
+                if not fn.endswith(".yml"):
+                    continue
+                try:
+                    st = os.stat(os.path.join(dp, fn))
+                except OSError:
+                    continue
+                n += 1
+                size += int(st.st_size)
+                newest = max(newest, int(st.st_mtime_ns))
+    return [n, size, newest]
+
+
 def _loc_dirs():
     """本地化目录列表: 游戏原版 + 当前 playset 已启用的 mod (mod 覆盖原版)。
 
     只读取 content_load.json 里的 enabledMods, 避免把已安装但未启用的 mod
     (例如 Divergences CN) 的本地化混入, 导致国名与游戏内不一致。
     """
-    dirs = [GAME_LOCALIZATION]
-    enabled = _enabled_mod_dirs()
-    if enabled:
-        for base in enabled:
-            p = os.path.join(base, "localization", "simp_chinese")
-            if os.path.isdir(p):
-                dirs.append(p)
-        return dirs
-    # 读不到启用的 playset 时退回旧逻辑: 扫描全部已安装 mod 目录
-    for base in (WORKSHOP_DIR,
-                 os.path.join(_CFG_PATHS["v3_user_dir"], "mod")):
-        if not os.path.isdir(base):
-            continue
-        for d in sorted(os.listdir(base)):
-            p = os.path.join(base, d, "localization", "simp_chinese")
-            if os.path.isdir(p):
-                dirs.append(p)
+    dirs = []
+    for _name, root in _loc_roots():
+        dirs.extend(_loc_lang_dirs(root, "simp_chinese"))
     return dirs
 
 
@@ -253,32 +303,129 @@ def _enabled_mod_dirs():
         pass
     return dirs
 
+
+def _loc_fingerprint():
+    """当前游戏与 playset 的本地化来源指纹 (进程内缓存)。"""
+    global _LOC_FP_CACHE
+    if _LOC_FP_CACHE is not None:
+        return _LOC_FP_CACHE
+    roots = _loc_roots()
+    detail = {
+        "lang": "simp_chinese",
+        "fallback_lang": "english",
+        "roots": [[name, path,
+                   _loc_signature(path, "simp_chinese"),
+                   _loc_signature(path, "english")]
+                  for name, path in roots],
+    }
+    blob = json.dumps(detail, ensure_ascii=False, sort_keys=True)
+    _LOC_FP_CACHE = {
+        "hash": hashlib.sha1(blob.encode("utf-8")).hexdigest(),
+        "roots": detail["roots"],
+        "mods": [path for name, path in roots if name != "game"],
+        "game": (roots[0][1] if roots else ""),
+    }
+    return _LOC_FP_CACHE
+
+
+def _loc_parse_yml(path):
+    out = {}
+    try:
+        with open(path, encoding="utf-8-sig", errors="replace") as fp:
+            for line in fp:
+                s = line.strip()
+                if not s or s.startswith("#") or s.startswith("l_"):
+                    continue
+                m = re.match(r'^([^:#\s][^:]*?):(?:\d+)?\s*"(.*)"\s*(?:#.*)?$', s)
+                if m:
+                    out[m.group(1).strip()] = (
+                        m.group(2).replace(r"\\", "\\").replace(r"\"", '"'))
+    except Exception:
+        pass
+    return out
+
+
+def _build_loc_table():
+    """扫描游戏+启用 mod 的 english 与 simp_chinese → ({key: 中文}, 指纹)。
+
+    语言外层、根目录内层: 任意根的中文覆盖任意根的英文; 同语言内 mod 覆盖原版。
+    同时扫描 localization/<lang> 与 localization/replace/<lang>。
+    """
+    table = {}
+    for lang in ("english", "simp_chinese"):
+        for _name, root in _loc_roots():
+            for d in _loc_lang_dirs(root, lang):
+                for dp, _dn, fns in os.walk(d):
+                    for fn in sorted(fns):
+                        if not fn.endswith(".yml"):
+                            continue
+                        table.update(_loc_parse_yml(os.path.join(dp, fn)))
+    return table, _loc_fingerprint()
+
+
+def _read_loc_cache():
+    """读取缓存; 返回 (table, fingerprint) 或 None。"""
+    try:
+        with open(LOC_CACHE_PATH, encoding="utf-8") as fp:
+            data = json.load(fp)
+        table = data.get("table")
+        if data.get("schema") != LOC_CACHE_SCHEMA or not isinstance(table, dict):
+            return None
+        return table, data.get("fingerprint") or {}
+    except Exception:
+        return None
+
+
+def _save_loc_cache(table, fingerprint):
+    """原子写入本地化缓存。"""
+    try:
+        os.makedirs(os.path.dirname(LOC_CACHE_PATH), exist_ok=True)
+        tmp = LOC_CACHE_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fp:
+            json.dump({
+                "schema": LOC_CACHE_SCHEMA,
+                "lang": "simp_chinese",
+                "fallback_lang": "english",
+                "keys": len(table),
+                "built_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "fingerprint": fingerprint,
+                "table": table,
+            }, fp, ensure_ascii=False)
+        os.replace(tmp, LOC_CACHE_PATH)
+        return True
+    except Exception as e:
+        print(f"写入本地化缓存失败: {e}")
+        return False
+
+
 def _load_loc_all():
-    """加载游戏+全部 mod 的 simp_chinese 本地化 → {key: 中文名}。
-    递归含 replace/ 子目录, 后加载的 mod 覆盖原版同名 key。"""
+    """加载本地化 → {key: 中文} (英文回退)。
+
+    优先读 data/localization_zh.json; 指纹不符时沿用旧表并提示手动重建。
+    缓存缺失时不自动落盘, 仅本轮现场扫描 (与旧行为兼容) 并提示运行 bat。
+    """
     global _LOC_ALL
     if _LOC_ALL is not None:
         return _LOC_ALL
-    loc = {}
-    for base in _loc_dirs():
-        if not os.path.isdir(base):
-            continue
-        for root, _sub, files in os.walk(base):
-            for fn in files:
-                if not fn.endswith(".yml"):
-                    continue
-                try:
-                    with open(os.path.join(root, fn), encoding="utf-8-sig",
-                              errors="replace") as fp:
-                        for line in fp:
-                            m = re.match(r"\s*([A-Za-z_][A-Za-z_0-9-]*)(?::\d+)?:\s*\"([^\"]+)\"\s*(?:#.*)?$",
-                                         line)
-                            if m:
-                                loc[m.group(1)] = m.group(2).strip()
-                except Exception:
-                    continue
-    _LOC_ALL = loc
-    return loc
+    with _LOC_CACHE_LOCK:
+        if _LOC_ALL is not None:
+            return _LOC_ALL
+        cached = _read_loc_cache()
+        fp = _loc_fingerprint()
+        if cached:
+            table, old_fp = cached
+            if (old_fp or {}).get("hash") == (fp or {}).get("hash"):
+                _LOC_ALL = table
+            else:
+                print("[localization] 本地化来源已变化, 本轮沿用旧缓存; "
+                      "请运行 重建本地化表.bat (或 python journal_save.py build-loc)。")
+                _LOC_ALL = table
+            return _LOC_ALL
+        table, _fp = _build_loc_table()
+        print("[localization] 未找到缓存, 本轮现场扫描; "
+              "建议运行 重建本地化表.bat (或 python journal_save.py build-loc) 生成缓存。")
+        _LOC_ALL = table
+        return _LOC_ALL
 
 def _clean_loc_name(value, loc=None):
     """清理本地化名: 解析 $KEY$ 引用并去掉运行时占位符($NAME$/$ADJECTIVE$ 等)。
@@ -21781,15 +21928,56 @@ def cmd_watch(continue_mode=False):
 def cmd_continue():
     return cmd_watch(continue_mode=True)
 
+
+def cmd_build_loc():
+    """强制重建本地化缓存 (游戏升级/启停 Mod 后手动运行)。"""
+    t0 = time.time()
+    table, fp = _build_loc_table()
+    if not table:
+        print("本地化重建未取到任何键: 请检查 config.json 的 game_dir 与游戏安装。")
+        return 1
+    cached = _read_loc_cache()
+    if cached and len(table) < len(cached[0]) * 0.6:
+        print(f"重建结果偏小 ({len(table)} 键 < 旧表 {len(cached[0])} 键的六成), "
+              f"疑游戏目录不可用; 未覆盖 {LOC_CACHE_PATH}。")
+        return 1
+    if not _save_loc_cache(table, fp):
+        return 1
+    print(f"本地化表已重建: {len(table)} 键, 用时 {time.time() - t0:.2f}s")
+    print(f"输出: {LOC_CACHE_PATH}")
+    print(f"来源: 游戏 + {len(fp.get('mods') or [])} 个启用 Mod")
+    return 0
+
+
+def cmd_loc_status():
+    """只读比对缓存指纹, 不重建。"""
+    cached = _read_loc_cache()
+    if not cached:
+        print(f"本地化表缺失或不可解析: {LOC_CACHE_PATH}")
+        print("请运行 重建本地化表.bat (或 python journal_save.py build-loc)。")
+        return 1
+    table, old_fp = cached
+    fp = _loc_fingerprint()
+    print(f"缓存: {LOC_CACHE_PATH}")
+    print(f"键数: {len(table)}")
+    if (old_fp or {}).get("hash") == (fp or {}).get("hash"):
+        print("指纹一致: 缓存与当前游戏/playset 一致。")
+        return 0
+    print("指纹不一致: 游戏或启用 Mod 已变化, 请运行 重建本地化表.bat 更新。")
+    return 1
+
+
 def main():
     cmds = {"check": cmd_check, "melt": cmd_melt, "sniff": cmd_sniff,
             "newspaper": make_newspaper, "magazine": make_magazine,
             "watch": cmd_watch,
-            "continue": cmd_continue}
+            "continue": cmd_continue,
+            "build-loc": cmd_build_loc, "loc-status": cmd_loc_status}
     cmd = sys.argv[1] if len(sys.argv) > 1 else "check"
     args = sys.argv[2:] if len(sys.argv) > 2 else []
     if cmd not in cmds:
-        print("可用: check | melt | sniff | newspaper [年份] | magazine [年份] | watch | continue"); return 1
+        print("可用: check | melt | sniff | newspaper [年份] | magazine [年份] | "
+              "watch | continue | build-loc | loc-status"); return 1
     kwargs = {}
     if cmd in ("newspaper", "magazine") and args:
         kwargs["year"] = int(args[0]) if args[0].isdigit() else None
