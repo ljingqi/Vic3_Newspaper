@@ -51,9 +51,6 @@ def _journal_dir():
 # Markdown → HTML (覆盖现有输出实际用到的语法子集)
 # ---------------------------------------------------------------------------
 
-_META_DATE_RE = re.compile(r"报告日期\s*[:：]\s*([^|\n]+)")
-_META_GEN_RE = re.compile(r"生成时间\s*[:：]\s*([^\n]+)")
-
 
 def _stock_scope_text(c):
     """企业经营范围描述 (与 journal._company_scope_text 同口径, htmlview 自持以免
@@ -81,18 +78,6 @@ def _stock_scope_text(c):
         order.insert(0, home)
     clauses = [f"在{st}主营{'、'.join(by_state[st])}产销" for st in order]
     return "；".join(clauses)
-
-
-def _article_meta(text):
-    """从文件头注释里提取报告日期/生成时间, 拼成页面底部元信息。"""
-    parts = []
-    m = _META_DATE_RE.search(text)
-    if m:
-        parts.append("报告日期：" + m.group(1).strip())
-    m = _META_GEN_RE.search(text)
-    if m:
-        parts.append("生成时间：" + m.group(1).strip())
-    return "｜".join(parts)
 
 
 def _inline(text):
@@ -267,7 +252,6 @@ body{font-family:"Songti SC","Noto Serif CJK SC","Source Han Serif SC","SimSun",
 .years{margin-left:auto;display:flex;gap:6px;align-items:center}
 #stage{max-width:880px;margin:28px auto 8px;padding:0 14px}
 .paper{background:var(--paper);border:1px solid var(--paper-edge);box-shadow:0 6px 22px rgba(60,45,20,.18);padding:38px 46px 46px;border-radius:2px}
-#meta-line{max-width:880px;margin:10px auto 60px;padding:0 14px;text-align:center;color:#6f6247;font-size:13px}
 .empty{color:#8a7a55;text-align:center;padding:60px 0}
 p{line-height:2.05;text-align:justify;margin:0 0 14px;font-size:17px}
 strong{font-weight:700}
@@ -394,8 +378,7 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
 /* 正文列保持居中: 悬浮窗打开时按可用宽度收窄正文列 (max(880, 视口-710)),
    避免出现「只压右边距」导致的整体右偏, 也不与悬浮窗重叠 */
 @media (min-width:1240px){
-  body.const-open #stage,
-  body.const-open #meta-line{max-width:min(880px, calc(100vw - 710px))}
+  body.const-open #stage{max-width:min(880px, calc(100vw - 710px))}
 }
 
 @media (max-width:640px){
@@ -411,7 +394,6 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
   body{background:#fff}
   .paper{box-shadow:none;border:none;padding:0}
   #stage{max-width:none;margin:0}
-  #meta-line{margin:0 0 20px}
 }
 </style>
 </head>
@@ -427,7 +409,6 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
   </div>
 </div>
 <div id="stage"></div>
-<div id="meta-line"></div>
 <aside id="constitution" class="hidden" aria-label="现行宪法">
   <button id="const-close" class="c-close" type="button" title="收起">✕</button>
   <div id="const-body"></div>
@@ -444,7 +425,6 @@ const kinds = ["封档总评", "报纸", "杂志", "电影剧本"];
 const tabsEl = document.getElementById("tabs");
 const yearSelect = document.getElementById("year-select");
 const stage = document.getElementById("stage");
-const metaLine = document.getElementById("meta-line");
 let type = null, year = null;
 
 function esc(s) {
@@ -1204,14 +1184,12 @@ function render() {
   const art = ARTICLES.find(a => a.type === type && a.year === year);
   if (!art) {
     stage.innerHTML = '<p class="empty">本期暂无内容</p>';
-    metaLine.textContent = "";
     return;
   }
   const theme = type === "报纸" ? "newspaper" : (type === "电影剧本" ? "movie" : "magazine");
   stage.innerHTML = `<article class="paper view-${theme}">${art.html}</article>`;
   renderCharts(stage);
   bindMapTips(stage);
-  metaLine.textContent = art.meta || "";
 }
 
 document.querySelectorAll(".years .nav-btn").forEach(b => b.addEventListener("click", () => {
@@ -1294,8 +1272,6 @@ def _collect_entries(base_dir):
                 "type": kind,
                 "year": year,
                 "html": _strip_constitution_annex(md_to_html(text)),
-                # Epilogue pages read as a book; keep machine dates out of the footer.
-                "meta": "" if kind == "封档总评" else _article_meta(text),
             }
             if label:
                 entry["label"] = label

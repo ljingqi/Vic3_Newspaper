@@ -516,7 +516,7 @@ def test_htmlview():
         check(e["type"] == "封档总评", f"类型错误: {e['type']}")
         check(e["year"] == 1849, f"年份应取末年: {e['year']}")
         check(e.get("label") == "1836—1849 年", f"年份标签错误: {e.get('label')}")
-        check(e["meta"] == "", f"封档总评不应显示页脚元信息: {e['meta']}")
+        check("meta" not in e, "阅读页条目不应再带页脚元信息")
         check("<h1" in e["html"], "正文未渲染")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
