@@ -188,6 +188,7 @@ GOVERNMENT_TYPES_DIR = (os.path.join(GAME_DIR, "game", "common", "government_typ
                         if GAME_DIR else "")
 CHARACTER_TEMPLATES_DIR = (os.path.join(GAME_DIR, "game", "common", "character_templates")
                            if GAME_DIR else "")
+PARTIES_DIR = os.path.join(GAME_DIR, "game", "common", "parties") if GAME_DIR else ""
 MAP_EDITOR_STATUS = (os.path.join(GAME_DIR, "tools", "mapeditor",
                                   "map_editor_status.txt") if GAME_DIR else "")
 STATE_REGIONS_DIR = os.path.join(GAME_DIR, "map_data", "state_regions") if GAME_DIR else ""
@@ -17527,15 +17528,232 @@ _PARTY_NAME_FALLBACK = {
     "revolutionary_party": "革命党",
 }
 
+_PARTY_BRANCH_CACHE = None
+_PARTY_COUNTRY_CACHE = {}
+_PARTY_CONTEXT_CACHE = {}
+
+
+def _pdx_tokens(text):
+    """Paradox 脚本 → token 列表 (忽略注释; 保留 ?= / >= / <= / !=)。"""
+    text = re.sub(r"#[^\n]*", "", text)
+    return re.findall(r'"[^"]*"|\?=|>=|<=|!=|[{}<>=]|[^\s{}=<>!]+', text)
+
+
+def _pdx_parse_block(tokens, pos):
+    """递归解析 `key = value` 列表; 返回 ([(key, op, value|list)], 新位置)。"""
+    items = []
+    while pos < len(tokens):
+        tok = tokens[pos]
+        if tok == "}":
+            return items, pos + 1
+        if tok in ("{", "="):
+            pos += 1
+            continue
+        key = tok
+        pos += 1
+        if pos < len(tokens) and tokens[pos] in ("=", "?=", ">", ">=", "<", "<=", "!="):
+            op = tokens[pos]
+            pos += 1
+            if pos < len(tokens) and tokens[pos] == "{":
+                val, pos = _pdx_parse_block(tokens, pos + 1)
+            else:
+                val = tokens[pos] if pos < len(tokens) else None
+                pos += 1
+            items.append((key, op, val))
+        else:
+            items.append((key, None, None))
+    return items, pos
+
+
+def _pdx_parse(text):
+    items, _ = _pdx_parse_block(_pdx_tokens(text), 0)
+    return items
+
+
+def _party_or_value(items, ctx):
+    vals = [_party_eval_one(k, op, v, ctx) for k, op, v in items]
+    if any(v is True for v in vals):
+        return True
+    if any(v is None for v in vals):
+        return None
+    return False
+
+
+def _party_and_value(items, ctx):
+    vals = [_party_eval_one(k, op, v, ctx) for k, op, v in items]
+    if any(v is False for v in vals):
+        return False
+    if any(v is None for v in vals):
+        return None
+    return True
+
+
+def _party_date_tuple(value):
+    try:
+        return tuple(int(x) for x in str(value).strip('"').split(".")[:3])
+    except Exception:
+        return None
+
+
+def _party_eval_one(key, op, value, ctx):
+    """三值求值: True/False/None(条件未建模)。未知一律 None, 由调用方跳过分支。"""
+    if op == "=" and isinstance(value, list):
+        if key == "OR":
+            return _party_or_value(value, ctx)
+        if key == "AND":
+            return _party_and_value(value, ctx)
+        if key == "NOT":
+            r = _party_and_value(value, ctx)
+            return None if r is None else (not r)
+        if key == "NOR":
+            r = _party_or_value(value, ctx)
+            return None if r is None else (not r)
+        if key == "NAND":
+            r = _party_and_value(value, ctx)
+            return None if r is None else (not r)
+    if key == "always":
+        return str(value).lower() == "yes"
+    if key.startswith("c:") and op in ("=", "?="):
+        return key[2:].upper() == (ctx.get("tag") or "").upper()
+    raw = str(value or "").strip('"')
+    if key == "country_has_primary_culture":
+        culture = raw.split(":", 1)[1] if ":" in raw else raw
+        return culture in ctx["cultures"] if ctx.get("cultures") is not None else None
+    if key == "country_has_state_religion":
+        religion = raw.split(":", 1)[1] if ":" in raw else raw
+        return religion == ctx.get("religion")
+    if key in ("has_law", "has_law_or_variant"):
+        law = raw.split(":", 1)[1] if ":" in raw else raw
+        return law in ctx.get("laws", set())
+    if key == "game_date":
+        other = _party_date_tuple(raw)
+        cur = ctx.get("date")
+        if not other or not cur:
+            return None
+        if op == ">":
+            return cur > other
+        if op == ">=":
+            return cur >= other
+        if op == "<":
+            return cur < other
+        if op == "<=":
+            return cur <= other
+        if op == "=":
+            return cur == other
+    return None
+
+
+def _party_triggered_branches(tmpl):
+    """解析模板的 name.first_valid.triggered_desc → [(desc, trigger_ast)]。
+    同一模板在 mod 中覆盖原版时, 后扫描到的文件整体覆盖前一份。"""
+    global _PARTY_BRANCH_CACHE
+    if _PARTY_BRANCH_CACHE is None:
+        _PARTY_BRANCH_CACHE = {}
+    if tmpl in _PARTY_BRANCH_CACHE:
+        return _PARTY_BRANCH_CACHE[tmpl]
+    branches = []
+    for d in _game_dirs(PARTIES_DIR, "common/parties"):
+        path = os.path.join(d, tmpl + ".txt")
+        if not d or not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8-sig", errors="replace") as fp:
+                text = fp.read()
+        except Exception:
+            continue
+        body = _gov_block_body(text, tmpl)
+        name_body = _gov_block_body(body, "name") if body else None
+        first = _gov_block_body(name_body, "first_valid") if name_body else None
+        if not first:
+            continue
+        branches = []
+        pos = 0
+        while True:
+            m = re.search(r"\btriggered_desc\s*=\s*\{", first[pos:])
+            if not m:
+                break
+            brace = pos + m.end() - 1
+            end = _matching_brace(first, brace)
+            block = first[brace + 1:end]
+            dm = re.search(r"\bdesc\s*=\s*([A-Za-z0-9_]+)", block)
+            tm = re.search(r"\btrigger\s*=\s*\{", block)
+            if dm and tm:
+                tb = _matching_brace(block, tm.end() - 1)
+                branches.append((dm.group(1), _pdx_parse(block[tm.end():tb])))
+            pos = end + 1
+    _PARTY_BRANCH_CACHE[tmpl] = branches
+    return branches
+
+
+def _party_country_id(party_id, melted):
+    """党 id → 所属国家 id (由 parties.countries 的 potential/active 反查)。"""
+    pid = int(party_id)
+    key = (id(melted), len(melted), pid)
+    if key in _PARTY_COUNTRY_CACHE:
+        return _PARTY_COUNTRY_CACHE[key]
+    cid = None
+    for c in (_parties_object(melted) or {}).get("countries") or []:
+        pot = c.get("potential") or []
+        act = c.get("active") or []
+        if pid in pot or pid in act or c.get("only_legal_party") == pid:
+            cid = c.get("country")
+            break
+    _PARTY_COUNTRY_CACHE[key] = cid
+    return cid
+
+
+def _party_context(melted, country_id):
+    """政党求值上下文: 国家 TAG / 主流文化键 / 国教 / 现行法律 / 游戏日期。"""
+    key = (id(melted), len(melted), country_id)
+    if key in _PARTY_CONTEXT_CACHE:
+        return _PARTY_CONTEXT_CACHE[key]
+    obj = _find_country_by_id(melted, country_id) or {}
+    cultures = set()
+    for cid in obj.get("cultures") or []:
+        ck = culture_id_to_key(cid)
+        if ck:
+            cultures.add(ck)
+    try:
+        laws = set(query_laws(melted, country_id))
+    except Exception:
+        laws = set()
+    ctx = {
+        "tag": obj.get("definition") or "",
+        "cultures": cultures,
+        "religion": obj.get("religion"),
+        "laws": laws,
+        "date": _party_date_tuple((_parse_meta(melted) or {}).get("game_date")),
+    }
+    _PARTY_CONTEXT_CACHE[key] = ctx
+    return ctx
+
+
+def _party_resolve_desc(tmpl, party_id, melted):
+    """按 first_valid 顺序找第一个确定为真的分支; 未建模条件一律跳过。"""
+    branches = _party_triggered_branches(tmpl)
+    if not branches:
+        return None
+    cid = _party_country_id(party_id, melted)
+    if cid is None:
+        return None
+    ctx = _party_context(melted, cid)
+    for desc, ast in branches:
+        if _party_and_value(ast, ctx) is True:
+            return desc
+    return None
+
 
 def _party_name_zh(party_id, melted, loc=None):
-    """党 id → 中文名 (模板兜底名, 如 party_agrarian→农业党); 解析不到返回 None。"""
+    """党 id → 中文名: 先按国家上下文求值 triggered_desc, 再回退模板兜底名。"""
     if party_id is None:
         return None
     tmpl = _party_template_map(melted).get(int(party_id))
     if not tmpl:
         return None
     loc = _load_loc_all() if loc is None else loc
+    desc = _party_resolve_desc(tmpl, party_id, melted)
+    if desc and loc.get(desc):
+        return loc[desc]
     key = "party_" + tmpl[: -len("_party")]
     return loc.get(key) or _PARTY_NAME_FALLBACK.get(tmpl) or None
 

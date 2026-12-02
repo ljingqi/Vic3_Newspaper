@@ -64,8 +64,40 @@ def test_regnal():
           "额我略十六世")
 
 
+def _ctx(tag="PAP", cultures=("north_italian", "south_italian"),
+         religion="catholic", laws=("law_theocracy",), date=(1848, 1, 1)):
+    return {"tag": tag, "cultures": set(cultures), "religion": religion,
+            "laws": set(laws), "date": date}
+
+
+def test_party():
+    ast = js._pdx_parse(
+        "c:PAP ?= THIS OR = { country_has_primary_culture = cu:south_italian "
+        "country_has_primary_culture = cu:north_italian } "
+        "NOR = { c:AUS ?= this c:KUK ?= this c:HRE ?= this }")
+    check("政党触发器三层求值", js._party_and_value(ast, _ctx()), True)
+    check("政党触发器错国", js._party_and_value(ast, _ctx(tag="AUS",
+                                                     cultures=("german",))), False)
+    law = js._pdx_parse("has_law_or_variant = law_type:law_free_trade")
+    check("政党法律谓词", js._party_and_value(law, _ctx(laws=("law_free_trade",))), True)
+    date = js._pdx_parse("game_date > 1840.1.1")
+    check("政党日期谓词", js._party_and_value(date, _ctx()), True)
+    branches = js._party_triggered_branches("liberal_party")
+    check("自由党模板含意大利分支",
+          "party_the_left" in [d for d, _ in branches], True)
+    melt = os.path.join(ROOT, "tools", "melt.json")
+    if os.path.isfile(melt):
+        data = open(melt, "rb").read()
+        check("PAP 自由党→左派", js._party_name_zh(414, data), "左派")
+        check("PAP 宗教党→保守天主教派",
+              js._party_name_zh(417, data), "保守天主教派")
+        check("PAP 自由贸易党保持基础名",
+              js._party_name_zh(413, data), "自由贸易党")
+
+
 def main():
     test_regnal()
+    test_party()
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 
