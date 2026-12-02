@@ -1878,15 +1878,14 @@ def render_map_svg(map_data, shapes, fmt="svg"):
 
     # 标题: 国名 + 年份
     title = f"{player}疆域图" + (f" · {year}年" if year else "")
-    fig.suptitle(title, fontsize=17, y=0.965, color="#2a1d0e",
-                 fontweight="bold")
+    fig.suptitle(title, fontsize=17, y=0.965, color="#2a1d0e")
 
     # 指北针 (axes 分数坐标叠加, 不随数据缩放)
     ax.annotate("", xy=(0.045, 0.90), xytext=(0.045, 0.83),
                 xycoords="axes fraction", textcoords="axes fraction",
                 arrowprops=dict(arrowstyle="-|>", color="#2a1d0e", lw=1.5))
     ax.text(0.045, 0.78, "北", fontsize=10, color="#2a1d0e",
-            ha="center", fontweight="bold", transform=ax.transAxes)
+            ha="center", transform=ax.transAxes)
 
     # 图例 (axes 分数坐标, 左下角叠加)
     legend_items = [
