@@ -45,6 +45,19 @@ def _recompute(goal):
     return f"{holder}要求{demand}" if holder else demand
 
 
+def _goal_lists(obj):
+    """raw/snapshot 顶层与 magazine_data 的 data 层都可能有 war_goals。"""
+    if not isinstance(obj, dict):
+        return []
+    out = []
+    if isinstance(obj.get("war_goals"), list):
+        out.append(obj["war_goals"])
+    data = obj.get("data")
+    if isinstance(data, dict) and isinstance(data.get("war_goals"), list):
+        out.append(data["war_goals"])
+    return out
+
+
 def _repair_file(path, dry_run):
     try:
         with open(path, "r", encoding="utf-8") as fp:
@@ -52,19 +65,17 @@ def _repair_file(path, dry_run):
     except (OSError, ValueError) as e:
         print(f"跳过 {path}: {e}")
         return 0
-    goals = obj.get("war_goals") if isinstance(obj, dict) else None
-    if not isinstance(goals, list):
-        return 0
     changed = 0
-    for g in goals:
-        if not isinstance(g, dict):
-            continue
-        new = _recompute(g)
-        if new and new != g.get("nl"):
-            if dry_run and changed < 3:
-                print(f"  {g.get('type')}: {g.get('nl')!r} -> {new!r}")
-            g["nl"] = new
-            changed += 1
+    for goals in _goal_lists(obj):
+        for g in goals:
+            if not isinstance(g, dict):
+                continue
+            new = _recompute(g)
+            if new and new != g.get("nl"):
+                if dry_run and changed < 3:
+                    print(f"  {g.get('type')}: {g.get('nl')!r} -> {new!r}")
+                g["nl"] = new
+                changed += 1
     if changed and not dry_run:
         indent = 2 if os.path.basename(path).startswith("raw_") else None
         with open(path, "w", encoding="utf-8") as fp:
