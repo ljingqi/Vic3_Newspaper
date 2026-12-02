@@ -818,11 +818,20 @@ def _parse_meta(data):
     if md_start < 0:
         return {}
     ob = data.find(b'{', md_start)
-    raw, _ = extract_json_object(data, ob)
+    raw, _end = extract_json_object(data, ob)
     try:
-        return json.loads(raw)
+        meta = json.loads(raw)
     except Exception:
         return {}
+    # playthrough_id 位于 gamestate 顶层 (meta_data 的兄弟键), 不在 meta_data
+    # 内; 并入返回表以标识「同一局」, 供改名后会话接续。
+    if isinstance(meta, dict) and "playthrough_id" not in meta:
+        i = data.find(b'"playthrough_id"')
+        if i >= 0:
+            m = re.match(rb'"playthrough_id"\s*:\s*"([^"]+)"', data[i:i + 256])
+            if m:
+                meta["playthrough_id"] = m.group(1).decode("ascii", "replace")
+    return meta
 
 def _find_country_by_definition(data, tag):
     """在 country_manager.database 中按 definition 找国家对象, 返回 (obj, id)。

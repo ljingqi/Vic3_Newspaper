@@ -57,6 +57,12 @@ def _write_snap(journal_dir, folder, year, player, tag, pid, interview=None):
 
 
 def main():
+    # 0) meta 解析: playthrough_id 在 gamestate 顶层 (meta_data 的兄弟键)
+    blob = (b'{"meta_data":{"game_date":"1859.1.1","name":"\xe5\xa4\xa9\xe5\x9b\xbd"},'
+            b'"playthrough_id":"pid-X","date":"1859.1.1"}')
+    check("meta 解析顶层 playthrough_id",
+          js._parse_meta(blob).get("playthrough_id"), "pid-X")
+
     tmp = tempfile.mkdtemp(prefix="journal_rename_")
     try:
         # 同一局: 教宗国2 (1856/1857, PAP) → 天国 (1858, ITA)
