@@ -1469,8 +1469,9 @@ def load_history(data, cfg, years_back=10):
     return hist
 
 def _ruler_name(data):
-    """统治者名: 日志链路拿不到时 debug_log 输出 (统治者 id N) 占位符, 视为缺失。"""
-    ruler = data.get('ruler', '') or ''
+    """统治者名: 优先 1.15 世次显示名; 日志链路拿不到时 debug_log 输出
+    (统治者 id N) 占位符, 视为缺失。"""
+    ruler = data.get('ruler_display') or data.get('ruler', '') or ''
     if re.fullmatch(r"（统治者 id \d+）", ruler.strip()):
         return ""
     return ruler

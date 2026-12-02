@@ -3260,6 +3260,39 @@ def surname_from_name(name, culture_key=None, raw_last=None):
     return parts[-1] or None
 
 
+def _character_regnal_number(obj):
+    """角色世次: 1.15 存档的 regnal_number 在 rakaly 未识别 token 中写作
+    add_liberty_desire; 只接受正整数, 缺失返回 None。"""
+    for key in ("regnal_number", "add_liberty_desire"):
+        v = obj.get(key)
+        if type(v) is int and v > 0:
+            return v
+    return None
+
+
+def _zh_regnal_number(n):
+    """1–9999 → 中文世次数字 (16→十六, 21→二十一, 101→一百零一)。"""
+    if type(n) is not int or n < 1 or n > 9999:
+        return str(n)
+    digits = "零一二三四五六七八九"
+    if n < 10:
+        return digits[n]
+    if n < 20:
+        return "十" + (digits[n - 10] if n > 10 else "")
+    parts = []
+    pending_zero = False
+    for unit, suffix in ((1000, "千"), (100, "百"), (10, "十"), (1, "")):
+        d = n // unit % 10
+        if d:
+            if pending_zero and parts:
+                parts.append("零")
+            parts.append(digits[d] + suffix)
+            pending_zero = False
+        elif parts:
+            pending_zero = True
+    return "".join(parts)
+
+
 def _player_characters(data, country_id):
     """character_manager.database 该国角色 → {id: {"name"(中文), "ideology", "template",
     "culture"(中文), "religion"(中文), "home_region"(中文), 及对应原始 key/id}}。"""
@@ -3301,6 +3334,8 @@ def _player_characters(data, country_id):
                 "name": nm or None,
                 "first_name": str(obj.get("first_name") or "") or None,
                 "last_name": str(obj.get("last_name") or "") or None,
+                # 1.15 将世次写入 add_liberty_desire (rakaly token 名未随版本更新)
+                "regnal_number": _character_regnal_number(obj),
                 "ideology": obj.get("ideology"),
                 "template": obj.get("template"),
                 "culture_id": culture,
@@ -3382,6 +3417,10 @@ def _load_ruler_titles():
                 out[key] = {
                     "male": loc.get(male_key, "") if male_key else "",
                     "female": loc.get(female_key, "") if female_key else "",
+                    "uses_regnal": bool(re.search(
+                        r"\buses_regnal_numbers\s*=\s*yes\b", body)),
+                    "hereditary": bool(re.search(
+                        r"\btransfer_of_power\s*=\s*hereditary\b", body)),
                 }
     except Exception:
         pass
@@ -3456,8 +3495,24 @@ def _ruler_info(data, country_id, ruler_id, gov_key, chars=None):
     lideo = ch.get("ideology")
     is_female = (ch.get("template") or "") in _load_female_templates()
     title = _ruler_title(gov_key, is_female=is_female)
+    name = ch.get("name") or None
+    regnal = ch.get("regnal_number")
+    gov = _load_ruler_titles().get(gov_key) or {}
+    display_name = name
+    regnal_applied = False
+    if (name and isinstance(regnal, int) and regnal >= 2
+            and (gov.get("uses_regnal") or gov.get("hereditary"))):
+        first_zh = _localize_character_name(
+            ch.get("first_name") or "", "", loc,
+            culture_id_to_key(ch.get("culture_id")))
+        if first_zh:
+            display_name = f"{first_zh}{_zh_regnal_number(regnal)}世"
+            regnal_applied = True
     return {
-        "name": ch.get("name") or None,
+        "name": name,
+        "display_name": display_name,
+        "regnal_number": regnal,
+        "regnal": regnal_applied,
         "ideology": (_clean_loc_name(loc.get(lideo, lideo), loc) if lideo else None),
         "status": "在位",
         "title": title,
@@ -14666,7 +14721,9 @@ def build_magazine_data(melted, snap, folder, year, ctx=None,
     data["cabinet"] = [g for g in igs if g.get("in_government")]
     ri = snap.get("ruler_info") or {}
     data["ruler"] = {
-        "name": ri.get("name"),
+        "name": ri.get("display_name") or ri.get("name"),
+        "full_name": ri.get("name"),
+        "regnal": ri.get("regnal"),
         "title": ri.get("title"),
         "ideology": ri.get("ideology"),
         "status": ri.get("status"),
@@ -15376,7 +15433,7 @@ def _assemble_ruler_activity(melted, snap, country_id, buildings_index=None,
     返回 (事实文本, 活动类型, 走访州id); 走访类返回的州id供家庭采访联动取材。
     """
     ri = snap.get("ruler_info") or {}
-    name = ri.get("name")
+    name = ri.get("display_name") or ri.get("name")
     title = ri.get("title") or ""
     if not name:
         return None, None, None
@@ -15822,6 +15879,7 @@ def build_journal_data(snap):
     # 首都名已由存档 state hub 解析(见 data["capital"])
     ri = snap.get("ruler_info") or {}
     data["ruler"] = ri.get("name") or ""
+    data["ruler_display"] = ri.get("display_name") or data["ruler"]
     data["ruler_title"] = ri.get("title") or ""
     data["ruler_ideology"] = ri.get("ideology")
     data["ruler_status"] = ri.get("status")
@@ -19958,7 +20016,7 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None,
 # (leader_support / war_months / stalemate_watch / attrition).
 # Version 25: treaty/war-goal article inputs full parsing (company monopoly,
 # transfer_subject, ship_transfer, enforce_treaty_article) + ownership entities.
-SNAPSHOT_CACHE_VERSION = 25
+SNAPSHOT_CACHE_VERSION = 26
 # raw/snapshot 携带国家名解析表版本: 跨年合并时若上一年 raw 无此表,
 # 只能沿用烘焙名, 提示用 tools/regen_data.py 重新生成。
 NAME_TABLE_VERSION = 1
@@ -19986,7 +20044,7 @@ def _snapshot_cache_path(journal_dir, folder, year):
 # 杂志事实层缓存 (P3): 首次构建后落盘, 重跑同一年时直接读几十 KB,
 # 不再 load_melted + 重跑约 7s 的 build_magazine_data。
 # 版本 4 (1.15): 战争对象新增支持率与拉锯/僵局判定, 战争目的含 executed。
-MAGAZINE_DATA_CACHE_VERSION = 4
+MAGAZINE_DATA_CACHE_VERSION = 5
 _MAGAZINE_DATA_KEYS = ("country_id", "year", "save_date", "wars",
                        "last_year_wars", "prev_year_wars", "war_goals",
                        "epidemic")
