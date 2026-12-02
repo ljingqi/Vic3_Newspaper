@@ -1050,6 +1050,8 @@ def snapshot_from_country(country, meta):
         snap["save_month"] = snap["report_month"]
         snap["player"] = meta.get("name", "未知")
         snap["game_version"] = meta.get("version")
+        # 稳定会话身份: 同一局改名 (国名/TAG 变化) 后仍据此接回原会话
+        snap["playthrough_id"] = meta.get("playthrough_id")
     if not country:
         return snap
     snap["govt"] = country.get("government", "other")
@@ -6300,6 +6302,22 @@ def _mix_land_naval_battles(land, naval, year):
 # 战争目的 / 军团 / 营 / 舰船 解析 (供杂志战争上下文)
 # ===========================================================================
 
+def _unification_demand_zh(typ, target_zh=None, st=None, form_zh=None):
+    """统一类战争目标的「要求」后措辞 (parse 与存量修复脚本共用)。
+
+    unification (1.15 目标精确到州): 「统一某州」;
+    unification_leadership: 「某国放弃统一<国家形成>的野心」,
+    形成名取不到时回退「放弃统一领导权之争」。
+    """
+    if typ == "unification":
+        return f"统一{st}" if st else (f"统一{target_zh}" if target_zh else "统一")
+    if target_zh and form_zh:
+        return f"{target_zh}放弃统一{form_zh}的野心"
+    if target_zh:
+        return f"{target_zh}放弃统一领导权之争"
+    return "放弃统一领导权之争"
+
+
 def parse_war_goals(data, wars=None, player_id=None, zh=None, gp_ids=None,
                     dp_index=None, tag_names=None):
     """解析 war_goal_manager.database 的战争目的。
@@ -6419,6 +6437,16 @@ def parse_war_goals(data, wars=None, player_id=None, zh=None, gp_ids=None,
                 demand_nl = f"在{target_zh or '该国'}强制执行{article_zh or '条约'}"
         elif typ == "independence":
             demand_nl = f"自{other_zh}独立" if other_zh else "独立"
+        elif typ == "unification":
+            # 1.15 统一目标精确到州 (common/war_goal_types/27_unification.txt)
+            demand_nl = _unification_demand_zh(typ, target_zh, st)
+        elif typ == "unification_leadership":
+            # 目标国家 + 国家形成 (formation 键同 TAG, 如 ITA→意大利)
+            form = (target.get("country_formation")
+                    or v.get("country_formation")
+                    or target.get("formation") or v.get("formation"))
+            form_zh = tag_names.get(form) if isinstance(form, str) else None
+            demand_nl = _unification_demand_zh(typ, target_zh, st, form_zh)
         else:
             demand_nl = f"{type_zh}{target_zh}" if target_zh else type_zh
         nl = f"{holder_zh}要求{demand_nl}" if holder_zh else demand_nl
@@ -16140,6 +16168,8 @@ def build_journal_data(snap):
     # 汇率体系: 随 raw_<年>.json 持久化, 供跨年对照表按各年汇率换算
     data["exchange_rates"] = snap.get("exchange_rates") or {}
     data["player_country_id"] = snap.get("player_country_id")
+    # 稳定会话身份: 随 raw 持久化, 供跨年匹配/改名接续 (同一 playthrough)
+    data["playthrough_id"] = snap.get("playthrough_id")
     data["govt"] = snap.get("govt_zh") or gov_to_name(snap.get("govt", "other"))
     # 正式国名: 国名+政体 合并 (大清+专制帝国→大清帝国; 军政府→墨西哥共和国),
     # 供抬头/报头使用; 军事独裁政府按共和法判断拼接
@@ -16359,7 +16389,8 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     prev_snap = None
     if journal_dir and snap.get("year") and snap.get("year") > 1:
         prev_snap = _load_prev_year_snapshot(
-            journal_dir, snap.get("year"), snap.get("player"), tag=player_tag)
+            journal_dir, snap.get("year"), snap.get("player"), tag=player_tag,
+            playthrough_id=snap.get("playthrough_id"))
     ctx.prev_state_map = ((prev_snap or {}).get("state_id_map") or {})
     pops = ctx.aggregate_pops(state_ids)
     prim_cultures = _get_primary_cultures(melted, state_ids)
@@ -16455,7 +16486,8 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     if prev_interview is None and journal_dir:
         prev_interview = _load_prev_year_interview(
             journal_dir, snap.get("year") or 0, snap.get("player"),
-            tag=snap.get("player_tag"))
+            tag=snap.get("player_tag"),
+            playthrough_id=snap.get("playthrough_id"))
     forced_family = visit_pop_obj if (act_kind == "visit_pop" and visit_pop_obj is not None) else None
     primary_culture_keys = [c.get("key") for c in (snap.get("cultures") or [])
                             if isinstance(c, dict) and c.get("key")]
@@ -18765,13 +18797,14 @@ def _same_session_folder(player, folder):
     return bool(base) and str(player).startswith(base)
 
 
-def _prev_year_candidates(journal_dir, year, player=None, tag=None):
+def _prev_year_candidates(journal_dir, year, player=None, tag=None,
+                          playthrough_id=None):
     """列出上一年快照候选 [(folder, snap)], 按会话新旧降序。
 
     匹配规则 (玩家改名不断链):
-      1) 快照自带 player_tag 时要求与当前 tag 一致 (主判据, TAG 跨改名稳定);
-      2) 快照无 tag (旧版本) 时回退玩家名前缀兼容 (_same_session_folder);
-      3) meta.player 前缀兼容双保险 (比利时 ↔ 比利时合众国)。
+      1) 双方 playthrough_id 都非空时以它为准 (同一局改名的稳定键);
+      2) 快照无 pid (旧版本) 时按 player_tag 匹配 (TAG 跨改名稳定);
+      3) 玩家名前缀兼容双保险 (比利时 ↔ 比利时合众国)。
     不校验 mtime: 只按年份 + 会话归属匹配 (供股市指数/州情同比/访谈防重复续算)。
     """
     if not year or year <= 1:
@@ -18798,16 +18831,21 @@ def _prev_year_candidates(journal_dir, year, player=None, tag=None):
             continue
         if meta.get("year") not in (None, prev_year):
             continue
-        snap_tag = snap.get("player_tag")
-        if tag and snap_tag and snap_tag != tag:
-            continue
-        if player and not _same_session_folder(player, folder):
-            continue
-        mp = meta.get("player")
-        if player and mp and mp != player \
-                and not str(player).startswith(mp) \
-                and not mp.startswith(str(player)):
-            continue
+        snap_pid = snap.get("playthrough_id")
+        if playthrough_id and snap_pid:
+            if snap_pid != playthrough_id:
+                continue
+        else:
+            snap_tag = snap.get("player_tag")
+            if tag and snap_tag and snap_tag != tag:
+                continue
+            if player and not _same_session_folder(player, folder):
+                continue
+            mp = meta.get("player")
+            if player and mp and mp != player \
+                    and not str(player).startswith(mp) \
+                    and not mp.startswith(str(player)):
+                continue
         m = re.match(r"^(.*?)(\d+)$", str(folder))
         key = (m.group(1), int(m.group(2))) if m else (str(folder), 0)
         out.append((folder, snap, key))
@@ -18815,23 +18853,27 @@ def _prev_year_candidates(journal_dir, year, player=None, tag=None):
     return [(f, s) for f, s, _k in out]
 
 
-def _load_prev_year_snapshot(journal_dir, year, player=None, tag=None):
+def _load_prev_year_snapshot(journal_dir, year, player=None, tag=None,
+                             playthrough_id=None):
     """尽力读取上一年整份快照 (供股市指数/州情同比续算)。
 
     与 _load_prev_year_interview 同策略: 不校验 mtime, 只按年份 + 会话归属匹配。
-    tag 提供时优先按玩家国家 TAG 匹配 (玩家改名不影响 TAG 连续性)。
+    playthrough_id 优先 (同一局改名), 缺失时回退玩家国家 TAG。
     """
     if not year or year <= 1:
         return None
-    cands = _prev_year_candidates(journal_dir, year, player, tag)
+    cands = _prev_year_candidates(journal_dir, year, player, tag,
+                                  playthrough_id=playthrough_id)
     return cands[0][1] if cands else None
 
 
-def _latest_session_folder_by_tag(journal_dir, tag=None, player=None):
-    """按玩家 TAG 找该会话最新文件夹 (玩家改名兼容, 供 continue 模式沿用)。
+def _latest_session_folder_by_tag(journal_dir, tag=None, player=None,
+                                  playthrough_id=None):
+    """按玩家身份找该会话最新文件夹 (玩家改名兼容, 供 continue/续传沿用)。
 
-    扫描各一级会话文件夹的最新年份快照, player_tag==tag (或玩家名前缀兼容)
-    者入选, 取快照年份最新 + 文件夹数字后缀最大者; 找不到返回 None。
+    先按 playthrough_id 匹配各文件夹的最新年份快照 (同一局改名的稳定键,
+    按快照年份 + 文件夹数字后缀取最新); 没有 pid 命中再按 player_tag
+    (或玩家名前缀) 回退。找不到返回 None。
     """
     if not journal_dir:
         return None
@@ -18839,41 +18881,62 @@ def _latest_session_folder_by_tag(journal_dir, tag=None, player=None):
         entries = sorted(os.listdir(journal_dir))
     except OSError:
         return None
-    best = None
-    best_key = None
-    for folder in entries:
-        data_dir = os.path.join(journal_dir, folder, "data")
-        if not os.path.isdir(data_dir):
-            continue
-        try:
-            fns = [fn for fn in os.listdir(data_dir)
-                   if re.fullmatch(r"snapshot_\d{4}\.json", fn)]
-        except OSError:
-            continue
-        if not fns:
-            continue
-        years = sorted(int(re.match(r"snapshot_(\d{4})\.json", fn).group(1))
-                       for fn in fns)
-        latest = years[-1]
-        path = _snapshot_cache_path(journal_dir, folder, latest)
-        try:
-            with open(path, "r", encoding="utf-8") as fp:
-                snap = json.load(fp)
-        except Exception:
-            continue
-        if not isinstance(snap, dict):
-            continue
-        snap_tag = snap.get("player_tag")
-        if tag and snap_tag and snap_tag != tag:
-            continue
-        if player and not _same_session_folder(player, folder):
-            continue
-        m = re.match(r"^(.*?)(\d+)$", str(folder))
-        key = (m.group(1), int(m.group(2)), latest) if m else (str(folder), 0, latest)
-        if best_key is None or key > best_key:
-            best_key = key
-            best = folder
-    return best
+
+    def _collect(pid_pass):
+        best = None
+        best_key = None
+        for folder in entries:
+            data_dir = os.path.join(journal_dir, folder, "data")
+            if not os.path.isdir(data_dir):
+                continue
+            try:
+                fns = [fn for fn in os.listdir(data_dir)
+                       if re.fullmatch(r"snapshot_\d{4}\.json", fn)]
+            except OSError:
+                continue
+            if not fns:
+                continue
+            years = sorted(int(re.match(r"snapshot_(\d{4})\.json", fn).group(1))
+                           for fn in fns)
+            latest = years[-1]
+            path = _snapshot_cache_path(journal_dir, folder, latest)
+            try:
+                with open(path, "r", encoding="utf-8") as fp:
+                    snap = json.load(fp)
+            except Exception:
+                continue
+            if not isinstance(snap, dict):
+                continue
+            snap_pid = snap.get("playthrough_id")
+            if snap_pid and playthrough_id:
+                if snap_pid != playthrough_id:
+                    continue
+            else:
+                if pid_pass:
+                    continue
+                snap_tag = snap.get("player_tag")
+                if tag and snap_tag and snap_tag != tag:
+                    continue
+                if player and not _same_session_folder(player, folder):
+                    continue
+            m = re.match(r"^(.*?)(\d+)$", str(folder))
+            num = int(m.group(2)) if m else 0
+            if snap_pid and playthrough_id:
+                # 同一局可跨文件夹名 (教宗国2 → 天国): 年份优先, 同年比编号
+                key = (latest, num)
+            else:
+                key = ((m.group(1), num, latest) if m
+                       else (str(folder), 0, latest))
+            if best_key is None or key > best_key:
+                best_key = key
+                best = folder
+        return best
+
+    if playthrough_id:
+        hit = _collect(pid_pass=True)
+        if hit:
+            return hit
+    return _collect(pid_pass=False)
 
 
 # ---------------------------------------------------------------------------
@@ -20400,7 +20463,8 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None,
         snap["trade"] = None
     if prev_snap is None and journal_dir and year and year > 1:
         prev_snap = _load_prev_year_snapshot(
-            journal_dir, year, snap.get("player"), tag=snap.get("player_tag"))
+            journal_dir, year, snap.get("player"), tag=snap.get("player_tag"),
+            playthrough_id=snap.get("playthrough_id"))
     if _cfg.get("state_flavor_enabled", True):
         snap["state_social"] = _build_state_social(melted, ctx, snap, state_ids,
                                                    pops=pops)
@@ -20525,7 +20589,8 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None,
 # transfer_subject, ship_transfer, enforce_treaty_article) + ownership entities.
 # Version 26 (1.15.3): POP records no longer carry social_class; infer it from
 # profession + the country's social_hierarchy (default / edo / caste).
-SNAPSHOT_CACHE_VERSION = 27
+# Version 27: playthrough_id persisted for same-playthrough rename continuity.
+SNAPSHOT_CACHE_VERSION = 28
 # raw/snapshot 携带国家名解析表版本: 跨年合并时若上一年 raw 无此表,
 # 只能沿用烘焙名, 提示用 tools/regen_data.py 重新生成。
 NAME_TABLE_VERSION = 1
@@ -20554,7 +20619,8 @@ def _snapshot_cache_path(journal_dir, folder, year):
 # 不再 load_melted + 重跑约 7s 的 build_magazine_data。
 # 版本 4 (1.15): 战争对象新增支持率与拉锯/僵局判定, 战争目的含 executed。
 # 版本 5-6: 州情速写单段化与逐池去重; 版本 7: 1.15 POP 阶层推断。
-MAGAZINE_DATA_CACHE_VERSION = 7
+# 版本 8: 1.15 统一战争目标精确到州 (nl 措辞更新)。
+MAGAZINE_DATA_CACHE_VERSION = 8
 _MAGAZINE_DATA_KEYS = ("country_id", "year", "save_date", "wars",
                        "last_year_wars", "prev_year_wars", "war_goals",
                        "epidemic")
@@ -20703,6 +20769,7 @@ def _save_snapshot_cache(snap, journal_dir, folder, year,
         "version": SNAPSHOT_CACHE_VERSION,
         "year": year,
         "player": snap.get("player"),
+        "playthrough_id": snap.get("playthrough_id"),
         "save_name": save_name,
         "save_mtime": save_mtime,
         "session_folder": folder,
@@ -20765,16 +20832,18 @@ def _load_snapshot_cache(journal_dir, year):
     return matches[0][0], matches[0][1]
 
 
-def _load_prev_year_interview(journal_dir, year, player=None, tag=None):
+def _load_prev_year_interview(journal_dir, year, player=None, tag=None,
+                              playthrough_id=None):
     """尽力读取上一年快照中的家庭采访样本 (供防连年重复)。
 
     快照缓存带「当前存档 mtime」校验, 跨年会因存档更新而失效, 因此这里不校验
     mtime: 只按年份 + 会话归属匹配 (玻利维亚 / 玻利维亚2...), 取最新会话。
-    tag 提供时优先按玩家国家 TAG 匹配 (玩家改名不影响 TAG 连续性)。
+    playthrough_id 优先 (同一局改名), 缺失时回退玩家国家 TAG。
     找不到、年份无效或玩家不匹配时返回 None。"""
     if not year or year <= 1:
         return None
-    for _folder, snap in _prev_year_candidates(journal_dir, year, player, tag):
+    for _folder, snap in _prev_year_candidates(
+            journal_dir, year, player, tag, playthrough_id=playthrough_id):
         fi = snap.get("family_interview") or {}
         if not isinstance(fi, dict) or fi.get("workplace_id") is None:
             continue
@@ -21527,8 +21596,14 @@ def make_newspaper(year=None, force=True, melted=None, snap=None, ctx=None,
                     if snap_from_cache and cache_folder:
                         journal.SESSION["folder"] = cache_folder
                     else:
-                        journal.SESSION["folder"] = journal.determine_folder(
-                            snap.get("player") or "未知名国家", cfg["journal_dir"])
+                        pid = snap.get("playthrough_id")
+                        pid_folder = (_latest_session_folder_by_tag(
+                            cfg["journal_dir"], playthrough_id=pid)
+                            if pid else None)
+                        journal.SESSION["folder"] = pid_folder or \
+                            journal.determine_folder(
+                                snap.get("player") or "未知名国家",
+                                cfg["journal_dir"])
         folder = journal.SESSION["folder"]
     else:
         # 调用方(后台生成线程)已捕获本次会话文件夹: 锁定同步, 换国时不被改走
@@ -21588,9 +21663,9 @@ def make_magazine(year=None, force=True, melted=None, snap=None, cfg=None,
         else:
             if ctx is None:
                 ctx = SaveContext(melted)
-            prev = _load_prev_year_interview(cfg["journal_dir"], year,
-                                             _first_player_name(melted))
-            snap = extract_full_snapshot(melted, ctx=ctx, prev_interview=prev,
+            # 上一年访谈样本 (防连年重复) 由 extract_full_snapshot 按
+            # playthrough_id/TAG 内部补算 (改名兼容), 这里不再预取。
+            snap = extract_full_snapshot(melted, ctx=ctx,
                                         journal_dir=cfg["journal_dir"])
     if year and snap.get("year") != year:
         print(f"存档年份 {snap.get('year')} 与请求 {year} 不符")
@@ -21605,8 +21680,14 @@ def make_magazine(year=None, force=True, melted=None, snap=None, cfg=None,
                     if snap_from_cache and cache_folder:
                         journal.SESSION["folder"] = cache_folder
                     else:
-                        journal.SESSION["folder"] = journal.determine_folder(
-                            snap.get("player") or "未知名国家", cfg["journal_dir"])
+                        pid = snap.get("playthrough_id")
+                        pid_folder = (_latest_session_folder_by_tag(
+                            cfg["journal_dir"], playthrough_id=pid)
+                            if pid else None)
+                        journal.SESSION["folder"] = pid_folder or \
+                            journal.determine_folder(
+                                snap.get("player") or "未知名国家",
+                                cfg["journal_dir"])
         folder = journal.SESSION["folder"]
     else:
         # 调用方(后台生成线程)已捕获本次会话文件夹: 锁定同步, 换国时不被改走
@@ -21687,8 +21768,12 @@ def _generate_async(year, snap, melted=None):
     if not folder:
         with journal._FOLDER_LOCK:
             if not journal.SESSION["folder"]:
-                journal.SESSION["folder"] = journal.determine_folder(
-                    snap.get("player") or "未知名国家", cfg["journal_dir"])
+                pid = snap.get("playthrough_id")
+                pid_folder = (_latest_session_folder_by_tag(
+                    cfg["journal_dir"], playthrough_id=pid) if pid else None)
+                journal.SESSION["folder"] = pid_folder or \
+                    journal.determine_folder(
+                        snap.get("player") or "未知名国家", cfg["journal_dir"])
             folder = journal.SESSION["folder"]
     # 疫情台账只在此处算一次: 幂等 + 确定性 (种子=年份), 报纸与杂志两线程
     # 共用同一 snap["epidemic"], 不重复推演、不互相覆盖
@@ -21788,22 +21873,31 @@ def _wait_save_stable(path, seconds=2.0, attempts=4):
     return False
 
 
-def _rebind_session_folder(cfg, player, player_tag, continue_mode):
+def _rebind_session_folder(cfg, player, player_tag, continue_mode,
+                           playthrough_id=None):
     """玩家变化/换国时重定输出文件夹 (SESSION 全局在锁内更新)。
 
-    continue 模式: 沿用该国最新会话文件夹 (_latest_session_folder_by_tag,
-    玩家改名兼容); 没有历史会话时新建编号文件夹。
-    watch 模式: 一律新建 (determine_folder → 墨西哥/墨西哥2...),
-    与新档「每次开局一个文件夹」的语义一致。
+    continue 模式: 沿用同一 playthrough 的最新会话文件夹 (pid 优先,
+    TAG/姓名回退); 没有历史会话时新建编号文件夹。
+    watch 模式: 先按 playthrough_id 找回同一局已有文件夹 (程序重启/
+    存档晚于改名时接回原会话), 找不到才新建 (determine_folder)。
     """
     import journal
     with journal._FOLDER_LOCK:
         if continue_mode:
-            folder = _latest_session_folder_by_tag(cfg["journal_dir"],
-                                                   player_tag, player)
+            folder = _latest_session_folder_by_tag(
+                cfg["journal_dir"], player_tag, player,
+                playthrough_id=playthrough_id)
             if folder:
                 journal.SESSION["folder"] = folder
                 print(f"  输出文件夹: [{folder}] (沿用该国历史会话)")
+                return
+        if playthrough_id:
+            folder = _latest_session_folder_by_tag(
+                cfg["journal_dir"], playthrough_id=playthrough_id)
+            if folder:
+                journal.SESSION["folder"] = folder
+                print(f"  输出文件夹: [{folder}] (沿用同一局会话)")
                 return
         journal.SESSION["folder"] = journal.determine_folder(
             player or "未知名国家", cfg["journal_dir"])
@@ -21844,8 +21938,9 @@ def cmd_watch(continue_mode=False):
             print("续传模式中止: 快照州名异常, 请检查存档/熔化数据后重试。")
             return 1
         player = snap.get("player") or "未知名国家"
-        folder = _latest_session_folder_by_tag(cfg["journal_dir"],
-                                               snap.get("player_tag"), player)
+        folder = _latest_session_folder_by_tag(
+            cfg["journal_dir"], snap.get("player_tag"), player,
+            playthrough_id=snap.get("playthrough_id"))
         if folder:
             journal.SESSION["folder"] = folder
             print(f"续传模式: 沿用最新文件夹 [{folder}]")
@@ -21871,6 +21966,7 @@ def cmd_watch(continue_mode=False):
     # 误判为「新局或换国」/「新年份」; 换国时再由 _rebind_session_folder 重定
     last_year = snap.get("year") if continue_mode else None
     last_player = snap.get("player") if continue_mode else None
+    last_pid = snap.get("playthrough_id") if continue_mode else None
     while True:
         try:
             v3 = find_latest_v3()
@@ -21902,15 +21998,22 @@ def cmd_watch(continue_mode=False):
                             continue
                         player = snap.get("player")
                         year = snap.get("year")
+                        pid = snap.get("playthrough_id")
                         if player and player != last_player:
-                            print(f"  玩家: {player} (新局或换国)")
+                            if pid and last_pid and pid == last_pid:
+                                # 同一局改名 (如教宗国→天国): 沿用原文件夹,
+                                # 且不重置 last_year —— 改名当年已出版的不再重生成
+                                print(f"  玩家: {player} (同一局改名, 沿用文件夹 "
+                                      f"[{journal.SESSION['folder']}])")
+                            else:
+                                print(f"  玩家: {player} (新局或换国)")
+                                last_year = None
+                                _rebind_session_folder(cfg, player,
+                                                       snap.get("player_tag"),
+                                                       continue_mode, pid)
                             last_player = player
-                            # 重定输出文件夹: continue 沿用该国最新会话,
-                            # watch 新建编号文件夹; 新玩家首个存档必定生成
-                            last_year = None
-                            _rebind_session_folder(cfg, player,
-                                                   snap.get("player_tag"),
-                                                   continue_mode)
+                        if pid:
+                            last_pid = pid
                         if year is not None and year != last_year:
                             print(f"  新年份 {year}, 后台生成报纸+杂志 (不阻塞监控)")
                             threading.Thread(target=_generate_async,

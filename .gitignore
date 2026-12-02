@@ -25,6 +25,8 @@ __pycache__/
 #   test_institutions.py         （机构名录/板块消息来源回归自检）
 #   test_constitution_panel.py   （宪法悬浮窗数据与旧附刊剔除回归自检）
 #   test_prompt_content.py       （提示词去空/抬头/国名/历史表/所有权/迁移/条约/账本标签回归自检）
+#   test_rename_session.py       （同一局改名播放 ID 匹配/会话文件夹回归自检）
+#   repair_war_goal_nl.py        （存量战利目标 nl 重算, 1.15 统一目标精确到州）
 tools/*
 !tools/goods_measure.json
 !tools/rakaly.exe
@@ -49,6 +51,8 @@ tools/*
 !tools/test_prompt_engine.py
 !tools/test_latest_play_fixes.py
 !tools/test_war_news.py
+!tools/test_rename_session.py
+!tools/repair_war_goal_nl.py
 Source/
 
 # 会话生成输出统一输出到 output/（报纸/杂志/原始 JSON 一律不入库）

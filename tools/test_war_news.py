@@ -185,9 +185,47 @@ def main():
     check("状态不同不合并",
           journal.war_goal_lines(mixed), ["甲吞并乙（已实现）", "乙吞并甲"])
 
+    # ---- 1.15 统一目标: 州级措辞与同类型合并 ----
+    check("统一目标州级措辞",
+          js._unification_demand_zh("unification", "奥地利", "韦内廷"),
+          "统一韦内廷")
+    check("统一领导权回退",
+          js._unification_demand_zh("unification_leadership", "奥地利", None, None),
+          "奥地利放弃统一领导权之争")
+    check("统一领导权带形成名",
+          js._unification_demand_zh("unification_leadership", "奥地利", None, "意大利"),
+          "奥地利放弃统一意大利的野心")
+
+    uni_single = {"type": "unification", "holder_zh": "教宗国",
+                  "target_zh": "奥地利", "state_zh": "韦内廷",
+                  "status": "active", "nl": "教宗国要求统一韦内廷"}
+    check("统一目标单州一行",
+          journal.war_goal_lines([uni_single]), ["教宗国要求统一韦内廷"])
+
+    uni_multi = [
+        {"type": "unification", "holder_zh": "教宗国", "target_zh": "奥地利",
+         "state_zh": st, "status": "active", "nl": "教宗国要求统一奥地利"}
+        for st in ("屈斯滕兰", "伦巴第", "韦内廷", "南蒂罗尔")
+    ]
+    check("同目标多州合并一行",
+          journal.war_goal_lines(uni_multi),
+          ["教宗国要求统一奥地利（屈斯滕兰、伦巴第、韦内廷、南蒂罗尔）"])
+
+    two_sicily = [
+        {"type": "unification", "holder_zh": "教宗国", "target_zh": "两西西里",
+         "state_zh": st, "status": "executed", "nl": "教宗国要求统一两西西里"}
+        for st in ("卡拉布里亚", "西西里")
+    ]
+    check("不同目标不合并且标注已实现",
+          journal.war_goal_lines(two_sicily + uni_multi[:1]),
+          ["教宗国要求统一两西西里（卡拉布里亚、西西里）（已实现）",
+           "教宗国要求统一屈斯滕兰"])
+
     # ---- parse_war_goals: active/executed 保留, discarded 剔除 ----
     orig_loc = js._load_loc_all
+    orig_state_zh = js._state_zh
     js._load_loc_all = lambda: {}
+    js._state_zh = lambda data, sid: "韦内廷" if sid == 10 else None
     try:
         goals_raw = {
             "1": {"type": "humiliation", "holder": 1, "target": {"country": 2},
@@ -204,8 +242,32 @@ def main():
             dp_index={}, tag_names={})
         check("executed+active 两条", len(goals), 2)
         check("executed 在列", sorted(g["status"] for g in goals), ["active", "executed"])
+
+        # 1.15 统一目标: nl 精确到州
+        uni_raw = {"4": {"type": "unification", "holder": 1,
+                         "target": {"country": 2, "state": 10},
+                         "status": "active"}}
+        blob = json.dumps({"war_goal_manager": {"database": uni_raw}},
+                          ensure_ascii=False).encode("utf-8")
+        goals = js.parse_war_goals(
+            blob, zh={1: "教宗国", 2: "奥地利"}, gp_ids=set(),
+            dp_index={}, tag_names={})
+        check("统一目标 nl 到州", goals[0]["nl"], "教宗国要求统一韦内廷")
+        check("统一目标保留州名", goals[0]["state_zh"], "韦内廷")
+
+        # 统一领导权: 无形成名时回退领导权之争
+        lead_raw = {"5": {"type": "unification_leadership", "holder": 1,
+                          "target": {"country": 2}, "status": "active"}}
+        blob = json.dumps({"war_goal_manager": {"database": lead_raw}},
+                          ensure_ascii=False).encode("utf-8")
+        goals = js.parse_war_goals(
+            blob, zh={1: "教宗国", 2: "奥地利"}, gp_ids=set(),
+            dp_index={}, tag_names={})
+        check("统一领导权措辞", goals[0]["nl"],
+              "教宗国要求奥地利放弃统一领导权之争")
     finally:
         js._load_loc_all = orig_loc
+        js._state_zh = orig_state_zh
 
     # ---- 杂志两个战争板块接入支持行 (静态守卫) ----
     with open(os.path.join(ROOT, "magazine.py"), encoding="utf-8") as f:

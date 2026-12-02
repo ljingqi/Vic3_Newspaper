@@ -1987,12 +1987,46 @@ def _has_war_report(data, history=None):
     return bool(_merged_last_year_wars(data, history))
 
 
-def war_goal_lines(goals, limit=5):
-    """战争目的行: 互为目标的同型吞并条款合并为一句, 其余逐条保留。
+def _war_goal_group_text(group):
+    """同型目标组合并成一行 (统一/征服/归还按州名并入同句)。
 
-    内战双方常在同一场战争里各提一条「要求吞并对方」(holder/target 互换,
-    州可能不同), 逐条平铺会读成两行镜像; 合并为「甲与乙互求吞并」。
-    1.15 起战争目的可中途实现 (status=executed), 行尾标注「已实现」。
+    1.15 的统一目标精确到州, 同一目标国下常有多条 (如奥地利诸州);
+    逐条平铺会占满行数上限, 合并后按州名列全。州名缺失时回退首条 nl。
+    """
+    g = group[0]
+    typ = g.get("type")
+    holder = g.get("holder_zh") or ""
+    target = g.get("target_zh") or ""
+    states = []
+    for x in group:
+        st = x.get("state_zh") or x.get("region_zh")
+        if st and st not in states:
+            states.append(st)
+    if typ == "unification" and states:
+        if len(states) == 1:
+            demand = f"统一{states[0]}"
+        elif target:
+            demand = f"统一{target}（{'、'.join(states)}）"
+        else:
+            demand = f"统一{'、'.join(states)}"
+    elif typ in ("conquer_state", "return_state") and states:
+        verb = "征服" if typ == "conquer_state" else "归还"
+        demand = (f"{verb}{target}的{'、'.join(states)}" if target
+                  else f"{verb}{'、'.join(states)}")
+    else:
+        return g.get("nl") or "未知"
+    return f"{holder}要求{demand}" if holder else demand
+
+
+def war_goal_lines(goals, limit=5):
+    """战争目的行: 同型目标合并为一行, 互为目标的吞并条款合并为一句。
+
+    同一场战争内 (类型, 持有者, 目标, 状态) 相同的目标合并:
+    - 统一/征服/归还型把州名并入同一行 (1.15 统一目标精确到州);
+    - 其余类型的目标对相同者折叠为一行;
+    - 内战双方各提一条互吞并时合并为「甲与乙互求吞并」。
+    1.15 起战争目的可中途实现 (status=executed), 行尾标注「已实现」;
+    limit=None 表示不限条数。
     """
     def _with_status(g, text):
         return text + ("（已实现）" if g.get("status") == "executed" else "")
@@ -2016,8 +2050,19 @@ def war_goal_lines(goals, limit=5):
             else:
                 lines.append(_with_status(g, g.get("nl") or "未知"))
         else:
-            lines.append(_with_status(g, g.get("nl") or "未知"))
-        if len(lines) >= limit:
+            key = (g.get("war"), g.get("type"), g.get("holder"),
+                   g.get("target"), g.get("status"))
+            group = [g]
+            for j in range(i + 1, len(goals)):
+                h = goals[j]
+                if j in used or h.get("type") == "annex_country":
+                    continue
+                if (h.get("war"), h.get("type"), h.get("holder"),
+                        h.get("target"), h.get("status")) == key:
+                    used.add(j)
+                    group.append(h)
+            lines.append(_with_status(g, _war_goal_group_text(group)))
+        if limit is not None and len(lines) >= limit:
             break
     return lines
 
