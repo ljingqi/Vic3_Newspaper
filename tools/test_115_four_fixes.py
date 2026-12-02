@@ -115,10 +115,44 @@ def test_flavor():
           magazine._article_has_flavor(data, "service", "classroom"), False)
 
 
+def test_pop_class():
+    check("默认体系 劳工→下层", js._profession_social_class(
+        "laborers", "default_social_hierarchy"), "lower_class")
+    check("默认体系 店主→中层", js._profession_social_class(
+        "shopkeepers", "default_social_hierarchy"), "middle_class")
+    check("默认体系 资本家→上层", js._profession_social_class(
+        "capitalists", "default_social_hierarchy"), "upper_class")
+    if js._load_tag_hierarchies():
+        check("PAP 使用默认体系", js._country_social_hierarchy("PAP"),
+              "default_social_hierarchy")
+        check("JAP 使用江户体系", js._country_social_hierarchy("JAP"),
+              "edo_system")
+        check("MUG 使用印度种姓体系", js._country_social_hierarchy("MUG"),
+              "british_indian_caste_system")
+        check("江户 农民→下层", js._profession_social_class(
+            "farmers", "edo_system"), "lower_class")
+        check("江户 武士文官→上层", js._profession_social_class(
+            "academics", "edo_system"), "upper_class")
+        check("种姓 祭司学者→上层", js._profession_social_class(
+            "academics", "british_indian_caste_system"), "upper_class")
+        check("种姓 贵族→中层", js._profession_social_class(
+            "aristocrats", "british_indian_caste_system"), "middle_class")
+    check("1.15 缺 social_class 按职业推断",
+          js._infer_pop_social_class({"type": "clerks"}), "lower_class")
+    check("显式 social_class 优先",
+          js._infer_pop_social_class(
+              {"type": "clerks", "social_class": "upper_class"}),
+          "upper_class")
+    check("旧 strata_* 归一化",
+          js._pool_pop_class({"social_class": "strata_samurai_high"}),
+          "upper_class")
+
+
 def main():
     test_regnal()
     test_party()
     test_flavor()
+    test_pop_class()
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 

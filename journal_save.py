@@ -189,6 +189,11 @@ GOVERNMENT_TYPES_DIR = (os.path.join(GAME_DIR, "game", "common", "government_typ
 CHARACTER_TEMPLATES_DIR = (os.path.join(GAME_DIR, "game", "common", "character_templates")
                            if GAME_DIR else "")
 PARTIES_DIR = os.path.join(GAME_DIR, "game", "common", "parties") if GAME_DIR else ""
+SOCIAL_CLASSES_DIR = (os.path.join(GAME_DIR, "game", "common", "social_classes")
+                      if GAME_DIR else "")
+COUNTRY_DEFINITIONS_DIR = (os.path.join(GAME_DIR, "game", "common",
+                                        "country_definitions")
+                           if GAME_DIR else "")
 MAP_EDITOR_STATUS = (os.path.join(GAME_DIR, "tools", "mapeditor",
                                   "map_editor_status.txt") if GAME_DIR else "")
 STATE_REGIONS_DIR = os.path.join(GAME_DIR, "map_data", "state_regions") if GAME_DIR else ""
@@ -6694,9 +6699,10 @@ def diff_pop_fingerprints(prev, cur):
     return promotions, migrations
 
 
-def _player_pops_with_id(data, state_ids):
+def _player_pops_with_id(data, state_ids, social_hierarchy=None):
     """单次扫描 pops.database, 返回玩家州内 {pop_id: pop对象}。
-    仅收录含 workforce 字段的真实 POP。供指纹与杂志样本共用, 避免重复整文件扫描。"""
+    仅收录含 workforce 字段的真实 POP。供指纹与杂志样本共用, 避免重复整文件扫描。
+    1.15 POP 缺 social_class 时按职业与 country 的社会阶层体系补全。"""
     state_set = set(state_ids or [])
     out = {}
     pop_db = data.find(b'"pops"')
@@ -6728,6 +6734,9 @@ def _player_pops_with_id(data, state_ids):
             j = end
             continue
         if isinstance(obj, dict) and obj.get("location") == sid and "workforce" in obj:
+            cls = _infer_pop_social_class(obj, social_hierarchy)
+            if cls:
+                obj["social_class"] = cls
             q = data.rfind(b'"', max(0, i - 120), i)
             pid = data[q + 1:i].decode("utf-8", "replace")
             out[pid] = obj
@@ -6758,6 +6767,14 @@ class SaveContext:
         self._buildings = {}       # state_ids_tuple -> (by_state, btype_map, objs)
         self.char_cache = {}       # ids_tuple -> {cid: info}
         self._formations = None
+        self.social_hierarchy = None
+
+    def set_social_hierarchy(self, tag):
+        """按玩家 TAG 设定 POP 阶层推断体系; 变化时丢弃已解析 POP 缓存。"""
+        hierarchy = _country_social_hierarchy(tag)
+        if hierarchy != self.social_hierarchy:
+            self.social_hierarchy = hierarchy
+            self._pops.clear()
 
     def index(self):
         """(国家index, 列强gp_ids, diplomatic_plays dp_index) 只建一次。"""
@@ -6773,7 +6790,8 @@ class SaveContext:
         """玩家州 {pid: pop对象} 只扫描解析一次。"""
         key = tuple(sorted(state_ids or []))
         if key not in self._pops:
-            self._pops[key] = _player_pops_with_id(self.data, list(key))
+            self._pops[key] = _player_pops_with_id(
+                self.data, list(key), social_hierarchy=self.social_hierarchy)
         return self._pops[key]
 
     def pops_by_state(self, state_ids):
@@ -7328,16 +7346,138 @@ _STRATA_TO_CLASS = {
     "strata_royal": "upper_class",
 }
 
+# 1.15 存档 POP 不再写 social_class, 只留职业 type; 阶层由游戏数据决定。
+# 默认体系兜底 (游戏目录不可读时仍能按职业粗分)。
+_DEFAULT_PROFESSION_CLASS = {
+    "aristocrats": "upper_class", "capitalists": "upper_class",
+    "academics": "middle_class", "bureaucrats": "middle_class",
+    "clergymen": "middle_class", "engineers": "middle_class",
+    "farmers": "middle_class", "officers": "middle_class",
+    "shopkeepers": "middle_class",
+    "clerks": "lower_class", "laborers": "lower_class",
+    "machinists": "lower_class", "peasants": "lower_class",
+    "slaves": "lower_class", "soldiers": "lower_class",
+}
+_SOCIAL_CLASS_MAP_CACHE = None
+_TAG_HIERARCHY_CACHE = None
 
-def _pool_pop_class(obj):
-    """存档 social_class 为嵌套 dict ({"social_class": "lower_class"}) 或
-    strata_* 字符串; 归一化为 lower_class/middle_class/upper_class。"""
+
+def _parse_tag_blocks(text):
+    """国家定义文件的顶格 TAG = { ... } 块; 缩进字段不参与匹配。"""
+    n = len(text)
+    i = 0
+    while i < n:
+        m = re.search(r"^([A-Z][A-Z0-9_]+)\s*=\s*\{", text[i:], re.M)
+        if not m:
+            break
+        name = m.group(1)
+        start = i + m.end() - 1
+        depth = 0
+        j = start
+        while j < n:
+            c = text[j]
+            if c == "{":
+                depth += 1
+            elif c == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            j += 1
+        yield name, text[start + 1:j]
+        i = j + 1
+
+
+def _load_social_class_maps():
+    """social_classes/*.txt → {hierarchy: {profession: 三阶级}} (mod 覆盖原版)。"""
+    global _SOCIAL_CLASS_MAP_CACHE
+    if _SOCIAL_CLASS_MAP_CACHE is not None:
+        return _SOCIAL_CLASS_MAP_CACHE
+    maps = {}
+    if SOCIAL_CLASSES_DIR:
+        import glob as _glob
+        strata_names = {"upper": "upper_class", "middle": "middle_class",
+                        "lower": "lower_class"}
+        for d in _game_dirs(SOCIAL_CLASSES_DIR, "common/social_classes"):
+            for fn in _glob.glob(os.path.join(d, "*.txt")):
+                try:
+                    text = open(fn, encoding="utf-8-sig",
+                                errors="replace").read()
+                except Exception:
+                    continue
+                for _name, body in _parse_braced_blocks(text):
+                    hier = re.search(
+                        r"\bsocial_hierarchy\s*=\s*([a-z0-9_]+)", body)
+                    strata = re.search(
+                        r"\bstrata\s*=\s*(upper|middle|lower)\b", body)
+                    profs = re.search(
+                        r"\ballowed_professions\s*=\s*\{([^}]*)\}", body, re.S)
+                    if not (hier and strata and profs):
+                        continue
+                    cls = strata_names[strata.group(1)]
+                    hmap = maps.setdefault(hier.group(1), {})
+                    for prof in re.findall(r"[a-z0-9_]+", profs.group(1)):
+                        hmap[prof] = cls
+    if "default_social_hierarchy" not in maps:
+        maps["default_social_hierarchy"] = dict(_DEFAULT_PROFESSION_CLASS)
+    _SOCIAL_CLASS_MAP_CACHE = maps
+    return maps
+
+
+def _load_tag_hierarchies():
+    """country_definitions/*.txt → {TAG: social_hierarchy} (mod 覆盖原版)。"""
+    global _TAG_HIERARCHY_CACHE
+    if _TAG_HIERARCHY_CACHE is not None:
+        return _TAG_HIERARCHY_CACHE
+    out = {}
+    if COUNTRY_DEFINITIONS_DIR:
+        import glob as _glob
+        for d in _game_dirs(COUNTRY_DEFINITIONS_DIR,
+                            "common/country_definitions"):
+            for fn in _glob.glob(os.path.join(d, "*.txt")):
+                try:
+                    text = open(fn, encoding="utf-8-sig",
+                                errors="replace").read()
+                except Exception:
+                    continue
+                for tag, body in _parse_tag_blocks(text):
+                    m = re.search(r"\bsocial_hierarchy\s*=\s*([a-z0-9_]+)",
+                                  body)
+                    out[tag] = (m.group(1) if m
+                                else "default_social_hierarchy")
+    _TAG_HIERARCHY_CACHE = out
+    return out
+
+
+def _country_social_hierarchy(tag):
+    return _load_tag_hierarchies().get(tag or "", "default_social_hierarchy")
+
+
+def _profession_social_class(profession, hierarchy=None):
+    maps = _load_social_class_maps()
+    hmap = (maps.get(hierarchy or "")
+            or maps.get("default_social_hierarchy") or {})
+    return hmap.get(profession)
+
+
+def _infer_pop_social_class(obj, hierarchy=None):
     v = obj.get("social_class")
     if isinstance(v, dict):
         v = v.get("social_class")
-    if isinstance(v, str) and v in _STRATA_TO_CLASS:
-        return _STRATA_TO_CLASS[v]
-    return v
+    if isinstance(v, str) and v:
+        return _STRATA_TO_CLASS.get(v, v)
+    prof = obj.get("type")
+    if isinstance(prof, dict):
+        prof = prof.get("type")
+    if not isinstance(prof, str):
+        return None
+    return _profession_social_class(prof, hierarchy)
+
+
+def _pool_pop_class(obj):
+    """存档 social_class 归一化为 lower/middle/upper_class;
+    1.15 缺该字段时按职业与所属国社会阶层体系推断。"""
+    return _infer_pop_social_class(obj)
+
 
 
 # 所有「抽取 POP 作为文章样本」的统一最小劳动力门槛 (劳动力须 > 该值)。
@@ -14400,6 +14540,7 @@ def build_magazine_data(melted, snap, folder, year, ctx=None,
     不再重复整文件扫描。"""
     if ctx is None:
         ctx = SaveContext(melted)
+    ctx.set_social_hierarchy(snap.get("player_tag"))
     rnd = random.Random(year or 0)
     state_ids = [s.get("id") for s in (snap.get("states") or [])
                  if s.get("id") is not None]
@@ -16000,6 +16141,7 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     snap["country_id"] = cid
     player_tag = tag or (country or {}).get("definition")
     snap["player_tag"] = player_tag
+    ctx.set_social_hierarchy(player_tag)
     snap["currency"] = currency_unit(tag=player_tag)
     snap["govt_zh"] = gov_to_name(snap.get("govt"))
     snap["capital"] = ctx.capital_name(country)
@@ -18268,6 +18410,7 @@ def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
         return {"state": state_zh, "sid": sid, "lines": []}
     state_ids = _pool_state_ids(snap)
     if pops is None:
+        ctx.set_social_hierarchy(snap.get("player_tag"))
         pops = ctx.player_pops(state_ids)
     if buildings is None:
         buildings = ctx.buildings_index(state_ids)
@@ -20100,6 +20243,7 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None,
     if journal_dir and snap.get("_extras_year") == year:
         return snap
     state_ids = _pool_state_ids(snap)
+    ctx.set_social_hierarchy(snap.get("player_tag"))
     pops = ctx.player_pops(state_ids)
     buildings = ctx.buildings_index(state_ids)
     price_map = _market_price_map(melted, country)
@@ -20232,7 +20376,9 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None,
 # (leader_support / war_months / stalemate_watch / attrition).
 # Version 25: treaty/war-goal article inputs full parsing (company monopoly,
 # transfer_subject, ship_transfer, enforce_treaty_article) + ownership entities.
-SNAPSHOT_CACHE_VERSION = 26
+# Version 26 (1.15.3): POP records no longer carry social_class; infer it from
+# profession + the country's social_hierarchy (default / edo / caste).
+SNAPSHOT_CACHE_VERSION = 27
 # raw/snapshot 携带国家名解析表版本: 跨年合并时若上一年 raw 无此表,
 # 只能沿用烘焙名, 提示用 tools/regen_data.py 重新生成。
 NAME_TABLE_VERSION = 1
@@ -20260,7 +20406,8 @@ def _snapshot_cache_path(journal_dir, folder, year):
 # 杂志事实层缓存 (P3): 首次构建后落盘, 重跑同一年时直接读几十 KB,
 # 不再 load_melted + 重跑约 7s 的 build_magazine_data。
 # 版本 4 (1.15): 战争对象新增支持率与拉锯/僵局判定, 战争目的含 executed。
-MAGAZINE_DATA_CACHE_VERSION = 6
+# 版本 5-6: 州情速写单段化与逐池去重; 版本 7: 1.15 POP 阶层推断。
+MAGAZINE_DATA_CACHE_VERSION = 7
 _MAGAZINE_DATA_KEYS = ("country_id", "year", "save_date", "wars",
                        "last_year_wars", "prev_year_wars", "war_goals",
                        "epidemic")
