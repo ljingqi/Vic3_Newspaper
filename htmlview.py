@@ -233,10 +233,10 @@ def md_to_html(text):
             continue
         text_p = " ".join(para)
         chk = text_p.strip().strip("*")
-        if re.match(r"^国名\s*[:：].*｜.*[:：].*", chk):
-            out.append(f'<p class="masthead-meta">{_inline(text_p)}</p>')
-        else:
-            out.append(f"<p>{_inline(text_p)}</p>")
+        # 存量 md 的报头抬头行（国名/都城/年份）不在阅读页重复展示
+        if len(para) == 1 and re.match(r"^国名\s*[:：].*｜.*[:：].*", chk):
+            continue
+        out.append(f"<p>{_inline(text_p)}</p>")
     return "\n".join(out)
 
 
@@ -352,22 +352,18 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
 
 /* 报纸版式 */
 .view-newspaper .masthead{font-family:"STKaiti","KaiTi","SimSun",serif;text-align:center;font-size:42px;letter-spacing:8px;font-weight:700;border-top:3px double #3a2c16;border-bottom:3px double #3a2c16;padding:16px 0 12px;margin:0 0 12px}
-.view-newspaper .masthead-meta{text-align:center;font-size:15px;color:var(--ink-soft);letter-spacing:1px;margin-bottom:16px}
 .view-newspaper h2{font-family:"STKaiti","KaiTi",serif;text-align:center;font-size:24px;font-weight:700;color:var(--accent);margin:30px 0 12px;letter-spacing:3px}
 .view-newspaper h3{font-size:18px;color:var(--ink);margin:20px 0 8px}
 .view-newspaper p{text-indent:2em}
-.view-newspaper p.masthead-meta{text-indent:0}
 
 /* 杂志版式 */
 .view-magazine .masthead{font-family:"STXingkai","KaiTi","SimSun",serif;text-align:center;font-size:36px;letter-spacing:6px;color:#1f3a5f;margin:0 0 6px;font-weight:700}
-.view-magazine .masthead-meta{text-align:center;color:#6a7c92;font-size:14px;margin-bottom:20px;letter-spacing:1px}
 .view-magazine h2{font-size:25px;color:#1f3a5f;margin:32px 0 12px;padding-left:12px;border-left:5px solid var(--gold)}
 .view-magazine h3{font-size:18px;color:#33506e;margin:22px 0 8px}
 .view-magazine p{line-height:2.1}
 
 /* 电影剧本版式 */
 .view-movie .masthead{font-family:"STKaiti","KaiTi","SimSun",serif;text-align:center;font-size:40px;letter-spacing:8px;color:#3c2a1a;margin:0 0 6px;font-weight:700}
-.view-movie .masthead-meta{text-align:center;color:#6a5c4a;font-size:14px;margin-bottom:20px;letter-spacing:1px}
 .view-movie h2{font-size:26px;color:#4a3220;margin:34px 0 12px;padding-left:12px;border-left:5px solid #b08d57}
 .view-movie h3{font-size:18px;color:#5c4630;margin:22px 0 8px}
 .view-movie p{line-height:2.1;text-indent:2em}
