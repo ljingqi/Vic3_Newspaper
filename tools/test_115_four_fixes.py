@@ -95,9 +95,30 @@ def test_party():
               js._party_name_zh(413, data), "自由贸易党")
 
 
+def test_flavor():
+    import magazine
+    data = {"magazine": {"service": {
+        "sections": {"lead": "样本州：拉齐奥。"},
+        "state_flavor": {"lead": [
+            "- 省情·路网：拉齐奥通衢大道，车马畅行。",
+            "- 省情·识字：省识字率63%。",
+        ]},
+    }}}
+    facts = magazine.render_facts("service", "lead", data)
+    check("州情速写不再输出列表", "- " not in facts, True)
+    check("州情速写不再输出类别标签", "省情·" not in facts, True)
+    check("州情速写保留为单段", "【州情速写】\n拉齐奥通衢大道，车马畅行。省识字率63%。"
+          in facts, True)
+    check("有州情的节返回 True",
+          magazine._article_has_flavor(data, "service", "lead"), True)
+    check("无州情的节返回 False",
+          magazine._article_has_flavor(data, "service", "classroom"), False)
+
+
 def main():
     test_regnal()
     test_party()
+    test_flavor()
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 

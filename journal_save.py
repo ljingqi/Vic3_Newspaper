@@ -7534,8 +7534,7 @@ def _pool_railway_data(melted, snap, ctx, rnd, country, cid, data):
         "life": ("\n".join(life_lines) if life_lines
                  else "（无乡村人群样本，请含蓄收束。）"),
     }, "state_flavor": {
-        "lead": _rail_fl, "rural": _rur_fl,
-        "workers": _rail_fl, "life": _rur_fl,
+        "lead": _rail_fl, "life": _rur_fl,
     }}
 
 
@@ -7725,8 +7724,7 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
         "institutions": "\n".join(law_lines),
         "clash": "\n".join(clash_lines),
     }, "state_flavor": {
-        "lead": _fl, "movement": _fl,
-        "institutions": _fl, "clash": _fl,
+        "lead": _fl,
     }}
 
 
@@ -8135,7 +8133,7 @@ def _pool_shelf_data(melted, snap, ctx, rnd, country, cid, data):
                 "workshop": "\n".join(workshop_lines)}
     sections.update(mine_sections)
     sections["customer"] = "\n".join(cust_lines)
-    flavor = {"lead": _fl, "workshop": _fl, "customer": _fl}
+    flavor = {"lead": _fl}
     flavor.update(mine_flavor)
     return {"sections": sections, "section_titles": section_titles,
             "state_flavor": flavor, "units": _units,
@@ -8246,7 +8244,7 @@ def _pool_service_data(melted, snap, ctx, rnd, country, cid, data):
         "grassroots": "\n".join(grassroots),
         "lights": "\n".join(lights),
     }, "state_flavor": {
-        "lead": _fl, "classroom": _fl, "grassroots": _fl, "lights": _fl,
+        "lead": _fl,
     }}
 
 
@@ -8409,7 +8407,7 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
         "ballot": "\n".join(ballot),
         "future": "\n".join(future),
     }, "state_flavor": {
-        "lead": _fl, "gate": _fl, "ballot": _fl,
+        "lead": _fl,
     }}
 
 
@@ -8670,7 +8668,7 @@ def _pool_price_data(melted, snap, ctx, rnd, country, cid, data):
         "market": "\n".join(market),
         "street": "\n".join(street),
     }, "state_flavor": {
-        "lead": _fl, "household": _fl, "street": _fl,
+        "lead": _fl,
     }}
 
 
@@ -8774,7 +8772,7 @@ def _pool_letters_data(melted, snap, ctx, rnd, country, cid, data):
         "island": "\n".join(island),
         "home": "\n".join(home),
     }, "state_flavor": {
-        "lead": _fl, "harbor": _fl, "island": _fl, "home": _home_fl,
+        "lead": _fl, "home": _home_fl,
     }}
 
 
@@ -20262,7 +20260,7 @@ def _snapshot_cache_path(journal_dir, folder, year):
 # 杂志事实层缓存 (P3): 首次构建后落盘, 重跑同一年时直接读几十 KB,
 # 不再 load_melted + 重跑约 7s 的 build_magazine_data。
 # 版本 4 (1.15): 战争对象新增支持率与拉锯/僵局判定, 战争目的含 executed。
-MAGAZINE_DATA_CACHE_VERSION = 5
+MAGAZINE_DATA_CACHE_VERSION = 6
 _MAGAZINE_DATA_KEYS = ("country_id", "year", "save_date", "wars",
                        "last_year_wars", "prev_year_wars", "war_goals",
                        "epidemic")

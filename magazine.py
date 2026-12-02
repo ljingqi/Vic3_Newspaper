@@ -1358,15 +1358,15 @@ def _currency_rule(data, article_key=None):
             if units else "货币口径：文中金额依循本期所记。")
 
 
-def _article_has_flavor(data, article_key):
+def _article_has_flavor(data, article_key, section_key=None):
     m = data.get("magazine") or {}
     art = m.get(article_key) or {}
     sf = art.get("state_flavor") or {}
-    if any(sf.get(k) for k in sf):
-        return True
-    if article_key not in POOL and (m.get("state_flavors")):
-        return True
-    return False
+    if article_key in POOL:
+        if section_key is not None:
+            return bool(sf.get(section_key))
+        return any(sf.get(k) for k in sf)
+    return bool(m.get("state_flavors"))
 
 
 def render_facts(article_key, section_key, data):
@@ -1380,7 +1380,9 @@ def render_facts(article_key, section_key, data):
         if fl:
             # 州情速写按文风档位现代化 (低档保留文言, 高档换现代白话), 与报纸同口径
             fl = journal._state_flavor_lines_for_tier(fl, data)
-            base = base.rstrip("\n") + "\n\n【州情速写】\n" + "\n".join(fl)
+            para = journal._state_flavor_paragraph(fl)
+            if para:
+                base = base.rstrip("\n") + "\n\n【州情速写】\n" + para
         return _legacy_fact_labels(base)
     m["_player_wars"] = m.get("player_wars") or data.get("player_wars") or []
     m["_player_at_war"] = m.get("player_at_war") if m.get("player_at_war") is not None else data.get("player_at_war")
@@ -1764,7 +1766,7 @@ def _article_system_msg(article, data, section_key=None):
         "你是本刊特稿的主笔。本刊基调：\n" + _voice(data) + "\n\n"
         + rule + "\n" + WORLD_FRAME_RULE
     )
-    if _article_has_flavor(data, article["key"]):
+    if _article_has_flavor(data, article["key"], section_key):
         sys_msg += f"\n{STATE_FLAVOR_RULE}"
     if article["key"] in _CRIME_KEYS:
         sys_msg += f"\n{CRIME_TERM_RULE}"
