@@ -594,7 +594,12 @@ def load_current_country_names(data, index=None):
 # 玩家国家提取
 # ---------------------------------------------------------------------------
 
-def _country_adjective_zh(tag, loc):
+def _country_adjective_zh(tag, loc, dyn_key=None):
+    """国家形容词 (如 奥匈/奥斯曼): 动态国名优先 (dyn_c_*_adj), 其次 {TAG}_ADJ。"""
+    if dyn_key:
+        v = loc.get(f"{dyn_key}_adj")
+        if v:
+            return _clean_loc_name(v, loc)
     if not tag:
         return None
     v = loc.get(f"{tag}_ADJ")
@@ -6350,23 +6355,150 @@ def _unification_demand_zh(typ, target_zh=None, st=None, form_zh=None):
     return "放弃统一领导权之争"
 
 
+def _war_goal_demand_zh(typ, target_zh=None, other_zh=None, holder_zh=None,
+                        state_zh=None, region_zh=None, cd_zh=None,
+                        form_zh=None, target_adj=None, type_zh=None,
+                        article_zh=None, article_nl=None):
+    """42 类战争目标的「要求」后措辞 (parse_war_goals 与存量修复脚本共用)。
+
+    措辞以游戏 war_goal_<type> 模板为准: GetAdjective 取国家形容词,
+    GetTargetState 取州名, GetCountryCreation 取被释放/被解放的国家;
+    存档未提供对应字段时回退国名或「该国」。region_zh 是战略大区
+    (如 西欧), 只有征服/归还/统一三类在州名缺失时才用它兜底。
+    """
+    t = target_zh or "该国"
+    ta = target_adj or t
+    st = state_zh or region_zh
+    if typ == "annex_country":
+        return f"吞并{t}"
+    if typ == "ban_slavery":
+        return f"废除{t}的奴隶制"
+    if typ == "break_enforced_treaties":
+        return f"废除{ta}的强制条约"
+    if typ == "colonization_rights":
+        return f"索取{t}的殖民权"
+    if typ == "conquer_state":
+        if state_zh and target_zh:
+            return f"征服{target_zh}的{state_zh}"
+        return f"征服{st}" if st else "征服该地区"
+    if typ == "contain_threat":
+        return f"削减{t}的多余领土"
+    if typ == "demand_no_strait_closure":
+        return f"使{ta}的海峡保持开放"
+    if typ == "demand_no_tolls":
+        return f"使{ta}废除通行费"
+    if typ == "demand_strait_access":
+        return f"取得{t}控制的海峡通行权" if target_zh else "取得海峡通行权"
+    if typ == "demand_toll_exemption":
+        return f"取得{t}的通行费豁免" if target_zh else "取得通行费豁免"
+    if typ == "enforce_treaty_article":
+        if article_nl:
+            return article_nl
+        return f"在{t}强制执行{article_zh or '条约'}"
+    if typ == "force_nationalization":
+        if holder_zh and target_zh:
+            return f"国有化{holder_zh}在{target_zh}的所有建筑"
+        return f"国有化{holder_zh or t}的所有建筑"
+    if typ == "force_recognition":
+        if holder_zh and target_zh:
+            return f"使{target_zh}认可{holder_zh}"
+        return f"取得{t}的认可"
+    if typ == "foreign_investment_rights":
+        return f"取得对{t}的外国投资权"
+    if typ == "humiliation":
+        return f"羞辱{t}"
+    if typ == "increase_autonomy":
+        return f"自{target_zh}取得更多自治权" if target_zh else "提高自治权"
+    if typ == "independence":
+        return f"自{other_zh}独立" if other_zh else "独立"
+    if typ == "join_power_bloc":
+        if holder_zh and target_zh:
+            return f"使{target_zh}加入{holder_zh}的国家集团"
+        return f"使{t}加入国家集团"
+    if typ == "leave_power_bloc":
+        return f"使{t}退出国家集团" if target_zh else "退出国家集团"
+    if typ == "liberate_subject":
+        if other_zh and target_zh and other_zh != target_zh:
+            return f"从{other_zh}解放附属国{target_zh}"
+        return f"解放附属国{target_zh or '该国'}"
+    if typ == "liberate_country":
+        if cd_zh and target_zh:
+            return f"从{target_zh}解放{cd_zh}"
+        if cd_zh:
+            return f"解放{cd_zh}"
+        if target_zh:
+            return f"从{target_zh}解放其故土"
+        return "解放该国"
+    if typ == "make_chartered_company":
+        return f"将{t}变为特许公司"
+    if typ == "make_crown_land":
+        return f"将{t}变为王冠领地"
+    if typ == "make_dominion":
+        return f"使{t}成为自治领"
+    if typ == "make_personal_union":
+        return f"与{t}建立共主邦联"
+    if typ == "make_protectorate":
+        return f"将{t}建立为受保护国"
+    if typ == "make_tributary":
+        return f"使{t}成为朝贡国"
+    if typ == "open_market":
+        return f"开放{ta}的市场"
+    if typ == "reduce_autonomy":
+        return f"削减{t}的自治权"
+    if typ == "regime_change":
+        return f"{t}发生政权更迭"
+    if typ == "release_as_subject":
+        if cd_zh and target_zh:
+            return f"{target_zh}释放{cd_zh}为附属国"
+        if cd_zh:
+            return f"释放{cd_zh}为附属国"
+        return f"释放{t}为附属国"
+    if typ == "restore_union":
+        return f"恢复与{t}的共主邦联"
+    if typ == "return_state":
+        if state_zh and target_zh:
+            return f"归还{target_zh}的{state_zh}"
+        return f"归还{st}" if st else "归还地区"
+    if typ == "revoke_all_claims":
+        return f"放弃对{ta}的所有宣称"
+    if typ == "revoke_claim":
+        return f"放弃对{state_zh or t}的宣称"
+    if typ == "revolution":
+        return f"镇压{ta}的革命"
+    if typ == "secession":
+        return f"粉碎{ta}的分离运动"
+    if typ == "take_treaty_port":
+        return f"夺取{state_zh or t}的条约港"
+    if typ == "transfer_subject":
+        if other_zh and target_zh:
+            return f"{other_zh}转让属国{target_zh}"
+        return f"转让属国{target_zh or '该国'}"
+    if typ in ("unification", "unification_leadership"):
+        return _unification_demand_zh(typ, target_zh, st, form_zh)
+    if typ == "war_reparations":
+        return f"向{t}索取战争赔款"
+    return f"{type_zh}{t}" if type_zh else f"对{t}提出要求"
+
+
 def parse_war_goals(data, wars=None, player_id=None, zh=None, gp_ids=None,
-                    dp_index=None, tag_names=None):
+                    dp_index=None, tag_names=None, index=None):
     """解析 war_goal_manager.database 的战争目的。
-    返回 [{war, diplomatic_play, holder, holder_zh, target, target_zh, type,
-           type_zh, state, state_zh, region, region_zh, demand_type,
-           demand_type_zh, status, nl, article_zh, country_definition,
-           liberated_zh}]。
+    返回 [{war, diplomatic_play, holder, holder_zh, target, target_zh,
+           other, other_zh, state, state_zh, region, region_zh, type,
+           type_zh, demand_type, demand_type_zh, status, nl, article_zh,
+           country_definition, liberated_zh}]。
     nl 为完整自然语言句 (如「巴西要求大不列颠转让属国大南」)。
     liberate_country 的 target.country 是「被要求放手的国家」, 真正被解放的
     国家记在 target.country_definition (国家 TAG), 经 tag_names 解析为中文名,
     nl 形如「大不列颠要求从美利坚合众国解放霍迪诺肖尼」。"""
     if zh is None or gp_ids is None:
         zh, gp_ids = _country_zh_map(data)
-    if dp_index is None:
-        _i, _g, dp_index = _build_indexes(data)
+    if index is None or dp_index is None:
+        _i, _g, _dp = _build_indexes(data)
+        index = index if index is not None else _i
+        dp_index = dp_index if dp_index is not None else _dp
     if tag_names is None:
-        tag_names = load_current_country_names(data)
+        tag_names = load_current_country_names(data, index)
     dp_to_war = {}
     for dpid, dp in dp_index.items():
         w = dp.get("war") if isinstance(dp, dict) else None
@@ -6409,6 +6541,8 @@ def parse_war_goals(data, wars=None, player_id=None, zh=None, gp_ids=None,
         cd = target.get("country_definition")
         cd_zh = tag_names.get(cd) if cd else None
         type_zh = loc.get(f"war_goal_{typ}_type_name") or str(typ)
+        if "$" in type_zh:
+            type_zh = _resolve_loc_template(type_zh, loc)
         demand = v.get("demand_type") or ""
         demand_zh = ("主战目的" if demand == "primary_demand"
                      else "次生目的" if demand == "secondary_demand" else demand)
@@ -6424,63 +6558,24 @@ def parse_war_goals(data, wars=None, player_id=None, zh=None, gp_ids=None,
                 article_detail, article_meta = _article_detail(
                     {"article": art, "inputs": art_inputs},
                     data=data, country_names=tag_names, country_id_names=zh)
-        st = state_zh or region_zh
-        if typ == "conquer_state":
-            demand_nl = (f"征服{target_zh}的{st}"
-                         if st and target_zh else (f"征服{st}" if st else "征服该地区"))
-        elif typ == "annex_country":
-            demand_nl = f"吞并{target_zh or '该国'}"
-        elif typ == "humiliation":
-            demand_nl = f"羞辱{target_zh or '该国'}"
-        elif typ == "return_state":
-            demand_nl = (f"归还{target_zh}的{st}"
-                         if st and target_zh else (f"归还{st}" if st else "归还地区"))
-        elif typ == "transfer_subject":
-            demand_nl = (f"{other_zh}转让属国{target_zh}"
-                         if other_zh and target_zh else f"转让属国{target_zh or '该国'}")
-        elif typ == "liberate_subject":
-            # target 是被解放的附属国, other 是其宗主国 (被强迫方),
-            # 与 liberate_country 同口径点名「从谁手里解放」。
-            demand_nl = (f"从{other_zh}解放附属国{target_zh}"
-                         if other_zh and target_zh and other_zh != target_zh
-                         else f"解放附属国{target_zh or '该国'}")
-        elif typ == "liberate_country":
-            if cd_zh and target_zh:
-                demand_nl = f"从{target_zh}解放{cd_zh}"
-            elif cd_zh:
-                demand_nl = f"解放{cd_zh}"
-            elif target_zh:
-                demand_nl = f"从{target_zh}解放其故土"
-            else:
-                demand_nl = "解放该国"
-        elif typ == "make_protectorate":
-            demand_nl = f"将{target_zh or '该国'}建立为受保护国"
-        elif typ == "colonization_rights":
-            demand_nl = f"索取{target_zh or '该国'}的殖民权"
-        elif typ == "enforce_treaty_article":
-            art_nl = None
-            if art and article_meta:
-                art_nl = _article_natural(
-                    art, target_zh or "该国", holder_zh or "本国",
-                    article_meta)
-            if art_nl:
-                demand_nl = art_nl
-            else:
-                demand_nl = f"在{target_zh or '该国'}强制执行{article_zh or '条约'}"
-        elif typ == "independence":
-            demand_nl = f"自{other_zh}独立" if other_zh else "独立"
-        elif typ == "unification":
-            # 1.15 统一目标精确到州 (common/war_goal_types/27_unification.txt)
-            demand_nl = _unification_demand_zh(typ, target_zh, st)
-        elif typ == "unification_leadership":
-            # 目标国家 + 国家形成 (formation 键同 TAG, 如 ITA→意大利)
-            form = (target.get("country_formation")
-                    or v.get("country_formation")
-                    or target.get("formation") or v.get("formation"))
-            form_zh = tag_names.get(form) if isinstance(form, str) else None
-            demand_nl = _unification_demand_zh(typ, target_zh, st, form_zh)
-        else:
-            demand_nl = f"{type_zh}{target_zh}" if target_zh else type_zh
+        article_nl = None
+        if art and article_meta:
+            article_nl = _article_natural(
+                art, target_zh or "该国", holder_zh or "本国", article_meta)
+        # 国家形容词 (模板里的 GetAdjective): 动态国名优先, 其次 {TAG}_ADJ
+        t_entry = index.get(tcid) or {}
+        target_adj = _country_adjective_zh(
+            t_entry.get("definition"), loc, t_entry.get("dyn_name"))
+        # 统一领导权: 目标国家 + 国家形成 (formation 键同 TAG, 如 ITA→意大利)
+        form = (target.get("country_formation")
+                or v.get("country_formation")
+                or target.get("formation") or v.get("formation"))
+        form_zh = tag_names.get(form) if isinstance(form, str) else None
+        demand_nl = _war_goal_demand_zh(
+            typ, target_zh=target_zh, other_zh=other_zh, holder_zh=holder_zh,
+            state_zh=state_zh, region_zh=region_zh, cd_zh=cd_zh,
+            form_zh=form_zh, target_adj=target_adj, type_zh=type_zh,
+            article_zh=article_zh, article_nl=article_nl)
         nl = f"{holder_zh}要求{demand_nl}" if holder_zh else demand_nl
         out.append({
             "war": war_id, "diplomatic_play": dp, "holder": v.get("holder"),
@@ -14828,7 +14923,7 @@ def build_magazine_data(melted, snap, folder, year, ctx=None,
     else:
         data["war_goals"] = parse_war_goals(
             melted, wars=snap.get("wars"), player_id=snap.get("country_id"),
-            zh=zh, gp_ids=gp_ids0, dp_index=dp_index0,
+            zh=zh, gp_ids=gp_ids0, dp_index=dp_index0, index=index0,
             tag_names=load_current_country_names(melted, index0))
 
     # 军团 / 营 / 舰船
@@ -16482,7 +16577,7 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     snap["war_goals"] = parse_war_goals(
         melted, wars=snap.get("wars"), player_id=cid,
         zh=build_country_id_names(melted, index), gp_ids=gp_ids,
-        dp_index=dp_index, tag_names=names)
+        dp_index=dp_index, index=index, tag_names=names)
     # 单文件扫描一次建索引: 角色 / 建筑 / POP, 供首领、统治者与家庭采访复用
     chars = _player_characters(melted, cid)
     buildings_index, building_map, building_objs = ctx.buildings_index(state_ids)

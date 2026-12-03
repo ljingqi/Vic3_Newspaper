@@ -221,6 +221,73 @@ def main():
           ["教宗国要求统一两西西里（卡拉布里亚、西西里）（已实现）",
            "教宗国要求统一屈斯滕兰"])
 
+    # ---- 42 类「要求」措辞: 逐型断言 (旧实现只覆盖 13 型, 其余拼「类型名+国名」) ----
+    loc = js._load_loc_all()
+    types = sorted(k[len("war_goal_"):-len("_type_name")] for k in loc
+                   if k.startswith("war_goal_") and k.endswith("_type_name"))
+    check("游戏内战争目标型数", len(types), 42)
+    kw = dict(target_zh="奥地利", other_zh="普鲁士", holder_zh="教宗国",
+              state_zh="韦内廷", region_zh="西欧", cd_zh="克罗地亚",
+              form_zh="意大利", target_adj="奥地利",
+              type_zh=None, article_zh=None, article_nl=None)
+    want_demand = {
+        "annex_country": "吞并奥地利",
+        "ban_slavery": "废除奥地利的奴隶制",
+        "break_enforced_treaties": "废除奥地利的强制条约",
+        "colonization_rights": "索取奥地利的殖民权",
+        "conquer_state": "征服奥地利的韦内廷",
+        "contain_threat": "削减奥地利的多余领土",
+        "demand_no_strait_closure": "使奥地利的海峡保持开放",
+        "demand_no_tolls": "使奥地利废除通行费",
+        "demand_strait_access": "取得奥地利控制的海峡通行权",
+        "demand_toll_exemption": "取得奥地利的通行费豁免",
+        "enforce_treaty_article": "在奥地利强制执行条约",
+        "force_nationalization": "国有化教宗国在奥地利的所有建筑",
+        "force_recognition": "使奥地利认可教宗国",
+        "foreign_investment_rights": "取得对奥地利的外国投资权",
+        "humiliation": "羞辱奥地利",
+        "increase_autonomy": "自奥地利取得更多自治权",
+        "independence": "自普鲁士独立",
+        "join_power_bloc": "使奥地利加入教宗国的国家集团",
+        "leave_power_bloc": "使奥地利退出国家集团",
+        "liberate_subject": "从普鲁士解放附属国奥地利",
+        "liberate_country": "从奥地利解放克罗地亚",
+        "make_chartered_company": "将奥地利变为特许公司",
+        "make_crown_land": "将奥地利变为王冠领地",
+        "make_dominion": "使奥地利成为自治领",
+        "make_personal_union": "与奥地利建立共主邦联",
+        "make_protectorate": "将奥地利建立为受保护国",
+        "make_tributary": "使奥地利成为朝贡国",
+        "open_market": "开放奥地利的市场",
+        "reduce_autonomy": "削减奥地利的自治权",
+        "regime_change": "奥地利发生政权更迭",
+        "release_as_subject": "奥地利释放克罗地亚为附属国",
+        "restore_union": "恢复与奥地利的共主邦联",
+        "return_state": "归还奥地利的韦内廷",
+        "revoke_all_claims": "放弃对奥地利的所有宣称",
+        "revoke_claim": "放弃对韦内廷的宣称",
+        "revolution": "镇压奥地利的革命",
+        "secession": "粉碎奥地利的分离运动",
+        "take_treaty_port": "夺取韦内廷的条约港",
+        "transfer_subject": "普鲁士转让属国奥地利",
+        "unification": "统一韦内廷",
+        "unification_leadership": "奥地利放弃统一意大利的野心",
+        "war_reparations": "向奥地利索取战争赔款",
+    }
+    check("措辞表覆盖全部型", sorted(want_demand), types)
+    for typ in types:
+        got = js._war_goal_demand_zh(typ, **kw)
+        check(f"措辞 {typ}", got, want_demand.get(typ))
+        if "$" in got:
+            check(f"措辞 {typ} 无未解析引用", got, got.replace("$", ""))
+    check("形容词代入 (奥斯曼)",
+          js._war_goal_demand_zh("break_enforced_treaties", target_zh="奥斯曼帝国",
+                                 target_adj="奥斯曼"),
+          "废除奥斯曼的强制条约")
+    check("形容词缺失回退国名",
+          js._war_goal_demand_zh("break_enforced_treaties", target_zh="奥斯曼帝国"),
+          "废除奥斯曼帝国的强制条约")
+
     # ---- parse_war_goals: active/executed 保留, discarded 剔除 ----
     orig_loc = js._load_loc_all
     orig_state_zh = js._state_zh
@@ -268,6 +335,79 @@ def main():
     finally:
         js._load_loc_all = orig_loc
         js._state_zh = orig_state_zh
+
+    # ---- parse_war_goals: 走真实本地化表 (形容词/类型名引用/被释放国) ----
+    js._state_zh = lambda data, sid: "韦内廷" if sid == 10 else None
+    try:
+        index = {1: {"definition": "PAP"}, 2: {"definition": "AUS"},
+                 3: {"definition": "PRU"}}
+        zh = {1: "教宗国", 2: "奥地利", 3: "普鲁士"}
+        tag_names = {"CRO": "克罗地亚"}
+
+        raw = {
+            # 1877 年报纸原句「普鲁士方面，要求废除强制条约奥地利」的目标
+            "1": {"type": "break_enforced_treaties", "holder": 3,
+                  "target": {"country": 2}, "status": "active"},
+            # 天国释放克罗地亚为属国 (旧实现写成「解放奥地利」)
+            "2": {"type": "release_as_subject", "holder": 1,
+                  "target": {"country": 2, "country_definition": "CRO"},
+                  "status": "active"},
+            "3": {"type": "revoke_claim", "holder": 1,
+                  "target": {"country": 2, "state": 10}, "status": "active"},
+            "4": {"type": "leave_power_bloc", "holder": 1,
+                  "target": {"country": 2}, "status": "active"},
+        }
+        blob = json.dumps({"war_goal_manager": {"database": raw}},
+                          ensure_ascii=False).encode("utf-8")
+        goals = {g["type"]: g for g in js.parse_war_goals(
+            blob, zh=zh, gp_ids=set(), dp_index={}, tag_names=tag_names,
+            index=index)}
+        check("废除强制条约用形容词", goals["break_enforced_treaties"]["nl"],
+              "普鲁士要求废除奥地利的强制条约")
+        check("释放属国点名被释放国", goals["release_as_subject"]["nl"],
+              "教宗国要求奥地利释放克罗地亚为附属国")
+        check("释放属国保留被释放国名",
+              goals["release_as_subject"]["liberated_zh"], "克罗地亚")
+        check("放弃宣称带州名", goals["revoke_claim"]["nl"],
+              "教宗国要求放弃对韦内廷的宣称")
+        check("类型名引用已解析", goals["leave_power_bloc"]["type_zh"], "退出国家集团")
+        check("nl 无未解析引用",
+              [t for t, g in goals.items() if "$" in g["nl"]], [])
+    finally:
+        js._state_zh = orig_state_zh
+
+    # ---- 放弃宣称/夺取条约港按州合并 (region 是战略大区, 不参与) ----
+    revoke_multi = [
+        {"type": "revoke_claim", "holder_zh": "教宗国", "target_zh": "奥地利",
+         "state_zh": st, "region_zh": "西欧", "status": "active",
+         "nl": "教宗国要求放弃对奥地利的宣称"}
+        for st in ("莱茵兰", "北莱茵")
+    ]
+    check("放弃宣称按州合并", journal.war_goal_lines(revoke_multi),
+          ["教宗国要求放弃对莱茵兰、北莱茵的宣称"])
+    port_multi = [
+        {"type": "take_treaty_port", "holder_zh": "教宗国", "target_zh": "奥地利",
+         "state_zh": st, "status": "active", "nl": "教宗国要求夺取奥地利的条约港"}
+        for st in ("广州", "厦门")
+    ]
+    check("夺取条约港按州合并", journal.war_goal_lines(port_multi),
+          ["教宗国要求夺取广州、厦门的条约港"])
+    revoke_region_only = [{"type": "revoke_claim", "holder_zh": "教宗国",
+                           "target_zh": "奥地利", "region_zh": "西欧",
+                           "status": "active", "nl": "教宗国要求放弃对奥地利的宣称"}]
+    check("放弃宣称无州名回退首条",
+          journal.war_goal_lines(revoke_region_only),
+          ["教宗国要求放弃对奥地利的宣称"])
+
+    # ---- 行数上限放宽: 1877 年普鲁士一场战争 8 条目的须全列 ----
+    eight = [{"type": t, "holder_zh": "普鲁士", "target_zh": "奥地利",
+              "holder": 3, "target": 2, "status": "active",
+              "nl": f"普鲁士要求{t}奥地利"}
+             for t in ("humiliation", "war_reparations", "open_market",
+                       "reduce_autonomy", "revoke_all_claims", "ban_slavery",
+                       "contain_threat", "annex_country")]
+    check("八条目的全部列出", len(journal.war_goal_lines(eight)), 8)
+    check("limit=None 不截断", len(journal.war_goal_lines(eight, limit=None)), 8)
 
     # ---- 杂志两个战争板块接入支持行 (静态守卫) ----
     with open(os.path.join(ROOT, "magazine.py"), encoding="utf-8") as f:

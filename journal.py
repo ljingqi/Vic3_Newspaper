@@ -2113,18 +2113,20 @@ def _has_war_report(data, history=None):
 
 
 def _war_goal_group_text(group):
-    """同型目标组合并成一行 (统一/征服/归还按州名并入同句)。
+    """同型目标组合并成一行 (统一/征服/归还/放弃宣称/夺取条约港按州名并入同句)。
 
     1.15 的统一目标精确到州, 同一目标国下常有多条 (如奥地利诸州);
     逐条平铺会占满行数上限, 合并后按州名列全。州名缺失时回退首条 nl。
+    放弃宣称/夺取条约港只认州名 (target.region 是战略大区, 不用)。
     """
     g = group[0]
     typ = g.get("type")
     holder = g.get("holder_zh") or ""
     target = g.get("target_zh") or ""
+    state_only = typ in ("revoke_claim", "take_treaty_port")
     states = []
     for x in group:
-        st = x.get("state_zh") or x.get("region_zh")
+        st = x.get("state_zh") or (None if state_only else x.get("region_zh"))
         if st and st not in states:
             states.append(st)
     if typ == "unification" and states:
@@ -2138,12 +2140,16 @@ def _war_goal_group_text(group):
         verb = "征服" if typ == "conquer_state" else "归还"
         demand = (f"{verb}{target}的{'、'.join(states)}" if target
                   else f"{verb}{'、'.join(states)}")
+    elif typ == "revoke_claim" and states:
+        demand = f"放弃对{'、'.join(states)}的宣称"
+    elif typ == "take_treaty_port" and states:
+        demand = f"夺取{'、'.join(states)}的条约港"
     else:
         return g.get("nl") or "未知"
     return f"{holder}要求{demand}" if holder else demand
 
 
-def war_goal_lines(goals, limit=5):
+def war_goal_lines(goals, limit=10):
     """战争目的行: 同型目标合并为一行, 互为目标的吞并条款合并为一句。
 
     同一场战争内 (类型, 持有者, 目标, 状态) 相同的目标合并:
