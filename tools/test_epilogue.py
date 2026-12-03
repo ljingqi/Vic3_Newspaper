@@ -446,7 +446,8 @@ def test_titles():
                             govt_key="gov_military_dictatorship",
                             govt_law="law_presidential_republic"))
     check(E._bio_title(c2) == "《共和国的同龄人》", f"共和国题名错误: {E._bio_title(c2)}")
-    c3 = dict(c, first=dict(c["first"], govt="神权制", govt_key="gov_theocracy"),
+    c3 = dict(c, first=dict(c["first"], govt="神权制", govt_key="gov_theocracy",
+                            full_name="教宗国"),
               folder="教宗国")
     check(E._bio_title(c3) == "《教宗国的同龄人》", f"无后缀政体应回国名: {E._bio_title(c3)}")
 

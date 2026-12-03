@@ -27,6 +27,13 @@ TIMELINE_CAP = 40         # 同龄人国史时间线行数上限
 BIO_MIN_SPAN = 25         # 达到此年数写完整一生
 BIO_SHORT_SPAN = 10       # 低于此年数只写童年片段
 
+# person 字段 → family_interview 原始键 (节点链接按当年取值)
+_FAMILY_RATE_KEYS = {
+    "birth_rate": "birth_rate_pct",
+    "death_rate": "death_rate_pct",
+    "hazard": "hazard_excess_pct",
+}
+
 # 政体国体后缀 → 《…的同龄人》标题用词
 BIO_POLITY = {
     "共和国": "共和国", "合众国": "共和国", "联邦": "共和国", "邦联": "共和国",
@@ -1272,6 +1279,8 @@ def person_of(camp):
     death_pct = fi.get("death_rate_pct")
     hazard = fi.get("hazard_excess_pct")
     age_at_death = _death_age(death_pct, hazard, fi.get("sol"), seed)
+    # 寿数下限对齐封档年: 长会话的传主须活到封档年, 否则《同龄人》会提前收束
+    age_at_death = max(age_at_death, camp["end"] - birth_year)
 
     person = {
         "name": name,
@@ -1415,7 +1424,7 @@ def _assimilation(camp, person):
 def _bio_title(camp):
     suffix = _polity_suffix(camp["first"]["govt"], camp["first"]["govt_law"])
     noun = BIO_POLITY.get(suffix or "")
-    name = noun or camp["folder"]
+    name = noun or camp["first"].get("full_name") or camp["folder"]
     return f"《{name}的同龄人》"
 
 
@@ -1445,7 +1454,7 @@ def bio_mode_of(camp, person, no_bio=False):
         return "off"
     if camp["span"] < BIO_SHORT_SPAN:
         return "short"
-    if person["death_year"] <= camp["end"] + 3:
+    if camp["end"] <= person["death_year"] <= camp["end"] + 3:
         return "full"
     return "truncate"
 
@@ -1480,6 +1489,12 @@ def life_nodes(camp, person, bio_mode=None):
     def sol_at(age):
         f = camp["facts"].get(fy + age)
         return (f or {}).get("sol") or person["sol"]
+
+    def rate_at(age, field):
+        """节点链接取当年家庭访谈数值, 该年缺失时回退开局年数值。"""
+        key = _FAMILY_RATE_KEYS[field]
+        v = ((camp["facts"].get(fy + age) or {}).get("family") or {}).get(key)
+        return v if v is not None else person.get(field)
 
     fi = camp["first"].get("family") or {}
     pop_type = fi.get("pop_type") or ""
@@ -1543,15 +1558,16 @@ def life_nodes(camp, person, bio_mode=None):
         spouse_desc = "同教的寻常人家"
     add(22, person["place"], "丈夫" if person["gender"] == "male" else "妻子",
         f"与{spouse_desc}结亲，另立门户",
-        f"当年全国出生率 {person['birth_rate'] or '—'}%，死亡率 {person['death_rate'] or '—'}%",
+        f"当年全国出生率 {rate_at(22, 'birth_rate') or '—'}%，"
+        f"死亡率 {rate_at(22, 'death_rate') or '—'}%",
         "birth_rate_pct", "转身份")
 
     birth_mille = ""
-    if isinstance(person.get("birth_rate"), (int, float)):
-        birth_mille = f"，每千人约 {person['birth_rate'] * 10:.0f} 人"
+    if isinstance(rate_at(26, "birth_rate"), (int, float)):
+        birth_mille = f"，每千人约 {rate_at(26, 'birth_rate') * 10:.0f} 人"
     add(26, person["place"], "父亲" if person["gender"] == "male" else "母亲",
         "长子或长女出生，家计添了一副碗筷",
-        f"当年全国出生率 {person['birth_rate'] or '—'}%{birth_mille}",
+        f"当年全国出生率 {rate_at(26, 'birth_rate') or '—'}%{birth_mille}",
         "children_count", "压时代")
 
     for w in all_wars(camp):
@@ -1615,7 +1631,8 @@ def life_nodes(camp, person, bio_mode=None):
             "sol", "收束")
         add(person["death_age"], person["place"], "终老",
             f"在{person['place']}去世，享年 {person['death_age']} 岁",
-            f"当年死亡率 {person['death_rate'] or '—'}%，高危劳动 {person['hazard'] or '—'}%",
+            f"当年死亡率 {rate_at(person['death_age'], 'death_rate') or '—'}%，"
+            f"高危劳动 {rate_at(person['death_age'], 'hazard') or '—'}%",
             "death_rate_pct", "收尾")
     elif mode == "truncate" and max_age >= 10:
         if not any(n["age"] == max_age for n in nodes):
