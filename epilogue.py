@@ -674,9 +674,9 @@ def cn_no(n):
     return _CN_DIGITS[n] if 0 < n < len(_CN_DIGITS) else str(n)
 
 
-def _polity_suffix(govt, govt_law):
+def _polity_suffix(govt, govt_law, govt_key=None):
     try:
-        return J._polity_suffix(govt, govt_law)
+        return J._polity_suffix(govt, govt_law, govt_key)
     except Exception:
         return None
 
@@ -1422,7 +1422,8 @@ def _assimilation(camp, person):
 
 
 def _bio_title(camp):
-    suffix = _polity_suffix(camp["first"]["govt"], camp["first"]["govt_law"])
+    suffix = _polity_suffix(camp["first"]["govt"], camp["first"]["govt_law"],
+                            camp["first"].get("govt_key"))
     noun = BIO_POLITY.get(suffix or "")
     name = noun or camp["first"].get("full_name") or camp["folder"]
     return f"《{name}的同龄人》"

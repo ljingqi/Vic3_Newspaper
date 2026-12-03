@@ -636,6 +636,26 @@ def build_country_id_names(data, index=None):
     return out
 
 
+def _country_full_names(snap):
+    """他国正式全称对照 {中文国名: 正式全称}。
+
+    只收录能按政体补出后缀的国家 (如 普鲁士→普鲁士王国); 政体键缺失或
+    后缀无从判定 (英王陛下政府/行省等) 的国家不入表, 保持原国名。
+    """
+    from journal import full_country_name
+    names = snap.get("country_names") or {}
+    govts = snap.get("country_govts") or {}
+    out = {}
+    for cid, nm in names.items():
+        gov_key = govts.get(cid) or govts.get(str(cid))
+        if not nm or not gov_key:
+            continue
+        full = full_country_name(nm, gov_to_name(gov_key), None, gov_key)
+        if full != nm:
+            out[nm] = full
+    return out
+
+
 def _first_player_name(raw):
     """从熔化的 JSON 开头提取 meta_data.name。"""
     m = re.search(rb'"name":"([^"]+)"', raw[:200000])
@@ -2315,11 +2335,14 @@ def build_gov_map():
     return gov
 
 def gov_to_name(gov_key):
-    """政体键 → 中文名, 失败则去掉前缀。"""
+    """政体键 → 中文名, 失败则去掉前缀; 值含 $KEY$ 引用时解析到底。"""
     if not gov_key:
         return "未知"
     g = build_gov_map()
-    return g.get(gov_key, gov_key.replace("gov_", ""))
+    zh = g.get(gov_key, gov_key.replace("gov_", ""))
+    if "$" in zh:
+        zh = _resolve_loc_template(zh, _load_loc_all())
+    return zh
 
 def _get_primary_cultures(data, state_ids):
     """从全局州对象收集 culture key 列表(用于把 pop 的 culture id 映射成可读 key)。
@@ -16180,13 +16203,16 @@ def build_journal_data(snap):
     # 稳定会话身份: 随 raw 持久化, 供跨年匹配/改名接续 (同一 playthrough)
     data["playthrough_id"] = snap.get("playthrough_id")
     data["govt"] = snap.get("govt_zh") or gov_to_name(snap.get("govt", "other"))
+    # 政体原始键 (如 gov_constitutional_empire), 供采访地点按政体标注"省/州"
+    data["govt_key"] = snap.get("govt")
     # 正式国名: 国名+政体 合并 (大清+专制帝国→大清帝国; 军政府→墨西哥共和国),
     # 供抬头/报头使用; 军事独裁政府按共和法判断拼接
     from journal import full_country_name
     data["player_full"] = full_country_name(data["player"], data["govt"],
-                                            snap.get("govt_law"))
-    # 政体原始键 (如 gov_constitutional_empire), 供采访地点按政体标注"省/州"
-    data["govt_key"] = snap.get("govt")
+                                            snap.get("govt_law"),
+                                            data["govt_key"])
+    # 他国正式全称对照 {中文国名: 正式全称}, 供板块提示词约束模型用词
+    data["country_full_names"] = _country_full_names(snap)
     # 首都: 由首都 state 的 hub 名(城市)解析, 失败回退州域名; 不再让模型凭空猜测
     data["capital"] = snap.get("capital") or ""
     data["gdp"] = snap.get("gdp", "未知")
@@ -16389,6 +16415,10 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     # 随快照/raw 落盘, 供 _merge_prev_year_wars 跨年合并时重新解析参与者名。
     snap["tag_names"] = names
     snap["country_names"] = build_country_id_names(melted, index)
+    # 他国政体键 (cid → gov_key), 供 build_journal_data 拼他国正式全称
+    snap["country_govts"] = {str(cid): e["government"]
+                             for cid, e in index.items()
+                             if e.get("government")}
     if cid is not None and tag:
         # 非玩家国: 用国家名覆盖 meta.name(玩家名), 供杂志/报纸以该国名义写作
         snap["player"] = (build_country_id_names(melted, index).get(cid)

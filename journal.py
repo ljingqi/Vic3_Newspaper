@@ -850,7 +850,9 @@ GOVT_NAMES = {
 #     军事独裁政府仅在共和法下拼「共和国」, 独裁法下保留原国名;
 #     英王陛下政府/临时政府等不算国名后缀, 不拼接, 保留原国名;
 #   - 国名已以「国」结尾 (美利坚合众国/法兰西共和国/教宗国) 视为已完成, 直接豁免;
-#   - 国名已含后缀 (德川幕府+幕府) 不重复拼接。
+#   - 国名已含后缀 (德川幕府+幕府) 不重复拼接;
+#   - 传入政体键时改按游戏数据判定: 社会君主制/法西斯化的君主制按统治者头衔定级
+#     (苏丹→苏丹国, 可汗→汗国, 摩诃罗阇→摩诃罗阇国…), 法团国家等非世袭政体拼「共和国」。
 
 # 旧存档/旧数据遗留的英文政体键 → 中文政体名 (与游戏本地化同口径的兜底)
 _LEGACY_GOVT_ZH = {
@@ -898,7 +900,7 @@ _POLITY_TAILS = (
     "尼扎姆国", "罗阇国", "拉瓦尔国", "独裁国", "神权国",
     "君主国", "大公国", "共和国", "合众国", "帝国", "王国",
     "公国", "伯国", "汗国", "酋邦", "土邦", "教廷", "幕府",
-    "联邦", "邦联", "自由市",
+    "联邦", "邦联", "自由市", "底万国", "沙姆哈尔国",
 )
 
 # 匹配到的后缀 → 正式国名写法 (君主国按惯例作王国; 凯撒国/沙皇国作帝国)
@@ -924,17 +926,129 @@ _JUNTA_REPUBLIC_LAWS = (
     "law_council_republic",
 )
 
-def _polity_suffix(govt, govt_law=None):
+# 政体名本身不是国体后缀: 政府/领地/行省一类行政称谓, 保留原国名
+_POLITY_NO_SUFFIX = frozenset((
+    "临时政府", "英王陛下政府", "王冠领地", "王冠殖民领", "殖民政府",
+    "都督府", "总督区", "行省", "辖区", "督军区", "藩国同盟", "领地政府",
+    "自治领", "特许公司", "采邑主教区", "太平天国", "不丹双头政权",
+    "藩领边疆",
+))
+
+# 不含等级信息的通用政体名 (同一名字下既有君主制也有共和制):
+# 不按中文名取后缀, 改按统治者头衔/世袭与否判定
+_GENERIC_POLITY_NAMES = frozenset((
+    "社会君主国", "法西斯国家", "法团国家", "等级国家",
+))
+
+# 政体名与统治者头衔都不含等级信息 (游戏内亦无正式国体称谓):
+# 不拼后缀, 保留原国名, 避免凭空给这些政体安上王国/帝国
+_POLITY_NO_RANK = frozenset((
+    "龙之国", "埃塞俄比亚领地", "格里夸首长统治", "阿利伊基埃基埃",
+    "奥普尼莫伊", "恩托蒂拉", "却嘉制",
+))
+
+# 世袭君主头衔 → 国体后缀 (社会君主制按头衔定级, 含非欧洲头衔)
+_TITLE_POLITY = {
+    "皇帝": "帝国", "沙皇": "帝国", "凯撒": "帝国", "帕迪沙阿": "帝国",
+    "国王": "王国", "哲人王": "王国",
+    "大公": "大公国", "大公爵": "大公国",
+    "王公": "公国", "公爵": "公国",
+    "伯爵": "伯国",
+    "征夷大将军": "幕府",
+    "苏丹": "苏丹国", "阿迦苏丹": "苏丹国", "苏苏胡南": "苏丹国",
+    "可汗": "汗国", "伊儿汗": "汗国",
+    "哈里发": "哈里发国", "赫迪夫": "赫迪夫国", "埃米尔": "埃米尔国",
+    "马利克": "马利克国", "纳瓦卜": "纳瓦卜国", "尼扎姆": "尼扎姆国",
+    "罗阇": "罗阇国", "摩诃罗阇": "摩诃罗阇国",
+    "车怛罗波底罗阇": "马拉地罗阇国", "摩诃拉瓦尔": "拉瓦尔国",
+    "谢赫": "谢赫国", "谢里夫": "谢里夫国", "沙阿": "沙阿国",
+    "贝伊": "贝伊国", "达耶": "达耶国", "哈基姆": "哈基姆国",
+}
+
+# 社会君主制变体键 → 文化基型键
+# (gov_social_monarchy_sultanate_fascist → gov_sultanate, 后缀随基型政体名)
+_SOCIAL_MONARCHY_PREFIX = "gov_social_monarchy_"
+_SOCIAL_MONARCHY_VARIANTS = ("_absolutist", "_fascist", "_recognised")
+
+_GOV_FACTS_CACHE = None
+
+
+def _gov_facts(govt_key):
+    """政体键 → (中文政体名, 统治者头衔, 是否世袭); 游戏数据查不到时返回 (None, "", False)。"""
+    global _GOV_FACTS_CACHE
+    if _GOV_FACTS_CACHE is None:
+        facts = {}
+        try:
+            from journal_save import (_load_loc_all, _load_ruler_titles,
+                                      _resolve_loc_template, build_gov_map)
+            names = build_gov_map()
+            loc = _load_loc_all()
+            for key, info in _load_ruler_titles().items():
+                zh = names.get(key) or ""
+                if "$" in zh:
+                    zh = _resolve_loc_template(zh, loc)
+                facts[key] = (zh.strip() or None, info.get("male") or "",
+                              bool(info.get("hereditary")))
+        except Exception:
+            facts = {}
+        _GOV_FACTS_CACHE = facts
+    return _GOV_FACTS_CACHE.get(govt_key) or (None, "", False)
+
+
+def _social_monarchy_base(govt_key):
+    """社会君主制变体键 → 文化基型键; 基型不存在时返回 None。"""
+    if not govt_key or not govt_key.startswith(_SOCIAL_MONARCHY_PREFIX):
+        return None
+    stem = govt_key[len(_SOCIAL_MONARCHY_PREFIX):]
+    for tail in _SOCIAL_MONARCHY_VARIANTS:
+        if stem.endswith(tail):
+            stem = stem[:-len(tail)]
+            break
+    base = "gov_" + stem
+    return base if _gov_facts(base)[0] else None
+
+
+def _suffix_by_key(govt_key, govt_law=None, depth=0):
+    """按政体键判定国体后缀: 基型政体名 → 中文政体名 → 统治者头衔 → 非世袭共和国。"""
+    zh, title, hereditary = _gov_facts(govt_key)
+    if not zh:
+        return None
+    if zh in _POLITY_NO_SUFFIX or zh in _POLITY_NO_RANK:
+        return None
+    if zh == "军政府":
+        return "共和国"
+    if zh == "军事独裁政府":
+        return "共和国" if govt_law in _JUNTA_REPUBLIC_LAWS else None
+    if zh in _GENERIC_POLITY_NAMES or govt_key.startswith(_SOCIAL_MONARCHY_PREFIX):
+        base = _social_monarchy_base(govt_key)
+        if base and base != govt_key and depth < 2:
+            return _suffix_by_key(base, govt_law, depth + 1)
+        if hereditary:
+            return _TITLE_POLITY.get(title)
+        return "共和国"
+    for tail in _POLITY_TAILS:
+        if zh.endswith(tail):
+            return _POLITY_TAIL_STD.get(tail, tail)
+    if hereditary:
+        return _TITLE_POLITY.get(title)
+    return "共和国"
+
+
+def _polity_suffix(govt, govt_law=None, govt_key=None):
     """政体名 → 拼入国名的正式后缀; 查不到(英王陛下政府等)返回 None。
 
     govt_law: 现行政体法原始键 (如 law_presidential_republic), 用于判断
     军事独裁政府是否基于共和法 (军政府恒为共和法, 见模块注释)。
+    govt_key: 政体原始键 (如 gov_fascist_corporate_state); 传入且游戏数据
+    可查时按头衔/世袭判定, 缺失时沿用中文政体名逻辑。
     """
     if not govt:
         return None
+    if govt_key and _gov_facts(govt_key)[0]:
+        return _suffix_by_key(govt_key, govt_law)
     g = _LEGACY_GOVT_ZH.get(govt) or _GOVT_ZH_ALIAS.get(govt, govt)
     g = g.strip()
-    if not g:
+    if not g or g in _POLITY_NO_SUFFIX:
         return None
     if g == "军政府":
         return "共和国"
@@ -946,7 +1060,7 @@ def _polity_suffix(govt, govt_law=None):
     return None
 
 
-def full_country_name(country, govt, govt_law=None):
+def full_country_name(country, govt, govt_law=None, govt_key=None):
     """把「国名 + 政体」拼成正式国名, 如 大清+专制帝国→大清帝国。
 
     - 国名已以「国」结尾 (美利坚合众国等) → 豁免, 原样返回;
@@ -959,12 +1073,23 @@ def full_country_name(country, govt, govt_law=None):
         return country
     if country.endswith("国"):
         return country
-    suffix = _polity_suffix(govt, govt_law)
+    suffix = _polity_suffix(govt, govt_law, govt_key)
     if not suffix:
         return country
     if country.endswith(suffix):
         return country
     return country + suffix
+
+
+def foreign_full_names_line(data, text, limit=12):
+    """本期材料里出现过的他国正式全称对照 (「国名=全称」顿号连接), 无命中返回空串。"""
+    table = data.get("country_full_names") or {}
+    if not table or not text:
+        return ""
+    hits = sorted((nm for nm in table if nm and nm in text), key=len, reverse=True)
+    if not hits:
+        return ""
+    return "、".join(f"{nm}={table[nm]}" for nm in hits[:limit])
 
 
 RELIGION_NAMES = {
@@ -1883,7 +2008,7 @@ def render_overview(data, history=None):
     capital = data.get('capital', '') or '（按国名常识补填该国广为人知的都城名）'
     govt_zh = GOVT_NAMES.get(data.get("govt", ""), data.get("govt", "未知"))
     full = full_country_name(data.get('player', '未知'), govt_zh,
-                             data.get("govt_law"))
+                             data.get("govt_law"), data.get("govt_key"))
     L.append(f"【国家】{full}  【都城】{capital}  【政体】{govt_zh}  【日期】{fmt_cn_date(data.get('date'))}")
     unit = data.get("currency") or "英镑"
     gdp_v = data.get('gdp', '未知')
@@ -7395,7 +7520,8 @@ def build_masthead_messages(data, style=DEFAULT_STYLE):
     cap_fallback = ("都城按国名常识选用该国广为人知的都城名。"
                     if not capital else "")
     # 正式国名: 国名+政体 合并 (大清+专制帝国→大清帝国); 政体字段随之从抬头移除
-    full = full_country_name(country, govt_zh, data.get("govt_law"))
+    full = full_country_name(country, govt_zh, data.get("govt_law"),
+                             data.get("govt_key"))
     _reqs = ["报头中的国名完整保留正式全称。"]
     if cap_fallback:
         _reqs.append(cap_fallback)
@@ -7468,12 +7594,14 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
     )
 
     # 3. 清爽报社约稿单 (保留「抬头如下」开头兼容既有回归测试)
+    _fnames = foreign_full_names_line(data, facts)
     user_msg = (
         f"抬头如下，行文与报头气韵相合：\n{masthead}\n\n"
         f"本期出版日期：{_report_date_zh(data)}。\n\n"
         f"栏目：《{title}》\n{brief_pack['brief']}\n\n"
         f"本期采写材料：\n{facts}\n\n"
-        f"直切「{title}」正文落笔，以自然段落展开。"
+        + (f"他国正式国名（照此书写）：{_fnames}\n\n" if _fnames else "")
+        + f"直切「{title}」正文落笔，以自然段落展开。"
     )
     return [{"role": "system", "content": sys_msg}, {"role": "user", "content": user_msg}]
 

@@ -52,6 +52,7 @@ tools/*
 !tools/test_latest_play_fixes.py
 !tools/test_war_news.py
 !tools/test_rename_session.py
+!tools/test_govt_polity.py
 !tools/repair_war_goal_nl.py
 Source/
 
