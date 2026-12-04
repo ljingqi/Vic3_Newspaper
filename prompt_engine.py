@@ -545,13 +545,15 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
     parts = []
 
     if key == "headline":
-        core = "以凝练有力的一句话导语概括本年度头等大事，点明正式国名与年份"
+        core = "以凝练有力的一句话导语概括本年度头等大事，点明正式国名与公历年份"
         if s["has_war"] and s["has_territory_change"]:
             core += "，突出战局与疆域进退"
         elif s["has_war"]:
             core += "，突出战事动态"
         elif s["has_territory_change"]:
             core += "，突出疆域进退"
+        else:
+            core += "，立足本年度实有政务、立法、经济民生或对外动态落笔成句"
         parts.append(core + "。")
     elif key == "war":
         line = "报道上一历年发生的战事：交战双方主力、死伤规模、耗资、战争支持度与战事结局"

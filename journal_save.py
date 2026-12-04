@@ -5285,8 +5285,12 @@ def _pick_interview_set(data, state_ids, ig_slots=None, building_map=None, price
         if not pool:
             return result
         sid, bid, cands = rnd.choice(pool)
-        # SoL 升序; 同 SoL 时取人口较少者作最穷、人口较多者作最富
-        lowest, highest = cands[0][2], cands[-1][2]
+        # SoL 升序; 基层样本优先从占该建筑劳动力>=5%或人数>=100的代表性POP中取最低SoL
+        # (防止几千人现代工厂里仅15名新迁入赤贫碎片代表全厂基层), 无满足者回退 cands[0]
+        total_work = sum(max(0, c[1]) for c in cands)
+        rep_cands = [c for c in cands if c[1] >= 100 or (total_work > 0 and c[1] / total_work >= 0.05)]
+        lowest = (rep_cands[0][2] if rep_cands else cands[0][2])
+        highest = cands[-1][2]
         if lowest is None or highest is None:
             return result
     if lowest is None or highest is None:
@@ -16554,8 +16558,11 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     _state_map = dict(ctx.prev_state_map or {})
     for _st in snap["states"]:
         _obj = ctx.state_object(_st.get("id"))
+        _reg = (_obj or {}).get("region")
+        if _reg and not _st.get("region"):
+            _st["region"] = _reg
         _state_map[str(_st.get("id"))] = {
-            "region": (_obj or {}).get("region"),
+            "region": _reg,
             "country": (_obj or {}).get("country"),
             "name": _st.get("name"),
         }

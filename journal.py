@@ -1702,8 +1702,33 @@ def _state_change_line(verb, state):
         return f"我国失去「{name}」，该地原少人烟（本土为{culture}人）"
     return f"我国失去「{name}」"
 
+def state_region_code(state, data=None):
+    """返回州的标准州域代码 (STATE_*)，兼容不含 region 字段的旧 raw/snapshot。"""
+    if not isinstance(state, dict):
+        return ""
+    reg = state.get("region")
+    if reg:
+        return str(reg)
+    sid = state.get("id")
+    if isinstance(data, dict):
+        if sid is not None:
+            info = (data.get("state_id_map") or {}).get(str(sid))
+            if isinstance(info, dict) and info.get("region"):
+                return str(info["region"])
+        name = state.get("name")
+        if name:
+            map_states = (data.get("map") or {}).get("states") or {}
+            if isinstance(map_states, dict):
+                for rk, info in map_states.items():
+                    if isinstance(info, dict) and info.get("name") == name:
+                        return str(rk)
+    if sid is not None:
+        return f"ID_{sid}"
+    return str(state.get("name") or "")
+
+
 def _render_territory_change(data, history=None):
-    """对比本年与上一份年度存档的州列表, 生成「去年疆域变动」行; 无变化返回 []。"""
+    """对比本年与上一份年度存档的州列表 (按州域代码), 生成「去年疆域变动」行; 无变化返回 []。"""
     cur = data.get("states") or []
     if not cur or not history:
         return []
@@ -1712,10 +1737,12 @@ def _render_territory_change(data, history=None):
     if not prev_states:
         return []
     prev_year = prev.get("year")
-    cur_ids = {s.get("id") for s in cur}
-    prev_ids = {s.get("id") for s in prev_states}
-    gained = [s for s in cur if s.get("id") not in prev_ids]
-    lost = [s for s in prev_states if s.get("id") not in cur_ids]
+    cur_keys = {state_region_code(s, data) for s in cur}
+    prev_keys = {state_region_code(s, prev) for s in prev_states}
+    cur_keys.discard("")
+    prev_keys.discard("")
+    gained = [s for s in cur if state_region_code(s, data) not in prev_keys]
+    lost = [s for s in prev_states if state_region_code(s, prev) not in cur_keys]
     if not gained and not lost:
         return []
     label = f"与{prev_year}年相比" if prev_year else "与上一年度相比"
@@ -2057,7 +2084,8 @@ def render_overview(data, history=None):
         if lower_seats and party_seats:
             L.append(f"- 执政各党在{names['lower']}共"
                      f"{_ruling_party_seats(data, party_seats)}席")
-    L.extend(_render_territory_change(data, history))
+    terr_lines = _render_territory_change(data, history)
+    L.extend(terr_lines)
     # 列强之间的战事 = 国际背景, 与本国无关: 每场战争单独一行,
     # 只列主要参与方; 多个列强在同一场战争则写在同一行;
     # 本国参战的战争不在此列, 由下面的「我国…交战」行覆盖
@@ -2102,6 +2130,22 @@ def render_overview(data, history=None):
     ended = [e for e in (data.get("events") or []) if e.get("kind") == "war_end"]
     if ended:
         L.append("- 结束战事：" + "；".join(f"{e.get('actor', '?')}对{e.get('target', '?')}" for e in ended))
+    # 和平且无疆域变动年份: 补入精简内政要务 (新法/废法/立法推进/元首动向), 供头版导语有据可落
+    if not player_wars and not opponents and not terr_lines:
+        enacted = data.get("laws_enacted") or []
+        repealed = data.get("laws_repealed") or []
+        if enacted:
+            L.append("- 本年度新施行法律：" + "、".join(law_zh(l) for l in enacted))
+        if repealed:
+            L.append("- 本年度废除法律：" + "、".join(law_zh(l) for l in repealed))
+        for lp in (data.get("laws_in_progress") or [])[:2]:
+            law_nm = law_zh(lp.get("law"))
+            phase = lp.get("phase_zh") or f"阶段{lp.get('phase')}"
+            if law_nm:
+                L.append(f"- 立法进行中：当前「{law_nm}」法案处于「{phase}」阶段")
+        ruler_act = _strip_redundant_ruler_ownership(data.get("ruler_activity"))
+        if ruler_act:
+            L.append(f"- 国家元首动向：{ruler_act}")
     # 言论自由分寸已由 prompt_engine 写入编辑部约稿姿态，不再冒充事实行塞入数据区
     return "\n".join(L)
 
@@ -5834,11 +5878,11 @@ def _load_life_json():
 
 
 def _tier_of(sol):
-    """生活水平 → 档位 1..5 (T1 果腹<5 / T2 糊口5-9 / T3 温饱10-14 /
-    T4 小康15-19 / T5 富足20-39; 40+ 并入 5)。"""
+    """生活水平 → 档位 1..6 (T1 赤贫<6 / T2 糊口6-9 / T3 温饱10-14 /
+    T4 小康15-19 / T5 富足20-24 / T6 豪门>=25)。"""
     if not isinstance(sol, (int, float)):
         return 2
-    if sol < 5:
+    if sol < 6:
         return 1
     if sol < 10:
         return 2
@@ -5846,7 +5890,9 @@ def _tier_of(sol):
         return 3
     if sol < 20:
         return 4
-    return 5
+    if sol < 25:
+        return 5
+    return 6
 
 
 def _season_of(month, hemisphere):
@@ -5943,6 +5989,9 @@ def _bank_entry_ok(e, year, tier, season, religion,
         return False
     if tier < (e.get("tier") or 1):
         return False
+    tmax = e.get("tier_max")
+    if isinstance(tmax, (int, float)) and tier > tmax:
+        return False
     seas = e.get("season") or "*"
     if seas != "*" and seas != season:
         return False
@@ -5950,17 +5999,27 @@ def _bank_entry_ok(e, year, tier, season, religion,
         return False
     if not _life_tech_ok(e.get("tech"), tech_keys):
         return False
+    have_sig = signals if isinstance(signals, (set, frozenset)) else set(signals or ())
     reqs = e.get("requires")
     if reqs:
         need = reqs if isinstance(reqs, (list, tuple)) else [reqs]
-        have = signals if isinstance(signals, (set, frozenset)) else set(signals or ())
-        if not all(r in have for r in need):
+        if not all(r in have_sig for r in need):
             return False
+    forbs = e.get("forbids")
+    if forbs:
+        ban_s = forbs if isinstance(forbs, (list, tuple)) else [forbs]
+        if any(f in have_sig for f in ban_s):
+            return False
+    have_g = have_goods if isinstance(have_goods, (set, frozenset)) else set(have_goods or ())
     good = e.get("good")
     if good:
         need = good if isinstance(good, (list, tuple)) else [good]
-        have = have_goods if isinstance(have_goods, (set, frozenset)) else set(have_goods or ())
-        if not all(g in have for g in need):
+        if not all(g in have_g for g in need):
+            return False
+    good_any = e.get("good_any")
+    if good_any:
+        any_g = good_any if isinstance(good_any, (list, tuple)) else [good_any]
+        if not any(g in have_g for g in any_g):
             return False
     return True
 
@@ -6035,7 +6094,7 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
     have = {g["key"] for g in present}
     weights = {g.get("key"): (g.get("weight") or 0) for g in present}
     # 可选闸的输入: 篮内商品集合 + 州级信号 (与衣食住行层同口径; 缺数据即放行)
-    signals = _life_state_signals(facts, state_facts)
+    signals = _life_state_signals(facts, state_facts, tech_keys, have)
 
     def pool(slot):
         out = []
@@ -6079,7 +6138,21 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
         if not entries:
             return None
         cand = [e for e in entries if e.get("b") not in used]
-        e = _bank_choose(rnd, cand or entries)
+        pool_c = cand or entries
+        shaped = []
+        for e in pool_c:
+            w = e.get("w")
+            w = w if isinstance(w, (int, float)) and w > 0 else 1
+            tw = _life_tier_weight(e, tier)
+            e2 = dict(e)
+            e2["w"] = w * tw
+            shaped.append(e2)
+        pos = [e for e in shaped if e["w"] > 0]
+        if not pos:
+            for e in shaped:
+                e["w"] = 1.0
+            pos = shaped
+        e = _bank_choose(rnd, pos)
         if e and e.get("b"):
             used.add(e["b"])
         return e
@@ -6244,11 +6317,11 @@ def _life_zone_bank(zones, zid, band):
     return b or (zones or {}).get(gz) or {}
 
 
-def _life_state_signals(facts, state_facts=None):
-    """州级信号集合 (requires 取值域): 烘焙的州级地貌/农产/生计 + 州情档位。
+def _life_state_signals(facts, state_facts=None, tech_keys=None, have_goods=None):
+    """州级信号集合 (requires/forbids 取值域): 烘焙的州级地貌/农产/生计 + 州情档位 + 现代公用事业。
 
     州情档位来自 build_state_flavor 落盘的结构化 facts (road_key/rail_key/
-    urban_lv); 旧快照缺该字段时, 路网/铁路/城邑一类条目自动不开槽 (宁平勿奇)。"""
+    urban_lv/tram); 旧快照缺该字段时, 路网/铁路/城邑一类条目自动不开槽 (宁平勿奇)。"""
     sig = set()
     st = (facts or {}).get("state") or {}
     traits = " ".join(str(t) for t in (st.get("traits") or []))
@@ -6282,14 +6355,27 @@ def _life_state_signals(facts, state_facts=None):
         sig.add("road_big")
     if sf.get("rail_key"):
         sig.add("rail")
+    if sf.get("rail_key") == "rail_electric":
+        sig.add("rail_electric")
+    if sf.get("tram"):
+        sig.add("tram")
     try:
         ulv = int(sf.get("urban_lv") or 0)
     except (TypeError, ValueError):
         ulv = 0
+    if ulv < 5:
+        sig.add("rural")
     if ulv >= 5:
         sig.add("urban")
     if ulv >= 10:
         sig.add("city")
+    tk = tech_keys if isinstance(tech_keys, (set, frozenset)) else set(tech_keys or ())
+    hg = have_goods if isinstance(have_goods, (set, frozenset)) else set(have_goods or ())
+    if "electrical_generation" in tk and (
+            "urban" in sig or "rail_electric" in sig or "electricity" in hg):
+        sig.add("elec_grid")
+    if len(tk & {"steel_frame_buildings", "electrical_generation", "combustion_engine"}) >= 2:
+        sig.add("modern_era")
     return sig
 
 
@@ -6325,10 +6411,20 @@ def _life_entry_ok(e, tier, season, tech_keys, have_goods, signals, self_layer):
         reqs = req if isinstance(req, (list, tuple)) else [req]
         if any(r not in signals for r in reqs):
             return False
+    forb = e.get("forbids")
+    if forb:
+        forbs = forb if isinstance(forb, (list, tuple)) else [forb]
+        if any(f in signals for f in forbs):
+            return False
     good = e.get("good")
     if good:
         goods_req = good if isinstance(good, (list, tuple)) else [good]
         if any(g not in have_goods for g in goods_req):
+            return False
+    good_any = e.get("good_any")
+    if good_any:
+        any_req = good_any if isinstance(good_any, (list, tuple)) else [good_any]
+        if not any(g in have_goods for g in any_req):
             return False
     return True
 
@@ -6363,10 +6459,17 @@ def _life_pick(rnd, primary, secondary, used, tier=1):
     for e in cand:
         w = e.get("w")
         w = w if isinstance(w, (int, float)) and w > 0 else 1
+        aff = e.get("_aff") or 1.0
+        tw = _life_tier_weight(e, tier)
         e2 = dict(e)
-        e2["w"] = w * _life_tier_weight(e, tier)
+        e2["w"] = w * aff * tw
         shaped.append(e2)
-    e = _bank_choose(rnd, shaped)
+    pos = [e for e in shaped if e["w"] > 0]
+    if not pos:
+        for e in shaped:
+            e["w"] = 0.05 * (e.get("_aff") or 1.0)
+        pos = shaped
+    e = _bank_choose(rnd, pos)
     if e and e.get("b"):
         used.add(e["b"])
     return e
@@ -6397,26 +6500,31 @@ _LIFE_PRED_HEADS = ("上身", "身穿", "裹", "裹着", "披着", "披", "束",
 # 整句式标记词 (出现在条目里即视为成句, 不再套名词模板)
 _LIFE_CLAUSE_MARKERS = ("只有", "没有", "全凭", "都靠", "全都", "一年到头",
                         "一户", "一家子", "终年", "整天",
-                        # 动词性标记: 含之即为成句 (如「熏黑的屋里生着一堆明火」)
+                        # 动词性标记: 含之即为成句 (如「熏黑的屋里生着一堆明火」「客厅里摆着立式钢琴」)
                         "生着", "烧着", "点着", "不熄", "围着", "做饭", "打转",
-                        "冒着", "腾起", "打盹")
+                        "冒着", "腾起", "打盹", "摆着", "挂着", "铺着", "立着",
+                        "架着", "装着", "通着", "燃着", "亮着", "放着")
 # 各槽位的名词收尾字: 命中才套度量模板, 否则按成句直接出文
 _LIFE_SLOT_TAILS = {
     "wear": ("衣", "袄", "褂", "衫", "袍", "裙", "裤", "裳", "装", "服", "氅",
              "肩", "披", "帽", "巾", "履", "裙褂", "坎肩", "围裙", "头巾",
-             "斗篷", "外套", "大氅", "背心", "短打"),
+             "斗篷", "外套", "大氅", "背心", "短打", "西装", "洋装", "礼服",
+             "大衣", "套装", "衬衫", "衬衣", "马甲"),
     "feet": ("鞋", "靴", "屐", "袜", "脚", "包脚布"),
     "warm": ("衣", "袄", "褂", "衫", "袍", "裙", "裤", "裳", "装", "服", "氅",
-             "肩", "披", "帽", "巾", "毯", "被", "坎肩", "外套", "大氅"),
+             "肩", "披", "帽", "巾", "毯", "被", "坎肩", "外套", "大氅", "大衣"),
     "dwelling": ("屋", "房", "楼", "宅", "院", "帐", "帳", "篷", "窑", "洞",
                  "舍", "庐", "堡", "宫", "棚", "包", "室", "居", "邸", "府",
-                 "馆", "公寓", "长屋", "町家", "土楼", "冰屋", "毡房", "帐幕"),
+                 "馆", "公寓", "长屋", "町家", "土楼", "冰屋", "毡房", "帐幕",
+                 "间", "寓", "墅", "套间", "隔间", "单间", "排屋", "公馆", "洋房"),
     "heat": ("炉", "灶", "盆", "炕", "塘", "壁炉", "炉子", "火", "暖", "炭",
-             "火炉", "地炉", "暖炉"),
-    "light": ("灯", "烛", "火把", "松明", "明子", "亮", "油灯", "蜡烛"),
+             "火炉", "地炉", "暖炉", "暖气", "散热器"),
+    "light": ("灯", "烛", "火把", "松明", "明子", "亮", "油灯", "蜡烛",
+              "台", "盏", "吊灯", "壁灯", "台灯", "电灯"),
     "furnish": ("桌", "椅", "凳", "床", "柜", "箱", "席", "毯", "钟", "机",
                 "器", "画", "皿", "瓶", "罐", "铺", "榻", "屏", "架", "几",
-                "碗", "勺", "壶", "镜"),
+                "碗", "勺", "壶", "镜", "沙发", "钢琴", "电话", "收音机",
+                "座钟", "书柜", "衣柜", "留声机"),
 }
 
 
@@ -6439,15 +6547,31 @@ def _life_slot_noun_ok(slot, d):
 
 
 def _life_tier_weight(e, tier):
-    """档次贴合度权重: 与户主档位相当者优先, 低档条目按差距递减。
-
-    没有这一步, tier 只作下界, 富户会抽到茅草农舍一类低档条目 (tier 5 户与
-    tier 1 户读起来一样)。条目 tier 高于户主档位者已被 tier 下界过滤。"""
+    """档次贴合度权重: 同档优先, 跨 1-2 档递减, 跨 3 档及以上归零兜底。"""
     et = e.get("tier") or 1
     gap = tier - et
     if gap <= 0:
-        return 2.0
-    return {1: 1.0, 2: 0.35, 3: 0.12}.get(gap, 0.05)
+        return 3.0
+    return {1: 1.0, 2: 0.15}.get(gap, 0.0)
+
+
+_LIFE_HIGH_TIER_FORBID = (
+    "打短工", "统舱", "驮菜", "牵驴", "赶驴", "牛车", "赤脚", "赤足",
+    "草鞋", "拾荒", "乞讨", "茅草", "泥屋", "土屋", "土坯", "地窨子",
+    "棚屋", "松明", "火把", "条凳木床", "旧木箱",
+)
+
+
+def _life_harmonize_context(ctx):
+    """跨槽位一致性协调: 高档或拥有现代耐用品家庭自动拦截赤贫/苦力词条。"""
+    have = ctx.get("have") or set()
+    if (ctx.get("tier") or 1) >= 4 or (have & {"automobiles", "radios", "telephones"}):
+        avoid = list(ctx.get("avoid") or [])
+        for tok in _LIFE_HIGH_TIER_FORBID:
+            if tok not in avoid:
+                avoid.append(tok)
+        ctx["avoid"] = avoid
+    return ctx
 
 
 def _life_headwear(d):
@@ -6569,20 +6693,23 @@ def _living_flavor_lines(goods, year=None, religion=None, seed_key="",
     zbank = _life_zone_bank(zones, zid, band)
     cult = (lc.get("cultures") or {}).get(culture_key) or {}
     cbanks = cult.get("banks") or {}
+    have_goods = {g.get("key") for g in (goods or []) if g.get("key")}
+    tech_set = set(tech_keys or ())
     ctx = {
         "tier": tier,
         "season": _season_of(month, (facts or {}).get("hemisphere", "north")),
-        "tech": set(tech_keys or ()),
-        "have": {g.get("key") for g in (goods or []) if g.get("key")},
-        "signals": _life_state_signals(facts, state_facts),
+        "tech": tech_set,
+        "have": have_goods,
+        "signals": _life_state_signals(facts, state_facts, tech_set, have_goods),
         "self_layer": self_layer,
         "avoid": list(cult.get("avoid") or []),
     }
+    _life_harmonize_context(ctx)
     rnd = random.Random(f"{year}|life|{salt}|{seed_key}")
     grouped = grouped or {}
 
     def draw(slots):
-        """一个品类内 生态池/民系池 二选一并一以贯之 (防同一户里"毡房配俄式黑屋")。"""
+        """按槽位融合文化池与生态池: 优先高贴合档位 (tier>=当前档-1), 文化池享 1.5x 亲和权重。"""
         used = set()
         got = {}
         slots = [s for s in slots
@@ -6590,20 +6717,30 @@ def _living_flavor_lines(goods, year=None, religion=None, seed_key="",
                          and "cold" not in ctx["signals"])]
         if not slots:
             return got
-        use_culture = rnd.random() < 0.5
         head_used = False
+        cur_tier = ctx["tier"]
         for slot in slots:
             zp = _life_pool(zbank, {}, slot, ctx)
             cp = _life_pool({}, cbanks, slot, ctx)
-            # 主衣槽位取衣着本体 (头饰留给 warm/配件); 同一户至多一件头饰
             if slot == "wear":
                 zp = ([e for e in zp if not _life_headwear(e["d"])] or zp)
                 cp = ([e for e in cp if not _life_headwear(e["d"])] or cp)
             elif head_used:
                 zp = [e for e in zp if not _life_headwear(e["d"])]
                 cp = [e for e in cp if not _life_headwear(e["d"])]
-            first, second = ((cp, zp) if use_culture else (zp, cp))
-            e = _life_pick(rnd, first, second, used, tier=ctx["tier"])
+            merged = []
+            for e in cp:
+                e2 = dict(e)
+                e2["_aff"] = 1.5
+                merged.append(e2)
+            for e in zp:
+                e2 = dict(e)
+                e2["_aff"] = 1.0
+                merged.append(e2)
+            high = [e for e in merged if (e.get("tier") or 1) >= cur_tier - 1]
+            mid = [e for e in merged if (e.get("tier") or 1) >= cur_tier - 2] if not high else None
+            primary = high or mid or merged
+            e = _life_pick(rnd, primary, merged, used, tier=cur_tier)
             if e:
                 got[slot] = e["d"]
                 if _life_headwear(e["d"]):
@@ -7790,10 +7927,51 @@ def _cap_source_attributions(body, cap):
     return "\n".join(out)
 
 
+_EDITORIAL_NOTE_RE = re.compile(
+    r"[（(\[【]\s*(?:编注|编者注|校注|按语待补|编辑注|待补)[：:][^）)\]】]*[）)\]】]"
+)
+_BLANK_PLACEHOLDER_RE = re.compile(
+    r"(?:_{2,}|＿{2,}|□{2,}|\[待补\]|【待补】)"
+)
+
+
 def _clean_meta_instructions(text):
-    """剔除成稿里残留的元指令短语与零家数分句 (程序端确定性兜底)。"""
+    """剔除成稿里残留的元指令短语、编注括号、填空占位与零家数分句 (程序端确定性兜底)。"""
     if not text:
         return text
+    # ⓪ 编注/校注括号与填空占位分句 (防止「第____个年头（编注：…）」泄漏进成稿)
+    text = _EDITORIAL_NOTE_RE.sub("", text)
+    if _BLANK_PLACEHOLDER_RE.search(text):
+        out = []
+        drop_next_bold = False
+        for start, end, seg in _clause_windows(text):
+            if drop_next_bold:
+                drop_next_bold = False
+                if seg.strip() == "**":
+                    continue
+                if seg.startswith("**"):
+                    seg = seg[2:]
+            if not _BLANK_PLACEHOLDER_RE.search(seg):
+                out.append(seg)
+                continue
+            lead_bold = seg.startswith("**")
+            trail_bold = seg.endswith("**")
+            inner = seg[2:] if lead_bold else seg
+            if trail_bold and len(inner) >= 2:
+                inner = inner[:-2]
+            parts = _CLAUSE_SPLIT_RE.split(inner)
+            kept = [p for p in parts if not _BLANK_PLACEHOLDER_RE.search(p)]
+            rebuilt = "".join(kept).lstrip("，、；： ")
+            if not re.search(r"[\u4e00-\u9fff\w]", rebuilt):
+                if lead_bold and not trail_bold:
+                    drop_next_bold = True
+                continue
+            if lead_bold:
+                rebuilt = "**" + rebuilt
+            if trail_bold:
+                rebuilt = rebuilt + "**"
+            out.append(rebuilt)
+        text = "".join(out)
     # ① 元指令: 按句定位, 删含元语的最小成分
     out = []
     for start, end, seg in _clause_windows(text):

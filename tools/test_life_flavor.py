@@ -23,7 +23,7 @@ FAIL = 0
 SLOTS = ("wear", "feet", "warm", "dwelling", "heat", "light", "furnish",
          "near", "far")
 FIELDS = {"d", "b", "w", "tier", "tier_max", "season", "tech", "requires",
-          "good", "self", "note"}
+          "forbids", "good", "good_any", "self", "note"}
 SEASONS = {"*", "winter", "spring", "summer", "autumn"}
 YEAR_RE = re.compile(r"(18|19|20)\d{2}")
 
@@ -70,10 +70,13 @@ def _audit_table():
                 for r in _items(e.get("requires")):
                     if r not in signals:
                         errs.append(f"{tag} 非法 requires {r}")
+                for f in _items(e.get("forbids")):
+                    if f not in signals:
+                        errs.append(f"{tag} 非法 forbids {f}")
                 for t in _items(e.get("tech")):
                     if t not in techs:
                         errs.append(f"{tag} 非法 tech {t}")
-                for g in _items(e.get("good")):
+                for g in _items(e.get("good")) + _items(e.get("good_any")):
                     if g not in good_ok:
                         errs.append(f"{tag} 非法 good {g}")
                 if (e.get("season") or "*") not in SEASONS:
@@ -372,6 +375,43 @@ def main():
     check("同种子两次逐字节一致", a, b)
 
     test_food_zones_and_diet(goods)
+
+    print("\n== 10. 六档位 / forbids:city / elec_grid / 高SoL零泥草屋 ==")
+    check("_tier_of 六档边界", [journal._tier_of(s) for s in (4, 6, 10, 15, 20, 26)],
+          [1, 2, 3, 4, 5, 6])
+    modern_techs = {"urbanization", "railways", "electric_railway",
+                    "electrical_generation", "steel_frame_buildings",
+                    "combustion_engine", "telephone"}
+    # 大都会低 SoL (city) 不出乡村茅草泥屋
+    city_bad = 0
+    for i in range(60):
+        ls = journal._living_flavor_lines(
+            goods, year=1905, sol=7, month=1, seed_key=f"city|{i}", grouped={},
+            religion="catholic", culture_key="north_italian",
+            region_key="STATE_LOMBARDY", tech_keys={"urbanization"},
+            state_facts={"urban_lv": 12, "road_key": "road_highway"})
+        dwell = next((l for l in ls if l.startswith("- 居所：")), "")
+        if any(k in dwell for k in ("茅草", "草顶", "编笆抹泥", "土屋", "泥屋")):
+            city_bad += 1
+    check("大都会低SoL绝迹乡村泥草屋 (60次)", city_bad, 0)
+
+    # 高 SoL (>=20) + 发电科技 (篮内不含 electricity) 稳定出电灯与体面居所
+    hi_mud = 0
+    hi_elec = 0
+    for i in range(60):
+        ls = journal._living_flavor_lines(
+            goods, year=1914, sol=24, month=7, seed_key=f"hi|{i}", grouped={},
+            religion="catholic", culture_key="south_italian",
+            region_key="STATE_LAZIO", tech_keys=modern_techs,
+            state_facts={"urban_lv": 12, "road_key": "road_highway",
+                         "rail_key": "rail_electric", "tram": True})
+        txt = "\n".join(ls)
+        if any(k in txt for k in ("茅草", "泥屋", "土屋", "松明", "打短工", "条凳木床", "铜座油灯", "蜂蜡蜡烛")):
+            hi_mud += 1
+        if any(k in txt for k in ("电灯", "白炽", "吊灯", "台灯", "壁灯")):
+            hi_elec += 1
+    check("高SoL现代都会零泥草屋/油灯/短工 (60次)", hi_mud, 0)
+    check("高SoL通电都会电灯命中率>=90% (60次)", hi_elec >= 54, True)
 
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0

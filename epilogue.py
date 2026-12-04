@@ -281,6 +281,20 @@ def _ruler_ig_of(data):
     return ""
 
 
+def _state_map_of(fact):
+    sm = fact.get("state_map")
+    if isinstance(sm, dict):
+        return sm
+    return {name: name for name in (fact.get("states") or []) if name}
+
+
+def _subject_map_of(fact):
+    sm = fact.get("subject_map")
+    if isinstance(sm, dict):
+        return sm
+    return {name: name for name in (fact.get("subjects") or []) if name}
+
+
 def _year_facts(data):
     """单年 raw_*.json → 精简事实 (丢弃原始大字典, 长会话也省内存)。"""
     player_tag = data.get("player_tag")
@@ -294,7 +308,34 @@ def _year_facts(data):
             if old is None or wf["dead"] >= old["dead"]:
                 wars[wf["id"]] = wf
     laws = set(data.get("active_laws") or data.get("laws") or [])
-    states = [s.get("name") for s in (data.get("states") or []) if s.get("name")]
+    states = []
+    state_map = {}
+    for s in (data.get("states") or []):
+        if not isinstance(s, dict):
+            continue
+        sname = s.get("name")
+        if not sname:
+            continue
+        states.append(sname)
+        code = J.state_region_code(s, data) or sname
+        state_map[code] = sname
+    subjects = []
+    subject_map = {}
+    for s in (data.get("subjects") or []):
+        if not isinstance(s, dict):
+            continue
+        sname = s.get("name")
+        if not sname:
+            continue
+        subjects.append(sname)
+        cid = s.get("country_id")
+        if cid is not None:
+            skey = f"CID_{cid}"
+        elif s.get("tag"):
+            skey = f"TAG_{s['tag']}"
+        else:
+            skey = sname
+        subject_map[skey] = sname
     epr = data.get("epidemic") or {}
     outbreaks = []
     for o in epr.get("outbreaks") or []:
@@ -332,11 +373,13 @@ def _year_facts(data):
         "enacted": list(data.get("laws_enacted") or []),
         "repealed": list(data.get("laws_repealed") or []),
         "wars": list(wars.values()),
-        "subjects": [s.get("name") for s in (data.get("subjects") or []) if s.get("name")],
+        "subjects": subjects,
+        "subject_map": subject_map,
         "rivals": [s.get("name") for s in (data.get("rivals") or []) if s.get("name")],
         "powers": [(p.get("name") or "?", p.get("prestige") or 0)
                    for p in (data.get("powers") or [])],
         "states": states,
+        "state_map": state_map,
         "emigration": _emigration(data.get("states")),
         "epidemic": {"active": bool(epr.get("active")), "outbreaks": outbreaks},
         "techs": list(data.get("techs") or []),
@@ -446,7 +489,7 @@ def boundaries(camp):
             out.setdefault(cur, 1)
         if fa["capital"] != fb["capital"]:
             out.setdefault(cur, 1)
-        if abs(len(fb["states"]) - len(fa["states"])) >= 2:
+        if abs(len(_state_map_of(fb)) - len(_state_map_of(fa))) >= 2:
             out.setdefault(cur, 2)
         if len(fb["laws"] - fa["laws"]) >= 3:
             out.setdefault(cur, 2)
@@ -581,14 +624,16 @@ def _event_rows(camp):
                                       f"{_ruler_takes_office(fb['govt_key'])}{title}", 0))
         if fa["capital"] != fb["capital"] and fb["capital"]:
             rows.append((cur, "建制", f"都城由{fa['capital']}迁至{fb['capital']}", 0))
-        gained = [s for s in fb["states"] if s not in fa["states"]]
-        lost = [s for s in fa["states"] if s not in fb["states"]]
+        sm_a, sm_b = _state_map_of(fa), _state_map_of(fb)
+        gained = [name for code, name in sm_b.items() if code not in sm_a]
+        lost = [name for code, name in sm_a.items() if code not in sm_b]
         if gained:
             rows.append((cur, "疆域", f"并入{'、'.join(gained)}", 1))
         if lost:
             rows.append((cur, "疆域", f"失去{'、'.join(lost)}", 1))
-        sub_gain = [s for s in fb["subjects"] if s not in fa["subjects"]]
-        sub_lost = [s for s in fa["subjects"] if s not in fb["subjects"]]
+        sub_a, sub_b = _subject_map_of(fa), _subject_map_of(fb)
+        sub_gain = [name for k, name in sub_b.items() if k not in sub_a]
+        sub_lost = [name for k, name in sub_a.items() if k not in sub_b]
         if sub_gain:
             rows.append((cur, "外交", f"{'、'.join(sub_gain)}成为附属国", 1))
         if sub_lost:
@@ -1125,7 +1170,8 @@ def _has_territory_change_in_period(camp, period):
     for y in camp["years"]:
         if period["start"] <= y <= period["end"] and (y - 1) in camp["facts"]:
             fa, fb = camp["facts"][y - 1], camp["facts"][y]
-            if set(fa["states"]) != set(fb["states"]) or set(fa["subjects"]) != set(fb["subjects"]):
+            if (set(_state_map_of(fa)) != set(_state_map_of(fb))
+                    or set(_subject_map_of(fa)) != set(_subject_map_of(fb))):
                 return True
     return False
 

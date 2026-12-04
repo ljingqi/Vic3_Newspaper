@@ -540,6 +540,73 @@ def test_real_session():
     check("两西西里王国" in md, "正式国名缺失")
 
 
+def test_territory_code_diff():
+    print("[10] 疆域与附属国按代码对比（改名/分裂州合并/运行时ID变化不误报）")
+    # 1) 合成用例: 同州域改名 (意大利属费赞 -> 费赞) 与 同附属国改名 (country_id 不变)
+    d12 = {
+        "year": 1912, "date": "1912.6.1", "player_tag": "ITA", "player_full": "意大利共和国",
+        "govt": "法团国家", "govt_key": "gov_corporate_state",
+        "states": [
+            {"id": 100, "name": "意大利属费赞", "region": "STATE_LIBYAN_DESERT"},
+            {"id": 101, "name": "贝宁", "region": "STATE_BENIN"},
+        ],
+        "subjects": [{"country_id": 55, "name": "旧附属国名"}],
+    }
+    d13 = {
+        "year": 1913, "date": "1913.6.1", "player_tag": "ITA", "player_full": "意大利共和国",
+        "govt": "法团国家", "govt_key": "gov_corporate_state",
+        "states": [
+            {"id": 200, "name": "费赞", "region": "STATE_LIBYAN_DESERT"},
+        ],
+        "subjects": [
+            {"country_id": 55, "name": "新附属国名"},
+            {"country_id": 77, "name": "塞内加尔"},
+        ],
+    }
+    f12, f13 = E._year_facts(d12), E._year_facts(d13)
+    camp = {"years": [1912, 1913], "start": 1912, "end": 1913, "span": 2,
+            "folder": "意大利", "facts": {1912: f12, 1913: f13}}
+    rows13 = [(k, t) for y, k, t, _ in E._event_rows(camp) if y == 1913]
+    check(("疆域", "失去贝宁") in rows13, f"1913 应报告失去贝宁: {rows13}")
+    check(not any("费赞" in t for _, t in rows13), f"同州域合并改名不应误报得失: {rows13}")
+    check(("外交", "塞内加尔成为附属国") in rows13, f"1913 应报告塞内加尔成为附属国: {rows13}")
+    check(not any("旧附属国名" in t or "新附属国名" in t for _, t in rows13),
+          f"同 country_id 附属国改名不应误报: {rows13}")
+
+    # 2) journal._render_territory_change 面对运行时 state id 重排 (无 region 字段但有 state_id_map)
+    prev_raw = {
+        "year": 1883,
+        "states": [{"id": 16777992, "name": "教宗国属尼日尔河三角洲"}],
+        "state_id_map": {"16777992": {"region": "STATE_NIGER_DELTA", "name": "教宗国属尼日尔河三角洲"}},
+    }
+    cur_raw = {
+        "year": 1884,
+        "states": [{"id": 33555069, "name": "天国属尼日尔河三角洲"}],
+        "state_id_map": {"33555069": {"region": "STATE_NIGER_DELTA", "name": "天国属尼日尔河三角洲"}},
+    }
+    tc_lines = J._render_territory_change(cur_raw, [prev_raw])
+    check(tc_lines == [], f"同州域运行时 id 重排且改名不应触发疆域变动: {tc_lines}")
+
+    # 3) 真实会话 output/教宗国2 1913 年验证 (存在时执行)
+    d_papal = os.path.join(ROOT, "output", "教宗国2")
+    if os.path.isdir(d_papal):
+        pc = E.load_campaign(d_papal)
+        erows = E._event_rows(pc)
+        r1913 = [(k, t) for y, k, t, _ in erows if y == 1913 and k == "疆域"]
+        check(r1913 == [("疆域", "失去贝宁")], f"教宗国2 1913 疆域事件应仅失去贝宁, 实得: {r1913}")
+        # 验证无同年「并入X / 失去YY属X」或国名改名成对误报
+        for y in pc["years"][1:]:
+            fa, fb = pc["facts"][y - 1], pc["facts"][y]
+            sm_a, sm_b = E._state_map_of(fa), E._state_map_of(fb)
+            overlap = set(sm_a) & set(sm_b)
+            yt = [t for yy, k, t, _ in erows if yy == y and k == "疆域"]
+            for code in overlap:
+                na, nb = sm_a[code], sm_b[code]
+                if na != nb:
+                    check(not any(na in t or nb in t for t in yt),
+                          f"教宗国2 {y} 年 {code} ({na}->{nb}) 不应出现在疆域事件: {yt}")
+
+
 def main():
     test_periodize()
     test_ticks()
@@ -556,6 +623,7 @@ def main():
     test_assemble()
     test_htmlview()
     test_real_session()
+    test_territory_code_diff()
     print()
     if FAIL:
         print(f"共 {len(FAIL)} 项失败")

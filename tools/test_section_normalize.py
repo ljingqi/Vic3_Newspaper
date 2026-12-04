@@ -193,6 +193,16 @@ def main():
     check("出版日期回显被剔除", "本期出版日期" not in date_echo, True)
     check("出版日期回显后正文保留", "正文段落。" in date_echo, True)
 
+    # ---- 填空占位与编注括号清洗 (教宗国2 1908 问题2) ----
+    blank_src = (
+        "**意大利共和国于1908年步入法团国家的第____个年头（编注：请依既定纪年补足年序），"
+        "国民经济稳健运行，民众生活水平持续跃升。**"
+    )
+    blank_clean = journal._clean_meta_instructions(blank_src)
+    check("填空下划线被剔除", "____" not in blank_clean, True)
+    check("编注括号被剔除", "编注" not in blank_clean, True)
+    check("后半有效导语与加粗保留", blank_clean, "**国民经济稳健运行，民众生活水平持续跃升。**")
+
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 
