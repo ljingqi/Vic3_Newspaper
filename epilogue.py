@@ -12,6 +12,7 @@ import datetime
 import glob
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -1364,6 +1365,7 @@ def person_of(camp):
         "seed": seed,
     }
     person.update(_assimilation(camp, person))
+    person.update(_compute_peer_trajectory(camp, person))
     return person
 
 
@@ -1509,6 +1511,19 @@ def bio_mode_of(camp, person, no_bio=False):
     return "truncate"
 
 
+_TIER_ZH = {"lower": "下层", "middle": "中产", "upper": "上层"}
+_TIER_FACTOR = {"lower": 0.85, "middle": 1.28, "upper": 1.95}
+_TIER_FLOOR = {"lower": 1.0, "middle": 8.0, "upper": 18.0}
+_TIER_UP_ROLES = {
+    ("lower", "middle"): ("工坊技师", "店铺掌柜", "初级职员", "机械师"),
+    ("middle", "upper"): ("实业东家", "商行合伙人", "厂主", "银行董事"),
+}
+_TIER_DOWN_ROLES = {
+    ("upper", "middle"): ("没落乡绅", "受雇账房", "商行管事"),
+    ("middle", "lower"): ("作坊散工", "码头苦力", "雇佣劳工"),
+}
+
+
 def _family_tier(pop_type):
     if pop_type in ("aristocrats", "capitalists", "officers"):
         return "upper"
@@ -1516,6 +1531,209 @@ def _family_tier(pop_type):
                     "clerks", "engineers", "machinists"):
         return "middle"
     return "lower"
+
+
+def _avg_sol_at(camp, year):
+    """取指定年份的全国平均生活水平; 该年缺失时取最近有记录年份。"""
+    f = camp["facts"].get(year)
+    if f and isinstance(f.get("sol"), (int, float)):
+        return float(f["sol"])
+    years = camp.get("years") or []
+    best = None
+    best_dist = 10**9
+    for y in years:
+        v = (camp["facts"].get(y) or {}).get("sol")
+        if isinstance(v, (int, float)):
+            d = abs(y - year)
+            if d < best_dist:
+                best_dist = d
+                best = float(v)
+    return best
+
+
+def _compute_peer_trajectory(camp, person):
+    """按全国平均 SoL × 阶层系数 + 确定性波动 + 战疫冲击, 计算同龄人逐年 SoL 与阶级跨越。
+
+    规则:
+      - 0~14 岁由出身 SoL 平滑过渡至本阶层均值 (avg_sol × tier_factor);
+      - 15 岁起随全国平均 SoL 与阶层系数上下波动 (±8%), 遇本国战事或本州疫情下挫;
+      - 20~45 岁窗口内最多触发一次确定性「阶级跨越」:
+          * 向上跨越 (下层→中产 / 中产→上层): 依托真实国势红利 (全国 SoL 攀升、教育/开放经济法律);
+          * 向下跌落 (上层→中产 / 中产→下层): 遇国势显著衰落 (SoL 跌≥15%)、战疫叠加或上层遭政体改制冲击;
+      - 跨越后个人 SoL 在 3 年内平滑过渡到新阶层基线, 后续身份随之切换。
+    """
+    fy = person["birth_year"]
+    end_limit = min(camp["end"] + 3, max(camp["end"], person["death_year"]))
+    fi = camp["first"].get("family") or {}
+    start_tier = _family_tier(fi.get("pop_type") or "")
+    seed = int(person.get("seed") or 0)
+    avg0 = _avg_sol_at(camp, fy) or 10.0
+    birth_sol = (float(person["sol"])
+                 if isinstance(person.get("sol"), (int, float))
+                 else round(avg0 * _TIER_FACTOR[start_tier], 1))
+
+    # 预收集玩家参战年份与本州疫情年份
+    war_years = set()
+    for w in all_wars(camp):
+        if not w.get("player") or not w.get("start_year"):
+            continue
+        sy = w["start_year"]
+        ey = w.get("end_year") or camp["end"]
+        for y in range(sy, ey + 1):
+            war_years.add(y)
+    epi_years = set()
+    for y in camp.get("years") or []:
+        epr = (camp["facts"].get(y) or {}).get("epidemic") or {}
+        if not epr.get("active"):
+            continue
+        outs = epr.get("outbreaks") or []
+        if not outs:
+            continue
+        st = person.get("state") or ""
+        if any((not st) or (not o.get("states")) or (st in o["states"]) for o in outs):
+            epi_years.add(y)
+
+    # 在 20~45 岁窗口判定是否触发一次阶级跨越
+    mobility = None
+    max_scan_age = min(45, max(0, camp["end"] - fy))
+    if max_scan_age >= 22:
+        up_min_age_lm = 24 + (seed % 10)
+        up_min_age_mu = 28 + (seed % 10)
+        for age in range(20, max_scan_age + 1):
+            y = fy + age
+            avg_y = _avg_sol_at(camp, y)
+            if avg_y is None:
+                continue
+            sol_ratio = (avg_y / avg0) if avg0 > 0 else 1.0
+            laws_y = (camp["facts"].get(y) or {}).get("laws") or set()
+            has_school = bool(laws_y & {
+                "law_public_schools", "law_private_schools", "law_religious_schools",
+            })
+            no_serfdom = ("law_serfdom" not in laws_y)
+            open_econ = bool(laws_y & {
+                "law_laissez_faire", "law_interventionism",
+                "law_commercialized_agriculture", "law_cooperative_ownership",
+            })
+            lit_ok = (person.get("literacy") or 0) >= 15
+
+            # 1) 向上跨越
+            up_score = 0
+            if sol_ratio >= 1.35:
+                up_score += 2
+            elif sol_ratio >= 1.18:
+                up_score += 1
+            if has_school or lit_ok:
+                up_score += 1
+            if no_serfdom and open_econ:
+                up_score += 1
+            if (start_tier == "lower" and avg_y >= 13.0) or (
+                    start_tier == "middle" and avg_y >= 18.0):
+                up_score += 1
+
+            if start_tier == "lower" and age >= up_min_age_lm and up_score >= 3:
+                roles = _TIER_UP_ROLES[("lower", "middle")]
+                new_role = roles[seed % len(roles)]
+                reason = ("受惠于国民生活水平攀升与教育普及，凭技艺与积蓄站稳脚跟"
+                          if (has_school or lit_ok)
+                          else "乘实业扩张与国民生活水平走高之势，凭手艺与积蓄站稳脚跟")
+                mobility = {
+                    "year": y, "age": age, "direction": "up",
+                    "from_tier": "lower", "to_tier": "middle",
+                    "new_role": new_role, "reason": reason,
+                }
+                break
+            if start_tier == "middle" and age >= up_min_age_mu and up_score >= 4 and avg_y >= 16.0:
+                roles = _TIER_UP_ROLES[("middle", "upper")]
+                new_role = roles[seed % len(roles)]
+                reason = "乘实业兴起与经济扩张之势，积资入股跻身地方上层"
+                mobility = {
+                    "year": y, "age": age, "direction": "up",
+                    "from_tier": "middle", "to_tier": "upper",
+                    "new_role": new_role, "reason": reason,
+                }
+                break
+
+            # 2) 向下跌落
+            if start_tier == "upper":
+                regime_hit = bool(laws_y & {
+                    "law_council_republic", "law_collectivized_agriculture",
+                    "law_command_economy",
+                })
+                if regime_hit or sol_ratio <= 0.85 or (y in war_years and y in epi_years):
+                    roles = _TIER_DOWN_ROLES[("upper", "middle")]
+                    new_role = roles[seed % len(roles)]
+                    reason = ("因政体改制与产业重整，旧业缩水难以为继"
+                              if regime_hit else "逢时局动荡与年景衰敝，家业缩水难支")
+                    mobility = {
+                        "year": y, "age": age, "direction": "down",
+                        "from_tier": "upper", "to_tier": "middle",
+                        "new_role": new_role, "reason": reason,
+                    }
+                    break
+            elif start_tier == "middle":
+                if sol_ratio <= 0.85 or (y in war_years and y in epi_years):
+                    roles = _TIER_DOWN_ROLES[("middle", "lower")]
+                    new_role = roles[seed % len(roles)]
+                    reason = "逢年景衰敝与战疫冲击，铺面/职事难以为继"
+                    mobility = {
+                        "year": y, "age": age, "direction": "down",
+                        "from_tier": "middle", "to_tier": "lower",
+                        "new_role": new_role, "reason": reason,
+                    }
+                    break
+
+    # 逐年计算个人 SoL
+    sol_by_year = {}
+    tier_by_year = {}
+    leap_y = mobility["year"] if mobility else None
+    to_tier = mobility["to_tier"] if mobility else start_tier
+    for y in range(fy, end_limit + 1):
+        age = y - fy
+        avg_y = _avg_sol_at(camp, y) or avg0
+        if leap_y is not None and y >= leap_y:
+            tier = to_tier
+            t_blend = min(1.0, (y - leap_y + 1) / 3.0)
+            factor = (_TIER_FACTOR[start_tier] * (1.0 - t_blend)
+                      + _TIER_FACTOR[to_tier] * t_blend)
+        else:
+            tier = start_tier
+            factor = _TIER_FACTOR[start_tier]
+        tier_by_year[y] = tier
+        if age == 0:
+            sol_by_year[y] = round(birth_sol, 1)
+            continue
+        target = avg_y * factor
+        if age < 15:
+            w = age / 15.0
+            base = birth_sol * (1.0 - w) + target * w
+        else:
+            base = target
+        wave = 0.08 * math.sin(age * 0.43 + (seed % 97))
+        shock = 0.0
+        if y in war_years:
+            shock -= 0.4 if tier == "upper" else 0.6
+        if y in epi_years:
+            shock -= 0.8
+        val = base * (1.0 + wave) + shock
+        floor = _TIER_FLOOR[tier] if age >= 15 else 1.0
+        sol_by_year[y] = round(max(floor, val), 1)
+
+    if mobility is not None:
+        ly = mobility["year"]
+        mobility["sol_before"] = sol_by_year.get(ly - 1, birth_sol)
+        mobility["sol_after"] = sol_by_year.get(min(end_limit, ly + 2),
+                                                sol_by_year.get(ly, birth_sol))
+
+    end_ref_y = min(camp["end"], person["death_year"])
+    return {
+        "tier_start": start_tier,
+        "tier_end": tier_by_year.get(end_ref_y, to_tier),
+        "mobility": mobility,
+        "sol_by_year": sol_by_year,
+        "end_sol": sol_by_year.get(end_ref_y, birth_sol),
+        "avg_sol_start": round(avg0, 1),
+        "avg_sol_end": round(_avg_sol_at(camp, end_ref_y) or avg0, 1),
+    }
 
 
 def life_nodes(camp, person, bio_mode=None):
@@ -1536,9 +1754,18 @@ def life_nodes(camp, person, bio_mode=None):
             "event": event, "link": link, "source": source, "func": func,
         })
 
+    sol_map = person.get("sol_by_year") or {}
+    mob = person.get("mobility")
+
     def sol_at(age):
-        f = camp["facts"].get(fy + age)
-        return (f or {}).get("sol") or person["sol"]
+        y = fy + age
+        p = sol_map.get(y)
+        n = _avg_sol_at(camp, y)
+        if p is not None and n is not None:
+            return f"个人生活水平 {p:.1f}（当年全国均值 {n:.1f}）"
+        if p is not None:
+            return f"个人生活水平 {p:.1f}"
+        return f"当年全国均值 {n:.1f}" if n is not None else f"生活水平 {person['sol']}"
 
     def rate_at(age, field):
         """节点链接取当年家庭访谈数值, 该年缺失时回退开局年数值。"""
@@ -1548,11 +1775,18 @@ def life_nodes(camp, person, bio_mode=None):
 
     fi = camp["first"].get("family") or {}
     pop_type = fi.get("pop_type") or ""
-    tier = _family_tier(pop_type)
+    tier = person.get("tier_start") or _family_tier(pop_type)
+    base_role = J.POP_TYPE_NAMES.get(pop_type, person["father_job"])
+
+    def role_at(age):
+        if mob and age >= mob["age"]:
+            return mob["new_role"]
+        return base_role
 
     add(0, person["place"], "初生",
         f"出生在{person['place']}的{person['father_job']}人家，家中排行第{person['rank_in_family']}",
-        f"当年全国人口 {_fmt_pop(camp['first']['pop'])}，家庭生活水平 {person['sol']}",
+        f"当年全国人口 {_fmt_pop(camp['first']['pop'])}，"
+        f"出身生活水平 {person['sol']}（全国均值 {person.get('avg_sol_start', '—')}）",
         "family_interview", "立人物")
 
     if mode == "short":
@@ -1569,7 +1803,7 @@ def life_nodes(camp, person, bio_mode=None):
         if max_age >= 3:
             add(max_age, person["place"], "幼童",
                 f"{end} 年的寻常家景，家里照旧按时节采买日常用度",
-                f"{end} 年全国人口 {_fmt_pop(camp['last']['pop'])}，生活水平 {camp['last']['sol']}",
+                f"{end} 年全国人口 {_fmt_pop(camp['last']['pop'])}，{sol_at(max_age)}",
                 "sol", "收束")
 
     school = person.get("education_law") not in ("", "law_no_schools")
@@ -1595,9 +1829,9 @@ def life_nodes(camp, person, bio_mode=None):
         youth_ev = f"在{person['place']}入行做{person['father_job']}，初次独立领薪"
     else:
         youth_ev = f"在{person['place']}做{person['father_job']}，第一次自己领工钱"
-    add(15, person["place"], J.POP_TYPE_NAMES.get(pop_type, person["father_job"]),
+    add(15, person["place"], base_role,
         youth_ev,
-        f"当年生活水平 {sol_at(15)}",
+        sol_at(15),
         "professions", "转身份")
 
     if tier == "upper":
@@ -1619,6 +1853,19 @@ def life_nodes(camp, person, bio_mode=None):
         "长子或长女出生，家计添了一副碗筷",
         f"当年全国出生率 {rate_at(26, 'birth_rate') or '—'}%{birth_mille}",
         "children_count", "压时代")
+
+    if mob and mob["age"] <= max_age:
+        f_zh = _TIER_ZH[mob["from_tier"]]
+        t_zh = _TIER_ZH[mob["to_tier"]]
+        verb = "跨越至" if mob["direction"] == "up" else "滑落至"
+        chg = "升至" if mob["direction"] == "up" else "降至"
+        avg_m = _avg_sol_at(camp, mob["year"])
+        avg_tail = f"（当年全国均值 {avg_m:.1f}）" if avg_m is not None else ""
+        add(mob["age"], person["place"],
+            f"{f_zh}→{t_zh}（{mob['new_role']}）",
+            f"{mob['reason']}，由{f_zh}{verb}{t_zh}，改作{mob['new_role']}",
+            f"个人生活水平由 {mob['sol_before']:.1f} {chg} {mob['sol_after']:.1f}{avg_tail}",
+            "mobility", "阶级跨越")
 
     for w in all_wars(camp):
         if not w["player"] or not w["start_year"]:
@@ -1670,32 +1917,34 @@ def life_nodes(camp, person, bio_mode=None):
             break
 
     if is_full:
-        if person["gender"] == "male" and person["father_job"] in ("劳工", "农民", "自给农"):
+        cur_end_tier = person.get("tier_end") or tier
+        if person["gender"] == "male" and cur_end_tier == "lower" and person["father_job"] in ("劳工", "农民", "自给农"):
             add(47, person["place"], "老工匠",
                 "劳作多年后体力渐衰，改做轻省零活",
-                f"当年生活水平 {sol_at(47)}",
+                sol_at(47),
                 "hazard_excess_pct", "收束")
         add(60, person["place"], "祖母" if person["gender"] == "female" else "祖父",
             "年届花甲，与子女同住或守着旧宅过日子",
-            f"当年生活水平 {sol_at(60)}",
+            sol_at(60),
             "sol", "收束")
         add(person["death_age"], person["place"], "终老",
             f"在{person['place']}去世，享年 {person['death_age']} 岁",
-            f"当年死亡率 {rate_at(person['death_age'], 'death_rate') or '—'}%，"
-            f"高危劳动 {rate_at(person['death_age'], 'hazard') or '—'}%",
+            f"{sol_at(person['death_age'])}；当年死亡率 {rate_at(person['death_age'], 'death_rate') or '—'}%",
             "death_rate_pct", "收尾")
     elif mode == "truncate" and max_age >= 10:
         if not any(n["age"] == max_age for n in nodes):
-            add(max_age, person["place"], J.POP_TYPE_NAMES.get(pop_type, person["father_job"]),
+            add(max_age, person["place"], role_at(max_age),
                 f"{end} 年时年 {max_age} 岁，仍在{person['place']}操持生计与家事，前路未尽",
-                f"{end} 年全国人口 {_fmt_pop(camp['last']['pop'])}，生活水平 {camp['last']['sol']}",
+                f"{end} 年全国人口 {_fmt_pop(camp['last']['pop'])}，{sol_at(max_age)}",
                 "sol", "收束")
 
-    # 同一岁去重（保留更贴时代的那一条），按年份排序
+    # 同一岁去重（保留更贴时代或阶级跨越的那一条），按年份排序
     by_year = {}
     for n in nodes:
         old = by_year.get(n["year"])
-        if old is None or n["func"] in ("压时代", "收尾", "收束"):
+        if old is None or n["func"] in ("阶级跨越", "压时代", "收尾", "收束"):
+            if old is not None and old["func"] == "阶级跨越" and n["func"] != "收尾":
+                continue
             by_year[n["year"]] = n
     return sorted(by_year.values(), key=lambda n: n["year"])[:12]
 
@@ -1707,6 +1956,24 @@ def bio_person_block(camp, person, bio_mode=None):
     change = _bio_change_line(camp)
     cit_tail = f"｜公民权法：{person['cit_law_zh']}" if person['cit_law_zh'] else ""
     rel_tail = f"｜宗教法：{person['rel_law_zh']}" if person['rel_law_zh'] else ""
+    t_start = _TIER_ZH.get(person.get("tier_start") or "lower", "下层")
+    t_end = _TIER_ZH.get(person.get("tier_end") or "lower", t_start)
+    end_ref_y = min(camp["end"], person["death_year"])
+    mob = person.get("mobility")
+    if mob:
+        verb = "跨越至" if mob["direction"] == "up" else "滑落至"
+        traj_line = (
+            f"阶层与生活水平轨迹：出身{t_start}（{person['birth_year']} 年生活水平 {person['sol']}），"
+            f"{mob['year']} 年（{mob['age']} 岁）{mob['reason']}，{verb}{t_end}（改作{mob['new_role']}）；"
+            f"至 {end_ref_y} 年个人生活水平约 {person.get('end_sol', person['sol']):.1f}"
+            f"（同期全国均值 {person.get('avg_sol_start', '—')}→{person.get('avg_sol_end', '—')}）"
+        )
+    else:
+        traj_line = (
+            f"阶层与生活水平轨迹：终身属{t_start}，随国势浮沉，个人生活水平由 {person['birth_year']} 年 "
+            f"{person['sol']} 变至 {end_ref_y} 年约 {person.get('end_sol', person['sol']):.1f}"
+            f"（同期全国均值 {person.get('avg_sol_start', '—')}→{person.get('avg_sol_end', '—')}）"
+        )
     lines = [
         f"{title}" + (f"（{change}）" if change else ""),
         f"姓名：{person['name']}（{person['gender_zh']}，{person['birth_year']} 年生，"
@@ -1714,7 +1981,8 @@ def bio_person_block(camp, person, bio_mode=None):
         f"家世：父为{person['father_job']}，{'供职于' if person['father_job'] in ('教士', '官僚', '军官', '学者') else '受雇于'}"
         f"{person['workplace'] or '本地作坊'}；"
         f"全家 {person['children_count']} 个孩子；家庭识字率 {_pct_text(person['literacy'], 2)}；"
-        f"生活水平 {person['sol']}；恩格尔系数 {person['engel'] or '—'}",
+        f"出身生活水平 {person['sol']}（{t_start}）；恩格尔系数 {person['engel'] or '—'}",
+        traj_line,
         f"族裔：{person['culture']}（{camp['start']} 年占全国人口 {person['culture_pct']:.1f}%）{cit_tail}",
         f"宗教：{person['religion']}（{camp['start']} 年占 {person['religion_pct']:.1f}%）{rel_tail}",
         f"同化：{person['assim_note']}",
