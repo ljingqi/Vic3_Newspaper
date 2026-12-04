@@ -197,9 +197,9 @@ SOCIAL_CLASSES_DIR = (os.path.join(GAME_DIR, "game", "common", "social_classes")
 COUNTRY_DEFINITIONS_DIR = (os.path.join(GAME_DIR, "game", "common",
                                         "country_definitions")
                            if GAME_DIR else "")
-MAP_EDITOR_STATUS = (os.path.join(GAME_DIR, "tools", "mapeditor",
+MAP_EDITOR_STATUS = (os.path.join(GAME_DIR, "game", "tools", "mapeditor",
                                   "map_editor_status.txt") if GAME_DIR else "")
-STATE_REGIONS_DIR = os.path.join(GAME_DIR, "map_data", "state_regions") if GAME_DIR else ""
+STATE_REGIONS_DIR = os.path.join(GAME_DIR, "game", "map_data", "state_regions") if GAME_DIR else ""
 
 _NAME_CACHE = None
 _LOC_ALL = None
@@ -16215,8 +16215,13 @@ def _extract_map_data(melted, snap, ctx, cid, state_ids, names=None,
 
     def _hub_city_name(sid):
         sobj = ctx.state_object(sid)
-        hubs = _hub_names(sobj) if sobj else [None] * 5
-        return hubs[0] if hubs and hubs[0] else None
+        if not sobj:
+            return None
+        for kind in ("city", "port", "farm", "mine", "wood"):
+            name = _hub_name_for(sobj, kind)
+            if name:
+                return name
+        return None
 
     states_detail = {}
     for sid in state_ids:
@@ -16252,7 +16257,9 @@ def _extract_map_data(melted, snap, ctx, cid, state_ids, names=None,
         gdp_disp = gdp
         if gdp_sum and isinstance(_map_nat_gdp, (int, float)) and _map_nat_gdp > 0:
             gdp_disp = _map_nat_gdp * (gdp / gdp_sum)
-        states_detail[rk] = {
+        sobj = ctx.state_object(sid)
+        provs = (sobj.get("provinces") or {}).get("provinces") if sobj else None
+        det_item = {
             "name": st_name,
             "hub": _hub_city_name(sid),
             "gdp": round(gdp_disp * _map_rate, 0),
@@ -16260,6 +16267,9 @@ def _extract_map_data(melted, snap, ctx, cid, state_ids, names=None,
             "culture": cult_top,
             "religion": rel_top,
         }
+        if isinstance(provs, list) and provs:
+            det_item["provs"] = provs
+        states_detail[rk] = det_item
 
     return {
         "year": snap.get("year"),
