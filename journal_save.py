@@ -1457,8 +1457,15 @@ def _extract_country_fiscal(country):
              if len(weekly_expenses) > 11
              and isinstance(weekly_expenses[11], (int, float))
              else 0.0)
+    # Weekly slot 13 is national welfare payments (Poor Laws / Wage Subsidies /
+    # Old Age Pension / Chiefs Distribute Aid).
+    welfare = (float(weekly_expenses[13])
+               if len(weekly_expenses) > 13
+               and isinstance(weekly_expenses[13], (int, float))
+               and weekly_expenses[13] > 0
+               else 0.0)
     known = (army + navy + bureaucracy + university + arts + construction
-             + subsidies + interest + pacts)
+             + subsidies + welfare + interest + pacts)
     other = max(0.0, gross_expense - known)
     balance = gross_income - gross_expense
 
@@ -1473,6 +1480,7 @@ def _extract_country_fiscal(country):
         "arts": arts,
         "construction": construction,
         "subsidies": subsidies,
+        "welfare": welfare,
         "interest": interest,
         "pacts": pacts,
         "other": other,
@@ -4159,7 +4167,7 @@ def _family_from_pop(pop, region_name, region_key=None, ig_slots=None,
                      pop_needs=None, hub_names=None, price_map=None, vital=None,
                      movement_names=None, workplace_ownership=None,
                      state_obj=None, building_ctx=None,
-                     children_seed=None, wife_works=False):
+                     children_seed=None, wife_works=False, welfare_law=None):
     """把单个 pop 对象整理成「家庭采访」数据块。"""
     wf = pop.get("workforce") or 0
     dep = pop.get("dependents") or 0
@@ -4184,10 +4192,12 @@ def _family_from_pop(pop, region_name, region_key=None, ig_slots=None,
     wb = pop.get("weekly_budget") or []
     income = sum(v for v in wb if isinstance(v, (int, float)) and v > 0)
     expense = -sum(v for v in wb if isinstance(v, (int, float)) and v < 0)
+    welf_label = _journal.welfare_labels(welfare_law)[0]
     income_parts = []
     for idx, name in _FAMILY_INCOME_SLOTS:
         if idx < len(wb) and isinstance(wb[idx], (int, float)) and wb[idx]:
-            income_parts.append(f"{name} {wb[idx]:.2f}")
+            lbl = welf_label if idx == 3 else name
+            income_parts.append(f"{lbl} {wb[idx]:.2f}")
     expense_parts = []
     for idx, name in _FAMILY_EXPENSE_SLOTS:
         if idx < len(wb) and isinstance(wb[idx], (int, float)) and wb[idx]:
@@ -4312,6 +4322,7 @@ def _family_from_pop(pop, region_name, region_key=None, ig_slots=None,
             elif hub_names:
                 hub_name = hub_names[HUB_ORDER.index(hub_cat)]
     return {
+        "welfare_law": welfare_law,
         "location": pop.get("location"),
         "workplace_id": pop.get("workplace"),
         "region_name": region_name,
@@ -5508,6 +5519,8 @@ def _pick_interview_set(data, state_ids, ig_slots=None, building_map=None, price
                      if region_key else 0.0)
     devastation = (state_obj.get("devastation") or 0.0) if state_obj else 0.0
     laws = query_laws(data, cid)
+    welfare_law = next((l for l in (laws or ())
+                        if l in _journal._WELFARE_LAW_LABELS), None)
     # 游戏中妇女默认计入受抚养人口; 有「女性工作/妇女选举权」法律时才计入劳动力
     wife_works = bool(set(laws or []) & {"law_women_in_the_workplace",
                                          "law_womens_suffrage"})
@@ -5558,7 +5571,8 @@ def _pick_interview_set(data, state_ids, ig_slots=None, building_map=None, price
                              bits=bits, schools_inv=schools_inv,
                              building_group=building_group, active_pms=active_pms,
                              institutions_active=bool(incorporation and incorporation >= 1)),
-                  movement_names=movement_names, workplace_ownership=own_block)
+                  movement_names=movement_names, workplace_ownership=own_block,
+                  welfare_law=welfare_law)
     family = _family_from_pop(
         lowest,
         children_seed=f"{seed_year or '?'}|{cid}|family|{bid or sid}",
@@ -9307,7 +9321,8 @@ def _pool_price_data(melted, snap, ctx, rnd, country, cid, data):
             if _fi.get("social_class") == "lower_class":
                 _fi["budget_rates"]["dividends"] = 0.0
             _fx = _fx_rate(snap, unit)
-            _bl = _journal._family_budget_lines(_fi, unit, _fx)
+            _bl = _journal._family_budget_lines(
+                _fi, unit, _fx, laws=snap.get("active_laws"))
             household.extend(_bl)
             household.extend(_journal._household_tension_lines(_fi, unit, _fx))
         except Exception:
@@ -10860,7 +10875,7 @@ def _crime_good_evidence_text(gkey, gm):
     return f"与{ gm['zh'].get(gkey, gkey) }有关的物证痕迹", None
 
 
-def _crime_income_main(pop):
+def _crime_income_main(pop, laws=None):
     """入息主来源 (weekly_budget 收入分量 0~6 取最大)。"""
     wb = (pop or {}).get("weekly_budget")
     if not isinstance(wb, list) or not wb:
@@ -10870,6 +10885,8 @@ def _crime_income_main(pop):
                key=lambda kv: kv[1], default=None)
     if not best:
         return None
+    if best[0] == 3 and laws:
+        return _journal.welfare_labels(laws)[0]
     return _CRIME_INCOME_SLOT_NAMES[best[0]]
 
 

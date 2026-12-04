@@ -3055,6 +3055,27 @@ def revenue_share_bits(fiscal, min_pct=0.05):
     return bits
 
 
+# 福利法律 → (家庭福利收入分项名, 国家财政福利支出名)
+_WELFARE_LAW_LABELS = {
+    "law_poor_laws": ("济贫救济金", "济贫支出"),
+    "law_wage_subsidies": ("工资补贴", "福利工资补贴"),
+    "law_old_age_pension": ("养老金", "养老金支出"),
+    "law_chiefs_distribute_aid": ("酋长救济", "部落救济"),
+}
+
+
+def welfare_labels(laws=None):
+    """按现行福利法返回 (家庭福利收入名, 国家福利支出名)。"""
+    if isinstance(laws, str):
+        laws = (laws,)
+    if laws:
+        for law in laws:
+            hit = _WELFARE_LAW_LABELS.get(law)
+            if hit:
+                return hit
+    return ("福利救济", "社会福利")
+
+
 def _fiscal_lines(data):
     """Render the national fiscal block for the yearly economy section.
 
@@ -3091,11 +3112,13 @@ def _fiscal_lines(data):
                 tax_bits.append(f"{label}{value:.1f}%")
         if tax_bits:
             lines.append("- 税项占税收：" + "、".join(tax_bits))
+    _, welfare_spend_label = welfare_labels(data.get("active_laws"))
     spend_bits = []
     for key, label in (("army", "陆军支出"), ("navy", "海军支出"),
                        ("bureaucracy", "官僚"), ("university", "大学"),
                        ("arts", "艺术学院"), ("construction", "建设"),
-                       ("subsidies", "补贴"), ("interest", "国债利息"),
+                       ("subsidies", "补贴"), ("welfare", welfare_spend_label),
+                       ("interest", "国债利息"),
                        ("pacts", "外交协定"), ("other", "其他")):
         value = (fiscal.get("spending_shares") or {}).get(key)
         if isinstance(value, (int, float)) and value > 0:
@@ -4372,7 +4395,7 @@ def _family_roster(data, fi, role):
             "children": children}
 
 
-def _family_budget_lines(fi, unit, rate=None):
+def _family_budget_lines(fi, unit, rate=None, laws=None):
     """受访家庭账本 (新口径): 人均率 × 家庭构成。
     户主 1 劳动力; 配偶是否计入劳动力由女权法律决定 (默认受抚养);
     子女 N 计入受抚养。妇女默认属受抚养人口, 故受抚养数 = 子女 + (妻不工作)。
@@ -4404,7 +4427,8 @@ def _family_budget_lines(fi, unit, rate=None):
         inc_items.append(f"眷属收入约{_m(dep_inc)}")
     welf = _amt("welfare", workers)
     if welf > 1e-9:
-        inc_items.append(f"福利救济约{_m(welf)}")
+        welf_label, _ = welfare_labels(fi.get("welfare_law") or laws)
+        inc_items.append(f"{welf_label}约{_m(welf)}")
     # 方案D2 (2026-08-27): 下层阶级无论游戏数据如何一律不显示分红/投资收入
     # (穷 pop 没有钱投资), 金额同时从收入总额中扣除, 明细与合计保持一致;
     # 中上阶级保留真实或合成的分红 (无科技门槛)。旧快照缓存在此兜底,
@@ -6948,7 +6972,7 @@ def render_family(data, style=None):
     pop_total = (workforce or 0) + (dependents or 0)
     if fi.get("budget_rates"):
         L.extend(_family_scale_lines(fi))
-        L.extend(_family_budget_lines(fi, unit, rate))
+        L.extend(_family_budget_lines(fi, unit, rate, laws=data.get("active_laws")))
     else:
         if dr is not None:
             L.append(f"- 该人群人口构成：共约{pop_total}人（劳动力{workforce}人，"
@@ -7121,7 +7145,7 @@ def render_peer(data, style=None):
     pop_total = (workforce or 0) + (dependents or 0)
     if peer.get("budget_rates"):
         L.extend(_family_scale_lines(peer))
-        L.extend(_family_budget_lines(peer, unit, rate))
+        L.extend(_family_budget_lines(peer, unit, rate, laws=data.get("active_laws")))
     else:
         if dr is not None:
             L.append(f"- 该人群人口构成：共约{pop_total}人（劳动力{workforce}人，"
@@ -7278,7 +7302,7 @@ def render_unemployed(data, style=None):
     pop_total = (workforce or 0) + (dependents or 0)
     if uni.get("budget_rates"):
         L.extend(_family_scale_lines(uni))
-        L.extend(_family_budget_lines(uni, unit, rate))
+        L.extend(_family_budget_lines(uni, unit, rate, laws=data.get("active_laws")))
     else:
         if dr is not None:
             L.append(f"- 该人群人口构成：共约{pop_total}人（劳动力{workforce}人，"

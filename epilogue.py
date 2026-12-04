@@ -836,11 +836,14 @@ def _fiscal_lines(camp, period):
         if tax_bits:
             rows.append(f"税项（{last_year}年）：" + "、".join(tax_bits) + "。")
     spending = last.get("spending_shares") or {}
+    last_laws = (camp["facts"].get(last_year) or {}).get("active_laws")
+    _, welfare_spend_label = J.welfare_labels(last_laws)
     spend_bits = []
     for key, label in (("army", "陆军支出"), ("navy", "海军支出"),
                        ("bureaucracy", "官僚"), ("university", "大学"),
                        ("arts", "艺术学院"), ("construction", "建设"),
-                       ("subsidies", "补贴"), ("interest", "国债利息"),
+                       ("subsidies", "补贴"), ("welfare", welfare_spend_label),
+                       ("interest", "国债利息"),
                        ("pacts", "外交协定"), ("other", "其他")):
         value = spending.get(key)
         if isinstance(value, (int, float)) and value > 0:
