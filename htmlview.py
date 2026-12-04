@@ -309,6 +309,8 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
 .lw-chart{display:block}
 .lw-host{width:100%;height:460px}
 .lw-host .tv-lightweight-charts{width:100%}
+.lw-host table{margin:0;border-collapse:separate;max-width:none}
+.lw-host th,.lw-host td{border:none;padding:0;background:transparent;text-align:left}
 .lw-legend{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:12.5px;color:var(--ink-soft);margin:0 0 6px}
 .lw-legend .lw-period{color:var(--accent);font-weight:700}
 .lw-legend .lw-quote{font-variant-numeric:tabular-nums}
