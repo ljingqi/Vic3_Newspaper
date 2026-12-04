@@ -33,6 +33,8 @@ tools/*
 !tools/build_state_food_palette.py
 !tools/build_food_zones.py
 !tools/build_province_grid.py
+!tools/build_life_db.py
+!tools/audit_life_db.py
 !tools/gen_country_sphere.py
 !tools/test_style_sphere.py
 !tools/test_section_normalize.py
