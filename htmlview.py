@@ -1568,24 +1568,75 @@ def _write_history_json(base_dir, charts):
 
 # ---------------------------------------------------------------------------
 # 社论疆域图 (报纸): 服务端 matplotlib 渲染 SVG, 内嵌进阅读页
-# 数据来自 data/raw_<年>.json 的 "map" 字段 + 仓库根 state_geojson.json 几何。
-# state_geojson.json 由 tools/build_state_shapes.py (QGIS Python 环境, 含
-# GDAL Polygonize + shapely) 一次性生成: {width, height, features:
-# [{id, polys: [[[x,y],...], ...], point: [x,y](内陆代表点)}]}。
-# 纯海域州 (STATE_*_SEA 等) 已在构建时剔除, 海洋由渲染底层海色矩形呈现。
+# 优先加载 data/map_province_grid.npz + data/map_province_meta.json（由
+# tools/build_province_grid.py 从游戏原生 8192x3616 provinces.png 构建，
+# 支持分裂州区块级精度 + 拓扑共享弧 Chaikin 平滑）；若缺失则降级回仓库根
+# state_geojson.json。
 # ---------------------------------------------------------------------------
 
 _MAP_SHAPES = None
 
 
+def _expand_province_ranges(provs):
+    """将 V3 存档游程编码 [start, extra, ...] 展开为区块 pid 列表。"""
+    if not provs:
+        return []
+    out = []
+    n = len(provs)
+    i = 0
+    while i + 1 < n:
+        st = int(provs[i])
+        ex = int(provs[i + 1])
+        out.extend(range(st, st + ex + 1))
+        i += 2
+    return out
+
+
 def _map_shapes():
-    """加载州域几何缓存 (state_geojson.json) 并转成便捷索引:
-      {"shapes": {STATE_XXX: [Nx2 数组, ...]}, "points": {STATE_XXX: [x,y]},
-       "width": W, "height": H}
-    缺失/解析失败返回 None。"""
+    """加载地图几何数据:
+    优先返回全分辨率区块栅格模式 ("mode": "grid")，缺失时回退到旧版
+    state_geojson.json ("mode": "geojson")。均缺失或解析失败返回 None。"""
     global _MAP_SHAPES
     if _MAP_SHAPES is not None:
         return _MAP_SHAPES
+
+    npz_p = os.path.join(SCRIPT_DIR, "data", "map_province_grid.npz")
+    meta_p = os.path.join(SCRIPT_DIR, "data", "map_province_meta.json")
+    if os.path.exists(npz_p) and os.path.exists(meta_p):
+        try:
+            with np.load(npz_p) as z:
+                grid = z["grid"]
+            with open(meta_p, encoding="utf-8") as f:
+                meta = json.load(f)
+            region_to_pids = meta.get("region_to_pids") or {}
+            region_list = sorted(region_to_pids.keys())
+            max_pid = 0
+            for pids in region_to_pids.values():
+                if pids:
+                    mp = max(pids)
+                    if mp > max_pid:
+                        max_pid = mp
+            base_lut = np.zeros(max_pid + 2, dtype=np.int32)
+            for idx, rk in enumerate(region_list):
+                lbl = 10000 + idx
+                for pid in region_to_pids[rk]:
+                    base_lut[pid + 1] = lbl
+            _MAP_SHAPES = {
+                "mode": "grid",
+                "grid": grid,
+                "width": int(meta.get("width") or grid.shape[1]),
+                "height": int(meta.get("height") or grid.shape[0]),
+                "region_to_pids": region_to_pids,
+                "region_bbox": meta.get("region_bbox") or {},
+                "region_point": meta.get("region_point") or {},
+                "points": meta.get("region_point") or {},
+                "region_list": region_list,
+                "base_lut": base_lut,
+            }
+            return _MAP_SHAPES
+        except (OSError, ValueError, KeyError):
+            pass
+
     p = os.path.join(SCRIPT_DIR, "state_geojson.json")
     if os.path.exists(p):
         try:
@@ -1604,9 +1655,13 @@ def _map_shapes():
                 pt = feat.get("point")
                 if pt and len(pt) == 2:
                     points[rid] = pt
-            _MAP_SHAPES = {"shapes": shapes, "points": points,
-                           "width": raw.get("width") or 2048,
-                           "height": raw.get("height") or 904}
+            _MAP_SHAPES = {
+                "mode": "geojson",
+                "shapes": shapes,
+                "points": points,
+                "width": raw.get("width") or 2048,
+                "height": raw.get("height") or 904,
+            }
             return _MAP_SHAPES
         except (OSError, ValueError):
             pass
@@ -1626,8 +1681,319 @@ def _load_year_map_data(base_dir, year):
         return None
 
 
-def _map_viewport(regions, shapes, pad=0.15):
-    """若干州域键 → 视野框 (x0,y0,x1,y1) (降采样像素坐标, 外扩 pad)。"""
+def _chaikin_open(pts, iters=2):
+    """端点固定的 Chaikin 切角平滑（保持共享弧拓扑节点不漂移）。"""
+    if len(pts) <= 2:
+        return pts
+    cur = pts
+    for _ in range(iters):
+        nxt = [cur[0]]
+        for i in range(len(cur) - 1):
+            x0, y0 = cur[i]
+            x1, y1 = cur[i + 1]
+            nxt.append((0.75 * x0 + 0.25 * x1, 0.75 * y0 + 0.25 * y1))
+            nxt.append((0.25 * x0 + 0.75 * x1, 0.25 * y0 + 0.75 * y1))
+        nxt.append(cur[-1])
+        cur = nxt
+    return cur
+
+
+def _chaikin_closed(pts, iters=2):
+    """闭合环（无交点的独立岛屿/湖泊）Chaikin 平滑。"""
+    n = len(pts)
+    if n < 3:
+        return pts
+    cur = pts
+    for _ in range(iters):
+        nxt = []
+        m = len(cur)
+        for i in range(m):
+            x0, y0 = cur[i]
+            x1, y1 = cur[(i + 1) % m]
+            nxt.append((0.75 * x0 + 0.25 * x1, 0.75 * y0 + 0.25 * y1))
+            nxt.append((0.25 * x0 + 0.75 * x1, 0.25 * y0 + 0.75 * y1))
+        cur = nxt
+    return cur
+
+
+def _rdp_simplify(pts, tol):
+    """Ramer-Douglas-Peucker 折线简化（保持首尾端点不变）。"""
+    if len(pts) <= 2 or tol <= 0:
+        return pts
+    tol2 = tol * tol
+    stack = [(0, len(pts) - 1)]
+    keep = [False] * len(pts)
+    keep[0] = True
+    keep[-1] = True
+    while stack:
+        a, b = stack.pop()
+        if b - a <= 1:
+            continue
+        ax, ay = pts[a]
+        bx, by = pts[b]
+        dx, dy = bx - ax, by - ay
+        d2 = dx * dx + dy * dy
+        best_i = -1
+        best_dist = -1.0
+        for i in range(a + 1, b):
+            px, py = pts[i]
+            if d2 == 0.0:
+                dist = (px - ax) ** 2 + (py - ay) ** 2
+            else:
+                t = ((px - ax) * dx + (py - ay) * dy) / d2
+                if t < 0.0:
+                    t = 0.0
+                elif t > 1.0:
+                    t = 1.0
+                qx, qy = ax + t * dx, ay + t * dy
+                dist = (px - qx) ** 2 + (py - qy) ** 2
+            if dist > best_dist:
+                best_dist = dist
+                best_i = i
+        if best_dist > tol2 and best_i >= 0:
+            keep[best_i] = True
+            stack.append((a, best_i))
+            stack.append((best_i, b))
+    return [pts[i] for i, k in enumerate(keep) if k]
+
+
+def _extract_smooth_polygons(crop, vx0, vy0, stride=1, chaikin_iters=2, simplify_tol=0.55):
+    """从标签栅格 crop (H, W) 提取拓扑无缝的平滑多边形环。
+    返回 {label_id: [ring_ndarray, ...]}，其中每个 ring 是 Nx2 全局像素坐标；
+    外环与内环（湖泊/飞地）保持相反绕向，可直接拼成 matplotlib Path 镂空渲染。"""
+    H, W = crop.shape
+    pad = np.zeros((H + 2, W + 2), dtype=crop.dtype)
+    pad[1:-1, 1:-1] = crop
+
+    # 1. 向量化找出所有不同标签间的水平/垂直边界微段
+    top_diff = pad[1:-1, 1:-1] != pad[:-2, 1:-1]
+    bot_diff = pad[1:-1, 1:-1] != pad[2:, 1:-1]
+    left_diff = pad[1:-1, 1:-1] != pad[1:-1, :-2]
+    right_diff = pad[1:-1, 1:-1] != pad[1:-1, 2:]
+
+    # 2. 按标签收集有向边（保持当前标签区域在前进方向的右侧），同时建立全局无向边图
+    #    用于识别三岔/多岔拓扑交点（deg != 2）
+    dir_edges = {}
+    undir_adj = {}
+
+    def _add_undir(u, v):
+        s = undir_adj.get(u)
+        if s is None:
+            undir_adj[u] = {v}
+        else:
+            s.add(v)
+        s = undir_adj.get(v)
+        if s is None:
+            undir_adj[v] = {u}
+        else:
+            s.add(u)
+
+    def _add_dir(lbl, u, v):
+        d = dir_edges.get(lbl)
+        if d is None:
+            dir_edges[lbl] = {u: [v]}
+        else:
+            lst = d.get(u)
+            if lst is None:
+                d[u] = [v]
+            else:
+                lst.append(v)
+
+    ys, xs = np.nonzero(top_diff)
+    lbls = crop[ys, xs]
+    for r, c, lbl in zip(ys.tolist(), xs.tolist(), lbls.tolist()):
+        if lbl:
+            u, v = (c, r), (c + 1, r)
+            _add_dir(lbl, u, v)
+            _add_undir(u, v)
+
+    ys, xs = np.nonzero(bot_diff)
+    lbls = crop[ys, xs]
+    for r, c, lbl in zip(ys.tolist(), xs.tolist(), lbls.tolist()):
+        if lbl:
+            u, v = (c + 1, r + 1), (c, r + 1)
+            _add_dir(lbl, u, v)
+            _add_undir(u, v)
+
+    ys, xs = np.nonzero(left_diff)
+    lbls = crop[ys, xs]
+    for r, c, lbl in zip(ys.tolist(), xs.tolist(), lbls.tolist()):
+        if lbl:
+            u, v = (c, r + 1), (c, r)
+            _add_dir(lbl, u, v)
+            _add_undir(u, v)
+
+    ys, xs = np.nonzero(right_diff)
+    lbls = crop[ys, xs]
+    for r, c, lbl in zip(ys.tolist(), xs.tolist(), lbls.tolist()):
+        if lbl:
+            u, v = (c + 1, r), (c + 1, r + 1)
+            _add_dir(lbl, u, v)
+            _add_undir(u, v)
+
+    junctions = {v for v, nbrs in undir_adj.items() if len(nbrs) != 2}
+    arc_cache = {}
+
+    def _smooth_arc(pts):
+        # 用规范方向做缓存键，确保相邻两个州共享完全一致的平滑顶点序列
+        fwd = pts[0] <= pts[-1]
+        key = tuple(pts) if fwd else tuple(reversed(pts))
+        cached = arc_cache.get(key)
+        if cached is None:
+            sm = _chaikin_open(list(key), chaikin_iters)
+            sm = _rdp_simplify(sm, simplify_tol)
+            arc_cache[key] = sm
+            cached = sm
+        return cached if fwd else list(reversed(cached))
+
+    result = {}
+    for lbl, emap in dir_edges.items():
+        # 复制出边列表，追踪所有闭合环
+        rem = {u: list(vs) for u, vs in emap.items()}
+        rings = []
+        for start_u in list(rem.keys()):
+            while rem.get(start_u):
+                u = start_u
+                v = rem[u].pop()
+                ring = [u, v]
+                prev_u = u
+                cur = v
+                while cur != start_u:
+                    outs = rem.get(cur)
+                    if not outs:
+                        break
+                    if len(outs) == 1:
+                        nxt = outs.pop()
+                    else:
+                        # 棋盘格对角交点消歧：优先向右转（顺时针紧贴本区域内部）
+                        dx, dy = cur[0] - prev_u[0], cur[1] - prev_u[1]
+                        pref = ((-dy, dx), (dx, dy), (dy, -dx))
+                        pick_i = 0
+                        best_rank = 99
+                        for idx_o, cand in enumerate(outs):
+                            cd = (cand[0] - cur[0], cand[1] - cur[1])
+                            rank = pref.index(cd) if cd in pref else 3
+                            if rank < best_rank:
+                                best_rank = rank
+                                pick_i = idx_o
+                        nxt = outs.pop(pick_i)
+                    ring.append(nxt)
+                    prev_u, cur = cur, nxt
+                if len(ring) < 4 or ring[-1] != ring[0]:
+                    continue
+                ring_v = ring[:-1]
+                j_idx = [i for i, pt in enumerate(ring_v) if pt in junctions]
+                if not j_idx:
+                    sm = _chaikin_closed(ring_v, chaikin_iters)
+                    sm = _rdp_simplify(sm + [sm[0]], simplify_tol)[:-1]
+                    if len(sm) < 3:
+                        continue
+                    out_pts = sm
+                else:
+                    n = len(ring_v)
+                    out_pts = []
+                    for k in range(len(j_idx)):
+                        a = j_idx[k]
+                        b = j_idx[(k + 1) % len(j_idx)]
+                        if a < b:
+                            seg = ring_v[a : b + 1]
+                        else:
+                            seg = ring_v[a:] + ring_v[: b + 1]
+                        sm = _smooth_arc(seg)
+                        out_pts.extend(sm[:-1])
+                    if len(out_pts) < 3:
+                        continue
+                arr = np.empty((len(out_pts) + 1, 2), dtype=np.float64)
+                for idx_p, (px, py) in enumerate(out_pts):
+                    arr[idx_p, 0] = vx0 + px * stride
+                    arr[idx_p, 1] = vy0 + py * stride
+                arr[-1] = arr[0]
+                rings.append(arr)
+        if rings:
+            result[lbl] = rings
+    return result
+
+
+def _rings_to_path(rings):
+    """将同一区域的若干闭合环（外环+内环）合成单个 matplotlib Path。"""
+    from matplotlib.path import Path as MplPath
+
+    verts = []
+    codes = []
+    for ring in rings:
+        n = len(ring)
+        if n < 4:
+            continue
+        verts.append(ring)
+        c = np.full(n, MplPath.LINETO, dtype=np.uint8)
+        c[0] = MplPath.MOVETO
+        c[-1] = MplPath.CLOSEPOLY
+        codes.append(c)
+    if not verts:
+        return None
+    return MplPath(np.vstack(verts), np.concatenate(codes))
+
+
+def _map_viewport(regions, shapes, pad=0.15, states_detail=None):
+    """若干州域键 → 视野框 (x0,y0,x1,y1)（像素坐标, 外扩 pad）。"""
+    if shapes.get("mode") == "grid":
+        bboxes = shapes.get("region_bbox") or {}
+        map_w = shapes.get("width") or 8192
+        map_h = shapes.get("height") or 3616
+        # 若包含分裂州，基于实际拥有的区块精确求 bbox；否则直接汇总 region_bbox
+        has_split = bool(states_detail and any(
+            (states_detail.get(r) or {}).get("provs") for r in regions
+        ))
+        x0 = y0 = float("inf")
+        x1 = y1 = float("-inf")
+        if has_split:
+            grid = shapes["grid"]
+            r2p = shapes.get("region_to_pids") or {}
+            own_pids = set()
+            for r in regions:
+                provs = (states_detail.get(r) or {}).get("provs")
+                if provs:
+                    own_pids.update(_expand_province_ranges(provs))
+                else:
+                    own_pids.update(r2p.get(r) or ())
+            if own_pids:
+                # 先用粗略 region_bbox 限定扫描范围，避免全图扫描
+                rx0, ry0, rx1, ry1 = map_w, map_h, 0, 0
+                for r in regions:
+                    bb = bboxes.get(r)
+                    if bb:
+                        rx0 = min(rx0, bb[0]); ry0 = min(ry0, bb[1])
+                        rx1 = max(rx1, bb[2]); ry1 = max(ry1, bb[3])
+                if rx1 > rx0 and ry1 > ry0:
+                    sub = grid[ry0:ry1:2, rx0:rx1:2]
+                    max_p = max(own_pids) + 2
+                    mask_lut = np.zeros(max(max_p, int(sub.max()) + 2), dtype=np.bool_)
+                    for p in own_pids:
+                        if p + 1 < len(mask_lut):
+                            mask_lut[p + 1] = True
+                    ys, xs = np.nonzero(mask_lut[sub])
+                    if len(xs):
+                        x0 = float(rx0 + int(xs.min()) * 2)
+                        x1 = float(rx0 + int(xs.max()) * 2 + 2)
+                        y0 = float(ry0 + int(ys.min()) * 2)
+                        y1 = float(ry0 + int(ys.max()) * 2 + 2)
+        if x1 <= x0 or y1 <= y0:
+            for r in regions:
+                bb = bboxes.get(r)
+                if not bb:
+                    continue
+                x0 = min(x0, bb[0]); y0 = min(y0, bb[1])
+                x1 = max(x1, bb[2]); y1 = max(y1, bb[3])
+        if x1 <= x0 or y1 <= y0:
+            return None
+        dx, dy = (x1 - x0) * pad, (y1 - y0) * pad
+        return (
+            max(0.0, x0 - dx),
+            max(0.0, y0 - dy),
+            min(float(map_w), x1 + dx),
+            min(float(map_h), y1 + dy),
+        )
+
     x0 = y0 = float("inf")
     x1 = y1 = float("-inf")
     for r in regions:
@@ -1644,20 +2010,19 @@ def _map_viewport(regions, shapes, pad=0.15):
 def render_map_svg(map_data, shapes, fmt="svg"):
     """用 matplotlib 渲染疆域图 (中国地图风格: 米黄底/细边界/标题/图例/
     指北针/比例尺; 主图 + 海外附图; 四色填色; 外国首都圆点; 相邻铁路州连线)。
-    几何来自 state_geojson.json (GDAL Polygonize + shapely, 已剔除海域州,
-    内陆代表点保证标记不落海)。fmt="svg" 返回 <svg>...</svg> 字符串;
-    fmt="png" 返回 PNG bytes (测试/预览用); 渲染失败返回 None。"""
+    优先使用全分辨率区块栅格 + 拓扑共享弧平滑（支持分裂州精确到区块）；
+    若缺失栅格缓存则自动回退到 state_geojson.json。
+    fmt="svg" 返回 <svg>...</svg> 字符串; fmt="png" 返回 PNG bytes; 失败返回 None。"""
     if not map_data or not shapes:
         return None
     try:
         import io
         import math
-        import numpy as np
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
         from matplotlib import font_manager
-        from matplotlib.patches import Polygon as MplPolygon
+        from matplotlib.patches import PathPatch, Polygon as MplPolygon
     except Exception:
         return None
 
@@ -1668,8 +2033,6 @@ def render_map_svg(map_data, shapes, fmt="svg"):
     fam = next((f for f in _CJK_FONTS if f in available), None)
     if fam:
         plt.rcParams["font.sans-serif"] = [fam]
-    # SVG 文本模式: 中文输出为 <text> + font-family (浏览器用系统字体渲染),
-    # 而非默认的字体路径子集 (fonttype=path, 内嵌轮廓在部分浏览器乱码/空白)。
     plt.rcParams["svg.fonttype"] = "none"
     plt.rcParams["axes.unicode_minus"] = False
 
@@ -1688,14 +2051,17 @@ def render_map_svg(map_data, shapes, fmt="svg"):
     cap_rk = map_data.get("capital_region")
     player = map_data.get("player") or ""
     year = map_data.get("year")
-    all_shapes = shapes.get("shapes") or {}
-    points = shapes.get("points") or {}
+    states_detail = map_data.get("states") or {}
+    is_grid = shapes.get("mode") == "grid"
+    points = dict(shapes.get("points") or {})
 
-    view = _map_viewport(main, shapes)
+    view = _map_viewport(main, shapes, pad=0.15, states_detail=states_detail)
     if not view:
         return None
     vx0, vy0, vx1, vy1 = view
     data_w, data_h = vx1 - vx0, vy1 - vy0
+    if data_w <= 0 or data_h <= 0:
+        return None
 
     # 画布尺寸随视野纵横比自适应 (保持横向报纸版面, 纵向国家不至于压扁)
     target_w = 10.0
@@ -1707,14 +2073,6 @@ def render_map_svg(map_data, shapes, fmt="svg"):
     ax.set_aspect("equal")
     ax.axis("off")
 
-    def in_view(poly, v):
-        xs = [p[0] for p in poly]
-        ys = [p[1] for p in poly]
-        return (max(xs) >= v[0] and min(xs) <= v[2]
-                and max(ys) >= v[1] and min(ys) <= v[3])
-
-    # 视野框裁剪: V3 地图 wrap_x=yes, 日界线在地图左右边界, 横跨边界的州
-    # (如俄罗斯/阿拉斯加) 多边形会横贯整幅画面, 必须裁剪到视野框内再绘制。
     _CLIP = None
 
     def _clip_patch(patch):
@@ -1724,101 +2082,180 @@ def render_map_svg(map_data, shapes, fmt="svg"):
                                   transform=ax.transData)
         patch.set_clip_path(_CLIP)
 
-    # 海色背景: 显式铺满视野框的矩形 (bbox_inches=tight 会丢 axes facecolor,
-    # 故不用 set_facecolor, 直接画最底层矩形保证 SVG 含海色)
+    # 海色背景
     ax.add_patch(MplPolygon([(vx0, vy0), (vx1, vy0), (vx1, vy1), (vx0, vy1)],
                             closed=True, facecolor=_SEA, edgecolor="none",
                             zorder=0))
 
-    # 背景: 视野内所有非本国州画米黄底 (细边界)。
-    # 跳过 x 跨度超过半张地图的州 (wrap 伪影, 日界线两侧的碎片州)。
-    own_set = set(main) | set(overseas)
-    map_w = shapes.get("width") or 2048
-    for r, polys in all_shapes.items():
-        if r in own_set:
-            continue
-        for poly in polys:
-            if not in_view(poly, view):
-                continue
-            xs0 = [p[0] for p in poly]
-            if (max(xs0) - min(xs0)) > map_w * 0.5:
-                continue   # wrap 伪影州
-            p = MplPolygon(poly, closed=True, facecolor=_LAND,
-                           edgecolor=_BORDER, linewidth=0.3)
-            _clip_patch(p)
-            ax.add_patch(p)
+    own_list = main + overseas
+    own_set = set(own_list)
+    map_w = shapes.get("width") or (8192 if is_grid else 2048)
+    map_h = shapes.get("height") or (3616 if is_grid else 904)
 
-    # 本国州: 四色填色 + 深色边界 (同样跳过 wrap 伪影州)。
-    # 每个州的多边形组设 gid=STATE_XXX, 供 JS 悬浮提示绑定
-    # (matplotlib 会为带 gid 的 patch 输出 <g id="STATE_XXX">)。
-    states_detail = map_data.get("states") or {}
-    for r in main + overseas:
-        c = _PALETTE[colors.get(r, 0) % len(_PALETTE)]
-        for poly in all_shapes.get(r, ()):
-            xs0 = [p[0] for p in poly]
-            if (max(xs0) - min(xs0)) > map_w * 0.5:
+    if is_grid:
+        grid = shapes["grid"]
+        r2p = shapes["region_to_pids"]
+        lbl_lut = shapes["base_lut"].copy()
+        own_id_to_rk = {}
+        for idx, rk in enumerate(own_list, start=1):
+            own_id_to_rk[idx] = rk
+            provs = (states_detail.get(rk) or {}).get("provs")
+            pids = _expand_province_ranges(provs) if provs else (r2p.get(rk) or ())
+            for pid in pids:
+                if 0 <= pid + 1 < len(lbl_lut):
+                    lbl_lut[pid + 1] = idx
+
+        def _render_grid_view(target_ax, x0, y0, x1, y1, clip_fn, lw_bg, lw_own, set_gids=False, update_points=False):
+            ix0 = max(0, int(math.floor(x0)))
+            iy0 = max(0, int(math.floor(y0)))
+            ix1 = min(map_w, int(math.ceil(x1)))
+            iy1 = min(map_h, int(math.ceil(y1)))
+            if ix1 <= ix0 or iy1 <= iy0:
+                return
+            stride = 2 if max(ix1 - ix0, iy1 - iy0) > 1800 else 1
+            crop = lbl_lut[grid[iy0:iy1:stride, ix0:ix1:stride]]
+            polys_by_lbl = _extract_smooth_polygons(
+                crop, ix0, iy0, stride=stride, chaikin_iters=2, simplify_tol=0.65
+            )
+            # 先画非本国州底色，再画本国州填色（确保本国深色边界压在最上）
+            for lbl, rings in polys_by_lbl.items():
+                if lbl < 10000:
+                    continue
+                path = _rings_to_path(rings)
+                if path is None:
+                    continue
+                patch = PathPatch(path, facecolor=_LAND, edgecolor=_BORDER,
+                                  linewidth=lw_bg, zorder=1)
+                if clip_fn:
+                    clip_fn(patch)
+                target_ax.add_patch(patch)
+
+            for lbl, rings in polys_by_lbl.items():
+                if lbl >= 10000 or lbl not in own_id_to_rk:
+                    continue
+                rk = own_id_to_rk[lbl]
+                path = _rings_to_path(rings)
+                if path is None:
+                    continue
+                c = _PALETTE[colors.get(rk, 0) % len(_PALETTE)]
+                patch = PathPatch(path, facecolor=c, edgecolor=_OWN_BORDER,
+                                  linewidth=lw_own, zorder=2)
+                if set_gids:
+                    patch.set_gid(rk)
+                if clip_fn:
+                    clip_fn(patch)
+                target_ax.add_patch(patch)
+
+                # 分裂州/本国州代表点按实际渲染像素更新，保证标注和铁路落在己方实控区块上
+                if update_points and (states_detail.get(rk) or {}).get("provs"):
+                    ys_p, xs_p = np.nonzero(crop == lbl)
+                    if len(xs_p):
+                        gx = ix0 + xs_p.astype(np.float64) * stride
+                        gy = iy0 + ys_p.astype(np.float64) * stride
+                        cx, cy = float(gx.mean()), float(gy.mean())
+                        best = int(np.argmin((gx - cx) ** 2 + (gy - cy) ** 2))
+                        points[rk] = [float(gx[best]), float(gy[best])]
+
+        _render_grid_view(ax, vx0, vy0, vx1, vy1, _clip_patch,
+                          lw_bg=0.35, lw_own=0.95, set_gids=True, update_points=True)
+    else:
+        all_shapes = shapes.get("shapes") or {}
+
+        def in_view(poly, v):
+            xs = [p[0] for p in poly]
+            ys = [p[1] for p in poly]
+            return (max(xs) >= v[0] and min(xs) <= v[2]
+                    and max(ys) >= v[1] and min(ys) <= v[3])
+
+        for r, polys in all_shapes.items():
+            if r in own_set:
                 continue
-            p = MplPolygon(poly, closed=True, facecolor=c,
-                           edgecolor=_OWN_BORDER, linewidth=1.0)
-            p.set_gid(r)
-            _clip_patch(p)
-            ax.add_patch(p)
-        # 州首府 hub 名标注 (city hub, 位于内陆代表点旁)
+            for poly in polys:
+                if not in_view(poly, view):
+                    continue
+                xs0 = [p[0] for p in poly]
+                if (max(xs0) - min(xs0)) > map_w * 0.5:
+                    continue
+                p = MplPolygon(poly, closed=True, facecolor=_LAND,
+                               edgecolor=_BORDER, linewidth=0.3, zorder=1)
+                _clip_patch(p)
+                ax.add_patch(p)
+
+        for r in own_list:
+            c = _PALETTE[colors.get(r, 0) % len(_PALETTE)]
+            for poly in all_shapes.get(r, ()):
+                xs0 = [p[0] for p in poly]
+                if (max(xs0) - min(xs0)) > map_w * 0.5:
+                    continue
+                p = MplPolygon(poly, closed=True, facecolor=c,
+                               edgecolor=_OWN_BORDER, linewidth=1.0, zorder=2)
+                p.set_gid(r)
+                _clip_patch(p)
+                ax.add_patch(p)
+
+    def _pt_in_main(pt):
+        return pt and vx0 <= pt[0] <= vx1 and vy0 <= pt[1] <= vy1
+
+    # 州首府 hub 名标注 (city hub, 位于内陆代表点旁; 按视野高度比例偏移)
+    hub_dy = data_h * 0.025
+    for r in own_list:
         det = states_detail.get(r) or {}
         hub = det.get("hub")
         pt = points.get(r)
-        if hub and pt:
-            ax.text(pt[0], pt[1] + 14, hub, fontsize=7, color="#2a1d0e",
+        if hub and _pt_in_main(pt):
+            ax.text(pt[0], pt[1] + hub_dy, hub, fontsize=7, color="#2a1d0e",
                     ha="center", va="bottom", zorder=7)
 
-    # 铁路连线: 相邻且均有铁路的玩家州, 用内陆代表点连线 (不会跨海)。
-    # 曲线化 (二次贝塞尔, 中点按固定弧垂偏折) + 黑白相间铁路样式
-    # (真实地图铁路: 粗黑实线 + 白色虚线间隔, 即「黑段/白段」交替)。
+    # 铁路连线: 相邻且均有铁路的玩家州, 二次贝塞尔曲线 + 黑白相间铁路样式
     if rail_links:
+        min_dist = data_w * 0.012
+        max_sag = data_w * 0.035
         for a, b in rail_links:
             pa, pb = points.get(a), points.get(b)
-            if not pa or not pb:
+            if not (_pt_in_main(pa) and _pt_in_main(pb)):
                 continue
             x1_, y1_ = pa[0], pa[1]
             x2_, y2_ = pb[0], pb[1]
             dx, dy = x2_ - x1_, y2_ - y1_
             dist = math.hypot(dx, dy)
-            if dist < 8:
+            if dist < min_dist:
                 continue
-            # 控制点: 中点沿法线偏移, 弧垂约为弦长的 18% (随距离封顶)
-            sag = min(18.0, dist * 0.18)
+            sag = min(max_sag, dist * 0.18)
             mx, my = (x1_ + x2_) / 2, (y1_ + y2_) / 2
             nx, ny = -dy / dist, dx / dist
             cx_, cy_ = mx + nx * sag, my + ny * sag
             t = np.linspace(0, 1, 40)
             bx = (1 - t) ** 2 * x1_ + 2 * (1 - t) * t * cx_ + t ** 2 * x2_
             by = (1 - t) ** 2 * y1_ + 2 * (1 - t) * t * cy_ + t ** 2 * y2_
-            # 黑底实线 (粗) + 白色虚线 (细) 叠出黑白相间
             ax.plot(bx, by, color="#1a1a1a", linewidth=2.0,
                     solid_capstyle="round", zorder=5)
             ax.plot(bx, by, color="#ffffff", linewidth=1.1,
                     linestyle=(0, (6, 6)), solid_capstyle="round", zorder=6)
 
-    # 外国首都: 游戏色圆点 + 国名 (内陆代表点)
+    # 外国首都: 游戏色圆点 + 国名 (仅绘制主视野内; 靠右边界时文字左置)
+    fc_dx = data_w * 0.012
+    fc_dy = data_h * 0.008
     for fc in foreign:
         pt = points.get(fc.get("region"))
-        if not pt:
+        if not _pt_in_main(pt):
             continue
         rgb = fc.get("color") or [120, 120, 120]
         ax.plot(pt[0], pt[1], "o", ms=4.5, color=tuple(v / 255 for v in rgb),
                 mec="#222", mew=0.5, zorder=6)
-        ax.text(pt[0] + 6, pt[1] + 3, fc.get("name", ""), fontsize=7.5,
-                color="#2a1d0e", zorder=6)
+        near_right = pt[0] > vx0 + data_w * 0.85
+        tx = pt[0] - fc_dx if near_right else pt[0] + fc_dx
+        ax.text(tx, pt[1] + fc_dy, fc.get("name", ""), fontsize=7.5,
+                color="#2a1d0e", ha="right" if near_right else "left", zorder=6)
 
     # 本国首都: 红五角星 (内陆代表点)
-    if cap_rk and points.get(cap_rk):
+    if cap_rk and _pt_in_main(points.get(cap_rk)):
         cx, cy = points[cap_rk]
         ax.plot(cx, cy, marker="*", ms=13, color="#d23b2e",
                 mec="#7a1508", mew=0.8, zorder=7)
 
     # 附图 (海外省): 右上角小框, 奶油色面板底
     if overseas:
-        ov = _map_viewport(overseas, shapes, pad=0.10)
+        ov = _map_viewport(overseas, shapes, pad=0.10, states_detail=states_detail)
         if ov:
             ox0, oy0, ox1, oy1 = ov
             iw, ih = 0.20, 0.24
@@ -1833,22 +2270,29 @@ def render_map_svg(map_data, shapes, fmt="svg"):
             iax.add_patch(MplPolygon(
                 [(ox0, oy0), (ox1, oy0), (ox1, oy1), (ox0, oy1)],
                 closed=True, facecolor=_SEA, edgecolor="none", zorder=0))
-            for r, polys in all_shapes.items():
-                if r in own_set:
-                    continue
-                for poly in polys:
-                    if not in_view(poly, (ox0, oy0, ox1, oy1)):
+            if is_grid:
+                _OV_CLIP = plt.Rectangle((ox0, oy0), ox1 - ox0, oy1 - oy0,
+                                         transform=iax.transData)
+                _render_grid_view(iax, ox0, oy0, ox1, oy1,
+                                  lambda p: p.set_clip_path(_OV_CLIP),
+                                  lw_bg=0.22, lw_own=0.6, set_gids=False, update_points=False)
+            else:
+                all_shapes = shapes.get("shapes") or {}
+                for r, polys in all_shapes.items():
+                    if r in own_set:
                         continue
-                    iax.add_patch(MplPolygon(poly, closed=True, facecolor=_LAND,
-                                             edgecolor=_BORDER, linewidth=0.2))
-            for r in overseas:
-                c = _PALETTE[colors.get(r, 0) % len(_PALETTE)]
-                for poly in all_shapes.get(r, ()):
-                    iax.add_patch(MplPolygon(poly, closed=True, facecolor=c,
-                                             edgecolor=_OWN_BORDER,
-                                             linewidth=0.6))
-            iax.set_title("海外省", fontsize=8, pad=2,
-                          color="#3a2c16")
+                    for poly in polys:
+                        if not in_view(poly, (ox0, oy0, ox1, oy1)):
+                            continue
+                        iax.add_patch(MplPolygon(poly, closed=True, facecolor=_LAND,
+                                                 edgecolor=_BORDER, linewidth=0.2))
+                for r in overseas:
+                    c = _PALETTE[colors.get(r, 0) % len(_PALETTE)]
+                    for poly in all_shapes.get(r, ()):
+                        iax.add_patch(MplPolygon(poly, closed=True, facecolor=c,
+                                                 edgecolor=_OWN_BORDER,
+                                                 linewidth=0.6))
+            iax.set_title("海外省", fontsize=8, pad=2, color="#3a2c16")
 
     # 标题: 国名 + 年份
     title = f"{player}疆域图" + (f" · {year}年" if year else "")
@@ -1880,21 +2324,20 @@ def render_map_svg(map_data, shapes, fmt="svg"):
                 color="#2a1d0e", va="center", transform=ax.transAxes,
                 zorder=8)
 
-    # 比例尺 (axes 分数坐标, 右下角; 经度每px × 中心纬度 cos 校正)
+    # 比例尺 (axes 分数坐标, 右下角; 经度每px × 中心纬度 cos 校正, 保证不越右框)
     km_per_deg = 111.32
     center_y = (vy0 + vy1) / 2
-    lat = 70.0 - (center_y / (shapes.get("height") or 904)) * 140.0
-    import math
-    width_px = shapes.get("width") or 2048
-    lon_per_px = 360.0 / width_px
-    km_per_px = km_per_deg * math.cos(math.radians(lat)) * lon_per_px
-    target_km = 500
-    for t in (1000, 500, 250, 100):
-        if km_per_px * data_w >= t:
+    lat = 70.0 - (center_y / map_h) * 140.0
+    lon_per_px = 360.0 / map_w
+    km_per_px = max(1e-6, km_per_deg * math.cos(math.radians(lat)) * lon_per_px)
+    target_km = 50
+    for t in (2000, 1000, 500, 250, 100, 50):
+        frac = (t / km_per_px) / data_w * 0.92
+        if 0.08 <= frac <= 0.28:
             target_km = t
             break
-    seg_frac = (target_km / km_per_px) / data_w * 0.92  # 转为 axes 分数
-    bx0 = 0.60
+    seg_frac = min(0.32, (target_km / km_per_px) / data_w * 0.92)
+    bx0 = 0.95 - seg_frac
     by = 0.075
     ax.plot([bx0, bx0 + seg_frac], [by, by], color="#2a1d0e", lw=1.5,
             transform=ax.transAxes)
@@ -1911,12 +2354,18 @@ def render_map_svg(map_data, shapes, fmt="svg"):
     if fmt == "png":
         return buf.getvalue()
     svg = buf.getvalue()
-    # 截取 <svg>...</svg> 主体
     i = svg.find("<svg")
     j = svg.rfind("</svg>")
     if i < 0 or j < 0:
         return None
-    return svg[i:j + 6]
+    svg = svg[i:j + 6]
+    # 压缩 SVG path 坐标小数位（matplotlib 默认 6 位小数，保留 1 位即可减半体积且肉眼无差）
+    svg = re.sub(
+        r'd="([^"]+)"',
+        lambda m: 'd="' + re.sub(r"(-?\d+\.\d)\d+", r"\1", m.group(1)) + '"',
+        svg,
+    )
+    return svg
 
 
 def _inject_map_figures(base_dir, entries):
