@@ -54,6 +54,7 @@ tools/*
 !tools/test_war_news.py
 !tools/test_rename_session.py
 !tools/test_govt_polity.py
+!tools/test_map_render.py
 !tools/repair_war_goal_nl.py
 Source/
 
