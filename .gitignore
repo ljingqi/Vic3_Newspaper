@@ -32,6 +32,7 @@ tools/*
 !tools/rakaly.exe
 !tools/build_state_food_palette.py
 !tools/build_food_zones.py
+!tools/build_province_grid.py
 !tools/gen_country_sphere.py
 !tools/test_style_sphere.py
 !tools/test_section_normalize.py
