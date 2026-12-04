@@ -3313,9 +3313,9 @@ def amendment_fact_lines(data, only_new=False):
         if not isinstance(am, dict):
             continue
         typ = str(am.get("type") or "")
-        name = str(am.get("name") or "").strip()
+        name = _clean_loc_prose(am.get("name") or "")
         law_zh = str(am.get("law_zh") or "").strip()
-        desc = str(am.get("desc") or "").strip()
+        desc = _clean_loc_prose(am.get("desc") or "")
         if am.get("kind") == "concession":
             label = "本年度新增政治让步" if only_new else "现行政治让步"
             if desc:
@@ -3403,15 +3403,27 @@ def _load_constitution_corpus():
     return _CONSTITUTION_CORPUS
 
 
+def _clean_loc_prose(text):
+    """消费端兜底展开残留的 $KEY$/[Get...]/[concept_...] 模板 (兼容既有快照)。"""
+    s = str(text or "").strip()
+    if not s or ("$" not in s and "[" not in s and "@" not in s and "#" not in s):
+        return s
+    try:
+        from journal_save import _resolve_loc_prose
+        return _resolve_loc_prose(s)
+    except Exception:
+        return s
+
+
 def _constitution_amendment_item(am):
     """快照修正案条目 → 宪法数据条目 (只留出文需要的字段)。"""
     return {
         "type": am.get("type"),
         "kind": am.get("kind") or "amendment",
-        "name": am.get("name") or "",
+        "name": _clean_loc_prose(am.get("name") or ""),
         "law_key": am.get("law_key"),
         "law_zh": am.get("law_zh") or "",
-        "desc": am.get("desc") or "",
+        "desc": _clean_loc_prose(am.get("desc") or ""),
         "added_date": am.get("added_date"),
         "is_new": bool(am.get("is_new")),
     }
@@ -3428,19 +3440,19 @@ def _law_catalog():
         return _LAW_CATALOG
     cat = {"law_group": {}, "group_zh": {}, "law_name": {}, "law_desc": {}}
     try:
-        from journal_save import _load_law_groups, _load_loc_all
+        from journal_save import _load_law_groups, _load_loc_all, _resolve_loc_prose
         loc = _load_loc_all() or {}
         cat["law_group"] = dict(_load_law_groups() or {})
         for law, grp in cat["law_group"].items():
             title = loc.get(grp)
             if title:
-                cat["group_zh"][grp] = str(title).strip()
+                cat["group_zh"][grp] = _resolve_loc_prose(str(title), loc)
             name = loc.get(law)
             if name:
-                cat["law_name"][law] = str(name).strip()
+                cat["law_name"][law] = _resolve_loc_prose(str(name), loc)
             desc = loc.get(law + "_desc")
             if desc:
-                cat["law_desc"][law] = str(desc).strip()
+                cat["law_desc"][law] = _resolve_loc_prose(str(desc), loc)
     except Exception:
         pass
     _LAW_CATALOG = cat

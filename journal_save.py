@@ -1893,6 +1893,54 @@ def _resolve_loc_template(value, loc, depth=0):
         return m.group(0)
     return re.sub(r"\$([A-Za-z_][A-Za-z_0-9]*)\$", repl, value)
 
+
+def _resolve_loc_prose(value, loc=None):
+    """展开 V3 本地化散文文本中的宏/引用/格式标签, 返回干净中文散文。
+
+    处理顺序:
+      1. 裁去 '\\n\\n@information!...' 游戏机制提示后缀;
+      2. 展开 [GetLawType/GetCulture/GetInstitutionType/GetAmendmentType('key').GetName*]、
+         [Concept('key', 'text')] 与 [concept_xxx];
+      3. 递归展开 $KEY$ (兼容 $KEY|flag$ 修饰符);
+      4. 清除 Paradox 格式标签 (#STYLE / #!) 与图标标签 (@icon!)。
+    """
+    if not isinstance(value, str) or not value:
+        return value or ""
+    s = value.replace("\\n", "\n")
+    s = re.sub(r"\n{2,}@information!.*$", "", s, flags=re.S)
+    if loc is None:
+        loc = _load_loc_all() or {}
+    def _repl_get(m):
+        key = m.group(1)
+        return str(loc.get(key) or key)
+    s = re.sub(
+        r"\[Get(?:LawType|Culture|InstitutionType|AmendmentType|InterestGroupVariant|PartyType)\('([^']+)'\)\.GetName(?:NoFormatting)?\]",
+        _repl_get,
+        s,
+    )
+    s = re.sub(r"\[Concept\('[^']+',\s*'([^']*)'\)\]", r"\1", s)
+    def _repl_concept(m):
+        key = m.group(1)
+        return str(loc.get(key) or key)
+    s = re.sub(r"\[(concept_[A-Za-z_0-9]+)\]", _repl_concept, s)
+    for _ in range(6):
+        if "$" not in s:
+            break
+        prev = s
+        def _repl_dollar(m):
+            key = m.group(1)
+            val = loc.get(key)
+            if val is not None:
+                return str(val)
+            return m.group(0)
+        s = re.sub(r"\$([A-Za-z_][A-Za-z_0-9]*)(?:\|[^$]*)?\$", _repl_dollar, s)
+        if s == prev:
+            break
+    s = re.sub(r"\[(concept_[A-Za-z_0-9]+)\]", _repl_concept, s)
+    s = re.sub(r"@[A-Za-z_0-9]+!", "", s)
+    s = re.sub(r"#(?:!|[A-Za-z_][A-Za-z_0-9;]*\s)", "", s)
+    return s.strip()
+
 def _brace_block(text, open_idx):
     """返回从 '{' 下标开始的配对大括号内容 (含两端); 不配对返回 ""。"""
     depth = 0
@@ -7278,8 +7326,8 @@ def _labor_union_line(melted, cid, loc=None):
     if not hit:
         return None
     loc = _load_loc_all() if loc is None else loc
-    name = loc.get(hit) or _journal.law_zh(hit)
-    intro = (loc.get(hit + "_desc") or "").strip() \
+    name = _resolve_loc_prose(loc.get(hit) or _journal.law_zh(hit), loc)
+    intro = _resolve_loc_prose(loc.get(hit + "_desc") or "", loc) \
         or _journal.LABOR_LAW_NOTES.get(hit) or ""
     if not intro:
         return f"现行工会法：{name}。"
@@ -15624,14 +15672,14 @@ def _amendments_snapshot_items(data, country_id, report_year=None, save_date=Non
             desc = tpl.format(ig=ig or "赞助该法的利益集团")
             items.append({
                 "type": typ, "kind": "concession",
-                "name": loc.get(typ, "政治让步"),
+                "name": _resolve_loc_prose(loc.get(typ, "政治让步"), loc),
                 "law_key": am.get("law_key"),
                 "law_zh": lzh, "desc": desc,
                 "added_date": added, "is_new": is_new,
             })
             continue
-        name = loc.get(typ) or typ.replace("amendment_", "")
-        desc = (loc.get(typ + "_desc") or "").strip()
+        name = _resolve_loc_prose(loc.get(typ) or "", loc) or typ.replace("amendment_", "")
+        desc = _resolve_loc_prose(loc.get(typ + "_desc") or "", loc)
         items.append({"type": typ, "name": name, "law_key": am.get("law_key"),
                       "law_zh": lzh, "desc": desc,
                       "added_date": added, "is_new": is_new})
