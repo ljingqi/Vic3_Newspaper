@@ -230,7 +230,7 @@ def test_tariff_goods():
 
 
 def test_tag_name_safe():
-    check(journal.country_display_name("D01", "D01") == "无名革命政权",
+    check(journal.country_display_name("D01", "D01") == "地方起义军",
           "D## 裸标签未转写")
     check(journal.country_display_name("UCA", "UCA") == "无名国家",
           "裸 TAG 未转写")

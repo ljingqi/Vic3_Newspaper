@@ -556,10 +556,12 @@ def load_current_country_names(data, index=None):
             continue
         if tag and dyn_key and loc.get(dyn_key):
             names[tag] = _resolve_country_dyn_name(tag, dyn_key, loc) or names[tag]
-    # 特许公司附庸国: 公司名覆盖 (须在 D00 兜底之前, 且仅对有 founding_company 者)
+    # 特许公司附庸国: 公司名覆盖 (须在 D00 兜底之前, 且仅对有有效 founding_company 者;
+    # V3 存档中非公司国写入无符号 32 位哨兵 4294967295, 必须过滤)
     fc_ids = {entry.get("founding_company")
               for entry in index.values()
-              if isinstance(entry.get("founding_company"), int)}
+              if isinstance(entry.get("founding_company"), int)
+              and 0 <= entry.get("founding_company") < 4294967295}
     company_names = {}
     if fc_ids:
         try:
@@ -568,7 +570,7 @@ def load_current_country_names(data, index=None):
             pass
     for entry in index.values():
         fc = entry.get("founding_company")
-        if not isinstance(fc, int):
+        if not (isinstance(fc, int) and 0 <= fc < 4294967295):
             continue
         tag = entry.get("definition")
         cn = company_names.get(fc)
@@ -581,13 +583,14 @@ def load_current_country_names(data, index=None):
         if tag in names:
             continue
         # 特许公司附庸国 (无公司名可解析时) 不再兜底成「文化+革命」
+        fc = entry.get("founding_company")
         if entry.get("government") == "gov_chartered_company" \
-                or isinstance(entry.get("founding_company"), int):
+                or (isinstance(fc, int) and 0 <= fc < 4294967295):
             continue
         cults = entry.get("cultures") or []
         cname = culture_id_to_name(cults[0]) if cults else None
         if cname:
-            names[tag] = f"{cname}革命"
+            names[tag] = f"{cname}起义"
     return names
 
 # ---------------------------------------------------------------------------
@@ -608,9 +611,43 @@ def _country_adjective_zh(tag, loc, dyn_key=None):
     return _clean_loc_name(v, loc)
 
 
+# 殖民地行政区动态名规范覆盖: V3 殖民地决议创建西非殖民地时沿用
+# colonial_admin_senegal (本地化字面为"塞内加尔"), 统一规范为"西非"
+# (配合 use_overlord_prefix 渲染为"意属西非"/"英属西非")。
+_COLONIAL_DYN_NAME_OVERRIDES = {
+    "colonial_admin_senegal": "西非",
+}
+
+# 宗主国殖民前缀简称 (use_overlord_prefix=true 时拼出 "<简称>属<殖民地名>")
+_OVERLORD_SHORT_PREFIX = {
+    "GBR": "英", "FRA": "法", "ITA": "意", "PRU": "德", "GER": "德",
+    "NGF": "德", "SGF": "德", "RUS": "俄", "SPA": "西", "POR": "葡",
+    "NET": "荷", "BEL": "比", "USA": "美", "JAP": "日", "AUS": "奥",
+    "KUK": "奥", "SWE": "瑞", "DEN": "丹", "TUR": "奥斯曼", "CHI": "中",
+    "PAP": "教宗国", "SAR": "撒丁", "SIC": "两西西里", "BRZ": "巴西",
+    "MEX": "墨西哥", "ARG": "阿根廷", "EGY": "埃及", "PER": "波斯",
+}
+
+# 动态独立国 (D## 非叛乱政权) 政体后缀
+_DYN_GOV_SUFFIX = {
+    "gov_republic": "共和国",
+    "gov_presidential_republic": "共和国",
+    "gov_parliamentary_republic": "共和国",
+    "gov_council_republic": "苏维埃共和国",
+    "gov_monarchy": "王国",
+    "gov_empire": "帝国",
+    "gov_theocracy": "神权国",
+    "gov_chiefdom": "酋长国",
+    "gov_military_dictatorship": "军政府",
+    "gov_fascist_state": "国家",
+}
+
+
 def _resolve_country_dyn_name(tag, dyn_key, loc):
     if not dyn_key:
         return None
+    if dyn_key in _COLONIAL_DYN_NAME_OVERRIDES:
+        return _COLONIAL_DYN_NAME_OVERRIDES[dyn_key]
     v = loc.get(dyn_key)
     if not v:
         return None
@@ -625,19 +662,125 @@ def _resolve_country_dyn_name(tag, dyn_key, loc):
     return _clean_loc_name(v, loc)
 
 
-def build_country_id_names(data, index=None):
+def _overlord_prefix_zh(ov_cid, index, base_names):
+    """返回宗主国用于殖民地前缀的称谓 (如 '意'/'英'/'教宗国')。"""
+    ov_entry = index.get(ov_cid) or {}
+    ov_tag = ov_entry.get("definition")
+    if ov_tag in _OVERLORD_SHORT_PREFIX:
+        return _OVERLORD_SHORT_PREFIX[ov_tag]
+    ov_nm = base_names.get(ov_cid) or ""
+    if ov_nm:
+        for suf in ("帝国", "王国", "共和国", "联邦", "合众国"):
+            if ov_nm.endswith(suf) and len(ov_nm) > len(suf):
+                return ov_nm[:-len(suf)]
+        return ov_nm
+    return None
+
+
+def build_country_id_names(data, index=None, dp_index=None):
     if index is None:
         index, _, _ = _build_indexes(data)
     tag_names = load_current_country_names(data, index)
     loc = _load_loc_all()
+
+    # 特许公司附庸国: 按 cid 查公司名
+    fc_ids = {e.get("founding_company") for e in index.values()
+              if isinstance(e.get("founding_company"), int)
+              and 0 <= e.get("founding_company") < 4294967295}
+    company_names = {}
+    if fc_ids:
+        try:
+            company_names = _company_display_names_map(data)
+        except Exception:
+            pass
+
+    # 若存在带 use_overlord_prefix 的殖民地行政区, 扫 pacts 拿 附庸cid→宗主cid
+    subject_overlord = {}
+    if any(e.get("use_overlord_prefix") for e in index.values()):
+        try:
+            for pact in _iter_pacts(data):
+                if pact.get("action") in SUBJECT_ACTIONS:
+                    tg = pact.get("targets") or {}
+                    f, s = tg.get("first"), tg.get("second")
+                    if isinstance(f, int) and isinstance(s, int):
+                        subject_overlord[s] = f
+        except Exception:
+            pass
+
+    # 活跃外交博弈中的起义/革命发起方角色
+    dp_role_by_cid = {}
+    if isinstance(dp_index, dict):
+        for dp in dp_index.values():
+            if not isinstance(dp, dict):
+                continue
+            ini = dp.get("initiator")
+            dtype = dp.get("type")
+            if isinstance(ini, int) and isinstance(dtype, str):
+                dp_role_by_cid[ini] = dtype
+
+    # 第一轮: 先解非前缀基础名 (供宗主前缀查表)
     out = {}
     for cid, e in index.items():
         tag = e.get("definition")
         dyn = e.get("dyn_name")
         nm = None
-        if dyn and loc.get(dyn):
+        if dyn and (dyn in _COLONIAL_DYN_NAME_OVERRIDES or loc.get(dyn)):
             nm = _resolve_country_dyn_name(tag, dyn, loc)
-        out[cid] = nm if nm else (tag_names.get(tag) if tag else str(cid))
+        if not nm:
+            fc = e.get("founding_company")
+            if isinstance(fc, int) and 0 <= fc < 4294967295:
+                nm = company_names.get(fc)
+        if not nm and tag and re.fullmatch(r"D\d{2}", tag):
+            cults = e.get("cultures") or []
+            cname = culture_id_to_name(cults[0]) if cults else None
+            dp_type = dp_role_by_cid.get(cid)
+            gov = e.get("government") or ""
+            ctype = e.get("country_type") or ""
+            if dp_type == "dp_revolution":
+                nm = f"{cname}革命军" if cname else None
+            elif dp_type in ("dp_secession", "dp_native_uprising", "dp_cultural_secession"):
+                nm = f"{cname}起义" if cname else None
+            elif ctype in ("recognized", "colonial") or gov in _DYN_GOV_SUFFIX:
+                suf = _DYN_GOV_SUFFIX.get(gov, "政权")
+                if cname:
+                    nm = f"{cname}{suf}"
+            elif cname:
+                nm = f"{cname}起义"
+            # 文化不可解析时按首都州名兜底 (避免退回裸 D##)
+            if not nm and isinstance(e.get("capital"), int):
+                try:
+                    cap_zh = _state_zh_cached(data, e["capital"])
+                except Exception:
+                    cap_zh = None
+                if cap_zh:
+                    if dp_type == "dp_revolution":
+                        nm = f"{cap_zh}革命军"
+                    elif ctype in ("recognized", "colonial") or gov in _DYN_GOV_SUFFIX:
+                        nm = f"{cap_zh}{_DYN_GOV_SUFFIX.get(gov, '政权')}"
+                    else:
+                        nm = f"{cap_zh}起义"
+            if not nm:
+                nm = "地方起义军"
+        if not nm:
+            nm = tag_names.get(tag) if tag else None
+        if not nm or (isinstance(nm, str) and re.fullmatch(r"D\d{2}", nm)):
+            nm = _fallback_country_name(tag, cid)
+        out[cid] = nm
+
+    # 第二轮: 对 use_overlord_prefix=true 的殖民地行政区补上 "<宗主>属" 前缀
+    if subject_overlord:
+        for cid, e in index.items():
+            if not e.get("use_overlord_prefix"):
+                continue
+            ov_cid = subject_overlord.get(cid)
+            if ov_cid is None:
+                continue
+            nm = out.get(cid) or ""
+            if not nm or "属" in nm:
+                continue
+            prefix = _overlord_prefix_zh(ov_cid, index, out)
+            if prefix:
+                out[cid] = f"{prefix}属{nm}"
     return out
 
 
@@ -4592,7 +4735,8 @@ def _split_state_zh_map(data):
                 owner = (sobj or {}).get("country")
                 owner_zh = names.get(owner) if owner is not None else None
                 if owner_zh:
-                    out[sid] = f"{owner_zh}属{base}"
+                    out[sid] = (f"{owner_zh}{base}" if "属" in owner_zh
+                                else f"{owner_zh}属{base}")
     _STATE_SPLIT_ZH_CACHE[key] = (data, out)
     return out
 
@@ -5491,18 +5635,27 @@ def _build_indexes(data):
                 cults = obj.get("cultures")
                 if isinstance(cults, list) and cults:
                     entry["cultures"] = cults
-                dyn_name = (obj.get("dynamic_name") or {}).get("dynamic_country_name")
-                if dyn_name:
-                    entry["dyn_name"] = dyn_name
+                dn = obj.get("dynamic_name") or {}
+                if isinstance(dn, dict):
+                    dyn_name = dn.get("dynamic_country_name")
+                    if dyn_name:
+                        entry["dyn_name"] = dyn_name
+                    if dn.get("use_overlord_prefix"):
+                        entry["use_overlord_prefix"] = True
                 # 特许公司附庸国: 存档国对象带 founding_company (公司id) 与
-                # government=gov_chartered_company, 用于把国名解析为公司名
-                # (游戏内特许公司附庸显示公司名, 国对象本身无 name/dynamic_name)。
+                # government=gov_chartered_company; 非公司国存档写入无符号 32 位哨兵 4294967295
                 fc = obj.get("founding_company")
-                if isinstance(fc, int):
+                if isinstance(fc, int) and 0 <= fc < 4294967295:
                     entry["founding_company"] = fc
                 gov = obj.get("government")
                 if isinstance(gov, str):
                     entry["government"] = gov
+                cap = obj.get("capital")
+                if isinstance(cap, int) and 0 <= cap < 4294967295:
+                    entry["capital"] = cap
+                ctype = obj.get("type")
+                if isinstance(ctype, str):
+                    entry["country_type"] = ctype
                 pre = obj.get("prestige")
                 if isinstance(pre, dict):
                     chans = pre.get("channels") or {}
@@ -5648,10 +5801,71 @@ def _fallback_country_name(tag, cid=None):
     if isinstance(tag, str):
         t = tag.strip()
         if re.fullmatch(r"D\d{2}", t):
-            return "无名革命政权"
+            return "地方起义军"
         if re.fullmatch(r"[A-Z][A-Z0-9]{1,3}", t):
             return "无名国家"
-    return f"未知国家（编号{cid}）" if isinstance(cid, int) else "未知国家"
+    return "地方起义军" if isinstance(cid, int) else "未知国家"
+
+
+def _infer_dead_war_country_name(cid, dp, id_names, loc):
+    """为已从 country_manager 抹去的战败起义/革命参战方推断可读名称。
+
+    优先顺序:
+      1. dp.casualties 中该国伤亡最多的文化名 + 「起义」/「革命军」;
+      2. dp.type == dp_revolution 且对手国名已知 → 「<对手国>革命军」;
+      3. dp.strategic_region 本地化中文名 + 「起义」;
+      4. dp.target 对手国名 + 「分离起义」。
+    """
+    if not isinstance(dp, dict):
+        return None
+    dp_type = dp.get("type") or ""
+    if dp_type == "dp_revolution":
+        suffix = "革命军"
+    elif dp_type in ("dp_secession", "dp_native_uprising", "dp_cultural_secession"):
+        suffix = "起义"
+    else:
+        suffix = "起义"
+
+    # 1. 从 dp.casualties[*].casualties_from_*_by_culture 找该国主伤亡文化
+    best_cult_id = None
+    best_val = 0.0
+    for c in dp.get("casualties") or []:
+        if not isinstance(c, dict) or c.get("country") != cid:
+            continue
+        for fld in ("casualties_from_battles_by_culture",
+                    "casualties_from_attrition_by_culture"):
+            by_c = c.get(fld)
+            if not isinstance(by_c, dict):
+                continue
+            for k, v in by_c.items():
+                if isinstance(v, (int, float)) and v > best_val:
+                    try:
+                        best_cult_id = int(k)
+                        best_val = float(v)
+                    except (TypeError, ValueError):
+                        pass
+    if best_cult_id is not None:
+        cname = culture_id_to_name(best_cult_id)
+        if cname:
+            return f"{cname}{suffix}"
+
+    # 2. 内战革命方 → <母国>革命军
+    tgt = dp.get("target")
+    tgt_nm = id_names.get(tgt) if isinstance(tgt, int) and tgt != cid else None
+    if dp_type == "dp_revolution" and tgt_nm:
+        return f"{tgt_nm}革命军"
+
+    # 3. 战略区名 + 起义
+    sr = dp.get("strategic_region")
+    if isinstance(sr, str) and sr:
+        sr_zh = _clean_loc_name(loc.get(sr), loc) if loc.get(sr) else None
+        if sr_zh:
+            return f"{sr_zh}{suffix}"
+
+    # 4. 分离目标母国 + 分离起义
+    if tgt_nm:
+        return f"{tgt_nm}分离起义"
+    return None
 
 
 def _months_between(start, end):
@@ -5688,7 +5902,8 @@ def parse_wars(data, names, player_id=None, index=None, gp_ids=None, dp_index=No
     玩家未接受前不构成和平, 直接视为不存在和平(peace_date 置空)。"""
     if index is None or gp_ids is None or dp_index is None:
         index, gp_ids, dp_index = _build_indexes(data)
-    id_names = build_country_id_names(data, index)
+    id_names = build_country_id_names(data, index, dp_index=dp_index)
+    loc = _load_loc_all()
     save_tuple = _v3_date_tuple(save_date) if save_date else None
     wars = []
     wm = data.find(b'"war_manager"')
@@ -5752,6 +5967,8 @@ def parse_wars(data, names, player_id=None, index=None, gp_ids=None, dp_index=No
                 nm = id_names.get(cid)
                 if not nm and tag and not re.fullmatch(r"D\d{2}", tag):
                     nm = names.get(tag)
+                if not nm:
+                    nm = _infer_dead_war_country_name(cid, dp, id_names, loc)
                 if not nm:
                     # The country object may be gone from country_manager
                     # (the save stores "none" for it), so only the TAG is left.
@@ -17865,14 +18082,21 @@ def _extract_treaties(data, names, index=None, gp_ids=None, player_id=None):
     return treaties
 
 
-def _pact_country_name(cid, names, index):
-    """pact 中国家 id → 中文名 (经 definition 查本地化, 失败回退 id)。"""
+def _pact_country_name(cid, names, index, id_names=None):
+    """pact 中国家 id → 中文名 (优先按 cid 查 id_names, 再经 definition 查本地化,
+    对缺失的动态国/裸 TAG 走安全兜底)。"""
+    if isinstance(id_names, dict) and cid in id_names and id_names[cid]:
+        return id_names[cid]
     entry = index.get(cid) or {}
     tag = entry.get("definition")
-    return names.get(tag, tag) if tag else str(cid)
+    if tag and not re.fullmatch(r"D\d{2}", tag):
+        nm = names.get(tag)
+        if nm:
+            return nm
+    return _fallback_country_name(tag, cid)
 
 
-def _extract_pacts(data, player_id, names, index=None):
+def _extract_pacts(data, player_id, names, index=None, id_names=None):
     """从 pacts.database 一次性提取与玩家相关的全部 pact (任一方是玩家)。
     返回 [{action, first, second, first_name, second_name, start_date}],
     first=发起方/宗主, second=对象/附庸 (与存档 targets 字段一致)。"""
@@ -17881,6 +18105,8 @@ def _extract_pacts(data, player_id, names, index=None):
         return pacts
     if index is None:
         index, _, _ = _build_indexes(data)
+    if id_names is None:
+        id_names = build_country_id_names(data, index)
     for pact in _iter_pacts(data):
         tg = pact.get("targets") or {}
         f, s = tg.get("first"), tg.get("second")
@@ -17891,8 +18117,8 @@ def _extract_pacts(data, player_id, names, index=None):
         pacts.append({
             "action": pact.get("action"),
             "first": f, "second": s,
-            "first_name": _pact_country_name(f, names, index),
-            "second_name": _pact_country_name(s, names, index),
+            "first_name": _pact_country_name(f, names, index, id_names=id_names),
+            "second_name": _pact_country_name(s, names, index, id_names=id_names),
             "start_date": pact.get("start_date"),
         })
     return pacts

@@ -504,7 +504,7 @@ def country_display_name(name, definition=None):
     tag = tag.strip() if isinstance(tag, str) else ""
     for cand in (nm, tag):
         if _REVOLT_TAG_RE.match(cand):
-            return "无名革命政权"
+            return "地方起义军"
     if _COUNTRY_TAG_RE.match(nm) or (not nm and _COUNTRY_TAG_RE.match(tag)):
         return "无名国家"
     return nm or "无名国家"
