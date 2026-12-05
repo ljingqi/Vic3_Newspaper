@@ -378,6 +378,37 @@ def test_party_name_fallback():
           "激进党缺中文兜底名")
     check(journal_save._PARTY_NAME_FALLBACK.get("revolutionary_party") == "革命党",
           "革命党缺中文兜底名")
+    # 政党动态命名求值: has_global_variable / has_variable / has_technology_researched
+    blob = (b'{"meta_data":{"game_date":"1839.1.1"},'
+            b'"variables":{"data":[{"flag":"labour_movement_researched","data":{"type":"boolean"}}]}}')
+    gvars = journal_save._global_variables(blob)
+    check("labour_movement_researched" in gvars and "american_civil_war" not in gvars,
+          f"全局变量提取异常: {gvars}")
+    ast_rep = journal_save._pdx_parse("c:USA ?= THIS has_global_variable = american_civil_war")
+    ast_whig = journal_save._pdx_parse(
+        "OR = { AND = { country_has_primary_culture = cu:dixie NOT = { c:USA ?= this } } "
+        "AND = { c:USA ?= this NOT = { has_global_variable = american_civil_war } } }"
+    )
+    ctx_pre = {
+        "tag": "USA", "cultures": {"yankee", "dixie"}, "religion": "protestant",
+        "laws": set(), "global_vars": gvars, "vars": {"monroe_doctrine"},
+        "techs": {"democracy", "egalitarianism"}, "date": (1839, 1, 1),
+    }
+    check(journal_save._party_and_value(ast_rep, ctx_pre) is False, "内战前共和党分支误命中")
+    check(journal_save._party_and_value(ast_whig, ctx_pre) is True, "内战前美国辉格党分支未命中")
+    ctx_post = dict(ctx_pre, global_vars=gvars | {"american_civil_war"})
+    check(journal_save._party_and_value(ast_rep, ctx_post) is True, "内战后美国共和党分支未命中")
+    check(journal_save._party_and_value(ast_whig, ctx_post) is False, "内战后美国辉格党分支仍命中")
+    check(journal_save._party_eval_one("has_variable", "=", "monroe_doctrine", ctx_pre) is True,
+          "has_variable 命中失败")
+    check(journal_save._party_eval_one("has_variable", "=", "absent_var", ctx_pre) is False,
+          "has_variable 未命中应为 False")
+    check(journal_save._party_eval_one("has_technology_researched", "=", "democracy", ctx_pre) is True,
+          "has_technology_researched 命中失败")
+    check(journal_save._party_eval_one("has_technology_researched", "=", "tech:socialism", ctx_pre) is False,
+          "has_technology_researched 未命中应为 False")
+    check(journal_save._party_eval_one("has_global_variable", "=", "x", {"tag": "USA"}) is None,
+          "缺省上下文应维持三值 None")
 
 
 def test_amendment_no_effect():

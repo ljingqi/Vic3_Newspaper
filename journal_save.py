@@ -18511,6 +18511,18 @@ def _party_eval_one(key, op, value, ctx):
     if key in ("has_law", "has_law_or_variant"):
         law = raw.split(":", 1)[1] if ":" in raw else raw
         return law in ctx.get("laws", set())
+    if key == "has_global_variable":
+        gv = ctx.get("global_vars")
+        return (raw in gv) if gv is not None else None
+    if key == "has_variable":
+        cv = ctx.get("vars")
+        return (raw in cv) if cv is not None else None
+    if key == "has_technology_researched":
+        techs = ctx.get("techs")
+        if techs is None:
+            return None
+        tech = raw.split(":", 1)[1] if ":" in raw else raw
+        return tech in techs
     if key == "game_date":
         other = _party_date_tuple(raw)
         cur = ctx.get("date")
@@ -18588,8 +18600,46 @@ def _party_country_id(party_id, melted):
     return cid
 
 
+_GLOBAL_VARS_CACHE = {"key": None, "vars": None}
+
+
+def _extract_variable_flags(var_obj):
+    """从存档 variables 对象 (顶层或国家内) 提取所有 flag 名集合。"""
+    out = set()
+    if not isinstance(var_obj, dict):
+        return out
+    for item in var_obj.get("data") or []:
+        if isinstance(item, dict):
+            flag = item.get("flag")
+            if isinstance(flag, str) and flag:
+                out.add(flag)
+    return out
+
+
+def _global_variables(melted):
+    """提取存档顶层 variables.data 的全部全局 flag 集合 (缓存)。"""
+    if not melted:
+        return set()
+    key = (id(melted), len(melted))
+    if _GLOBAL_VARS_CACHE.get("key") == key:
+        return _GLOBAL_VARS_CACHE["vars"]
+    out = set()
+    try:
+        idx = melted.find(b'"variables":{', 0, 524288)
+        if idx != -1:
+            brace = melted.find(b"{", idx)
+            raw, _ = extract_json_object(melted, brace)
+            if raw:
+                out = _extract_variable_flags(json.loads(raw))
+    except Exception:
+        out = set()
+    _GLOBAL_VARS_CACHE["key"] = key
+    _GLOBAL_VARS_CACHE["vars"] = out
+    return out
+
+
 def _party_context(melted, country_id):
-    """政党求值上下文: 国家 TAG / 主流文化键 / 国教 / 现行法律 / 游戏日期。"""
+    """政党求值上下文: 国家 TAG / 主流文化键 / 国教 / 现行法律 / 变量 / 科技 / 游戏日期。"""
     key = (id(melted), len(melted), country_id)
     if key in _PARTY_CONTEXT_CACHE:
         return _PARTY_CONTEXT_CACHE[key]
@@ -18603,11 +18653,18 @@ def _party_context(melted, country_id):
         laws = set(query_laws(melted, country_id))
     except Exception:
         laws = set()
+    try:
+        techs = set(_country_technologies(melted, country_id))
+    except Exception:
+        techs = set()
     ctx = {
         "tag": obj.get("definition") or "",
         "cultures": cultures,
         "religion": obj.get("religion"),
         "laws": laws,
+        "global_vars": _global_variables(melted),
+        "vars": _extract_variable_flags(obj.get("variables")),
+        "techs": techs,
         "date": _party_date_tuple((_parse_meta(melted) or {}).get("game_date")),
     }
     _PARTY_CONTEXT_CACHE[key] = ctx
