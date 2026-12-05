@@ -19403,9 +19403,14 @@ def _prev_year_candidates(journal_dir, year, player=None, tag=None,
             if snap_pid != playthrough_id:
                 continue
         else:
-            snap_tag = snap.get("player_tag")
-            if tag and snap_tag and snap_tag != tag:
+            if not tag and not player:
                 continue
+            snap_tag = snap.get("player_tag")
+            if tag:
+                if snap_tag and snap_tag != tag:
+                    continue
+                if not snap_tag and not player:
+                    continue
             if player and not _same_session_folder(player, folder):
                 continue
             mp = meta.get("player")
@@ -19481,9 +19486,14 @@ def _latest_session_folder_by_tag(journal_dir, tag=None, player=None,
             else:
                 if pid_pass:
                     continue
-                snap_tag = snap.get("player_tag")
-                if tag and snap_tag and snap_tag != tag:
+                if not tag and not player:
                     continue
+                snap_tag = snap.get("player_tag")
+                if tag:
+                    if snap_tag and snap_tag != tag:
+                        continue
+                    if not snap_tag and not player:
+                        continue
                 if player and not _same_session_folder(player, folder):
                     continue
             m = re.match(r"^(.*?)(\d+)$", str(folder))
@@ -19503,6 +19513,10 @@ def _latest_session_folder_by_tag(journal_dir, tag=None, player=None,
         hit = _collect(pid_pass=True)
         if hit:
             return hit
+        if not tag and not player:
+            return None
+    if not tag and not player:
+        return None
     return _collect(pid_pass=False)
 
 

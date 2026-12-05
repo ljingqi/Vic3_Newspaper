@@ -112,6 +112,29 @@ def main():
         check("无 pid 回退 TAG",
               js._latest_session_folder_by_tag(tmp, tag="ITA", player="天国"),
               "天国")
+
+        # 4) 回归: 新开一局 (新 pid) + 存在无 pid/无 tag 的旧版目录 (如里奥格兰德共和国),
+        #    只传 playthrough_id 绝不能错绑到旧版目录
+        _write_snap(tmp, "里奥格兰德共和国", 1837, "里奥格兰德共和国", None, None)
+        _write_snap(tmp, "大清", 1837, "大清", "CHI", None)
+        check("新 pid-only 不误落无 pid 旧目录",
+              js._latest_session_folder_by_tag(tmp, playthrough_id="pid-brand-new-usa"),
+              None)
+        check("全空参数不匹配任何目录",
+              js._latest_session_folder_by_tag(tmp),
+              None)
+        check("tag-only 不误匹配 player_tag 为空的旧目录",
+              js._latest_session_folder_by_tag(tmp, tag="USA"),
+              None)
+        check("tag-only 精确命中旧目录",
+              js._latest_session_folder_by_tag(tmp, tag="CHI"),
+              "大清")
+        check("上年候选全空条件不误返回旧目录",
+              js._prev_year_candidates(tmp, 1838, playthrough_id="pid-brand-new-usa"),
+              [])
+        check("上年候选 tag-only 不误返回 player_tag 为空旧目录",
+              js._prev_year_candidates(tmp, 1838, tag="USA"),
+              [])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
