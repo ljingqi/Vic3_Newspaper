@@ -3725,6 +3725,14 @@ def _player_characters(data, country_id):
             culture = obj.get("culture")
             religion = obj.get("religion")
             home_region = obj.get("home_region")
+            raw_traits = obj.get("traits") or []
+            traits_zh = []
+            for tk in raw_traits:
+                if not isinstance(tk, str) or tk == "trait_child":
+                    continue
+                tz = _clean_loc_name(loc.get(tk, ""), loc) if loc.get(tk) else ""
+                if tz and any("\u4e00" <= ch <= "\u9fff" for ch in tz) and tz not in traits_zh:
+                    traits_zh.append(tz)
             chars[int(m.group(1))] = {
                 "name": nm or None,
                 "first_name": str(obj.get("first_name") or "") or None,
@@ -3739,6 +3747,9 @@ def _player_characters(data, country_id):
                 "religion": _clean_loc_name(loc.get(religion, religion), loc) if religion else None,
                 "home_region_key": home_region,
                 "home_region": _clean_loc_name(loc.get(home_region, home_region), loc) if home_region else None,
+                "traits": traits_zh,
+                "roles": list(obj.get("character_roles") or []),
+                "birth_date": obj.get("birth_date"),
             }
         j = end
     return chars
@@ -3958,8 +3969,91 @@ def _iter_pops_in_states(data, state_ids):
             yield obj
         j = end
 
+def _extract_movement_events(obj, loc, report_year=None):
+    """从政治运动对象的 timed_modifiers.modifiers 提取去噪后的动态事件列表。"""
+    import movement_slogans as _ms
+    tm = obj.get("timed_modifiers")
+    if isinstance(tm, dict):
+        raw_list = tm.get("modifiers") or []
+    elif isinstance(tm, list):
+        raw_list = tm
+    else:
+        raw_list = []
+    out = []
+    seen = set()
+    for item in raw_list:
+        if not isinstance(item, dict):
+            continue
+        mkey = item.get("modifier")
+        if not isinstance(mkey, str) or not mkey or mkey in _ms.MOVEMENT_EVENT_IGNORE:
+            continue
+        if mkey in seen:
+            continue
+        zh = _clean_loc_name(loc.get(mkey, ""), loc) if loc.get(mkey) else ""
+        phrase = _ms.MOVEMENT_EVENT_PHRASES.get(mkey)
+        if not phrase:
+            # 兜底：仅当本地化能查到非空、含中文且 <=14 字时纳入，避免英文 key 泄漏
+            if zh and len(zh) <= 14 and any("\u4e00" <= ch <= "\u9fff" for ch in zh):
+                phrase = zh
+            else:
+                continue
+        seen.add(mkey)
+        sd = item.get("start_date")
+        is_new = False
+        if report_year and isinstance(sd, str):
+            try:
+                sy = int(sd.split(".")[0])
+                is_new = (sy >= report_year - 1)
+            except (TypeError, ValueError):
+                pass
+        out.append({
+            "key": mkey,
+            "zh": zh or phrase,
+            "phrase": phrase,
+            "start_date": sd,
+            "is_new": is_new,
+        })
+    out.sort(key=lambda e: (0 if e.get("is_new") else 1))
+    return out
+
+
+def _extract_movement_leaders(obj, chars, loc):
+    """从政治运动对象的 characters 列表反查关联鼓动家/代表人物（最多 2 人）。"""
+    if not chars or not isinstance(chars, dict):
+        return []
+    cids = obj.get("characters") or []
+    if not isinstance(cids, list):
+        return []
+    out = []
+    for cid in cids:
+        try:
+            ci = int(cid)
+        except (TypeError, ValueError):
+            continue
+        ch = chars.get(ci)
+        if not isinstance(ch, dict) or not ch.get("name"):
+            continue
+        ikey = ch.get("ideology")
+        ideo_zh = (_clean_loc_name(loc.get(ikey, ""), loc)
+                   if (ikey and loc.get(ikey)) else None)
+        if ideo_zh and not any("\u4e00" <= c <= "\u9fff" for c in ideo_zh):
+            ideo_zh = None
+        out.append({
+            "id": ci,
+            "name": ch["name"],
+            "ideology": ideo_zh,
+            "traits": list(ch.get("traits") or [])[:2],
+            "home_region": ch.get("home_region"),
+            "roles": list(ch.get("roles") or []),
+        })
+        if len(out) >= 2:
+            break
+    return out
+
+
 def _extract_political_movements(data, country_id, state_ids, pop_stats, player_tag=None,
-                                 pops=None, primary_culture_keys=None):
+                                 pops=None, primary_culture_keys=None,
+                                 chars=None, report_year=None):
     """提取玩家政治运动列表（按支持度降序）。
 
     存档字段口径（经实测校准，与游戏面板一致）：
@@ -4057,6 +4151,9 @@ def _extract_political_movements(data, country_id, state_ids, pop_stats, player_
         # 只有抗议(50)及以上档位的运动才允许附带内战/分离进程,
         # 避免存档里存在进程对象但运动活跃度不足时误导模型。
         mov_cw = cw.get(mid) if rad >= 0.5 else None
+        managed_st = obj.get("managed_status")
+        if managed_st not in ("promoted", "suppressed"):
+            managed_st = None
         moves.append({
             "id": mid,
             "type": mtype,
@@ -4080,6 +4177,10 @@ def _extract_political_movements(data, country_id, state_ids, pop_stats, player_
             "wealth_pct": round(wealth_pct, 2) if wealth_pct is not None else None,
             "support_pct": round(support_pct, 2) if support_pct is not None else None,
             "civil_war": mov_cw,
+            "managed_status": managed_st,
+            "start_date": obj.get("start_date"),
+            "leaders": _extract_movement_leaders(obj, chars, loc),
+            "events": _extract_movement_events(obj, loc, report_year=report_year),
         })
     moves.sort(key=lambda m: -(m.get("support_pct") or 0))
     return moves
@@ -17086,7 +17187,17 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     snap["political_movements"] = _extract_political_movements(
         melted, cid, state_ids, (country.get("pop_statistics") or {}),
         player_tag=player_tag, pops=ctx.player_pops(state_ids),
-        primary_culture_keys=primary_culture_keys)
+        primary_culture_keys=primary_culture_keys,
+        chars=chars, report_year=snap.get("year"))
+    try:
+        import movement_slogans as _ms
+        _ms.compute_movement_yoy_fields(
+            snap["political_movements"],
+            (prev_snap or {}).get("political_movements") if isinstance(prev_snap, dict) else None,
+            report_year=snap.get("year"),
+        )
+    except Exception:
+        pass
     # 列强交战状态: 依据进行中战争的参与者
     gp_war_ids = {p.get("id") for w in snap["wars"] if not w.get("ended")
                   for p in w.get("participants", []) if p.get("rank") == "great_power"}

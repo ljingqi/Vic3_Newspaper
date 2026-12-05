@@ -144,15 +144,17 @@ def test_7_movement_slogans():
     _, sl_a = MS.movement_slogans(mv_lib, ctx_a)
     check(any("言论保护万岁！" in s for s in sl_a), f"P0-A 应含「言论保护万岁！」: {sl_a}")
 
-    # P0-B: 支持的法律正被改为另一法律 -> 废除<新法律>！
+    # P0-B: 支持的法律正被改为另一法律 -> 阻击未颁布提案（绝不喊「废除<新法>」）
     ctx_b = {
         "year": 1861, "country_id": 61, "player": "意大利", "govt_zh": "共和国",
         "govt_law": "law_parliamentary_republic",
         "active_laws": ["law_parliamentary_republic", "law_protected_speech"],
-        "laws_in_progress": [{"law": "law_censorship", "replace_law": "law_protected_speech"}],
+        "laws_in_progress": [{"law": "law_censorship", "replace_law": "law_protected_speech", "phase": 0}],
     }
     _, sl_b = MS.movement_slogans(mv_lib, ctx_b)
-    check(any("废除出版物审查！" in s for s in sl_b), f"P0-B 应含「废除出版物审查！」: {sl_b}")
+    check(any("出版物审查" in s and any(v in s for v in ("撤回", "否决", "打倒", "反对", "搁置")) for s in sl_b)
+          and all("废除出版物审查" not in s for s in sl_b),
+          f"P0-B 应阻击在审法案且不含「废除」: {sl_b}")
 
     # P0-F1: 支持的法律被政府撤回 -> 重提<法律>
     mv_lab = {"id": 2, "type": "movement_labor", "name": "劳工运动",
