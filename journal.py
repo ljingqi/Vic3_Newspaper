@@ -2143,6 +2143,10 @@ def render_overview(data, history=None):
             phase = lp.get("phase_zh") or f"阶段{lp.get('phase')}"
             if law_nm:
                 L.append(f"- 立法进行中：当前「{law_nm}」法案处于「{phase}」阶段")
+        for wd in _laws_withdrawn_of(data, history)[:2]:
+            law_nm = law_zh(wd.get("law"))
+            if law_nm:
+                L.append(f"- 政府撤回立法：政府撤回「{law_nm}」改革法案，原法维持不变")
         ruler_act = _strip_redundant_ruler_ownership(data.get("ruler_activity"))
         if ruler_act:
             L.append(f"- 国家元首动向：{ruler_act}")
@@ -3286,10 +3290,40 @@ def _price_index_base_note(data):
         return f"{base_year}年"
     return "基准年"
 
-def _has_law_activity(data):
-    """本年度是否有法律动态 (新施行/废除/立法中/新增修正案)。"""
+def _laws_withdrawn_of(data, history=None):
+    """提取本年度被政府撤回/流产的法律改革（兼容快照直写与旧 raw 跨年差分）。"""
+    out = []
+    seen = set()
+    for wd in (data.get("laws_withdrawn") or []):
+        if isinstance(wd, dict) and wd.get("law") and wd["law"] not in seen:
+            seen.add(wd["law"])
+            out.append(wd)
+    if history:
+        prev = history[-1] if isinstance(history[-1], dict) else {}
+        cur_ip = {lp.get("law") for lp in (data.get("laws_in_progress") or [])
+                  if isinstance(lp, dict) and lp.get("law")}
+        cur_enacted = set(data.get("laws_enacted") or [])
+        cur_active = set(data.get("active_laws") or [])
+        for lp in (prev.get("laws_in_progress") or []):
+            if not isinstance(lp, dict):
+                continue
+            lk = lp.get("law")
+            if lk and lk not in cur_ip and lk not in cur_enacted and lk not in cur_active and lk not in seen:
+                seen.add(lk)
+                out.append({
+                    "law": lk,
+                    "replace_law": lp.get("replace_law"),
+                    "start_date": lp.get("start_date"),
+                    "stop_date": None,
+                })
+    return out
+
+
+def _has_law_activity(data, history=None):
+    """本年度是否有法律动态 (新施行/废除/立法中/政府撤回/新增修正案)。"""
     return bool((data.get("laws_enacted") or []) or (data.get("laws_repealed") or [])
                 or (data.get("laws_in_progress") or [])
+                or _laws_withdrawn_of(data, history)
                 or (data.get("new_amendments") or []))
 
 
@@ -3820,6 +3854,15 @@ def render_politics(data, history=None):
                             line += "；街头冲突愈演愈烈"
                         else:
                             line += f"；分离进程约{prog * 100:.0f}%"
+            if tier in ("抗议", "武斗"):
+                try:
+                    import movement_slogans as _ms
+                    _msl = _ms.format_movement_slogan_line(
+                        mv, data, max_count=2, seed_tag="newspaper", inline=True)
+                    if _msl:
+                        line += _msl
+                except Exception:
+                    pass
             L.append(line)
     if "laws_enacted" in data or "laws_repealed" in data:
         # 存档直读: laws 已只含本年度变化的法律, 直接展示新施行/废除;
@@ -3850,6 +3893,15 @@ def render_politics(data, history=None):
         rep_s = f"以替代「{law_zh(rep)}」" if rep else ""
         L.append(f"- 立法进行中：当前「{law_nm}」法案处于「{phase}」阶段，"
                  f"该法案于{sub}提交{rep_s}")
+    for wd in _laws_withdrawn_of(data, history):
+        law_nm = law_zh(wd.get("law"))
+        if not law_nm:
+            continue
+        sd = _v3_date_zh(wd.get("stop_date")) if wd.get("stop_date") else ""
+        when_s = f"于{sd}" if sd else ""
+        rep = wd.get("replace_law")
+        rep_s = f"（原拟替代「{law_zh(rep)}」）" if rep else ""
+        L.append(f"- 政府撤回立法：政府{when_s}撤回「{law_nm}」改革法案{rep_s}，原法律维持不变")
     L.extend(amendment_fact_lines(data, only_new=True))
     return "\n".join(L)
 
@@ -7754,7 +7806,7 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
 
     signals = prompt_engine.extract_newspaper_signals(
         key, data, st, facts,
-        has_law_activity=_has_law_activity(data),
+        has_law_activity=_has_law_activity(data, history),
         has_elections=has_elections(data),
         family_title=family_title,
     )
@@ -7773,14 +7825,12 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
     )
 
     # 3. 清爽报社约稿单 (保留「抬头如下」开头兼容既有回归测试)
-    _fnames = foreign_full_names_line(data, facts)
     user_msg = (
         f"抬头如下，行文与报头气韵相合：\n{masthead}\n\n"
         f"本期出版日期：{_report_date_zh(data)}。\n\n"
         f"栏目：《{title}》\n{brief_pack['brief']}\n\n"
         f"本期采写材料：\n{facts}\n\n"
-        + (f"他国正式国名（照此书写）：{_fnames}\n\n" if _fnames else "")
-        + f"直切「{title}」正文落笔，以自然段落展开。"
+        f"直切「{title}」正文落笔，以自然段落展开。"
     )
     return [{"role": "system", "content": sys_msg}, {"role": "user", "content": user_msg}]
 

@@ -323,8 +323,8 @@ def compose_epilogue_bio_brief(*, bio_mode, person, start, end, nodes):
     # 探测传主真实经历过的具体生活线索，做到「实有才引导」
     sources = {n.get("source") for n in (nodes or [])}
     threads = [
-        f"从 {person['birth_year']} 年出生地{person['place']}的家境、营生与日常开销起笔，"
-        f"以具体器物与家计账目立起家庭在地方上的位置"
+        f"从 {person['birth_year']} 年出生地{person['place']}的家境、营生与早年衣食住行起笔，"
+        f"顺着人生节点自然写出一生中饭食、衣着、居所与出行的具体变化"
     ]
     if person.get("culture_changed") and person.get("official_name"):
         threads.append(
@@ -498,7 +498,8 @@ def extract_newspaper_signals(
         "has_stock_index": ("大盘概况" in facts) or ("交易所指数" in facts),
         "has_new_ipo": "新设上市" in facts,
         "has_cross_state": ("各州经营" in facts) or ("跨州" in facts) or (facts.count("主营") >= 2),
-        "has_law_activity": bool(has_law_activity),
+        "has_law_activity": bool(has_law_activity) or ("撤回立法" in facts),
+        "has_law_withdrawn": bool(data.get("laws_withdrawn")) or ("撤回立法" in facts),
         "has_elections": bool(has_elections),
         "has_politics_movements": ("政治运动" in facts) or bool(data.get("political_movements")),
         "has_ruler_activity": bool(data.get("ruler_activity")) or ("本期统治者活动" in facts),
@@ -606,7 +607,9 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
             clauses.append("交代下院政党席位与上次选期，上下两院各用专名")
         if s["has_politics_movements"]:
             clauses.append("报道当前影响最大的政治运动、民间诉求、支持规模与街头动态")
-        if s["has_law_activity"]:
+        if s.get("has_law_withdrawn"):
+            clauses.append("报道本年度新颁、废止、推进中及政府撤回的法律变化，交代改革搁置后的朝野反响")
+        elif s["has_law_activity"]:
             clauses.append("报道本年度新颁、废止或推进中的法律变化")
         if s["has_ruler_activity"]:
             clauses.append("围绕本期统治者活动展开具体细节")
@@ -840,6 +843,7 @@ def extract_magazine_signals(
         data.get("laws_enacted")
         or data.get("laws_repealed")
         or data.get("laws_in_progress")
+        or data.get("laws_withdrawn")
         or data.get("new_amendments")
     )
 

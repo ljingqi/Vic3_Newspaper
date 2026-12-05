@@ -1788,12 +1788,10 @@ def build_lead_messages(article, data, intro):
         article["key"], sec["key"], signals, base_focus=sec.get("req") or "",
     )
     sys_msg = _article_system_msg(article, data, section_key=sec["key"])
-    _fnames = journal.foreign_full_names_line(data, facts)
     user_msg = (
         f"【本期导言】\n{intro}\n\n"
         f"【本节采写材料】\n{facts}\n\n"
-        + (f"他国正式国名（照此书写）：{_fnames}\n\n" if _fnames else "")
-        + "【约稿说明】\n"
+        "【约稿说明】\n"
         f"篇目：《{title}》·《{sec['title']}》（开篇）\n"
         f"笔调：{brief['voice_guide']}\n"
         f"写法：{brief['dynamic_brief']}\n"
@@ -1840,12 +1838,10 @@ def build_section_messages(article, section, data, intro, lead_text,
             + _lead_bridge_digest(lead_text, article, data)
         )
 
-    _fnames = journal.foreign_full_names_line(data, facts)
     user_msg = (
         "\n\n".join(bridge_blocks) + "\n\n"
         f"【本节采写材料】\n{facts}\n\n"
-        + (f"他国正式国名（照此书写）：{_fnames}\n\n" if _fnames else "")
-        + "【约稿说明】\n"
+        "【约稿说明】\n"
         f"篇目：《{title}》·《{section['title']}》\n"
         f"笔调：{brief['voice_guide']}\n"
         f"推进：{brief['bridge_guide']}\n"

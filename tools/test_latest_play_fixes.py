@@ -121,8 +121,8 @@ def main():
     check("工具不属POP直接消费", journal_save._pool_is_consumer_good("tools"), False)
     check("紧凑身份写法", journal_save._pool_pop_identity(
         "瓦隆", "天主教", "贵族", compact=True), "瓦隆天主教贵族")
-    check("默认身份写法不变", journal_save._pool_pop_identity(
-        "瓦隆", "天主教", "贵族"), "瓦隆的贵族（天主教）")
+    check("默认身份写法去括号统一为紧凑写法", journal_save._pool_pop_identity(
+        "瓦隆", "天主教", "贵族"), "瓦隆天主教贵族")
 
     hq_req = next(s["req"] for s in magazine.POOL["multinational"]["sections"]
                   if s["key"] == "hq")

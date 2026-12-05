@@ -45,6 +45,10 @@ from currency import (currency_unit, format_money, currency_system_text,
                       FX_ANCHOR, FX_ANCHOR_TAG, CURRENCY_GROUPS,
                       DEFAULT_CURRENCY)
 import journal as _journal
+from movement_slogans import (
+    format_movement_slogan_line as _format_movement_slogan_line,
+    movement_phrase as _movement_phrase,
+)
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -4044,6 +4048,12 @@ def _extract_political_movements(data, country_id, state_ids, pop_stats, player_
         else:
             support_pct = None
         ideology = obj.get("ideology")
+        cul_key = ident.get("culture") if isinstance(ident, dict) else None
+        rel_key = ident.get("religion") if isinstance(ident, dict) else None
+        cul_zh = (_clean_loc_name(loc.get(cul_key, cul_key), loc)
+                  if cul_key else None)
+        rel_zh = (_clean_loc_name(loc.get(rel_key, rel_key), loc)
+                  if rel_key else None)
         # 只有抗议(50)及以上档位的运动才允许附带内战/分离进程,
         # 避免存档里存在进程对象但运动活跃度不足时误导模型。
         mov_cw = cw.get(mid) if rad >= 0.5 else None
@@ -4055,6 +4065,11 @@ def _extract_political_movements(data, country_id, state_ids, pop_stats, player_
                 primary_culture_keys=primary_culture_keys) if mtype else None,
             "ideology": (_clean_loc_name(loc.get(ideology, ideology), loc)
                          if ideology else None),
+            "ideology_key": ideology,
+            "culture": cul_key,
+            "culture_zh": cul_zh,
+            "religion": rel_key,
+            "religion_zh": rel_zh,
             "radicalism": round(rad, 4),
             "activism": tier,
             "supporters": int(round(supporters)),
@@ -7676,20 +7691,17 @@ def _pool_building_text(melted, ctx, cid, bid, obj, loc, gm, pops=None, place=No
 
 
 def _pool_pop_identity(culture, rel, pop_type, compact=False):
-    """POP 身份短语。
+    """把文化、宗教、职业拼成自然语序的身份短语（统一紧凑写法，不留名后括号）。
 
-    compact=False: 「瓦隆的贵族（天主教）」（既有文章口径）。
-    compact=True:  「瓦隆天主教贵族」（跨国企业家庭样本等紧凑上下文口径）。
+    例如：「瓦隆天主教贵族」。
     """
     culture = culture or ""
     rel = rel or ""
     pop_type = pop_type or "未知职业"
     if culture and rel:
-        if compact:
-            return f"{culture}{rel}{pop_type}"
-        return f"{culture}的{pop_type}（{rel}）"
+        return f"{culture}{rel}{pop_type}"
     if culture:
-        return f"{culture}的{pop_type}" if not compact else f"{culture}{pop_type}"
+        return f"{culture}{pop_type}"
     if rel:
         return f"{rel}信徒中的{pop_type}"
     return pop_type
@@ -8309,8 +8321,7 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
     movement_lines = []
     if top:
         movement_lines.append(
-            f"该州支持度最高的政治运动：{top.get('name') or '未知'}（"
-            f"{top.get('ideology') or '未知思潮'}）。")
+            f"该州支持度最高的政治运动：{_movement_phrase(top)}。")
         if top.get("activism"):
             movement_lines.append(
                 f"运动当前处于「{top.get('activism')}」状态。")
@@ -8322,6 +8333,9 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
                 f"有产者支持率{round(top.get('wealth_pct') or 0, 1)}%。")
         if top.get("civil_war"):
             movement_lines.append("该运动已出现内战/分离倾向。")
+        _sl = _format_movement_slogan_line(top, snap, seed_tag=f"turmoil|{sid}")
+        if _sl:
+            movement_lines.append(_sl)
     else:
         movement_lines.append("（该州暂无显著政治运动样本。）")
     laws = query_laws(melted, cid)
@@ -8398,7 +8412,7 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
             law_lines.append(_iblk)
     # 3) clash 节：补当地铺户 + 困顿下层家庭双声部切片
     clash_lines = [
-        f"政府立场素材：本刊按现行政体（{snap.get('govt_zh') or '未知'}）"
+        f"政府立场素材：本刊按现行{snap.get('govt_zh') or '未知'}政体"
         f"与言论法报道；该州激进派占比约{pct:.1f}%，"
         "执政集团直面街头抗争与议会压力。"
     ]
@@ -9111,9 +9125,12 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
     movs = snap.get("political_movements") or []
     if movs:
         m0 = movs[0]
-        future.append(f"当前最有影响力的政治运动：{m0.get('name') or '未知'}（"
-                      f"{m0.get('ideology') or '未知思潮'}），大众支持率"
+        future.append(f"当前最有影响力的政治运动：{_movement_phrase(m0)}，大众支持率"
                       f"{round(m0.get('popular_pct') or 0, 1)}%。")
+        _vsl = _format_movement_slogan_line(
+            m0, snap, max_count=2, seed_tag=f"voting|{sid}")
+        if _vsl:
+            future.append(_vsl)
     # 投票文党派描写: 一党制下点出唯一合法政党 (存档 parties 结构解析)
     if dop == "law_single_party_state":
         pname = _player_legal_party_name(melted, cid, loc)
@@ -12453,11 +12470,13 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
     mov_line = ""
     mv = case.get("movement")
     if mv and mv.get("name"):
-        ideo = f"（{mv['ideology']}）" if mv.get("ideology") else ""
         act = (f"，当前处于「{mv['activism']}」状态"
                if mv.get("activism") else "")
-        mov_line = (f"犯罪嫌疑人参与的抗议政治运动：{mv['name']}"
-                    f"{ideo}{act}。")
+        mov_line = (f"犯罪嫌疑人参与的抗议政治运动：{_movement_phrase(mv)}{act}。")
+        _msl = _format_movement_slogan_line(
+            mv, snap, max_count=2, seed_tag=f"crime_susp|{case.get('state_id') or ''}")
+        if _msl:
+            mov_line += f"\n{_msl}"
     # 法律与机构 (需求: Policing / Internal Security 法律 + 两机构自然语言等级)
     policing = next((l for l in _POOL_POLICING_LAWS if l in laws), None)
     internal = next((l for l in _POOL_INTERNAL_SECURITY_LAWS if l in laws), None)
@@ -12750,10 +12769,11 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
         street_lines.extend(ev_suspect)
         if state_top and state_top.get("name"):
             street_lines.append(
-                f"案发州内支持度最高的运动：{state_top.get('name')}"
-                + (f"（{state_top['ideology']}）"
-                   if state_top.get("ideology") else "")
-                + "。")
+                f"案发州内支持度最高的运动：{_movement_phrase(state_top)}。")
+            _ssl = _format_movement_slogan_line(
+                state_top, snap, max_count=1, seed_tag=f"crime_street|{sid}")
+            if _ssl:
+                street_lines.append(_ssl)
         street_lines.append(
             "写案发后街巷的即时反响：结合本地动乱度、识字率、失业率与舆论方向，"
             "写邻里议论、受害与加害两方家庭的情形。"
@@ -12976,9 +12996,7 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
                 for mv2 in (snap.get("political_movements") or [])}
     nat_top = (snap.get("political_movements") or [None])[0]
     if nat_top and nat_top.get("name"):
-        bits = [nat_top["name"]]
-        if nat_top.get("ideology"):
-            bits.append(nat_top["ideology"])
+        bits = [_movement_phrase(nat_top)]
         if nat_top.get("activism"):
             bits.append(f"处于「{nat_top['activism']}」")
         bits.append(f"支持度{round(nat_top.get('support_pct') or 0, 1)}%")
@@ -12987,10 +13005,16 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
     state_top = _state_top_movement(pops, sid2, mov_info)
     if state_top and state_top.get("name"):
         impact_lines.append(
-            f"案发州内支持度最高的运动：{state_top.get('name')}"
-            + (f"（{state_top['ideology']}）"
-               if state_top.get("ideology") else "")
-            + "。")
+            f"案发州内支持度最高的运动：{_movement_phrase(state_top)}。")
+        _isl = _format_movement_slogan_line(
+            state_top, snap, max_count=1, seed_tag=f"crime_impact|{sid2}")
+        if _isl:
+            impact_lines.append(_isl)
+    elif nat_top and nat_top.get("name"):
+        _isl = _format_movement_slogan_line(
+            nat_top, snap, max_count=1, seed_tag=f"crime_impact_nat|{sid2}")
+        if _isl:
+            impact_lines.append(_isl)
     if outcome:
         impact_lines.append(
             f"社会舆论方向：{_crime_impact_direction(outcome, trick)}。")
@@ -13655,11 +13679,12 @@ class _LawsIndex:
     只保留查询真正用到的字段, 不驻留 57k 个原始 dict。
     """
 
-    __slots__ = ("active", "in_progress", "instances", "baseline", "rows")
+    __slots__ = ("active", "in_progress", "stopped", "instances", "baseline", "rows")
 
     def __init__(self):
         self.active = {}
         self.in_progress = {}
+        self.stopped = {}
         self.instances = {}
         self.baseline = {}
         self.rows = {}
@@ -13747,6 +13772,14 @@ def _build_laws_index(data):
                     "last_checkpoint_result": obj.get("enactment_last_checkpoint_result"),
                     "last_checkpoint_date": obj.get("enactment_last_checkpoint_or_stop_date"),
                 })
+            elif obj.get("enactment_last_checkpoint_or_stop_date"):
+                sd = obj.get("enactment_last_checkpoint_or_stop_date")
+                if isinstance(sd, str) and sd:
+                    st_t = _v3_date_tuple(sd)
+                    if st_t:
+                        rep = obj.get("replace")
+                        rep = intern(rep) if isinstance(rep, str) and rep else None
+                        idx.stopped.setdefault(cid, []).append((intern(sd), st_t, law, rep))
         try:
             idx.instances[int(key)] = (law, cid)
         except (TypeError, ValueError):
@@ -15958,6 +15991,84 @@ def query_laws_changed(data, country_id, report_date=None):
             repealed.append(rep)
     return enacted, repealed
 
+
+def query_laws_withdrawn(data, country_id, report_date=None, *,
+                         prev_snap=None, active_laws=None,
+                         laws_in_progress=None, laws_enacted=None):
+    """检测本报告年度内曾发起改革但被政府撤回/流产的法律。
+
+    双源互补：
+      1. 存档原生 `enactment_last_checkpoint_or_stop_date`（非 active 且非立法中，
+         止期落在 [报告年-1 的 1 月 1 日, 报告日期) 窗口内，可捕获同年发起同年撤回）；
+      2. 跨年 `prev_snap.laws_in_progress` 差分（上年在审、今年既未在审也未生效的法案）。
+    返回 `[{"law": ..., "replace_law": ..., "stop_date": ...}, ...]`。
+    """
+    out = []
+    seen = set()
+    active_set = set(active_laws or ())
+    if not active_set and data is not None and country_id:
+        active_set = set(_laws_index(data).active.get(country_id) or ())
+    ip_set = {x.get("law") for x in (laws_in_progress or ())
+              if isinstance(x, dict) and x.get("law")}
+    enacted_set = set(laws_enacted or ())
+    try:
+        law_groups = _load_law_groups()
+    except Exception:
+        law_groups = {}
+    if not law_groups:
+        try:
+            import movement_slogans as _ms_mod
+            law_groups = _ms_mod._load_stances().get("law_to_group") or {}
+        except Exception:
+            law_groups = {}
+    active_by_group = {}
+    for l in active_set:
+        g = law_groups.get(l)
+        if g:
+            active_by_group.setdefault(g, []).append(l)
+
+    def _infer_replace(law_key, given_rep=None):
+        if given_rep:
+            return given_rep
+        g = law_groups.get(law_key)
+        cands = active_by_group.get(g) or []
+        return cands[0] if len(cands) == 1 else None
+
+    # 1) 存档原生停止日期窗口检测
+    if data is not None and country_id:
+        idx = _laws_index(data)
+        stopped_rows = idx.stopped.get(country_id) or []
+        if stopped_rows:
+            rdate = _v3_date_tuple(report_date) or (9999, 12, 30)
+            window_start = (rdate[0] - 1, 1, 1)
+            for sd_str, sd_t, law, rep in sorted(stopped_rows, key=lambda r: r[0]):
+                if not (window_start <= sd_t < rdate):
+                    continue
+                if law in active_set or law in ip_set or law in enacted_set or law in seen:
+                    continue
+                seen.add(law)
+                out.append({
+                    "law": law,
+                    "replace_law": _infer_replace(law, rep),
+                    "stop_date": sd_str,
+                })
+
+    # 2) 跨年 prev_snap.laws_in_progress 差分兜底
+    for lp in ((prev_snap or {}).get("laws_in_progress") or []):
+        if not isinstance(lp, dict):
+            continue
+        law = lp.get("law")
+        if not law or law in active_set or law in ip_set or law in enacted_set or law in seen:
+            continue
+        seen.add(law)
+        out.append({
+            "law": law,
+            "replace_law": _infer_replace(law, lp.get("replace_law")),
+            "start_date": lp.get("start_date"),
+            "stop_date": None,
+        })
+    return out
+
 # ---------------------------------------------------------------------------
 # 对接报纸生成 (复用 journal.py)
 # ---------------------------------------------------------------------------
@@ -16643,6 +16754,7 @@ def build_journal_data(snap):
     data["laws_enacted"] = snap.get("laws_enacted") or []
     data["laws_repealed"] = snap.get("laws_repealed") or []
     data["laws_in_progress"] = snap.get("laws_in_progress") or []
+    data["laws_withdrawn"] = snap.get("laws_withdrawn") or []
     # 现行全部法律 + 全部现行法律附则 (程序端宪法要览附则段用)
     data["active_laws"] = snap.get("active_laws") or []
     data["active_amendments"] = snap.get("active_amendments") or []
@@ -16770,7 +16882,16 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     # 立法进行中: 法律 + 当前阶段(政体专属本地化) + 提交日期
     laws_ip = query_laws_in_progress(melted, cid)
     phase_names = _enactment_phase_names_zh(_enactment_phase_suffix(active_laws))
-    law_groups = _load_law_groups()
+    try:
+        law_groups = _load_law_groups()
+    except Exception:
+        law_groups = {}
+    if not law_groups:
+        try:
+            import movement_slogans as _ms_mod
+            law_groups = _ms_mod._load_stances().get("law_to_group") or {}
+        except Exception:
+            law_groups = {}
     active_by_group = {}
     for l in active_laws:
         g = law_groups.get(l)
@@ -16822,6 +16943,10 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
             journal_dir, snap.get("year"), snap.get("player"), tag=player_tag,
             playthrough_id=snap.get("playthrough_id"))
     ctx.prev_state_map = ((prev_snap or {}).get("state_id_map") or {})
+    snap["laws_withdrawn"] = query_laws_withdrawn(
+        melted, cid, snap.get("save_date") or snap.get("date"),
+        prev_snap=prev_snap, active_laws=active_laws,
+        laws_in_progress=laws_ip, laws_enacted=enacted)
     pops = ctx.aggregate_pops(state_ids)
     prim_cultures = _get_primary_cultures(melted, state_ids)
     snap["states"] = ctx.player_states(state_ids)
