@@ -77,7 +77,9 @@
       "art_silk": "人造丝(era_4): 人造丝织物",
       "urban_planning": "城市规划（近代宽阔林荫道与公寓街区）",
       "sewing_machine": "缝纫机（机制成衣与细密针脚）",
-      "rubber_mastication": "橡胶硫化（胶底鞋与防水雨衣）"
+      "rubber_mastication": "橡胶硫化（胶底鞋与防水雨衣）",
+      "military_aviation": "航空技术(era_4): 民航定期客运与洲际航线",
+      "zeppelins": "飞艇技术(era_4): 硬式客运飞艇远洋与洲际航线"
     },
     "maintainer": "人工维护, 本文件是唯一真源 (2026-09 首版由 _scratch 片段一次性合并而成, 此后直接改本文件)。8 个生态圈 (含 3 个 generic 兜底带) 覆盖全部 781 州, 70 个民系覆盖在测六国与欧亚非美主要族群, 其余由 zone 生态池 + default 承接。",
     "conventions": "① 无年代 since 门槛: 近代器物一律 tech (存档 tech_keys) + good (篮内商品) / requires (州级信号) 门控; ② 出文名须具体可写, 括号内为维护者注释 (出文自动截断); ③ warm/heat 条目须 season=winter (热带雨季披单例外可留 *), 季节词已烘进条目的必须标 season; ④ 每个 zone 槽位至少有 self/tier1 穷户条目与 tier>=4 中上档条目 (富户在无近代科技时也要有体面写法); ⑤ 头饰类出文名以 帽/头巾/斗笠 收尾 (渲染层据此避免把帽当主衣、每户至多一件); ⑥ note 写史料依据与可信度, 外推条目带 [低-中]。"

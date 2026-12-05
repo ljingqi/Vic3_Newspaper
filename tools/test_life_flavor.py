@@ -413,6 +413,84 @@ def main():
     check("高SoL现代都会零泥草屋/油灯/短工 (60次)", hi_mud, 0)
     check("高SoL通电都会电灯命中率>=90% (60次)", hi_elec >= 54, True)
 
+    print("\n== 11. 穆斯林禁酒 / 1920年代现代出行含航空 / 后期高档菜谱多样性 ==")
+    check("_diet_banned: 含红酒菜品对逊尼派拦下",
+          journal._diet_banned("红酒慢炖小牛肉", "alcohol", "sunni"), True)
+    check("_diet_banned: 含白兰地菜品无ban标记仍由关键词硬闸拦下",
+          journal._diet_banned("白兰地渍甜桃与鲜无花果", None, "shiite"), True)
+    check("_diet_banned: 含酒菜品对天主教放行",
+          journal._diet_banned("红酒慢炖小牛肉", "alcohol", "catholic"), False)
+    alc_goods = [
+        {"key": "meat", "name": "肉类", "weight": 2.0, "dev_pct": 0.0},
+        {"key": "groceries", "name": "加工食品", "weight": 1.5, "dev_pct": 0.0},
+        {"key": "wine", "name": "葡萄酒", "weight": 2.0, "dev_pct": 0.0},
+        {"key": "liquor", "name": "烈酒", "weight": 1.0, "dev_pct": 0.0},
+        {"key": "tea", "name": "茶叶", "weight": 0.5, "dev_pct": 0.0},
+        {"key": "automobiles", "name": "汽车", "weight": 1.2, "dev_pct": 0.0},
+    ]
+    check("_filter_diet_goods: 逊尼派剔除 wine 与 liquor",
+          [g["key"] for g in journal._filter_diet_goods(alc_goods, "sunni")],
+          ["meat", "groceries", "tea", "automobiles"])
+    check("_filter_diet_goods: 天主教保留 wine 与 liquor",
+          "wine" in [g["key"] for g in journal._filter_diet_goods(alc_goods, "catholic")],
+          True)
+
+    # 端到端: 逊尼派 T5 家庭 (篮含 wine/liquor) 30 次全扫零酒类
+    muslim_alc_hits = 0
+    muslim_food_ok = 0
+    alc_bad = ("酒", "白兰地", "香槟", "朗姆", "威士忌", "伏特加", "雪莉")
+    for i in range(30):
+        gq_m = {}
+        prof_m = {"sol": 22, "religion": "sunni", "children_count": 2,
+                  "wife_works": False, "engel_coefficient": 25,
+                  "budget_rates": {"goods": 500.0},
+                  "consumption_goods": alc_goods}
+        journal._consumption_breakdown_lines(prof_m, "里拉", 1.0,
+                                             regroup=True, grouped_out=gq_m)
+        ls = journal._living_flavor_lines(
+            alc_goods, year=1931, sol=22, month=7, seed_key=f"muslim_t5|{i}",
+            grouped=gq_m, religion="sunni", culture_key="north_italian",
+            region_key="STATE_TUSCANY", tech_keys=modern_techs)
+        joined_m = "\n".join(ls)
+        if any(ln.startswith("- 饭食：") for ln in ls):
+            muslim_food_ok += 1
+        if any(t in joined_m for t in alc_bad):
+            muslim_alc_hits += 1
+    check("逊尼派T5家庭30次端到端零酒类/含酒菜", muslim_alc_hits, 0)
+    check("逊尼派T5家庭30次均有正常饭食行", muslim_food_ok, 30)
+
+    # 1920年代现代出行 (无 transportation, 仅有 automobiles + 航空/飞艇科技)
+    aviat_techs = modern_techs | {"military_aviation", "zeppelins"}
+    carriage_hits = 0
+    aviat_hits = 0
+    for i in range(60):
+        ls = journal._living_flavor_lines(
+            alc_goods, year=1928, sol=22 if i < 30 else 26, month=7,
+            seed_key=f"mod_travel|{i}", grouped={}, religion="catholic",
+            culture_key="north_italian", region_key="STATE_TUSCANY",
+            tech_keys=aviat_techs,
+            state_facts={"urban_lv": 74, "road_key": "road_turnpike",
+                         "rail_key": "rail_electric", "tram": True})
+        trav = next((l for l in ls if l.startswith("- 出行：")), "")
+        if any(k in trav for k in ("马车", "驿车", "篷车")):
+            carriage_hits += 1
+        if any(k in trav for k in ("民航", "客机", "飞艇")):
+            aviat_hits += 1
+    check("1920年代现代都会T5/T6出行零马车/驿车 (60次)", carriage_hits, 0)
+    check("1920年代已研发航空/飞艇时远行可命中民航/飞艇 (60次)", aviat_hits >= 5, True)
+
+    # 高档菜谱多样性 (generic_temperate T5 采样 40 次)
+    seen_food_lines = set()
+    for i in range(40):
+        ls = journal._living_flavor_lines(
+            alc_goods, year=1928, sol=22, month=7, seed_key=f"div_t5|{i}",
+            grouped={}, religion="catholic", culture_key="north_italian",
+            region_key="STATE_TUSCANY", tech_keys=aviat_techs)
+        fl = next((l for l in ls if l.startswith("- 饭食：")), "")
+        if fl:
+            seen_food_lines.add(fl)
+    check("generic_temperate T5 40次采样饭食组合>=20种", len(seen_food_lines) >= 20, True)
+
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 

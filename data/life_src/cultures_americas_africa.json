@@ -200,7 +200,10 @@
             "w": 2,
             "tier": 2,
             "requires": "livestock",
-            "note": "顺路搭车 [低-中]"
+            "note": "顺路搭车 [低-中]",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "乘私家轿车往来城区与商行",
@@ -267,8 +270,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘长途铁路一等车厢跨州出行 [低-中]"
+            "note": "乘长途铁路一等车厢跨州出行 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -277,8 +283,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘长途铁路一等车厢跨州出行 [低-中]"
+            "note": "乘长途铁路一等车厢跨州出行 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -287,8 +296,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘长途铁路一等车厢跨州出行 [低-中]"
+            "note": "乘长途铁路一等车厢跨州出行 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "light": [
@@ -570,8 +582,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘邮轮头等舱或铁路一等车厢出行 [低-中]"
+            "note": "乘邮轮头等舱或铁路一等车厢出行 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -580,8 +595,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘邮轮头等舱或铁路一等车厢出行 [低-中]"
+            "note": "乘邮轮头等舱或铁路一等车厢出行 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -590,8 +608,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘邮轮头等舱或铁路一等车厢出行 [低-中]"
+            "note": "乘邮轮头等舱或铁路一等车厢出行 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "feet": [
@@ -974,7 +995,10 @@
             "tech": "urbanization",
             "requires": "tram",
             "good": "transportation",
-            "note": "里约与萨尔瓦多电车 [低-中]"
+            "note": "里约与萨尔瓦多电车 [低-中]",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "乘私家轿车往来城区与商行",
@@ -1031,8 +1055,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或跨洋邮轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或跨洋邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -1041,8 +1068,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或跨洋邮轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或跨洋邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -1051,8 +1081,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或跨洋邮轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或跨洋邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -1332,8 +1365,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘一等车厢或远洋邮轮头等舱 [低-中]"
+            "note": "乘一等车厢或远洋邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -1342,8 +1378,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘一等车厢或远洋邮轮头等舱 [低-中]"
+            "note": "乘一等车厢或远洋邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -1352,8 +1391,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘一等车厢或远洋邮轮头等舱 [低-中]"
+            "note": "乘一等车厢或远洋邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "light": [
@@ -1706,7 +1748,10 @@
             "tier": 4,
             "requires": "urban",
             "good": "transportation",
-            "note": "港市马车 [低-中]"
+            "note": "港市马车 [低-中]",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "乘私家轿车往来城区与商行",
@@ -1762,8 +1807,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘岛内干线一等车厢或远洋邮轮头等舱 [低-中]"
+            "note": "乘岛内干线一等车厢或远洋邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -1772,8 +1820,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘岛内干线一等车厢或远洋邮轮头等舱 [低-中]"
+            "note": "乘岛内干线一等车厢或远洋邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -1782,8 +1833,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘岛内干线一等车厢或远洋邮轮头等舱 [低-中]"
+            "note": "乘岛内干线一等车厢或远洋邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -2053,8 +2107,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘安第斯铁路一等车厢赴港口 [低-中]"
+            "note": "乘安第斯铁路一等车厢赴港口 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -2063,8 +2120,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘安第斯铁路一等车厢赴港口 [低-中]"
+            "note": "乘安第斯铁路一等车厢赴港口 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -2073,8 +2133,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘安第斯铁路一等车厢赴港口 [低-中]"
+            "note": "乘安第斯铁路一等车厢赴港口 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "light": [
@@ -2388,8 +2451,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢往来矿区与港市 [低-中]"
+            "note": "乘铁路一等车厢往来矿区与港市 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -2398,8 +2464,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢往来矿区与港市 [低-中]"
+            "note": "乘铁路一等车厢往来矿区与港市 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -2408,8 +2477,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢往来矿区与港市 [低-中]"
+            "note": "乘铁路一等车厢往来矿区与港市 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "light": [
@@ -2732,8 +2804,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘咖啡干线铁路一等车厢或远洋头等舱 [低-中]"
+            "note": "乘咖啡干线铁路一等车厢或远洋头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -2742,8 +2817,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘咖啡干线铁路一等车厢或远洋头等舱 [低-中]"
+            "note": "乘咖啡干线铁路一等车厢或远洋头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -2752,8 +2830,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘咖啡干线铁路一等车厢或远洋头等舱 [低-中]"
+            "note": "乘咖啡干线铁路一等车厢或远洋头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "light": [
@@ -3056,7 +3137,10 @@
             "tier": 4,
             "requires": "urban",
             "good": "transportation",
-            "note": "城里有产者"
+            "note": "城里有产者",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "乘私家轿车往来城区与商行",
@@ -3124,8 +3208,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘岛内干线铁路一等车厢与邮轮头等舱 [低-中]"
+            "note": "乘岛内干线铁路一等车厢与邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -3134,8 +3221,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘岛内干线铁路一等车厢与邮轮头等舱 [低-中]"
+            "note": "乘岛内干线铁路一等车厢与邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -3144,8 +3234,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘岛内干线铁路一等车厢与邮轮头等舱 [低-中]"
+            "note": "乘岛内干线铁路一等车厢与邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -3464,7 +3557,10 @@
             "tier": 4,
             "requires": "urban",
             "good": "transportation",
-            "note": "城里马车 [低-中]"
+            "note": "城里马车 [低-中]",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "乘私家轿车往来城区与商行",
@@ -3520,8 +3616,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线铁路一等车厢或港口邮轮头等舱 [低-中]"
+            "note": "乘干线铁路一等车厢或港口邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -3530,8 +3629,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线铁路一等车厢或港口邮轮头等舱 [低-中]"
+            "note": "乘干线铁路一等车厢或港口邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -3540,8 +3642,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线铁路一等车厢或港口邮轮头等舱 [低-中]"
+            "note": "乘干线铁路一等车厢或港口邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "warm": [
@@ -3771,7 +3876,10 @@
             "tier": 4,
             "requires": "livestock",
             "good": "transportation",
-            "note": "种植园主与镇上大户"
+            "note": "种植园主与镇上大户",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "乘私家轿车往来城区与商行",
@@ -3836,8 +3944,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘南方干线一等卧铺车厢出行 [低-中]"
+            "note": "乘南方干线一等卧铺车厢出行 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -3846,8 +3957,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘南方干线一等卧铺车厢出行 [低-中]"
+            "note": "乘南方干线一等卧铺车厢出行 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -3856,8 +3970,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘南方干线一等卧铺车厢出行 [低-中]"
+            "note": "乘南方干线一等卧铺车厢出行 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "light": [
@@ -4248,8 +4365,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或港口邮轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或港口邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -4258,8 +4378,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或港口邮轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或港口邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -4268,8 +4391,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或港口邮轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或港口邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -4627,8 +4753,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线铁路一等车厢或远洋客轮头等舱 [低-中]"
+            "note": "乘干线铁路一等车厢或远洋客轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -4637,8 +4766,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线铁路一等车厢或远洋客轮头等舱 [低-中]"
+            "note": "乘干线铁路一等车厢或远洋客轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -4647,8 +4779,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线铁路一等车厢或远洋客轮头等舱 [低-中]"
+            "note": "乘干线铁路一等车厢或远洋客轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -5005,8 +5140,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或远洋客轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或远洋客轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -5015,8 +5153,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或远洋客轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或远洋客轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -5025,8 +5166,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或远洋客轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或远洋客轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -5387,8 +5531,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或远洋客轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或远洋客轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -5397,8 +5544,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或远洋客轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或远洋客轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -5407,8 +5557,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或远洋客轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或远洋客轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -5688,8 +5841,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢前往海岸港市 [低-中]"
+            "note": "乘铁路一等车厢前往海岸港市 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -5698,8 +5854,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢前往海岸港市 [低-中]"
+            "note": "乘铁路一等车厢前往海岸港市 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -5708,8 +5867,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢前往海岸港市 [低-中]"
+            "note": "乘铁路一等车厢前往海岸港市 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "light": [
@@ -6013,8 +6175,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线列车一等车厢前往拉各斯港 [低-中]"
+            "note": "乘干线列车一等车厢前往拉各斯港 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -6023,8 +6188,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线列车一等车厢前往拉各斯港 [低-中]"
+            "note": "乘干线列车一等车厢前往拉各斯港 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -6033,8 +6201,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线列车一等车厢前往拉各斯港 [低-中]"
+            "note": "乘干线列车一等车厢前往拉各斯港 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "light": [
@@ -6427,8 +6598,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或远洋客轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或远洋客轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -6437,8 +6611,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或远洋客轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或远洋客轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -6447,8 +6624,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或远洋客轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或远洋客轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -6808,8 +6988,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线铁路一等车厢或远洋邮轮头等舱 [低-中]"
+            "note": "乘干线铁路一等车厢或远洋邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -6818,8 +7001,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线铁路一等车厢或远洋邮轮头等舱 [低-中]"
+            "note": "乘干线铁路一等车厢或远洋邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -6828,8 +7014,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线铁路一等车厢或远洋邮轮头等舱 [低-中]"
+            "note": "乘干线铁路一等车厢或远洋邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -7142,8 +7331,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘北方铁路一等暖气车厢或海轮头等舱 [低-中]"
+            "note": "乘北方铁路一等暖气车厢或海轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -7152,8 +7344,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘北方铁路一等暖气车厢或海轮头等舱 [低-中]"
+            "note": "乘北方铁路一等暖气车厢或海轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -7162,8 +7357,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘北方铁路一等暖气车厢或海轮头等舱 [低-中]"
+            "note": "乘北方铁路一等暖气车厢或海轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -7453,8 +7651,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或海峡邮轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或海峡邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -7463,8 +7664,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或海峡邮轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或海峡邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -7473,8 +7677,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或海峡邮轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或海峡邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -7844,8 +8051,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或港口海轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或港口海轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -7854,8 +8064,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或港口海轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或港口海轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -7864,8 +8077,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或港口海轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或港口海轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "warm": [
@@ -8126,8 +8342,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线铁路一等车厢通往口岸 [低-中]"
+            "note": "乘干线铁路一等车厢通往口岸 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -8136,8 +8355,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线铁路一等车厢通往口岸 [低-中]"
+            "note": "乘干线铁路一等车厢通往口岸 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -8146,8 +8368,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线铁路一等车厢通往口岸 [低-中]"
+            "note": "乘干线铁路一等车厢通往口岸 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "light": [
@@ -8571,8 +8796,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或跨海邮轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或跨海邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -8581,8 +8809,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或跨海邮轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或跨海邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -8591,8 +8822,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢或跨海邮轮头等舱 [低-中]"
+            "note": "乘铁路一等车厢或跨海邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -8886,8 +9120,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘国家铁路一等车厢赴首都 [低-中]"
+            "note": "乘国家铁路一等车厢赴首都 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -8896,8 +9133,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘国家铁路一等车厢赴首都 [低-中]"
+            "note": "乘国家铁路一等车厢赴首都 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -8906,8 +9146,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘国家铁路一等车厢赴首都 [低-中]"
+            "note": "乘国家铁路一等车厢赴首都 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -9283,8 +9526,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘草原干线一等车厢或远洋邮轮头等舱赴欧 [低-中]"
+            "note": "乘草原干线一等车厢或远洋邮轮头等舱赴欧 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -9293,8 +9539,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘草原干线一等车厢或远洋邮轮头等舱赴欧 [低-中]"
+            "note": "乘草原干线一等车厢或远洋邮轮头等舱赴欧 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -9303,8 +9552,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘草原干线一等车厢或远洋邮轮头等舱赴欧 [低-中]"
+            "note": "乘草原干线一等车厢或远洋邮轮头等舱赴欧 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "warm": [
@@ -9631,8 +9883,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘跨太平洋邮轮头等舱或岛内铁路一等车厢 [低-中]"
+            "note": "乘跨太平洋邮轮头等舱或岛内铁路一等车厢 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -9641,8 +9896,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘跨太平洋邮轮头等舱或岛内铁路一等车厢 [低-中]"
+            "note": "乘跨太平洋邮轮头等舱或岛内铁路一等车厢 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -9651,8 +9909,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘跨太平洋邮轮头等舱或岛内铁路一等车厢 [低-中]"
+            "note": "乘跨太平洋邮轮头等舱或岛内铁路一等车厢 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -9925,8 +10186,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘高原铁路一等车厢下山赴港 [低-中]"
+            "note": "乘高原铁路一等车厢下山赴港 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -9935,8 +10199,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘高原铁路一等车厢下山赴港 [低-中]"
+            "note": "乘高原铁路一等车厢下山赴港 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -9945,8 +10212,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘高原铁路一等车厢下山赴港 [低-中]"
+            "note": "乘高原铁路一等车厢下山赴港 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "light": [
@@ -10251,8 +10521,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘沿海铁路一等车厢或远洋邮轮头等舱 [低-中]"
+            "note": "乘沿海铁路一等车厢或远洋邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -10261,8 +10534,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘沿海铁路一等车厢或远洋邮轮头等舱 [低-中]"
+            "note": "乘沿海铁路一等车厢或远洋邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -10271,8 +10547,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘沿海铁路一等车厢或远洋邮轮头等舱 [低-中]"
+            "note": "乘沿海铁路一等车厢或远洋邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "light": [
@@ -10623,7 +10902,10 @@
             "tier": 4,
             "requires": "road",
             "good": "transportation",
-            "note": "富裕庄园主马车 [低-中]"
+            "note": "富裕庄园主马车 [低-中]",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "乘私家轿车往来城区与商行",
@@ -10678,8 +10960,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线铁路一等车厢或沿海邮轮头等舱 [低-中]"
+            "note": "乘干线铁路一等车厢或沿海邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -10688,8 +10973,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线铁路一等车厢或沿海邮轮头等舱 [低-中]"
+            "note": "乘干线铁路一等车厢或沿海邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -10698,8 +10986,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线铁路一等车厢或沿海邮轮头等舱 [低-中]"
+            "note": "乘干线铁路一等车厢或沿海邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "warm": [
@@ -11088,8 +11379,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线铁路一等车厢出远门 [低-中]"
+            "note": "乘干线铁路一等车厢出远门 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -11098,8 +11392,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线铁路一等车厢出远门 [低-中]"
+            "note": "乘干线铁路一等车厢出远门 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -11108,8 +11405,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线铁路一等车厢出远门 [低-中]"
+            "note": "乘干线铁路一等车厢出远门 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -11385,8 +11685,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘横贯大陆快车一等卧铺包厢 [低-中]"
+            "note": "乘横贯大陆快车一等卧铺包厢 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -11395,8 +11698,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘横贯大陆快车一等卧铺包厢 [低-中]"
+            "note": "乘横贯大陆快车一等卧铺包厢 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -11405,8 +11711,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘横贯大陆快车一等卧铺包厢 [低-中]"
+            "note": "乘横贯大陆快车一等卧铺包厢 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "light": [
@@ -11784,8 +12093,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线铁路一等车厢或大西洋邮轮头等舱 [低-中]"
+            "note": "乘干线铁路一等车厢或大西洋邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -11794,8 +12106,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线铁路一等车厢或大西洋邮轮头等舱 [低-中]"
+            "note": "乘干线铁路一等车厢或大西洋邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -11804,8 +12119,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘干线铁路一等车厢或大西洋邮轮头等舱 [低-中]"
+            "note": "乘干线铁路一等车厢或大西洋邮轮头等舱 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -12071,8 +12389,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢前往港口与矿都 [低-中]"
+            "note": "乘铁路一等车厢前往港口与矿都 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘长途列车一等车厢软卧出行",
@@ -12081,8 +12402,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢前往港口与矿都 [低-中]"
+            "note": "乘铁路一等车厢前往港口与矿都 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包下头等专列软卧包厢或远洋邮轮头等舱",
@@ -12091,8 +12415,11 @@
             "tier": 6,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "乘铁路一等车厢前往港口与矿都 [低-中]"
+            "note": "乘铁路一等车厢前往港口与矿都 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "light": [

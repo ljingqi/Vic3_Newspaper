@@ -997,7 +997,10 @@
           "b": "四轮车",
           "w": 3,
           "tier": 5,
-          "note": "自备箱式四轮马车出行"
+          "note": "自备箱式四轮马车出行",
+          "forbids": [
+            "modern_era"
+          ]
         },
         {
           "d": "由专职车夫驾驶的豪华私家轿车",
@@ -1013,7 +1016,41 @@
           "b": "双马车",
           "w": 3,
           "tier": 6,
-          "note": "配专职车夫的双马四轮马车"
+          "note": "配专职车夫的双马四轮马车",
+          "forbids": [
+            "modern_era"
+          ]
+        },
+        {
+          "d": "乘城市公共汽车或出租汽车出门",
+          "b": "公交",
+          "w": 3,
+          "tier": 4,
+          "tech": "combustion_engine",
+          "requires": "urban",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "内燃机时代城市公共汽车与出租汽车"
+        },
+        {
+          "d": "自己开着一辆私家轿车穿城办事",
+          "b": "自驾",
+          "w": 4,
+          "tier": 5,
+          "tech": "combustion_engine",
+          "good": "automobiles",
+          "note": "现代富户自驾私家轿车日常出行"
+        },
+        {
+          "d": "乘专职司机驾驶的豪华轿车穿行市区",
+          "b": "豪驾",
+          "w": 4,
+          "tier": 6,
+          "tech": "combustion_engine",
+          "good": "automobiles",
+          "note": "现代豪门专职司机轿车出行"
         }
       ],
       "far": [
@@ -1055,7 +1092,10 @@
           "requires": "road",
           "good": "transportation",
           "note": "驿路上的马车, 按站换马",
-          "tier_max": 3
+          "tier_max": 3,
+          "forbids": [
+            "modern_era"
+          ]
         },
         {
           "d": "坐大河上的轮船统舱",
@@ -1085,8 +1125,11 @@
           "tier": 4,
           "tech": "railways",
           "requires": "rail",
-          "good": "transportation",
-          "note": "官吏、工程师与商人的车厢"
+          "note": "官吏、工程师与商人的车厢",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ]
         },
         {
           "d": "包一间轮船的头等舱",
@@ -1095,8 +1138,11 @@
           "tier": 4,
           "tech": "paddle_steamer",
           "requires": "river",
-          "good": "transportation",
-          "note": "沿河富商与官员包舱出行, 有单独餐食"
+          "note": "沿河富商与官员包舱出行, 有单独餐食",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ]
         },
         {
           "d": "预订铁路的一等卧铺车厢",
@@ -1105,8 +1151,11 @@
           "tier": 5,
           "tech": "railways",
           "requires": "rail",
-          "good": "transportation",
-          "note": "长途乘铁路一等卧铺软席车厢"
+          "note": "长途乘铁路一等卧铺软席车厢",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ]
         },
         {
           "d": "乘远洋邮轮头等舱跨海远行",
@@ -1115,15 +1164,21 @@
           "tier": 5,
           "tech": "paddle_steamer",
           "requires": "harbor",
-          "good": "transportation",
-          "note": "港口远行订购远洋邮轮头等舱"
+          "note": "港口远行订购远洋邮轮头等舱",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ]
         },
         {
           "d": "包一乘双马旅行马车走官道远游",
           "b": "专驿",
           "w": 2,
           "tier": 5,
-          "note": "非铁路港口线路时的私包双马旅行马车"
+          "note": "非铁路港口线路时的私包双马旅行马车",
+          "forbids": [
+            "modern_era"
+          ]
         },
         {
           "d": "包下特快列车的整节一等卧铺车厢",
@@ -1132,8 +1187,11 @@
           "tier": 6,
           "tech": "railways",
           "requires": "rail",
-          "good": "transportation",
-          "note": "显贵家庭包用铁路一等卧铺车厢"
+          "note": "显贵家庭包用铁路一等卧铺车厢",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ]
         },
         {
           "d": "预订远洋邮轮头等舱的带客厅套房",
@@ -1142,8 +1200,11 @@
           "tier": 6,
           "tech": "paddle_steamer",
           "requires": "harbor",
-          "good": "transportation",
-          "note": "远洋邮轮头等舱豪华套房"
+          "note": "远洋邮轮头等舱豪华套房",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ]
         },
         {
           "d": "乘私家轿车带随从长途漫游",
@@ -1160,7 +1221,98 @@
           "b": "旅马车",
           "w": 2,
           "tier": 6,
-          "note": "传统显贵自备四轮马车远行"
+          "note": "传统显贵自备四轮马车远行",
+          "forbids": [
+            "modern_era"
+          ]
+        },
+        {
+          "d": "乘长途客车沿干线公路前往邻省",
+          "b": "长客",
+          "w": 3,
+          "tier": 4,
+          "tech": "combustion_engine",
+          "requires": "road_big",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "内燃机时代干线长途公共汽车"
+        },
+        {
+          "d": "开着私家轿车沿干线公路长途出游",
+          "b": "自驾远",
+          "w": 4,
+          "tier": 5,
+          "tech": "combustion_engine",
+          "requires": "road_big",
+          "good": "automobiles",
+          "note": "现代富裕家庭自驾轿车长途旅行"
+        },
+        {
+          "d": "乘电气化特快列车的一等软席前往外埠",
+          "b": "电特快",
+          "w": 4,
+          "tier": 5,
+          "tech": "electric_railway",
+          "requires": "rail_electric",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "电气化干线铁路一等软席特快"
+        },
+        {
+          "d": "买一张定期民航客机的机票飞往邻国大城",
+          "b": "民航",
+          "w": 4,
+          "tier": 5,
+          "tech": "military_aviation",
+          "requires": "urban",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "1920年代起欧洲与世界大城间定期民航客机"
+        },
+        {
+          "d": "乘国际特快电气化列车的头等卧铺包厢远行",
+          "b": "国际电列",
+          "w": 4,
+          "tier": 6,
+          "tech": "electric_railway",
+          "requires": "rail_electric",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "电气化国际特快列车头等卧铺包厢"
+        },
+        {
+          "d": "搭乘定期洲际客机头等舱飞赴各大都会",
+          "b": "洲际航",
+          "w": 5,
+          "tier": 6,
+          "tech": "military_aviation",
+          "requires": "city",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "1920-1930年代都会间豪华定期客机头等舱"
+        },
+        {
+          "d": "预订跨洲客运飞艇的豪华观景舱位远航",
+          "b": "飞艇",
+          "w": 3,
+          "tier": 6,
+          "tech": "zeppelins",
+          "requires": "city",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "硬式客运飞艇跨洲豪华航线"
         }
       ]
     },
@@ -2150,7 +2302,10 @@
           "requires": "urban",
           "good": "transportation",
           "note": "omnibus 1820s-30s",
-          "tier_max": 3
+          "tier_max": 3,
+          "forbids": [
+            "modern_era"
+          ]
         },
         {
           "d": "坐一程马拉有轨车",
@@ -2188,7 +2343,10 @@
           "tier": 4,
           "requires": "livestock",
           "note": "富户自备马车出行",
-          "tier_max": 4
+          "tier_max": 4,
+          "forbids": [
+            "modern_era"
+          ]
         },
         {
           "d": "自己驾驶一辆私家轿车出行",
@@ -2204,7 +2362,10 @@
           "b": "四轮车",
           "w": 3,
           "tier": 5,
-          "note": "自备箱式四轮马车出行"
+          "note": "自备箱式四轮马车出行",
+          "forbids": [
+            "modern_era"
+          ]
         },
         {
           "d": "由专职车夫驾驶的豪华私家轿车",
@@ -2220,7 +2381,41 @@
           "b": "双马车",
           "w": 3,
           "tier": 6,
-          "note": "配专职车夫的双马四轮马车"
+          "note": "配专职车夫的双马四轮马车",
+          "forbids": [
+            "modern_era"
+          ]
+        },
+        {
+          "d": "乘城市公共汽车或出租汽车出门",
+          "b": "公交",
+          "w": 3,
+          "tier": 4,
+          "tech": "combustion_engine",
+          "requires": "urban",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "内燃机时代城市公共汽车与出租汽车"
+        },
+        {
+          "d": "自己开着一辆私家轿车穿城办事",
+          "b": "自驾",
+          "w": 4,
+          "tier": 5,
+          "tech": "combustion_engine",
+          "good": "automobiles",
+          "note": "现代富户自驾私家轿车日常出行"
+        },
+        {
+          "d": "乘专职司机驾驶的豪华轿车穿行市区",
+          "b": "豪驾",
+          "w": 4,
+          "tier": 6,
+          "tech": "combustion_engine",
+          "good": "automobiles",
+          "note": "现代豪门专职司机轿车出行"
         }
       ],
       "far": [
@@ -2240,7 +2435,10 @@
           "tier": 2,
           "requires": "road",
           "good": "transportation",
-          "note": "驿路马车"
+          "note": "驿路马车",
+          "forbids": [
+            "modern_era"
+          ]
         },
         {
           "d": "坐一趟三等车厢",
@@ -2259,8 +2457,11 @@
           "tier": 4,
           "tech": "railways",
           "requires": "rail",
-          "good": "transportation",
-          "note": "小康以上乘二等车厢"
+          "note": "小康以上乘二等车厢",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ]
         },
         {
           "d": "买一张统舱船票",
@@ -2298,7 +2499,10 @@
           "w": 2,
           "tier": 4,
           "requires": "road",
-          "note": "富户包驿车，免与众人同挤"
+          "note": "富户包驿车，免与众人同挤",
+          "forbids": [
+            "modern_era"
+          ]
         },
         {
           "d": "预订铁路的一等卧铺车厢",
@@ -2307,8 +2511,11 @@
           "tier": 5,
           "tech": "railways",
           "requires": "rail",
-          "good": "transportation",
-          "note": "长途乘铁路一等卧铺软席车厢"
+          "note": "长途乘铁路一等卧铺软席车厢",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ]
         },
         {
           "d": "乘远洋邮轮头等舱跨海远行",
@@ -2317,15 +2524,21 @@
           "tier": 5,
           "tech": "paddle_steamer",
           "requires": "harbor",
-          "good": "transportation",
-          "note": "港口远行订购远洋邮轮头等舱"
+          "note": "港口远行订购远洋邮轮头等舱",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ]
         },
         {
           "d": "包一乘双马旅行马车走官道远游",
           "b": "专驿",
           "w": 2,
           "tier": 5,
-          "note": "非铁路港口线路时的私包双马旅行马车"
+          "note": "非铁路港口线路时的私包双马旅行马车",
+          "forbids": [
+            "modern_era"
+          ]
         },
         {
           "d": "包下特快列车的整节一等卧铺车厢",
@@ -2334,8 +2547,11 @@
           "tier": 6,
           "tech": "railways",
           "requires": "rail",
-          "good": "transportation",
-          "note": "显贵家庭包用铁路一等卧铺车厢"
+          "note": "显贵家庭包用铁路一等卧铺车厢",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ]
         },
         {
           "d": "预订远洋邮轮头等舱的带客厅套房",
@@ -2344,8 +2560,11 @@
           "tier": 6,
           "tech": "paddle_steamer",
           "requires": "harbor",
-          "good": "transportation",
-          "note": "远洋邮轮头等舱豪华套房"
+          "note": "远洋邮轮头等舱豪华套房",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ]
         },
         {
           "d": "乘私家轿车带随从长途漫游",
@@ -2362,7 +2581,98 @@
           "b": "旅马车",
           "w": 2,
           "tier": 6,
-          "note": "传统显贵自备四轮马车远行"
+          "note": "传统显贵自备四轮马车远行",
+          "forbids": [
+            "modern_era"
+          ]
+        },
+        {
+          "d": "乘长途客车沿干线公路前往邻省",
+          "b": "长客",
+          "w": 3,
+          "tier": 4,
+          "tech": "combustion_engine",
+          "requires": "road_big",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "内燃机时代干线长途公共汽车"
+        },
+        {
+          "d": "开着私家轿车沿干线公路长途出游",
+          "b": "自驾远",
+          "w": 4,
+          "tier": 5,
+          "tech": "combustion_engine",
+          "requires": "road_big",
+          "good": "automobiles",
+          "note": "现代富裕家庭自驾轿车长途旅行"
+        },
+        {
+          "d": "乘电气化特快列车的一等软席前往外埠",
+          "b": "电特快",
+          "w": 4,
+          "tier": 5,
+          "tech": "electric_railway",
+          "requires": "rail_electric",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "电气化干线铁路一等软席特快"
+        },
+        {
+          "d": "买一张定期民航客机的机票飞往邻国大城",
+          "b": "民航",
+          "w": 4,
+          "tier": 5,
+          "tech": "military_aviation",
+          "requires": "urban",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "1920年代起欧洲与世界大城间定期民航客机"
+        },
+        {
+          "d": "乘国际特快电气化列车的头等卧铺包厢远行",
+          "b": "国际电列",
+          "w": 4,
+          "tier": 6,
+          "tech": "electric_railway",
+          "requires": "rail_electric",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "电气化国际特快列车头等卧铺包厢"
+        },
+        {
+          "d": "搭乘定期洲际客机头等舱飞赴各大都会",
+          "b": "洲际航",
+          "w": 5,
+          "tier": 6,
+          "tech": "military_aviation",
+          "requires": "city",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "1920-1930年代都会间豪华定期客机头等舱"
+        },
+        {
+          "d": "预订跨洲客运飞艇的豪华观景舱位远航",
+          "b": "飞艇",
+          "w": 3,
+          "tier": 6,
+          "tech": "zeppelins",
+          "requires": "city",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "硬式客运飞艇跨洲豪华航线"
         }
       ]
     },
@@ -3298,7 +3608,10 @@
           "requires": "road",
           "good": "transportation",
           "note": "富农、磨坊主与粮商自用的轻便马车",
-          "tier_max": 4
+          "tier_max": 4,
+          "forbids": [
+            "modern_era"
+          ]
         },
         {
           "d": "自己驾驶一辆私家轿车出行",
@@ -3314,7 +3627,10 @@
           "b": "四轮车",
           "w": 3,
           "tier": 5,
-          "note": "自备箱式四轮马车出行"
+          "note": "自备箱式四轮马车出行",
+          "forbids": [
+            "modern_era"
+          ]
         },
         {
           "d": "由专职车夫驾驶的豪华私家轿车",
@@ -3330,7 +3646,41 @@
           "b": "双马车",
           "w": 3,
           "tier": 6,
-          "note": "配专职车夫的双马四轮马车"
+          "note": "配专职车夫的双马四轮马车",
+          "forbids": [
+            "modern_era"
+          ]
+        },
+        {
+          "d": "乘城市公共汽车或出租汽车出门",
+          "b": "公交",
+          "w": 3,
+          "tier": 4,
+          "tech": "combustion_engine",
+          "requires": "urban",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "内燃机时代城市公共汽车与出租汽车"
+        },
+        {
+          "d": "自己开着一辆私家轿车穿城办事",
+          "b": "自驾",
+          "w": 4,
+          "tier": 5,
+          "tech": "combustion_engine",
+          "good": "automobiles",
+          "note": "现代富户自驾私家轿车日常出行"
+        },
+        {
+          "d": "乘专职司机驾驶的豪华轿车穿行市区",
+          "b": "豪驾",
+          "w": 4,
+          "tier": 6,
+          "tech": "combustion_engine",
+          "good": "automobiles",
+          "note": "现代豪门专职司机轿车出行"
         }
       ],
       "far": [
@@ -3359,7 +3709,10 @@
           "tier": 2,
           "requires": "road",
           "good": "transportation",
-          "note": "驿路上的马车, 按站换马"
+          "note": "驿路上的马车, 按站换马",
+          "forbids": [
+            "modern_era"
+          ]
         },
         {
           "d": "挤三等车厢去外省",
@@ -3397,8 +3750,11 @@
           "tier": 4,
           "tech": "railways",
           "requires": "rail",
-          "good": "transportation",
-          "note": "粮商与官吏, 有软席与茶炉"
+          "note": "粮商与官吏, 有软席与茶炉",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ]
         },
         {
           "d": "包一间内河轮船的头等舱",
@@ -3407,8 +3763,11 @@
           "tier": 4,
           "tech": "paddle_steamer",
           "requires": "river",
-          "good": "transportation",
-          "note": "河港富商包舱行商, 有单独餐食"
+          "note": "河港富商包舱行商, 有单独餐食",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ]
         },
         {
           "d": "预订铁路的一等卧铺车厢",
@@ -3417,8 +3776,11 @@
           "tier": 5,
           "tech": "railways",
           "requires": "rail",
-          "good": "transportation",
-          "note": "长途乘铁路一等卧铺软席车厢"
+          "note": "长途乘铁路一等卧铺软席车厢",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ]
         },
         {
           "d": "乘远洋邮轮头等舱跨海远行",
@@ -3427,15 +3789,21 @@
           "tier": 5,
           "tech": "paddle_steamer",
           "requires": "harbor",
-          "good": "transportation",
-          "note": "港口远行订购远洋邮轮头等舱"
+          "note": "港口远行订购远洋邮轮头等舱",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ]
         },
         {
           "d": "包一乘双马旅行马车走官道远游",
           "b": "专驿",
           "w": 2,
           "tier": 5,
-          "note": "非铁路港口线路时的私包双马旅行马车"
+          "note": "非铁路港口线路时的私包双马旅行马车",
+          "forbids": [
+            "modern_era"
+          ]
         },
         {
           "d": "包下特快列车的整节一等卧铺车厢",
@@ -3444,8 +3812,11 @@
           "tier": 6,
           "tech": "railways",
           "requires": "rail",
-          "good": "transportation",
-          "note": "显贵家庭包用铁路一等卧铺车厢"
+          "note": "显贵家庭包用铁路一等卧铺车厢",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ]
         },
         {
           "d": "预订远洋邮轮头等舱的带客厅套房",
@@ -3454,8 +3825,11 @@
           "tier": 6,
           "tech": "paddle_steamer",
           "requires": "harbor",
-          "good": "transportation",
-          "note": "远洋邮轮头等舱豪华套房"
+          "note": "远洋邮轮头等舱豪华套房",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ]
         },
         {
           "d": "乘私家轿车带随从长途漫游",
@@ -3472,7 +3846,98 @@
           "b": "旅马车",
           "w": 2,
           "tier": 6,
-          "note": "传统显贵自备四轮马车远行"
+          "note": "传统显贵自备四轮马车远行",
+          "forbids": [
+            "modern_era"
+          ]
+        },
+        {
+          "d": "乘长途客车沿干线公路前往邻省",
+          "b": "长客",
+          "w": 3,
+          "tier": 4,
+          "tech": "combustion_engine",
+          "requires": "road_big",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "内燃机时代干线长途公共汽车"
+        },
+        {
+          "d": "开着私家轿车沿干线公路长途出游",
+          "b": "自驾远",
+          "w": 4,
+          "tier": 5,
+          "tech": "combustion_engine",
+          "requires": "road_big",
+          "good": "automobiles",
+          "note": "现代富裕家庭自驾轿车长途旅行"
+        },
+        {
+          "d": "乘电气化特快列车的一等软席前往外埠",
+          "b": "电特快",
+          "w": 4,
+          "tier": 5,
+          "tech": "electric_railway",
+          "requires": "rail_electric",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "电气化干线铁路一等软席特快"
+        },
+        {
+          "d": "买一张定期民航客机的机票飞往邻国大城",
+          "b": "民航",
+          "w": 4,
+          "tier": 5,
+          "tech": "military_aviation",
+          "requires": "urban",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "1920年代起欧洲与世界大城间定期民航客机"
+        },
+        {
+          "d": "乘国际特快电气化列车的头等卧铺包厢远行",
+          "b": "国际电列",
+          "w": 4,
+          "tier": 6,
+          "tech": "electric_railway",
+          "requires": "rail_electric",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "电气化国际特快列车头等卧铺包厢"
+        },
+        {
+          "d": "搭乘定期洲际客机头等舱飞赴各大都会",
+          "b": "洲际航",
+          "w": 5,
+          "tier": 6,
+          "tech": "military_aviation",
+          "requires": "city",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "1920-1930年代都会间豪华定期客机头等舱"
+        },
+        {
+          "d": "预订跨洲客运飞艇的豪华观景舱位远航",
+          "b": "飞艇",
+          "w": 3,
+          "tier": 6,
+          "tech": "zeppelins",
+          "requires": "city",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "硬式客运飞艇跨洲豪华航线"
         }
       ]
     }

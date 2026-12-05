@@ -228,7 +228,10 @@
             "tech": "urbanization",
             "requires": "urban",
             "good": "transportation",
-            "note": "市内按程计价的出租马车, 一顿车钱抵工人半日工钱, 是中上层与赴约者的脚力"
+            "note": "市内按程计价的出租马车, 一顿车钱抵工人半日工钱, 是中上层与赴约者的脚力",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "乘双层有轨电车穿行城区",
@@ -307,8 +310,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "头等包厢带软垫, 仆从随行"
+            "note": "头等包厢带软垫, 仆从随行",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘铁路一等车厢往返伦敦与乡庄",
@@ -317,8 +323,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "天鹅绒软垫的一等车厢"
+            "note": "天鹅绒软垫的一等车厢",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "开着自家的轿车去乡间庄园度周末",
@@ -634,7 +643,10 @@
             "w": 2,
             "tier": 4,
             "requires": "road",
-            "note": "大农场主与市民的马车"
+            "note": "大农场主与市民的马车",
+            "forbids": [
+              "modern_era"
+            ]
           }
         ]
       }
@@ -853,7 +865,10 @@
             "w": 2,
             "tier": 4,
             "requires": "road",
-            "note": "阿姆斯特丹商人、船东与省城绅士的私人马车"
+            "note": "阿姆斯特丹商人、船东与省城绅士的私人马车",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "乘城市有轨电车穿行运河桥梁",
@@ -931,8 +946,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "商人、官员与富户的头等座"
+            "note": "商人、官员与富户的头等座",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘铁路一等车厢往来海牙与布鲁塞尔",
@@ -941,8 +959,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "国际快车一等车厢"
+            "note": "国际快车一等车厢",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "开私家轿车沿铺装大道远游",
@@ -1266,7 +1287,10 @@
             "w": 2,
             "tier": 4,
             "requires": "road",
-            "note": "富农与官绅的马车"
+            "note": "富农与官绅的马车",
+            "forbids": [
+              "modern_era"
+            ]
           }
         ]
       }
@@ -1497,7 +1521,10 @@
             "tech": "urbanization",
             "requires": "urban",
             "good": "transportation",
-            "note": "巴黎与省城的按程计价出租马车, 中上层日常代步"
+            "note": "巴黎与省城的按程计价出租马车, 中上层日常代步",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "乘电车穿过林荫大道去剧院",
@@ -1584,8 +1611,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "巴黎-里昂-地中海干线一等车厢"
+            "note": "巴黎-里昂-地中海干线一等车厢",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘高速豪华一等车厢或自驾轿车渡假",
@@ -1594,8 +1624,11 @@
             "tier": 6,
             "tech": "steel_railway_cars",
             "requires": "rail",
-            "good": "transportation",
-            "note": "钢制包厢一等快车"
+            "note": "钢制包厢一等快车",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "warm": [
@@ -1861,7 +1894,10 @@
             "tech": "urbanization",
             "requires": "urban",
             "good": "transportation",
-            "note": "雅典 19c 后期的市内马车"
+            "note": "雅典 19c 后期的市内马车",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "坐自家的马车往来宅邸与码头",
@@ -1869,7 +1905,10 @@
             "w": 2,
             "tier": 4,
             "requires": "road",
-            "note": "船东与城市富户的私人马车, 往来宅邸、商行与比雷埃夫斯码头"
+            "note": "船东与城市富户的私人马车, 往来宅邸、商行与比雷埃夫斯码头",
+            "forbids": [
+              "modern_era"
+            ]
           }
         ],
         "far": [
@@ -1907,8 +1946,11 @@
             "tier": 4,
             "tech": "paddle_steamer",
             "requires": "harbor",
-            "good": "transportation",
-            "note": "航运家族的头等舱旅行"
+            "note": "航运家族的头等舱旅行",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -2100,7 +2142,10 @@
             "tier_max": 3,
             "requires": "road",
             "good": "transportation",
-            "note": "Bianconi 驿车网 1815 年起覆盖爱尔兰, 以低廉票价著称"
+            "note": "Bianconi 驿车网 1815 年起覆盖爱尔兰, 以低廉票价著称",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "买一张去波士顿的统舱票",
@@ -2128,8 +2173,11 @@
             "tier": 4,
             "tech": "paddle_steamer",
             "requires": "harbor",
-            "good": "transportation",
-            "note": "在美国发迹后回乡的爱尔兰人 [低-中]"
+            "note": "在美国发迹后回乡的爱尔兰人 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -2568,8 +2616,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "官员、工厂主与贵族的包厢"
+            "note": "官员、工厂主与贵族的包厢",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘铁路一等车厢往来柏林与汉堡",
@@ -2578,8 +2629,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "德国干线快车一等车厢"
+            "note": "德国干线快车一等车厢",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "自驾轿车沿宽阔大道远游波罗的海度假",
@@ -2882,7 +2936,10 @@
             "w": 2,
             "tier": 4,
             "requires": "road",
-            "note": "地主与船东的马车"
+            "note": "地主与船东的马车",
+            "forbids": [
+              "modern_era"
+            ]
           }
         ],
         "far": [
@@ -2922,8 +2979,11 @@
             "tier": 4,
             "tech": "paddle_steamer",
             "requires": "harbor",
-            "good": "transportation",
-            "note": "船东与富商的头等舱"
+            "note": "船东与富商的头等舱",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -3109,7 +3169,10 @@
             "tier": 3,
             "requires": "road",
             "good": "transportation",
-            "note": "bryczka 是波兰乡间的轻便四轮马车, 地主与官吏用"
+            "note": "bryczka 是波兰乡间的轻便四轮马车, 地主与官吏用",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "坐自家的镶板马车, 车夫坐在车头",
@@ -3117,7 +3180,10 @@
             "w": 1,
             "tier": 4,
             "requires": "road",
-            "note": "庄园主的马车与马夫"
+            "note": "庄园主的马车与马夫",
+            "forbids": [
+              "modern_era"
+            ]
           }
         ]
       }
@@ -3298,8 +3364,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "地主、巴西发财回乡者与商人的头等座"
+            "note": "地主、巴西发财回乡者与商人的头等座",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "坐三等车厢去里斯本",
@@ -3732,8 +3801,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "红箭与尼古拉铁路一等软席包厢"
+            "note": "红箭与尼古拉铁路一等软席包厢",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘一等卧铺车厢或开私家轿车去黑海别墅避暑",
@@ -3742,8 +3814,11 @@
             "tier": 6,
             "tech": "steel_railway_cars",
             "requires": "rail",
-            "good": "transportation",
-            "note": "长途钢制豪华一等车厢"
+            "note": "长途钢制豪华一等车厢",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "furnish": [
@@ -4183,7 +4258,10 @@
             "w": 2,
             "tier": 4,
             "requires": "road",
-            "note": "地主与农场主的轻便马车"
+            "note": "地主与农场主的轻便马车",
+            "forbids": [
+              "modern_era"
+            ]
           }
         ]
       }
@@ -4489,8 +4567,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "南意与北方干线一等车厢"
+            "note": "南意与北方干线一等车厢",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "开私家轿车沿海岸公路赴别墅度假",
@@ -4815,7 +4896,10 @@
             "tech": "urbanization",
             "requires": "urban",
             "good": "transportation",
-            "note": "马德里与巴塞罗那 1870s 起有马拉轨道车"
+            "note": "马德里与巴塞罗那 1870s 起有马拉轨道车",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "坐自家的四轮马车走乡道",
@@ -4823,7 +4907,10 @@
             "w": 2,
             "tier": 4,
             "requires": "road",
-            "note": "大农地主与贵族在城乡之间往来的马车"
+            "note": "大农地主与贵族在城乡之间往来的马车",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "乘城市有轨电车去市中心银行或剧场",
@@ -4901,8 +4988,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "地主与商人的头等座"
+            "note": "地主与商人的头等座",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘铁路一等车厢往来马德里与巴塞罗那",
@@ -4911,8 +5001,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "西班牙铁路一等车厢"
+            "note": "西班牙铁路一等车厢",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "坐跨海邮轮头等舱或自驾轿车出游",
@@ -5451,7 +5544,10 @@
             "w": 2,
             "tier": 4,
             "requires": "road",
-            "note": "地主与富裕农家的马车"
+            "note": "地主与富裕农家的马车",
+            "forbids": [
+              "modern_era"
+            ]
           }
         ]
       }
@@ -5918,8 +6014,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "北意干线铁路一等车厢"
+            "note": "北意干线铁路一等车厢",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "自驾轿车翻越阿尔卑斯山口或前往海滨别墅",
@@ -6354,8 +6453,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "长途干线一等车厢"
+            "note": "长途干线一等车厢",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "自驾私家轿车去阿尔卑斯湖畔度假",
@@ -6798,8 +6900,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "国际铁路一等包厢"
+            "note": "国际铁路一等包厢",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "自驾轿车出游北海海滨度假",
@@ -7242,8 +7347,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "一等包厢出行"
+            "note": "一等包厢出行",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "自驾私家轿车去斯帕温泉镇避暑",
@@ -7619,8 +7727,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "国际快车一等包厢"
+            "note": "国际快车一等包厢",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "自驾轿车越过高山公路去湖畔度假",
@@ -8021,8 +8132,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "一等包厢出行"
+            "note": "一等包厢出行",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "自驾私家轿车沿海岸公路度假远行",
@@ -8432,8 +8546,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "头等出行"
+            "note": "头等出行",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "自驾私家轿车巡游海岛海岸线",
@@ -8808,7 +8925,10 @@
             "tier": 1,
             "requires": "road",
             "self": true,
-            "note": "马车走山道"
+            "note": "马车走山道",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "乘火车三等车厢前往的里雅斯特港或维也纳",
@@ -8827,8 +8947,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "干线快车一等车厢"
+            "note": "干线快车一等车厢",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "自驾私家轿车去亚得里亚海滨避暑",
@@ -9240,8 +9363,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "一等座出行"
+            "note": "一等座出行",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "自驾私家轿车巡游沿海大道",
@@ -9633,8 +9759,11 @@
             "tier": 5,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "一等包厢远行"
+            "note": "一等包厢远行",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "自驾私家轿车去莫斯塔尔或海滨别墅度假",

@@ -246,8 +246,11 @@
             "tier": 4,
             "tech": "paddle_steamer",
             "requires": "harbor",
-            "good": "transportation",
-            "note": "富商与酋长 [低-中]"
+            "note": "富商与酋长 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -506,7 +509,10 @@
             "tier": 4,
             "requires": "urban",
             "good": "transportation",
-            "note": "城镇私家双马车"
+            "note": "城镇私家双马车",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "乘私家轿车沿城中林荫大道行驶",
@@ -573,8 +579,11 @@
             "tier": 5,
             "tech": "steel_railway_cars",
             "requires": "rail",
-            "good": "transportation",
-            "note": "干线头等卧铺车厢"
+            "note": "干线头等卧铺车厢",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘远洋邮轮头等贵宾舱出洋远游",
@@ -583,8 +592,11 @@
             "tier": 6,
             "tech": "paddle_steamer",
             "requires": "harbor",
-            "good": "transportation",
-            "note": "远洋邮轮贵宾套房"
+            "note": "远洋邮轮贵宾套房",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -978,7 +990,10 @@
             "tier": 3,
             "requires": "road",
             "good": "transportation",
-            "note": "沿山马车客运"
+            "note": "沿山马车客运",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "骑一匹备着绣花皮鞍的柏柏尔骏马",
@@ -1034,8 +1049,11 @@
             "tier": 4,
             "tech": "paddle_steamer",
             "requires": "harbor",
-            "good": "transportation",
-            "note": "海轮二等舱"
+            "note": "海轮二等舱",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "坐铁路一等卧铺包厢或邮轮头等舱远行",
@@ -1044,8 +1062,11 @@
             "tier": 5,
             "tech": "steel_railway_cars",
             "requires": "rail",
-            "good": "transportation",
-            "note": "铁路头等卧铺"
+            "note": "铁路头等卧铺",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -1528,7 +1549,10 @@
             "tier": 3,
             "requires": "urban",
             "good": "transportation",
-            "note": "马尼拉等城镇的街车与出租马车 [低-中]"
+            "note": "马尼拉等城镇的街车与出租马车 [低-中]",
+            "forbids": [
+              "modern_era"
+            ]
           }
         ],
         "far": [
@@ -1947,7 +1971,10 @@
             "tier": 3,
             "requires": "urban",
             "good": "transportation",
-            "note": "城镇马车代步"
+            "note": "城镇马车代步",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "坐一趟市内有轨电车上下山坡",
@@ -1986,7 +2013,10 @@
             "tier": 2,
             "requires": "road",
             "good": "transportation",
-            "note": "高加索驿道邮车"
+            "note": "高加索驿道邮车",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "坐外高加索铁路的三等车厢",
@@ -2005,8 +2035,11 @@
             "tier": 4,
             "tech": "steel_railway_cars",
             "requires": "rail",
-            "good": "transportation",
-            "note": "干线二等车厢"
+            "note": "干线二等车厢",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包一等卧铺包厢远赴第比利斯与黑海海滨",
@@ -2015,8 +2048,11 @@
             "tier": 5,
             "tech": "steel_railway_cars",
             "requires": "rail",
-            "good": "transportation",
-            "note": "一等卧铺包厢"
+            "note": "一等卧铺包厢",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -2178,7 +2214,10 @@
             "w": 1,
             "tier": 4,
             "good": "transportation",
-            "note": "侨眷与富户 [低-中]"
+            "note": "侨眷与富户 [低-中]",
+            "forbids": [
+              "modern_era"
+            ]
           }
         ]
       }
@@ -2564,8 +2603,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "京津间二等车, 官商与洋行职员"
+            "note": "京津间二等车, 官商与洋行职员",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "买一张铁路干线的头等软卧车票",
@@ -2574,8 +2616,11 @@
             "tier": 5,
             "tech": "steel_railway_cars",
             "requires": "rail",
-            "good": "transportation",
-            "note": "干线铁路头等软卧"
+            "note": "干线铁路头等软卧",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包一间远洋邮轮头等舱或乘铁路花车出行",
@@ -2586,8 +2631,11 @@
               "paddle_steamer",
               "steel_railway_cars"
             ],
-            "good": "transportation",
-            "note": "顶尖富豪远行包舱专厢"
+            "note": "顶尖富豪远行包舱专厢",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "light": [
@@ -2992,8 +3040,11 @@
             "tier": 4,
             "tech": "steel_railway_cars",
             "requires": "rail",
-            "good": "transportation",
-            "note": "东海道本线 1889 全通, 二等为官商与中产"
+            "note": "东海道本线 1889 全通, 二等为官商与中产",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "坐东海道干线一等展望车厢远行",
@@ -3002,8 +3053,11 @@
             "tier": 5,
             "tech": "steel_railway_cars",
             "requires": "rail",
-            "good": "transportation",
-            "note": "干线一等展望车厢"
+            "note": "干线一等展望车厢",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘远洋邮轮头等贵宾舱出洋",
@@ -3012,8 +3066,11 @@
             "tier": 6,
             "tech": "paddle_steamer",
             "requires": "harbor",
-            "good": "transportation",
-            "note": "远洋邮轮贵宾舱"
+            "note": "远洋邮轮贵宾舱",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "light": [
@@ -3477,7 +3534,10 @@
             "tier": 3,
             "requires": "road",
             "good": "transportation",
-            "note": "俄式驿路马车, 沿驿路州县通行"
+            "note": "俄式驿路马车, 沿驿路州县通行",
+            "forbids": [
+              "modern_era"
+            ]
           }
         ]
       }
@@ -3955,8 +4015,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "官吏与中人"
+            "note": "官吏与中人",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘干线铁路一等卧铺车厢往返京城",
@@ -3965,8 +4028,11 @@
             "tier": 5,
             "tech": "steel_railway_cars",
             "requires": "rail",
-            "good": "transportation",
-            "note": "干线一等卧铺车厢"
+            "note": "干线一等卧铺车厢",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包一等贵宾车厢或乘海轮头等舱远行",
@@ -3974,8 +4040,11 @@
             "w": 2,
             "tier": 6,
             "tech": "steel_railway_cars",
-            "good": "transportation",
-            "note": "显贵包厢与头等海轮"
+            "note": "显贵包厢与头等海轮",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "light": [
@@ -4635,8 +4704,11 @@
             "tier": 4,
             "tech": "paddle_steamer",
             "requires": "harbor",
-            "good": "transportation",
-            "note": "富商与官吏 [低-中]"
+            "note": "富商与官吏 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘蒸汽邮轮头等舱或北非铁路一等卧铺远行",
@@ -4644,8 +4716,11 @@
             "w": 2,
             "tier": 5,
             "tech": "steel_railway_cars",
-            "good": "transportation",
-            "note": "邮轮与干线头等卧铺"
+            "note": "邮轮与干线头等卧铺",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘跨地中海豪华邮轮贵宾套房赴北岸都会",
@@ -4654,8 +4729,11 @@
             "tier": 6,
             "tech": "paddle_steamer",
             "requires": "harbor",
-            "good": "transportation",
-            "note": "远洋豪华邮轮套房"
+            "note": "远洋豪华邮轮套房",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "light": [
@@ -5089,7 +5167,10 @@
             "w": 1,
             "tier": 4,
             "good": "transportation",
-            "note": "旗官与命妇 [低-中]"
+            "note": "旗官与命妇 [低-中]",
+            "forbids": [
+              "modern_era"
+            ]
           }
         ]
       }
@@ -5368,7 +5449,10 @@
             "tier": 4,
             "requires": "urban",
             "good": "transportation",
-            "note": "帕夏与欧化上层 [低-中]"
+            "note": "帕夏与欧化上层 [低-中]",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "乘私家轿车沿河滨大道行驶",
@@ -5441,9 +5525,12 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
             "note": "帕夏与欧化上层（已补 season=summer）",
-            "season": "summer"
+            "season": "summer",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "坐尼罗河豪华汽船头等舱或铁路一等软卧",
@@ -5451,8 +5538,11 @@
             "w": 2,
             "tier": 5,
             "tech": "steel_railway_cars",
-            "good": "transportation",
-            "note": "河轮头等与干线软卧"
+            "note": "河轮头等与干线软卧",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘地中海豪华邮轮贵宾套房去欧洲避暑",
@@ -5461,8 +5551,11 @@
             "tier": 6,
             "tech": "paddle_steamer",
             "requires": "harbor",
-            "good": "transportation",
-            "note": "地中海邮轮贵宾套房"
+            "note": "地中海邮轮贵宾套房",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "light": [
@@ -6035,8 +6128,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "汗与官吏"
+            "note": "汗与官吏",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -6353,8 +6449,14 @@
             "w": 1,
             "tier": 4,
             "requires": "road",
-            "good": "transportation",
-            "note": "富商与官吏 [低-中]"
+            "note": "富商与官吏 [低-中]",
+            "forbids": [
+              "modern_era"
+            ],
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "搭汽车走新修的公路",
@@ -6373,8 +6475,11 @@
             "tier": 5,
             "tech": "steel_railway_cars",
             "requires": "rail",
-            "good": "transportation",
-            "note": "干线头等卧铺"
+            "note": "干线头等卧铺",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包一等专厢或乘海轮头等套房远行",
@@ -6382,8 +6487,11 @@
             "w": 2,
             "tier": 6,
             "tech": "steel_railway_cars",
-            "good": "transportation",
-            "note": "显贵包厢出行"
+            "note": "显贵包厢出行",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "light": [
@@ -6427,7 +6535,10 @@
             "tier": 4,
             "requires": "urban",
             "good": "transportation",
-            "note": "城镇私家四轮马车"
+            "note": "城镇私家四轮马车",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "坐一辆私家小轿车出门",
@@ -6980,8 +7091,11 @@
             "tier": 4,
             "tech": "combustion_engine",
             "requires": "road_big",
-            "good": "transportation",
-            "note": "富户与头人家的新式脚力"
+            "note": "富户与头人家的新式脚力",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -7176,7 +7290,10 @@
             "tier": 2,
             "requires": "livestock",
             "self": true,
-            "note": "运粮与赶集"
+            "note": "运粮与赶集",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "坐一辆四轮马车（тарантас）",
@@ -7185,7 +7302,10 @@
             "tier": 3,
             "requires": "livestock",
             "good": "transportation",
-            "note": "鞑靼车夫在俄地闻名"
+            "note": "鞑靼车夫在俄地闻名",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "坐一辆弹簧座的轻便马车",
@@ -7194,7 +7314,10 @@
             "tier": 4,
             "requires": "livestock",
             "good": "transportation",
-            "note": "喀山富商 [低-中]"
+            "note": "喀山富商 [低-中]",
+            "forbids": [
+              "modern_era"
+            ]
           }
         ],
         "far": [
@@ -7235,8 +7358,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "商人与官吏"
+            "note": "商人与官吏",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -7613,7 +7739,10 @@
             "tier": 3,
             "requires": "road",
             "good": "transportation",
-            "note": "商镇双轮马车"
+            "note": "商镇双轮马车",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "骑一匹备着绣花皮鞍的阿拉伯骏马",
@@ -7669,8 +7798,11 @@
             "tier": 4,
             "tech": "combustion_engine",
             "requires": "road_big",
-            "good": "transportation",
-            "note": "沙漠公路长途客车"
+            "note": "沙漠公路长途客车",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘铁路一等卧铺包厢或海轮头等舱远赴北非都会",
@@ -7679,8 +7811,11 @@
             "tier": 5,
             "tech": "steel_railway_cars",
             "requires": "rail",
-            "good": "transportation",
-            "note": "头等卧铺远行"
+            "note": "头等卧铺远行",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -8107,8 +8242,11 @@
             "w": 1,
             "tier": 4,
             "requires": "road",
-            "good": "transportation",
-            "note": "贵族与寺院的远行 [低-中]"
+            "note": "贵族与寺院的远行 [低-中]",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -8366,7 +8504,10 @@
             "tier": 2,
             "requires": "urban",
             "good": "transportation",
-            "note": "fayton=伊斯坦布尔出租马车"
+            "note": "fayton=伊斯坦布尔出租马车",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "坐一程蒸汽渡轮（vapur）",
@@ -8385,7 +8526,10 @@
             "tier": 4,
             "requires": "urban",
             "good": "transportation",
-            "note": "帕夏与富商 [低-中]"
+            "note": "帕夏与富商 [低-中]",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "坐私家轿车沿海峡林荫道出行",
@@ -8449,8 +8593,11 @@
             "tier": 4,
             "tech": "steel_railway_cars",
             "requires": "rail",
-            "good": "transportation",
-            "note": "东方快车 1883 起经伊斯坦布尔, 二等为官商"
+            "note": "东方快车 1883 起经伊斯坦布尔, 二等为官商",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "包一间国际快车一等软卧包厢远赴欧陆",
@@ -8459,8 +8606,11 @@
             "tier": 5,
             "tech": "steel_railway_cars",
             "requires": "rail",
-            "good": "transportation",
-            "note": "国际快车头等卧铺"
+            "note": "国际快车头等卧铺",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘地中海豪华邮轮头等贵宾舱出洋",
@@ -8469,8 +8619,11 @@
             "tier": 6,
             "tech": "paddle_steamer",
             "requires": "harbor",
-            "good": "transportation",
-            "note": "远洋邮轮贵宾套房"
+            "note": "远洋邮轮贵宾套房",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "light": [
@@ -8742,7 +8895,10 @@
             "tier": 4,
             "requires": "livestock",
             "good": "transportation",
-            "note": "富商出行 [低-中]"
+            "note": "富商出行 [低-中]",
+            "forbids": [
+              "modern_era"
+            ]
           }
         ],
         "far": [
@@ -8789,8 +8945,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "富商与官吏"
+            "note": "富商与官吏",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -9000,8 +9159,14 @@
             "b": "轿",
             "w": 1,
             "tier": 4,
-            "good": "transportation",
-            "note": "轿子在越南不普遍, 多用于迎娶 [低-中]"
+            "note": "轿子在越南不普遍, 多用于迎娶 [低-中]",
+            "forbids": [
+              "modern_era"
+            ],
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ]
       }
@@ -9480,7 +9645,10 @@
             "w": 1,
             "tier": 4,
             "good": "transportation",
-            "note": "婚娶与富户出行 [低-中]"
+            "note": "婚娶与富户出行 [低-中]",
+            "forbids": [
+              "modern_era"
+            ]
           },
           {
             "d": "坐自备的私家轿车穿过骑楼长街",
@@ -9552,8 +9720,11 @@
             "tier": 4,
             "tech": "railways",
             "requires": "rail",
-            "good": "transportation",
-            "note": "侨眷与商家"
+            "note": "侨眷与商家",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "坐干线头等卧铺车厢或省港轮船头等舱",
@@ -9561,8 +9732,11 @@
             "w": 2,
             "tier": 5,
             "tech": "railways",
-            "good": "transportation",
-            "note": "省港头等客运"
+            "note": "省港头等客运",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           },
           {
             "d": "乘远洋邮轮头等贵宾舱往返南洋与省港",
@@ -9571,8 +9745,11 @@
             "tier": 6,
             "tech": "paddle_steamer",
             "requires": "harbor",
-            "good": "transportation",
-            "note": "跨洋头等邮轮客舱"
+            "note": "跨洋头等邮轮客舱",
+            "good_any": [
+              "transportation",
+              "automobiles"
+            ]
           }
         ],
         "light": [

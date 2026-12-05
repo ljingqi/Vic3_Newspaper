@@ -4621,7 +4621,7 @@ def _household_tension_lines(fi, unit, rate=None):
                 f"足以从容应对市面起伏与子女教养"
             )
     if isinstance(sol, (int, float)) and sol < 15:
-        cgoods = fi.get("consumption_goods") or []
+        cgoods = _filter_diet_goods(fi.get("consumption_goods") or [], fi.get("religion"))
         hot = [
             g for g in cgoods
             if isinstance(g, dict) and g.get("name")
@@ -5057,7 +5057,10 @@ def _consumption_breakdown_lines(profile, unit, rate=None, regroup=False,
     wife_works = bool(profile.get("wife_works"))
     workers = 1 + (1 if wife_works else 0)
     goods_m = (br.get("goods") or 0.0) * workers
-    cgoods = (profile or {}).get("consumption_goods") or []
+    cgoods = _filter_diet_goods(
+        (profile or {}).get("consumption_goods") or [],
+        (profile or {}).get("religion"),
+    )
     engel = profile.get("engel_coefficient")
     if goods_m <= 1e-9 or not cgoods:
         return []
@@ -5618,21 +5621,47 @@ _FUEL_STOVES = {
 # tools/gen_mod.py 的宗教表: 三基督系 + 三伊斯兰系 + 犹太 + 三佛教 + 儒/印度/神道/
 # 锡克/泛灵/无神)。表内按「饮食律明文禁食」归并:
 #   pork: 伊斯兰各派 + 犹太各派 + 锡克(部分戒律) —— 猪肉及其制品一律不放行;
-#   beef: 印度教各派 + 锡克(牛为圣) —— 牛肉及其制品一律不放行。
+#   beef: 印度教各派 + 锡克(牛为圣) —— 牛肉及其制品一律不放行;
+#   alcohol: 伊斯兰各派 —— 酒类及其烹制菜品一律不放行。
 _RELIGION_BANS = {
     "pork": {"sunni", "shiite", "ibadi", "ismaili", "alawi", "druze",
              "jewish", "jewish_orthodox", "jewish_reform", "sikh"},
     "beef": {"hindu", "sikh"},
+    "alcohol": {"sunni", "shiite", "ibadi", "ismaili", "alawi", "druze"},
 }
 
 # 忌口关键词硬闸 (2026-09): 数据表漏标 ban 时仍拦得住。
-# 只列**明确是该肉本身或其制品**的词: 「牛」不进表 (牛奶/牛油不属牛肉忌口,
+# 只列**明确是该肉/酒本身或其制品**的词: 「牛」不进表 (牛奶/牛油不属牛肉忌口,
 # 「牛」字会误伤「牛奶」「奶粥」), 「奶」「乳」「脂」同理不进表。
 _DIET_FORBIDDEN_TOKENS = {
     "pork": ("猪", "豕", "豚", "火腿", "培根", "腊肉", "腊肠", "香肠",
              "咸肉", "腌肉", "熏肉", "肉肠", "肉冻"),
     "beef": ("牛肉", "牛腩", "牛腱", "牛排", "牛骨", "小牛肉", "犊肉"),
+    "alcohol": ("酒", "白兰地", "香槟", "朗姆", "威士忌", "伏特加",
+                "雪莉", "波特", "苦艾", "杜松子", "利口", "干邑",
+                "勃艮第", "波尔多", "艾尔", "塔菲亚"),
 }
+
+# 宗教忌口对应的存档商品键 (Victoria 3 宗教忌口仅减权不归零, 渲染层直接剔除)
+_RELIGION_GOODS_BANS = {
+    "alcohol": {"wine", "liquor"},
+}
+
+
+def _filter_diet_goods(goods, religion):
+    """按宗教忌口剔除消费篮子中的违禁商品（如伊斯兰各派剔除 wine/liquor）。"""
+    if not goods:
+        return []
+    rel = religion or ""
+    if not rel:
+        return list(goods)
+    banned = set()
+    for ban_type, rels in _RELIGION_BANS.items():
+        if rel in rels:
+            banned.update(_RELIGION_GOODS_BANS.get(ban_type, ()))
+    if not banned:
+        return list(goods)
+    return [g for g in goods if (g.get("key") or "") not in banned]
 
 # 食品商品 → 菜品候选篮 (2026-09 改造): 每个候选是**单一菜品**, 不再出现
 # 「X、Y」式一次两种形态; {dish: 菜名, base: 主料标签, since: 最早年份或 None,
@@ -5689,8 +5718,9 @@ _FOOD_BASKETS = {
     ],
     "tea": [{"dish": "粗茶", "base": "茶"}, {"dish": "细茶", "base": "茶"}],
     "coffee": [{"dish": "咖啡", "base": "咖啡"}],
-    "liquor": [{"dish": "烧酒", "base": "酒"}, {"dish": "黄酒", "base": "酒"}],
-    "wine": [{"dish": "葡萄酒", "base": "酒"}],
+    "liquor": [{"dish": "烧酒", "base": "酒", "ban": "alcohol"},
+               {"dish": "黄酒", "base": "酒", "ban": "alcohol"}],
+    "wine": [{"dish": "葡萄酒", "base": "酒", "ban": "alcohol"}],
 }
 
 # 嗜好品槽位动宾说法 (餐后茶咖 / 年节酒 / 待客酒)
@@ -5846,6 +5876,9 @@ def _food_flavor_lines_legacy(goods, year=None, religion=None, seed_key="",
     2026-09 接线新增关键字参 (本期落位, 由后续区域/民系/档次数据表消费):
     sol→SoL 档位、culture_key→民系风味、region_key/region_name→州农产画像、
     month→报告月 (时令)。"""
+    if not goods:
+        return []
+    goods = _filter_diet_goods(goods, religion)
     if not goods:
         return []
     try:
@@ -6140,6 +6173,9 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
     候选池 = zone bank × 时令 × 档位 × 民系过滤 × 忌口; 篮子纪律保留;
     数据缺失 / food_zone_enabled=false → 回退 _food_flavor_lines_legacy。
     """
+    if not goods:
+        return []
+    goods = _filter_diet_goods(goods, religion)
     if not goods:
         return []
     try:
@@ -6953,7 +6989,7 @@ def render_family(data, style=None):
             L.append("- 收成状况：正常")
     unit = data.get("currency") or "英镑"
     rate = _fx_rate(data, unit)
-    cgoods = fi.get("consumption_goods") or []
+    cgoods = _filter_diet_goods(fi.get("consumption_goods") or [], fi.get("religion"))
     if cgoods:
         life_on = _life_flavor_on()
         gq = {}
@@ -7129,7 +7165,7 @@ def render_peer(data, style=None):
             L.append("- 收成状况：正常")
     unit = data.get("currency") or "英镑"
     rate = _fx_rate(data, unit)
-    cgoods = peer.get("consumption_goods") or []
+    cgoods = _filter_diet_goods(peer.get("consumption_goods") or [], peer.get("religion"))
     if cgoods:
         life_on = _life_flavor_on()
         gq = {}
@@ -7283,7 +7319,7 @@ def render_unemployed(data, style=None):
             L.append("- 收成状况：正常")
     unit = data.get("currency") or "英镑"
     rate = _fx_rate(data, unit)
-    cgoods = uni.get("consumption_goods") or []
+    cgoods = _filter_diet_goods(uni.get("consumption_goods") or [], uni.get("religion"))
     if cgoods:
         life_on = _life_flavor_on()
         gq = {}

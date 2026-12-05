@@ -73,7 +73,8 @@ EXTRA_TECH_NOTES = {
     "sewing_machine": "缝纫机（机制成衣与细密针脚）",
     "rubber_mastication": "橡胶硫化（胶底鞋与防水雨衣）",
     "aniline": "苯胺染料（色泽鲜亮的机制花布与呢料）",
-    "steel_frame_buildings": "钢架建筑（电梯公寓与新式洋房）",
+    "military_aviation": "航空技术（民航定期客运与洲际航线）",
+    "zeppelins": "飞艇技术（硬式客运飞艇远洋与洲际航线）",
 }
 
 
