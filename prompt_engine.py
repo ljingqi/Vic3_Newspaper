@@ -502,6 +502,12 @@ def extract_newspaper_signals(
         "has_law_withdrawn": bool(data.get("laws_withdrawn")) or ("撤回立法" in facts),
         "has_elections": bool(has_elections),
         "has_politics_movements": ("政治运动" in facts) or bool(data.get("political_movements")),
+        "has_mv_govt_action": any(
+            k in facts for k in ("遭当局", "获当局", "转入打压", "解除了对该运动的打压", "公开扶持", "严厉打压")
+        ),
+        "has_mv_surge_or_new": any(
+            k in facts for k in ("本年新萌发", "支持度较上年", "升格为", "骤降")
+        ),
         "has_ruler_activity": bool(data.get("ruler_activity")) or ("本期统治者活动" in facts),
         "has_migration": "移民动向" in facts,
         "has_state_flavor": any(t in facts for t in ("州情速写", "地方情速写", "全国社会演进")),
@@ -607,6 +613,10 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
             clauses.append("交代下院政党席位与上次选期，上下两院各用专名")
         if s["has_politics_movements"]:
             clauses.append("报道当前影响最大的政治运动、民间诉求、支持规模与街头动态")
+        if s.get("has_mv_govt_action"):
+            clauses.append("写出当局对相关政治运动的扶持或查禁举措，以及民间声势起落与街头呼声之间的张力")
+        elif s.get("has_mv_surge_or_new"):
+            clauses.append("写清政治运动声势起落与新起思潮引发的朝野反响")
         if s.get("has_law_withdrawn"):
             clauses.append("报道本年度新颁、废止、推进中及政府撤回的法律变化，交代改革搁置后的朝野反响")
         elif s["has_law_activity"]:
@@ -899,6 +909,11 @@ def extract_magazine_signals(
         "price_hit": ("直接推高灶头开销" in facts) or ("采买痛点：" in facts) or ("涨价约" in facts),
         "has_street_voices": any(t in facts for t in ("街面铺户", "掌柜", "小店主")),
         "turmoil_has_pop": any(t in facts for t in ("受访样本", "代表人物", "当地基层", "当地铺户")),
+        "has_mv_govt_action": any(
+            k in facts for k in ("遭当局", "获当局", "转入打压", "解除了对该运动的打压", "公开扶持", "严厉打压")
+        ),
+        "has_mv_leader": "运动代表人物" in facts,
+        "has_mv_events": "近期动态：" in facts,
         "transform_up": "阶层跃升" in facts,
         "transform_down": ("生计下沉" in facts) or ("同行当转换" in facts),
         "crime_type": crime_type,
@@ -950,7 +965,10 @@ def _crime_dynamic_clauses(section_key, s):
     elif section_key == "perpetrator":
         clauses.append("专从犯罪嫌疑人一人的视角切入，写其生计窘境、怨愤或动念如何在既定处境中滋长")
         if s["is_terrorism"]:
-            clauses.append("结合其投身的政治运动、运动领袖与具体行动形式交代心理轨迹")
+            if s.get("has_mv_leader"):
+                clauses.append("结合其投身的政治运动、运动代表人物与具体行动形式交代心理轨迹")
+            else:
+                clauses.append("结合其投身的政治运动、街头口号与具体行动形式交代心理轨迹")
         if s["is_double_life"]:
             clauses.append("展开其别名、隐秘住所与双重身份的维持")
         clauses.append("笔墨聚焦案发前后的处境与心路，把庭审与判词留给后续司法章节")
@@ -1031,6 +1049,11 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
             clauses.append("报道本年度新颁与废止法律、统治者活动及执政集团格局，写出庙堂决策如何落到民间")
         else:
             clauses.append("报道统治者活动与执政集团格局，写出庙堂施政取向如何落到民间")
+    elif article_key == "court_household" and section_key == "regime":
+        if base_focus:
+            clauses.append(base_focus)
+        if s.get("has_mv_govt_action"):
+            clauses.append("结合当局对民间运动的扶持或弹压举措，写出庙堂应对与人心向背的深层张力")
     elif article_key == "price":
         if base_focus:
             clauses.append(base_focus)
@@ -1041,8 +1064,15 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
     elif article_key == "turmoil":
         if base_focus:
             clauses.append(base_focus)
-        if section_key == "movement" and s["turmoil_has_pop"]:
-            clauses.append("结合动乱州具体劳作者样本，写清生计挤压与身份际遇如何把普通人推向街头旗帜")
+        if section_key == "movement":
+            if s.get("has_mv_leader"):
+                clauses.append("勾勒具名运动代表人物的言谈风貌与号召力")
+            if s.get("has_mv_events"):
+                clauses.append("将传单、报刊、集会或查禁等具体动态细节化入街头现场")
+            if s.get("has_mv_govt_action"):
+                clauses.append("写出官府对该运动的扶持或查禁举措与民间呼声之间的张力")
+            if s["turmoil_has_pop"]:
+                clauses.append("结合动乱州具体劳作者样本，写清生计挤压与身份际遇如何把普通人推向街头旗帜")
         elif section_key == "institutions" and s["turmoil_has_pop"]:
             clauses.append("结合当地基层经办人物与机构投入档位，写出官署或堂区人员在现行法度与民间积怨之间的周旋与吃紧")
         elif section_key == "clash" and s["turmoil_has_pop"]:

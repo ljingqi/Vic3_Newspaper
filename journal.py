@@ -3813,15 +3813,48 @@ def render_politics(data, history=None):
                      f"{_ruling_party_seats(data, party_seats)}席")
     mvs = data.get("political_movements") or []
     if mvs:
-        extra = [mv for mv in mvs[3:]
-                 if (mv.get("radicalism") or 0) >= 0.5]
+        try:
+            import movement_slogans as _ms
+        except Exception:
+            _ms = None
+        # 老快照无 status_change/support_delta 时，按 history[-1] 现场补算（不改原对象）
+        work_mvs = [dict(mv) if isinstance(mv, dict) else mv for mv in mvs]
+        if _ms and history and isinstance(history, list):
+            _prev_mvs = None
+            for _h in reversed(history):
+                if isinstance(_h, dict) and _h.get("political_movements"):
+                    _prev_mvs = _h.get("political_movements")
+                    break
+            if _prev_mvs and any(isinstance(mv, dict) and "support_delta" not in mv for mv in work_mvs):
+                _ms.compute_movement_yoy_fields(work_mvs, _prev_mvs, report_year=data.get("year"))
+        extra = [mv for mv in work_mvs[3:]
+                 if isinstance(mv, dict) and (mv.get("radicalism") or 0) >= 0.5]
         extra.sort(key=lambda mv: -(mv.get("radicalism") or 0))
-        shown = list(mvs[:3]) + extra
+        shown = list(work_mvs[:3]) + extra
+        shown_ids = {mv.get("id") for mv in shown if isinstance(mv, dict) and mv.get("id") is not None}
+        # 最多增补 1 条本年新萌发的高剧变/一定规模运动（如奴隶起义），防止重要新潮被排名埋没
+        if _ms:
+            new_cands = [
+                mv for mv in work_mvs[3:]
+                if isinstance(mv, dict)
+                and mv.get("is_new_this_year")
+                and mv.get("id") not in shown_ids
+                and (mv.get("type") in _ms.HIGH_DRAMA_NEW_MOVEMENTS
+                     or (mv.get("support_pct") or 0) >= 5.0)
+            ]
+            if new_cands:
+                shown.append(new_cands[0])
+        active_laws = data.get("active_laws") or []
         L.append("- 政治运动：")
         for mv in shown:
+            if not isinstance(mv, dict):
+                continue
             nm = mv.get("name") or mv.get("type") or "未知运动"
             if mv.get("ideology"):
                 nm = f"由{mv['ideology']}发起的{nm}"
+            new_tag = _ms.describe_movement_new_tag(mv) if _ms else ""
+            if new_tag:
+                nm = f"{new_tag}：{nm}"
             bits = []
             if isinstance(mv.get("support_pct"), (int, float)):
                 bits.append(f"支持度约{mv['support_pct']:.1f}%")
@@ -3841,7 +3874,6 @@ def render_politics(data, history=None):
             cw = mv.get("civil_war")
             rad = mv.get("radicalism")
             if cw and isinstance(rad, (int, float)) and rad >= 0.5:
-                cwt = "革命" if cw.get("type") == "revolution" else "分裂"
                 prog = cw.get("progress", 0)
                 if isinstance(prog, (int, float)):
                     if cw.get("type") == "revolution":
@@ -3854,11 +3886,44 @@ def render_politics(data, history=None):
                             line += "；街头冲突愈演愈烈"
                         else:
                             line += f"；分离进程约{prog * 100:.0f}%"
+            # 最多拼接 3 个高价值分句（政府手段 > 张力/同比/人群结构 > 领袖/近期事件），防信息过载
+            extra_clauses = []
+            if _ms:
+                g_stance = _ms.describe_govt_stance(mv, active_laws)
+                if g_stance:
+                    extra_clauses.append(g_stance)
+                tension = _ms.describe_movement_tension(mv)
+                yoy = _ms.describe_movement_yoy(mv) if not tension else ""
+                base = _ms.describe_movement_base(mv) if (not tension and not yoy) else ""
+                if tension:
+                    extra_clauses.append(tension)
+                elif yoy:
+                    extra_clauses.append(yoy)
+                elif base:
+                    extra_clauses.append(base)
+                ld_txt = _ms.describe_movement_leaders(mv, compact=True)
+                evs = _ms.format_movement_events(mv, limit=1)
+                if ld_txt:
+                    extra_clauses.append(ld_txt)
+                elif evs:
+                    extra_clauses.append(f"近期动态：{evs[0]}")
+            for cl in extra_clauses[:3]:
+                line += f"；{cl}"
+            # 口号触发：抗议/武斗 2 条；不满态若命中 P0 立法碰撞或遭当局打压放宽 1 条；新起奴隶起义 1 条
+            slogan_cap = 0
             if tier in ("抗议", "武斗"):
+                slogan_cap = 2
+            elif _ms and tier == "不满" and (
+                mv.get("managed_status") == "suppressed"
+                or _ms.movement_has_p0_hit(mv, data)
+            ):
+                slogan_cap = 1
+            elif _ms and mv.get("is_new_this_year") and mv.get("type") == "movement_slave_revolt":
+                slogan_cap = 1
+            if slogan_cap and _ms:
                 try:
-                    import movement_slogans as _ms
                     _msl = _ms.format_movement_slogan_line(
-                        mv, data, max_count=2, seed_tag="newspaper", inline=True)
+                        mv, data, max_count=slogan_cap, seed_tag="newspaper", inline=True)
                     if _msl:
                         line += _msl
                 except Exception:
@@ -4184,16 +4249,22 @@ def _render_pop_politics(obj, data=None):
              if isinstance(m.get("pct"), (int, float))]
     if items:
         mov_tiers = {}
+        mov_managed = {}
         for m in (data or {}).get("political_movements") or []:
             if isinstance(m, dict) and m.get("id") is not None:
                 mov_tiers[m["id"]] = m.get("activism") or "消极"
+                mov_managed[m["id"]] = m.get("managed_status")
         segs = []
         for mid, name, pct in items:
             tier = mov_tiers.get(mid, "消极")
+            suppressed = (mov_managed.get(mid) == "suppressed")
+            prefix = "遭当局打压的" if suppressed else ""
             if tier == "武斗":
-                segs.append(f"{pct:.1f}%参加了{name}的暴力冲突")
+                segs.append(f"{pct:.1f}%参加了{prefix}{name}的暴力冲突")
             elif tier == "抗议":
-                segs.append(f"{pct:.1f}%参加了{name}的街头示威")
+                segs.append(f"{pct:.1f}%参加了{prefix}{name}的街头示威")
+            elif suppressed:
+                segs.append(f"{pct:.1f}%暗中支持{prefix}{name}")
             else:
                 segs.append(f"{pct:.1f}%参加{name}")
         L.append("- 政治运动：人群中" + "，".join(segs))

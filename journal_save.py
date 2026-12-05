@@ -8417,21 +8417,43 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
                     f"中层约{format(int(round(middle or 0)), ',')}人、"
                     f"上层约{format(int(round(upper or 0)), ',')}人。")
     pops = ctx.player_pops(_pool_state_ids(snap))
+    laws = query_laws(melted, cid)
     mov_info = {mv.get("id"): mv for mv in (snap.get("political_movements") or [])}
     top = _state_top_movement(pops, sid, mov_info)
     movement_lines = []
     if top:
+        import movement_slogans as _ms
+        _new_tag = _ms.describe_movement_new_tag(top)
         movement_lines.append(
-            f"该州支持度最高的政治运动：{_movement_phrase(top)}。")
+            f"该州支持度最高的政治运动：{_movement_phrase(top)}"
+            + (f"（{_new_tag}）" if _new_tag else "") + "。")
         if top.get("activism"):
             movement_lines.append(
                 f"运动当前处于「{top.get('activism')}」状态。")
+        _g_st = _ms.describe_govt_stance(top, laws)
+        if _g_st:
+            movement_lines.append(f"当局态度：{_g_st}。")
         if top.get("supporters"):
             movement_lines.append(
                 f"全国支持者约{format(int(round(top['supporters'])), ',')}人，"
                 f"大众支持率{round(top.get('popular_pct') or 0, 1)}%、"
                 f"军人支持率{round(top.get('military_pct') or 0, 1)}%、"
                 f"有产者支持率{round(top.get('wealth_pct') or 0, 1)}%。")
+        _tension = _ms.describe_movement_tension(top)
+        _yoy = _ms.describe_movement_yoy(top)
+        _base = _ms.describe_movement_base(top)
+        if _tension:
+            movement_lines.append(f"局势张力：{_tension}。")
+        elif _yoy:
+            movement_lines.append(f"声势变化：{_yoy}。")
+        if _base:
+            movement_lines.append(f"拥护者结构特征：{_base}。")
+        _ld_txt = _ms.describe_movement_leaders(top, compact=False)
+        if _ld_txt:
+            movement_lines.append(f"{_ld_txt}。")
+        _evs = _ms.format_movement_events(top, limit=2)
+        if _evs:
+            movement_lines.append("近期动态：" + "；".join(_evs) + "。")
         if top.get("civil_war"):
             movement_lines.append("该运动已出现内战/分离倾向。")
         _sl = _format_movement_slogan_line(top, snap, seed_tag=f"turmoil|{sid}")
@@ -8439,7 +8461,6 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
             movement_lines.append(_sl)
     else:
         movement_lines.append("（该州暂无显著政治运动样本。）")
-    laws = query_laws(melted, cid)
     law_lines = []
     sel = {}
     for grp, keys in (("公民权", _POOL_CITIZENSHIP_LAWS),
@@ -9225,9 +9246,19 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
     future = []
     movs = snap.get("political_movements") or []
     if movs:
+        import movement_slogans as _ms
         m0 = movs[0]
-        future.append(f"当前最有影响力的政治运动：{_movement_phrase(m0)}，大众支持率"
-                      f"{round(m0.get('popular_pct') or 0, 1)}%。")
+        _v_extras = []
+        _vg = _ms.describe_govt_stance(m0, snap.get("active_laws"), include_means=False)
+        if _vg:
+            _v_extras.append(_vg)
+        _vy = _ms.describe_movement_yoy(m0)
+        if _vy:
+            _v_extras.append(_vy)
+        future.append(
+            f"当前最有影响力的政治运动：{_movement_phrase(m0)}，大众支持率"
+            f"{round(m0.get('popular_pct') or 0, 1)}%"
+            + ("；" + "，".join(_v_extras) if _v_extras else "") + "。")
         _vsl = _format_movement_slogan_line(
             m0, snap, max_count=2, seed_tag=f"voting|{sid}")
         if _vsl:
@@ -12571,9 +12602,22 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
     mov_line = ""
     mv = case.get("movement")
     if mv and mv.get("name"):
+        import movement_slogans as _ms
         act = (f"，当前处于「{mv['activism']}」状态"
                if mv.get("activism") else "")
         mov_line = (f"犯罪嫌疑人参与的抗议政治运动：{_movement_phrase(mv)}{act}。")
+        _bg = []
+        _cg = _ms.describe_govt_stance(mv, laws, include_means=False)
+        if _cg:
+            _bg.append(f"该运动{_cg}")
+        _cevs = _ms.format_movement_events(mv, limit=1)
+        if _cevs:
+            _bg.append(f"近期动态：{_cevs[0]}")
+        _cld = _ms.describe_movement_leaders(mv, compact=False)
+        if _cld:
+            _bg.append(_cld)
+        if _bg:
+            mov_line += "\n" + "；".join(_bg) + "。"
         _msl = _format_movement_slogan_line(
             mv, snap, max_count=2, seed_tag=f"crime_susp|{case.get('state_id') or ''}")
         if _msl:
@@ -12869,8 +12913,10 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
             street_lines.append(f"社会舆论方向：{direction}。")
         street_lines.extend(ev_suspect)
         if state_top and state_top.get("name"):
+            _st_ms = ("（正遭当局打压）" if state_top.get("managed_status") == "suppressed"
+                      else ("（正获当局扶持）" if state_top.get("managed_status") == "promoted" else ""))
             street_lines.append(
-                f"案发州内支持度最高的运动：{_movement_phrase(state_top)}。")
+                f"案发州内支持度最高的运动：{_movement_phrase(state_top)}{_st_ms}。")
             _ssl = _format_movement_slogan_line(
                 state_top, snap, max_count=1, seed_tag=f"crime_street|{sid}")
             if _ssl:
@@ -13000,11 +13046,16 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
             "双重生活案写其公开身份与秘密生活（别名、重婚与第二处住所）。"
         )
     else:
+        _leader_clause = (
+            "运动代表人物与具体行动细节用上文所列。"
+            if ("运动代表人物" in mov_line)
+            else "结合上文所列政治运动主张、口号与具体行动形式展开。"
+        )
         perp_lines.append(
             "本板块从【犯罪嫌疑人】一人的视角写犯罪嫌疑人的处境与动机："
             "经济落差/文化隔阂/政治怨愤按上文动机展开；恐怖主义案件写其"
             "政治运动背景与细分类型（刺杀要员/炸弹袭击/冲击政府机构/政治绑架/"
-            "街头骚乱），运动领袖姓名与具体行动细节用上文所列。"
+            f"街头骚乱），{_leader_clause}"
         )
     perp_lines.extend(ev_suspect)
     if outcome_line:
@@ -13100,13 +13151,19 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
         bits = [_movement_phrase(nat_top)]
         if nat_top.get("activism"):
             bits.append(f"处于「{nat_top['activism']}」")
+        if nat_top.get("managed_status") == "suppressed":
+            bits.append("正遭当局打压")
+        elif nat_top.get("managed_status") == "promoted":
+            bits.append("正获当局扶持")
         bits.append(f"支持度{round(nat_top.get('support_pct') or 0, 1)}%")
         impact_lines.append(
             "全国支持度最高的政治运动：" + "，".join(bits) + "。")
     state_top = _state_top_movement(pops, sid2, mov_info)
     if state_top and state_top.get("name"):
+        _st_ms2 = ("（正遭当局打压）" if state_top.get("managed_status") == "suppressed"
+                   else ("（正获当局扶持）" if state_top.get("managed_status") == "promoted" else ""))
         impact_lines.append(
-            f"案发州内支持度最高的运动：{_movement_phrase(state_top)}。")
+            f"案发州内支持度最高的运动：{_movement_phrase(state_top)}{_st_ms2}。")
         _isl = _format_movement_slogan_line(
             state_top, snap, max_count=1, seed_tag=f"crime_impact|{sid2}")
         if _isl:

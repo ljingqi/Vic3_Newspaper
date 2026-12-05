@@ -169,7 +169,7 @@ POOL = {
                 "报道动乱高企之州的总人口、激进派规模、阶层构成及与全国的对照，立起山雨欲来的冲突氛围。"
             )},
             {"key": "movement", "title": "旗帜与人群", "req": (
-                "聚焦当地声势最盛的政治运动，写清运动名号、思潮主张、领袖风貌、支持者构成与街头集结景象。"
+                "聚焦当地声势最盛的政治运动，写清运动名号、思潮主张、支持者构成与街头集结景象。"
             )},
             {"key": "institutions", "title": "衙门与法律", "req": (
                 "结合公民权、内部安全、政教与言论现行法律及地方机构覆盖，写官府如何应对或弹压民间诉求。"
@@ -1126,11 +1126,29 @@ def _facts_regime(m, data):
         lines.append("、".join(pol_bits) + "。")
     movs = data.get("political_movements") or []
     if movs:
+        try:
+            import movement_slogans as _ms
+        except Exception:
+            _ms = None
+        active_laws = data.get("active_laws") or []
+        shown = list(movs[:3])
+        shown_ids = {mv.get("id") for mv in shown if isinstance(mv, dict) and mv.get("id") is not None}
+        if _ms:
+            for mv in movs[3:]:
+                if (isinstance(mv, dict) and mv.get("id") not in shown_ids
+                        and (mv.get("is_new_this_year") and mv.get("type") in _ms.HIGH_DRAMA_NEW_MOVEMENTS)):
+                    shown.append(mv)
+                    break
         lines.append("主要政治运动：")
-        for mv in movs[:3]:
+        for idx_m, mv in enumerate(shown):
+            if not isinstance(mv, dict):
+                continue
             nm = mv.get("name") or mv.get("type") or "未知运动"
             if mv.get("ideology"):
                 nm = f"由{mv['ideology']}发起的{nm}"
+            new_tag = _ms.describe_movement_new_tag(mv) if _ms else ""
+            if new_tag:
+                nm = f"{new_tag}：{nm}"
             bits = []
             if isinstance(mv.get("support_pct"), (int, float)):
                 bits.append(f"支持度约{mv['support_pct']:.1f}%")
@@ -1147,6 +1165,30 @@ def _facts_regime(m, data):
                 line = f"- {nm}"
             if bits:
                 line += ("：" if tier == "消极" else "，") + "，".join(bits)
+            if _ms:
+                g_stance = _ms.describe_govt_stance(mv, active_laws)
+                if g_stance:
+                    line += f"；{g_stance}"
+                tension = _ms.describe_movement_tension(mv)
+                yoy = _ms.describe_movement_yoy(mv) if not tension else ""
+                if tension:
+                    line += f"；{tension}"
+                elif yoy:
+                    line += f"；{yoy}"
+                ld_txt = _ms.describe_movement_leaders(mv, compact=True)
+                evs = _ms.format_movement_events(mv, limit=1)
+                if ld_txt:
+                    line += f"；{ld_txt}"
+                elif evs:
+                    line += f"；近期动态：{evs[0]}"
+                if idx_m == 0 or tier in ("抗议", "武斗") or mv.get("managed_status") == "suppressed":
+                    try:
+                        _msl = _ms.format_movement_slogan_line(
+                            mv, data, max_count=1, seed_tag="magazine_regime", inline=True)
+                        if _msl:
+                            line += _msl
+                    except Exception:
+                        pass
             lines.append(line)
     return "\n".join(lines)
 
