@@ -384,6 +384,7 @@ def _year_facts(data):
         "emigration": _emigration(data.get("states")),
         "epidemic": {"active": bool(epr.get("active")), "outbreaks": outbreaks},
         "techs": list(data.get("techs") or []),
+        "tech_keys": list(data.get("tech_keys") or []),
         "professions": _pairs(data.get("professions")),
         "pop_cultures": _pairs(data.get("pop_cultures")),
         "pop_religions": _pairs(data.get("pop_religions")),
@@ -398,6 +399,7 @@ def _year_facts(data):
         "fiscal": data.get("fiscal"),
         "trade": data.get("trade"),
         "family": fi,
+        "peer_iv": data.get("top_sol_peer") or {},
         "player_tag": player_tag,
     }
 
@@ -727,6 +729,29 @@ def _polity_suffix(govt, govt_law, govt_key=None):
         return None
 
 
+def _govt_segments(camp):
+    """返回全档完整政体沿革序列 [(start_year, govt_zh), ...]（连续相同政体自动合并）。"""
+    segs = []
+    for y in camp.get("years") or []:
+        g = (camp["facts"].get(y) or {}).get("govt") or ""
+        if g and (not segs or segs[-1][1] != g):
+            segs.append((y, g))
+    return segs
+
+
+def _ruler_phrase(name, title="", ig="", year=None):
+    """自然语序的元首称谓（头衔与集团前置，不留名后括号）。"""
+    name = (name or "").strip()
+    title = (title or "").strip()
+    ig = (ig or "").strip()
+    core = f"{title}{name}" if title and name else (name or title)
+    if ig and core:
+        core = f"{ig}集团的{core}"
+    if year is not None and core:
+        return f"{year}年起为{core}"
+    return core
+
+
 def shared_block(camp, periods):
     first, last = camp["first"], camp["last"]
     gdp0 = _money_units(first, first["gdp"])
@@ -736,15 +761,18 @@ def shared_block(camp, periods):
     ruler = last["ruler"] or first["ruler"]
     ruler_title = last["ruler_title"] or first["ruler_title"]
     ruler_ig = last.get("ruler_ig") or first.get("ruler_ig") or ""
-    ruler_note = "，".join(x for x in (ruler_title, f"{ruler_ig}集团" if ruler_ig else "")
-                           if x)
+    segs = _govt_segments(camp)
+    if len(segs) <= 1:
+        polity_text = f"{first['govt']}（{camp['start']}—{camp['end']}年）"
+    else:
+        polity_text = " → ".join(f"{y}年{g}" for y, g in segs)
     trade = _trade_digest(camp)
     trade_line = f"【贸易】{trade}\n" if trade else ""
     return (
         f"【国名】{camp['full_name']}\n"
         f"【纪年】{camp['start']}—{camp['end']}年（共{camp['span']}年）\n"
-        f"【政体】{first['govt']}（{camp['start']} 年）；{last['govt']}（{camp['end']} 年）\n"
-        f"【元首】{ruler}（{ruler_note}）\n"
+        f"【政体】{polity_text}\n"
+        f"【元首】{_ruler_phrase(ruler, ruler_title, ruler_ig)}\n"
         f"【都城】{last['capital'] or first['capital']}｜【国教】{last['state_religion'] or '—'}"
         f"｜【主体文化】{'、'.join(first['primary_cultures']) or '—'}\n"
         f"【人口】{_fmt_pop(first['pop'])} → {_fmt_pop(last['pop'])}"
@@ -787,21 +815,66 @@ def _indicator_lines(camp, period):
         gdp = _money_units(f, f["gdp"])
         wars = sum(1 for w in f["wars"] if w["player"])
         lines.append(
-            f"{y}  GDP {_fmt_money(f, gdp)}  人口 {_fmt_pop(f['pop'])}  "
-            f"生活水平 {f['sol']}  识字率 {_pct_text(f['literacy'], 2)}  "
-            f"激进派 {_pct_text(f['radicals'], 1)}  战事 {wars}")
+            f"{y}年｜GDP {_fmt_money(f, gdp)}｜人口 {_fmt_pop(f['pop'])}｜"
+            f"生活水平 {f['sol']}｜识字率 {_pct_text(f['literacy'], 2)}｜"
+            f"激进派 {_pct_text(f['radicals'], 1)}｜战事 {wars}")
     return "\n".join(lines)
+
+
+def _fiscal_struct_line(item, laws):
+    """格式化单个代表年份的赤字/盈余率 + 岁入结构 + 支出结构。"""
+    y = item["y"]
+    fiscal = item["fiscal"]
+    bal = item["bal"]
+    pct_gdp = abs(item["pct_gdp"])
+    pct_rev = item["pct_rev"]
+    if bal > 0:
+        rate_text = f"盈余率占GDP{pct_gdp:.1f}%（占岁入{pct_rev:.1f}%）"
+    elif bal < 0:
+        rate_text = f"赤字率占GDP{pct_gdp:.1f}%（占岁入{pct_rev:.1f}%）"
+    else:
+        rate_text = "收支相抵（占GDP0.0%）"
+
+    rev_bits = J.revenue_share_bits(fiscal)
+    if rev_bits:
+        rev_str = "岁入构成：" + "、".join(rev_bits)
+    else:
+        tax = fiscal.get("tax_shares") or {}
+        tax_bits = []
+        for key, label in (("tariff", "关税"), ("poll", "人头税"),
+                           ("income", "所得税"), ("dividend", "股息税")):
+            value = tax.get(key)
+            if isinstance(value, (int, float)) and (value > 0 or key in ("tariff", "poll")):
+                tax_bits.append(f"{label}{value:.1f}%")
+        rev_str = ("税项构成：" + "、".join(tax_bits)) if tax_bits else ""
+
+    spending = fiscal.get("spending_shares") or {}
+    _, welfare_spend_label = J.welfare_labels(laws)
+    spend_pairs = []
+    for key, label in (("army", "陆军支出"), ("navy", "海军支出"),
+                       ("bureaucracy", "官僚"), ("university", "大学"),
+                       ("arts", "艺术学院"), ("construction", "建设"),
+                       ("subsidies", "补贴"), ("welfare", welfare_spend_label),
+                       ("interest", "国债利息"),
+                       ("pacts", "外交协定"), ("other", "其他")):
+        value = spending.get(key)
+        if isinstance(value, (int, float)) and value > 0:
+            spend_pairs.append((value, f"{label}{value:.1f}%"))
+    spend_pairs.sort(key=lambda x: -x[0])
+    spend_str = ("支出构成：" + "、".join(lbl for _, lbl in spend_pairs)) if spend_pairs else ""
+
+    parts = [p for p in (rate_text, rev_str, spend_str) if p]
+    return f"{y}年：" + "；".join(parts) + "。"
 
 
 def _fiscal_lines(camp, period):
     """Render the national fiscal block for one volume.
 
-    All amounts come from the save-extracted `fiscal` block; percentages are
-    computed there as well, so the model only has to copy them into prose.
+    Summarizes volume fiscal trajectory plus 1–3 representative years with
+    deficit/surplus rate and revenue/spending structure instead of dumping
+    every single year's raw absolute amounts.
     """
-    rows = []
-    last = None
-    last_year = None
+    items = []
     for y in camp["years"]:
         if not (period["start"] <= y <= period["end"]):
             continue
@@ -812,45 +885,66 @@ def _fiscal_lines(camp, period):
         balance = annual.get("balance")
         if not all(isinstance(v, (int, float)) for v in (revenue, expense, balance)):
             continue
-        last = fiscal
-        last_year = y
-        pct = abs(fiscal.get("balance_pct_gdp") or 0)
-        word = "盈余" if balance > 0 else ("赤字" if balance < 0 else "收支相抵")
-        tail = f"{word}{_fmt_money(f, _money_units(f, abs(balance)))}" if balance else word
-        rows.append(
-            f"{y}年：岁入{_fmt_money(f, _money_units(f, revenue))}，"
-            f"岁出{_fmt_money(f, _money_units(f, expense))}，"
-            f"{tail}，占GDP{pct:.1f}%。")
-    if not rows or not last:
+        pct_gdp = float(fiscal.get("balance_pct_gdp") or 0.0)
+        pct_rev = (abs(balance) / revenue * 100.0) if revenue > 0 else 0.0
+        items.append({
+            "y": y, "f": f, "fiscal": fiscal,
+            "rev": revenue, "exp": expense, "bal": balance,
+            "pct_gdp": pct_gdp, "pct_rev": pct_rev,
+        })
+    if not items:
         return ""
-    revenue_bits = J.revenue_share_bits(last)
-    if revenue_bits:
-        rows.append(f"岁入构成（{last_year}年）：" + "、".join(revenue_bits) + "。")
+
+    first, last = items[0], items[-1]
+    surplus_n = sum(1 for it in items if it["bal"] > 0)
+    deficit_n = sum(1 for it in items if it["bal"] < 0)
+    if len(items) == 1:
+        f0 = first["f"]
+        head = (
+            f"本卷财政概览（{first['y']}年）："
+            f"岁入{_fmt_money(f0, _money_units(f0, first['rev']))}，"
+            f"岁出{_fmt_money(f0, _money_units(f0, first['exp']))}。"
+        )
     else:
-        tax = last.get("tax_shares") or {}
-        tax_bits = []
-        for key, label in (("tariff", "关税"), ("poll", "人头税"),
-                           ("income", "所得税"), ("dividend", "股息税")):
-            value = tax.get(key)
-            if isinstance(value, (int, float)) and (value > 0 or key in ("tariff", "poll")):
-                tax_bits.append(f"{label}{value:.1f}%")
-        if tax_bits:
-            rows.append(f"税项（{last_year}年）：" + "、".join(tax_bits) + "。")
-    spending = last.get("spending_shares") or {}
-    last_laws = (camp["facts"].get(last_year) or {}).get("active_laws")
-    _, welfare_spend_label = J.welfare_labels(last_laws)
-    spend_bits = []
-    for key, label in (("army", "陆军支出"), ("navy", "海军支出"),
-                       ("bureaucracy", "官僚"), ("university", "大学"),
-                       ("arts", "艺术学院"), ("construction", "建设"),
-                       ("subsidies", "补贴"), ("welfare", welfare_spend_label),
-                       ("interest", "国债利息"),
-                       ("pacts", "外交协定"), ("other", "其他")):
-        value = spending.get(key)
-        if isinstance(value, (int, float)) and value > 0:
-            spend_bits.append(f"{label}{value:.1f}%")
-    if spend_bits:
-        rows.append(f"支出（{last_year}年）：" + "、".join(spend_bits) + "。")
+        f0, f1 = first["f"], last["f"]
+        bal_bits = []
+        if surplus_n:
+            bal_bits.append(f"{surplus_n}年盈余")
+        if deficit_n:
+            bal_bits.append(f"{deficit_n}年赤字")
+        bal_summary = "、".join(bal_bits) if bal_bits else "收支相抵"
+        head = (
+            f"本卷财政概览（{first['y']}—{last['y']}年，共{len(items)}年）："
+            f"岁入由{_fmt_money(f0, _money_units(f0, first['rev']))}"
+            f"变至{_fmt_money(f1, _money_units(f1, last['rev']))}，"
+            f"岁出由{_fmt_money(f0, _money_units(f0, first['exp']))}"
+            f"变至{_fmt_money(f1, _money_units(f1, last['exp']))}；"
+            f"其间{bal_summary}。"
+        )
+
+    picked = [first]
+    if len(items) >= 3:
+        mids = items[1:-1]
+        neg_mids = [it for it in mids if it["bal"] < 0]
+        cand_pool = neg_mids or mids
+        ext = max(cand_pool, key=lambda it: abs(it["pct_gdp"]))
+        sign_flip = (
+            (ext["bal"] < 0 and first["bal"] >= 0 and last["bal"] >= 0)
+            or (ext["bal"] > 0 and first["bal"] <= 0 and last["bal"] <= 0)
+        )
+        big_diff = (
+            abs(abs(ext["pct_gdp"]) - abs(first["pct_gdp"])) >= 2.0
+            and abs(abs(ext["pct_gdp"]) - abs(last["pct_gdp"])) >= 2.0
+        )
+        if sign_flip or big_diff:
+            picked.append(ext)
+    if len(items) >= 2:
+        picked.append(last)
+
+    rows = [head]
+    for it in picked:
+        laws = it["f"].get("laws") or it["f"].get("active_laws")
+        rows.append(_fiscal_struct_line(it, laws))
     return "\n".join(rows)
 
 
@@ -1068,13 +1162,9 @@ def _volume_polity_and_rulers(camp, period):
         g_name = govts[0][1] if govts else (camp["last"].get("govt") or "")
         polity_part = f"本卷政体：全程为{g_name}"
     else:
-        polity_part = "本卷政体沿革：" + " → ".join(f"{g}（{y}年起）" for y, g in govts)
+        polity_part = "本卷政体沿革：" + " → ".join(f"{y}年起为{g}" for y, g in govts)
     if rulers:
-        r_bits = []
-        for y, r, title, ig in rulers:
-            meta = "、".join(x for x in (title, f"{ig}集团" if ig else "") if x)
-            tag = f"{r}（{meta}，{y}年起）" if meta else f"{r}（{y}年起）"
-            r_bits.append(tag)
+        r_bits = [_ruler_phrase(r, title, ig, year=y) for y, r, title, ig in rulers]
         ruler_part = "本卷元首：" + " → ".join(r_bits)
     else:
         ruler_part = ""
@@ -1343,7 +1433,9 @@ def person_of(camp):
         "religion": religion,
         "religion_pct": religion_pct,
         "state": fi.get("region_name") or "",
+        "region_key": fi.get("region_key") or "",
         "place": fi.get("hub_name") or first["capital"] or folder,
+        "pop_type": fi.get("pop_type") or "",
         "father_job": J.POP_TYPE_NAMES.get(fi.get("pop_type") or "", fi.get("pop_type") or "劳工"),
         "workplace": fi.get("workplace") or "",
         "rank_in_family": rank,
@@ -1365,6 +1457,10 @@ def person_of(camp):
         "seed": seed,
     }
     person.update(_assimilation(camp, person))
+    if not person["workplace"]:
+        person["workplace"] = _pick_workplace_for_pop_type(
+            camp, person, person.get("pop_type") or "laborers",
+            person["birth_year"], seed)
     person.update(_compute_peer_trajectory(camp, person))
     return person
 
@@ -1481,10 +1577,11 @@ def _bio_title(camp):
 
 
 def _bio_change_line(camp):
-    first, last = camp["first"], camp["last"]
-    if first["govt"] != last["govt"]:
-        return f"{camp['start']}—{camp['end']} 年为{first['govt']}，其间政体改为{last['govt']}"
-    return ""
+    segs = _govt_segments(camp)
+    if len(segs) <= 1:
+        return ""
+    chain = " → ".join(f"{y}年起为{g}" for y, g in segs)
+    return f"{camp['start']}—{camp['end']}年政体沿革：{chain}"
 
 
 def _goods_line(person):
@@ -1514,14 +1611,343 @@ def bio_mode_of(camp, person, no_bio=False):
 _TIER_ZH = {"lower": "下层", "middle": "中产", "upper": "上层"}
 _TIER_FACTOR = {"lower": 0.85, "middle": 1.28, "upper": 1.95}
 _TIER_FLOOR = {"lower": 1.0, "middle": 8.0, "upper": 18.0}
-_TIER_UP_ROLES = {
-    ("lower", "middle"): ("工坊技师", "店铺掌柜", "初级职员", "机械师"),
-    ("middle", "upper"): ("实业东家", "商行合伙人", "厂主", "银行董事"),
+_TIER_UP_POP_TYPES = {
+    ("lower", "middle"): ("machinists", "shopkeepers", "clerks", "engineers"),
+    ("middle", "upper"): ("capitalists", "aristocrats", "officers"),
 }
-_TIER_DOWN_ROLES = {
-    ("upper", "middle"): ("没落乡绅", "受雇账房", "商行管事"),
-    ("middle", "lower"): ("作坊散工", "码头苦力", "雇佣劳工"),
+_TIER_DOWN_POP_TYPES = {
+    ("upper", "middle"): ("bureaucrats", "clerks", "shopkeepers"),
+    ("middle", "lower"): ("laborers", "farmers", "peasants"),
 }
+
+_FARM_RGO_ZH = {
+    "wheat": "小麦农场", "rye": "黑麦农场", "rice": "水稻农场",
+    "maize": "玉米农场", "millet": "粟米农场", "livestock": "牧场",
+    "cotton": "棉花种植园", "silk": "桑蚕种植园", "dye": "染料种植园",
+    "tea": "茶园", "coffee": "咖啡种植园", "tobacco": "烟草种植园",
+    "sugar": "甘蔗种植园", "banana": "香蕉种植园", "vineyard": "葡萄园",
+    "opium": "罂粟种植园",
+}
+_SUBSISTENCE_RGO_ZH = {
+    "farm": "自给农场", "rice_farm": "自给稻田", "pasture": "自给牧场",
+    "orchard": "自给果园", "fishing_village": "渔村",
+}
+_PEER_GOODS_ZH = {
+    "grain": "谷物", "food": "食品", "groceries": "杂货", "meat": "肉类",
+    "fish": "鱼", "fruit": "水果", "livestock": "牲畜", "coal": "煤炭",
+    "wood": "木材", "oil": "煤油", "electricity": "电力", "fabric": "布料",
+    "clothes": "衣物", "luxury_clothes": "奢侈衣物", "furniture": "家具",
+    "luxury_furniture": "奢侈家具", "sugar": "糖", "wine": "葡萄酒",
+    "liquor": "烈酒", "coffee": "咖啡", "tea": "茶", "tobacco": "烟草",
+    "opium": "鸦片", "paper": "纸张", "glass": "玻璃", "porcelain": "瓷器",
+    "services": "服务", "transportation": "交通", "fine_art": "艺术品",
+}
+_FOOD_ZONES_CACHE = None
+
+
+def _food_zones_states():
+    global _FOOD_ZONES_CACHE
+    if _FOOD_ZONES_CACHE is None:
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "data", "food_zones.json")
+        data = _load_json(path) or {}
+        _FOOD_ZONES_CACHE = data.get("states") or {}
+    return _FOOD_ZONES_CACHE
+
+
+def _state_observed_workplaces(camp, region_key, state_name, max_year=None):
+    """收集本会话截至 max_year 该州真实出现过的工作场所 [(pop_type, workplace), ...]。"""
+    cache = camp.setdefault("_state_wp_cache", {})
+    ckey = (region_key or "", state_name or "", max_year)
+    if ckey in cache:
+        return cache[ckey]
+    seen = []
+    seen_set = set()
+    for y in camp.get("years") or []:
+        if max_year is not None and y > max_year:
+            continue
+        f = camp["facts"].get(y) or {}
+        for iv in (f.get("family") or {}, f.get("peer_iv") or {}):
+            if not isinstance(iv, dict):
+                continue
+            wp = (iv.get("workplace") or "").strip()
+            if not wp:
+                continue
+            rk = iv.get("region_key") or ""
+            rn = iv.get("region_name") or ""
+            if (region_key and rk == region_key) or (state_name and rn == state_name):
+                pt = iv.get("pop_type") or ""
+                pair = (pt, wp)
+                if pair not in seen_set:
+                    seen_set.add(pair)
+                    seen.append(pair)
+    cache[ckey] = seen
+    return seen
+
+
+def _state_rgo_list(region_key):
+    """按 data/food_zones.json 列出该州域的真实农林渔种植园 RGO 名称。"""
+    st = _food_zones_states().get(region_key or "") or {}
+    rgos = []
+    for k in st.get("farms") or []:
+        zh = _FARM_RGO_ZH.get(k)
+        if zh and zh not in rgos:
+            rgos.append(zh)
+    if st.get("fish") and "渔业码头" not in rgos:
+        rgos.append("渔业码头")
+    sub = _SUBSISTENCE_RGO_ZH.get(st.get("subsistence") or "")
+    return rgos, (sub or "自给农场")
+
+
+def _pick_workplace_for_pop_type(camp, person, pop_type, year, seed):
+    """为指定游戏职业挑选该州真实存在的 RGO 或建筑场所（不泄漏未来年份建筑）。"""
+    rk = person.get("region_key") or ""
+    sn = person.get("state") or ""
+    obs = _state_observed_workplaces(camp, rk, sn, max_year=year)
+    rgos, sub_rgo = _state_rgo_list(rk)
+    tech_keys = set((camp["facts"].get(year) or {}).get("tech_keys") or [])
+
+    industrial_kw = ("厂", "铁", "钢", "煤", "矿", "船", "发电", "动力", "纺织", "造纸", "家具", "食品", "工具", "化工", "机械")
+    obs_industrial = [wp for _, wp in obs if any(k in wp for k in industrial_kw)]
+    obs_rgo = [wp for _, wp in obs if any(k in wp for k in ("矿", "农场", "种植园", "葡萄园", "牧场", "渔", "伐木", "茶园"))]
+
+    # 1) 优先匹配截至当年该州同职业真实工作场所（技工/工程师优先厂矿铁路）
+    exact = [wp for pt, wp in obs if pt == pop_type]
+    if pop_type in ("machinists", "engineers"):
+        ind_exact = [wp for wp in exact if any(k in wp for k in industrial_kw)]
+        if ind_exact:
+            return ind_exact[seed % len(ind_exact)]
+    elif exact:
+        return exact[seed % len(exact)]
+
+    if pop_type == "peasants":
+        return sub_rgo
+    if pop_type == "farmers":
+        pool = rgos or obs_rgo or [sub_rgo]
+        return pool[seed % len(pool)]
+    if pop_type == "laborers":
+        pool = obs_rgo + rgos + obs_industrial
+        if not pool:
+            pool = ["伐木场", "煤矿", "码头"]
+        return pool[seed % len(pool)]
+    if pop_type in ("machinists", "engineers"):
+        pool = list(obs_industrial)
+        if "railways" in tech_keys and "铁路" not in pool:
+            pool.append("铁路")
+        if not pool:
+            pool = exact or (["工具厂", "纺织厂", "机械制造厂"] if pop_type == "engineers" else ["纺织厂", "工具厂", "造纸厂", "家具制造厂"])
+        return pool[seed % len(pool)]
+    if pop_type == "shopkeepers":
+        pool = [wp for _, wp in obs if any(k in wp for k in ("市中心", "贸易中心", "港口"))] or ["市中心", "贸易中心"]
+        return pool[seed % len(pool)]
+    if pop_type == "clerks":
+        pool = [wp for _, wp in obs if any(k in wp for k in ("政府行政机构", "市中心", "贸易中心", "金融区"))] or ["政府行政机构", "市中心", "贸易中心"]
+        return pool[seed % len(pool)]
+    if pop_type == "bureaucrats":
+        return "政府行政机构"
+    if pop_type == "capitalists":
+        pool = [wp for _, wp in obs if "金融区" in wp] + obs_industrial + ["金融区"]
+        return pool[seed % len(pool)]
+    if pop_type == "aristocrats":
+        pool = rgos + obs_rgo + ["庄园"]
+        return pool[seed % len(pool)]
+    if pop_type in ("officers", "soldiers"):
+        return "兵营"
+    if pop_type == "clergymen":
+        return "市中心"
+    if pop_type == "academics":
+        return "大学"
+    return (rgos or [person.get("workplace") or "市中心"])[0]
+
+
+def _job_verb(pop_type):
+    if pop_type in ("bureaucrats", "officers", "clergymen", "academics", "engineers"):
+        return "任"
+    if pop_type in ("capitalists", "aristocrats"):
+        return "执掌"
+    return "做"
+
+
+def _snap_state_facts_at(camp, year, region_key, state_name):
+    """惰性读取 snapshot_<year>.json 中目标州的 state_facts（带缓存，缺快照时按科技合成）。"""
+    cache = camp.setdefault("_snap_sf_cache", {})
+    ckey = (year, region_key or "", state_name or "")
+    if ckey in cache:
+        return cache[ckey]
+    sf = None
+    fdir = camp.get("dir") or camp.get("folder_dir") or ""
+    snap_path = os.path.join(fdir, "data", f"snapshot_{year}.json") if fdir else ""
+    if snap_path and os.path.isfile(snap_path):
+        snap = _load_json(snap_path) or {}
+        sf_map = snap.get("state_facts") or {}
+        sid_map = snap.get("state_id_map") or {}
+        target_sid = None
+        for sid, info in sid_map.items():
+            if not isinstance(info, dict):
+                continue
+            if (region_key and info.get("region") == region_key) or (
+                    state_name and info.get("name") == state_name):
+                target_sid = str(sid)
+                break
+        if target_sid and target_sid in sf_map:
+            sf = sf_map[target_sid]
+        elif sf_map:
+            # 回退取首都州
+            cap_id = str(snap.get("capital_id") or "")
+            sf = sf_map.get(cap_id)
+    if sf is None:
+        tks = set((camp["facts"].get(year) or {}).get("tech_keys") or [])
+        sf = {
+            "road_key": "road_paved" if "paved_roads" in tks else ("road_turnpike" if year >= 1860 else "road_post"),
+            "rail_key": "rail_modern" if "electric_railway" in tks else ("rail_early" if "railways" in tks else ""),
+            "urban_lv": 6 if year >= 1880 else 2,
+            "tram": bool("electrical_generation" in tks or "urban_planning" in tks and year >= 1875),
+        }
+    cache[ckey] = sf
+    return sf
+
+
+def _peer_synth_goods(sol, tech_keys):
+    """按 data/household_basket_by_sol.json 插值出该 SoL 与科技下的商品篮子（统一中文名与燃料权重）。"""
+    try:
+        tbl = J._basket_table() or {}
+    except Exception:
+        tbl = {}
+    anchors = tbl.get("anchors") or [4, 8, 12, 16, 20]
+    per_ae = tbl.get("per_ae_month") or {}
+    caps = tbl.get("cap_month") or {}
+    if not per_ae:
+        return [
+            {"key": "grain", "name": "谷物", "weight": 10.0},
+            {"key": "wood", "name": "木材", "weight": 8.0},
+            {"key": "fabric", "name": "布料", "weight": 4.0},
+        ]
+
+    s = float(sol if isinstance(sol, (int, float)) else 8.0)
+    lo_a, hi_a = anchors[0], anchors[-1]
+    if s <= lo_a:
+        w_lo, w_hi, k_lo, k_hi = 1.0, 0.0, str(lo_a), str(lo_a)
+    elif s >= hi_a:
+        w_lo, w_hi, k_lo, k_hi = 0.0, 1.0, str(hi_a), str(hi_a)
+    else:
+        k_lo, k_hi = str(lo_a), str(hi_a)
+        w_lo, w_hi = 1.0, 0.0
+        for a, b in zip(anchors, anchors[1:]):
+            if a <= s <= b:
+                t = (s - a) / float(b - a)
+                w_lo, w_hi, k_lo, k_hi = 1.0 - t, t, str(a), str(b)
+                break
+
+    b_lo = per_ae.get(k_lo) or {}
+    b_hi = per_ae.get(k_hi) or {}
+    tks = set(tech_keys or ())
+    out = []
+    for k in set(b_lo) | set(b_hi):
+        qty = float(b_lo.get(k) or 0.0) * w_lo + float(b_hi.get(k) or 0.0) * w_hi
+        if qty <= 0.004:
+            continue
+        if k == "electricity" and (s < 14.0 or "electrical_generation" not in tks):
+            continue
+        if k in ("luxury_clothes", "luxury_furniture", "porcelain", "fine_art") and s < 12.0:
+            continue
+        if k == "transportation" and s < 10.0 and "railways" not in tks:
+            continue
+        if k == "oil" and s < 8.0:
+            continue
+
+        # 燃料跨单位归一化（避免煤 kg=12 压倒木 m3=0.05），保证低 SoL 烧柴、中 SoL 烧煤、高 SoL+电力用电
+        if k == "wood":
+            wt = 10.0 if s < 10.0 else (3.5 if s < 16.0 else 1.0)
+        elif k == "coal":
+            if s < 8.5:
+                continue
+            wt = 10.0 if s < 19.0 else 8.0
+        elif k == "oil":
+            wt = 2.0 if s < 14.0 else 4.0
+        elif k == "electricity":
+            wt = 12.0 if s >= 18.0 else 6.0
+        else:
+            cap = float(caps.get(k) or 10.0)
+            wt = round(min(10.0, max(0.2, (qty / cap) * 20.0)), 3)
+        out.append({"key": k, "name": _PEER_GOODS_ZH.get(k, k), "weight": wt})
+    return out
+
+
+def _peer_living_at(camp, person, year):
+    """调衣食住行数据库生成该年份的 {衣着/灶火/饭食/居所/出行} 具象词条字典。"""
+    sol = (person.get("sol_by_year") or {}).get(year)
+    if sol is None:
+        sol = person.get("sol") or _avg_sol_at(camp, year) or 8.0
+    f = camp["facts"].get(year) or {}
+    tech_keys = f.get("tech_keys") or []
+    # 如果 raw_<year>.json 缺少 tech_keys，向最近有 tech_keys 的年份回退
+    if not tech_keys:
+        for y0 in reversed(camp.get("years") or []):
+            if y0 <= year and (camp["facts"].get(y0) or {}).get("tech_keys"):
+                tech_keys = camp["facts"][y0]["tech_keys"]
+                break
+    rk = person.get("region_key") or ""
+    rn = person.get("state") or ""
+    sf = _snap_state_facts_at(camp, year, rk, rn)
+    goods = _peer_synth_goods(sol, tech_keys)
+    tier_b = J._tier_of(sol)
+    seed_key = f"peer|{camp['folder']}|{person['seed']}|t{tier_b}|e{year // 15}"
+    try:
+        lines = J._living_flavor_lines(
+            goods, year=year, religion=person.get("religion"),
+            seed_key=seed_key, sol=sol,
+            culture_key=person.get("culture_key"),
+            region_key=rk or None, region_name=rn or None,
+            month=6, tech_keys=tech_keys, state_facts=sf,
+        ) or []
+    except Exception:
+        lines = []
+    parsed = {}
+    for ln in lines:
+        m = re.match(r"^-\s*(衣着|灶火|饭食|居所|出行)：(.+)$", ln.strip())
+        if m:
+            parsed[m.group(1)] = m.group(2).rstrip("。")
+    return parsed
+
+
+def _compact_life_piece(text, max_clauses=1):
+    """精简单条衣食住行词条，保留最具画面感的前 1—2 个分句。"""
+    if not text:
+        return ""
+    segs = [s.strip() for s in re.split(r"[；;]", text) if s.strip()]
+    return "，".join(segs[:max_clauses])
+
+
+def _peer_life_summary(life_dict, cats=("衣着", "饭食", "居所", "出行"), max_items=3):
+    """把单年衣食住行词条拼成紧凑的一句话。"""
+    bits = []
+    for k in cats:
+        v = _compact_life_piece(life_dict.get(k) or "", 1)
+        if v:
+            bits.append(f"{k}：{v}")
+        if len(bits) >= max_items:
+            break
+    return "；".join(bits)
+
+
+def _peer_life_diff(prev_life, cur_life, sol_prev=None, sol_cur=None):
+    """对比前后两节点衣食住行词条，突出饭食、出行、居所、衣着的具象变化。"""
+    prev_life = prev_life or {}
+    cur_life = cur_life or {}
+    changed = []
+    for k in ("饭食", "出行", "居所", "衣着", "灶火"):
+        old_v = _compact_life_piece(prev_life.get(k) or "", 1)
+        new_v = _compact_life_piece(cur_life.get(k) or "", 1)
+        if new_v and new_v != old_v:
+            changed.append((k, new_v))
+    if changed:
+        return "；".join(f"{k}：{v}" for k, v in changed[:3])
+    # 若与上一节点词条未变，仍取当年的饭食+出行具象景致
+    fallback = _peer_life_summary(cur_life, ("饭食", "出行", "居所"), max_items=2)
+    if fallback:
+        return "日子照旧，" + fallback
+    band = J.sol_band(sol_cur)
+    return f"家境{band}" if band else "家境如常"
 
 
 def _family_tier(pop_type):
@@ -1631,25 +2057,31 @@ def _compute_peer_trajectory(camp, person):
                 up_score += 1
 
             if start_tier == "lower" and age >= up_min_age_lm and up_score >= 3:
-                roles = _TIER_UP_ROLES[("lower", "middle")]
-                new_role = roles[seed % len(roles)]
-                reason = ("受惠于国民生活水平攀升与教育普及，凭技艺与积蓄站稳脚跟"
+                ptypes = _TIER_UP_POP_TYPES[("lower", "middle")]
+                new_pt = ptypes[seed % len(ptypes)]
+                new_role = J.POP_TYPE_NAMES.get(new_pt, new_pt)
+                new_wp = _pick_workplace_for_pop_type(camp, person, new_pt, y, seed)
+                reason = ("受惠于国民生活改善与教育普及，凭技艺与积蓄站稳脚跟"
                           if (has_school or lit_ok)
-                          else "乘实业扩张与国民生活水平走高之势，凭手艺与积蓄站稳脚跟")
+                          else "乘实业扩张与市景走高之势，凭手艺与积蓄站稳脚跟")
                 mobility = {
                     "year": y, "age": age, "direction": "up",
                     "from_tier": "lower", "to_tier": "middle",
-                    "new_role": new_role, "reason": reason,
+                    "new_pop_type": new_pt, "new_role": new_role,
+                    "workplace": new_wp, "reason": reason,
                 }
                 break
             if start_tier == "middle" and age >= up_min_age_mu and up_score >= 4 and avg_y >= 16.0:
-                roles = _TIER_UP_ROLES[("middle", "upper")]
-                new_role = roles[seed % len(roles)]
+                ptypes = _TIER_UP_POP_TYPES[("middle", "upper")]
+                new_pt = ptypes[seed % len(ptypes)]
+                new_role = J.POP_TYPE_NAMES.get(new_pt, new_pt)
+                new_wp = _pick_workplace_for_pop_type(camp, person, new_pt, y, seed)
                 reason = "乘实业兴起与经济扩张之势，积资入股跻身地方上层"
                 mobility = {
                     "year": y, "age": age, "direction": "up",
                     "from_tier": "middle", "to_tier": "upper",
-                    "new_role": new_role, "reason": reason,
+                    "new_pop_type": new_pt, "new_role": new_role,
+                    "workplace": new_wp, "reason": reason,
                 }
                 break
 
@@ -1660,25 +2092,31 @@ def _compute_peer_trajectory(camp, person):
                     "law_command_economy",
                 })
                 if regime_hit or sol_ratio <= 0.85 or (y in war_years and y in epi_years):
-                    roles = _TIER_DOWN_ROLES[("upper", "middle")]
-                    new_role = roles[seed % len(roles)]
+                    ptypes = _TIER_DOWN_POP_TYPES[("upper", "middle")]
+                    new_pt = ptypes[seed % len(ptypes)]
+                    new_role = J.POP_TYPE_NAMES.get(new_pt, new_pt)
+                    new_wp = _pick_workplace_for_pop_type(camp, person, new_pt, y, seed)
                     reason = ("因政体改制与产业重整，旧业缩水难以为继"
                               if regime_hit else "逢时局动荡与年景衰敝，家业缩水难支")
                     mobility = {
                         "year": y, "age": age, "direction": "down",
                         "from_tier": "upper", "to_tier": "middle",
-                        "new_role": new_role, "reason": reason,
+                        "new_pop_type": new_pt, "new_role": new_role,
+                        "workplace": new_wp, "reason": reason,
                     }
                     break
             elif start_tier == "middle":
                 if sol_ratio <= 0.85 or (y in war_years and y in epi_years):
-                    roles = _TIER_DOWN_ROLES[("middle", "lower")]
-                    new_role = roles[seed % len(roles)]
-                    reason = "逢年景衰敝与战疫冲击，铺面/职事难以为继"
+                    ptypes = _TIER_DOWN_POP_TYPES[("middle", "lower")]
+                    new_pt = ptypes[seed % len(ptypes)]
+                    new_role = J.POP_TYPE_NAMES.get(new_pt, new_pt)
+                    new_wp = _pick_workplace_for_pop_type(camp, person, new_pt, y, seed)
+                    reason = "逢年景衰敝与战疫冲击，铺面与职事难以为继"
                     mobility = {
                         "year": y, "age": age, "direction": "down",
                         "from_tier": "middle", "to_tier": "lower",
-                        "new_role": new_role, "reason": reason,
+                        "new_pop_type": new_pt, "new_role": new_role,
+                        "workplace": new_wp, "reason": reason,
                     }
                     break
 
@@ -1756,16 +2194,33 @@ def life_nodes(camp, person, bio_mode=None):
 
     sol_map = person.get("sol_by_year") or {}
     mob = person.get("mobility")
+    life_cache = {}
 
-    def sol_at(age):
+    def life_of(age):
         y = fy + age
-        p = sol_map.get(y)
-        n = _avg_sol_at(camp, y)
-        if p is not None and n is not None:
-            return f"个人生活水平 {p:.1f}（当年全国均值 {n:.1f}）"
-        if p is not None:
-            return f"个人生活水平 {p:.1f}"
-        return f"当年全国均值 {n:.1f}" if n is not None else f"生活水平 {person['sol']}"
+        if y not in life_cache:
+            life_cache[y] = _peer_living_at(camp, person, y)
+        return life_cache[y]
+
+    birth_life = life_of(0)
+    last_life_ref = [birth_life, sol_map.get(fy, person.get("sol"))]
+
+    def living_at(age, initial=False):
+        y = fy + age
+        cur_life = life_of(age)
+        cur_sol = sol_map.get(y, person.get("sol"))
+        if initial:
+            txt = _peer_life_summary(cur_life, ("衣着", "饭食", "居所"), max_items=3)
+            if not txt:
+                band = J.sol_band(cur_sol)
+                txt = f"家境{band}" if band else "家境寻常"
+            last_life_ref[0] = cur_life
+            last_life_ref[1] = cur_sol
+            return txt
+        txt = _peer_life_diff(last_life_ref[0], cur_life, last_life_ref[1], cur_sol)
+        last_life_ref[0] = cur_life
+        last_life_ref[1] = cur_sol
+        return txt
 
     def rate_at(age, field):
         """节点链接取当年家庭访谈数值, 该年缺失时回退开局年数值。"""
@@ -1774,28 +2229,34 @@ def life_nodes(camp, person, bio_mode=None):
         return v if v is not None else person.get(field)
 
     fi = camp["first"].get("family") or {}
-    pop_type = fi.get("pop_type") or ""
+    pop_type = fi.get("pop_type") or person.get("pop_type") or ""
     tier = person.get("tier_start") or _family_tier(pop_type)
     base_role = J.POP_TYPE_NAMES.get(pop_type, person["father_job"])
+    base_wp = person.get("workplace") or _pick_workplace_for_pop_type(
+        camp, person, pop_type or "laborers", fy, int(person.get("seed") or 0))
 
     def role_at(age):
         if mob and age >= mob["age"]:
             return mob["new_role"]
         return base_role
 
+    def wp_at(age):
+        if mob and age >= mob["age"] and mob.get("workplace"):
+            return mob["workplace"]
+        return base_wp
+
     add(0, person["place"], "初生",
-        f"出生在{person['place']}的{person['father_job']}人家，家中排行第{person['rank_in_family']}",
-        f"当年全国人口 {_fmt_pop(camp['first']['pop'])}，"
-        f"出身生活水平 {person['sol']}（全国均值 {person.get('avg_sol_start', '—')}）",
+        f"出生在{person['place']}的{person['father_job']}人家，父在{base_wp}谋生，家中排行第{person['rank_in_family']}",
+        f"当年全国人口 {_fmt_pop(camp['first']['pop'])}；{living_at(0, initial=True)}",
         "family_interview", "立人物")
 
     if mode == "short":
         if tier == "upper":
             child_ev = f"随父母居于{person['place']}府邸，家中账目与家产由管事与父亲打理"
         elif tier == "middle":
-            child_ev = f"在{person['place']}的书案与铺面间长大，耳濡目染父辈的{person['father_job']}营生"
+            child_ev = f"在{person['place']}的书案与铺面间长大，耳濡目染父辈在{base_wp}做{person['father_job']}的营生"
         else:
-            child_ev = f"在{person['place']}的街巷间长大，家里靠{person['father_job']}工钱过活，{_goods_line(person)}"
+            child_ev = f"在{person['place']}的街巷间长大，家里靠父亲在{base_wp}做{person['father_job']}过活，{_goods_line(person)}"
         add(min(2, max_age), person["place"], "幼童",
             child_ev,
             f"全家 {person['children_count']} 个孩子，恩格尔系数 {person['engel'] or '—'}",
@@ -1803,7 +2264,7 @@ def life_nodes(camp, person, bio_mode=None):
         if max_age >= 3:
             add(max_age, person["place"], "幼童",
                 f"{end} 年的寻常家景，家里照旧按时节采买日常用度",
-                f"{end} 年全国人口 {_fmt_pop(camp['last']['pop'])}，{sol_at(max_age)}",
+                f"{end} 年全国人口 {_fmt_pop(camp['last']['pop'])}；{living_at(max_age)}",
                 "sol", "收束")
 
     school = person.get("education_law") not in ("", "law_no_schools")
@@ -1818,20 +2279,20 @@ def life_nodes(camp, person, bio_mode=None):
             f"家庭识字率 {_pct_text(person['literacy'], 2)}",
             "literacy_pct", "转身份")
     else:
-        add(9, person["workplace"] or person["place"], "童工",
-            f"到{person['workplace'] or '作坊'}帮工，工钱按日结算",
+        add(9, base_wp, "童工",
+            f"到{base_wp}帮工，工钱按日结算",
             f"家中 {person['children_count']} 个孩子，早早分担生计",
             "education_law", "立人物")
 
     if tier == "upper":
-        youth_ev = f"开始接手家族在{person['place']}的产业事务或军政历练"
+        youth_ev = f"开始接手家族在{person['place']}{base_wp}的产业事务或军政历练"
     elif tier == "middle":
-        youth_ev = f"在{person['place']}入行做{person['father_job']}，初次独立领薪"
+        youth_ev = f"在{person['place']}的{base_wp}{_job_verb(pop_type)}{base_role}，初次独立领薪"
     else:
-        youth_ev = f"在{person['place']}做{person['father_job']}，第一次自己领工钱"
+        youth_ev = f"在{person['place']}的{base_wp}做{base_role}，第一次自己领工钱"
     add(15, person["place"], base_role,
         youth_ev,
-        sol_at(15),
+        living_at(15),
         "professions", "转身份")
 
     if tier == "upper":
@@ -1858,13 +2319,13 @@ def life_nodes(camp, person, bio_mode=None):
         f_zh = _TIER_ZH[mob["from_tier"]]
         t_zh = _TIER_ZH[mob["to_tier"]]
         verb = "跨越至" if mob["direction"] == "up" else "滑落至"
-        chg = "升至" if mob["direction"] == "up" else "降至"
-        avg_m = _avg_sol_at(camp, mob["year"])
-        avg_tail = f"（当年全国均值 {avg_m:.1f}）" if avg_m is not None else ""
+        mob_wp = mob.get("workplace") or base_wp
+        mob_pt = mob.get("new_pop_type") or ""
+        head_tag = "家境跃升：" if mob["direction"] == "up" else "家境收紧："
         add(mob["age"], person["place"],
-            f"{f_zh}→{t_zh}（{mob['new_role']}）",
-            f"{mob['reason']}，由{f_zh}{verb}{t_zh}，改作{mob['new_role']}",
-            f"个人生活水平由 {mob['sol_before']:.1f} {chg} {mob['sol_after']:.1f}{avg_tail}",
+            mob["new_role"],
+            f"{mob['reason']}，由{f_zh}{verb}{t_zh}，在{mob_wp}{_job_verb(mob_pt)}{mob['new_role']}",
+            head_tag + living_at(mob["age"]),
             "mobility", "阶级跨越")
 
     for w in all_wars(camp):
@@ -1872,9 +2333,9 @@ def life_nodes(camp, person, bio_mode=None):
             continue
         age = w["start_year"] - fy
         if 14 <= age <= min(48, max_age):
-            role = "士兵" if person["father_job"] in ("军人", "军官") else "战时民众"
-            ev = ("随征兵名册入伍" if role == "士兵"
-                  else f"战事起后，{person['place']}的工坊与市集随之紧绷，亲历征发与物价波动")
+            role = "军人" if person["father_job"] in ("军人", "军官") else "战时民众"
+            ev = ("随征兵名册入伍" if role == "军人"
+                  else f"战事起后，{person['place']}的{wp_at(age)}与市集随之紧绷，亲历征发与物价波动")
             add(age, person["place"], role,
                 ev,
                 f"{w['start_year']} 年与{_join(w['opponents'], 2)}开战，我国阵亡 "
@@ -1919,23 +2380,23 @@ def life_nodes(camp, person, bio_mode=None):
     if is_full:
         cur_end_tier = person.get("tier_end") or tier
         if person["gender"] == "male" and cur_end_tier == "lower" and person["father_job"] in ("劳工", "农民", "自给农"):
-            add(47, person["place"], "老工匠",
-                "劳作多年后体力渐衰，改做轻省零活",
-                sol_at(47),
+            add(47, person["place"], role_at(47),
+                f"在{wp_at(47)}劳作多年后体力渐衰，改作轻省工计",
+                living_at(47),
                 "hazard_excess_pct", "收束")
         add(60, person["place"], "祖母" if person["gender"] == "female" else "祖父",
             "年届花甲，与子女同住或守着旧宅过日子",
-            sol_at(60),
+            living_at(60),
             "sol", "收束")
         add(person["death_age"], person["place"], "终老",
             f"在{person['place']}去世，享年 {person['death_age']} 岁",
-            f"{sol_at(person['death_age'])}；当年死亡率 {rate_at(person['death_age'], 'death_rate') or '—'}%",
+            f"{living_at(person['death_age'])}；当年死亡率 {rate_at(person['death_age'], 'death_rate') or '—'}%",
             "death_rate_pct", "收尾")
     elif mode == "truncate" and max_age >= 10:
         if not any(n["age"] == max_age for n in nodes):
             add(max_age, person["place"], role_at(max_age),
-                f"{end} 年时年 {max_age} 岁，仍在{person['place']}操持生计与家事，前路未尽",
-                f"{end} 年全国人口 {_fmt_pop(camp['last']['pop'])}，{sol_at(max_age)}",
+                f"{end} 年时年 {max_age} 岁，仍在{person['place']}的{wp_at(max_age)}操持生计与家事，前路未尽",
+                f"{end} 年全国人口 {_fmt_pop(camp['last']['pop'])}；{living_at(max_age)}",
                 "sol", "收束")
 
     # 同一岁去重（保留更贴时代或阶级跨越的那一条），按年份排序
@@ -1959,29 +2420,40 @@ def bio_person_block(camp, person, bio_mode=None):
     t_start = _TIER_ZH.get(person.get("tier_start") or "lower", "下层")
     t_end = _TIER_ZH.get(person.get("tier_end") or "lower", t_start)
     end_ref_y = min(camp["end"], person["death_year"])
+    birth_life = _peer_living_at(camp, person, person["birth_year"])
+    end_life = _peer_living_at(camp, person, end_ref_y)
+    birth_desc = _peer_life_summary(birth_life, ("衣着", "饭食", "居所", "出行"), max_items=3)
+    end_diff = _peer_life_diff(birth_life, end_life, person.get("sol"), person.get("end_sol"))
+    birth_band = J.sol_band(person.get("sol")) or t_start
+    end_band = J.sol_band(person.get("end_sol")) or t_end
     mob = person.get("mobility")
     if mob:
         verb = "跨越至" if mob["direction"] == "up" else "滑落至"
+        mob_wp = mob.get("workplace") or person.get("workplace") or "本地产业"
+        mob_pt = mob.get("new_pop_type") or ""
         traj_line = (
-            f"阶层与生活水平轨迹：出身{t_start}（{person['birth_year']} 年生活水平 {person['sol']}），"
-            f"{mob['year']} 年（{mob['age']} 岁）{mob['reason']}，{verb}{t_end}（改作{mob['new_role']}）；"
-            f"至 {end_ref_y} 年个人生活水平约 {person.get('end_sol', person['sol']):.1f}"
-            f"（同期全国均值 {person.get('avg_sol_start', '—')}→{person.get('avg_sol_end', '—')}）"
+            f"阶层与日常变迁：出身{t_start}（{birth_band}），"
+            f"{mob['year']}年（{mob['age']}岁）{mob['reason']}，{verb}{t_end}，"
+            f"在{mob_wp}{_job_verb(mob_pt)}{mob['new_role']}；"
+            f"至{end_ref_y}年家境{end_band}，{end_diff}"
         )
     else:
         traj_line = (
-            f"阶层与生活水平轨迹：终身属{t_start}，随国势浮沉，个人生活水平由 {person['birth_year']} 年 "
-            f"{person['sol']} 变至 {end_ref_y} 年约 {person.get('end_sol', person['sol']):.1f}"
-            f"（同期全国均值 {person.get('avg_sol_start', '—')}→{person.get('avg_sol_end', '—')}）"
+            f"阶层与日常变迁：终身属{t_start}，随国势浮沉，"
+            f"至{end_ref_y}年家境{end_band}，{end_diff}"
         )
     lines = [
         f"{title}" + (f"（{change}）" if change else ""),
         f"姓名：{person['name']}（{person['gender_zh']}，{person['birth_year']} 年生，"
         f"生于{person['state'] or '—'}的{person['place']}，家中排行第{person['rank_in_family']}）",
         f"家世：父为{person['father_job']}，{'供职于' if person['father_job'] in ('教士', '官僚', '军官', '学者') else '受雇于'}"
-        f"{person['workplace'] or '本地作坊'}；"
+        f"{person['workplace'] or '本地产业'}；"
         f"全家 {person['children_count']} 个孩子；家庭识字率 {_pct_text(person['literacy'], 2)}；"
-        f"出身生活水平 {person['sol']}（{t_start}）；恩格尔系数 {person['engel'] or '—'}",
+        f"出身家境{birth_band}（{t_start}）；恩格尔系数 {person['engel'] or '—'}",
+    ]
+    if birth_desc:
+        lines.append(f"早年衣食住行：{birth_desc}")
+    lines += [
         traj_line,
         f"族裔：{person['culture']}（{camp['start']} 年占全国人口 {person['culture_pct']:.1f}%）{cit_tail}",
         f"宗教：{person['religion']}（{camp['start']} 年占 {person['religion_pct']:.1f}%）{rel_tail}",
@@ -2021,7 +2493,11 @@ def bio_timeline(camp, person):
         bits = by_year.get(y) or []
         if not bits:
             f = camp["facts"].get(y)
-            bits = ([f"国情｜人口 {_fmt_pop(f['pop'])}，生活水平 {f['sol']}"] if f else ["国情｜—"])
+            if f:
+                band = J.sol_band(f.get("sol")) or "平稳"
+                bits = [f"国情｜人口 {_fmt_pop(f['pop'])}，民生{band}"]
+            else:
+                bits = ["国情｜—"]
         return f"{y}｜" + "；".join(bits[:2])
 
     years = list(range(fy, hi + 1))
@@ -2169,7 +2645,7 @@ def _assemble(camp, periods, intro, parts, outro, bio_text, person):
         f"# 《{camp['full_name']}封档总评（{camp['start']}—{camp['end']}）》",
         "",
         f"> {camp['start']}—{camp['end']}年｜政体：{last['govt']}｜"
-        f"元首：{last['ruler'] or first['ruler']}｜人口：{_fmt_pop(first['pop'])} → "
+        f"元首：{_ruler_phrase(last['ruler'] or first['ruler'], last.get('ruler_title') or first.get('ruler_title') or '')}｜人口：{_fmt_pop(first['pop'])} → "
         f"{_fmt_pop(last['pop'])}｜疆域：{len(last['states'])} 州｜编者：V3 Journal",
         "",
         "## 序论",

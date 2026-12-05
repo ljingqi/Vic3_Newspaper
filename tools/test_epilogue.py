@@ -330,8 +330,8 @@ def test_fiscal_block():
     c = make_camp(14)
     ps = E.periodize(c)
     text = E._fiscal_lines(c, ps[0])
-    for token in ("岁入", "岁出", "赤字", "岁入构成（", "铸币收入", "条约收入",
-                  "支出",
+    for token in ("岁入", "岁出", "赤字", "岁入构成：", "铸币收入", "条约收入",
+                  "支出构成：",
                   "陆军支出", "海军支出", "官僚", "大学", "艺术学院", "建设",
                   "国债利息", "外交协定", "占GDP"):
         check(token in text, f"财政块缺 {token}: {text}")
