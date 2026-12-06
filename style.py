@@ -792,7 +792,11 @@ def dop_law(data):
     law = data.get("dop_law")
     if law:
         return law
-    return next((l for l in (data.get("laws") or []) if l in DOP_LAWS), None)
+    for key in ("active_laws", "laws"):
+        hit = next((l for l in (data.get(key) or []) if l in DOP_LAWS), None)
+        if hit:
+            return hit
+    return None
 
 
 def modernity_score(tech_keys):
