@@ -1613,6 +1613,505 @@ def culture_id_to_key(cid):
     m = build_culture_map()
     return m.get(int(cid))
 
+
+_MELT_CULTURE_HOMELANDS = {}
+
+
+def _populate_culture_map_from_melt(data):
+    """当 GAME_DIR 不可读 (离线/沙盒) 时, 从存档 cultures.database 补齐 id → key 映射
+    与中文名 (走本地化缓存 loc_cache.json), 并采集动态 core_states 作本土兜底。"""
+    global _CULTURE_MAP, _MELT_CULTURE_HOMELANDS
+    if not data:
+        return
+    m = build_culture_map()
+    if m.get(0) is not None:
+        return
+    idx = data.find(b'"cultures":{"database"')
+    if idx < 0:
+        idx = data.find(b'"cultures"')
+    if idx < 0:
+        return
+    db = data.find(b'"database"', idx)
+    if db < 0:
+        return
+    ob = data.find(b'{', db)
+    if ob < 0:
+        return
+    c_end = _object_end(data, ob)
+    zh = m.get("_zh") or {}
+    if not zh:
+        try:
+            zh = dict(_load_loc_all())
+        except Exception:
+            zh = {}
+        m["_zh"] = zh
+    _CID_RE = re.compile(rb'"(\d+)":\{')
+    j = ob + 1
+    while j < c_end:
+        mt = _CID_RE.search(data, j, c_end)
+        if not mt:
+            break
+        cid = int(mt.group(1))
+        ob2 = mt.end() - 1
+        raw, end = extract_json_object(data, ob2)
+        if not raw:
+            break
+        try:
+            obj = json.loads(raw)
+        except Exception:
+            j = end
+            continue
+        if isinstance(obj, dict):
+            ctype = obj.get("type")
+            if isinstance(ctype, str) and ctype:
+                m[cid] = ctype
+                for rk in (obj.get("core_states") or []):
+                    if isinstance(rk, str):
+                        _MELT_CULTURE_HOMELANDS.setdefault(rk, set()).add(ctype)
+        j = end
+
+
+# ---------------------------------------------------------------------------
+# V3 1.15 POP 接受度确定性推断 (1.15 存档移除逐 POP acceptance_data 后的精确还原)
+# ---------------------------------------------------------------------------
+_CULTURE_TRAITS_CACHE = None
+_RELIGION_TRAITS_CACHE = None
+
+# 离线/无 GAME_DIR 兜底表: (heritage, language, traditions_tuple)
+_FALLBACK_CULTURE_TRAITS = {
+    # 北美/英联邦
+    "yankee": ("european_heritage", "anglophone", ()),
+    "dixie": ("european_heritage", "anglophone", ()),
+    "british": ("european_heritage", "anglophone", ()),
+    "scottish": ("european_heritage", "anglophone", ()),
+    "irish": ("european_heritage", "celtic_people", ()),
+    "anglo_canadian": ("european_heritage", "anglophone", ()),
+    "franco_canadian": ("european_heritage", "francophone", ()),
+    "australian": ("european_heritage", "anglophone", ()),
+    "boer": ("european_heritage", "low_countries", ()),
+    "afro_american": ("african_heritage", "anglophone", ()),
+    "afro_caribbean": ("african_heritage", "anglophone", ()),
+    "afro_antillean": ("african_heritage", "francophone", ()),
+    "afro_caribeno": ("african_heritage", "hispanophone", ()),
+    "afro_brazilian": ("african_heritage", "lusophone", ()),
+    # 欧洲大陆
+    "north_german": ("european_heritage", "german_speaking", ()),
+    "south_german": ("european_heritage", "german_speaking", ()),
+    "alemannic": ("european_heritage", "german_speaking", ()),
+    "french": ("european_heritage", "francophone", ()),
+    "occitan": ("european_heritage", "francophone", ()),
+    "francoprovencal": ("european_heritage", "francophone", ()),
+    "breton": ("european_heritage", "celtic_people", ()),
+    "welsh": ("european_heritage", "celtic_people", ()),
+    "spanish": ("european_heritage", "hispanophone", ()),
+    "catalan": ("european_heritage", "hispanophone", ()),
+    "galician": ("european_heritage", "hispanophone", ()),
+    "basque": ("european_heritage", "hispanophone", ()),
+    "portuguese": ("european_heritage", "lusophone", ()),
+    "north_italian": ("european_heritage", "italophone", ()),
+    "south_italian": ("european_heritage", "italophone", ()),
+    "corsican": ("european_heritage", "italophone", ()),
+    "sardinian": ("european_heritage", "italophone", ()),
+    "maltese": ("european_heritage", "italophone", ()),
+    "dutch": ("european_heritage", "low_countries", ()),
+    "flemish": ("european_heritage", "low_countries", ()),
+    "wallonian": ("european_heritage", "francophone", ()),
+    "swedish": ("european_heritage", "scandinavian", ()),
+    "norwegian": ("european_heritage", "scandinavian", ()),
+    "danish": ("european_heritage", "scandinavian", ()),
+    "icelandic": ("european_heritage", "scandinavian", ()),
+    "finnish": ("european_heritage", "finnic", ()),
+    "estonian": ("european_heritage", "finnic", ()),
+    "sami": ("european_heritage", "finnic", ()),
+    "latvian": ("european_heritage", "baltic", ()),
+    "lithuanian": ("european_heritage", "baltic", ()),
+    "russian": ("european_heritage", "east_slavic", ()),
+    "ukrainian": ("european_heritage", "east_slavic", ()),
+    "byelorussian": ("european_heritage", "east_slavic", ()),
+    "polish": ("european_heritage", "west_slavic", ()),
+    "czech": ("european_heritage", "west_slavic", ()),
+    "slovak": ("european_heritage", "west_slavic", ()),
+    "sorbian": ("european_heritage", "west_slavic", ()),
+    "swiss": ("european_heritage", "german_speaking", ()),
+    "romansh": ("european_heritage", "italophone", ()),
+    "cajun": ("european_heritage", "francophone", ()),
+    "chechen": ("european_heritage", "caucasian", ()),
+    "circassian": ("european_heritage", "caucasian", ()),
+    "hungarian": ("european_heritage", "hungarian", ()),
+    "romanian": ("european_heritage", "romanian", ()),
+    "serb": ("european_heritage", "jugoslav", ()),
+    "croat": ("european_heritage", "jugoslav", ()),
+    "slovene": ("european_heritage", "jugoslav", ()),
+    "bulgarian": ("european_heritage", "jugoslav", ()),
+    "bosniak": ("european_heritage", "jugoslav", ()),
+    "greek": ("european_heritage", "greek_culture", ()),
+    "albanian": ("european_heritage", "albanian", ()),
+    "ashkenazi": ("european_heritage", "jewish_group", ()),
+    "sephardic": ("middle_eastern_heritage", "jewish_group", ()),
+    # 拉丁美洲
+    "mexican": ("european_heritage", "hispanophone", ()),
+    "central_american": ("european_heritage", "hispanophone", ()),
+    "caribeno": ("european_heritage", "hispanophone", ()),
+    "colombian": ("european_heritage", "hispanophone", ()),
+    "venezuelan": ("european_heritage", "hispanophone", ()),
+    "ecuadorian": ("european_heritage", "hispanophone", ()),
+    "peruvian": ("european_heritage", "hispanophone", ()),
+    "bolivian": ("european_heritage", "hispanophone", ()),
+    "chilean": ("european_heritage", "hispanophone", ()),
+    "platinean": ("european_heritage", "hispanophone", ()),
+    "south_andean": ("european_heritage", "hispanophone", ()),
+    "north_andean": ("european_heritage", "hispanophone", ()),
+    "brazilian": ("european_heritage", "lusophone", ()),
+    # 美洲原住民
+    "algonquian": ("indigenous_american_heritage", "native_north_american", ()),
+    "dakota": ("indigenous_american_heritage", "native_north_american", ()),
+    "siouan": ("indigenous_american_heritage", "native_north_american", ()),
+    "iroquoian": ("indigenous_american_heritage", "native_north_american", ()),
+    "cherokee": ("indigenous_american_heritage", "native_north_american", ()),
+    "muskogean": ("indigenous_american_heritage", "native_north_american", ()),
+    "caddoan": ("indigenous_american_heritage", "native_north_american", ()),
+    "athabaskan": ("indigenous_american_heritage", "native_north_american", ()),
+    "apache": ("indigenous_american_heritage", "native_north_american", ()),
+    "navajo": ("indigenous_american_heritage", "native_north_american", ()),
+    "comanche": ("indigenous_american_heritage", "native_north_american", ()),
+    "nez_perce": ("indigenous_american_heritage", "native_north_american", ()),
+    "salish": ("indigenous_american_heritage", "native_north_american", ()),
+    "hokan": ("indigenous_american_heritage", "native_north_american", ()),
+    "paiute": ("indigenous_american_heritage", "native_north_american", ()),
+    "pueblo": ("indigenous_american_heritage", "native_north_american", ()),
+    "metis": ("indigenous_american_heritage", "francophone", ()),
+    "inuit": ("indigenous_american_heritage", "native_north_american", ()),
+    "nahua": ("indigenous_american_heritage", "native_mesoamerican", ()),
+    "mayan": ("indigenous_american_heritage", "native_mesoamerican", ()),
+    "quechua": ("indigenous_american_heritage", "native_south_american", ()),
+    "aimara": ("indigenous_american_heritage", "native_south_american", ()),
+    "guarani": ("indigenous_american_heritage", "native_south_american", ()),
+    # 东亚 / 东南亚 / 南亚
+    "han": ("east_asian_heritage", "han_chinese", ()),
+    "manchu": ("east_asian_heritage", "tungusic", ()),
+    "yue": ("east_asian_heritage", "han_chinese", ()),
+    "min": ("east_asian_heritage", "han_chinese", ()),
+    "hakka": ("east_asian_heritage", "han_chinese", ()),
+    "japanese": ("east_asian_heritage", "yamato", ()),
+    "korean": ("east_asian_heritage", "korean_language", ()),
+    "vietnamese": ("southeast_asian_heritage", "vietic", ()),
+    "thai": ("southeast_asian_heritage", "tai", ()),
+    "burmese": ("southeast_asian_heritage", "burmese_language", ()),
+    "khmer": ("southeast_asian_heritage", "khmer_language", ()),
+    "malay": ("southeast_asian_heritage", "malay_language", ()),
+    "javan": ("southeast_asian_heritage", "malay_language", ()),
+    "filipino": ("southeast_asian_heritage", "hispanophone", ()),
+    "tagalog": ("southeast_asian_heritage", "malay_language", ()),
+    "bengali": ("south_asian_heritage", "indo_aryan", ()),
+    "avadhi": ("south_asian_heritage", "indo_aryan", ()),
+    "bihari": ("south_asian_heritage", "indo_aryan", ()),
+    "marathi": ("south_asian_heritage", "indo_aryan", ()),
+    "panjabi": ("south_asian_heritage", "indo_aryan", ()),
+    "tamil": ("south_asian_heritage", "dravidian", ()),
+    "telugu": ("south_asian_heritage", "dravidian", ()),
+    # 中东 / 非洲 / 中亚
+    "turkish": ("middle_eastern_heritage", "turkic", ()),
+    "persian": ("middle_eastern_heritage", "iranian_turanian", ()),
+    "mashriqi": ("middle_eastern_heritage", "arab_speaking", ()),
+    "misri": ("middle_eastern_heritage", "arab_speaking", ()),
+    "maghrebi": ("middle_eastern_heritage", "arab_speaking", ()),
+    "bedouin": ("middle_eastern_heritage", "arab_speaking", ()),
+    "kurdish": ("middle_eastern_heritage", "iranian_turanian", ()),
+    "armenian": ("middle_eastern_heritage", "caucasian", ()),
+    "georgian": ("european_heritage", "caucasian", ()),
+    "mande": ("african_heritage", "west_african", ()),
+    "yoruba": ("african_heritage", "west_african", ()),
+    "hausa": ("african_heritage", "west_african", ()),
+    "akan": ("african_heritage", "west_african", ()),
+    "fulbe": ("african_heritage", "west_african", ()),
+    "bassa": ("african_heritage", "west_african", ()),
+    "ovimbundu": ("african_heritage", "southern_african", ()),
+    "equatorial_bantu": ("african_heritage", "central_african", ()),
+    "amhara": ("african_heritage", "east_african", ()),
+    "somali": ("african_heritage", "east_african", ()),
+    "zulu": ("african_heritage", "southern_african", ()),
+    "hawaiian": ("indigenous_oceanic_heritage", "polynesian", ()),
+    "maori": ("indigenous_oceanic_heritage", "polynesian", ()),
+}
+
+_FALLBACK_RELIGION_HERITAGE = {
+    "protestant": "heritage_christian",
+    "catholic": "heritage_christian",
+    "orthodox": "heritage_christian",
+    "oriental_orthodox": "heritage_christian",
+    "sunni": "heritage_islamic",
+    "shiite": "heritage_islamic",
+    "ibadi": "heritage_islamic",
+    "mahayana": "heritage_eastern",
+    "theravada": "heritage_eastern",
+    "gelugpa": "heritage_eastern",
+    "shinto": "heritage_eastern",
+    "confucian": "heritage_eastern",
+    "hindu": "heritage_eastern",
+    "sikh": "heritage_eastern",
+    "jewish": "heritage_jewish",
+    "animist": "heritage_indigenous",
+    "atheist": "heritage_atheist",
+}
+
+
+def _load_culture_traits():
+    """解析 game/common/cultures/*.txt → {culture_key: (heritage, language, traditions_set)}。
+    离线/无 GAME_DIR 时自动合并 _FALLBACK_CULTURE_TRAITS。"""
+    global _CULTURE_TRAITS_CACHE
+    if _CULTURE_TRAITS_CACHE is not None:
+        return _CULTURE_TRAITS_CACHE
+    out = {k: (h, l, set(tr)) for k, (h, l, tr) in _FALLBACK_CULTURE_TRAITS.items()}
+    try:
+        import glob
+        for fn in sorted(glob.glob(os.path.join(CULTURE_FILES, "*.txt"))):
+            with open(fn, "rb") as fp:
+                raw = fp.read()
+            for cname, block in _clausewitz_blocks(raw):
+                her, lang, trads = None, None, set()
+                mh = re.search(rb'\bheritage\s*=\s*([a-z0-9_]+)', block)
+                if mh:
+                    her = mh.group(1).decode()
+                ml = re.search(rb'\blanguage\s*=\s*([a-z0-9_]+)', block)
+                if ml:
+                    lang = ml.group(1).decode()
+                mt = re.search(rb'\btraditions\s*=\s*\{([^}]*)\}', block)
+                if mt:
+                    for tok in re.findall(rb'[a-z0-9_]+', mt.group(1)):
+                        trads.add(tok.decode())
+                # 兼容旧版 traits = { ... } 写法
+                mtr = re.search(rb'\btraits\s*=\s*\{([^}]*)\}', block)
+                if mtr:
+                    for tok in re.findall(rb'[a-z0-9_]+', mtr.group(1)):
+                        t = tok.decode()
+                        if t.endswith("_heritage") and not her:
+                            her = t
+                        elif not lang:
+                            lang = t
+                        else:
+                            trads.add(t)
+                if her or lang or trads:
+                    out[cname] = (her, lang, trads)
+    except Exception:
+        pass
+    _CULTURE_TRAITS_CACHE = out
+    return out
+
+
+def _load_religion_traits():
+    """解析 game/common/religions/*.txt → {religion_key: heritage}。"""
+    global _RELIGION_TRAITS_CACHE
+    if _RELIGION_TRAITS_CACHE is not None:
+        return _RELIGION_TRAITS_CACHE
+    out = dict(_FALLBACK_RELIGION_HERITAGE)
+    try:
+        import glob
+        rdir = os.path.join(GAME_DIR, "game", "common", "religions") if GAME_DIR else ""
+        if rdir and os.path.isdir(rdir):
+            for fn in sorted(glob.glob(os.path.join(rdir, "*.txt"))):
+                with open(fn, "rb") as fp:
+                    raw = fp.read()
+                for rname, block in _clausewitz_blocks(raw):
+                    mh = re.search(rb'\bheritage\s*=\s*([a-z0-9_]+)', block)
+                    if mh:
+                        out[rname] = mh.group(1).decode()
+                    else:
+                        mtr = re.search(rb'\btraits\s*=\s*\{([^}]*)\}', block)
+                        if mtr:
+                            toks = [t.decode() for t in re.findall(rb'[a-z0-9_]+', mtr.group(1))]
+                            if toks:
+                                out[rname] = toks[0]
+    except Exception:
+        pass
+    _RELIGION_TRAITS_CACHE = out
+    return out
+
+
+def _parse_cultural_communities(data, state_ids=None):
+    """扫描 cultural_communities.database (按 state_ids 过滤)。
+    返回 (delta_map, by_state):
+      delta_map: {(state_id, culture_id): acceptance_delta}
+      by_state:  {state_id: [{"culture_id", "state", "date", "acceptance_delta"}, ...]}。"""
+    delta_map = {}
+    by_state = {}
+    if not data:
+        return delta_map, by_state
+    idx = data.find(b'"cultural_communities"')
+    if idx < 0:
+        return delta_map, by_state
+    db = data.find(b'"database"', idx)
+    if db < 0:
+        return delta_map, by_state
+    ob = data.find(b'{', db)
+    if ob < 0:
+        return delta_map, by_state
+    end_all = _object_end(data, ob)
+    sid_set = set(state_ids) if state_ids is not None else None
+    _CC_RE = re.compile(rb'"\d+":\{')
+    _ST_RE = re.compile(rb'"state":(\d+)')
+    j = ob + 1
+    while j < end_all:
+        mt = _CC_RE.search(data, j, end_all)
+        if not mt:
+            break
+        ob2 = mt.end() - 1
+        head = data[ob2:min(ob2 + 240, end_all)]
+        if sid_set is not None:
+            ms = _ST_RE.search(head)
+            if not ms or int(ms.group(1)) not in sid_set:
+                nxt = data.find(b'}', ob2)
+                j = (nxt + 1) if nxt >= 0 else end_all
+                continue
+        raw, end = extract_json_object(data, ob2)
+        if not raw:
+            break
+        try:
+            obj = json.loads(raw)
+        except Exception:
+            j = end
+            continue
+        if isinstance(obj, dict):
+            st = obj.get("state")
+            cul = obj.get("culture")
+            if st is not None and cul is not None:
+                if sid_set is None or st in sid_set:
+                    delta = obj.get("acceptance_delta") or 0
+                    if isinstance(delta, (int, float)):
+                        delta_map[(st, cul)] = delta
+                    by_state.setdefault(st, []).append({
+                        "culture_id": cul,
+                        "state": st,
+                        "date": obj.get("date"),
+                        "acceptance_delta": delta,
+                    })
+        j = end
+    return delta_map, by_state
+
+
+def _acceptance_status_from_score(score):
+    """V3 1.8+/1.15 接受度分数 (0~100) → 五档枚举 key (对齐 journal.ACCEPTANCE_NAMES)。"""
+    if score >= 80:
+        return "full_acceptance"
+    if score >= 60:
+        return "second_rate_citizen"
+    if score >= 40:
+        return "open_prejudice"
+    if score >= 20:
+        return "cultural_erasure"
+    return "violent_hostility"
+
+
+def _infer_pop_acceptance(pop, active_laws=None, primary_culture_keys=None,
+                          state_religion=None, is_homeland=False,
+                          cc_delta=0, culture_key=None):
+    """V3 1.15 POP 接受度确定性推断 (兼容旧存档 acceptance_data)。
+
+    若 pop 自带非推断的 acceptance_data.acceptance_status 则优先保留;
+    否则按现行公民权法 × 政教法 × 文化/宗教亲缘 × 本土加成(+10) + 社区偏置
+    计算 0~100 接受度分并返回 (status, score, culture_score, religion_score)。"""
+    existing = pop.get("acceptance_data") or {}
+    if existing.get("acceptance_status") and not existing.get("inferred"):
+        return (existing.get("acceptance_status"),
+                existing.get("acceptance_value"),
+                existing.get("culture_score"),
+                existing.get("religion_score"))
+    law_set = set(active_laws or [])
+    citizenship = next((l for l in _POOL_CITIZENSHIP_LAWS if l in law_set),
+                       "law_national_supremacy")
+    church = next((l for l in _POOL_CHURCH_LAWS if l in law_set),
+                  "law_freedom_of_conscience")
+    prim_keys = set(k for k in (primary_culture_keys or ()) if k)
+    ck = culture_key or culture_id_to_key(pop.get("culture"))
+    ctraits = _load_culture_traits()
+    rtraits = _load_religion_traits()
+
+    # 1) 文化基础分
+    is_prim = bool(ck and ck in prim_keys)
+    if is_prim:
+        c_score = 100
+    else:
+        same_heritage = False
+        share_non_heritage = False
+        if ck and ck in ctraits and prim_keys:
+            ch, cl, ct = ctraits[ck]
+            for pk in prim_keys:
+                pt = ctraits.get(pk)
+                if not pt:
+                    continue
+                ph, pl, ptr = pt
+                if ch and ph and ch == ph:
+                    same_heritage = True
+                if (cl and pl and cl == pl) or (ct and ptr and (ct & ptr)):
+                    share_non_heritage = True
+        if citizenship == "law_ethnostate":
+            c_score = 0
+        elif citizenship in ("law_national_supremacy", "law_official_nationality"):
+            if same_heritage and share_non_heritage:
+                c_score = 60
+            elif same_heritage or share_non_heritage:
+                c_score = 20
+            else:
+                c_score = 0
+        elif citizenship == "law_racial_segregation":
+            if same_heritage:
+                c_score = 60
+            elif share_non_heritage:
+                c_score = 20
+            else:
+                c_score = 0
+        elif citizenship == "law_cultural_exclusion":
+            if same_heritage and share_non_heritage:
+                c_score = 80
+            elif same_heritage or share_non_heritage:
+                c_score = 60
+            else:
+                c_score = 20
+        elif citizenship == "law_multicultural":
+            c_score = 80 if (same_heritage or share_non_heritage) else 75
+        elif citizenship == "law_subjecthood":
+            if same_heritage and share_non_heritage:
+                c_score = 60
+            elif same_heritage or share_non_heritage:
+                c_score = 50
+            else:
+                c_score = 40
+        else:
+            c_score = 40
+
+    homeland_bonus = 10 if (is_homeland and not is_prim) else 0
+    c_total = c_score + homeland_bonus
+
+    # 2) 宗教修正分
+    pop_rel = pop.get("religion")
+    eff_state_rel = "atheist" if church == "law_state_atheism" else state_religion
+    if church == "law_state_atheism":
+        r_score = 15 if pop_rel == "atheist" else -10
+    elif church == "law_total_separation":
+        r_score = 10
+    elif church == "law_state_religion":
+        if pop_rel and eff_state_rel and pop_rel == eff_state_rel:
+            r_score = 25
+        elif (pop_rel and eff_state_rel
+              and rtraits.get(pop_rel) and rtraits.get(pop_rel) == rtraits.get(eff_state_rel)):
+            r_score = 5
+        else:
+            r_score = -15
+    elif church == "law_freedom_of_conscience":
+        if pop_rel and eff_state_rel and pop_rel == eff_state_rel:
+            r_score = 15
+        elif (pop_rel and eff_state_rel
+              and rtraits.get(pop_rel) and rtraits.get(pop_rel) == rtraits.get(eff_state_rel)):
+            r_score = 5
+        else:
+            r_score = -5
+    else:
+        r_score = 0
+
+    delta = int(round(cc_delta)) if isinstance(cc_delta, (int, float)) else 0
+    score = max(0, min(100, int(round(c_total + delta + r_score))))
+    status = _acceptance_status_from_score(score)
+    return status, score, c_total, r_score
+
 def _matching_brace(text, open_idx):
     """返回与 text[open_idx] 处左花括号配对的右花括号下标。"""
     depth = 0
@@ -2946,6 +3445,110 @@ def _country_institution_levels(data, country_id):
             insts[obj["institution"]] = obj.get("investment") or 0
         j = end
     return insts
+
+
+_POLLUTION_HEALTH_LAW_ZH = {
+    "law_charitable_health_system": "慈善医院",
+    "law_private_health_insurance": "私人医疗保险",
+    "law_public_health_insurance": "公共医疗保险",
+}
+_CN_INST_LEVEL = {1: "一级", 2: "二级", 3: "三级", 4: "四级", 5: "五级"}
+
+
+def _pollution_mitigation(laws=None, health_inv=0, sewerage=False,
+                          incorporation=1.0):
+    """计算州级污染健康影响治理削减 (对齐 V3 卫生机构 + 现代排水公式)。
+
+    卫生机构 (慈善/私保 -10%/级, 公保 -15%/级) 仅对完全并入本土的州生效;
+    现代排水系统 (modern_sewerage, -10%) 对全国所有州生效。
+    返回 {reduction_pct, reduction_ratio, tier, measures_zh, health_law,
+          health_inv, sewerage, incorporated, unincorporated_gap}。"""
+    law_set = set(laws or [])
+    incorporated = (incorporation is None or incorporation >= 1.0)
+    health_law = next((l for l in _HEALTH_POLLUTION_REDUCTION if l in law_set),
+                      None)
+    inv = int(health_inv or 0)
+    sew = bool(sewerage)
+    health_red = (abs(_HEALTH_POLLUTION_REDUCTION[health_law]) * inv
+                  if (incorporated and health_law and inv > 0) else 0.0)
+    sew_red = abs(_SEWERAGE_POLLUTION_REDUCTION) if sew else 0.0
+    red_ratio = min(0.95, health_red + sew_red)
+    red_pct = int(round(red_ratio * 100))
+    if red_pct <= 0:
+        tier = "none"
+    elif red_pct <= 25:
+        tier = "basic"
+    elif red_pct <= 55:
+        tier = "moderate"
+    else:
+        tier = "strong"
+    measures = []
+    if sew:
+        measures.append("现代排水系统")
+    if incorporated and health_law and inv > 0:
+        lv_zh = _CN_INST_LEVEL.get(inv, f"{inv}级")
+        measures.append(f"{_POLLUTION_HEALTH_LAW_ZH[health_law]}（{lv_zh}）")
+    return {
+        "reduction_pct": red_pct,
+        "reduction_ratio": round(red_ratio, 4),
+        "tier": tier,
+        "measures_zh": "与".join(measures),
+        "health_law": health_law,
+        "health_inv": inv,
+        "sewerage": sew,
+        "incorporated": incorporated,
+        "unincorporated_gap": (not incorporated) and bool(health_law and inv > 0),
+    }
+
+
+def _effective_pollution(raw_poll, mit=None):
+    """原始污染影响百分比经治理削减后的实际健康影响百分比。"""
+    if not isinstance(raw_poll, (int, float)) or raw_poll <= 0:
+        return 0.0
+    ratio = (mit or {}).get("reduction_ratio") or 0.0
+    return round(max(0.0, float(raw_poll) * (1.0 - ratio)), 2)
+
+
+def _format_pollution_state_line(raw_poll, mit=None, div="州"):
+    """州情·环境单行描述: 视觉烟尘(原始值) × 治理等级与措施 × 实际危害(有效值)。"""
+    raw_band = _state_pollution_band(raw_poll)
+    raw_phrase = _STATE_POLLUTION_PHRASES.get(raw_band, "")
+    mit = mit or _pollution_mitigation()
+    eff_poll = _effective_pollution(raw_poll, mit)
+    eff_band = _state_pollution_band(eff_poll)
+    if raw_poll < 5:
+        return (f"- {div}情·环境：{raw_phrase}，污染影响{eff_band}。"
+                if raw_phrase else f"- {div}情·环境：污染影响{eff_band}。")
+    tier = mit.get("tier") or "none"
+    red_pct = mit.get("reduction_pct") or 0
+    measures_zh = mit.get("measures_zh") or ""
+    uninc_gap = bool(mit.get("unincorporated_gap"))
+    lead = f"{raw_phrase}，" if raw_phrase else ""
+    if tier == "none":
+        if uninc_gap:
+            return (f"- {div}情·环境：{lead}该{div}尚未完全并入本土，"
+                    f"本土卫生机构尚未覆盖，污染影响{eff_band}。")
+        return (f"- {div}情·环境：{lead}当地尚未建立排污与公卫治理体系，"
+                f"污染影响{eff_band}。")
+    if tier == "basic":
+        if uninc_gap:
+            return (f"- {div}情·环境：{lead}已有{measures_zh}疏浚排污，"
+                    f"因该{div}尚未完全并入本土、卫生机构尚未覆盖，"
+                    f"实际污染影响仍属{eff_band}。")
+        return (f"- {div}情·环境：{lead}已推行{measures_zh}，"
+                f"烟尘治理初见成效（压减约{red_pct}%危害），"
+                f"实际健康影响属{eff_band}。")
+    if tier == "moderate":
+        if eff_band == raw_band:
+            return (f"- {div}情·环境：{lead}依托{measures_zh}治理已压减约{red_pct}%烟尘危害，"
+                    f"惟当地工业烟尘过于浓重，实际健康影响仍属{eff_band}。")
+        return (f"- {div}情·环境：{lead}依托{measures_zh}治理已压减约{red_pct}%烟尘危害，"
+                f"实际健康影响缓和至{eff_band}。")
+    if eff_band == raw_band:
+        return (f"- {div}情·环境：{lead}完备的{measures_zh}已压减约{red_pct}%烟尘致病危害，"
+                f"惟当地重工业过于密集，实际健康影响仍属{eff_band}。")
+    return (f"- {div}情·环境：{lead}完备的{measures_zh}已压减约{red_pct}%烟尘致病危害，"
+            f"市民所受实际污染影响已受控于{eff_band}。")
 
 
 def _growth_law_bits(laws, health_inv, safety_inv, sewerage):
@@ -4437,6 +5040,15 @@ def _family_from_pop(pop, region_name, region_key=None, ig_slots=None,
                 hub_name = _hub_name_for(state_obj, hub_cat)
             elif hub_names:
                 hub_name = hub_names[HUB_ORDER.index(hub_cat)]
+    _poll_raw = vital.get("pollution_pct") or 0.0
+    _vbits = vital.get("bits") or {}
+    _poll_mit = _pollution_mitigation(
+        [_vbits.get("health_law")] if _vbits.get("health_law") else [],
+        _vbits.get("health_inv") or 0,
+        bool(_vbits.get("sewerage")),
+        incorporation,
+    )
+    _poll_eff = _effective_pollution(_poll_raw, _poll_mit)
     return {
         "welfare_law": welfare_law,
         "location": pop.get("location"),
@@ -4470,7 +5082,11 @@ def _family_from_pop(pop, region_name, region_key=None, ig_slots=None,
         "unemployed": unemployed,
         "birth_rate_pct": round(birth_pct, 2) if birth_pct is not None else None,
         "death_rate_pct": round(death_pct, 2) if death_pct is not None else None,
-        "pollution_pct": round(vital.get("pollution_pct") or 0.0, 2),
+        "pollution_pct": round(_poll_raw, 2),
+        "pollution_effective": _poll_eff,
+        "pollution_reduction_pct": _poll_mit["reduction_pct"],
+        "pollution_mitigation_tier": _poll_mit["tier"],
+        "pollution_mitigation_measures": _poll_mit["measures_zh"],
         "devastation": round(vital.get("devastation") or 0.0, 2),
         "health_law": vital.get("bits", {}).get("health_law"),
         "education_law": vital.get("bits", {}).get("education_law"),
@@ -4530,7 +5146,8 @@ def _pops_in_state(data, state_id):
             yield obj
         j = end
 
-def _extract_player_states(data, state_ids, ctx=None):
+def _extract_player_states(data, state_ids, ctx=None, laws=None, insts=None,
+                           techs=None):
     """提取玩家每个州的 [州id, 州域名(中文), 主要居民文化(中文)]。
     单次扫描 pops 按州聚合各族人口, 取人口最多的文化; 州内完全无人时
     回退州域本土文化(add_homeland)。返回按州 id 升序的
@@ -4582,6 +5199,9 @@ def _extract_player_states(data, state_ids, ctx=None):
                 j = data.find(b'}', ob2) + 1
     zh_map = (build_culture_map() or {}).get("_zh") or {}
     hm = build_homeland_map()
+    pmap = ctx.pollution_map() if ctx is not None else _state_region_pollution_map(data)
+    _health_inv = (insts or {}).get("institution_health_system", 0)
+    _sewerage = "modern_sewerage" in (techs or ())
     state_zh = (lambda sid: ctx.state_zh(sid)) if ctx else (
         lambda sid: _state_zh(data, sid))
     result = []
@@ -4615,9 +5235,18 @@ def _extract_player_states(data, state_ids, ctx=None):
             dev = sobj.get("devastation")
             if isinstance(dev, (int, float)):
                 entry["devastation"] = round(float(dev), 3)
-            pol = sobj.get("pollution")
+            pol = pmap.get(rk) if rk else None
+            if pol is None:
+                pol = sobj.get("pollution")
             if isinstance(pol, (int, float)):
                 entry["pollution"] = round(float(pol), 3)
+                if laws is not None or insts is not None or techs is not None:
+                    _mit = _pollution_mitigation(
+                        laws, _health_inv, _sewerage, entry.get("incorporation"))
+                    entry["pollution_effective"] = _effective_pollution(pol, _mit)
+                    entry["pollution_reduction_pct"] = _mit["reduction_pct"]
+                    entry["pollution_mitigation_tier"] = _mit["tier"]
+                    entry["pollution_mitigation_measures"] = _mit["measures_zh"]
             buckets = _state_migration_buckets(sobj)
             if buckets:
                 total = sum(r.get("num") or 0 for r in buckets
@@ -4635,12 +5264,14 @@ def _extract_player_states(data, state_ids, ctx=None):
                     "top_destinations": [{"state": k, "num": round(v, 3)}
                                          for k, v in top_dest],
                 }
-            em = sobj.get("last_week_pop_migration_statistics")
+            em = (sobj.get("last_week_pop_migration_statistics")
+                  or sobj.get("pop_migration_statistics"))
             if isinstance(em, dict):
                 iw = em.get("weekly_immigration")
                 if isinstance(iw, (int, float)):
                     entry["immigration"] = {
                         "weekly": round(float(iw), 4),
+                        "annual_people": int(round(float(iw) * _POP_SCALE * 52)),
                         "from_states": [{"state": s, "name": state_zh(s)}
                                         for s in (em.get("immigration_states") or [])
                                         if s is not None and state_zh(s)],
@@ -4649,10 +5280,19 @@ def _extract_player_states(data, state_ids, ctx=None):
                 if isinstance(ew, (int, float)):
                     entry["emigration"] = {
                         "weekly": round(float(ew), 4),
+                        "annual_people": int(round(float(ew) * _POP_SCALE * 52)),
                         "to_states": [{"state": s, "name": state_zh(s)}
                                       for s in (em.get("emigration_states") or [])
                                       if s is not None and state_zh(s)],
                     }
+            mm = sobj.get("mass_migration")
+            if isinstance(mm, dict) and mm.get("culture") is not None:
+                entry["mass_migration"] = {
+                    "culture_id": mm.get("culture"),
+                    "culture_zh": culture_id_to_name(mm.get("culture")),
+                    "culture_key": culture_id_to_key(mm.get("culture")),
+                    "origin_country_id": mm.get("country"),
+                }
         result.append(entry)
     return result
 
@@ -6297,14 +6937,34 @@ def _state_migration_buckets(sobj):
     return out
 
 
-def _migration_records_zh(data, sobj):
-    """迁移桶 → 带中文州名/文化/宗教的完整记录。
+# V3 存档 5 位小数人口计数的统一量纲: 1.00000 = 100,000 人 (0.00001 = 1 人)
+_POP_SCALE = 100000
+
+
+def _fmt_mig_people(n):
+    """自然中文人口数格式化 (≥1 万按「X.X万」，以下千位逗号；不含工程词)。"""
+    if not isinstance(n, (int, float)) or n <= 0:
+        return "0"
+    if n >= 10000:
+        return f"{n / 10000:.1f}万"
+    return f"{int(round(n)):,}"
+
+
+def _migration_records_zh(data, sobj, ctx=None, origin_sid=None):
+    """迁移桶 → 带中文州名/文化/宗教的完整记录 (单位按 _POP_SCALE = 100,000 换算)。
     换算后不足 1 人的微量记录直接丢弃, 避免「约0人」进提示词。"""
     out = []
+    origin_zh = (ctx.state_zh(origin_sid)
+                 if (ctx is not None and origin_sid is not None)
+                 else _state_zh_from_sobj(sobj))
     for r in _state_migration_buckets(sobj):
         rec = dict(r)
-        rec["origin_state"] = _state_zh_from_sobj(sobj)
-        target_name = _state_zh(data, r.get("target_state"))
+        rec["origin_state"] = origin_zh
+        if origin_sid is not None:
+            rec["origin_state_id"] = origin_sid
+        tsid = r.get("target_state")
+        target_name = (ctx.state_zh(tsid) if ctx is not None
+                       else _state_zh(data, tsid))
         if not target_name:
             # 运行时州 id 已释放/重排且无上一年映射: 省略该条, 不写裸 id。
             continue
@@ -6314,13 +6974,266 @@ def _migration_records_zh(data, sobj):
         rec["culture_key"] = culture_id_to_key(cid) if cid is not None else None
         rec["religion_zh"] = _religion_zh(r.get("religion"))
         num = r.get("num")
-        rec["num_people"] = (int(round(num * 10000))
+        rec["num_people"] = (int(round(num * _POP_SCALE))
                              if isinstance(num, (int, float)) else None)
         if (rec["num_people"] or 0) < 1:
             continue
+        rec["kind"] = "bucket_pending"
         rec.pop("pops", None)
         out.append(rec)
+    out.sort(key=lambda x: -(x.get("num_people") or 0))
     return out
+
+
+def _scan_outbound_mass_migrations(data, ctx, player_cid, player_sids,
+                                   country_names):
+    """快速检索外国州上以本国为来源国 (country == player_cid) 的大规模移民潮。"""
+    out = []
+    if not data or player_cid is None:
+        return out
+    sm = data.find(b'"states":{"database"')
+    if sm < 0:
+        return out
+    s_ob = data.find(b'{', data.find(b'"database"', sm))
+    if s_ob < 0:
+        return out
+    s_end = _object_end(data, s_ob)
+    pos = s_ob
+    needle = b'"mass_migration":{'
+    while True:
+        idx = data.find(needle, pos, s_end)
+        if idx < 0:
+            break
+        mm_ob = idx + len(needle) - 1
+        raw_mm, mm_end = extract_json_object(data, mm_ob)
+        pos = mm_end if mm_end > idx else (idx + len(needle))
+        if not raw_mm:
+            continue
+        try:
+            mm = json.loads(raw_mm)
+        except Exception:
+            continue
+        if not isinstance(mm, dict) or mm.get("country") != player_cid:
+            continue
+        # 向前找该州 id 与所有者
+        pre = data[max(s_ob, idx - 8000):idx]
+        m_ids = list(re.finditer(rb'"(\d+)":\{"region":', pre))
+        if not m_ids:
+            continue
+        tsid = int(m_ids[-1].group(1))
+        if tsid in player_sids:
+            continue
+        tsobj = ctx.state_object(tsid) or {}
+        tcid = tsobj.get("country")
+        if tcid == player_cid:
+            continue
+        em = (tsobj.get("last_week_pop_migration_statistics")
+              or tsobj.get("pop_migration_statistics") or {})
+        wi = em.get("weekly_immigration") or 0.0
+        cul_id = mm.get("culture")
+        out.append({
+            "direction": "outbound",
+            "target_state_id": tsid,
+            "target_state": ctx.state_zh(tsid) or f"州{tsid}",
+            "target_country_id": tcid,
+            "target_country": (country_names or {}).get(tcid) or str(tcid or ""),
+            "culture_id": cul_id,
+            "culture_zh": culture_id_to_name(cul_id),
+            "culture_key": culture_id_to_key(cul_id),
+            "origin_country_id": player_cid,
+            "origin_country": (country_names or {}).get(player_cid) or "",
+            "weekly_in_people": int(round(wi * _POP_SCALE)),
+            "annual_in_people": int(round(wi * _POP_SCALE * 52)),
+        })
+    return out
+
+
+def _collect_migration_overview(melted, ctx, state_ids, player_cid,
+                                country_names, country=None, report_year=None):
+    """三层人口流动总账采集:
+      1) mass_migrations: 活跃大规模移民目标 (本国迁入 + 国民大批迁出);
+      2) migration_summary: 基于 last_week_pop_migration_statistics 的全美年化总流向、
+         热门迁入/迁出州与跨国来源国/去向国明细;
+      3) recent_communities: 近期在玩家州新设立的非主体文化社区。"""
+    ctx.ensure_culture_map()
+    player_sids = set(state_ids or [])
+    cnames = country_names or {}
+    mass_migrations = []
+    inbound_states = []
+    outbound_states = []
+    foreign_origins = {}      # cid -> {"country_id", "country", "states": set, "hits": int}
+    foreign_dests = {}        # cid -> {"country_id", "country", "states": set, "hits": int}
+    total_wi = 0.0
+    total_we = 0.0
+
+    # 缓存涉及的外州所有者, 避免重复查询
+    owner_cache = {}
+    def _state_owner(sid):
+        if sid not in owner_cache:
+            o = ctx.state_object(sid)
+            owner_cache[sid] = (o.get("country") if isinstance(o, dict) else None)
+        return owner_cache[sid]
+
+    for sid in state_ids:
+        sobj = ctx.state_object(sid)
+        if not sobj:
+            continue
+        st_zh = ctx.state_zh(sid) or f"州{sid}"
+        em = (sobj.get("last_week_pop_migration_statistics")
+              or sobj.get("pop_migration_statistics") or {})
+        wi = float(em.get("weekly_immigration") or 0.0)
+        we = float(em.get("weekly_emigration") or 0.0)
+        total_wi += wi
+        total_we += we
+        ann_in = int(round(wi * _POP_SCALE * 52))
+        ann_out = int(round(we * _POP_SCALE * 52))
+
+        mm = sobj.get("mass_migration")
+        is_mm = isinstance(mm, dict) and mm.get("culture") is not None
+        if is_mm:
+            cul_id = mm.get("culture")
+            src_cid = mm.get("country")
+            mass_migrations.append({
+                "direction": "inbound",
+                "target_state_id": sid,
+                "target_state": st_zh,
+                "culture_id": cul_id,
+                "culture_zh": culture_id_to_name(cul_id),
+                "culture_key": culture_id_to_key(cul_id),
+                "origin_country_id": src_cid,
+                "origin_country": cnames.get(src_cid) or str(src_cid or ""),
+                "weekly_in_people": int(round(wi * _POP_SCALE)),
+                "annual_in_people": ann_in,
+            })
+
+        f_src_countries, f_src_states, d_src_states = [], [], []
+        for s_in in (em.get("immigration_states") or []):
+            if s_in is None:
+                continue
+            sname = ctx.state_zh(s_in)
+            scid = _state_owner(s_in)
+            if scid is not None and scid != player_cid:
+                cname = cnames.get(scid) or ""
+                if cname and cname not in f_src_countries:
+                    f_src_countries.append(cname)
+                if sname:
+                    f_src_states.append({"state_id": s_in, "state": sname,
+                                         "country_id": scid, "country": cname})
+                if cname:
+                    fo = foreign_origins.setdefault(
+                        scid, {"country_id": scid, "country": cname,
+                               "states": set(), "hits": 0})
+                    if sname:
+                        fo["states"].add(sname)
+                    fo["hits"] += 1
+            elif sname:
+                d_src_states.append({"state_id": s_in, "state": sname})
+
+        f_dst_countries, d_dst_states = [], []
+        for s_out in (em.get("emigration_states") or []):
+            if s_out is None:
+                continue
+            sname = ctx.state_zh(s_out)
+            dcid = _state_owner(s_out)
+            if dcid is not None and dcid != player_cid:
+                cname = cnames.get(dcid) or ""
+                if cname and cname not in f_dst_countries:
+                    f_dst_countries.append(cname)
+                if cname:
+                    fd = foreign_dests.setdefault(
+                        dcid, {"country_id": dcid, "country": cname,
+                               "states": set(), "hits": 0})
+                    if sname:
+                        fd["states"].add(sname)
+                    fd["hits"] += 1
+            elif sname:
+                d_dst_states.append({"state_id": s_out, "state": sname})
+
+        if ann_in >= 500:
+            inbound_states.append({
+                "state_id": sid,
+                "state": st_zh,
+                "weekly_in": int(round(wi * _POP_SCALE)),
+                "annual_in": ann_in,
+                "annual_out": ann_out,
+                "foreign_countries": f_src_countries[:5],
+                "foreign_states": f_src_states[:5],
+                "domestic_states": d_src_states[:5],
+                "domestic_count": len(d_src_states),
+                "is_mass_migration": is_mm,
+            })
+        if ann_out >= 500:
+            outbound_states.append({
+                "state_id": sid,
+                "state": st_zh,
+                "weekly_out": int(round(we * _POP_SCALE)),
+                "annual_out": ann_out,
+                "foreign_countries": f_dst_countries[:5],
+                "domestic_states": d_dst_states[:5],
+            })
+
+    # 补充本国国民对外大规模移民
+    mass_migrations.extend(_scan_outbound_mass_migrations(
+        melted, ctx, player_cid, player_sids, cnames))
+    mass_migrations.sort(key=lambda x: (0 if x.get("direction") == "inbound" else 1,
+                                        -(x.get("annual_in_people") or 0)))
+
+    inbound_states.sort(key=lambda x: -x["annual_in"])
+    outbound_states.sort(key=lambda x: -x["annual_out"])
+    top_fo = [
+        {"country_id": v["country_id"], "country": v["country"],
+         "states": sorted(v["states"])[:4], "hits": v["hits"]}
+        for v in sorted(foreign_origins.values(),
+                        key=lambda x: (-x["hits"], -len(x["states"])))[:6]
+    ]
+    top_fd = [
+        {"country_id": v["country_id"], "country": v["country"],
+         "states": sorted(v["states"])[:4], "hits": v["hits"]}
+        for v in sorted(foreign_dests.values(),
+                        key=lambda x: (-x["hits"], -len(x["states"])))[:5]
+    ]
+
+    total_weekly_in = int(round(total_wi * _POP_SCALE))
+    total_weekly_out = int(round(total_we * _POP_SCALE))
+    total_annual_in = int(round(total_wi * _POP_SCALE * 52))
+    total_annual_out = int(round(total_we * _POP_SCALE * 52))
+    summary = {
+        "total_weekly_in": total_weekly_in,
+        "total_weekly_out": total_weekly_out,
+        "total_annual_in": total_annual_in,
+        "total_annual_out": total_annual_out,
+        "net_annual": total_annual_in - total_annual_out,
+        "top_inbound_states": inbound_states[:6],
+        "top_outbound_states": outbound_states[:4],
+        "top_foreign_origins": top_fo,
+        "top_foreign_destinations": top_fd,
+    }
+
+    # 近期新建的非主体文化社区 (供杂志新家园/移民落脚点风味)
+    prim_ids = set((country or {}).get("cultures") or [])
+    _, cc_by_state = ctx.cultural_communities(state_ids)
+    recent_cc = []
+    for sid, items in cc_by_state.items():
+        st_zh = ctx.state_zh(sid) or f"州{sid}"
+        for c in items:
+            cid_c = c.get("culture_id")
+            if cid_c in prim_ids:
+                continue
+            dstr = str(c.get("date") or "")
+            yr = int(dstr.split(".", 1)[0]) if dstr[:4].isdigit() else None
+            if report_year and yr is not None and yr < report_year - 2:
+                continue
+            recent_cc.append({
+                "state_id": sid,
+                "state": st_zh,
+                "culture_id": cid_c,
+                "culture_zh": culture_id_to_name(cid_c),
+                "culture_key": culture_id_to_key(cid_c),
+                "date": dstr,
+                "acceptance_delta": c.get("acceptance_delta") or 0,
+            })
+    recent_cc.sort(key=lambda x: x.get("date") or "", reverse=True)
+    return mass_migrations, summary, recent_cc[:20]
 
 
 def _character_index(data, ids, ctx=None):
@@ -7469,6 +8382,11 @@ class SaveContext:
         self.char_cache = {}       # ids_tuple -> {cid: info}
         self._formations = None
         self.social_hierarchy = None
+        self._pollution_map = None
+        self._inst_levels = {}
+        self._techs = {}
+        self._cc_cache = {}
+        self._culture_map_ready = False
 
     def set_social_hierarchy(self, tag):
         """按玩家 TAG 设定 POP 阶层推断体系; 变化时丢弃已解析 POP 缓存。"""
@@ -7567,9 +8485,88 @@ class SaveContext:
                 return czh
         return rec.get("name")
 
-    def player_states(self, state_ids):
+    def player_states(self, state_ids, laws=None, insts=None, techs=None):
         """玩家州摘要列表 (复用本上下文的 POP 与州对象缓存)。"""
-        return _extract_player_states(self.data, state_ids, ctx=self)
+        return _extract_player_states(self.data, state_ids, ctx=self,
+                                      laws=laws, insts=insts, techs=techs)
+
+    def pollution_map(self):
+        """州域模板 key → 原始污染影响百分比 (单次扫描缓存)。"""
+        if self._pollution_map is None:
+            self._pollution_map = _state_region_pollution_map(self.data)
+        return self._pollution_map
+
+    def institution_levels(self, cid):
+        """国家 id → {机构key: 投资等级} (按 cid 缓存)。"""
+        if cid is None:
+            return {}
+        if cid not in self._inst_levels:
+            self._inst_levels[cid] = _country_institution_levels(self.data, cid)
+        return self._inst_levels[cid]
+
+    def technologies(self, cid):
+        """国家 id → 已解锁科技列表 (按 cid 缓存)。"""
+        if cid is None:
+            return []
+        if cid not in self._techs:
+            self._techs[cid] = _country_technologies(self.data, cid)
+        return self._techs[cid]
+
+    def ensure_culture_map(self):
+        """确保 culture id → key 映射可用 (无 GAME_DIR 时从 melt.json 补齐)。"""
+        if not self._culture_map_ready:
+            _populate_culture_map_from_melt(self.data)
+            self._culture_map_ready = True
+
+    def cultural_communities(self, state_ids=None):
+        """缓存指定州集合的 (delta_map, by_state)。"""
+        key = tuple(sorted(state_ids)) if state_ids is not None else None
+        if key not in self._cc_cache:
+            self._cc_cache[key] = _parse_cultural_communities(self.data, state_ids)
+        return self._cc_cache[key]
+
+    def enrich_pops_acceptance(self, pops, country, active_laws, state_ids=None):
+        """为缺少 acceptance_data (V3 1.15+) 的 POP 批量补齐确定性推断接受度。"""
+        if not pops or not country:
+            return pops
+        self.ensure_culture_map()
+        prim_keys = []
+        for cid_c in (country.get("cultures") or []):
+            ck = culture_id_to_key(cid_c)
+            if ck:
+                prim_keys.append(ck)
+        state_rel = country.get("religion")
+        hm = build_homeland_map() or _MELT_CULTURE_HOMELANDS
+        sids = state_ids if state_ids is not None else list({
+            o.get("location") for o in pops.values() if o.get("location") is not None
+        })
+        delta_map, _ = self.cultural_communities(sids)
+        region_cache = {}
+        for o in pops.values():
+            if not isinstance(o, dict):
+                continue
+            acc = o.get("acceptance_data") or {}
+            if acc.get("acceptance_status"):
+                continue
+            sid = o.get("location")
+            if sid not in region_cache:
+                region_cache[sid] = self.state_region_key(sid) if sid is not None else None
+            rk = region_cache[sid]
+            ck = culture_id_to_key(o.get("culture"))
+            is_home = bool(rk and ck and ck in (hm.get(rk) or ()))
+            cc_d = delta_map.get((sid, o.get("culture")), 0)
+            st, sc, cs, rs = _infer_pop_acceptance(
+                o, active_laws=active_laws, primary_culture_keys=prim_keys,
+                state_religion=state_rel, is_homeland=is_home,
+                cc_delta=cc_d, culture_key=ck)
+            o["acceptance_data"] = {
+                "acceptance_status": st,
+                "acceptance_value": sc,
+                "culture_score": cs,
+                "religion_score": rs,
+                "inferred": True,
+            }
+        return pops
 
     def capital_name(self, country):
         """首都中文名 (复用州对象缓存)。"""
@@ -9126,163 +10123,748 @@ _POOL_VOTE_RULES = {
 }
 
 
-def _pool_discrimination_reason(pop, citizenship, church, state_religion):
-    """接受度低于二等公民时, 按现行公民权法/教会法推断排除维度。
-    公民权法决定文化维度 (族裔/民族), 教会法决定宗教维度;
-    两者同时成立时文化优先 (公民权是政治参与的主要门槛)。"""
-    culture_cause = citizenship in ("law_ethnostate", "law_national_supremacy",
-                                    "law_racial_segregation")
+_POOL_CITIZENSHIP_RULES = {
+    "law_ethnostate": "仅主体文化人群享有完整公民权，一切非主体文化人群受排斥",
+    "law_national_supremacy": "主体文化及同源同语文化获接纳，其余异族文化在政治上受排斥",
+    "law_racial_segregation": "同血统源流文化获接纳，异源流族群被挡在政治门外",
+    "law_cultural_exclusion": "凡与主体文化共有血统源流或语言传统的族群获不同程度接纳，全无共源者受压制",
+    "law_multicultural": "各文化族群一律获法律接纳，文化差异不构成投票门槛",
+    "law_subjecthood": "各族群依臣属身份享一定接纳，主体文化仍居优位",
+    "law_official_nationality": "主体文化及同源同语文化获接纳，其余异族受限",
+}
+
+
+def _pool_church_rule_text(church, state_religion=None):
+    """政教关系法律的白话生效规则 (正向表述, 明确国家无神论的真实含义)。"""
+    rel_zh = _religion_zh(state_religion) or "国教"
+    if church == "law_state_atheism":
+        return ("国家以无神论为官方立场，无神论者享宗教完全接纳；"
+                "新教、天主教等各类传统宗教信徒在制度上承受宗教扣分")
+    if church == "law_state_religion":
+        return f"以{rel_zh}为法定国教，国教信徒享宗教优待，异教信徒在制度上受压制"
+    if church == "law_freedom_of_conscience":
+        return f"以{rel_zh}为主流并允许同源教派并行，异源宗教信徒略受限制"
+    if church == "law_total_separation":
+        return "政教完全分离，所有宗教与无神论在法律面前一律平等"
+    return ""
+
+
+def _pool_discrimination_reason(pop, citizenship, church, state_religion,
+                                culture_score=None, religion_score=None):
+    """接受度不足投票门槛 (<40) 时, 按实际文化分/宗教分与现行法给出准确排除维度。"""
+    acc = pop.get("acceptance_data") or {}
+    if culture_score is None:
+        culture_score = acc.get("culture_score")
+    if religion_score is None:
+        religion_score = acc.get("religion_score")
     rel = pop.get("religion")
-    religion_cause = bool(church == "law_state_religion" and rel and state_religion
-                          and rel != state_religion)
+    if culture_score is not None or religion_score is not None:
+        c_low = (culture_score is not None and culture_score < 40)
+        r_low = (religion_score is not None and religion_score < 0)
+        if c_low and r_low:
+            if church == "law_state_atheism" and rel != "atheist":
+                return "文化差异与传统宗教信仰（现行国家无神论对有神论信徒施加宗教扣分）"
+            return "文化与宗教"
+        if r_low:
+            if church == "law_state_atheism" and rel != "atheist":
+                return "传统宗教信仰（现行国家无神论仅完全接纳无神论者）"
+            return "宗教"
+        if c_low:
+            return "文化"
+    culture_cause = citizenship in ("law_ethnostate", "law_national_supremacy",
+                                    "law_racial_segregation", "law_cultural_exclusion",
+                                    "law_official_nationality")
+    if church == "law_state_atheism":
+        religion_cause = bool(rel and rel != "atheist")
+    elif church == "law_state_religion":
+        religion_cause = bool(rel and state_religion and rel != state_religion)
+    else:
+        religion_cause = False
+    if culture_cause and religion_cause:
+        if church == "law_state_atheism":
+            return "文化差异与传统宗教信仰（现行国家无神论对有神论信徒施加宗教扣分）"
+        return "文化与宗教"
+    if religion_cause:
+        if church == "law_state_atheism":
+            return "传统宗教信仰（现行国家无神论仅完全接纳无神论者）"
+        return "宗教"
     if culture_cause:
         return "文化"
-    if religion_cause:
-        return "宗教"
     return "文化"
 
 
-def _pool_vote_verdict(pop, dop, citizenship, church=None, state_religion=None):
-    """按权力分配法/公民权法近似检定 POP 是否拥有投票权。
+def _state_eligible_voter_stats(ps):
+    """将 state.pop_statistics 中的合格选民与接纳统计换算为真实人数与百分比。
 
-    存档无逐 POP 选民标记, 此为程序口径: 文化宗教接纳性 (acceptance) +
-    社会阶层 (social_class) + 职业类型。接受度在二等公民以下
-    (公开歧视/暴力敌视/文化抹除) 一律无投票权, 二等公民及以上保留资格。
-    拒绝理由直接给出具体维度, 优先级: 文化/宗教(受歧视) > 财富(财产/资格) >
-    职业(地产阶层)。"""
-    acc = (pop.get("acceptance_data") or {}).get("acceptance_status") or ""
-    if acc in ("open_prejudice", "violent_hostility", "cultural_erasure"):
-        reason = _pool_discrimination_reason(pop, citizenship, church,
-                                             state_religion)
-        return False, f"该人群因为{reason}不拥有投票权"
+    存档中 population_eligible_voters 与 fully_accepted_population_by_strata
+    均以「十万人」(×100,000) 为单位, 而 population_political_participants 与
+    population_*_strata 直接以「人」为单位。"""
+    ps = ps or {}
+    ev_raw = ps.get("population_eligible_voters")
+    parts = ps.get("population_political_participants")
+    total_pop = sum((ps.get(k) or 0) for k in _POP_STRATA_KEYS)
+    ev_people = (int(round(ev_raw * 100000))
+                 if isinstance(ev_raw, (int, float)) else None)
+    pct_parts = (min(100.0, round(ev_people / parts * 100, 1))
+                 if (ev_people is not None and isinstance(parts, (int, float))
+                     and parts > 0) else None)
+    pct_pop = (min(100.0, round(ev_people / total_pop * 100, 1))
+               if (ev_people is not None and total_pop > 0) else None)
+    # 分阶层完全接纳人数 (×100,000) 与占比
+    # 存档为 Paradox 稀疏数组 [3, {"0": low}, {"1": mid}, {"2": up}], 亦兼容普通列表 [low, mid, up]
+    fa_raw = ps.get("fully_accepted_population_by_strata")
+    fa_pct_total = None
+    fa_strata_pct = {}
+    if isinstance(fa_raw, list) and fa_raw:
+        fa_vals = {}
+        if any(isinstance(x, dict) for x in fa_raw):
+            for item in fa_raw:
+                if isinstance(item, dict):
+                    for k, v in item.items():
+                        if str(k).isdigit() and isinstance(v, (int, float)):
+                            fa_vals[int(k)] = float(v)
+        else:
+            for idx, v in enumerate(fa_raw[:3]):
+                if isinstance(v, (int, float)):
+                    fa_vals[idx] = float(v)
+        strata_keys = ("population_lower_strata", "population_middle_strata",
+                       "population_upper_strata")
+        fa_sum = 0
+        for idx, sk in enumerate(strata_keys):
+            v = fa_vals.get(idx)
+            sp = ps.get(sk) or 0
+            if isinstance(v, (int, float)):
+                ppl = int(round(v * 100000))
+                fa_sum += ppl
+                if sp > 0:
+                    fa_strata_pct[sk] = min(100.0, round(ppl / sp * 100, 1))
+        if total_pop > 0 and fa_vals:
+            fa_pct_total = min(100.0, round(fa_sum / total_pop * 100, 1))
+    return {
+        "eligible_people": ev_people,
+        "participants": int(round(parts)) if isinstance(parts, (int, float)) else None,
+        "total_pop": int(round(total_pop)) if total_pop > 0 else None,
+        "pct_of_participants": pct_parts,
+        "pct_of_total": pct_pop,
+        "fully_accepted_pct": fa_pct_total,
+        "fully_accepted_by_strata": fa_strata_pct,
+    }
+
+
+def _pool_vote_verdict(pop, dop, citizenship, church=None, state_religion=None,
+                       incorporation=1.0, active_laws=None,
+                       primary_culture_keys=None, is_homeland=False,
+                       cc_delta=0):
+    """按 V3 1.15 真实机制检定 POP 是否拥有投票权。
+
+    规则:
+    1) 未完全并入本土 (incorporation < 1) 无全国选举投票权;
+    2) 接受度: 仅「暴力敌视(0–19)」「文化抹除(20–39)」无投票权,
+       「公开歧视(40–59)」以上依法拥有投票权 (附注政治分量偏低);
+    3) 权力分配法: 普选制/一党制全员, 财产投票 wealth>=25, 资格选举 wealth>=15,
+       地产投票限显贵职业, 寡头/独裁等无选举。"""
+    if incorporation is not None and incorporation < 1.0:
+        return False, "该人群位于尚未完全并入本土的领地，依法无全国选举投票权"
+    acc_data = pop.get("acceptance_data") or {}
+    acc = acc_data.get("acceptance_status") or ""
+    c_score = acc_data.get("culture_score")
+    r_score = acc_data.get("religion_score")
+    if not acc and active_laws is not None:
+        acc, _sc, c_score, r_score = _infer_pop_acceptance(
+            pop, active_laws=active_laws,
+            primary_culture_keys=primary_culture_keys,
+            state_religion=state_religion, is_homeland=is_homeland,
+            cc_delta=cc_delta)
+    if acc in ("violent_hostility", "cultural_erasure"):
+        reason = _pool_discrimination_reason(
+            pop, citizenship, church, state_religion,
+            culture_score=c_score, religion_score=r_score)
+        return False, f"该人群因{reason}接纳度过低（属受排斥群体），依法不拥有投票权"
+    open_note = ("（虽处于公开歧视档、政治分量偏低，依法仍保留投票资格）"
+                 if acc == "open_prejudice" else "")
     if dop == "law_universal_suffrage":
-        return True, "该人群拥有投票权——普选制下全体成年公民均可投票"
-    if dop in ("law_census_voting", "law_wealth_voting"):
-        ok = _pool_pop_class(pop) in ("middle_class", "upper_class")
+        return True, f"该人群拥有投票权——普选制下全体受接纳成年公民均可投票{open_note}"
+    if dop == "law_wealth_voting":
+        w = pop.get("wealth")
+        ok = (w >= 25) if isinstance(w, (int, float)) else (
+            _pool_pop_class(pop) in ("middle_class", "upper_class"))
         if ok:
-            return True, "该人群拥有投票权——达到财产/资格门槛"
-        return False, "该人群因为财富不拥有投票权"
+            return True, f"该人群拥有投票权——财富达到财产投票门槛{open_note}"
+        return False, "该人群因财富未达财产投票门槛（需财富达到 25 以上）而不拥有投票权"
+    if dop == "law_census_voting":
+        w = pop.get("wealth")
+        ok = (w >= 15) if isinstance(w, (int, float)) else (
+            _pool_pop_class(pop) in ("middle_class", "upper_class"))
+        if ok:
+            return True, f"该人群拥有投票权——达到资格性选举门槛{open_note}"
+        return False, "该人群因财富未达资格性选举门槛（需财富达到 15 以上）而不拥有投票权"
     if dop == "law_landed_voting":
         ok = pop.get("type") in ("aristocrats", "capitalists", "clergymen",
                                  "officers")
         if ok:
-            return True, "该人群拥有投票权——属于地产投票认可的显贵阶层"
-        return False, "该人群因为职业不拥有投票权"
+            return True, f"该人群拥有投票权——属于地产投票认可的显贵阶层{open_note}"
+        return False, "该人群因为职业不在地产投票显贵之列而不拥有投票权"
     if dop == "law_single_party_state":
-        # 一党制国家依游戏机制照常举行选举 (country_voting_power_base_add>0),
-        # 惟参选政党仅执政党一家; 未被文化/宗教歧视的人群拥有投票权。
-        return True, "该人群拥有投票权——一党制下选举照常举行，惟参选政党仅执政党一家"
+        return True, f"该人群拥有投票权——一党制下选举照常举行，惟参选政党仅执政党一家{open_note}"
     rule = _POOL_VOTE_RULES.get(dop)
     if rule:
         return False, f"该人群不拥有投票权——{rule[1]}"
     return False, "该人群不拥有投票权——现行权力分配法未提供普选程序"
 
 
+def _parse_sparse_float_map(raw):
+    """解析 Paradox 稀疏数组 [N, {"k": v}, ...] 或普通 dict → {str(k): float(v)}。"""
+    out = {}
+    if isinstance(raw, dict):
+        for k, v in raw.items():
+            if isinstance(v, (int, float)):
+                out[str(k)] = float(v)
+    elif isinstance(raw, list):
+        for item in raw:
+            if isinstance(item, dict):
+                for k, v in item.items():
+                    if isinstance(v, (int, float)):
+                        out[str(k)] = float(v)
+    return out
+
+
+def _pop_ig_party_info(pop, ig_slots, igs):
+    """从 POP 的 interest_group_support_data 反查最高支持利益集团、对应政党与执政身份。"""
+    ig_support = ((pop.get("interest_group_support_data") or {})
+                  .get("interest_group_support_array") or [])
+    ig_items = []
+    if isinstance(ig_support, list) and len(ig_support) >= 2:
+        for d in ig_support[1:]:
+            if not isinstance(d, dict):
+                continue
+            for k, v in d.items():
+                if str(k).isdigit() and isinstance(v, (int, float)) and v > 0:
+                    ig_items.append((int(k), float(v)))
+    if not ig_items:
+        return None
+    ig_items.sort(key=lambda kv: -kv[1])
+    ig_by_name = {}
+    for g in (igs or []):
+        if g.get("name"):
+            ig_by_name[g["name"]] = g
+    wf = pop.get("workforce") or 0
+    for idx, val in ig_items:
+        nm = (ig_slots or {}).get(idx)
+        if not nm:
+            continue
+        g = ig_by_name.get(nm) or {}
+        n = int(round(val * _POP_SCALE))
+        pct = min(100.0, round(n / wf * 100, 1)) if wf > 0 else None
+        nm_zh = (_journal.IG_NAMES.get(g.get("definition"))
+                 or _journal.IG_NAMES.get(nm)
+                 or _load_loc_all().get(nm, nm))
+        return {
+            "ig_name": nm_zh,
+            "pct": pct,
+            "party_zh": g.get("party_zh") or g.get("party_name"),
+            "in_government": bool(g.get("in_government")),
+            "leader_name": g.get("leader_name"),
+        }
+    return None
+
+
+def _state_pol_str_contrast(sobj, loc):
+    """提取州内按文化/宗教的政治力量首尾对照，直指名义权利与实际话语权落差。"""
+    ps = (sobj or {}).get("pop_statistics") or {}
+    lines = []
+    # 按文化政力对照
+    cult_ps = _parse_sparse_float_map(ps.get("total_pol_str_by_culture"))
+    cult_pop = _parse_sparse_float_map(ps.get("population_by_culture"))
+    c_rows = []
+    for k, val in cult_ps.items():
+        if not k.isdigit() or val <= 0:
+            continue
+        czh = culture_id_to_name(int(k))
+        if not czh:
+            continue
+        pop_n = int(round((cult_pop.get(k) or 0) * _POP_SCALE))
+        c_rows.append((val, czh, pop_n))
+    c_rows.sort(key=lambda x: -x[0])
+    if len(c_rows) >= 2 and c_rows[0][0] >= c_rows[-1][0] * 2.0:
+        hi = c_rows[0]
+        lo = c_rows[-1]
+        hi_p = f"（约{_fmt_mig_people(hi[2])}人）" if hi[2] >= 500 else ""
+        lo_p = f"（约{_fmt_mig_people(lo[2])}人）" if lo[2] >= 500 else ""
+        ratio = round(hi[0] / max(lo[0], 0.01), 1)
+        lines.append(
+            f"同州族群话语权落差：{hi[1]}人{hi_p}居主导，其政治影响力约为"
+            f"{lo[1]}人{lo_p}的{ratio}倍。")
+    # 按宗教政力对照
+    rel_ps = _parse_sparse_float_map(ps.get("total_pol_str_by_religion"))
+    r_rows = []
+    for k, val in rel_ps.items():
+        if val <= 0:
+            continue
+        rzh = _religion_zh(k)
+        if rzh and rzh != k:
+            r_rows.append((val, rzh))
+    r_rows.sort(key=lambda x: -x[0])
+    if len(r_rows) >= 2 and r_rows[0][0] >= r_rows[1][0] * 1.5:
+        top2 = "、".join(f"{r[1]}" for r in r_rows[:2])
+        tail = r_rows[-1][1]
+        if tail not in (r_rows[0][1], r_rows[1][1]):
+            lines.append(f"州内教派政力格局：{top2}占主流，{tail}信徒政治声量居末。")
+        else:
+            lines.append(f"州内教派政力格局：{r_rows[0][1]}声量显著高于{r_rows[1][1]}。")
+    return lines
+
+
+def _state_culture_gap_lines(sobj, target_cul_id, primary_cul_ids):
+    """同州主流文化 vs 指定移民文化的人口、生活水平与政治力量实测对照。"""
+    ps = (sobj or {}).get("pop_statistics") or {}
+    c_pop = _parse_sparse_float_map(ps.get("population_by_culture"))
+    c_sol = _parse_sparse_float_map(ps.get("standard_of_living_by_culture"))
+    c_ps = _parse_sparse_float_map(ps.get("total_pol_str_by_culture"))
+    if not c_pop:
+        return []
+    prim_set = {str(x) for x in (primary_cul_ids or ())}
+    # 主流文化取本州人口最多的主体文化 (若无主体文化则取全州第一大文化)
+    prim_cands = [(c_pop[k], k) for k in c_pop if k in prim_set and c_pop[k] > 0]
+    if not prim_cands:
+        prim_cands = [(v, k) for k, v in c_pop.items() if v > 0]
+    if not prim_cands:
+        return []
+    prim_cands.sort(reverse=True)
+    main_k = prim_cands[0][1]
+    tgt_k = str(target_cul_id) if target_cul_id is not None else None
+    if not tgt_k or tgt_k == main_k or (c_pop.get(tgt_k) or 0) <= 0:
+        # 挑一个非主体文化中人口最多的群体作对照
+        alt = [(v, k) for k, v in c_pop.items() if k != main_k and k not in prim_set and v > 0]
+        if not alt:
+            return []
+        alt.sort(reverse=True)
+        tgt_k = alt[0][1]
+    main_zh = culture_id_to_name(int(main_k)) if main_k.isdigit() else None
+    tgt_zh = culture_id_to_name(int(tgt_k)) if tgt_k.isdigit() else None
+    if not main_zh or not tgt_zh:
+        return []
+    mp = int(round(c_pop[main_k] * _POP_SCALE))
+    tp = int(round(c_pop[tgt_k] * _POP_SCALE))
+    msol = (c_sol[main_k] / c_pop[main_k]) if (main_k in c_sol and c_pop[main_k] > 0) else None
+    tsol = (c_sol[tgt_k] / c_pop[tgt_k]) if (tgt_k in c_sol and c_pop[tgt_k] > 0) else None
+    mps = c_ps.get(main_k) or 0.0
+    tps = c_ps.get(tgt_k) or 0.0
+    parts = [f"本州{main_zh}人约{_fmt_mig_people(mp)}人"]
+    if msol is not None:
+        parts[-1] += f"（平均生活水平约{msol:.1f}）"
+    parts.append(f"{tgt_zh}人约{_fmt_mig_people(tp)}人")
+    if tsol is not None:
+        parts[-1] += f"（平均生活水平约{tsol:.1f}）"
+    line = "同州族群境遇对照：" + "，对比".join(parts)
+    if mps > 0 and tps > 0 and mps >= tps * 2.0:
+        line += f"；前者政治影响力约为后者的{round(mps / tps, 1)}倍"
+    return [line + "。"]
+
+
 def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
-    """神圣庄严的权利: 选举法律 + 随机州随机 POP 的投票权检定。"""
+    """神圣庄严的权利: 宪制选战格局 + 样本州选民门槛 + 双人投票日对照 + 选潮与立法前瞻。"""
     loc = _load_loc_all()
     unit = currency_unit(country_obj=country)
-    laws = query_laws(melted, cid)
+    laws = snap.get("active_laws") or query_laws(melted, cid)
     dop = next((l for l in _POOL_DOP_LAWS if l in laws), None)
     citizenship = next((l for l in _POOL_CITIZENSHIP_LAWS if l in laws), None)
     church = next((l for l in _POOL_CHURCH_LAWS if l in laws), None)
+    women_law = snap.get("women_law") or next((l for l in WOMEN_LAW_ORDER if l in laws), None)
+    speech_law = snap.get("free_speech_law") or next((l for l in FREE_SPEECH_LAWS if l in laws), None)
+    sec_law = next((l for l in _POOL_SECURITY_LAWS if l in laws), None)
     state_ids = _pool_state_ids(snap)
     states = snap.get("states") or []
     pops = ctx.player_pops(state_ids)
+    ctx.enrich_pops_acceptance(pops, country, laws, state_ids=state_ids)
+    by_state, bmap, bobjs = ctx.buildings_index(state_ids)
+    gm = build_goods_map()
+    igs = snap.get("interest_groups") or []
+    ig_slots = _country_ig_slots(melted, cid)
+    el = snap.get("election") or {}
+    const_corpus = _journal._load_constitution_corpus()
+
     state_pops = {}
     for pid, obj in pops.items():
         if not _pool_workforce_ok(obj):
             continue
         state_pops.setdefault(obj.get("location"), []).append((pid, obj))
-    cand = [s for s in states if state_pops.get(s.get("id"))]
-    st = rnd.choice(cand) if cand else (states[0] if states else {})
+    cand_all = [s for s in states if state_pops.get(s.get("id"))]
+    cand_inc = [s for s in cand_all
+                if s.get("incorporation") is None or s.get("incorporation") >= 1.0]
+    cand_pool = cand_inc or cand_all
+    # 优先挑选门槛张力或族群接纳落差明显的已并入州
+    scored = []
+    for s in cand_pool:
+        _sobj = ctx.state_object(s.get("id")) or {}
+        _evs = _state_eligible_voter_stats(_sobj.get("pop_statistics"))
+        _pct = _evs.get("pct_of_participants")
+        _fa = _evs.get("fully_accepted_pct")
+        _has_tension = bool(
+            (_pct is not None and 20.0 <= _pct <= 95.0)
+            or (_fa is not None and _fa < 75.0)
+        )
+        scored.append((_has_tension, s, _evs))
+    tension_states = [s for t, s, _ in scored if t]
+    st = (rnd.choice(tension_states) if tension_states
+          else (rnd.choice(cand_pool) if cand_pool else (states[0] if states else {})))
     sid = st.get("id")
     st_zh = ctx.state_zh(sid) or st.get("name") or "未知州"
-    ps = (ctx.state_object(sid) or {}).get("pop_statistics") or {}
-    ev = ps.get("population_eligible_voters")
-    parts = ps.get("population_political_participants")
+    sobj = ctx.state_object(sid) or {}
+    ps = sobj.get("pop_statistics") or {}
+    incorp = sobj.get("incorporation")
+    evs = _state_eligible_voter_stats(ps)
+
+    # ---------- 1. lead: 宪制与选战格局卡 ----------
     rule = _POOL_VOTE_RULES.get(dop)
-    lead = [f"现行权力分配法：{loc.get(dop, dop) if dop else '未知'}。"]
+    lead = [f"样本州：{st_zh}。现行权力分配法：{loc.get(dop, dop) if dop else '未知'}。"]
     if rule:
         lead.append(rule[1] + "。")
     if citizenship:
-        lead.append(f"公民权法律为{loc.get(citizenship, citizenship)}。")
+        c_rule = _POOL_CITIZENSHIP_RULES.get(citizenship)
+        lead.append(f"公民权法律为{loc.get(citizenship, citizenship)}"
+                    + (f"（{c_rule}）" if c_rule else "") + "。")
     if church:
-        lead.append(f"教会与国家关系法律为{loc.get(church, church)}。")
+        ch_rule = _pool_church_rule_text(church, snap.get("religion"))
+        lead.append(f"教会与国家关系法律为{loc.get(church, church)}"
+                    + (f"（{ch_rule}）" if ch_rule else "") + "。")
+    women_suffrage = (women_law == "law_womens_suffrage")
+    if women_law:
+        w_zh = loc.get(women_law, _journal.law_zh(women_law))
+        w_note = "妇女依法享有选举权" if women_suffrage else "妇女依法尚无选举权"
+        lead.append(f"妇女权利法律为{w_zh}（{w_note}）。")
+    extra_laws = []
+    for lk, lbl in ((speech_law, "言论与集会法"), (sec_law, "内务安全法")):
+        if lk:
+            lz = loc.get(lk, _journal.law_zh(lk))
+            cl = const_corpus.get(lk)
+            extra_laws.append(f"{lbl}为{lz}" + (f"（{cl.rstrip('。')}）" if cl else ""))
+    if extra_laws:
+        lead.append("；".join(extra_laws) + "。")
+    # 两院称谓与席位
+    try:
+        ch_names = _journal.chamber_names(snap)
+        if ch_names and (ch_names.get("lower") or ch_names.get("upper")):
+            ch_bits = []
+            if ch_names.get("upper"):
+                us = snap.get("upper_house_seats")
+                ch_bits.append(f"{ch_names['upper']}" + (f"（约{us}席）" if us else ""))
+            if ch_names.get("lower"):
+                ls = snap.get("legislature_seats")
+                ch_bits.append(f"{ch_names['lower']}" + (f"（约{ls}席）" if ls else ""))
+            if ch_bits:
+                lead.append("代议机构：" + "与".join(ch_bits) + "。")
+    except Exception:
+        pass
+    # 文化圈官署/舆论机构风味
+    try:
+        import style as _st_mod
+        _sp = _st_mod.style_sphere_from_data(snap)
+        _gc = _st_mod.govt_category(snap)
+        _src_lbl = _journal.section_source_label(
+            snap, {"sphere": _sp, "govt_category": _gc}, "politics",
+            year=snap.get("year"))
+        if _src_lbl:
+            lead.append(f"政情公报口径：{ _src_lbl }。")
+    except Exception:
+        pass
+    # 选举周期、政党格局与执政/在野领袖
+    el_parties = el.get("parties") or []
+    if el_parties:
+        last_d = _journal._v3_date_zh(el.get("last_election")) if el.get("last_election") else ""
+        next_d = _journal._v3_date_zh(el.get("next_election")) if el.get("next_election") else ""
+        camp_txt = "当前正值大选竞选期，" if el.get("campaign_period") else ""
+        el_head = f"选举周期：{camp_txt}"
+        t_bits = []
+        if last_d:
+            t_bits.append(f"上届大选于{last_d}举行")
+        if next_d:
+            t_bits.append(f"下届大选定于{next_d}")
+        if t_bits:
+            lead.append(el_head + "，".join(t_bits) + "。")
+        gov_defs = {g.get("definition") for g in igs if g.get("in_government")}
+        p_descs = []
+        for p in el_parties[:4]:
+            mems = p.get("members") or []
+            in_gov = any(m in gov_defs for m in mems)
+            tag_g = "执政" if in_gov else "在野"
+            mom = p.get("momentum")
+            mom_s = f"，竞选势头{mom:.2f}" if isinstance(mom, (int, float)) else ""
+            p_descs.append(f"{p.get('name')}（{tag_g}，得票{p.get('vote_pct')}%{mom_s}）")
+        lead.append("参选政党格局：" + "；".join(p_descs) + "。")
+    gov_igs = [g for g in igs if g.get("in_government") and g.get("leader_name")]
+    opp_igs = [g for g in igs if not g.get("in_government") and g.get("leader_name")]
+    ldr_bits = []
+    if gov_igs:
+        g0 = gov_igs[0]
+        g0_ig = (_journal.IG_NAMES.get(g0.get("definition"))
+                 or _journal.IG_NAMES.get(g0.get("name"))
+                 or loc.get(g0.get("name"), g0.get("name")))
+        ldr_bits.append(
+            f"执政集团代表{g0['leader_name']}（{g0_ig}，"
+            f"{g0.get('leader_ideology') or '温和'}，势力约{g0.get('clout_pct')}%）")
+    if opp_igs:
+        o0 = opp_igs[0]
+        o0_ig = (_journal.IG_NAMES.get(o0.get("definition"))
+                 or _journal.IG_NAMES.get(o0.get("name"))
+                 or loc.get(o0.get("name"), o0.get("name")))
+        ldr_bits.append(
+            f"在野集团代表{o0['leader_name']}（{o0_ig}，"
+            f"{o0.get('leader_ideology') or '温和'}，势力约{o0.get('clout_pct')}%）")
+    if ldr_bits:
+        lead.append("庙堂党争人物：" + "；".join(ldr_bits) + "。")
+    amends = [a.get("name") for a in (snap.get("active_amendments") or []) if a.get("name")]
+    if amends:
+        lead.append("现行宪法附则：" + "、".join(amends[:3]) + "。")
+
+    # ---------- 2. gate: 选民门槛与族群政力卡 ----------
     gate = [f"样本州：{st_zh}。"]
-    if isinstance(ev, (int, float)):
-        gate.append(f"该州合格选民约{round(ev * 100, 1)}%（按政治活跃人口计）。")
-    if isinstance(parts, (int, float)):
-        gate.append(f"政治参与人口约{format(int(round(parts)), ',')}人。")
+    if evs["eligible_people"] is not None and evs["participants"]:
+        _g = (f"该州政治活跃人口约{format(evs['participants'], ',')}人，"
+              f"其中合格选民约{format(evs['eligible_people'], ',')}人"
+              f"（占政治活跃人口{evs['pct_of_participants']}%")
+        if evs["pct_of_total"] is not None:
+            _g += f"，占全州总人口约{evs['pct_of_total']}%"
+        _g += "）。"
+        gate.append(_g)
+    elif evs["eligible_people"] is not None:
+        gate.append(f"该州合格选民约{format(evs['eligible_people'], ',')}人。")
+    elif evs["participants"] is not None:
+        gate.append(f"该州政治活跃人口约{format(evs['participants'], ',')}人。")
+    if evs["fully_accepted_pct"] is not None:
+        fa_line = f"全州完全接纳人口占比约{evs['fully_accepted_pct']}%"
+        sb = evs.get("fully_accepted_by_strata") or {}
+        sb_bits = []
+        for sk, slbl in (("population_lower_strata", "下层"),
+                         ("population_middle_strata", "中层"),
+                         ("population_upper_strata", "上层")):
+            if sk in sb:
+                sb_bits.append(f"{slbl}{sb[sk]}%")
+        if sb_bits:
+            fa_line += f"（分阶层：{'、'.join(sb_bits)}）"
+        gate.append(fa_line + "。")
+    lit_pct, unemp_pct = _crime_state_stats(pops, sid)
+    _band_n, rad_pct = _crime_turmoil_band(sobj)
+    st_bits = []
+    if lit_pct is not None:
+        st_bits.append(f"识字率约{lit_pct:.0f}%")
+    if unemp_pct is not None and unemp_pct >= 0.5:
+        st_bits.append(f"失业率约{unemp_pct:.1f}%")
+    if rad_pct >= 0.5:
+        st_bits.append(f"激进派占比约{rad_pct:.1f}%")
+    if st_bits:
+        gate.append("当地社会底色：" + "，".join(st_bits) + "。")
+    gate.extend(_state_pol_str_contrast(sobj, loc))
+
+    # ---------- 3. ballot: 投票站双人对照卡 (4 模式自动分流) ----------
     sps = state_pops.get(sid) or []
-    ballot = []
+    ballot = [f"样本州：{st_zh}。"]
+    contrast_mode = "party_clash"
     if sps:
-        pid, pop = rnd.choice(sps)
-        ballot.append(_pool_pop_text(pid, pop, ctx, loc, unit=unit, snap=snap))
-        ballot.extend(_pool_investment_lines(snap, st_zh, pop, "mag_voting"))
-        bl_ck = (culture_id_to_key(pop.get("culture"))
-                 if pop.get("culture") is not None else None)
-        ok, reason = _pool_vote_verdict(pop, dop, citizenship, church=church,
-                                        state_religion=snap.get("religion"))
-        # 无投票权时角色不用「选民」称谓, 避免「选民被拦在门外」式自相矛盾
-        role = "选民（主角）" if ok else "居民（主角）"
-        # 投票文章例外: 未施行妇女选举权时, 合格选民必然为男性
-        women_suffrage = snap.get("women_law") == "law_womens_suffrage"
-        _blk = person_names_block(f"{snap.get('year')}|{cid}|voting",
-                                  [(role, bl_ck)],
-                                  female_pct=women_law_female_pct(snap.get("women_law")),
-                                  genders=({role: "male"}
-                                           if not women_suffrage else None))
+        evals = []
+        for pid, o in sps:
+            ok, reason = _pool_vote_verdict(
+                o, dop, citizenship, church=church,
+                state_religion=snap.get("religion"),
+                incorporation=incorp)
+            ig_inf = _pop_ig_party_info(o, ig_slots, igs)
+            evals.append((pid, o, ok, reason, ig_inf))
+        elig_pool = [e for e in evals if e[2]]
+        inelig_pool = [e for e in evals if not e[2]]
+
+        def _describe_voter_card(tag_lbl, item, include_flavor=False):
+            pid, o, ok, reason, ig_inf = item
+            out_l = [f"【{tag_lbl}】" + _pool_pop_text(pid, o, ctx, loc, unit=unit, snap=snap)]
+            wp = o.get("workplace")
+            if wp is not None and wp in bobjs:
+                try:
+                    hub = _hub_name_for(sobj, _hub_for_building(bmap.get(wp))) if bmap.get(wp) else None
+                    out_l.append("工作场所：" + _pool_building_text(
+                        melted, ctx, cid, wp, bobjs[wp], loc, gm, pops=pops, place=hub))
+                except Exception:
+                    pass
+            if ig_inf:
+                p_txt = f"（归属{ig_inf['party_zh']}，{'执政阵营' if ig_inf['in_government'] else '在野阵营'}）" if ig_inf.get("party_zh") else f"（{'执政集团' if ig_inf['in_government'] else '在野集团'}）"
+                pct_s = f"约{ig_inf['pct']}%" if ig_inf.get("pct") else ""
+                out_l.append(f"政治倾向：主要支持{ig_inf['ig_name']}{pct_s}{p_txt}。")
+            if include_flavor:
+                out_l.extend(_pool_consumption_basket_lines(
+                    snap, ctx, o, unit, f"{snap.get('year')}|{cid}|voting|{pid}",
+                    flavor=True))
+            out_l.extend(_pool_investment_lines(snap, st_zh, o, "mag_voting"))
+            out_l.append(f"资格判定：{reason}。")
+            return out_l
+
+        primary = None
+        secondary = None
+        if dop == "law_single_party_state":
+            contrast_mode = "single_party"
+            officials = [e for e in evals if e[1].get("type") in ("bureaucrats", "officers", "clerks")]
+            grassroots = [e for e in evals if e[1].get("type") in ("laborers", "farmers", "peasants", "machinists")]
+            primary = rnd.choice(officials or elig_pool or evals)
+            sec_cands = [e for e in (grassroots or evals) if e[0] != primary[0]]
+            secondary = rnd.choice(sec_cands) if sec_cands else None
+            ballot.append("现场对照模式：一党制投票日（体制内选民与基层普通选民并置）。")
+        elif elig_pool and inelig_pool:
+            contrast_mode = "gate_split"
+            primary = rnd.choice(elig_pool)
+            # 优先挑劳动力较大的无票群体作鲜明对照
+            inelig_sorted = sorted(inelig_pool, key=lambda e: -(e[1].get("workforce") or 0))
+            secondary = rnd.choice(inelig_sorted[:min(5, len(inelig_sorted))])
+            ballot.append("现场对照模式：门槛内外对照（合格选民与被门槛挡在门外的居民并置）。")
+        elif (dop == "law_universal_suffrage" and not women_suffrage and elig_pool
+              and (rnd.random() < 0.5 or not any(e[4] and not e[4]["in_government"] for e in elig_pool))):
+            contrast_mode = "gender_gap"
+            primary = rnd.choice(elig_pool)
+            mid_up = [e for e in elig_pool if e[0] != primary[0]
+                      and _pool_pop_class(e[1]) in ("middle_class", "upper_class")]
+            sec_cands = mid_up or [e for e in elig_pool if e[0] != primary[0]]
+            secondary = rnd.choice(sec_cands) if sec_cands else None
+            ballot.append("现场对照模式：性别门槛对照（步入票站的男性选民与同城有产受教但尚无投票权的女性居民并置）。")
+        elif elig_pool:
+            gov_v = [e for e in elig_pool if e[4] and e[4]["in_government"]]
+            opp_v = [e for e in elig_pool if e[4] and not e[4]["in_government"]]
+            if gov_v and opp_v:
+                contrast_mode = "party_clash"
+                primary = rnd.choice(gov_v)
+                secondary = rnd.choice(opp_v)
+                ballot.append("现场对照模式：两党阵营对垒（执政阵营选民与在野阵营选民同日赴票站）。")
+            else:
+                contrast_mode = "party_clash"
+                primary = rnd.choice(elig_pool)
+                sec_cands = [e for e in elig_pool if e[0] != primary[0]]
+                secondary = rnd.choice(sec_cands) if sec_cands else None
+        else:
+            contrast_mode = "gate_split"
+            primary = rnd.choice(evals)
+            sec_cands = [e for e in evals if e[0] != primary[0]]
+            secondary = rnd.choice(sec_cands) if sec_cands else None
+
+        p_ck = culture_id_to_key(primary[1].get("culture"))
+        s_ck = culture_id_to_key(secondary[1].get("culture")) if secondary else None
+        roles = []
+        genders = {}
+        if contrast_mode == "gender_gap":
+            r1, r2 = "男性选民（主角）", "同城女性居民（对照）"
+            roles = [(r1, p_ck)] + ([(r2, s_ck)] if secondary else [])
+            genders = {r1: "male", r2: "female"}
+            ballot.extend(_describe_voter_card(r1, primary, include_flavor=True))
+            if secondary:
+                w_zh = loc.get(women_law, _journal.law_zh(women_law)) if women_law else "现行妇女法"
+                ballot.append(
+                    f"【{r2}】" + _pool_pop_text(secondary[0], secondary[1], ctx, loc, unit=unit, snap=snap)
+                    + f"现行{w_zh}下妇女尚未获授选举权，她可旁听演讲或参与家产经营，投票日只能立于票站门外。")
+        else:
+            r1 = "选民（主角）" if primary[2] else "居民（主角）"
+            roles = [(r1, p_ck)]
+            if not women_suffrage and primary[2]:
+                genders[r1] = "male"
+            ballot.extend(_describe_voter_card(r1, primary, include_flavor=True))
+            if secondary:
+                if contrast_mode == "gate_split":
+                    r2 = "门外居民（对照）" if not secondary[2] else "选民（对照）"
+                elif contrast_mode == "party_clash":
+                    r2 = "在野阵营选民（对照）"
+                else:
+                    r2 = "基层选民（对照）"
+                roles.append((r2, s_ck))
+                if not women_suffrage and secondary[2]:
+                    genders[r2] = "male"
+                ballot.extend(_describe_voter_card(r2, secondary, include_flavor=False))
+        _blk = person_names_block(
+            f"{snap.get('year')}|{cid}|voting", roles,
+            female_pct=women_law_female_pct(women_law),
+            genders=genders or None)
         if _blk:
             ballot.append(_blk)
-        ballot.append(f"判定结果：{reason}。")
-        # 投票资格由程序判定 (ok 布尔), 直接下发对应场景, 不再让模型解读判定结果自行决定
-        if ok:
-            ballot.append("投票资格已确认：写他前往投票站、核验资格、领取选票并完成投票的过程。")
-        else:
-            ballot.append("投票资格已被拒绝：写他在投票日被拦在投票站外、无法参与选举的情景。")
     else:
         ballot.append("（该州无人群样本。）")
-    future = []
+
+    # ---------- 4. future: 选潮与立法前瞻卡 ----------
+    future = [f"样本州：{st_zh}（承接前文同一州份的选情与民意脉络）。"]
+    if el.get("next_election"):
+        nd = _journal._v3_date_zh(el["next_election"])
+        if el.get("campaign_period"):
+            future.append(f"大选竞选期正在全境铺开，投票日定于{nd}。")
+        else:
+            future.append(f"下届大选定于{nd}。")
+    if el_parties:
+        moms = [(p.get("momentum"), p.get("name")) for p in el_parties
+                if isinstance(p.get("momentum"), (int, float))]
+        if len(moms) >= 2:
+            moms.sort(reverse=True)
+            future.append(
+                f"各党势头对照：{moms[0][1]}势头占先（{moms[0][0]:.2f}），"
+                f"{moms[-1][1]}相对承压（{moms[-1][0]:.2f}）。")
+    # 优先挑选与选举/平权/女权/公民权/政教/言论相关的政治运动
     movs = snap.get("political_movements") or []
-    if movs:
+    _VOTE_MOV_KEYS = ("liberal", "radical", "feminist", "labor", "socialist",
+                      "cultural", "religious", "royalist", "republican", "fascist")
+    picked_mov = None
+    for mv in movs:
+        mk = str(mv.get("type") or mv.get("name") or "").lower()
+        if any(k in mk for k in _VOTE_MOV_KEYS):
+            picked_mov = mv
+            break
+    if picked_mov is None and movs:
+        picked_mov = movs[0]
+    if picked_mov:
         import movement_slogans as _ms
-        m0 = movs[0]
         _v_extras = []
-        _vg = _ms.describe_govt_stance(m0, snap.get("active_laws"), include_means=False)
+        _vg = _ms.describe_govt_stance(picked_mov, snap.get("active_laws"), include_means=False)
         if _vg:
             _v_extras.append(_vg)
-        _vy = _ms.describe_movement_yoy(m0)
+        _vy = _ms.describe_movement_yoy(picked_mov)
         if _vy:
             _v_extras.append(_vy)
+        _vt = _ms.describe_movement_tension(picked_mov)
+        if _vt:
+            _v_extras.append(_vt)
         future.append(
-            f"当前最有影响力的政治运动：{_movement_phrase(m0)}，大众支持率"
-            f"{round(m0.get('popular_pct') or 0, 1)}%"
+            f"核心政治运动：{_movement_phrase(picked_mov)}，大众支持率"
+            f"{round(picked_mov.get('popular_pct') or 0, 1)}%"
             + ("；" + "，".join(_v_extras) if _v_extras else "") + "。")
+        _vldr = _ms.describe_movement_leaders(picked_mov)
+        if _vldr:
+            future.append(_vldr.rstrip("。") + "。")
+        _vevs = _ms.format_movement_events(picked_mov, limit=2)
+        if _vevs:
+            future.append(f"近期动态：{_vevs[0]}。")
         _vsl = _format_movement_slogan_line(
-            m0, snap, max_count=2, seed_tag=f"voting|{sid}")
+            picked_mov, snap, max_count=2, seed_tag=f"voting|{sid}")
         if _vsl:
             future.append(_vsl)
-    # 投票文党派描写: 一党制下点出唯一合法政党 (存档 parties 结构解析)
     if dop == "law_single_party_state":
         pname = _player_legal_party_name(melted, cid, loc)
         if pname:
             future.append(f"现行一党制下，唯一合法政党为{pname}。")
     if snap.get("laws_in_progress"):
-        future.append("立法进行中：" + "、".join(
-            str(loc.get(x.get("law"), x.get("law")))
-            for x in snap["laws_in_progress"][:3]) + "。")
-    if not future:
-        future.append("（展望数据不足。）")
+        lp_bits = []
+        for x in snap["laws_in_progress"][:3]:
+            lnm = str(loc.get(x.get("law"), _journal.law_zh(x.get("law"))))
+            rep = x.get("replace_law")
+            rep_s = f"（拟替代{loc.get(rep, _journal.law_zh(rep))}）" if rep else ""
+            ph_s = f"，现处{x['phase_zh']}阶段" if x.get("phase_zh") else ""
+            lp_bits.append(f"{lnm}{rep_s}{ph_s}")
+        future.append("立法进行中：" + "；".join(lp_bits) + "。")
+    if len(future) <= 1:
+        future.append("各党正围绕下届议席与民意动向暗自蓄势。")
+
     _fl = _pool_flavor_lines(melted, ctx, snap, country, None, pops, None, [sid])
-    return {"sections": {
-        "lead": "\n".join(lead),
-        "gate": "\n".join(gate),
-        "ballot": "\n".join(ballot),
-        "future": "\n".join(future),
-    }, "state_flavor": {
-        "lead": _fl,
-    }}
+    return {
+        "sections": {
+            "lead": "\n".join(lead),
+            "gate": "\n".join(gate),
+            "ballot": "\n".join(ballot),
+            "future": "\n".join(future),
+        },
+        "state_flavor": {
+            "lead": _fl,
+            "gate": _fl,
+        },
+        "focus_state": st_zh,
+        "contrast_mode": contrast_mode,
+        "campaign_period": bool(el.get("campaign_period")),
+    }
 
 
 def _pool_price_data(melted, snap, ctx, rnd, country, cid, data):
@@ -15310,6 +16892,584 @@ def _movie_data(melted, snap, ctx, data, year, folder=None):
                 "error": str(e)}
 
 
+_POOL_MIGRATION_LAWS = (
+    "law_no_migration_controls", "law_migration_controls", "law_closed_borders",
+)
+
+
+def _prev_magazine_routes(folder, year):
+    """读取上一年 magazine_{year-1}.json 中已报道过的移民路线键, 防连年撞车。"""
+    used = set()
+    if not folder or not year:
+        return used
+    path = os.path.join(folder, f"magazine_{year - 1}.json")
+    if not os.path.isfile(path):
+        return used
+    try:
+        with open(path, encoding="utf-8") as fp:
+            prev = json.load(fp)
+    except Exception:
+        return used
+    if not isinstance(prev, dict):
+        return used
+    pkg = prev.get("migration_pkg") or {}
+    if pkg.get("featured_route_key"):
+        used.add(pkg["featured_route_key"])
+    for r in (prev.get("migrations") or [])[:3]:
+        if isinstance(r, dict):
+            used.add(f"bucket|{r.get('origin_state')}|{r.get('target_state')}|{r.get('culture_id')}")
+    return used
+
+
+def _state_arrival_and_employer(melted, ctx, cid, sid, sobj, by_state, bmap, bobjs, loc, gm, pops):
+    """提炼迁入州的抵达方式 (海港/铁路) 与最大招工生产建筑。"""
+    has_port = False
+    has_rail = False
+    best_bid = None
+    best_staff = -1
+    _NON_EMPLOYERS = ("building_urban_center", "building_port", "building_railway",
+                      "building_barracks", "building_naval_base", "building_conscription_center",
+                      "building_government_administration", "building_trade_center",
+                      "building_financial_district", "building_manor_house")
+    for bid in (by_state.get(sid) or []):
+        bt = bmap.get(bid)
+        bo = bobjs.get(bid) or {}
+        stf = bo.get("staffing") or 0
+        if bt == "building_port" and stf > 0:
+            has_port = True
+        elif bt == "building_railway" and stf > 0:
+            has_rail = True
+        elif (bt and bt not in _NON_EMPLOYERS
+              and not bt.startswith("building_subsistence")
+              and stf > best_staff):
+            best_staff = stf
+            best_bid = bid
+    arrival = []
+    if has_port:
+        p_hub = _hub_name_for(sobj, "port")
+        arrival.append(f"经由{p_hub}港乘船抵岸" if p_hub else "经由海港乘船抵岸")
+    if has_rail:
+        c_hub = _hub_name_for(sobj, "city")
+        arrival.append(f"沿铁路干线入{c_hub}" if c_hub else "沿铁路干线抵达")
+    emp_line = None
+    if best_bid is not None and best_bid in bobjs:
+        try:
+            bt = bmap.get(best_bid)
+            hub = _hub_name_for(sobj, _hub_for_building(bt)) if bt else None
+            emp_line = _pool_building_text(
+                melted, ctx, cid, best_bid, bobjs[best_bid], loc, gm,
+                pops=pops, place=hub)
+        except Exception:
+            emp_line = None
+    return "、".join(arrival), emp_line
+
+
+def _fp_unpack(rec):
+    """兼容 pops_<year>.json 紧凑列表 [type, state, culture, religion, workforce] 与 dict 格式。"""
+    if isinstance(rec, (list, tuple)) and len(rec) >= 5:
+        return rec[0], rec[1], rec[2], rec[3], rec[4]
+    if isinstance(rec, dict):
+        return (rec.get("type"), rec.get("state"), rec.get("culture"),
+                rec.get("religion"), rec.get("workforce"))
+    return None, None, None, None, 0
+
+
+def _state_level_occ_shifts(prev_fp, cur_fp, ctx):
+    """对比上年与本年 POP 指纹, 按 (state, type) 汇总跨年州级职业大转型。"""
+    if not prev_fp or not cur_fp:
+        return []
+    prev_agg = {}
+    for rec in prev_fp.values():
+        tp, st, _c, _r, wf = _fp_unpack(rec)
+        if st is not None and tp and isinstance(wf, (int, float)) and wf > 0:
+            prev_agg[(st, tp)] = prev_agg.get((st, tp), 0) + wf
+    cur_agg = {}
+    for rec in cur_fp.values():
+        tp, st, _c, _r, wf = _fp_unpack(rec)
+        if st is not None and tp and isinstance(wf, (int, float)) and wf > 0:
+            cur_agg[(st, tp)] = cur_agg.get((st, tp), 0) + wf
+    by_state = {}
+    for key in set(prev_agg) | set(cur_agg):
+        st, tp = key
+        delta = cur_agg.get(key, 0) - prev_agg.get(key, 0)
+        if abs(delta) >= 200:
+            by_state.setdefault(st, []).append((delta, tp, prev_agg.get(key, 0), cur_agg.get(key, 0)))
+    shifts = []
+    for sid, items in by_state.items():
+        outs = sorted([x for x in items if x[0] < 0], key=lambda x: x[0])
+        ins = sorted([x for x in items if x[0] > 0], key=lambda x: -x[0])
+        if not outs or not ins:
+            continue
+        score = min(abs(outs[0][0]), ins[0][0])
+        if score < 300:
+            continue
+        shifts.append({
+            "score": score,
+            "state_id": sid,
+            "state_name": ctx.state_zh(sid) or f"州{sid}",
+            "out_top": outs[:2],
+            "in_top": ins[:3],
+        })
+    shifts.sort(key=lambda x: -x["score"])
+    return shifts
+
+
+def _yoy_religion_shift_line(prev_fp, cur_fp):
+    """跨年全国劳动力信仰净消长摘要 (供改信与同化节)。"""
+    if not prev_fp or not cur_fp:
+        return None
+    p_rel, c_rel = {}, {}
+    for rec in prev_fp.values():
+        _tp, _st, _c, r, wf = _fp_unpack(rec)
+        if r and isinstance(wf, (int, float)) and wf > 0:
+            p_rel[r] = p_rel.get(r, 0) + wf
+    for rec in cur_fp.values():
+        _tp, _st, _c, r, wf = _fp_unpack(rec)
+        if r and isinstance(wf, (int, float)) and wf > 0:
+            c_rel[r] = c_rel.get(r, 0) + wf
+    deltas = []
+    for r in set(p_rel) | set(c_rel):
+        d = int(round(c_rel.get(r, 0) - p_rel.get(r, 0)))
+        if abs(d) >= 1000:
+            deltas.append((d, _religion_zh(r) or r))
+    if not deltas:
+        return None
+    gainers = sorted([x for x in deltas if x[0] > 0], key=lambda x: -x[0])[:2]
+    losers = sorted([x for x in deltas if x[0] < 0], key=lambda x: x[0])[:2]
+    bits = []
+    for d, rzh in gainers:
+        bits.append(f"{rzh}净增约{_fmt_mig_people(d)}名劳动力")
+    for d, rzh in losers:
+        bits.append(f"{rzh}净减约{_fmt_mig_people(abs(d))}名劳动力")
+    if not bits:
+        return None
+    return "跨年全国信仰消长：" + "，".join(bits) + "。"
+
+
+def _build_migration_pkg(melted, snap, ctx, rnd, country, cid, data,
+                         pops, state_ids, prev_fp, cur_fp, folder, year):
+    """构建《迁徙与蜕变》4 节高风味结构化素材包 (data["migration_pkg"])。"""
+    loc = _load_loc_all()
+    unit = currency_unit(country_obj=country)
+    laws = snap.get("active_laws") or query_laws(melted, cid)
+    insts = ctx.institution_levels(cid) or {}
+    by_state, bmap, bobjs = ctx.buildings_index(state_ids)
+    gm = build_goods_map()
+    hm = build_homeland_map() or _MELT_CULTURE_HOMELANDS
+    const_corpus = _journal._load_constitution_corpus()
+    prev_routes = _prev_magazine_routes(folder, year)
+    prim_ids = set((country or {}).get("cultures") or [])
+    flavor_sids = set()
+
+    # ---------- 1. migrants: 三级优先级漏斗 + 跨年去重 ----------
+    mig_lines = []
+    focus_sid = None
+    focus_state_zh = None
+    focus_cul_id = None
+    focus_cul_key = None
+    focus_cul_zh = None
+    featured_route_key = None
+    is_mass_migration = False
+    has_compare = False
+
+    mm_in = [x for x in (snap.get("mass_migrations") or [])
+             if x.get("direction") == "inbound"]
+    msum = snap.get("migration_summary") or {}
+    top_in = msum.get("top_inbound_states") or []
+
+    picked_mm = None
+    if mm_in:
+        fresh_mm = [x for x in mm_in
+                    if f"mass|{x.get('target_state_id')}|{x.get('culture_id')}" not in prev_routes]
+        cand_mm = fresh_mm or mm_in
+        picked_mm = cand_mm[0]
+        is_mass_migration = True
+        focus_sid = picked_mm.get("target_state_id")
+        focus_state_zh = picked_mm.get("target_state") or ctx.state_zh(focus_sid)
+        focus_cul_id = picked_mm.get("culture_id")
+        focus_cul_key = picked_mm.get("culture_key")
+        focus_cul_zh = picked_mm.get("culture_zh") or "外邦"
+        featured_route_key = f"mass|{focus_sid}|{focus_cul_id}"
+        oc = picked_mm.get("origin_country") or "海外"
+        ann_in = picked_mm.get("annual_in_people") or 0
+        mig_lines.append(
+            f"【跨国大规模移民潮】大批{focus_cul_zh}人正自{oc}涌向{focus_state_zh}，"
+            f"该州全年迁入约{_fmt_mig_people(ann_in)}人。")
+        if len(mm_in) >= 2:
+            o2 = mm_in[1] if mm_in[0] is picked_mm else mm_in[0]
+            mig_lines.append(
+                f"同期另一股大规模移民潮：{o2.get('culture_zh') or '外邦'}人自"
+                f"{o2.get('origin_country') or '海外'}涌入{o2.get('target_state')}，"
+                f"全年迁入约{_fmt_mig_people(o2.get('annual_in_people') or 0)}人。")
+    elif top_in:
+        fresh_in = [x for x in top_in
+                    if f"inbound|{x.get('state_id')}" not in prev_routes]
+        st_in = (fresh_in or top_in)[0]
+        focus_sid = st_in.get("state_id")
+        focus_state_zh = st_in.get("state") or ctx.state_zh(focus_sid)
+        featured_route_key = f"inbound|{focus_sid}"
+        ann_in = st_in.get("annual_in") or 0
+        src_parts = []
+        if st_in.get("foreign_countries"):
+            src_parts.append(f"海外来自{'、'.join(st_in['foreign_countries'][:3])}")
+        if st_in.get("domestic_states"):
+            dnames = [d.get("state") for d in st_in["domestic_states"][:3] if d.get("state")]
+            if dnames:
+                src_parts.append(f"国内自{'、'.join(dnames)}等{st_in.get('domestic_count') or len(dnames)}州迁入")
+        src_txt = f"（{'；'.join(src_parts)}）" if src_parts else ""
+        mig_lines.append(
+            f"【热门迁入潮】{focus_state_zh}全年迁入约{_fmt_mig_people(ann_in)}人{src_txt}。")
+        # 挑一个来源州做推拉对比
+        origin_sid = None
+        if st_in.get("domestic_states"):
+            origin_sid = st_in["domestic_states"][0].get("state_id")
+        elif st_in.get("foreign_states"):
+            origin_sid = st_in["foreign_states"][0].get("state_id")
+        if origin_sid is not None:
+            o_sobj = ctx.state_object(origin_sid) or {}
+            t_sobj = ctx.state_object(focus_sid) or {}
+            o_ps = o_sobj.get("pop_statistics") or {}
+            t_ps = t_sobj.get("pop_statistics") or {}
+            ow, tw = o_ps.get("wage"), t_ps.get("wage")
+            ou = o_ps.get("population_unemployed_workforce")
+            tu = t_ps.get("population_unemployed_workforce")
+            o_zh = ctx.state_zh(origin_sid) or "迁出地"
+            cmp_bits = []
+            if isinstance(ow, (int, float)) and isinstance(tw, (int, float)) and ow > 0:
+                cmp_bits.append(f"工钱水平：{o_zh}工资指数约{ow:.0f}，{focus_state_zh}约{tw:.0f}")
+            if isinstance(ou, (int, float)) and isinstance(tu, (int, float)):
+                cmp_bits.append(f"失业劳动力：{o_zh}约{int(round(ou)):,}人，{focus_state_zh}约{int(round(tu)):,}人")
+            o_evs = _state_eligible_voter_stats(o_ps)
+            t_evs = _state_eligible_voter_stats(t_ps)
+            if o_evs.get("fully_accepted_pct") is not None and t_evs.get("fully_accepted_pct") is not None:
+                cmp_bits.append(
+                    f"完全接纳人口占比：{o_zh}约{o_evs['fully_accepted_pct']}%，"
+                    f"{focus_state_zh}约{t_evs['fully_accepted_pct']}%")
+            if cmp_bits:
+                has_compare = True
+                mig_lines.append("迁出地与迁入地推拉对照：" + "；".join(cmp_bits) + "。")
+    else:
+        # 兜底: 去重后的大额迁出桶
+        raw_migs = [r for r in (data.get("migrations") or [])
+                    if f"bucket|{r.get('origin_state')}|{r.get('target_state')}|{r.get('culture_id')}" not in prev_routes]
+        raw_migs = raw_migs or (data.get("migrations") or [])
+        if raw_migs:
+            r0 = raw_migs[0]
+            focus_sid = r0.get("target_state")
+            focus_state_zh = r0.get("target_name") or ctx.state_zh(focus_sid)
+            focus_cul_id = r0.get("culture_id")
+            focus_cul_key = r0.get("culture_key")
+            focus_cul_zh = r0.get("culture_zh")
+            featured_route_key = f"bucket|{r0.get('origin_state')}|{focus_sid}|{focus_cul_id}"
+            for r in raw_migs[:3]:
+                cul = r.get("culture_zh") or ""
+                rel = r.get("religion_zh") or ""
+                who = f"的{rel}{cul}人" if (rel and cul) else (f"的{cul}人" if cul else "")
+                acc = _journal.ACCEPTANCE_NAMES.get(r.get("target_acceptance_status"), "")
+                acc_s = f"，在新家园接受度为{acc}" if acc else ""
+                mig_lines.append(
+                    f"- 从{r.get('origin_state')}迁入{r.get('target_name')}{who}，"
+                    f"约{_fmt_mig_people(r.get('num_people') or 0)}人{acc_s}。")
+
+    # 补充全国移民总势与迁入州抵达方式/招工建筑/代表移民 POP + 衣食住行
+    if msum.get("total_annual_in", 0) >= 1000:
+        net = msum.get("net_annual") or 0
+        net_s = (f"，跨国净{'迁入' if net > 0 else '迁出'}约{_fmt_mig_people(abs(net))}人"
+                 if abs(net) >= 1000 else "")
+        mig_lines.append(
+            f"全国人口流动背景：各州全年合计迁入约{_fmt_mig_people(msum['total_annual_in'])}人、"
+            f"迁出约{_fmt_mig_people(msum.get('total_annual_out') or 0)}人{net_s}。")
+
+    mig_pop = None
+    if focus_sid is not None:
+        flavor_sids.add(focus_sid)
+        f_sobj = ctx.state_object(focus_sid) or {}
+        f_ps = f_sobj.get("pop_statistics") or {}
+        arr_txt, emp_line = _state_arrival_and_employer(
+            melted, ctx, cid, focus_sid, f_sobj, by_state, bmap, bobjs, loc, gm, pops)
+        if arr_txt:
+            mig_lines.append(f"抵达通道：{focus_state_zh}交通条件允许移民{arr_txt}。")
+        if emp_line:
+            mig_lines.append(f"当地主要招工去处：{emp_line}")
+        if is_mass_migration:
+            tw = f_ps.get("wage")
+            tu = f_ps.get("population_unemployed_workforce")
+            t_evs = _state_eligible_voter_stats(f_ps)
+            f_bits = []
+            if isinstance(tw, (int, float)) and tw > 0:
+                f_bits.append(f"州工资指数约{tw:.0f}")
+            if isinstance(tu, (int, float)):
+                f_bits.append(f"失业劳动力仅约{int(round(tu)):,}人")
+            if t_evs.get("fully_accepted_pct") is not None:
+                f_bits.append(f"完全接纳人口占比约{t_evs['fully_accepted_pct']}%")
+            if f_bits:
+                has_compare = True
+                mig_lines.append(f"{focus_state_zh}拉力条件：" + "，".join(f_bits) + "。")
+        # 从迁入州挑选代表移民 POP (优先同文化或非主体文化)
+        st_pops = [(pid, o) for pid, o in pops.items()
+                   if o.get("location") == focus_sid and _pool_workforce_ok(o)]
+        if focus_cul_id is not None:
+            same_c = [x for x in st_pops if x[1].get("culture") == focus_cul_id]
+        else:
+            same_c = []
+        non_prim = [x for x in st_pops if x[1].get("culture") not in prim_ids]
+        cand_mp = same_c or non_prim or st_pops
+        if cand_mp:
+            cand_mp.sort(key=lambda x: -(x[1].get("workforce") or 0))
+            mig_pop = cand_mp[0]
+            mpid, mpo = mig_pop
+            if focus_cul_id is None:
+                focus_cul_id = mpo.get("culture")
+                focus_cul_key = culture_id_to_key(focus_cul_id)
+                focus_cul_zh = culture_id_to_name(focus_cul_id)
+            mig_lines.append("【移民代表切片】" + _pool_pop_text(mpid, mpo, ctx, loc, unit=unit, snap=snap))
+            mig_lines.extend(_pool_consumption_basket_lines(
+                snap, ctx, mpo, unit, f"{year}|{cid}|mig_rep|{mpid}", flavor=True))
+
+    # ---------- 2. transformed: 同 ID 转变 + 州级职业大转型双轨 ----------
+    trans_lines = []
+    trans_track = None
+    trans_sid = None
+    trans_cul_key = None
+    trans_has_up = False
+    trans_has_down = False
+    pros = sorted(data.get("promotions") or [], key=lambda x: -(x.get("workforce") or 0))
+    big_pros = [p for p in pros if (p.get("workforce") or 0) >= 50]
+    shifts = _state_level_occ_shifts(prev_fp, cur_fp, ctx)
+    _SRANK = {"slaves": 0, "peasants": 0, "laborers": 0,
+              "farmers": 1, "soldiers": 1, "machinists": 1, "clerks": 1,
+              "shopkeepers": 2, "clergymen": 2, "officers": 2,
+              "academics": 2, "bureaucrats": 2, "engineers": 2,
+              "aristocrats": 3, "capitalists": 3}
+
+    if shifts and (not big_pros or shifts[0]["score"] >= 1000):
+        trans_track = "state_shift"
+        sh = shifts[0]
+        trans_sid = sh["state_id"]
+        flavor_sids.add(trans_sid)
+        out_txt = "、".join(
+            f"{_journal.POP_TYPE_NAMES.get(tp, tp)}减少约{_fmt_mig_people(abs(d))}人"
+            for d, tp, _p, _c in sh["out_top"])
+        in_txt = "、".join(
+            f"{_journal.POP_TYPE_NAMES.get(tp, tp)}增加约{_fmt_mig_people(d)}人"
+            for d, tp, _p, _c in sh["in_top"])
+        trans_lines.append(
+            f"【年度产业转型潮】{sh['state_name']}本年出现大规模转行潮："
+            f"{out_txt}；与此同时，{in_txt}。")
+        in_tp = sh["in_top"][0][1]
+        out_tp = sh["out_top"][0][1]
+        if _SRANK.get(in_tp, 1) > _SRANK.get(out_tp, 0):
+            trans_has_up = True
+            trans_lines.append(f"整体流向：由{_journal.POP_TYPE_NAMES.get(out_tp, out_tp)}转向"
+                               f"{_journal.POP_TYPE_NAMES.get(in_tp, in_tp)}（阶层跃升）。")
+        elif _SRANK.get(in_tp, 1) < _SRANK.get(out_tp, 0):
+            trans_has_down = True
+            trans_lines.append(f"整体流向：由{_journal.POP_TYPE_NAMES.get(out_tp, out_tp)}转向"
+                               f"{_journal.POP_TYPE_NAMES.get(in_tp, in_tp)}（生计下沉）。")
+        # 抽一个新职业 POP + 一个旧职业对照 POP
+        in_pops = [(pid, o) for pid, o in pops.items()
+                   if o.get("location") == trans_sid and o.get("type") == in_tp and _pool_workforce_ok(o)]
+        out_pops = [(pid, o) for pid, o in pops.items()
+                    if o.get("location") == trans_sid and o.get("type") == out_tp and _pool_workforce_ok(o)]
+        if in_pops:
+            in_pops.sort(key=lambda x: -(x[1].get("workforce") or 0))
+            ipid, io = in_pops[0]
+            trans_cul_key = culture_id_to_key(io.get("culture"))
+            trans_lines.append("【转入新行当代表】" + _pool_pop_text(ipid, io, ctx, loc, unit=unit, snap=snap))
+            wp = io.get("workplace")
+            if wp is not None and wp in bobjs:
+                try:
+                    tsobj = ctx.state_object(trans_sid) or {}
+                    hub = _hub_name_for(tsobj, _hub_for_building(bmap.get(wp))) if bmap.get(wp) else None
+                    trans_lines.append("新行当工作场所：" + _pool_building_text(
+                        melted, ctx, cid, wp, bobjs[wp], loc, gm, pops=pops, place=hub))
+                except Exception:
+                    pass
+            jsat = io.get("job_satisfaction")
+            if isinstance(jsat, (int, float)):
+                sat_zh = "颇为满意" if jsat > 0.2 else ("尚算安稳" if jsat >= -0.1 else "怨言颇多")
+                trans_lines.append(f"职业满意度：{sat_zh}。")
+            trans_lines.extend(_pool_consumption_basket_lines(
+                snap, ctx, io, unit, f"{year}|{cid}|mig_trans|{ipid}", flavor=True))
+        if out_pops:
+            out_pops.sort(key=lambda x: -(x[1].get("workforce") or 0))
+            opid, oo = out_pops[0]
+            trans_lines.append("【旧行当对照】" + _pool_pop_text(opid, oo, ctx, loc, unit=unit, snap=snap))
+    elif pros:
+        trans_track = "promotions"
+        for p in pros[:3]:
+            old_k, new_k = p.get("old_type"), p.get("new_type")
+            old = _journal.POP_TYPE_NAMES.get(old_k, old_k or "未知职业")
+            new = _journal.POP_TYPE_NAMES.get(new_k, new_k or "未知职业")
+            st_nm = p.get("state_name") or p.get("state") or "未知州"
+            if trans_sid is None and p.get("state") is not None:
+                trans_sid = p.get("state")
+                flavor_sids.add(trans_sid)
+            if trans_cul_key is None and p.get("culture_key"):
+                trans_cul_key = p.get("culture_key")
+            orank, nrank = _SRANK.get(old_k), _SRANK.get(new_k)
+            if orank is not None and nrank is not None:
+                if nrank > orank:
+                    shift_s, trans_has_up = "（阶层跃升）", True
+                elif nrank < orank:
+                    shift_s, trans_has_down = "（生计下沉）", True
+                else:
+                    shift_s, trans_has_down = "（同行当转换）", True
+            else:
+                shift_s = ""
+            who = f"{p.get('religion_zh') or ''}{p.get('culture_zh') or ''}人群中的" if (p.get("culture_zh") or p.get("religion_zh")) else ""
+            wf = p.get("workforce")
+            wf_s = f"{int(round(wf)):,}名劳动力" if isinstance(wf, (int, float)) else "部分劳动力"
+            trans_lines.append(f"- {st_nm}的{who}{wf_s}由{old}转为{new}{shift_s}。")
+
+    # ---------- 3. assimilation: 改信与同化生态卡 ----------
+    assim_lines = []
+    assim_sids = []
+    assim_cul_key = None
+    assim_homeland = False
+    cit_l = next((l for l in _POOL_CITIZENSHIP_LAWS if l in laws), None)
+    ch_l = next((l for l in _POOL_CHURCH_LAWS if l in laws), None)
+    edu_l = next((l for l in _POOL_EDUCATION_LAWS if l in laws), None)
+    mig_l = next((l for l in _POOL_MIGRATION_LAWS if l in laws), None)
+    law_bits = []
+    if cit_l:
+        cr = _POOL_CITIZENSHIP_RULES.get(cit_l) or const_corpus.get(cit_l) or ""
+        law_bits.append(f"公民权法：{loc.get(cit_l, _journal.law_zh(cit_l))}" + (f"（{cr.rstrip('。')}）" if cr else ""))
+    if ch_l:
+        chr_s = _pool_church_rule_text(ch_l, snap.get("religion")) or const_corpus.get(ch_l) or ""
+        law_bits.append(f"政教关系：{loc.get(ch_l, _journal.law_zh(ch_l))}" + (f"（{chr_s.rstrip('。')}）" if chr_s else ""))
+    if edu_l:
+        sch_lv = insts.get("institution_schools")
+        lv_s = f"，教育机构投入{_journal._institution_level_zh(sch_lv)}" if sch_lv else ""
+        law_bits.append(f"教育制度：{loc.get(edu_l, _journal.law_zh(edu_l))}{lv_s}")
+    if mig_l:
+        law_bits.append(f"移民控制：{loc.get(mig_l, _journal.law_zh(mig_l))}")
+    if law_bits:
+        assim_lines.append("【现行制度背景】" + "；".join(law_bits) + "。")
+    yoy_rel = _yoy_religion_shift_line(prev_fp, cur_fp)
+    if yoy_rel:
+        assim_lines.append(yoy_rel)
+    # 挑出劳动力较大且具代表性的改信/同化 POP
+    conv_pops = [(pid, o) for pid, o in pops.items()
+                 if _pool_workforce_ok(o) and (o.get("conversion_religion") or o.get("assimilation_culture"))]
+    conv_pops.sort(key=lambda x: (1 if x[1].get("workplace") is not None else 0,
+                                  1 if (x[1].get("conversion_religion") and x[1].get("assimilation_culture")) else 0,
+                                  x[1].get("workforce") or 0), reverse=True)
+    if conv_pops:
+        assim_lines.append("正在改信或同化的具体人群：")
+        for pid, o in conv_pops[:3]:
+            csid = o.get("location")
+            if csid is not None:
+                assim_sids.append(csid)
+                flavor_sids.add(csid)
+            ck = culture_id_to_key(o.get("culture"))
+            if assim_cul_key is None and ck:
+                assim_cul_key = ck
+            rk = ctx.state_region_key(csid) if csid is not None else None
+            is_hl = bool(rk and ck and ck in (hm.get(rk) or ()))
+            if is_hl:
+                assim_homeland = True
+            hl_tag = "（世居本土族群）" if is_hl else "（外来移居族群）"
+            dirs = []
+            if o.get("conversion_religion"):
+                dirs.append(f"正改信{_religion_zh(o['conversion_religion'])}")
+            if o.get("assimilation_culture") is not None:
+                ac_zh = culture_id_to_name(o["assimilation_culture"])
+                if ac_zh:
+                    dirs.append(f"正同化为{ac_zh}人")
+            wp = o.get("workplace")
+            wp_zh = _building_type_zh(bmap.get(wp)) if (wp is not None and bmap.get(wp)) else None
+            wp_s = f"，供职于{wp_zh}" if wp_zh else ""
+            base = _pool_pop_text(pid, o, ctx, loc, unit=unit, snap=snap).rstrip("。")
+            assim_lines.append(f"- {base}{hl_tag}{wp_s}，{'、'.join(dirs)}。")
+        # 附首个改信州的教派/族群政力背景
+        if assim_sids:
+            c_sobj = ctx.state_object(assim_sids[0]) or {}
+            assim_lines.extend(_state_pol_str_contrast(c_sobj, loc)[:1])
+
+    # ---------- 4. newhome: 新家园与乡愁对照卡 ----------
+    nh_lines = []
+    nh_has_nativist = False
+    if focus_state_zh:
+        nh_lines.append(f"【新家园落脚州】{focus_state_zh}"
+                        + (f"（聚焦{focus_cul_zh}移民族群）" if focus_cul_zh else "") + "。")
+    if focus_sid is not None:
+        f_sobj = ctx.state_object(focus_sid) or {}
+        nh_lines.extend(_state_culture_gap_lines(f_sobj, focus_cul_id, prim_ids))
+        # 本州文化社区现状
+        _, cc_by_st = ctx.cultural_communities([focus_sid])
+        ccs = [c for c in (cc_by_st.get(focus_sid) or []) if c.get("culture_id") not in prim_ids]
+        if ccs:
+            cc_names = []
+            for c in ccs[:6]:
+                cn = culture_id_to_name(c.get("culture_id"))
+                if cn and cn not in cc_names:
+                    cc_names.append(cn)
+            if cc_names:
+                nh_lines.append(f"本州已形成的外来文化聚居社区包括：{'、'.join(cc_names[:5])}等。")
+    if mig_l:
+        nh_lines.append(f"现行移民控制法：{loc.get(mig_l, _journal.law_zh(mig_l))}。")
+    # 排外/多元族群政治运动
+    id_movs = [mv for mv in (snap.get("political_movements") or [])
+               if any(k in str(mv.get("type") or "") for k in ("cultural", "religious"))]
+    if id_movs:
+        nh_has_nativist = True
+        import movement_slogans as _ms
+        m0 = id_movs[0]
+        nh_lines.append(
+            f"当地涉族群与身份的政治运动：{_movement_phrase(m0)}，"
+            f"大众支持率{round(m0.get('popular_pct') or 0, 1)}%。")
+        _sl = _format_movement_slogan_line(m0, snap, max_count=1, seed_tag=f"newhome|{focus_sid}")
+        if _sl:
+            nh_lines.append(_sl)
+    # 若有第二位同州移民家庭切片, 补灶火饭食与居所出行
+    if focus_sid is not None:
+        nh_cands = [(pid, o) for pid, o in pops.items()
+                    if o.get("location") == focus_sid and _pool_workforce_ok(o)
+                    and o.get("culture") not in prim_ids
+                    and (mig_pop is None or pid != mig_pop[0])]
+        if nh_cands:
+            nh_cands.sort(key=lambda x: -(x[1].get("workforce") or 0))
+            npid, npo = nh_cands[0]
+            nh_lines.append("【异乡门户生活切片】" + _pool_pop_text(npid, npo, ctx, loc, unit=unit, snap=snap))
+            nh_lines.extend(_pool_consumption_basket_lines(
+                snap, ctx, npo, unit, f"{year}|{cid}|newhome|{npid}", flavor=True))
+
+    return {
+        "focus_state_id": focus_sid,
+        "focus_state_name": focus_state_zh,
+        "focus_culture_id": focus_cul_id,
+        "focus_culture_key": focus_cul_key,
+        "focus_culture_zh": focus_cul_zh,
+        "featured_route_key": featured_route_key,
+        "is_mass_migration": is_mass_migration,
+        "has_compare": has_compare,
+        "migrants_lines": mig_lines,
+        "transformed": {
+            "track": trans_track,
+            "state_id": trans_sid,
+            "culture_key": trans_cul_key,
+            "has_up": trans_has_up,
+            "has_down": trans_has_down,
+            "lines": trans_lines,
+        } if trans_lines else None,
+        "assimilation": {
+            "state_ids": assim_sids,
+            "culture_key": assim_cul_key,
+            "homeland": assim_homeland,
+            "has_law": bool(law_bits),
+            "lines": assim_lines,
+        } if assim_lines else None,
+        "newhome": {
+            "state_id": focus_sid,
+            "culture_key": focus_cul_key,
+            "has_nativist": nh_has_nativist,
+            "lines": nh_lines,
+        } if nh_lines else None,
+        "flavor_sids": sorted(flavor_sids),
+    }
+
+
 def build_magazine_data(melted, snap, folder, year, ctx=None,
                         pool_override=None, pool_size=3):
     """汇总杂志数据 (全部来自真实存档, 采样由 year 播种保证同年稳定)。
@@ -15418,17 +17578,25 @@ def build_magazine_data(melted, snap, folder, year, ctx=None,
     data["ships"] = (parse_ships(melted, country_ids=naval_cids,
                                  formations=formations) if naval_cids else [])
 
-    # 玩家州迁移记录 (migration_buckets)
+    # 玩家州迁移记录 (migration_buckets 降级为细粒度参考, 按人数降序)
     mig = []
     for sid in state_ids:
         sobj = ctx.state_object(sid)
         if not sobj:
             continue
-        mig.extend(_migration_records_zh(melted, sobj))
+        mig.extend(_migration_records_zh(melted, sobj, ctx=ctx, origin_sid=sid))
+    mig.sort(key=lambda x: -(x.get("num_people") or 0))
     data["migrations"] = mig
 
-    # POP 单次扫描: 指纹导出 + 跨年比对 + 分类样本
+    # POP 单次扫描: 指纹导出 + 跨年比对 + 分类样本 + 1.15 接受度推断
     pops = ctx.player_pops(state_ids)
+    try:
+        _c_obj = _find_country_by_id(melted, cid) if cid is not None else None
+        ctx.enrich_pops_acceptance(
+            pops, _c_obj, snap.get("active_laws") or query_laws(melted, cid),
+            state_ids=state_ids)
+    except Exception:
+        pass
     export_pop_fingerprint(pops, folder, year)
 
     # 新家园接受度: 按 (目标州, 文化id) 汇总同文化POP的接受状态,
@@ -15629,7 +17797,9 @@ def build_magazine_data(melted, snap, folder, year, ctx=None,
             dev = sobj.get("devastation")
             if isinstance(dev, (int, float)):
                 entry["devastation"] = round(float(dev), 3)
-            pol = sobj.get("pollution")
+            pol = ctx.pollution_map().get(sobj.get("region"))
+            if pol is None:
+                pol = sobj.get("pollution")
             if isinstance(pol, (int, float)):
                 entry["pollution"] = round(float(pol), 3)
             war_states.append(entry)
@@ -15658,6 +17828,14 @@ def build_magazine_data(melted, snap, folder, year, ctx=None,
         country_obj = _find_country_by_id(melted, cid)
     except Exception:
         country_obj = None
+    # 《迁徙与蜕变》高风味素材包 (大规模移民/推拉对比/跨年州级转型/改信生态/新家园对照)
+    try:
+        data["migration_pkg"] = _build_migration_pkg(
+            melted, snap, ctx, rnd, country_obj, cid, data,
+            pops, state_ids, prev_fp, cur_fp, folder, year)
+    except Exception as _e:
+        print(f"[magazine] migration_pkg 构建失败: {_e}")
+        data["migration_pkg"] = None
     # 州情风味层: 为抽样州构建州情档案 (兜底文章/各文章池共用口径)
     try:
         price_map2 = _market_price_map(melted, country_obj)
@@ -15677,6 +17855,9 @@ def build_magazine_data(melted, snap, folder, year, ctx=None,
     for r in data.get("migrations") or []:
         if isinstance(r, dict) and r.get("target_state") is not None:
             flavor_sids.add(r["target_state"])
+    for _fsid in ((data.get("migration_pkg") or {}).get("flavor_sids") or []):
+        if _fsid is not None:
+            flavor_sids.add(_fsid)
     for st2 in data.get("war_states") or []:
         # 只对玩家州建州情档案: 外国战场州无玩家 POP/建筑上下文, 风味层跳过
         if st2.get("id") is not None and st2["id"] in player_sids:
@@ -17105,15 +19286,30 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
         melted, cid, snap.get("save_date") or snap.get("date"),
         prev_snap=prev_snap, active_laws=active_laws,
         laws_in_progress=laws_ip, laws_enacted=enacted)
+    ctx.ensure_culture_map()
+    _player_pops = ctx.player_pops(state_ids)
+    ctx.enrich_pops_acceptance(_player_pops, country, active_laws,
+                               state_ids=state_ids)
     pops = ctx.aggregate_pops(state_ids)
     prim_cultures = _get_primary_cultures(melted, state_ids)
-    snap["states"] = ctx.player_states(state_ids)
-    # 本国各州迁出记录 (migration_buckets): 报纸移民动向与杂志共用同一批明细
+    _insts = ctx.institution_levels(cid)
+    _techs = ctx.technologies(cid)
+    snap["states"] = ctx.player_states(
+        state_ids, laws=active_laws, insts=_insts, techs=_techs)
+    # 本国人口流动三层采集: 大规模移民 + 年化主账 + 待迁零头桶明细
+    _mm_list, _mig_sum, _rec_cc = _collect_migration_overview(
+        melted, ctx, state_ids, cid, snap.get("country_names"),
+        country=country, report_year=_report_year)
+    snap["mass_migrations"] = _mm_list
+    snap["migration_summary"] = _mig_sum
+    snap["recent_communities"] = _rec_cc
     _migrations = []
     for _sid in state_ids:
         _sobj = ctx.state_object(_sid)
         if _sobj:
-            _migrations.extend(_migration_records_zh(melted, _sobj))
+            _migrations.extend(_migration_records_zh(
+                melted, _sobj, ctx=ctx, origin_sid=_sid))
+    _migrations.sort(key=lambda x: -(x.get("num_people") or 0))
     snap["migrations"] = _migrations
     # 行政区划称谓随「该州是否已建制」而非全国政体: 殖民地一律称殖民地。
     for _st in snap["states"]:
@@ -18971,6 +21167,8 @@ def _extract_election(melted, cid, igs):
             members = [g.get("definition") for g in igs or []
                        if g.get("party_id") == pid and g.get("definition")]
         definition = pobj.get("definition")
+        mom = pobj.get("momentum")
+        nv = pobj.get("last_num_voters")
         rows.append({
             "party_id": pid,
             "definition": definition,
@@ -18979,6 +21177,8 @@ def _extract_election(melted, cid, igs):
                      or definition or "政党"),
             "votes": int(round(count)),
             "members": members,
+            "momentum": round(float(mom), 2) if isinstance(mom, (int, float)) else None,
+            "num_voters": int(round(float(nv) * _POP_SCALE)) if isinstance(nv, (int, float)) else None,
         })
     if not rows:
         return None
@@ -18990,6 +21190,8 @@ def _extract_election(melted, cid, igs):
         "last_election": entry.get("last_election"),
         "next_election": entry.get("next_election"),
         "confidence": entry.get("electoral_confidence"),
+        "campaign_period": bool(entry.get("campaign_period")),
+        "government_reform": bool(entry.get("government_reform")),
         "total_votes": total,
         "parties": rows,
     }
@@ -19383,6 +21585,10 @@ def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
     if pops is None:
         ctx.set_social_hierarchy(snap.get("player_tag"))
         pops = ctx.player_pops(state_ids)
+        if country is not None:
+            ctx.enrich_pops_acceptance(
+                pops, country, snap.get("active_laws") or [],
+                state_ids=state_ids)
     if buildings is None:
         buildings = ctx.buildings_index(state_ids)
     by_state, bmap, objs = buildings
@@ -19446,23 +21652,65 @@ def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
     if rad_pct >= 0.05:
         lines.append(f"- {div}情·政情：激进派占比约{rad_pct:.1f}%，"
                      f"属「{_STATE_TURMOIL_ZH[min(band_n, 3)]}」。")
-    _mig_flows = {}
-    for _r in _migration_records_zh(melted, sobj):
-        _t = _r.get("target_name")
-        _n = _r.get("num_people")
-        if _t and isinstance(_n, (int, float)) and _n >= 1:
-            _mig_flows[_t] = _mig_flows.get(_t, 0) + int(_n)
-    if _mig_flows:
-        _top = sorted(_mig_flows.items(), key=lambda kv: -kv[1])[:2]
-        _txt = "、".join(f"{n:,}人移居{t}" for t, n in _top)
-        lines.append(f"- {div}情·迁移：{state_zh}有{_txt}。")
+    # 州情·迁移: 优先大规模移民潮 → 年化迁入/迁出主账 → 较大待迁桶兜底
+    _mm_s = sobj.get("mass_migration")
+    _em_s = (sobj.get("last_week_pop_migration_statistics")
+             or sobj.get("pop_migration_statistics") or {})
+    _wi_s = float(_em_s.get("weekly_immigration") or 0.0) if isinstance(_em_s, dict) else 0.0
+    _we_s = float(_em_s.get("weekly_emigration") or 0.0) if isinstance(_em_s, dict) else 0.0
+    _ann_in_s = int(round(_wi_s * _POP_SCALE * 52))
+    _ann_out_s = int(round(_we_s * _POP_SCALE * 52))
+    if isinstance(_mm_s, dict) and _mm_s.get("culture") is not None:
+        _cul_s = culture_id_to_name(_mm_s.get("culture")) or "外邦"
+        _cnames_s = snap.get("country_names") or {}
+        _src_c = (_cnames_s.get(_mm_s.get("country"))
+                  or _cnames_s.get(str(_mm_s.get("country"))) or "海外")
+        _in_part = f"，全年迁入约{_fmt_mig_people(_ann_in_s)}人" if _ann_in_s >= 500 else ""
+        lines.append(f"- {div}情·迁移：{state_zh}正值大规模移民潮，"
+                     f"大批{_cul_s}人自{_src_c}涌入{_in_part}。")
+    elif _ann_in_s >= 1000 or _ann_out_s >= 1000:
+        _mbits = []
+        if _ann_in_s >= 1000:
+            _srcs = []
+            for _s0 in (_em_s.get("immigration_states") or [])[:4]:
+                _sn = ctx.state_zh(_s0)
+                if _sn and _sn not in _srcs:
+                    _srcs.append(_sn)
+            _src_s = f"（来自{'、'.join(_srcs[:3])}等地）" if _srcs else ""
+            _mbits.append(f"全年迁入约{_fmt_mig_people(_ann_in_s)}人{_src_s}")
+        if _ann_out_s >= 1000:
+            _dsts = []
+            for _s0 in (_em_s.get("emigration_states") or [])[:3]:
+                _sn = ctx.state_zh(_s0)
+                if _sn and _sn not in _dsts:
+                    _dsts.append(_sn)
+            _dst_s = f"（主要流向{'、'.join(_dsts[:2])}）" if _dsts else ""
+            _mbits.append(f"全年迁出约{_fmt_mig_people(_ann_out_s)}人{_dst_s}")
+        lines.append(f"- {div}情·迁移：{state_zh}{'，'.join(_mbits)}。")
+    else:
+        _mig_flows = {}
+        for _r in _migration_records_zh(melted, sobj, ctx=ctx, origin_sid=sid):
+            _t = _r.get("target_name")
+            _n = _r.get("num_people")
+            if _t and isinstance(_n, (int, float)) and _n >= 100:
+                _mig_flows[_t] = _mig_flows.get(_t, 0) + int(_n)
+        if _mig_flows:
+            _top = sorted(_mig_flows.items(), key=lambda kv: -kv[1])[:2]
+            _txt = "、".join(f"{_fmt_mig_people(n)}人移居{t}" for t, n in _top)
+            lines.append(f"- {div}情·迁移：{state_zh}有{_txt}。")
     try:
-        poll = _state_region_pollution_map(melted).get(sobj.get("region"))
+        poll = ctx.pollution_map().get(sobj.get("region"))
         if isinstance(poll, (int, float)):
-            band = _state_pollution_band(poll)
-            phrase = _STATE_POLLUTION_PHRASES.get(band, "")
-            lines.append(f"- {div}情·环境：{phrase}，污染影响{band}。"
-                         if phrase else f"- {div}情·环境：污染影响{band}。")
+            _laws = snap.get("active_laws") or []
+            _insts = ctx.institution_levels(cid)
+            _techs = snap.get("tech_keys") or ctx.technologies(cid)
+            _mit = _pollution_mitigation(
+                _laws,
+                _insts.get("institution_health_system", 0),
+                "modern_sewerage" in _techs,
+                incorp,
+            )
+            lines.append(_format_pollution_state_line(poll, _mit, div=div))
     except Exception:
         pass
     # 荒废度: 一句短语 + 档位 (与路网同口径; 仅在有实际荒废时写)
@@ -22079,10 +24327,10 @@ def _simulate_epidemic_year(melted, snap, ctx, year, ledger):
     adj = _state_adjacency()
     owners = _region_owner_map(melted)
     loc = _load_loc_all()
-    pollution_map = _state_region_pollution_map(melted)
+    pollution_map = ctx.pollution_map()
     laws = query_laws(melted, cid) or []
-    insts = _country_institution_levels(melted, cid) or {}
-    techs = _country_technologies(melted, cid) or []
+    insts = ctx.institution_levels(cid) or {}
+    techs = ctx.technologies(cid) or []
     health_law = next((l for l in laws if l in _POOL_HEALTH_LAWS), None)
     health_inv = insts.get("institution_health_system", 0)
     m_base, m_inst, mitig_techs = _epidemic_mitigation_bits(
@@ -22106,11 +24354,14 @@ def _simulate_epidemic_year(melted, snap, ctx, year, ledger):
         ps = (sobj or {}).get("pop_statistics") or {}
         pop = sum(ps.get(k) or 0 for k in _POP_STRATA_KEYS)
         workforce = sum(ps.get(k) or 0 for k in _POP_WORKFORCE_KEYS)
-        pollution = pollution_map.get(rk) or 0.0
+        pollution_raw = pollution_map.get(rk) or 0.0
         if rk not in harvest_cache:
             harvest_cache[rk] = _harvest_conditions_for(melted, rk)
         incorporation = (sobj or {}).get("incorporation")
         incorporated = incorporation is None or incorporation >= 1.0
+        _poll_mit = _pollution_mitigation(
+            laws, health_inv, "modern_sewerage" in techs, incorporation)
+        pollution = _effective_pollution(pollution_raw, _poll_mit)
         m_state = m_base + (m_inst if incorporated else 0.0)
         name_of[sid] = ctx.state_zh(sid) or loc.get(rk) or ""
         state_ctx[sid] = {

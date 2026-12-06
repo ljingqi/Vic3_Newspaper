@@ -762,10 +762,10 @@ MAGAZINE_VOICE_MAP = {
     "letters": "feature_report",
     "turmoil": "social_chronicle",
     "service": "social_chronicle",
-    "voting": "social_chronicle",
+    "voting": "civic_politics",
     "price": "social_chronicle",
     "disease": "social_chronicle",
-    "migration_change": "social_chronicle",
+    "migration_change": "migration_portrait",
     "crime": "legal_nonfiction",
     "crime_big": "legal_nonfiction",
     "crime_small_a": "legal_nonfiction",
@@ -890,6 +890,20 @@ def extract_magazine_signals(
     # 疫情进程信号
     disease_ongoing = not any(w in facts for w in ("入尾", "尾声", "已平息", "渐息"))
 
+    # 移民与投票专项信号
+    mpkg = m.get("migration_pkg") or {}
+    vpkg = m.get("voting") or {}
+    v_mode = vpkg.get("contrast_mode") or ""
+    if not v_mode and article_key == "voting":
+        if "门槛内外对照" in facts:
+            v_mode = "gate_split"
+        elif "性别门槛对照" in facts:
+            v_mode = "gender_gap"
+        elif "一党制投票日" in facts or "一党制" in facts:
+            v_mode = "single_party"
+        elif "两党阵营对垒" in facts:
+            v_mode = "party_clash"
+
     return {
         "article_key": article_key,
         "section_key": section_key,
@@ -916,6 +930,18 @@ def extract_magazine_signals(
         "has_mv_events": "近期动态：" in facts,
         "transform_up": "阶层跃升" in facts,
         "transform_down": ("生计下沉" in facts) or ("同行当转换" in facts),
+        "is_mass_migration": ("大规模移民" in facts) or bool(mpkg.get("is_mass_migration")),
+        "mig_has_compare": ("推拉对照" in facts) or ("拉力条件" in facts),
+        "has_state_shift": "年度产业转型潮" in facts,
+        "assim_has_law": ("现行制度背景" in facts) or ("现行相关法律" in facts),
+        "assim_homeland": "世居本土族群" in facts,
+        "newhome_has_nativist": ("政治运动" in facts) or ("族群境遇对照" in facts),
+        "is_campaign_period": ("大选竞选期" in facts) or bool(vpkg.get("campaign_period")),
+        "is_single_party": ("一党制" in facts) or (v_mode == "single_party"),
+        "has_election_parties": ("参选政党格局" in facts) or ("竞选势头" in facts),
+        "voting_contrast_mode": v_mode,
+        "voting_has_leader": "运动代表人物" in facts,
+        "voting_has_law_progress": "立法进行中" in facts,
         "crime_type": crime_type,
         "is_crime": is_crime,
         "is_nonviolent": is_nonviolent,
@@ -1080,15 +1106,57 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
     elif article_key == "migration_change":
         if base_focus:
             clauses.append(base_focus)
-        if section_key in ("migrants", "newhome"):
-            clauses.append("带出异乡落脚的车马房舍开销、向故土亲人捎信寄钱的牵挂，以及同乡结伴搭伙、凑份互助的安身之道")
+        if section_key == "migrants":
+            if s.get("is_mass_migration"):
+                clauses.append("紧扣这场跨国大规模移民潮的来源国度、抵达口岸与迁入地招工热潮，写出大潮裹挟下具体人物的启程与落脚")
+            elif s.get("mig_has_compare"):
+                clauses.append("紧扣迁出地与迁入地在工钱、生计与社会接纳度上的真实落差，写出旅途车船与异乡落脚的切身见闻")
+            else:
+                clauses.append("带出异乡落脚的车马房舍开销、向故土亲人捎信寄钱的牵挂与同乡结伴搭伙的安身之道")
         elif section_key == "transformed":
+            if s.get("has_state_shift"):
+                clauses.append("以当地年度产业转型大潮为经，以新旧两行当具体劳作者的工场、月薪与生活落差为纬，写活转行前后的切身变化")
             if s["transform_up"] and s["transform_down"]:
                 clauses.append("按当事人的阶层走向拉开对照：跃升者写出初入新行当后的眼界开阔、家计宽展及与旧出身的微妙距离；下沉或转行者写出体面收缩、重算柴米与咬牙立身的韧性")
             elif s["transform_up"]:
                 clauses.append("写出当事人在阶层跃升后的眼界开阔、家计宽展以及与旧出身之间的微妙距离")
             elif s["transform_down"]:
                 clauses.append("写出旧行当变动后的体面收缩、重新算计柴米与咬牙立身的韧性")
+        elif section_key == "assimilation":
+            if s.get("assim_has_law"):
+                clauses.append("紧扣现行公民权、政教与教育法度及学堂投入，写出政策与学校如何重塑当事人的信仰、语言与日常称谓")
+            if s.get("assim_homeland"):
+                clauses.append("细写世居本土族群在强势文化与制度推力下面对母语、礼俗与旧信仰的抉择与张力")
+        elif section_key == "newhome":
+            if s.get("newhome_has_nativist"):
+                clauses.append("结合同州各族群在生活水平与政治话语权上的差距以及当地族群政治运动，写出新老居民在共处、竞争与互助之间的真实张力")
+            else:
+                clauses.append("借移民家庭的灶火饭食、居所器物与社区往来，写出故土记忆与异乡扎根的日常交织")
+    elif article_key == "voting":
+        if base_focus:
+            clauses.append(base_focus)
+        if section_key == "lead":
+            if s.get("has_election_parties"):
+                clauses.append("紧扣现行宪制条文、议院格局、执政联盟与在野党的得票及势头，写清制度框架下谁在掌舵、谁在争席")
+            if s.get("is_campaign_period"):
+                clauses.append("带出大选竞选期铺开时的演说、传单与街头议论氛围")
+        elif section_key == "gate":
+            clauses.append("依据当地合格选民占比、分阶层接纳度与各族群或教派的政治话语权落差，写清名义权利与实际话语权之间的层次")
+        elif section_key == "ballot":
+            vmode = s.get("voting_contrast_mode")
+            if vmode == "gate_split":
+                clauses.append("以当地拥有选票者与被门槛挡在门外者并置对照，结合各自工作场所、衣食起居与投票日见闻展开现场切片")
+            elif vmode == "gender_gap":
+                clauses.append("以步入票站的男性选民与同城有产受教却尚无投票权的女性居民并置对照，写出性别门槛在投票日的具体回响")
+            elif vmode == "single_party":
+                clauses.append("聚焦唯一合法政党主持下的投票日现场，写出动员流程、基层参与心态与体制秩序")
+            else:
+                clauses.append("以分属执政阵营与在野阵营的两位同州选民展开投票日对照，结合各自的职业处境、政党支持与切身议题写出交锋")
+        elif section_key == "future":
+            if s.get("voting_has_leader"):
+                clauses.append("锚定同一州份与下届大选时点，结合具名运动领袖的号召、正在推进的法案阶段以及各党势头消长，写出选举权与代议格局的来年动向")
+            else:
+                clauses.append("锚定同一州份与下届大选时点，结合政治运动呼声、正在推进的法案进程与党派势头消长，写出代议格局的来年动向")
     elif article_key == "service":
         if base_focus:
             clauses.append(base_focus)
@@ -1099,7 +1167,10 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
             clauses.append(base_focus)
 
     # 横切感官、风土与投资短语 (实有才注入)
-    if s["has_state_flavor"] and article_key in ("railway", "service", "turmoil", "letters", "disease"):
+    if s["has_state_flavor"] and article_key in (
+        "railway", "service", "turmoil", "letters", "disease",
+        "voting", "migration_change",
+    ):
         clauses.append("将州情速写所记的路网、治理与民风自然化入场景")
     if s["has_food_flavor"]:
         clauses.append("把灶火与饭食写活，带出炉火气味、时辰与具体吃食")

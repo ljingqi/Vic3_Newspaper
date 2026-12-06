@@ -943,10 +943,17 @@ def _facts_aftermath(m, data):
             bits = [f"{s.get('name') or '未知州'}"]
             dev = s.get("devastation")
             pol = s.get("pollution")
+            eff_pol = s.get("pollution_effective")
             if isinstance(dev, (int, float)) and dev > 0:
                 bits.append(f"荒废度{journal._devastation_band(dev)}")
             if isinstance(pol, (int, float)) and pol > 0:
-                bits.append(f"污染{journal._pollution_band(pol)}")
+                if (isinstance(eff_pol, (int, float))
+                        and (s.get("pollution_reduction_pct") or 0) > 0
+                        and pol >= 5):
+                    bits.append(f"工业烟尘{journal._pollution_band(pol)}"
+                                f"（经治理实际影响{journal._pollution_band(eff_pol)}）")
+                else:
+                    bits.append(f"污染{journal._pollution_band(pol)}")
             if s.get("top_culture"):
                 bits.append(f"主要文化为{s['top_culture']}")
             lines.append("- " + "，".join(bits) + "。")
@@ -1194,6 +1201,19 @@ def _facts_regime(m, data):
 
 
 def _facts_migrants(m, data):
+    pkg = m.get("migration_pkg") or {}
+    if pkg.get("migrants_lines"):
+        lines = list(pkg["migrants_lines"])
+        ck = pkg.get("focus_culture_key")
+        blk = _mag_person_names(data, "migration_change", [("移民代表", ck)])
+        if blk:
+            lines.append(blk)
+        sids = [pkg.get("focus_state_id")] if pkg.get("focus_state_id") is not None else []
+        _fl = _mag_flavor_block(m, sids, data)
+        if _fl:
+            lines.append("【州情速写】")
+            lines.extend(_fl)
+        return "\n".join(lines)
     migs = m.get("migrations") or []
     if not migs:
         return "本年无本国州份迁出记录（可据人口与文化构成写平静的一年）。"
@@ -1241,6 +1261,20 @@ _POP_STRATA_RANK = {
 
 
 def _facts_transformed(m, data):
+    pkg = m.get("migration_pkg") or {}
+    tr = pkg.get("transformed") or {}
+    if tr.get("lines"):
+        lines = list(tr["lines"])
+        ck = tr.get("culture_key")
+        blk = _mag_person_names(data, "migration_change", [("职业转变者代表", ck)])
+        if blk:
+            lines.append(blk)
+        sids = [tr.get("state_id")] if tr.get("state_id") is not None else []
+        _fl = _mag_flavor_block(m, sids, data)
+        if _fl:
+            lines.append("【州情速写】")
+            lines.extend(_fl)
+        return "\n".join(lines)
     pros = m.get("promotions") or []
     if not pros:
         return "本年无跨年可比的职业转变样本（首次生成年无上年指纹，或无人转变）。"
@@ -1301,6 +1335,19 @@ def _culture_demonym(name):
 
 
 def _facts_assimilation(m, data):
+    pkg = m.get("migration_pkg") or {}
+    asim = pkg.get("assimilation") or {}
+    if asim.get("lines"):
+        lines = list(asim["lines"])
+        ck = asim.get("culture_key")
+        blk = _mag_person_names(data, "migration_change", [("改信者代表", ck)])
+        if blk:
+            lines.append(blk)
+        _fl = _mag_flavor_block(m, asim.get("state_ids") or [], data)
+        if _fl:
+            lines.append("【州情速写】")
+            lines.extend(_fl)
+        return "\n".join(lines)
     convs = m.get("conversions") or []
     lines = []
     if convs:
@@ -1318,13 +1365,18 @@ def _facts_assimilation(m, data):
             lines.append("- " + base)
     else:
         lines.append("（暂无改信/同化样本）")
+    # Bug C 修复: 优先读取 active_laws (现行全部法律), 回退 laws (本年变动)
+    law_src = data.get("active_laws") or data.get("laws") or []
+    corpus = journal._load_constitution_corpus()
     cult_laws = []
-    for x in (data.get("laws") or []):
-        zh = journal.law_zh(str(x))
-        if any(k in zh for k in ("文化", "宗教", "国教", "公民", "言论", "奴隶", "排斥")):
-            cult_laws.append(zh)
+    for x in law_src:
+        lk = str(x)
+        zh = journal.law_zh(lk)
+        if any(k in zh for k in ("文化", "宗教", "国教", "无神论", "公民", "学校", "移民", "奴隶", "排斥", "分离", "良心")):
+            cl = corpus.get(lk)
+            cult_laws.append(f"{zh}（{cl.rstrip('。')}）" if cl else zh)
     if cult_laws:
-        lines.append("相关法律变动：" + "、".join(cult_laws) + "。")
+        lines.append("现行相关法律：" + "；".join(cult_laws[:5]) + "。")
     ck = next((c.get("culture_key") for c in convs if c.get("culture_key")), None)
     blk = _mag_person_names(data, "migration_change", [("改信者代表", ck)])
     if blk:
@@ -1337,6 +1389,24 @@ def _facts_assimilation(m, data):
 
 
 def _facts_newhome(m, data):
+    pkg = m.get("migration_pkg") or {}
+    nh = pkg.get("newhome") or {}
+    if nh.get("lines"):
+        lines = list(nh["lines"])
+        pc = data.get("pop_cultures") or []
+        if pc:
+            lines.append("全国文化构成：" + "、".join(
+                f"{c.get('name')}约{c.get('pct')}%" for c in pc[:5]))
+        ck = nh.get("culture_key") or pkg.get("focus_culture_key")
+        blk = _mag_person_names(data, "migration_change", [("移居家庭代表", ck)])
+        if blk:
+            lines.append(blk)
+        sids = [nh.get("state_id")] if nh.get("state_id") is not None else []
+        _fl = _mag_flavor_block(m, sids, data)
+        if _fl:
+            lines.append("【州情速写】")
+            lines.extend(_fl)
+        return "\n".join(lines)
     lines = []
     pc = data.get("pop_cultures") or []
     if pc:
@@ -1362,12 +1432,19 @@ def _facts_newhome(m, data):
 
 
 def _mag_flavor_block(m, sids, data=None):
-    """按州 id 列表取州情速写行 (去重, 只取首个有数据的州), 压成单段。
+    """按州 id 列表取州情速写行 (去重, 兼容 JSON 往返后的 str/int 键), 压成单段。
     data 提供时按文风档位现代化 (低档保留文言, 高档换现代白话)。"""
     out = []
     seen = set()
+    sf = m.get("state_flavors") or {}
     for sid in sids or []:
-        f = (m.get("state_flavors") or {}).get(sid)
+        if sid is None:
+            continue
+        f = sf.get(sid)
+        if f is None:
+            f = sf.get(str(sid))
+        if f is None and isinstance(sid, str) and sid.isdigit():
+            f = sf.get(int(sid))
         if not f:
             continue
         for ln in f.get("lines") or []:
@@ -1624,6 +1701,16 @@ def _lead_bridge_digest(lead_text, article, data):
         comp = art_data.get("company") or {}
         if isinstance(comp, dict) and comp.get("name"):
             anchors.append(f"跨国公司：{comp['name']}")
+    elif akey == "voting":
+        fs = art_data.get("focus_state")
+        if fs:
+            anchors.append(f"主报道州：{fs}")
+    elif akey == "migration_change":
+        mpkg = m.get("migration_pkg") or {}
+        if mpkg.get("focus_state_name"):
+            anchors.append(f"主迁入州：{mpkg['focus_state_name']}")
+        if mpkg.get("focus_culture_zh"):
+            anchors.append(f"聚焦族群：{mpkg['focus_culture_zh']}")
     digest = _lead_digest(lead_text, limit=200, tail=110)
     if anchors:
         return f"【核心线索】{'｜'.join(anchors)}\n{digest}"
@@ -2089,7 +2176,9 @@ def _build_article_list(data):
             if fa["key"] == k:
                 if k == "war_family":
                     articles.append(_war_article_variant(data))
-                elif k == "migration_change" and not bool(m.get("promotions")):
+                elif (k == "migration_change"
+                      and not bool(m.get("promotions"))
+                      and not bool((m.get("migration_pkg") or {}).get("transformed"))):
                     a2 = copy.deepcopy(fa)
                     a2["sections"] = [s for s in a2["sections"]
                                       if s["key"] != "transformed"]
@@ -2099,7 +2188,8 @@ def _build_article_list(data):
                 break
     if not pool:
         # 旧数据: 原有按数据可用性裁剪逻辑
-        has_promo = bool(m.get("promotions"))
+        has_promo = (bool(m.get("promotions"))
+                     or bool((m.get("migration_pkg") or {}).get("transformed")))
         for a in ARTICLES:
             if a["key"] == "war_family":
                 a2 = _war_article_variant(data)

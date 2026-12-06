@@ -3970,8 +3970,86 @@ def render_politics(data, history=None):
     L.extend(amendment_fact_lines(data, only_new=True))
     return "\n".join(L)
 
+def _fmt_mig_people(n):
+    """自然中文移民人数格式化 (≥1 万按「X.X万」，以下千位逗号)。"""
+    if not isinstance(n, (int, float)) or n <= 0:
+        return "0"
+    if n >= 10000:
+        return f"{n / 10000:.1f}万"
+    return f"{int(round(n)):,}"
+
+
 def _migration_fact_lines(data):
-    """移民动向: 本国迁出记录按 (迁出州, 迁入地) 汇总, 取前五条具体流向。"""
+    """移民动向: 优先输出大规模移民潮与年化全国/热门州真实流向;
+    旧快照无新字段时平滑回退原 migrations 汇总。"""
+    mass = data.get("mass_migrations") or []
+    msum = data.get("migration_summary") or {}
+    ann_in = msum.get("total_annual_in") or 0
+    ann_out = msum.get("total_annual_out") or 0
+    if mass or ann_in >= 500 or ann_out >= 500:
+        lines = []
+        mm_states = set()
+        for mm in mass[:3]:
+            if not isinstance(mm, dict):
+                continue
+            cul = strip_loc_formatting(mm.get("culture_zh") or "") or "外邦"
+            tstate = strip_loc_formatting(mm.get("target_state") or "")
+            ocountry = strip_loc_formatting(mm.get("origin_country") or "")
+            n_ann = mm.get("annual_in_people") or 0
+            if mm.get("direction") == "outbound":
+                tcountry = strip_loc_formatting(mm.get("target_country") or "")
+                dest = f"{tcountry}{tstate}" if tcountry and tcountry not in tstate else tstate
+                if dest:
+                    n_s = f"，年迁入规模约{_fmt_mig_people(n_ann)}人" if n_ann >= 500 else ""
+                    lines.append(f"- 大规模移民外流：大批{cul}人正自我国涌往{dest}{n_s}。")
+            elif tstate:
+                mm_states.add(tstate)
+                src_s = f"自{ocountry}" if ocountry else ""
+                n_s = f"，该州全年迁入约{_fmt_mig_people(n_ann)}人" if n_ann >= 500 else ""
+                lines.append(f"- 大规模移民：大批{cul}人正{src_s}涌入{tstate}{n_s}。")
+        if ann_in >= 500 or ann_out >= 500:
+            net = msum.get("net_annual")
+            if net is None:
+                net = ann_in - ann_out
+            parts = []
+            if ann_in >= 500:
+                parts.append(f"各州全年合计迁入约{_fmt_mig_people(ann_in)}人")
+            if ann_out >= 500:
+                parts.append(f"迁出约{_fmt_mig_people(ann_out)}人")
+            if isinstance(net, (int, float)) and abs(net) >= 1000:
+                parts.append(f"跨国净{'迁入' if net > 0 else '迁出'}约{_fmt_mig_people(abs(net))}人")
+            fos = [strip_loc_formatting(x.get("country") or "")
+                   for x in (msum.get("top_foreign_origins") or [])
+                   if x.get("country")]
+            if fos:
+                parts.append(f"主要海外来源包括{'、'.join(fos[:4])}等")
+            lines.append("- 全国人口流动：" + "，".join(parts) + "。")
+        shown_in = 0
+        for st in (msum.get("top_inbound_states") or []):
+            sname = strip_loc_formatting(st.get("state") or "")
+            n_in = st.get("annual_in") or 0
+            if not sname or n_in < 1000 or sname in mm_states:
+                continue
+            src_bits = []
+            fcs = [strip_loc_formatting(c) for c in (st.get("foreign_countries") or []) if c]
+            if fcs:
+                src_bits.append(f"海外来自{'、'.join(fcs[:3])}")
+            dcnt = st.get("domestic_count") or len(st.get("domestic_states") or [])
+            if dcnt:
+                src_bits.append(f"国内{dcnt}个州份输血")
+            src_s = f"（{'，'.join(src_bits)}）" if src_bits else ""
+            lines.append(f"- 热门迁入州：{sname}全年迁入约{_fmt_mig_people(n_in)}人{src_s}。")
+            shown_in += 1
+            if shown_in >= 3:
+                break
+        if shown_in == 0:
+            for st in (msum.get("top_outbound_states") or [])[:2]:
+                sname = strip_loc_formatting(st.get("state") or "")
+                n_out = st.get("annual_out") or 0
+                if sname and n_out >= 1000:
+                    lines.append(f"- 主要迁出州：{sname}全年迁出约{_fmt_mig_people(n_out)}人。")
+        if lines:
+            return lines
     agg = {}
     for r in (data.get("migrations") or []):
         if not isinstance(r, dict):
@@ -4144,7 +4222,9 @@ def _devastation_band(d):
 
 
 def _life_expectancy_hint(sol, death_pct, hazard_excess_pct=None,
-                          pollution_pct=None, devastation=None):
+                          pollution_pct=None, devastation=None,
+                          pollution_effective=None,
+                          pollution_mitigation_measures=None):
     """风格化「预期寿命」短语 (供 pop 相关文本块作风味参考)。
 
     注意: V3 的死亡率是人口增长模型参数 (00_defines.txt NPops 段, 按月), 并非
@@ -4168,8 +4248,15 @@ def _life_expectancy_hint(sol, death_pct, hazard_excess_pct=None,
     extras = []
     if hazard_excess_pct and hazard_excess_pct >= 10:
         extras.append("矿坑与车间里的壮年夭亡尤多")
-    if pollution_pct and pollution_pct >= 15:
+    eff_poll = (pollution_effective
+                if isinstance(pollution_effective, (int, float))
+                else pollution_pct)
+    if eff_poll and eff_poll >= 15:
         extras.append("呛人的烟尘让肺病与早夭如影随形")
+    elif (pollution_pct and pollution_pct >= 30
+          and eff_poll is not None and eff_poll < 15):
+        _m = pollution_mitigation_measures or "现代排水与公卫体系"
+        extras.append(f"工业烟尘虽重，但{_m}大大压低了肺病与早夭")
     if devastation and devastation >= 25:
         extras.append("战火过处，坟茔比新生儿长得更快")
     if extras:
@@ -4187,10 +4274,14 @@ def _render_vital_stats(obj):
     death = obj.get("death_rate_pct")
     if birth is not None and death is not None:
         L.append(f"- 出生率/死亡率：约{birth:.2f}% / 约{death:.2f}%")
-        le = _life_expectancy_hint(obj.get("sol"), death,
-                                   obj.get("hazard_excess_pct"),
-                                   obj.get("pollution_pct"),
-                                   obj.get("devastation"))
+        le = _life_expectancy_hint(
+            obj.get("sol"), death,
+            obj.get("hazard_excess_pct"),
+            obj.get("pollution_pct"),
+            obj.get("devastation"),
+            pollution_effective=obj.get("pollution_effective"),
+            pollution_mitigation_measures=obj.get("pollution_mitigation_measures"),
+        )
         if le:
             L.append(f"- 预期寿命：{le}")
     hx = obj.get("hazard_excess_pct")
@@ -4200,8 +4291,17 @@ def _render_vital_stats(obj):
                  f"劳动条件极为恶劣，壮年男子死伤甚多，死亡率较该州其他人群高约{hx:.0f}%")
     pol = obj.get("pollution_pct")
     if isinstance(pol, (int, float)) and pol > 0:
-        # 只传档位, 不传具体百分比 (模型对原始数值不敏感)
-        L.append(f"- 污染影响：{_pollution_band(pol)}")
+        eff_pol = obj.get("pollution_effective")
+        red_pct = obj.get("pollution_reduction_pct") or 0
+        measures = obj.get("pollution_mitigation_measures") or ""
+        if (isinstance(eff_pol, (int, float)) and red_pct > 0
+                and pol >= 5 and measures):
+            L.append(f"- 污染与治理：工业烟尘{_pollution_band(pol)}，"
+                     f"依托{measures}压减约{red_pct}%烟尘危害，"
+                     f"实际健康影响{_pollution_band(eff_pol)}")
+        else:
+            # 只传档位, 不传具体百分比 (模型对原始数值不敏感)
+            L.append(f"- 污染影响：{_pollution_band(pol)}")
     dev = obj.get("devastation")
     if isinstance(dev, (int, float)) and dev > 0:
         L.append(f"- 荒废度：{_devastation_band(dev)}")
