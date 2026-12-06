@@ -11316,6 +11316,23 @@ CRIME_NONVIOLENT = frozenset((
     "theft", "blackmail", "counterfeiting", "smuggling", "embezzlement",
     "famine_theft", "marriage_fraud", "forgery", "grave_robbery",
 ))
+# 致死/涉尸罪种: 仅这些案型 (或刺杀/炸弹恐袭) 才走验尸/仵作口径
+CRIME_FATAL_TYPES = frozenset((
+    "murder", "lynching", "serial_murder", "poison_series", "dismemberment",
+))
+CRIME_CORPSE_TYPES = CRIME_FATAL_TYPES | frozenset((
+    "grave_robbery", "body_snatching",
+))
+
+
+def _crime_is_fatal(crime_type, subtype=None):
+    return (crime_type in CRIME_FATAL_TYPES
+            or subtype in ("assassination", "bomb"))
+
+
+def _crime_has_corpse(crime_type, subtype=None):
+    return (crime_type in CRIME_CORPSE_TYPES
+            or subtype in ("assassination", "bomb"))
 # 传统罪种: 沿用「无动机不成案」的既有判定
 CRIME_STANDARD_TYPES = frozenset((
     "murder", "arson", "assault", "blackmail", "robbery", "theft",
@@ -12770,8 +12787,9 @@ def _crime_nonviolence_note(crime_type, subtype=None):
     return ""
 
 
-def _crime_evidence_outcome(outcome, trick, forensics):
-    """证据与勘验结局联动行 (方案A.3)。蒙冤/错判结局切换物证口径。"""
+def _crime_evidence_outcome(outcome, trick, forensics, crime_type=None,
+                            subtype=None):
+    """证据与勘验结局联动行 (方案A.3)。蒙冤/错判结局切换物证口径，按案型分流勘验方式。"""
     parts = []
     if outcome:
         tier = outcome.get("solve_tier")
@@ -12797,7 +12815,14 @@ def _crime_evidence_outcome(outcome, trick, forensics):
             parts.append(f"嫌疑人使计（{trick['name']}）得逞")
         else:
             parts.append(f"嫌疑人使计（{trick['name']}）被识破")
-    parts.append("官府验尸化验" if forensics else "仵作粗验")
+    if _crime_has_corpse(crime_type, subtype):
+        parts.append("官府验尸化验" if forensics else "仵作粗验")
+    elif (crime_type in (CRIME_NONVIOLENT - {"grave_robbery"})
+          or crime_type == "kidnapping"
+          or subtype == "political_kidnapping"):
+        parts.append("官府账目查核与物证比对" if forensics else "官署查账核证")
+    else:
+        parts.append("官府现场勘验与物证化验" if forensics else "官署现场勘验")
     return "；".join(dict.fromkeys(parts))
 
 
@@ -12860,7 +12885,11 @@ def _crime_evidence_lines(case, profiles, freq, price_map, objs, vbid, ctx,
             if phys:
                 lines.append(f"- 案发现场实物：{bzh}消耗{phys}。")
     forensics = bool(set(techs or []) & set(_CRIME_TECH_FORENSICS))
-    out = _crime_evidence_outcome(outcome, trick, forensics)
+    out = _crime_evidence_outcome(
+        outcome, trick, forensics,
+        crime_type=(case or {}).get("crime_type"),
+        subtype=(case or {}).get("subtype"),
+    )
     if out:
         lines.append(f"- 勘验与结局：{out}。")
     return lines
@@ -14313,17 +14342,22 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
         elif solve["tier"] == "acquitted":
             outcome["verdict_tier"] = "acquitted"
             if miscarriage == "framed":
+                outcome["verdict_summary"] = (
+                    f"无罪开释（蒙冤被诬，真凶{culprit_name or '身份未明'}仍在逃）"
+                )
                 verdict_line = (f"判决：无罪开释（犯罪嫌疑人实系无辜蒙冤——"
                                 f"真凶另有其人：{culprit_name or '身份未明'}，"
                                 "仍逍遥法外）。")
                 verdict_reason = ("依据现行刑法框架，真凶另有其人，"
                                   "犯罪嫌疑人系被诬陷、攀诬顶罪的无辜者。")
             else:
+                outcome["verdict_summary"] = "无罪开释（证据不足或贵势庇护）"
                 verdict_line = ("判决：无罪开释（犯罪嫌疑人身份已查明，"
                                 "然证据不足或贵势庇护）。")
                 verdict_reason = "依据现行刑法框架，证据不足以定罪。"
         else:
             outcome["verdict_tier"] = "unsolved"
+            outcome["verdict_summary"] = "案件未破，悬案收束"
             verdict_line = "判决：无（案件未破，悬案收束）。"
             verdict_reason = "案件未破，无从审理。"
         if trick:
@@ -14493,7 +14527,7 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
                     f"结果：{'诡计得逞' if trick['success'] else '诡计被识破'}。")
         if direction:
             street_lines.append(f"社会舆论方向：{direction}。")
-        street_lines.extend(ev_suspect)
+        street_lines.extend(ev_full)
         if state_top and state_top.get("name"):
             _st_ms = ("（正遭当局打压）" if state_top.get("managed_status") == "suppressed"
                       else ("（正获当局扶持）" if state_top.get("managed_status") == "promoted" else ""))
@@ -14516,7 +14550,7 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
             f"执法机构投入：{police_lv}。",
             f"内务机构投入：{home_lv}。",
         ])
-        close_lines.extend(ev_suspect)
+        close_lines.extend(ev_full)
         if outcome:
             fw_line = f"现行刑法框架：{outcome['framework']}"
             if outcome.get("basis"):
@@ -14538,11 +14572,17 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
         close_lines.append(
             "本板块以简报体例收束：刑种、刑期与金额沿用案情所载。"
         )
-        ret = {"sections": {
-            "brief": "\n".join(brief_lines),
-            "street": "\n".join(street_lines),
-            "close": "\n".join(close_lines),
-        }}
+        ret = {
+            "sections": {
+                "brief": "\n".join(brief_lines),
+                "street": "\n".join(street_lines),
+                "close": "\n".join(close_lines),
+            },
+            "crime_type": case.get("crime_type"),
+            "fatal": _crime_is_fatal(case.get("crime_type"), case.get("subtype")),
+        }
+        if case.get("subtype"):
+            ret["subtype"] = case["subtype"]
         if outcome:
             ret["outcome"] = outcome
         return ret
@@ -14600,7 +14640,7 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
     if extra_victim_lines:
         victim_lines.append("大案多名受害者：")
         victim_lines.extend(extra_victim_lines)
-    victim_lines.extend(ev_suspect)
+    victim_lines.extend(ev_full)
     if profile == "big":
         victim_lines.append(
             "本板块从【受害者】与【证人】两位的视角写案发前后的生活、现场与听闻，"
@@ -14627,19 +14667,22 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
             "骗保/私奔/丑闻/神秘学献祭/卖尸牟利/遗产债务按上文动机展开；"
             "双重生活案写其公开身份与秘密生活（别名、重婚与第二处住所）。"
         )
-    else:
+    elif case.get("crime_type") == "terrorism":
         _leader_clause = (
             "运动代表人物与具体行动细节用上文所列。"
             if ("运动代表人物" in mov_line)
             else "结合上文所列政治运动主张、口号与具体行动形式展开。"
         )
         perp_lines.append(
-            "本板块从【犯罪嫌疑人】一人的视角写犯罪嫌疑人的处境与动机："
-            "经济落差/文化隔阂/政治怨愤按上文动机展开；恐怖主义案件写其"
-            "政治运动背景与细分类型（刺杀要员/炸弹袭击/冲击政府机构/政治绑架/"
-            f"街头骚乱），{_leader_clause}"
+            "本板块从【犯罪嫌疑人】一人的视角写犯罪嫌疑人的处境与动机，"
+            f"交代其投身的政治运动背景与具体行动形式，{_leader_clause}"
         )
-    perp_lines.extend(ev_suspect)
+    else:
+        perp_lines.append(
+            "本板块从【犯罪嫌疑人】一人的视角写犯罪嫌疑人的处境与动机，"
+            "经济落差、文化隔阂或个人积怨均按上文动机展开。"
+        )
+    perp_lines.extend(ev_full)
     if outcome_line:
         perp_lines.append(outcome_line)
     justice_lines = [case_head, role_table]
@@ -14651,7 +14694,7 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
         f"执法机构投入：{police_lv}。",
         f"内务机构投入：{home_lv}。",
     ])
-    justice_lines.extend(ev_suspect)
+    justice_lines.extend(ev_full)
     if outcome:
         fw_line = f"现行刑法框架：{outcome['framework']}"
         if outcome.get("basis"):
@@ -14764,13 +14807,19 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
         "非暴力案（盗窃/勒索/欺诈/走私等）按非暴力性质写，"
         "绑架/政治绑架案受害者获救或放归、安然无恙。"
     )
-    ret = {"sections": {
-        "case": "\n".join(case_lines),
-        "victim": "\n".join(victim_lines),
-        "perpetrator": "\n".join(perp_lines),
-        "justice": "\n".join(justice_lines),
-        "impact": "\n".join(impact_lines),
-    }}
+    ret = {
+        "sections": {
+            "case": "\n".join(case_lines),
+            "victim": "\n".join(victim_lines),
+            "perpetrator": "\n".join(perp_lines),
+            "justice": "\n".join(justice_lines),
+            "impact": "\n".join(impact_lines),
+        },
+        "crime_type": case.get("crime_type"),
+        "fatal": _crime_is_fatal(case.get("crime_type"), case.get("subtype")),
+    }
+    if case.get("subtype"):
+        ret["subtype"] = case["subtype"]
     if outcome:
         ret["outcome"] = outcome
     return ret

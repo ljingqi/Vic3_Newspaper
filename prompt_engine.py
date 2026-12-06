@@ -857,19 +857,29 @@ def extract_magazine_signals(
         or data.get("new_amendments")
     )
 
-    # 罪案专项信号
-    crime_type = str(art_data.get("type") or art_data.get("crime_type") or "")
+    # 罪案专项信号: 优先读取结构化 crime_type / subtype, 旧缓存仅扫案头首行避免误触发
+    raw_ctype = str(art_data.get("crime_type") or "").strip()
+    raw_sub = str(art_data.get("subtype") or "").strip()
+    crime_type = str(art_data.get("type") or raw_ctype or "")
     oc = art_data.get("outcome") or {}
     sentence = str(oc.get("sentence") or "")
+    first_line = (facts.split("\n", 1)[0] if facts else "")
+    crime_head_blob = f"{crime_type}\n{sentence}\n{first_line}"
     crime_blob = f"{crime_type}\n{sentence}\n{facts}"
 
     is_crime = article_key in _CRIME_ARTICLE_KEYS
-    is_kidnap = is_crime and ("绑架" in crime_blob)
-    is_terrorism = is_crime and any(k in crime_blob for k in _TERROR_CRIME_HINTS)
-    is_nonviolent = is_crime and any(k in crime_blob for k in _NONVIOLENT_CRIME_HINTS) and not is_terrorism
-    is_serial = is_crime and ("连环" in crime_blob)
-    is_grave_rob = is_crime and (("盗尸" in crime_blob) or ("盗掘" in crime_blob))
-    is_double_life = is_crime and ("双重生活" in crime_blob)
+    if raw_ctype:
+        is_terrorism = is_crime and (raw_ctype == "terrorism")
+        is_kidnap = is_crime and (
+            raw_ctype == "kidnapping" or raw_sub == "political_kidnapping"
+        )
+    else:
+        is_terrorism = is_crime and any(k in crime_head_blob for k in _TERROR_CRIME_HINTS)
+        is_kidnap = is_crime and ("绑架" in crime_head_blob)
+    is_nonviolent = is_crime and any(k in crime_head_blob for k in _NONVIOLENT_CRIME_HINTS) and not is_terrorism
+    is_serial = is_crime and ("连环" in crime_head_blob)
+    is_grave_rob = is_crime and (("盗尸" in crime_head_blob) or ("盗掘" in crime_head_blob))
+    is_double_life = is_crime and ("双重生活" in crime_head_blob)
     is_ritual = is_crime and ("献祭" in crime_blob)
     has_trick = is_crime and (("嫌疑人使计" in facts) or ("诡计" in facts))
     has_first_witness = is_crime and ("第一目击者" in facts)
@@ -1187,11 +1197,11 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
     )
 
     if s["is_lead"]:
-        bridge_guide = "作为本篇开篇，立起全篇人物、核心物事与现场气息。"
+        bridge_guide = "作为本篇开篇，立起全篇核心人物、主线物事与现场气息。"
     elif s["is_crime"]:
-        bridge_guide = "承接既有案卷事实顺势向前推进，本节另辟新景与新细节，展开专属视角下的故事。"
+        bridge_guide = "紧扣案件既定的时间线、物证清单与最终结局，本节从专属人物或办案环节的视角切入，补充展开新的现场与证词细节。"
     else:
-        bridge_guide = "承接开篇立起的线索向前延展，本节聚焦自身现场与新人物，句式与意象另起新章。"
+        bridge_guide = "承接前文已经交代的核心人物与主线脉络，本节转入新的地点、新的人物或新的观察切面，顺着全篇节奏向前推进。"
 
     dynamic_brief = "；".join(c.rstrip("。；") for c in clauses if c.strip()) + "。"
     return {

@@ -1689,32 +1689,104 @@ def _lead_digest(text, limit=200, tail=100):
 
 
 def _lead_bridge_digest(lead_text, article, data):
-    """非罪案长特稿的精炼【开篇提要】+ 核心实体锚点 (≤320字，既防丢主线又治复读)。"""
+    """非罪案长特稿的结构化【开篇线索】(纯程序由数据层提取实体锚点，不摘录开篇原文修辞以根治跨节复读)。"""
     m = (data or {}).get("magazine") or {}
     akey = article.get("key") or ""
     art_data = m.get(akey) or {}
     anchors = []
-    fg = art_data.get("focus_good")
-    if fg:
-        anchors.append(f"主角商品：{fg}")
-    if akey == "multinational":
+
+    if akey == "shelf":
+        if art_data.get("focus_good"):
+            anchors.append(f"主角商品：{art_data['focus_good']}")
+    elif akey == "multinational":
         comp = art_data.get("company") or {}
         if isinstance(comp, dict) and comp.get("name"):
-            anchors.append(f"跨国公司：{comp['name']}")
+            hq = comp.get("hq_state") or ""
+            anchors.append(f"跨国公司：{comp['name']}" + (f"（总部位于{hq}）" if hq else ""))
     elif akey == "voting":
-        fs = art_data.get("focus_state")
-        if fs:
-            anchors.append(f"主报道州：{fs}")
+        if art_data.get("focus_state"):
+            anchors.append(f"探访州：{art_data['focus_state']}")
     elif akey == "migration_change":
         mpkg = m.get("migration_pkg") or {}
         if mpkg.get("focus_state_name"):
             anchors.append(f"主迁入州：{mpkg['focus_state_name']}")
         if mpkg.get("focus_culture_zh"):
             anchors.append(f"聚焦族群：{mpkg['focus_culture_zh']}")
-    digest = _lead_digest(lead_text, limit=200, tail=110)
-    if anchors:
-        return f"【核心线索】{'｜'.join(anchors)}\n{digest}"
-    return digest
+    elif akey == "war_family":
+        at_war = data.get("player_at_war") if data.get("player_at_war") is not None else m.get("player_at_war")
+        if at_war:
+            bts = m.get("battles") or []
+            if bts and isinstance(bts[0], dict):
+                b0 = bts[0]
+                loc = b0.get("state") or b0.get("province") or ""
+                if loc:
+                    anchors.append(f"交战地界：{loc}")
+        else:
+            gar = m.get("garrison") or {}
+            if isinstance(gar, dict) and gar.get("state"):
+                anchors.append(f"驻军州：{gar['state']}")
+    elif akey == "court_household":
+        ministers = m.get("ministers") or []
+        if ministers and isinstance(ministers[0], dict):
+            mn = ministers[0].get("name") or ""
+            ig = ministers[0].get("ig") or ""
+            if mn:
+                anchors.append(f"受访执政领袖：{mn}" + (f"（{ig}）" if ig else ""))
+
+    # 从首节结构化事实中提取核心客观锚点（地名/人物/商品/疫病/法律），绝不摘录开篇生成正文
+    lead_sec_key = (article.get("sections") or [{}])[0].get("key")
+    lead_facts = ""
+    if lead_sec_key:
+        if akey in POOL:
+            lead_facts = (art_data.get("sections") or {}).get(lead_sec_key) or ""
+        else:
+            try:
+                lead_facts = render_facts(akey, lead_sec_key, data) or ""
+            except Exception:
+                lead_facts = ""
+
+    _ANCHOR_PATTERNS = (
+        r"(?:记者本次探访|主报道州：|探访州：|案发州：|疫病名称：|首发地：|最重疫区：|"
+        r"海外属地：|本篇主角商品：|主角铁路：|枢纽州：|跨国公司：|执政党：|"
+        r"现行权力分配法：|上届大选：|下届大选：)[^\n。；]{1,60}",
+        r"(?:本文涉事人物姓名|代表人物|旅途人物|士兵主角|受访领袖)[：:][^\n。；]{1,60}",
+    )
+    seen = set(anchors)
+    for ln in (lead_facts or "").splitlines():
+        s = ln.strip().lstrip("-• ").strip()
+        if not s or s.startswith("【"):
+            continue
+        if len(anchors) >= 4:
+            break
+        if any(s.startswith(p) for p in (
+            "记者本次探访", "样本州：", "本期焦点州：", "现行权力分配法",
+            "本篇主角", "疫病", "海外属地", "主角铁路", "跨国公司",
+            "枢纽州", "上届大选", "受访人物", "本文涉事人物",
+        )):
+            piece = s.split("。", 1)[0].strip()
+            if piece.startswith("样本州："):
+                piece = "记者本次探访" + piece[len("样本州："):]
+            elif piece.startswith("本期焦点州："):
+                piece = "记者本次探访" + piece[len("本期焦点州："):]
+            if 4 <= len(piece) <= 90 and piece not in seen:
+                anchors.append(piece)
+                seen.add(piece)
+                continue
+        for pat in _ANCHOR_PATTERNS:
+            m_hit = re.search(pat, s)
+            if m_hit:
+                piece = m_hit.group(0).strip()
+                if piece not in seen:
+                    anchors.append(piece)
+                    seen.add(piece)
+                    break
+
+    if not anchors:
+        cap = (data or {}).get("capital") or (data or {}).get("player") or ""
+        yr = (data or {}).get("year") or ""
+        base_title = article.get("title") or akey
+        anchors.append(f"本期专题：《{base_title}》（{yr}年｜{cap}）" if yr else f"本期专题：《{base_title}》")
+    return "\n".join(f"- {a}" for a in anchors[:5])
 
 
 # ---------------------------------------------------------------------------
@@ -1769,8 +1841,26 @@ def _crime_card_motive(case_facts):
     return "；".join(bits)
 
 
-def _crime_card_outcome_text(oc):
-    """outcome → 结局行文本 (含蒙冤/错判与真凶下落)。"""
+def _crime_victim_status_text(crime=None, case_facts=""):
+    """确定性判定受害者生死状态，消除模糊指令。"""
+    crime = crime or {}
+    ctype = str(crime.get("crime_type") or "")
+    sub = str(crime.get("subtype") or "")
+    first_line = (case_facts or "").split("\n", 1)[0]
+    if crime.get("fatal") is True:
+        return "受害者遇害身亡。"
+    if ctype == "kidnapping" or sub == "political_kidnapping" or "绑架" in first_line:
+        return "受害者获救或放归，安然无恙。"
+    if crime.get("fatal") is False:
+        return "受害者未丧命（涉财物受损或负伤）。"
+    # 兼容旧快照（无 fatal 字段）：按首行案型词推断
+    if any(k in first_line for k in ("凶杀", "私刑", "连环", "投毒", "肢解", "刺杀要员", "炸弹袭击")):
+        return "受害者遇害身亡。"
+    return "受害者未丧命（涉财物受损或负伤）。"
+
+
+def _crime_card_outcome_text(oc, crime=None, case_facts=""):
+    """outcome → 结局行文本 (含蒙冤/错判、真凶下落与明确受害者生死状态)。"""
     tier = oc.get("solve_tier")
     tier_zh = {"convicted": "破案定罪", "acquitted": "无罪开释",
                "unsolved": "悬案收束"}.get(tier, "结果未知")
@@ -1784,7 +1874,27 @@ def _crime_card_outcome_text(oc):
         tier_zh = "错判昭雪"
         if culprit:
             tier_zh += f"，真凶{culprit}落网、原判撤销"
-    return f"{tier_zh}；受害者是否死亡按案情所载书写。"
+    return f"{tier_zh}；{_crime_victim_status_text(crime, case_facts)}"
+
+
+def _crime_card_verdict_text(oc):
+    """outcome → 判决行文本 (无罪开释与悬案均给出明确结论，彻底消除「未定」)。"""
+    sent = oc.get("sentence")
+    if sent:
+        if oc.get("miscarriage") == "wrongful":
+            return f"{sent}（后查真凶另有其人，原判撤销、冤情昭雪）"
+        return sent
+    if oc.get("verdict_summary"):
+        return oc["verdict_summary"]
+    tier = oc.get("solve_tier")
+    if tier == "acquitted":
+        if oc.get("miscarriage") == "framed":
+            culprit = oc.get("culprit_name") or "身份未明"
+            return f"无罪开释（蒙冤被诬，真凶{culprit}仍在逃）"
+        return "无罪开释（证据不足或贵势庇护）"
+    if tier == "unsolved":
+        return "案件未破，悬案收束"
+    return "待审"
 
 
 def _build_crime_card(data, key="crime"):
@@ -1815,13 +1925,46 @@ def _build_crime_card(data, key="crime"):
     lines.append("案发经过：" + (motive if motive
                                  else "按案情所载的案件类型与案发现场书写。"))
     # 4. 结局
-    lines.append("结局：" + _crime_card_outcome_text(oc))
+    lines.append("结局：" + _crime_card_outcome_text(oc, crime=crime, case_facts=case_facts))
     # 5. 判决
-    sent = oc.get("sentence") or "未定"
-    if oc.get("miscarriage") == "wrongful":
-        sent += "（后查真凶另有其人，原判撤销、冤情昭雪）"
-    lines.append("判决：" + sent)
+    lines.append("判决：" + _crime_card_verdict_text(oc))
     return "\n".join(lines[:5])
+
+
+# 兼容旧测试脚本别名
+_crime_card_fallback = _build_crime_card
+
+
+def _extract_crime_lead_facts(lead_text, crime_card, cfg):
+    """方案B: 从已定稿的罪案开篇提炼 5-6 条客观案情要点 (时间、经过、目击位置、关键物证、警方接报)，
+    替代截断中段的原文摘录，供并发的后续四节共享同一套时间线与证据链。"""
+    if not (lead_text or "").strip():
+        return None
+    sys_msg = (
+        "你是法制杂志的校对编辑，负责从已定稿的开篇报道中整理一份简明的客观案情核对单，"
+        "供撰写后续章节的同事对齐时间线、目击位置与物证细节。"
+    )
+    user_msg = (
+        (f"【案件事实卡】\n{crime_card}\n\n" if crime_card else "")
+        + f"【开篇已定稿正文】\n{lead_text}\n\n"
+        + "请按以下 5 项逐条用简短陈述句整理客观事实（每条 1 句，总计 220 字以内）：\n"
+        + "1. 案发时辰与天气环境；\n"
+        + "2. 案发经过与作案手法；\n"
+        + "3. 受害者与嫌疑人在现场的具体位置与遭遇；\n"
+        + "4. 证人所在位置及目击或听闻案发的方式；\n"
+        + "5. 现场遗留的关键物证位置与官府接报勘验节点。"
+    )
+    ext_cfg = dict(cfg)
+    ext_cfg["max_tokens"] = 350
+    try:
+        out = journal.call_deepseek(
+            [{"role": "system", "content": sys_msg},
+             {"role": "user", "content": user_msg}],
+            ext_cfg,
+        ).strip()
+        return out if out else None
+    except Exception:
+        return None
 
 
 def build_intro_messages(data):
@@ -1932,7 +2075,8 @@ def build_lead_messages(article, data, intro):
 
 
 def build_section_messages(article, section, data, intro, lead_text,
-                           article_title=None, crime_card=None):
+                           article_title=None, crime_card=None,
+                           lead_facts=None):
     facts = render_facts(article["key"], section["key"], data)
     title = _article_display_title(article, article_title)
     m = data.get("magazine") or {}
@@ -1946,24 +2090,23 @@ def build_section_messages(article, section, data, intro, lead_text,
     sys_msg = _article_system_msg(article, data, section_key=section["key"])
     lead_title = article["sections"][0]["title"]
 
-    # 后续板块不再重复灌入整篇杂志导言 intro，改用精炼前节脉络 + 正向视角推进
+    # 后续板块不摘录开篇文学原文：非罪案仅给结构化线索卡，罪案给事实卡 + 完整客观案情核对单
     bridge_blocks = []
     if article["key"] in ("crime", "crime_big") and crime_card:
-        bridge_blocks.append(
-            "【案件事实卡】（全篇案情基准）：\n" + crime_card
-        )
-        bridge_blocks.append(
-            f"【前节脉络】开篇《{lead_title}》概要：\n"
-            + _lead_digest(lead_text, limit=130, tail=70)
-        )
+        bridge_blocks.append("【案件事实卡】\n" + crime_card)
+        if lead_facts:
+            bridge_blocks.append(f"【开篇《{lead_title}》已定案情经过】\n{lead_facts}")
     elif article["key"] in _CRIME_KEYS:
-        bridge_blocks.append(
-            f"【前节脉络】开篇《{lead_title}》概要：\n"
-            + _lead_digest(lead_text, limit=140, tail=80)
-        )
+        if lead_facts:
+            bridge_blocks.append(f"【开篇《{lead_title}》已定案情经过】\n{lead_facts}")
+        elif lead_text:
+            bridge_blocks.append(
+                f"【开篇《{lead_title}》概要】\n"
+                + _lead_digest(lead_text, limit=260, tail=160)
+            )
     else:
         bridge_blocks.append(
-            f"【开篇提要】《{lead_title}》：\n"
+            "【开篇线索】\n"
             + _lead_bridge_digest(lead_text, article, data)
         )
 
@@ -2341,20 +2484,32 @@ def generate_magazine(data, cfg, force=True):
             leads[k] = body
             titles[k] = t
 
-    # B1: 罪案事实卡 (纯程序生成, 供后续板块对齐)
-    # (普通罪案与大案均生成; 小案靠首板块摘要对齐, 不生成事实卡)
+    # B1: 罪案事实卡 + 方案B 开篇完整案情要点提取 (并发供后续小节共享同一时间线与证据链)
     crime_cards = {}
-    crime_article = next((a for a in articles
-                          if a["key"] in ("crime", "crime_big")), None)
-    if crime_article:
-        ck = crime_article["key"]
-        try:
-            card = _build_crime_card(data, key=ck)
-            if card:
-                crime_cards[ck] = card
-                journal.log(f"[{year}年] 罪案事实卡已生成 ({len(card)} 字)")
-        except Exception as e:
-            journal.log(f"[{year}年] 罪案事实卡生成失败: {e}")
+    crime_lead_facts = {}
+    crime_articles = [a for a in articles if a["key"] in _CRIME_KEYS]
+    for ca in crime_articles:
+        ck = ca["key"]
+        if ck in ("crime", "crime_big"):
+            try:
+                card = _build_crime_card(data, key=ck)
+                if card:
+                    crime_cards[ck] = card
+                    journal.log(f"[{year}年] 罪案事实卡已生成 ({len(card)} 字)")
+            except Exception as e:
+                journal.log(f"[{year}年] 罪案事实卡生成失败: {e}")
+    if crime_articles:
+        def _ext_one(ca):
+            ck = ca["key"]
+            lf = _extract_crime_lead_facts(
+                leads.get(ck) or "", crime_cards.get(ck), cfg
+            )
+            return ck, lf
+        with ThreadPoolExecutor(max_workers=len(crime_articles)) as ex:
+            for ck, lf in ex.map(_ext_one, crime_articles):
+                if lf:
+                    crime_lead_facts[ck] = lf
+                    journal.log(f"[{year}年] 罪案开篇案情要点已提取 ({ck}, {len(lf)} 字)")
 
     def _gen_section(article, section):
         try:
@@ -2364,10 +2519,13 @@ def generate_magazine(data, cfg, force=True):
                 sec2["max_tokens"] = min(cfg.get("max_tokens", 8000), 6000)
             card = (crime_cards.get(article["key"])
                     if article["key"] in ("crime", "crime_big") else None)
+            lf = (crime_lead_facts.get(article["key"])
+                  if article["key"] in _CRIME_KEYS else None)
             msg = build_section_messages(article, section, data, intro,
                                          leads[article["key"]],
                                          article_title=titles.get(article["key"]),
-                                         crime_card=card)
+                                         crime_card=card,
+                                         lead_facts=lf)
             text = journal.call_deepseek(msg, sec2).strip()
             if article["key"] in _CRIME_KEYS:
                 text = text.replace("凶手", "嫌疑人")
