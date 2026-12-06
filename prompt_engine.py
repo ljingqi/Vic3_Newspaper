@@ -711,7 +711,7 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
         parts.append("；".join(clauses) + "。")
     elif key == "unemployed":
         clauses = [
-            "结合样本州失业情势，以实地纪实特写自然分段聚焦断薪家庭的日常煎熬："
+            "结合当地失业情势，以实地纪实特写自然分段聚焦断薪家庭的日常煎熬："
             "写清靠积蓄、眷属微薄进项或救济腾挪度日的窘迫，带出四处寻活时的路费计较与现实门槛"
         ]
         if s["iv_price_squeeze"]:
@@ -932,7 +932,7 @@ def extract_magazine_signals(
         "has_state_flavor": any(t in facts for t in ("【州情速写】", "州情速写", "地方情速写")),
         "price_hit": ("直接推高灶头开销" in facts) or ("采买痛点：" in facts) or ("涨价约" in facts),
         "has_street_voices": any(t in facts for t in ("街面铺户", "掌柜", "小店主")),
-        "turmoil_has_pop": any(t in facts for t in ("受访样本", "代表人物", "当地基层", "当地铺户")),
+        "turmoil_has_pop": any(t in facts for t in ("受访样本", "当地运动支持者", "代表人物", "当地基层", "当地铺户")),
         "has_mv_govt_action": any(
             k in facts for k in ("遭当局", "获当局", "转入打压", "解除了对该运动的打压", "公开扶持", "严厉打压")
         ),
@@ -1108,7 +1108,7 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
             if s.get("has_mv_govt_action"):
                 clauses.append("写出官府对该运动的扶持或查禁举措与民间呼声之间的张力")
             if s["turmoil_has_pop"]:
-                clauses.append("结合动乱州具体劳作者样本，写清生计挤压与身份际遇如何把普通人推向街头旗帜")
+                clauses.append("结合动乱州具体受访劳作者的境遇，写清生计挤压与身份际遇如何把普通人推向街头旗帜")
         elif section_key == "institutions" and s["turmoil_has_pop"]:
             clauses.append("结合当地基层经办人物与机构投入档位，写出官署或堂区人员在现行法度与民间积怨之间的周旋与吃紧")
         elif section_key == "clash" and s["turmoil_has_pop"]:

@@ -445,14 +445,15 @@ DOP_LAWS = (
     "law_autocracy", "law_neo_absolutism", "law_bakufu",
     "law_technocracy", "law_oligarchy", "law_organic_regulation",
     "law_elder_council", "law_landed_voting", "law_wealth_voting",
-    "law_census_voting", "law_universal_suffrage", "law_anarchy",
-    "law_single_party_state",
+    "law_census_voting", "law_universal_suffrage", "law_labour_suffrage",
+    "law_anarchy", "law_single_party_state",
 )
 
 # 投票权加权: 法律越开明, 文风可越现代 (数值取自游戏 progressiveness 的档位化)
 DOP_ADJ = {
     "law_anarchy": 2,
     "law_universal_suffrage": 2,
+    "law_labour_suffrage": 2,
     "law_census_voting": 1,
     "law_single_party_state": 1,
     "law_wealth_voting": 0,
@@ -469,6 +470,7 @@ DOP_ADJ = {
 DOP_NOTES = {
     "law_anarchy": "面向基层自治公社与普通劳动者发声，笔调自由犀利，习惯从草根视角审视一切权威与秩序。",
     "law_universal_suffrage": "面向全体公民大众发声，视野开阔、笔调平实开放，平等关照各阶层的诉求与公共辩论。",
+    "law_labour_suffrage": "本刊面向手握选票的产业工人、匠户、店员与自耕小农等中下层劳动者，报道紧盯工薪工时、粮煤物价、劳工权益与基层选举动向。",
     "law_census_voting": "面向识字市民与有产公众发声，笔调理性平正，注重公共事务的条理分析与法理讨论。",
     "law_single_party_state": "立足统一领导下的集体叙事，笔调明快昂扬，将生产建设、工业进展与民众动员织入时代主线。",
     "law_wealth_voting": "面向工商实业与有产读者群发声，笔调稳健务实，尤为关注税则、商情、资本流向与社会稳定。",

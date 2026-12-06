@@ -9302,7 +9302,7 @@ def _pool_railway_data(melted, snap, ctx, rnd, country, cid, data):
                           n=1, rnd=rnd)
     low_rail = _pool_pick_pops(pops, bid=rb, classes=("lower_class",),
                                n=1, rnd=rnd)
-    workers_lines = ["铁路车站与机车库里的人物样本："]
+    workers_lines = ["铁路车站与机车库里的从业者："]
     ups_ck = (
         (culture_id_to_key(ups[0][1].get("culture"))
          if ups and ups[0][1].get("culture") is not None
@@ -9320,7 +9320,7 @@ def _pool_railway_data(melted, snap, ctx, rnd, country, cid, data):
         workers_lines.extend(_pool_consumption_basket_lines(
             snap, ctx, low_rail[0][1], unit, f"{snap.get('year')}|{cid}|railway|workers"))
     if not ups and not low_rail:
-        workers_lines.append("（该铁路建筑当前无足量人群样本，请据雇佣与产出情况含蓄写作。）")
+        workers_lines.append("（该铁路建筑当前缺少足量从业者记录，按雇佣与产出情形从容落笔。）")
     _blk = person_names_block(f"{snap.get('year')}|{cid}|railway",
                               [("站台人物代表", ups_ck)],
                               female_pct=women_law_female_pct(snap.get("women_law")))
@@ -9337,7 +9337,7 @@ def _pool_railway_data(melted, snap, ctx, rnd, country, cid, data):
         rb2, robj2 = rural[0]
         lows = _pool_pick_pops(pops, bid=rb2, classes=("lower_class",),
                                n=2, rnd=rnd)
-        life_lines.append("乡村建筑里的劳动者样本：")
+        life_lines.append("乡村建筑里的劳动者：")
         for pid, o in lows:
             life_lines.append("- " + _pool_pop_text(pid, o, ctx, loc,
                                                     unit=unit, snap=snap))
@@ -9350,7 +9350,7 @@ def _pool_railway_data(melted, snap, ctx, rnd, country, cid, data):
         if lows and lows[0][1].get("culture") is not None:
             life_ck = culture_id_to_key(lows[0][1].get("culture"))
         if not lows:
-            life_lines.append("（该乡村建筑当前无足量人群样本，请据雇佣与产出情况含蓄写作。）")
+            life_lines.append("（该乡村建筑当前缺少足量劳动者记录，按雇佣与产出情形从容落笔。）")
     _blk = person_names_block(f"{snap.get('year')}|{cid}|railway",
                               [("乡村劳动者代表", life_ck)],
                               female_pct=women_law_female_pct(snap.get("women_law")))
@@ -9364,10 +9364,10 @@ def _pool_railway_data(melted, snap, ctx, rnd, country, cid, data):
     return {"sections": {
         "lead": "\n".join(lead),
         "rural": ("\n".join(rural_lines) if rural_lines
-                  else "（本期无足量乡村聚落样本，请据铁路沿线含蓄写作。）"),
+                  else "（本期沿线乡村聚落记录较简，按铁路沿线情形从容落笔。）"),
         "workers": "\n".join(workers_lines),
         "life": ("\n".join(life_lines) if life_lines
-                 else "（无乡村人群样本，请含蓄收束。）"),
+                 else "（沿线乡村民众记录较简，从容收束。）"),
     }, "state_flavor": {
         "lead": _rail_fl, "life": _rur_fl,
     }}
@@ -9397,7 +9397,7 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
     st = next((s for s in states if s.get("id") == sid), {})
     state_zh = ctx.state_zh(sid) or st.get("name") or "未知州"
     lead = [
-        f"本期焦点州：{state_zh}（激进派占比约{pct:.1f}%，"
+        f"记者本次探访{state_zh}（激进派占比约{pct:.1f}%，"
         f"州总人口约{format(int(round(tot)), ',')}人，"
         f"其中激进派约{format(int(round(rad)), ',')}人）。",
     ]
@@ -9457,7 +9457,7 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
         if _sl:
             movement_lines.append(_sl)
     else:
-        movement_lines.append("（该州暂无显著政治运动样本。）")
+        movement_lines.append("（该州当前暂无显著政治运动。）")
     law_lines = []
     sel = {}
     for grp, keys in (("公民权", _POOL_CITIZENSHIP_LAWS),
@@ -9497,7 +9497,7 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
     rep_pid, rep = mov_cand[0] if mov_cand else (None, None)
     if rep is not None:
         movement_lines.append(
-            "受访样本（运动支持者）："
+            "当地运动支持者："
             + _pool_pop_text(rep_pid, rep, ctx, loc, unit=unit, snap=snap)
         )
     rep_ck = culture_id_to_key(rep.get("culture")) if rep is not None and rep.get("culture") is not None else None
@@ -9783,7 +9783,7 @@ def _pool_shelf_data(melted, snap, ctx, rnd, country, cid, data):
                                      classes=("lower_class", "middle_class"),
                                      n=1, rnd=rnd)
             for pid, po in picked:
-                workshop_lines.append("  工人样本：" + _pool_pop_text(
+                workshop_lines.append("  受访工人：" + _pool_pop_text(
                     pid, po, ctx, loc, unit=unit, snap=snap))
                 workshop_lines.extend(_pool_consumption_basket_lines(
                     snap, ctx, po, unit, f"{snap.get('year')}|{cid}|shelf|workshop"))
@@ -9794,10 +9794,10 @@ def _pool_shelf_data(melted, snap, ctx, rnd, country, cid, data):
             workshop_lines.append("- " + _lab)
     else:
         workshop_lines.append(
-            "（该商品本地无生产建筑样本；按产业链，此类商品通常由"
+            "（该商品本地暂未设生产厂坊；按产业链，此类商品通常由"
             + ("、".join(producers_zh[:3]) if producers_zh else "工业建筑")
             + (f"以{'、'.join(inputs_zh[:4])}为原料加工"
-               if inputs_zh else "") + "，请据此写外地输入与商路。）")
+               if inputs_zh else "") + "，可据此写外地输入与商路。）")
     _blk = person_names_block(f"{snap.get('year')}|{cid}|shelf",
                               [("车间工人代表", wk_ck)],
                               female_pct=women_law_female_pct(snap.get("women_law")))
@@ -9836,9 +9836,9 @@ def _pool_shelf_data(melted, snap, ctx, rnd, country, cid, data):
                      f"- 上游{name}：" + _pool_building_text(
                          melted, ctx, cid, b2, o2, loc, gm, pops=pops)]
             up_kind = _pool_btype_kind([o2.get("building")])
-            up_label = {"mine": "矿工样本", "field": "农工样本",
-                        "forest": "林工样本", "fishing": "渔工样本"}.get(
-                up_kind, "工人样本")
+            up_label = {"mine": "受访矿工", "field": "受访农工",
+                        "forest": "受访林工", "fishing": "受访渔工"}.get(
+                up_kind, "受访工人")
             picked = _pool_pick_pops(pops, bid=b2, classes=("lower_class",),
                                      n=1, rnd=rnd)
             for pid, po in picked:
@@ -9871,10 +9871,10 @@ def _pool_shelf_data(melted, snap, ctx, rnd, country, cid, data):
                      if isinstance(good.get("price"), (int, float)) else "")
         mine_sections["mine"] = "\n".join([
             f"主线商品：{good['zh']}{price_txt}。",
-            ("（本地无上游生产建筑样本；该商品的主要原料为"
+            ("（本地暂未设上游生产厂坊；该商品的主要原料为"
              + "、".join(inputs_zh[:4])
-             + "，多依赖外地输入，行文须含蓄。）" if inputs_zh
-             else "（本地无上游生产建筑样本，原料多依赖外地输入，行文须含蓄。）")])
+             + "，多依赖外地输入。）" if inputs_zh
+             else "（本地暂未设上游生产厂坊，原料多依赖外地输入。）")])
         mine_titles["mine"] = "原料的来处"
         mine_flavor["mine"] = _fl
     price_txt = (f"（{_fm_goods_unit_price(snap, good.get('key'), good['price'])}）"
@@ -9898,9 +9898,9 @@ def _pool_shelf_data(melted, snap, ctx, rnd, country, cid, data):
         if importer.get("state_zh"):
             cust_lines.append(f"该国商埠：{importer['state_zh']}。")
         if importer.get("pop"):
-            cust_lines.append("终端顾客样本：" + importer["pop"])
+            cust_lines.append("当地买主：" + importer["pop"])
         else:
-            cust_lines.append("（该国商埠无足量人群样本，请含蓄写作。）")
+            cust_lines.append("（该国商埠买主记录较简，从容落笔。）")
         # 终端花费 = 出厂价 + 出口关税 + 进口关税 (关税按出厂价计)。
         # 出厂价取贸易中心所在市场的当地市价, 与 render_unemployed 同源:
         # _market_price_map 读国家预算价格报告 (缺失回退市场拥有者报告);
@@ -10035,7 +10035,7 @@ def _pool_service_data(melted, snap, ctx, rnd, country, cid, data):
     sps = state_pops.get(sid) or []
     wf_tot = sum((o.get("workforce") or 0) for _p, o in sps)
     lit_tot = sum((o.get("num_literate") or 0) for _p, o in sps)
-    classroom = [f"样本州：{st_zh}。"]
+    classroom = [f"记者本次探访{st_zh}。"]
     if wf_tot > 0:
         classroom.append(f"该州识字率约{min(100, int(round(lit_tot / wf_tot * 100)))}%。")
     gov_wf = (ctx.state_object(sid) or {}).get("pop_statistics") or {}
@@ -10049,7 +10049,7 @@ def _pool_service_data(melted, snap, ctx, rnd, country, cid, data):
                              n=2, rnd=rnd)
              or staff)
     if staff:
-        classroom.append("基层公职/教员样本：")
+        classroom.append("当地基层公职与教员：")
         for pid, o in staff:
             classroom.append("- " + _pool_pop_text(pid, o, ctx, loc,
                                                    unit=unit, snap=snap))
@@ -10066,7 +10066,7 @@ def _pool_service_data(melted, snap, ctx, rnd, country, cid, data):
                                       n=1, rnd=rnd)
                       or _pool_pick_pops(pops, classes=("lower_class",),
                                          n=1, rnd=rnd))
-    grassroots = ["最基层样本："]
+    grassroots = ["当地基层民众："]
     if grassroots_pop:
         pid, o = grassroots_pop[0]
         grassroots.append(_pool_pop_text(pid, o, ctx, loc, unit=unit, snap=snap))
@@ -10078,7 +10078,7 @@ def _pool_service_data(melted, snap, ctx, rnd, country, cid, data):
             grassroots.append(_lab)
         grassroots.extend(_pool_investment_lines(snap, st_zh, o, "mag_service"))
     else:
-        grassroots.append("（无足量基层人群样本，请含蓄写作。）")
+        grassroots.append("（当地基层民众记录较简，从容落笔。）")
     gr_ck = (culture_id_to_key(grassroots_pop[0][1].get("culture"))
              if grassroots_pop and grassroots_pop[0][1].get("culture") is not None
              else None)
@@ -10108,6 +10108,7 @@ def _pool_service_data(melted, snap, ctx, rnd, country, cid, data):
 
 _POOL_VOTE_RULES = {
     "law_universal_suffrage": ("普选制", "全体成年公民均可投票"),
+    "law_labour_suffrage": ("劳工普选", "下层与中层受接纳劳动者依法拥有投票权，贵族与资本家等上层人群不参与投票"),
     "law_census_voting": ("资格性选举制", "有产与识字者投票，下层劳动者多数被排除"),
     "law_wealth_voting": ("财产投票", "达到财产门槛者投票，无产者被排除"),
     "law_landed_voting": ("地产投票", "贵族、军官、教士与资本家等显贵投票"),
@@ -10284,6 +10285,14 @@ def _pool_vote_verdict(pop, dop, citizenship, church=None, state_religion=None,
                  if acc == "open_prejudice" else "")
     if dop == "law_universal_suffrage":
         return True, f"该人群拥有投票权——普选制下全体受接纳成年公民均可投票{open_note}"
+    if dop == "law_labour_suffrage":
+        cls = _pool_pop_class(pop)
+        ptype = pop.get("type")
+        if ptype == "slaves":
+            return False, "该人群为奴隶身份，依法不拥有投票权"
+        if cls == "upper_class" or ptype in ("aristocrats", "capitalists"):
+            return False, "该人群属上层阶层，在劳工普选法下不拥有投票权"
+        return True, f"该人群拥有投票权——劳工普选下中下层受接纳劳动者均可投票{open_note}"
     if dop == "law_wealth_voting":
         w = pop.get("wealth")
         ok = (w >= 25) if isinstance(w, (int, float)) else (
@@ -10467,6 +10476,9 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
     unit = currency_unit(country_obj=country)
     laws = snap.get("active_laws") or query_laws(melted, cid)
     dop = next((l for l in _POOL_DOP_LAWS if l in laws), None)
+    # 硬守卫: 无选举制度的权力分配法绝不生成《神圣庄严的权利》
+    if dop not in _POOL_VOTE_LAWS:
+        return None
     citizenship = next((l for l in _POOL_CITIZENSHIP_LAWS if l in laws), None)
     church = next((l for l in _POOL_CHURCH_LAWS if l in laws), None)
     women_law = snap.get("women_law") or next((l for l in WOMEN_LAW_ORDER if l in laws), None)
@@ -10516,7 +10528,7 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
 
     # ---------- 1. lead: 宪制与选战格局卡 ----------
     rule = _POOL_VOTE_RULES.get(dop)
-    lead = [f"样本州：{st_zh}。现行权力分配法：{loc.get(dop, dop) if dop else '未知'}。"]
+    lead = [f"记者本次探访{st_zh}。现行权力分配法：{loc.get(dop, dop) if dop else '未知'}。"]
     if rule:
         lead.append(rule[1] + "。")
     if citizenship:
@@ -10617,7 +10629,7 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
         lead.append("现行宪法附则：" + "、".join(amends[:3]) + "。")
 
     # ---------- 2. gate: 选民门槛与族群政力卡 ----------
-    gate = [f"样本州：{st_zh}。"]
+    gate = [f"记者本次探访{st_zh}。"]
     if evs["eligible_people"] is not None and evs["participants"]:
         _g = (f"该州政治活跃人口约{format(evs['participants'], ',')}人，"
               f"其中合格选民约{format(evs['eligible_people'], ',')}人"
@@ -10657,7 +10669,7 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
 
     # ---------- 3. ballot: 投票站双人对照卡 (4 模式自动分流) ----------
     sps = state_pops.get(sid) or []
-    ballot = [f"样本州：{st_zh}。"]
+    ballot = [f"记者本次探访{st_zh}。"]
     contrast_mode = "party_clash"
     if sps:
         evals = []
@@ -10703,15 +10715,14 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
             primary = rnd.choice(officials or elig_pool or evals)
             sec_cands = [e for e in (grassroots or evals) if e[0] != primary[0]]
             secondary = rnd.choice(sec_cands) if sec_cands else None
-            ballot.append("现场对照模式：一党制投票日（体制内选民与基层普通选民并置）。")
         elif elig_pool and inelig_pool:
             contrast_mode = "gate_split"
             primary = rnd.choice(elig_pool)
             # 优先挑劳动力较大的无票群体作鲜明对照
             inelig_sorted = sorted(inelig_pool, key=lambda e: -(e[1].get("workforce") or 0))
             secondary = rnd.choice(inelig_sorted[:min(5, len(inelig_sorted))])
-            ballot.append("现场对照模式：门槛内外对照（合格选民与被门槛挡在门外的居民并置）。")
-        elif (dop == "law_universal_suffrage" and not women_suffrage and elig_pool
+        elif (dop in ("law_universal_suffrage", "law_labour_suffrage")
+              and not women_suffrage and elig_pool
               and (rnd.random() < 0.5 or not any(e[4] and not e[4]["in_government"] for e in elig_pool))):
             contrast_mode = "gender_gap"
             primary = rnd.choice(elig_pool)
@@ -10719,7 +10730,6 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
                       and _pool_pop_class(e[1]) in ("middle_class", "upper_class")]
             sec_cands = mid_up or [e for e in elig_pool if e[0] != primary[0]]
             secondary = rnd.choice(sec_cands) if sec_cands else None
-            ballot.append("现场对照模式：性别门槛对照（步入票站的男性选民与同城有产受教但尚无投票权的女性居民并置）。")
         elif elig_pool:
             gov_v = [e for e in elig_pool if e[4] and e[4]["in_government"]]
             opp_v = [e for e in elig_pool if e[4] and not e[4]["in_government"]]
@@ -10727,7 +10737,6 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
                 contrast_mode = "party_clash"
                 primary = rnd.choice(gov_v)
                 secondary = rnd.choice(opp_v)
-                ballot.append("现场对照模式：两党阵营对垒（执政阵营选民与在野阵营选民同日赴票站）。")
             else:
                 contrast_mode = "party_clash"
                 primary = rnd.choice(elig_pool)
@@ -10744,7 +10753,7 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
         roles = []
         genders = {}
         if contrast_mode == "gender_gap":
-            r1, r2 = "男性选民（主角）", "同城女性居民（对照）"
+            r1, r2 = "男性选民", "同城女性居民"
             roles = [(r1, p_ck)] + ([(r2, s_ck)] if secondary else [])
             genders = {r1: "male", r2: "female"}
             ballot.extend(_describe_voter_card(r1, primary, include_flavor=True))
@@ -10754,18 +10763,18 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
                     f"【{r2}】" + _pool_pop_text(secondary[0], secondary[1], ctx, loc, unit=unit, snap=snap)
                     + f"现行{w_zh}下妇女尚未获授选举权，她可旁听演讲或参与家产经营，投票日只能立于票站门外。")
         else:
-            r1 = "选民（主角）" if primary[2] else "居民（主角）"
+            r1 = "进站选民" if primary[2] else "受访居民"
             roles = [(r1, p_ck)]
             if not women_suffrage and primary[2]:
                 genders[r1] = "male"
             ballot.extend(_describe_voter_card(r1, primary, include_flavor=True))
             if secondary:
                 if contrast_mode == "gate_split":
-                    r2 = "门外居民（对照）" if not secondary[2] else "选民（对照）"
+                    r2 = "门外居民" if not secondary[2] else "同城选民"
                 elif contrast_mode == "party_clash":
-                    r2 = "在野阵营选民（对照）"
+                    r2 = "在野阵营选民"
                 else:
-                    r2 = "基层选民（对照）"
+                    r2 = "基层选民"
                 roles.append((r2, s_ck))
                 if not women_suffrage and secondary[2]:
                     genders[r2] = "male"
@@ -10777,10 +10786,10 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
         if _blk:
             ballot.append(_blk)
     else:
-        ballot.append("（该州无人群样本。）")
+        ballot.append("（该州居民记录较简。）")
 
     # ---------- 4. future: 选潮与立法前瞻卡 ----------
-    future = [f"样本州：{st_zh}（承接前文同一州份的选情与民意脉络）。"]
+    future = [f"记者本次探访{st_zh}。"]
     if el.get("next_election"):
         nd = _journal._v3_date_zh(el["next_election"])
         if el.get("campaign_period"):
@@ -10961,7 +10970,7 @@ def _pool_price_data(melted, snap, ctx, rnd, country, cid, data):
     st = rnd.choice(cand) if cand else (states[0] if states else {})
     sid = st.get("id")
     st_zh = ctx.state_zh(sid) or st.get("name") or "未知州"
-    household = [f"样本家庭所在地：{st_zh}。"]
+    household = [f"记者本次探访{st_zh}的一户普通人家。"]
     # 平均月薪: 复用 crime 板块口径 (ΣPOP周收入 / Σ劳动力, 再折算月),
     # 不用原生 pop_statistics.wage (游戏内部量级, 与物价/叙事货币不在一个尺度)。
     _state_avg_w = _crime_state_avg_weekly_income(pops, sid)
@@ -10976,7 +10985,7 @@ def _pool_price_data(melted, snap, ctx, rnd, country, cid, data):
             or _pool_pick_pops(pops, classes=("lower_class",), n=1, rnd=rnd))
     if lows:
         pid, o = lows[0]
-        household.append("餐桌上的主妇/劳工样本：" + _pool_pop_text(
+        household.append("受访主妇一家：" + _pool_pop_text(
             pid, o, ctx, loc, unit=unit, snap=snap))
         _lab = _labor_union_line(melted, cid, loc)
         if _lab:
@@ -10984,9 +10993,9 @@ def _pool_price_data(melted, snap, ctx, rnd, country, cid, data):
         hh_ck = (culture_id_to_key(o.get("culture"))
                  if o.get("culture") is not None else None)
         _blk = person_names_block(f"{snap.get('year')}|{cid}|price",
-                                  [("餐桌主妇（家庭主妇/劳工）", hh_ck)],
+                                  [("受访主妇", hh_ck)],
                                   female_pct=women_law_female_pct(snap.get("women_law")),
-                                  genders={"餐桌主妇（家庭主妇/劳工）": "female"})
+                                  genders={"受访主妇": "female"})
         if _blk:
             household.append(_blk)
         # 消费画像: pop_needs 一律按「被抽中 pop 实际所在州」取 (2026-08-27 修复:
@@ -11182,7 +11191,7 @@ def _pool_letters_data(melted, snap, ctx, rnd, country, cid, data):
     if traded:
         harbor.append("该州交易商品：" + "、".join(
             str(gm["zh"].get(k, k)) for k in traded[:8]) + "。")
-    island = ["属地居民样本："]
+    island = ["属地受访居民："]
     sps = state_pops.get(sid) or []
     isl_ck = None
     if sps:
@@ -11196,19 +11205,19 @@ def _pool_letters_data(melted, snap, ctx, rnd, country, cid, data):
         if sampled and sampled[0][1].get("culture") is not None:
             isl_ck = culture_id_to_key(sampled[0][1].get("culture"))
     else:
-        island.append("（无人群样本。）")
+        island.append("（属地居民记录较简。）")
     _blk = person_names_block(f"{snap.get('year')}|{cid}|letters",
                               [("海外写信人", isl_ck)],
                               female_pct=women_law_female_pct(snap.get("women_law")))
     if _blk:
         island.append(_blk)
-    home = [f"本土对照：首都{snap.get('capital') or '未知'}。"]
+    home = [f"本土故乡：首都{snap.get('capital') or '未知'}。"]
     cap_pops = [(pid, o) for pid, o in pops.items()
                 if o.get("location") == snap.get("capital_id")
                 and _pool_workforce_ok(o)]
     home_ck = None
     if cap_pops:
-        home.append("本土家庭样本：" + _pool_pop_text(
+        home.append("本土受访家庭：" + _pool_pop_text(
             cap_pops[0][0], cap_pops[0][1], ctx, loc, unit=unit, snap=snap))
         home.extend(_pool_consumption_basket_lines(
             snap, ctx, cap_pops[0][1], unit,
@@ -12866,9 +12875,9 @@ def _crime_evidence_lines(case, profiles, freq, price_map, objs, vbid, ctx,
             bits.append(f"可作物证：{ev}")
         if place:
             if role == "犯罪嫌疑人":
-                bits.append(f"案发时自称在{place}（在场证明）")
+                bits.append(f"案发时自称在{place}")
             elif role == "证人":
-                bits.append(f"常出入{place}（目击条件）")
+                bits.append(f"案发前后常出入{place}")
             else:
                 bits.append(f"常出入{place}")
         lines.append(f"- 【{role}】{'，'.join(bits)}。")
@@ -14420,21 +14429,21 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
     if profile == "big":
         case_head = (
             f"本期罪案特稿：一桩{crime_zh}案（社会与法专版·头版大案）。"
-            f"案发地：{place}（受害者工作建筑所在的{hub_label}）；"
+            f"案发地：{place}；"
             f"案发现场为{scene}。"
             "案件发生在本刊的平行世界中，与现实人物、地名无关。"
         )
     elif profile == "small":
         case_head = (
             f"本期罪案特稿：一桩{crime_zh}案（社会与法专版·案情简报）。"
-            f"案发地：{place}（受害者工作建筑所在的{hub_label}）；"
+            f"案发地：{place}；"
             f"案发现场为{scene}。"
             + (nv_note if nv_note else "")
         )
     else:
         case_head = (
             f"本期罪案特稿：一桩{crime_zh}案。"
-            f"案发地：{place}（受害者工作建筑所在的{hub_label}）；案发现场为{scene}。"
+            f"案发地：{place}；案发现场为{scene}。"
             + (nv_note if nv_note else "")
         )
     name_rule = ""
@@ -14727,7 +14736,7 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
     sid2 = victim[1].get("location")
     st_zh = vstate or ctx.state_zh(sid2)
     impact_lines = [
-        "本期为案件了结后的社会余波报道（《判决之后》板块素材）：",
+        "本期为案件了结后的社会余波报道：",
     ]
     if outcome:
         impact_lines.append(verdict_line)
@@ -15707,7 +15716,7 @@ def _pool_shelf_importer(melted, ctx, snap, rnd, countries, market_prices,
                 pop_culture = (culture_id_to_key(o.get("culture"))
                                if o.get("culture") is not None else None)
                 sol_note = (f"该商品属{need_name}需求，通常由生活水平{need_sol}及以上"
-                            "的家庭消费，本样本满足门槛。")
+                            "的家庭消费，该受访家庭达到这一门槛。")
             else:
                 best = None
                 for _pid, o in pops.items():
@@ -15726,8 +15735,8 @@ def _pool_shelf_importer(melted, ctx, snap, rnd, countries, market_prices,
                                    if o.get("culture") is not None else None)
                 sol_note = (
                     f"该商品属{need_name}需求，通常由生活水平{need_sol}及以上的家庭消费；"
-                    + (f"该州生活水平最高的样本约{best}，略低于门槛，请据样本含蓄写作。"
-                       if best is not None else "该州无足量样本。"))
+                    + (f"当地生活水平最高的一户约{best}，略低于这一门槛。"
+                       if best is not None else "当地消费记录较简。"))
         else:
             picked = _pool_pick_pops(pops, classes=("lower_class", "middle_class"),
                                      n=1, rnd=rnd)
@@ -15991,7 +16000,7 @@ def _pool_epidemic_data(melted, snap, ctx, rnd, country, cid, data):
         "healers": (
             f"- 本国应对疫病的部署：卫生法律为{resp.get('health_law')}，"
             f"卫生机构{resp.get('health_institution')}，相关科技：{techs_txt}。\n"
-            f"- 疫区人物样本（真实居民档案）：\n{pop_txt}"),
+            f"- 疫区受访居民：\n{pop_txt}"),
         "households": (
             f"- 疫区实况：最重疫区"
             f"{_journal._region_with_division(top.get('name'), top.get('division') or div)}"
@@ -16002,7 +16011,7 @@ def _pool_epidemic_data(melted, snap, ctx, rnd, country, cid, data):
                f"{'、'.join(_journal._region_with_division(x, div) for x in ob.get('spread_to'))}。\n"
                if ob.get('spread_to') else "- 本年疫情尚无扩散。\n")
             + (f"- {abroad_txt}。\n" if abroad_txt else "")
-            + (f"- 疫区人物样本：\n{pop_txt}" if pop_txt else "")),
+            + (f"- 疫区受访居民：\n{pop_txt}" if pop_txt else "")),
         "aftermath": (
             f"- 伤亡结算：全国累计染病{_fmt(nat.get('infected'))}人、"
             f"死亡{_fmt(nat.get('deaths'))}人；疫情最重的州为"
@@ -16203,7 +16212,7 @@ def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
             _religion_zh(po.get("religion")) or "",
             _fam_type, compact=True))
         hq_lines.append(
-            "- 总部所在州的上层家庭样本："
+            "- 总部所在州的上层人家："
             + _pool_pop_text(pid, po, ctx, loc, unit=unit,
                              snap=snap, compact_identity=True).rstrip("。"))
         for _ln in _pool_consumption_basket_lines(

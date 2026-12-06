@@ -208,7 +208,7 @@ POOL = {
                 "结合当地识字率、公职雇员与教员医护，写学校课堂与基层诊所的真实运转面貌。"
             )},
             {"key": "grassroots", "title": "最基层的一天", "req": (
-                "以样本州下层民众的一日行止为主线，写国家公共服务落入课堂、诊室或官署时的具体体验与家计冷暖。"
+                "以记者本次探访之州下层民众的一日行止为主线，写国家公共服务落入课堂、诊室或官署时的具体体验与家计冷暖。"
             )},
             {"key": "lights", "title": "灯火与课本", "req": (
                 "以全国识字率与激进派消长收束，含蓄克制地观照国家治理与民间人心的远近。"
@@ -226,7 +226,7 @@ POOL = {
                 "剖析合格选民占政治参与人口的比例与财产、资格或文化宗教门槛，勾勒门槛内外的众生相。"
             )},
             {"key": "ballot", "title": "投票日", "req": (
-                "以样本州具体人群的投票资格为核心，写投票日里步入票站行使权利或伫立门外的真实一幕。"
+                "以记者本次探访之州具体居民的投票资格为核心，写投票日里步入票站行使权利或伫立门外的真实一幕。"
             )},
             {"key": "future", "title": "来年的潮水", "req": (
                 "结合当下政治运动与立法动向收束，观照选举权与代议格局的未来流向。"
@@ -241,7 +241,7 @@ POOL = {
                 "报道本年度市价涨落最显眼的商品，以市价与较上年涨跌勾勒街市行情。"
             )},
             {"key": "household", "title": "餐桌上的账本", "req": (
-                "走进样本州一户下层家庭，紧扣其收支账本、日常消费与恩格尔系数，写物价波动如何落回一家人的餐桌。"
+                "走进记者本次探访之州的一户普通家庭，紧扣其收支账本、日常消费与恩格尔系数，写物价波动如何落回一家人的餐桌。"
             )},
             {"key": "market", "title": "市场的涨落", "req": (
                 "选取数种大宗商品的市价与较上年涨落，剖析价格起伏背后的商贸流转与生产冷暖。"
@@ -796,14 +796,14 @@ def _facts_soldier(m, data, peacetime=False):
             if sbits:
                 line += "（" + "；".join(sbits) + "）"
             lines.append(line)
-    lines.append("我方士兵与军官（兵源样本）：")
+    lines.append("我方士兵与军官：")
     if soldiers:
         for p in soldiers[:3]:
             lines.append("- " + _fmt_pop(p))
     else:
-        lines.append("（无足量士兵样本，请据军团与营的番号含蓄写作。）")
+        lines.append("（士兵记录较简，按军团与营的番号从容落笔。）")
     ck = next((s.get("culture_key") for s in soldiers if s.get("culture_key")), None)
-    blk = _mag_person_names(data, "war_family", [("士兵（主角）", ck)],
+    blk = _mag_person_names(data, "war_family", [("受访士兵", ck)],
                             soldier=True)
     if blk:
         lines.append(blk)
@@ -867,7 +867,7 @@ def _facts_soldier(m, data, peacetime=False):
         for p in civilians[:2]:
             lines.append("- " + _fmt_pop(p))
     else:
-        lines.append("（无足量平民样本，请据驻地数据含蓄写作。）")
+        lines.append("（驻地平民记录较简，按驻地情形从容落笔。）")
     _fl = _mag_flavor_block(m, [s.get("state") for s in soldiers[:3]]
                             + [c.get("state") for c in civilians[:2]], data)
     if _fl:
@@ -915,7 +915,7 @@ def _facts_homefront(m, data):
         for p in fam[:3]:
             lines.append("- " + _fmt_pop(p))
     else:
-        lines.append("（暂无与士兵同州的平民样本）")
+        lines.append("（暂无与士兵同州的平民记录。）")
     if soldiers:
         st = list(dict.fromkeys(
             str(s.get("state_name") or s.get("state"))
@@ -923,7 +923,7 @@ def _facts_homefront(m, data):
         if st:
             lines.append("士兵所在州：" + "、".join(st) + "。")
     ck = next((p.get("culture_key") for p in fam if p.get("culture_key")), None)
-    blk = _mag_person_names(data, "war_family", [("军属（留守家人）", ck)],
+    blk = _mag_person_names(data, "war_family", [("留守军属", ck)],
                             soldier=True)
     if blk:
         lines.append(blk)
@@ -1083,7 +1083,7 @@ def _facts_decrees(m, data):
 def _facts_household(m, data):
     elites = m.get("elites") or []
     cap = data.get("capital") or "未知"
-    lines = [f"首都/上层社会样本（大臣之家素材，首都 {cap}）："]
+    lines = [f"首都{cap}的上层人家："]
     for p in elites[:3]:
         lines.append("- " + _fmt_pop(p))
     # 大臣之家的子女与受访大臣同姓: 取大臣访谈中首位有姓名的大臣
@@ -1277,7 +1277,7 @@ def _facts_transformed(m, data):
         return "\n".join(lines)
     pros = m.get("promotions") or []
     if not pros:
-        return "本年无跨年可比的职业转变样本（首次生成年无上年指纹，或无人转变）。"
+        return "本年各地职业构成平稳，暂未见显著跨行当流动。"
     lines = []
     for p in pros[:3]:
         old_k = p.get("old_type")
@@ -1364,7 +1364,7 @@ def _facts_assimilation(m, data):
                 base = base.rstrip("。") + "，" + "、".join(extra) + "。"
             lines.append("- " + base)
     else:
-        lines.append("（暂无改信/同化样本）")
+        lines.append("（本年暂未见显著改信或同化记录。）")
     # Bug C 修复: 优先读取 active_laws (现行全部法律), 回退 laws (本年变动)
     law_src = data.get("active_laws") or data.get("laws") or []
     corpus = journal._load_constitution_corpus()
@@ -1419,7 +1419,7 @@ def _facts_newhome(m, data):
             for p in prof[:5]))
     migs = m.get("migrations") or []
     if migs:
-        lines.append(f"本期移民样本共{len(migs)}条（见移民群像板块）。")
+        lines.append(f"本期录得跨州移居记录共{len(migs)}条。")
     ck = next((r.get("culture_key") for r in migs if r.get("culture_key")), None)
     blk = _mag_person_names(data, "migration_change", [("移民代表", ck)])
     if blk:
@@ -2064,7 +2064,7 @@ def build_lead_messages(article, data, intro):
         f"【本期导言】\n{intro}\n\n"
         f"【本节采写材料】\n{facts}\n\n"
         "【约稿说明】\n"
-        f"篇目：《{title}》·《{sec['title']}》（开篇）\n"
+        f"篇目：《{title}》·《{sec['title']}》\n"
         f"笔调：{brief['voice_guide']}\n"
         f"写法：{brief['dynamic_brief']}\n"
         f"篇幅：{brief['length_guide']}\n"
