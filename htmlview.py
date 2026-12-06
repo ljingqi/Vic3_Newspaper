@@ -19,12 +19,15 @@ index.html 阅读页:
   output/<国名>/data/               原始数据, 保持不动
 """
 
+import hashlib
 import html
 import json
 import os
 import re
 import shutil
 import sys
+import threading
+import time
 
 import numpy as np
 
@@ -1681,6 +1684,74 @@ def _load_year_map_data(base_dir, year):
         return None
 
 
+# 疆域图 SVG 落盘缓存: render_map_svg 只依赖 (map_data, shapes), 而 map_data 取自
+# 当年 raw_<年>.json 的 map 字段、几何源是仓库内静态文件, 两者在两次重建之间不变。
+# 缓存后每次重建只需渲染新增年份, 其余年份直接读盘。
+_MAP_SVG_CACHE_VERSION = "1"
+_MAP_SVG_SOURCE_FILES = (("data", "map_province_grid.npz"),
+                         ("data", "map_province_meta.json"),
+                         ("state_geojson.json",))
+
+
+def _map_shapes_fingerprint():
+    """几何源指纹: 栅格缓存/回退 geojson 的 size+mtime, 任一变化即失效。"""
+    parts = []
+    for rel in _MAP_SVG_SOURCE_FILES:
+        try:
+            st = os.stat(os.path.join(SCRIPT_DIR, *rel))
+            parts.append(f"{'/'.join(rel)}:{st.st_size}:{st.st_mtime_ns}")
+        except OSError:
+            parts.append(f"{'/'.join(rel)}:-")
+    return "|".join(parts)
+
+
+def _map_svg_key(md, shapes_fp):
+    payload = json.dumps(md, sort_keys=True, ensure_ascii=False)
+    raw = f"{_MAP_SVG_CACHE_VERSION}|{shapes_fp}|{payload}"
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()
+
+
+def _map_svg_cache_paths(base_dir, year):
+    data_dir = os.path.join(base_dir, "data")
+    return (os.path.join(data_dir, f"map_svg_{year}.svg"),
+            os.path.join(data_dir, f"map_svg_{year}.key"))
+
+
+def _read_cached_map_svg(base_dir, year, key):
+    svg_p, key_p = _map_svg_cache_paths(base_dir, year)
+    try:
+        with open(key_p, encoding="utf-8") as f:
+            if f.read().strip() != key:
+                return None
+        with open(svg_p, encoding="utf-8") as f:
+            svg = f.read()
+    except (OSError, ValueError):
+        return None
+    return svg or None
+
+
+def _write_cached_map_svg(base_dir, year, key, svg):
+    """先写 svg 再写 key: key 只在 svg 就位后才生效, 中途失败不会留下错配的缓存。"""
+    svg_p, key_p = _map_svg_cache_paths(base_dir, year)
+    tag = f"{os.getpid()}.{threading.get_ident()}"
+    try:
+        os.makedirs(os.path.dirname(svg_p), exist_ok=True)
+    except OSError:
+        return
+    for path, text in ((svg_p, svg), (key_p, key)):
+        tmp = f"{path}.{tag}.tmp"
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(text)
+            os.replace(tmp, path)
+        except OSError:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            return
+
+
 def _chaikin_open(pts, iters=2):
     """端点固定的 Chaikin 切角平滑（保持共享弧拓扑节点不漂移）。"""
     if len(pts) <= 2:
@@ -2375,8 +2446,10 @@ def _inject_map_figures(base_dir, entries):
     返回 (entries, map_data_by_year): map_data_by_year = {年份: states详情},
     由 rebuild_session 注入 __MAPS__ 全局 (避免在 ARTICLES 里嵌 script,
     防止 </script> 提前闭合导致 JS 变纯文本)。"""
-    if not _map_shapes():
+    shapes = _map_shapes()
+    if not shapes:
         return entries, {}
+    shapes_fp = _map_shapes_fingerprint()
     out = []
     map_data_by_year = {}
     for e in entries:
@@ -2385,7 +2458,14 @@ def _inject_map_figures(base_dir, entries):
             out.append(e)
             continue
         md = _load_year_map_data(base_dir, e["year"])
-        svg = render_map_svg(md, _map_shapes()) if md else None
+        svg = None
+        if md:
+            key = _map_svg_key(md, shapes_fp)
+            svg = _read_cached_map_svg(base_dir, e["year"], key)
+            if svg is None:
+                svg = render_map_svg(md, shapes)
+                if svg:
+                    _write_cached_map_svg(base_dir, e["year"], key, svg)
         if svg:
             fig = ('<div class="map-figure"><div class="map-caption">'
                    '本报疆域图</div>' + svg + "</div>")
@@ -2433,32 +2513,60 @@ def _copy_assets(base):
     return copied
 
 
+# 报纸/杂志/电影剧本/封档总评四个生成入口都会调 rebuild_session, 且可能同时在跑。
+# 串行化后排队者醒来时重新收集, 自然包含等待期间新增的产物, 且不会有两个线程
+# 同时写同一份临时文件 (Windows 下 os.replace 会因此抛 PermissionError)。
+_REBUILD_LOCK = threading.Lock()
+_REPLACE_ATTEMPTS = 6
+_REPLACE_RETRY_DELAY = 0.5
+
+
 def rebuild_session(journal_dir, folder):
     """为单个会话文件夹生成/更新 index.html 与 data/history.json; 无任何 md 时返回 None。"""
     base = os.path.join(journal_dir, folder)
-    entries = _collect_entries(base)
-    if not entries:
-        return None
-    charts = _collect_chart_data(base)
-    _write_history_json(base, charts)
-    constitutions = _collect_constitution_data(base)
-    _copy_assets(base)
-    # 社论疆域图: 逐篇报纸注入 map SVG + 收集悬浮数据
-    entries, map_data = _inject_map_figures(base, entries)
-    title = f"{folder} · 封档总评/报纸/杂志/电影剧本阅读页"
-    out = (TEMPLATE
-           .replace("__TITLE__", html.escape(title))
-           .replace("__FOLDER__", html.escape(folder))
-           .replace("__ARTICLES__", json.dumps(entries, ensure_ascii=False))
-           .replace("__CHARTS__", json.dumps(charts, ensure_ascii=False))
-           .replace("__CONSTITUTIONS__", json.dumps(constitutions, ensure_ascii=False))
-           .replace("__MAPS__", json.dumps(map_data, ensure_ascii=False)))
-    path = os.path.join(base, "index.html")
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(out)
-    os.replace(tmp, path)   # 原子替换, 并行生成报纸/杂志时不会读到半截文件
+    with _REBUILD_LOCK:
+        entries = _collect_entries(base)
+        if not entries:
+            return None
+        charts = _collect_chart_data(base)
+        _write_history_json(base, charts)
+        constitutions = _collect_constitution_data(base)
+        _copy_assets(base)
+        # 社论疆域图: 逐篇报纸注入 map SVG + 收集悬浮数据
+        entries, map_data = _inject_map_figures(base, entries)
+        title = f"{folder} · 封档总评/报纸/杂志/电影剧本阅读页"
+        out = (TEMPLATE
+               .replace("__TITLE__", html.escape(title))
+               .replace("__FOLDER__", html.escape(folder))
+               .replace("__ARTICLES__", json.dumps(entries, ensure_ascii=False))
+               .replace("__CHARTS__", json.dumps(charts, ensure_ascii=False))
+               .replace("__CONSTITUTIONS__", json.dumps(constitutions, ensure_ascii=False))
+               .replace("__MAPS__", json.dumps(map_data, ensure_ascii=False)))
+        path = os.path.join(base, "index.html")
+        tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(out)
+            _replace_with_retry(tmp, path)
+        finally:
+            if os.path.exists(tmp):
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
     return path
+
+
+def _replace_with_retry(src, dst):
+    """index.html 被其它程序占用时短暂重试; 仍失败则抛出, 由调用方记日志。"""
+    for attempt in range(_REPLACE_ATTEMPTS):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if attempt == _REPLACE_ATTEMPTS - 1:
+                raise
+            time.sleep(_REPLACE_RETRY_DELAY)
 
 
 def migrate_folder(journal_dir, folder):
