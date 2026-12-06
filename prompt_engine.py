@@ -159,7 +159,8 @@ def compose_epilogue_volume_brief(signals):
     # 1. 政体与中枢主线
     if s["govt_changed"]:
         clauses.append(
-            f"写清政体由{s['start_govt']}转为{s['end_govt']}的制度转折与权柄转移"
+            f"交代国家由「{s['start_govt']}」转入「{s['end_govt']}」的制度变迁，"
+            "讲清转型前后的法理更迭、执政核心改组以及议会、官僚与军权格局的实务重组"
         )
     elif s["end_govt"]:
         if s["rulers_changed"]:
@@ -537,9 +538,9 @@ def _interview_flavor_clauses(s):
     if s["iv_has_life_exp"]:
         extra.append("将预期寿命自然化入受访者的寿数感受、病痛记忆或家常年景")
     if s["iv_has_food_flavor"]:
-        extra.append("把灶火与饭食写活，带出炉火气味、时辰与具体吃食")
+        extra.append("顺手带出一笔屋里的灶火与饭食，让油盐柴米和碗筷热气把人物的家计光景落到实处")
     if s["iv_has_living_flavor"]:
-        extra.append("把衣着、居所与出行写活，落到布料针脚、屋内光暖与出门脚力上")
+        extra.append("将人物身上的衣料鞋帽、所住屋舍的格局陈设与日常代步的车船脚力融进走动起居里，随场景自然显出其行当与家境")
     if s["iv_has_investment"]:
         extra.append("顺势写出该户分红收益与所投企业本年股市行情的盈亏得失")
     return extra
@@ -1183,9 +1184,9 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
     ):
         clauses.append("将州情速写所记的路网、治理与民风自然化入场景")
     if s["has_food_flavor"]:
-        clauses.append("把灶火与饭食写活，带出炉火气味、时辰与具体吃食")
+        clauses.append("顺手带出一笔屋里的灶火与饭食，让油盐柴米和碗筷热气把人物的家计光景落到实处")
     if s["has_living_flavor"]:
-        clauses.append("把衣着、居所与出行写活，落到布料针脚、屋内光暖与出门脚力上")
+        clauses.append("将人物身上的衣料鞋帽、所住屋舍的格局陈设与日常代步的车船脚力融进走动起居里，随场景自然显出其行当与家境")
     if s["has_investment"]:
         clauses.append("顺势写出该户分红收益与所投企业本年市况的盈亏冷暖")
 
