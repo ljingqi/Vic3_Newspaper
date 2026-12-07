@@ -2212,7 +2212,7 @@ def _load_game_goods_table():
     global _GOODS_GAME_TABLE
     if _GOODS_GAME_TABLE is not None:
         return _GOODS_GAME_TABLE
-    order, cost, zh, cat = [], {}, {}, {}
+    order, cost, zh, cat, tq = [], {}, {}, {}, {}
     try:
         import glob
         for fn in sorted(glob.glob(os.path.join(GOODS_DIR, "*.txt"))):
@@ -2231,6 +2231,9 @@ def _load_game_goods_table():
                     mcat = re.match(r"^\s*category\s*=\s*([a-z_]+)", line)
                     if mcat and cur:
                         cat[cur] = mcat.group(1)
+                    mt = re.match(r"^\s*traded_quantity\s*=\s*([0-9.]+)", line)
+                    if mt and cur:
+                        tq[cur] = float(mt.group(1))
     except Exception:
         pass
     for loc_dir in _loc_dirs():
@@ -2247,7 +2250,8 @@ def _load_game_goods_table():
                             zh[m.group(1)] = m.group(2).strip()
         except Exception:
             pass
-    _GOODS_GAME_TABLE = {"order": order, "cost": cost, "zh": zh, "cat": cat}
+    _GOODS_GAME_TABLE = {"order": order, "cost": cost, "zh": zh, "cat": cat,
+                         "tq": tq}
     return _GOODS_GAME_TABLE
 
 
@@ -2274,7 +2278,8 @@ def set_goods_count_from_melt(data):
 
 
 def build_goods_map(count=None):
-    """建立 商品id → key / key → 基准价(cost) / key → 中文名 / key → 分类(cat) 映射。
+    """建立 商品id → key / key → 基准价(cost) / key → 中文名 / key → 分类(cat)
+    / key → traded_quantity 映射。
     商品 id 按 common/goods 文件顺序递增, 与存档 price report / pop_needs 权重一致。
 
     count 为存档商品数: 53 时剔除 1.15 新增的 copper (插在 lead 之后, 会使旧档
@@ -2289,7 +2294,7 @@ def build_goods_map(count=None):
     if key == 53 and "copper" in order:
         order.remove("copper")
     out = {"order": order, "cost": table["cost"],
-           "zh": table["zh"], "cat": table["cat"]}
+           "zh": table["zh"], "cat": table["cat"], "tq": table["tq"]}
     _GOODS_CACHE[key] = out
     return out
 
@@ -2962,12 +2967,14 @@ def _market_price_map(data, country):
 def _extract_trade_summary(ctx, state_ids, price_map, top_n=4, min_share=3.0):
     """玩家各州对外贸易: 出超/入超、年化贸易差额与主要进出口商品占比。
 
-    存档口径: 州对象 trade.goods.<商品id>.value 正为出口、负为进口;
-    按当年市价折成每周游戏镑后加总。项目对贸易/产出统一按每年 52 周年化,
+    存档口径: 州对象 trade.goods.<商品id>.value 是「贸易单位」, 1 贸易单位 =
+    traded_quantity 个商品单位 (游戏 common/goods 定义), 故商品数量 = value ×
+    traded_quantity。排序与占比按「数量 × 当年市价」; 顺逆差额沿用 value × 市价。
+    项目对贸易/产出统一按每年 52 周年化,
     因此 balance_value = |出口-进口| × 52 (游戏镑/年), 供报纸写顺差/逆差额。
     """
     gm = build_goods_map()
-    order, zh, cost = gm["order"], gm["zh"], gm["cost"]
+    order, zh, cost, tq = gm["order"], gm["zh"], gm["cost"], gm["tq"]
     totals = {}
     for sid in state_ids or []:
         obj = ctx.state_object(sid) or {}
@@ -2993,9 +3000,10 @@ def _extract_trade_summary(ctx, state_ids, price_map, top_n=4, min_share=3.0):
         return None
 
     def _top(sign):
-        base = export if sign > 0 else imported
-        pool = sorted(((k, abs(v)) for k, v in totals.items() if v * sign > 0),
+        pool = sorted(((k, abs(v) * (tq.get(k) or 1.0))
+                       for k, v in totals.items() if v * sign > 0),
                       key=lambda kv: -kv[1])
+        base = sum(v for _, v in pool)
         out = []
         for k, v in pool[:top_n]:
             share = round(100 * v / base, 1) if base else 0
