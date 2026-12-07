@@ -1061,10 +1061,14 @@ def _polity_suffix(govt, govt_law=None, govt_key=None):
     return None
 
 
+# 自身已带完整政体/国家后缀的动态国名（如 美利坚联合工团、法兰西公社、印度自治领）不再叠加「共和国」等后缀
+_COMPLETE_NAME_TAILS = ("国", "工团", "公社", "联盟", "联邦", "邦联", "自治领")
+
+
 def full_country_name(country, govt, govt_law=None, govt_key=None):
     """把「国名 + 政体」拼成正式国名, 如 大清+专制帝国→大清帝国。
 
-    - 国名已以「国」结尾 (美利坚合众国等) → 豁免, 原样返回;
+    - 国名已以「国/工团/公社/联盟/联邦/邦联/自治领」结尾 (美利坚合众国、美利坚联合工团等) → 豁免, 原样返回;
     - 政体名查不到国体后缀 (英王陛下政府等) → 不拼接, 原样返回;
     - 军政府/军事独裁政府(共和法下) → 拼「共和国」(墨西哥共和国);
     - 国名已以该后缀结尾 (德川幕府+幕府) → 不重复拼接。
@@ -1072,7 +1076,7 @@ def full_country_name(country, govt, govt_law=None, govt_key=None):
     country = (country or "").strip()
     if not country or country == "未知":
         return country
-    if country.endswith("国"):
+    if country.endswith(_COMPLETE_NAME_TAILS):
         return country
     suffix = _polity_suffix(govt, govt_law, govt_key)
     if not suffix:
@@ -2114,29 +2118,51 @@ def render_overview(data, history=None):
     # 本国战事: 只读取前一年(上一历年)玩家参战的战争(含开战日期),
     # 已过去两年及更早的战争不传递给模型
     player_id = data.get("player_country_id")
-    player_tag = data.get("tag")
+    player_tag = data.get("player_tag") or data.get("tag")
     player_name = data.get("player", "")
     player_wars = sorted(_merged_prev_year_player_wars(data, history),
                          key=lambda x: str(x.get("start_date") or ""))
     for w in player_wars:
+        parts = w.get("participants") or []
+        me_part = None
+        if player_id is not None:
+            me_part = next((p for p in parts if p.get("id") == player_id), None)
+        if me_part is None and player_name:
+            me_part = next((p for p in parts if p.get("name") == player_name), None)
+        if me_part is None and player_tag:
+            tag_hits = [p for p in parts if p.get("definition") == player_tag]
+            hit_sides = {p.get("side") for p in tag_hits if p.get("side")}
+            if len(tag_hits) == 1 or len(hit_sides) == 1:
+                me_part = tag_hits[0]
+        player_side = me_part.get("side") if me_part else None
         opps = []
-        for p in (w.get("participants") or []):
-            if not p.get("primary"):
-                continue
-            if player_id is not None and p.get("id") == player_id:
-                continue
-            if player_tag and p.get("definition") == player_tag:
-                continue
-            if player_name and p.get("name") == player_name:
-                continue
-            opps.append(country_display_name(p.get("name"), p.get("definition")))
+        is_civil_war = False
+        if player_side in ("initiator", "target"):
+            opp_side = "target" if player_side == "initiator" else "initiator"
+            opp_parts = [p for p in parts if p.get("side") == opp_side]
+            prim_opps = [p for p in opp_parts if p.get("primary")] or opp_parts
+            is_civil_war = bool(player_tag and any(p.get("definition") == player_tag for p in opp_parts))
+            for p in prim_opps:
+                opps.append(country_display_name(p.get("name"), p.get("definition")))
+        else:
+            for p in parts:
+                if not p.get("primary"):
+                    continue
+                if player_id is not None and p.get("id") == player_id:
+                    continue
+                if player_name and p.get("name") == player_name:
+                    continue
+                if player_id is None and not player_name and player_tag and p.get("definition") == player_tag:
+                    continue
+                opps.append(country_display_name(p.get("name"), p.get("definition")))
         start = _v3_date_zh(w.get("start_date"))
         suffix = ""
         if w.get("ended"):
             pz = _v3_date_zh(w.get("peace_date"))
             suffix = f"，已于{pz}结束" if pz else "，已结束"
         if opps:
-            L.append(f"- 我国于{start}与{'、'.join(opps)}交战{suffix}")
+            verb = "爆发内战" if is_civil_war else "交战"
+            L.append(f"- 我国于{start}与{'、'.join(opps)}{verb}{suffix}")
         elif start:
             L.append(f"- 我国于{start}参战{suffix}")
     # 日志解析路径回退: war_opponents 无开战日期, 只给对手
@@ -2723,13 +2749,21 @@ def _power_war_detail(pw, wars):
     依据进行中战争的参与者与外交博弈主方(initiator/target)判定阵营；
     无法判定时优先按同场唯一列强给保守表述, 再退化为空串。"""
     me = pw.get("definition")
+    pw_id = pw.get("id") or pw.get("country_id")
+    pw_name = pw.get("name") or ""
     opponents = []
     fallback = ""
     for w in wars:
         if w.get("ended"):
             continue
         parts = [x for x in (w.get("participants") or []) if x.get("primary")]
-        mine = next((x for x in parts if x.get("definition") == me), None)
+        mine = None
+        if pw_id is not None:
+            mine = next((x for x in parts if x.get("id") == pw_id), None)
+        if mine is None and pw_name:
+            mine = next((x for x in parts if x.get("name") == pw_name), None)
+        if mine is None and me:
+            mine = next((x for x in parts if x.get("definition") == me), None)
         if mine is None:
             continue
         init, tgt = w.get("dp_initiator"), w.get("dp_target")
@@ -2742,7 +2776,7 @@ def _power_war_detail(pw, wars):
             camp = None
         if camp:
             for x in parts:
-                if x.get("definition") == me:
+                if x is mine or (mine.get("id") is not None and x.get("id") == mine.get("id")):
                     continue
                 if camp == "initiator" and (x.get("side") == "target" or x.get("id") == tgt):
                     opponents.append(country_display_name(x.get("name"), x.get("definition")))

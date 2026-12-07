@@ -110,6 +110,8 @@ def extract_epilogue_volume_signals(
     has_world_wars,
     n_events,
     facts_chars,
+    start_name="",
+    end_name="",
 ):
     """汇总单卷确定性历史信号 (纯函数，供 compose_epilogue_volume_brief 使用)。"""
     if n_volumes <= 1:
@@ -129,6 +131,9 @@ def extract_epilogue_volume_signals(
         "start": start,
         "end": end,
         "years": years,
+        "start_name": start_name or "",
+        "end_name": end_name or "",
+        "name_changed": bool(start_name and end_name and start_name != end_name),
         "start_govt": start_govt or "",
         "end_govt": end_govt or "",
         "govt_changed": bool(start_govt and end_govt and start_govt != end_govt),
@@ -224,10 +229,16 @@ def compose_epilogue_volume_brief(signals):
     else:
         closing = "卷末自然承前启后，沉淀本卷留给下一阶段的历史张力。"
 
-    dynamic_brief = (
-        f"本卷叙写 {s['start']}—{s['end']} 年共 {s['years']} 年的历史进程："
-        + "；".join(clauses) + "。" + closing
-    )
+    if s.get("name_changed"):
+        lead = (
+            f"本卷叙写 {s['start']}—{s['end']} 年共 {s['years']} 年的历史进程，"
+            f"国号于卷内由「{s['start_name']}」转为「{s['end_name']}」，按各年实有国号称呼本国："
+        )
+    elif s.get("end_name"):
+        lead = f"本卷叙写 {s['start']}—{s['end']} 年间{s['end_name']}共 {s['years']} 年的历史进程："
+    else:
+        lead = f"本卷叙写 {s['start']}—{s['end']} 年共 {s['years']} 年的历史进程："
+    dynamic_brief = lead + "；".join(clauses) + "。" + closing
     tier = s["density_tier"]
     lo, hi, length_guide = epilogue_volume_length(tier)
     structure_guide = EPILOGUE_STRUCTURE_GUIDES.get(tier, EPILOGUE_STRUCTURE_GUIDES["standard"])
@@ -243,7 +254,8 @@ def compose_epilogue_volume_brief(signals):
 
 def compose_epilogue_intro_brief(*, start, end, span, n_volumes,
                                  govt_changed, start_govt, end_govt,
-                                 has_trade, has_war):
+                                 has_trade, has_war,
+                                 start_name="", end_name=""):
     """装配封档总评《序论》的动态约稿说明。"""
     if n_volumes <= 1:
         length_guide = "正文约 320 至 480 字，分 2 至 3 段自然展开。"
@@ -266,9 +278,18 @@ def compose_epilogue_intro_brief(*, start, end, span, n_volumes,
     else:
         theme_bits.append("这个国家在列强环伺的国际体系中的自处之道")
 
+    if start_name and end_name and start_name != end_name:
+        open_clause = (
+            f"开篇以 {start} 年的{start_name}与 {end} 年的{end_name}作宏观对照，"
+            f"依各年代实有国号称呼本国，点缀最具分量的两三个关键数字；"
+        )
+    else:
+        open_clause = (
+            f"开篇以 {start} 年与 {end} 年的宏观对照立起全书气象，点缀最具分量的两三个关键数字；"
+        )
     dynamic_brief = (
-        f"开篇以 {start} 年与 {end} 年的宏观对照立起全书气象，点缀最具分量的两三个关键数字；"
-        f"中段以流畅的史论散文自然引出贯穿这 {span} 年的深层历史张力——"
+        open_clause
+        + f"中段以流畅的史论散文自然引出贯穿这 {span} 年的深层历史张力——"
         + "、".join(theme_bits) + f"；末段{arc_clause}，留出开卷的纵深感。"
     )
     return {
@@ -280,7 +301,8 @@ def compose_epilogue_intro_brief(*, start, end, span, n_volumes,
 
 def compose_epilogue_outro_brief(*, start, end, span, n_volumes,
                                  govt_changed, start_govt, end_govt,
-                                 has_war, has_trade):
+                                 has_war, has_trade,
+                                 start_name="", end_name=""):
     """装配封档总评《尾声》的动态约稿说明。"""
     length_guide = (
         "正文约 300 至 450 字，分 2 至 3 段沉着收束。"
@@ -301,8 +323,12 @@ def compose_epilogue_outro_brief(*, start, end, span, n_volumes,
     else:
         axis.append("和平年代里的外部位置与内在潜流")
 
+    if start_name and end_name and start_name != end_name:
+        span_phrase = f"{start} 年的{start_name}至 {end} 年的{end_name}间"
+    else:
+        span_phrase = f"{start}—{end} 年"
     dynamic_brief = (
-        f"以史家回望的眼光总括 {start}—{end} 年的变与不变，聚焦"
+        f"以史家回望的眼光总括 {span_phrase}的变与不变，聚焦"
         + "、".join(axis)
         + f"，择最关键的两三个年代与数字作锚点；"
         f"再剖析这 {span} 年沉淀下来的制度惯性、社会结构与悬而未决的历史课题；"

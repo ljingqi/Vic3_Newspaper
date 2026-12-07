@@ -218,31 +218,50 @@ def _emigration(states):
     return out
 
 
-def _war_facts(w, player_tag):
-    """一条战争记录 → 程序可用的精简事实。"""
+def _war_facts(w, player_tag, player_id=None, player_name=""):
+    """一条战争记录 → 程序可用的精简事实（优先按 country_id / 国名锚定玩家阵营，兼容内战同 TAG 双方）。"""
     start_y, _m, _d = _date_parts(w.get("start_date"))
     peace_y, _pm, _pd = _date_parts(w.get("peace_date"))
     if peace_y == 1:
         peace_y = None
     parts = w.get("participants") or []
-    side = None
-    for p in parts:
-        if player_tag and p.get("definition") == player_tag:
-            side = p.get("side")
-            break
+    me = None
+    if player_id is not None:
+        me = next((p for p in parts if p.get("id") == player_id), None)
+    if me is None and player_name:
+        me = next((p for p in parts if p.get("name") == player_name), None)
+    if me is None and player_tag:
+        tag_hits = [p for p in parts if p.get("definition") == player_tag]
+        hit_sides = {p.get("side") for p in tag_hits if p.get("side")}
+        if len(tag_hits) == 1 or len(hit_sides) == 1:
+            me = tag_hits[0]
+    side = me.get("side") if me else None
     by_side = w.get("casualties_by_side") or {}
     dead = (w.get("casualties_total") or 0) * 100000
     player_dead = (by_side.get(side) or 0) * 100000 if side else 0
     init = [p.get("name") for p in parts if p.get("side") == "initiator"]
     targ = [p.get("name") for p in parts if p.get("side") == "target"]
+
+    def _is_me(p):
+        if me is not None:
+            if me.get("id") is not None and p.get("id") is not None:
+                return p.get("id") == me.get("id")
+            return p is me
+        return bool(player_tag and p.get("definition") == player_tag)
+
+    civil_war = False
     if side == "initiator":
         others = targ
         allies = [p.get("name") for p in parts
-                  if p.get("side") == "initiator" and p.get("definition") != player_tag]
+                  if p.get("side") == "initiator" and not _is_me(p)]
+        civil_war = bool(player_tag and any(
+            p.get("definition") == player_tag for p in parts if p.get("side") == "target"))
     elif side == "target":
         others = init
         allies = [p.get("name") for p in parts
-                  if p.get("side") == "target" and p.get("definition") != player_tag]
+                  if p.get("side") == "target" and not _is_me(p)]
+        civil_war = bool(player_tag and any(
+            p.get("definition") == player_tag for p in parts if p.get("side") == "initiator"))
     else:                       # 我国未参战: 按攻守双方列出
         others = init
         allies = targ
@@ -253,6 +272,7 @@ def _war_facts(w, player_tag):
         "peace": w.get("peace_date") or "",
         "peace_year": peace_y,
         "player": bool(w.get("player_involved")),
+        "civil_war": civil_war,
         "dead": dead,
         "player_dead": player_dead,
         "enemy_dead": max(0.0, dead - player_dead) if player_dead else dead,
@@ -298,13 +318,15 @@ def _subject_map_of(fact):
 
 def _year_facts(data):
     """单年 raw_*.json → 精简事实 (丢弃原始大字典, 长会话也省内存)。"""
-    player_tag = data.get("player_tag")
+    player_tag = data.get("player_tag") or data.get("tag")
+    player_id = data.get("player_country_id")
+    raw_player = data.get("player") or ""
     wars = {}
     for key in ("wars", "prev_year_wars", "last_year_wars"):
         for w in data.get(key) or []:
             if not isinstance(w, dict):
                 continue
-            wf = _war_facts(w, player_tag)
+            wf = _war_facts(w, player_tag, player_id=player_id, player_name=raw_player)
             old = wars.get(wf["id"])
             if old is None or wf["dead"] >= old["dead"]:
                 wars[wf["id"]] = wf
@@ -349,14 +371,23 @@ def _year_facts(data):
             "infected": total.get("infected") or 0,
         })
     fi = data.get("family_interview") or {}
+    govt = data.get("govt") or ""
+    govt_key = data.get("govt_key") or ""
+    govt_law = data.get("govt_law") or ""
+    computed_full = J.full_country_name(raw_player, govt, govt_law, govt_key) if raw_player else ""
+    if computed_full and (computed_full != raw_player or raw_player.endswith(J._COMPLETE_NAME_TAILS)):
+        full_name = computed_full
+    else:
+        full_name = data.get("player_full") or computed_full or raw_player
     return {
         "year": data.get("year"),
         "date": data.get("date") or "",
         "report_date": data.get("date") or data.get("save_date") or "",
-        "govt": data.get("govt") or "",
-        "govt_key": data.get("govt_key") or "",
-        "govt_law": data.get("govt_law") or "",
-        "full_name": data.get("player_full") or data.get("player") or "",
+        "player": raw_player,
+        "govt": govt,
+        "govt_key": govt_key,
+        "govt_law": govt_law,
+        "full_name": full_name,
         "capital": data.get("capital") or "",
         "gdp": data.get("gdp"),
         "pop": data.get("pop"),
@@ -619,6 +650,8 @@ def _event_rows(camp):
                  f"政体{first['govt']}", 0))
     for prev, cur in zip(years, years[1:]):
         fa, fb = facts[prev], facts[cur]
+        if fa.get("full_name") and fb.get("full_name") and fa["full_name"] != fb["full_name"]:
+            rows.append((cur, "制度", f"国名由{fa['full_name']}改为{fb['full_name']}", 0))
         if fa["govt_key"] != fb["govt_key"]:
             rows.append((cur, "制度", f"政体由{fa['govt']}改为{fb['govt']}", 0))
         if fa["ruler"] != fb["ruler"] and fb["ruler"]:
@@ -656,17 +689,21 @@ def _event_rows(camp):
         new_tech = [t for t in fb["techs"] if t not in fa["techs"] and t in NOTABLE_TECHS]
         if new_tech:
             rows.append((cur, "技术", f"{'、'.join(new_tech[:4])}投入使用", 2))
+        my_names = {n for n in (camp["folder"], fb.get("player"), fb.get("full_name")) if n}
         for t in fb["treaties"]:
             name, date, a, b = t
-            if _date_parts(date)[0] == cur and camp["folder"] in (a, b):
-                other = b if camp["folder"] == a else a
+            if _date_parts(date)[0] == cur and (a in my_names or b in my_names):
+                other = b if a in my_names else a
                 rows.append((cur, "外交", f"与{other}签订《{name}》", 1))
     for w in wars:
         if w["player"] and w["start_year"]:
             opp = _join(w["opponents"], 3)
-            rows.append((w["start_year"], "战争", f"与{opp}开战", 0))
+            verb = "爆发内战" if w.get("civil_war") else "开战"
+            rows.append((w["start_year"], "战争", f"与{opp}{verb}", 0))
         if w["player"] and w["peace_year"]:
-            rows.append((w["peace_year"], "战争", f"与{_join(w['opponents'], 3)}停战", 0))
+            opp = _join(w["opponents"], 3)
+            verb = "结束内战" if w.get("civil_war") else "停战"
+            rows.append((w["peace_year"], "战争", f"与{opp}{verb}", 0))
     for y in years:
         for o in facts[y]["epidemic"]["outbreaks"]:
             if o["since"] == y:
@@ -729,6 +766,17 @@ def _polity_suffix(govt, govt_law, govt_key=None):
         return None
 
 
+def _name_segments(camp):
+    """返回全档完整国号沿革序列 [(start_year, full_name), ...]（连续相同国号自动合并）。"""
+    segs = []
+    for y in camp.get("years") or []:
+        f = camp["facts"].get(y) or {}
+        nm = f.get("full_name") or f.get("player") or ""
+        if nm and (not segs or segs[-1][1] != nm):
+            segs.append((y, nm))
+    return segs
+
+
 def _govt_segments(camp):
     """返回全档完整政体沿革序列 [(start_year, govt_zh), ...]（连续相同政体自动合并）。"""
     segs = []
@@ -761,6 +809,11 @@ def shared_block(camp, periods):
     ruler = last["ruler"] or first["ruler"]
     ruler_title = last["ruler_title"] or first["ruler_title"]
     ruler_ig = last.get("ruler_ig") or first.get("ruler_ig") or ""
+    name_segs = _name_segments(camp)
+    if len(name_segs) <= 1:
+        name_text = camp["full_name"]
+    else:
+        name_text = " → ".join(f"{y}年{nm}" for y, nm in name_segs)
     segs = _govt_segments(camp)
     if len(segs) <= 1:
         polity_text = f"{first['govt']}（{camp['start']}—{camp['end']}年）"
@@ -769,7 +822,7 @@ def shared_block(camp, periods):
     trade = _trade_digest(camp)
     trade_line = f"【贸易】{trade}\n" if trade else ""
     return (
-        f"【国名】{camp['full_name']}\n"
+        f"【国名】{name_text}\n"
         f"【纪年】{camp['start']}—{camp['end']}年（共{camp['span']}年）\n"
         f"【政体】{polity_text}\n"
         f"【元首】{_ruler_phrase(ruler, ruler_title, ruler_ig)}\n"
@@ -1063,8 +1116,9 @@ def _war_lines(camp, period):
             span = f"{s} 年"
         else:
             span = f"{s} 年起"
+        tag_txt = "（内战）" if w.get("civil_war") else ""
         lines.append(
-            f"{span}｜对手：{_join(w['opponents'], 4)}｜我国阵亡 {_fmt_people(w['player_dead'])}，"
+            f"{span}{tag_txt}｜对手：{_join(w['opponents'], 4)}｜我国阵亡 {_fmt_people(w['player_dead'])}，"
             f"对方 {_fmt_people(w['enemy_dead'])}｜耗资 {_fmt_money(camp['facts'].get(s) or camp['first'], cost)}"
             f"｜参战方 {w['participant_count']} 国")
     return "\n".join(lines)
@@ -1146,9 +1200,24 @@ def _world_lines(camp, period):
     return "\n".join(lines)
 
 
-def _volume_polity_and_rulers(camp, period):
-    """本卷当期政体与元首沿革 (根治改制后后卷沿用旧政体称谓的问题)。"""
+def _volume_name_span(camp, period):
+    """返回本卷起止国号 (start_name, end_name) 与沿革列表 [(year, name), ...]。"""
     ys = [y for y in camp["years"] if period["start"] <= y <= period["end"]]
+    names = []
+    for y in ys:
+        f = camp["facts"][y]
+        nm = f.get("full_name") or f.get("player") or ""
+        if nm and (not names or names[-1][1] != nm):
+            names.append((y, nm))
+    start_nm = names[0][1] if names else (camp.get("full_name") or "")
+    end_nm = names[-1][1] if names else start_nm
+    return start_nm, end_nm, names
+
+
+def _volume_polity_and_rulers(camp, period):
+    """本卷当期国名、政体与元首沿革 (根治改制更名后跨卷沿用错位称谓的问题)。"""
+    ys = [y for y in camp["years"] if period["start"] <= y <= period["end"]]
+    _sn, _en, names = _volume_name_span(camp, period)
     govts, rulers = [], []
     for y in ys:
         f = camp["facts"][y]
@@ -1158,6 +1227,11 @@ def _volume_polity_and_rulers(camp, period):
         r = f.get("ruler") or ""
         if r and (not rulers or rulers[-1][1] != r):
             rulers.append((y, r, f.get("ruler_title") or "", f.get("ruler_ig") or ""))
+    if len(names) <= 1:
+        n_name = names[0][1] if names else (camp.get("full_name") or "")
+        name_part = f"本卷国名：全程为{n_name}" if n_name else ""
+    else:
+        name_part = "本卷国名沿革：" + " → ".join(f"{y}年起为{nm}" for y, nm in names)
     if len(govts) <= 1:
         g_name = govts[0][1] if govts else (camp["last"].get("govt") or "")
         polity_part = f"本卷政体：全程为{g_name}"
@@ -1168,7 +1242,8 @@ def _volume_polity_and_rulers(camp, period):
         ruler_part = "本卷元首：" + " → ".join(r_bits)
     else:
         ruler_part = ""
-    line = polity_part + (f"\n{ruler_part}" if ruler_part else "")
+    parts_lines = [x for x in (name_part, polity_part, ruler_part) if x]
+    line = "\n".join(parts_lines)
     start_govt = govts[0][1] if govts else ""
     end_govt = govts[-1][1] if govts else ""
     ruler_names = [r for _y, r, _t, _ig in rulers]
@@ -2638,13 +2713,18 @@ def _normalize_subsections(body, subsecs=None):
 def _assemble(camp, periods, intro, parts, outro, bio_text, person):
     first, last = camp["first"], camp["last"]
     now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+    name_segs = _name_segments(camp)
+    name_meta = (
+        f"国号沿革：{' → '.join(f'{y}年{nm}' for y, nm in name_segs)}｜"
+        if len(name_segs) > 1 else ""
+    )
     body = [
         f"<!-- 篇目: 封档总评 | 国名: {camp['folder']} | 起止: {camp['start']}-{camp['end']} | "
         f"生成时间: {now} -->",
         "",
         f"# 《{camp['full_name']}封档总评（{camp['start']}—{camp['end']}）》",
         "",
-        f"> {camp['start']}—{camp['end']}年｜政体：{last['govt']}｜"
+        f"> {camp['start']}—{camp['end']}年｜{name_meta}政体：{last['govt']}｜"
         f"元首：{_ruler_phrase(last['ruler'] or first['ruler'], last.get('ruler_title') or first.get('ruler_title') or '')}｜人口：{_fmt_pop(first['pop'])} → "
         f"{_fmt_pop(last['pop'])}｜疆域：{len(last['states'])} 州｜编者：V3 Journal",
         "",
@@ -2799,6 +2879,7 @@ def build_materials(camp, periods):
         subs = subsections(camp, p)
         sub_lines = "\n".join(f"### {'一二三四五六'[i]}、{name}" for i, name in enumerate(subs))
         polity_line, start_govt, end_govt, rulers = _volume_polity_and_rulers(camp, p)
+        start_name, end_name, _name_segs = _volume_name_span(camp, p)
         summary_line = _volume_summary_line(camp, p)
         sections_txt, parts = volume_sections_block(camp, p)
         wars = _period_wars(camp, p)
@@ -2825,6 +2906,8 @@ def build_materials(camp, periods):
             has_world_wars=bool(parts["world"]),
             n_events=parts["ledger_count"],
             facts_chars=len(sections_txt),
+            start_name=start_name,
+            end_name=end_name,
         )
         brief = PE.compose_epilogue_volume_brief(sig)
         vols[p["no"]] = {
@@ -2879,17 +2962,21 @@ def _front_messages(camp, periods, shared, digest, prompt=None, sys_msg=None):
     has_war = any(w["player"] for w in all_wars(camp))
     has_trade = bool(_trade_points(camp, camp["start"], camp["end"]))
 
+    start_name = first.get("full_name") or first.get("player") or camp["full_name"]
+    end_name = last.get("full_name") or last.get("player") or camp["full_name"]
     intro_brief = PE.compose_epilogue_intro_brief(
         start=camp["start"], end=camp["end"], span=camp["span"],
         n_volumes=len(periods), govt_changed=govt_changed,
         start_govt=start_govt, end_govt=end_govt,
         has_trade=has_trade, has_war=has_war,
+        start_name=start_name, end_name=end_name,
     )
     outro_brief = PE.compose_epilogue_outro_brief(
         start=camp["start"], end=camp["end"], span=camp["span"],
         n_volumes=len(periods), govt_changed=govt_changed,
         start_govt=start_govt, end_govt=end_govt,
         has_war=has_war, has_trade=has_trade,
+        start_name=start_name, end_name=end_name,
     )
     intro_msgs = [
         {"role": "system", "content": system_text},
