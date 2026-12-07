@@ -607,6 +607,72 @@ def test_territory_code_diff():
                           f"教宗国2 {y} 年 {code} ({na}->{nb}) 不应出现在疆域事件: {yt}")
 
 
+def test_civil_war_and_name_timeline():
+    print("[11] 同 TAG 内战阵营伤亡归属与全档国号沿革")
+    # 1) _war_facts 优先按 country_id 锚定玩家阵营（不因同 TAG 误认对手为己方）
+    w108 = {
+        "id": 108, "start_date": "1913.10.28", "peace_date": "1915.2.3",
+        "player_involved": True,
+        "casualties_total": 3.24809,
+        "casualties_by_side": {"initiator": 1.25557, "target": 1.99252},
+        "total_cost": 180000000,
+        "participants": [
+            {"id": 33554630, "definition": "USA", "name": "美利坚白军", "side": "initiator", "primary": True},
+            {"id": 33554653, "definition": "USA", "name": "美利坚联合工团", "side": "target", "primary": True},
+            {"id": 999, "definition": "CUB", "name": "古巴", "side": "target", "primary": False},
+        ],
+    }
+    wf = E._war_facts(w108, "USA", player_id=33554653, player_name="美利坚联合工团")
+    check(wf["civil_war"] is True, f"同 TAG 内战应标 civil_war=True: {wf}")
+    check(wf["opponents"] == ["美利坚白军"], f"内战对手应为美利坚白军: {wf['opponents']}")
+    check(wf["allies"] == ["古巴"], f"内战盟友应排除己方只留古巴: {wf['allies']}")
+    check(abs(wf["player_dead"] - 199252) < 5, f"己方伤亡被倒置: {wf['player_dead']}")
+    check(abs(wf["enemy_dead"] - 125557) < 5, f"敌方伤亡被倒置: {wf['enemy_dead']}")
+
+    # 2) 国号沿革：1836 美利坚合众国 → 1912 美利坚联合工团（不拼多余「共和国」）
+    d36 = {
+        "year": 1836, "date": "1836.1.1", "player": "美利坚合众国", "player_full": "美利坚合众国",
+        "player_tag": "USA", "player_country_id": 33554653,
+        "govt": "共和国", "govt_key": "gov_presidential_republic", "govt_law": "law_presidential_republic",
+        "capital": "华盛顿", "gdp": 1500000000, "pop": 16000000, "sol": 10.5, "literacy": 46.5,
+        "prestige": 140, "states": [{"id": 1, "name": "纽约", "region": "STATE_NEW_YORK"}],
+    }
+    d12 = dict(d36, year=1912, date="1912.1.1", player="美利坚联合工团",
+               player_full="美利坚联合工团共和国",  # 模拟旧 raw 的错误后缀
+               govt="委员会共和国", govt_key="gov_council_republic", govt_law="law_council_republic",
+               gdp=30000000000, pop=90000000)
+    d15 = dict(d12, year=1915, date="1915.6.1", wars=[w108])
+    facts = {1836: E._year_facts(d36), 1912: E._year_facts(d12), 1915: E._year_facts(d15)}
+    camp = {
+        "folder": "美利坚合众国", "dir": "", "years": [1836, 1912, 1915],
+        "facts": facts, "start": 1836, "end": 1915, "span": 80,
+        "first": facts[1836], "last": facts[1915],
+        "full_name": facts[1915]["full_name"],
+    }
+    check(camp["full_name"] == "美利坚联合工团", f"动态国名不应叠加共和国: {camp['full_name']}")
+    periods = [{"no": 1, "start": 1836, "end": 1915, "years": 80}]
+    shared = E.shared_block(camp, periods)
+    check("【国名】1836年美利坚合众国 → 1912年美利坚联合工团" in shared, f"共用块缺国号沿革: {shared}")
+    pol_line, *_ = E._volume_polity_and_rulers(camp, periods[0])
+    check("本卷国名沿革：1836年起为美利坚合众国 → 1912年起为美利坚联合工团" in pol_line,
+          f"分卷概览缺国名沿革: {pol_line}")
+    w_lines = E._war_lines(camp, periods[0])
+    check("1913—1915（内战）｜对手：美利坚白军" in w_lines, f"战事块未标注内战对手: {w_lines}")
+    ev_texts = [t for _y, _k, t, _w in E._event_rows(camp)]
+    check("国名由美利坚合众国改为美利坚联合工团" in ev_texts, f"事件表缺更名记录: {ev_texts}")
+    check("与美利坚白军爆发内战" in ev_texts and "与美利坚白军结束内战" in ev_texts,
+          f"事件表缺内战起止: {ev_texts}")
+    md = E._assemble(camp, periods, "序论正文。", [{"no": 1, "start": 1836, "end": 1915,
+                     "title": "卷题", "text": "卷正文。"}], "尾声正文。", "", {})
+    check("# 《美利坚联合工团封档总评（1836—1915）》" in md, "H1 题名应使用终局正式国名")
+    check("国号沿革：1836年美利坚合众国 → 1912年美利坚联合工团" in md, "副题应列明国号沿革")
+    (intro_m, _), (outro_m, _) = E._front_messages(camp, periods, shared, "")
+    check("1836 年的美利坚合众国与 1915 年的美利坚联合工团" in intro_m[1]["content"],
+          f"序论约稿未锚定起止国号: {intro_m[1]['content']}")
+    check("1836 年的美利坚合众国至 1915 年的美利坚联合工团" in outro_m[1]["content"],
+          f"尾声约稿未锚定起止国号: {outro_m[1]['content']}")
+
+
 def main():
     test_periodize()
     test_ticks()
@@ -624,6 +690,7 @@ def main():
     test_htmlview()
     test_real_session()
     test_territory_code_diff()
+    test_civil_war_and_name_timeline()
     print()
     if FAIL:
         print(f"共 {len(FAIL)} 项失败")

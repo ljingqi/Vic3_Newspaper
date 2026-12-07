@@ -44,6 +44,12 @@ def test_legacy_names():
         (("英王陛下政府", "英王陛下政府", None, None), "英王陛下政府"),
         (("德川", "幕府", None, None), "德川幕府"),
         (("美利坚合众国", "共和国", None, None), "美利坚合众国"),
+        (("美利坚联合工团", "委员会共和国", "law_council_republic", "gov_council_republic"), "美利坚联合工团"),
+        (("法兰西公社", "委员会共和国", "law_council_republic", "gov_council_republic"), "法兰西公社"),
+        (("苏维埃社会主义共和国联盟", "委员会共和国", "law_council_republic", "gov_soviet_republic"), "苏维埃社会主义共和国联盟"),
+        (("中美洲联邦", "总统制共和国", "law_presidential_republic", None), "中美洲联邦"),
+        (("莱茵邦联", "君主制", "law_monarchy", None), "莱茵邦联"),
+        (("印度自治领", "自治领", None, None), "印度自治领"),
         (("教宗国", "神权国", None, None), "教宗国"),
     ]
     for args, want in cases:

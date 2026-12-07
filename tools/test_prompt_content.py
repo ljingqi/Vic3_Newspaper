@@ -340,6 +340,46 @@ def test_chamber_names():
                                  "player_tag": "FRA"})
     check((fra["upper"], fra["lower"]) == ("参议院", "众议院"),
           f"法国第三共和国命名不对: {fra}")
+    # 委员会制默认：全文化圈均为 中央委员会 / 人民代表大会；RUS 与 gov_soviet_* 下院为 苏维埃
+    for tag, want in (
+        ("USA", ("中央委员会", "人民代表大会")),
+        ("CHI", ("中央委员会", "人民代表大会")),
+        ("TUR", ("中央委员会", "人民代表大会")),
+        ("BEL", ("中央委员会", "人民代表大会")),
+        ("RUS", ("中央委员会", "苏维埃")),
+    ):
+        got = journal.chamber_names({"govt_law": "law_council_republic", "player_tag": tag})
+        check((got["upper"], got["lower"]) == want, f"{tag} 委员会制命名不对: {got}")
+    sov = journal.chamber_names({"govt_law": "law_council_republic",
+                                 "govt_key": "gov_soviet_republic", "player_tag": "UKR"})
+    check((sov["upper"], sov["lower"]) == ("中央委员会", "苏维埃"), f"苏维埃兜底命名不对: {sov}")
+    # 无政府 / 幕府 / 技术官僚 / 法团国家 / 帝俄 / 神权 / 西方酋邦
+    anarchy = journal.chamber_names({"govt_law": "law_council_republic",
+                                     "dop_law": "law_anarchy", "player_tag": "USA"})
+    check((anarchy["upper"], anarchy["lower"]) == ("公社联席会", "公社大会"), f"无政府命名不对: {anarchy}")
+    bakufu = journal.chamber_names({"govt_law": "law_monarchy", "dop_law": "law_bakufu",
+                                    "govt_key": "gov_shogunate", "player_tag": "JAP"})
+    check(bakufu["upper"] == "幕阁", f"幕府上院命名不对: {bakufu}")
+    jap_emp = journal.chamber_names({"govt_law": "law_monarchy", "dop_law": "law_landed_voting",
+                                     "player_tag": "JAP"})
+    check((jap_emp["upper"], jap_emp["lower"]) == ("贵族院", "众议院"), f"日本帝国议会命名不对: {jap_emp}")
+    tech = journal.chamber_names({"govt_law": "law_presidential_republic",
+                                  "dop_law": "law_technocracy", "player_tag": "USA"})
+    check(tech["upper"] == "技术评议会", f"技术官僚上院命名不对: {tech}")
+    corp = journal.chamber_names({"govt_law": "law_corporate_state", "player_tag": "ITA"})
+    check((corp["upper"], corp["lower"]) == ("职团评议院", "国民议会"), f"法团国家命名不对: {corp}")
+    fasc = journal.chamber_names({"govt_law": "law_corporate_state",
+                                  "govt_key": "gov_fascist_corporate_state", "player_tag": "ITA"})
+    check((fasc["upper"], fasc["lower"]) == ("大评议会", "职团议会"), f"法西斯法团命名不对: {fasc}")
+    rus_m = journal.chamber_names({"govt_law": "law_monarchy", "player_tag": "RUS"})
+    check((rus_m["upper"], rus_m["lower"]) == ("国务会议", "国家杜马"), f"帝俄两院命名不对: {rus_m}")
+    pap = journal.chamber_names({"govt_law": "law_theocracy", "player_tag": "PAP"})
+    check((pap["upper"], pap["lower"]) == ("枢机院", "教民大会"), f"教宗国命名不对: {pap}")
+    prot_t = journal.chamber_names({"govt_law": "law_theocracy", "player_tag": "PRU",
+                                    "religion": "protestant"})
+    check((prot_t["upper"], prot_t["lower"]) == ("教务院", "教民大会"), f"新教神权命名不对: {prot_t}")
+    west_c = journal.chamber_names({"govt_law": "law_chiefdom", "player_tag": "USA"})
+    check((west_c["upper"], west_c["lower"]) == ("酋长院", "部众大会"), f"西方酋邦命名不对: {west_c}")
 
 
 def test_party_seat_map():
@@ -524,6 +564,88 @@ def test_dynamic_section_system_prompt():
     check("板块首段点明一次" not in ads_sys, f"ads 仍含官源归属句: {ads_sys}")
 
 
+def test_labour_suffrage_civil_war_and_regen():
+    import json
+    import journal_save
+    import tempfile
+    import shutil
+    # 1. law_labour_suffrage 纳入 DOP_LAWS 且 active_laws 回退生效
+    check("law_labour_suffrage" in journal_save.DOP_LAWS,
+          "journal_save.DOP_LAWS 缺少 law_labour_suffrage")
+    us17 = {
+        "player": "美利坚联合工团", "player_tag": "USA", "player_country_id": 33554653,
+        "govt": "委员会共和国", "govt_law": "law_council_republic", "govt_key": "gov_council_republic",
+        "dop_law": None, "active_laws": ["law_council_republic", "law_labour_suffrage"],
+        "pop": 95000000,
+        "interest_groups": [{"name": "工会", "clout_pct": 70.0, "in_government": True}],
+        "election": {"last_election": "1916.3.8", "parties": [
+            {"name": "共产党", "votes": 8000000, "in_government": True},
+            {"name": "进步党", "votes": 2000000, "in_government": False},
+        ]},
+    }
+    check(journal.has_elections(us17), "委员会+劳工普选（dop_law=None）未判定为有选举")
+    pol_txt = journal.render_politics(us17)
+    check("中央委员会" in pol_txt and "人民代表大会" in pol_txt,
+          f"委员会+劳工普选两院缺失: {pol_txt}")
+
+    # 2. 同 TAG 内战 render_overview 不吞对手且标明内战
+    us14 = dict(us17)
+    us14["year"] = 1914
+    us14["date"] = "1914.1.14"
+    us14["prev_year_wars"] = [{
+        "id": 108, "start_date": "1913.10.28", "ended": False, "player_involved": True,
+        "participants": [
+            {"id": 33554630, "definition": "USA", "name": "美利坚白军", "side": "initiator", "primary": True},
+            {"id": 33554653, "definition": "USA", "name": "美利坚联合工团", "side": "target", "primary": True},
+        ],
+    }]
+    ov = journal.render_overview(us14, {})
+    check("与美利坚白军爆发内战" in ov, f"同 TAG 内战未识别对手: {ov}")
+
+    # 3. cmd_regen 多会话隔离、按目录/动态国名匹配、不覆盖有效动态国名
+    tmp = tempfile.mkdtemp(prefix="v3j_regen_")
+    calls = []
+    orig_obc = journal.on_block_complete
+    orig_folder = journal.SESSION.get("folder")
+    try:
+        for folder, pname in (("教宗国2", "意大利"), ("美利坚合众国", "美利坚联合工团")):
+            ddir = os.path.join(tmp, folder, "data")
+            os.makedirs(ddir, exist_ok=True)
+            with open(os.path.join(ddir, "raw_1917.json"), "w", encoding="utf-8") as f:
+                json.dump({"year": 1917, "player": pname}, f, ensure_ascii=False)
+        journal.on_block_complete = lambda d, c, force=False: calls.append(
+            (d.get("output_dir"), d.get("player"), journal.SESSION.get("folder"))
+        )
+        cfg = {"journal_dir": tmp}
+        # 多会话未指定目标 → 退出 1 且不调用
+        rc = journal.cmd_regen(cfg, 1917)
+        check(rc == 1 and not calls, f"多会话无参数应返回 1: rc={rc} calls={calls}")
+        # --player 美利坚合众国 → 命中目录且保留动态国名 美利坚联合工团
+        rc = journal.cmd_regen(cfg, 1917, player="美利坚合众国")
+        check(rc == 0 and calls == [("美利坚合众国", "美利坚联合工团", "美利坚合众国")],
+              f"--player 按目录命中失败: rc={rc} calls={calls}")
+        calls.clear()
+        # --folder 美利坚合众国
+        rc = journal.cmd_regen(cfg, 1917, folder="美利坚合众国")
+        check(rc == 0 and calls == [("美利坚合众国", "美利坚联合工团", "美利坚合众国")],
+              f"--folder 命中失败: rc={rc} calls={calls}")
+        calls.clear()
+        # --all → 两次调用各自绑定独立目录
+        rc = journal.cmd_regen(cfg, 1917, regen_all=True)
+        check(rc == 0 and calls == [
+            ("教宗国2", "意大利", "教宗国2"),
+            ("美利坚合众国", "美利坚联合工团", "美利坚合众国"),
+        ], f"--all 多会话隔离失败: rc={rc} calls={calls}")
+        calls.clear()
+        # 不存在的目标 → 返回 1
+        rc = journal.cmd_regen(cfg, 1917, folder="不存在的国家")
+        check(rc == 1 and not calls, f"零匹配应返回 1: rc={rc} calls={calls}")
+    finally:
+        journal.on_block_complete = orig_obc
+        journal.SESSION["folder"] = orig_folder
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main():
     for fn in (test_empty_diplo, test_section_header_once, test_full_name_dedup,
                test_history_table, test_ownership_skip, test_migration_lines,
@@ -539,7 +661,8 @@ def main():
                test_amendment_no_effect,
                test_treaty_monopoly_and_extras,
                test_ruler_inspection_and_ownership,
-               test_dynamic_section_system_prompt):
+               test_dynamic_section_system_prompt,
+               test_labour_suffrage_civil_war_and_regen):
         print(f"[{fn.__name__}]")
         fn()
     if FAIL:
