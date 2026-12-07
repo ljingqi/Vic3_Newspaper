@@ -3963,8 +3963,8 @@ DOP_LAWS = (
     "law_autocracy", "law_neo_absolutism", "law_bakufu",
     "law_technocracy", "law_oligarchy", "law_organic_regulation",
     "law_elder_council", "law_landed_voting", "law_wealth_voting",
-    "law_census_voting", "law_universal_suffrage", "law_anarchy",
-    "law_single_party_state",
+    "law_census_voting", "law_universal_suffrage", "law_labour_suffrage",
+    "law_anarchy", "law_single_party_state",
 )
 
 # 治理原则(Governance Principles)法律组: 供新文风系统判定政体类别
@@ -10560,7 +10560,7 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
             if ch_names.get("upper"):
                 us = snap.get("upper_house_seats")
                 ch_bits.append(f"{ch_names['upper']}" + (f"（约{us}席）" if us else ""))
-            if ch_names.get("lower"):
+            if ch_names.get("lower") and _journal.has_elections(snap):
                 ls = snap.get("legislature_seats")
                 ch_bits.append(f"{ch_names['lower']}" + (f"（约{ls}席）" if ls else ""))
             if ch_bits:

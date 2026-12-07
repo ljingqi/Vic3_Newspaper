@@ -1,7 +1,7 @@
 {
   "version": 1,
   "source": "docs/议院名称_政体×文化_调研.md",
-  "_note": "上院/下院名称表。解析顺序：overrides 首条命中 → names[政体类别][文化圈] → defaults。overrides 每条可带 tag / cats / govt / govt_prefix，条件全部 AND；法国按政体键锚定，不靠 TAG 猜测。",
+  "_note": "上院/下院名称表。解析顺序：overrides 首条命中 → names[政体类别][文化圈] → defaults。overrides 每条可带 tag / cats / govt / govt_prefix / govt_law / dop_law，条件全部 AND；法国按政体键锚定，不靠 TAG 猜测。",
   "defaults": {"upper": "上院", "lower": "下院"},
   "names": {
     "monarchy": {
@@ -29,20 +29,20 @@
       "other": {"upper": "参议院", "lower": "众议院"}
     },
     "council_republic": {
-      "sinic": {"upper": "元老院", "lower": "代表大会", "note": "拟名，无 19 世纪先例"},
-      "west": {"upper": "元老院", "lower": "公社委员会"},
-      "islam": {"upper": "长老院", "lower": "人民委员会"},
-      "other": {"upper": "长老院", "lower": "人民大会"}
+      "sinic": {"upper": "中央委员会", "lower": "人民代表大会"},
+      "west": {"upper": "中央委员会", "lower": "人民代表大会"},
+      "islam": {"upper": "中央委员会", "lower": "人民代表大会"},
+      "other": {"upper": "中央委员会", "lower": "人民代表大会"}
     },
     "theocracy": {
       "sinic": {"upper": "僧官院", "lower": "民众大会"},
-      "west": {"upper": "枢机院", "lower": "教民大会"},
+      "west": {"upper": "教务院", "lower": "教民大会"},
       "islam": {"upper": "长老院", "lower": "信众大会"},
       "other": {"upper": "祭司院", "lower": "信徒大会"}
     },
     "chiefdom": {
       "sinic": {"upper": "长老院", "lower": "部族大会"},
-      "west": {"upper": "酋长院", "lower": "公民大会"},
+      "west": {"upper": "酋长院", "lower": "部众大会"},
       "islam": {"upper": "长老院", "lower": "部落大会"},
       "other": {"upper": "头人院", "lower": "族人大会"}
     },
@@ -54,6 +54,18 @@
     }
   },
   "overrides": [
+    {"dop_law": "law_anarchy", "upper": "公社联席会", "lower": "公社大会", "note": "无政府制无选举，仅上院公社联席会生效"},
+    {"govt": "gov_anarchist_commune", "upper": "公社联席会", "lower": "公社大会", "note": "无政府公社兜底（旧存档缺 dop_law）"},
+    {"tag": "RUS", "cats": ["council_republic"], "upper": "中央委员会", "lower": "苏维埃", "note": "俄国/苏联委员会制"},
+    {"govt_prefix": "gov_soviet_", "upper": "中央委员会", "lower": "苏维埃", "note": "苏维埃政体键兜底"},
+    {"dop_law": "law_bakufu", "upper": "幕阁", "lower": "众议院", "note": "德川幕府等幕府制；无选举时仅渲染幕阁"},
+    {"govt": "gov_shogunate", "upper": "幕阁", "lower": "众议院", "note": "幕府政体键兜底"},
+    {"dop_law": "law_technocracy", "upper": "技术评议会", "lower": "国民议会", "note": "技术官僚制；无选举时仅渲染技术评议会"},
+    {"govt": "gov_fascist_corporate_state", "upper": "大评议会", "lower": "职团议会", "note": "法西斯法团国家"},
+    {"govt": "gov_fascist_state", "upper": "大评议会", "lower": "职团议会", "note": "法西斯国家"},
+    {"govt_law": "law_corporate_state", "upper": "职团评议院", "lower": "国民议会", "note": "一般社团/法团国家"},
+    {"tag": "PAP", "cats": ["theocracy"], "upper": "枢机院", "lower": "教民大会", "note": "教宗国枢机院"},
+    {"govt": "gov_catholic_theocracy", "upper": "枢机院", "lower": "教民大会", "note": "天主教神权国枢机院"},
     {"govt_prefix": "gov_french_2nd_republic", "upper": "参议院", "lower": "国民议会", "note": "1848—1851 实为一院国民议会，上院为拟名"},
     {"govt_prefix": "gov_french_3rd_republic", "upper": "参议院", "lower": "众议院", "note": "Sénat / Chambre des députés"},
     {"govt_prefix": "gov_french_4th_republic", "upper": "参议院", "lower": "国民议会", "note": "Conseil de la République / Assemblée nationale"},
@@ -66,10 +78,10 @@
     {"tag": "GBR", "cats": ["monarchy", "social_monarchy"], "upper": "贵族院", "lower": "平民院", "note": "House of Lords / Commons"},
     {"tag": "JAP", "cats": ["monarchy", "social_monarchy"], "upper": "贵族院", "lower": "众议院", "note": "1890 年帝国议会"},
     {"tag": "CHI", "cats": ["monarchy", "social_monarchy"], "upper": "资政院", "lower": "咨议局", "note": "1909—1910 年"},
-    {"tag": "RUS", "cats": ["monarchy"], "upper": "国务会议", "lower": "地方议会", "note": "1866 年无国家杜马"},
+    {"tag": "RUS", "cats": ["monarchy", "social_monarchy"], "upper": "国务会议", "lower": "国家杜马", "note": "帝俄国务会议 / 国家杜马；专制无选举时仅渲染国务会议"},
     {"tag": "TUR", "cats": ["monarchy", "social_monarchy"], "upper": "上议院", "lower": "下议院", "note": "Meclis-i Âyan / Mebusan"},
     {"tag": "HAW", "cats": ["monarchy", "social_monarchy"], "upper": "贵族院", "lower": "众议院", "note": "1840 年宪法"},
-    {"tag": "BEL", "upper": "参议院", "lower": "众议院", "note": "1831 年宪法 Sénat / Chambre des représentants"},
+    {"tag": "BEL", "cats": ["monarchy", "social_monarchy", "parliamentary_republic", "presidential_republic"], "upper": "参议院", "lower": "众议院", "note": "1831 年宪法 Sénat / Chambre des représentants"},
     {"tag": "NET", "cats": ["social_monarchy"], "upper": "第一院", "lower": "第二院", "note": "Eerste / Tweede Kamer"},
     {"tag": "SWI", "cats": ["parliamentary_republic"], "upper": "联邦院", "lower": "国民院", "note": "1848 年联邦议会"},
     {"tag": "SPA", "cats": ["monarchy", "social_monarchy", "presidential_republic"], "upper": "参议院", "lower": "众议院", "note": "1837 年 Senado / Congreso"},

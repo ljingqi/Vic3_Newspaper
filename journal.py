@@ -49,7 +49,8 @@ except Exception:
 
 from style import (DEFAULT_STYLE, FREE_SPEECH_FLAVOR, NEWSPAPER_STYLES,
                    resolve_newspaper_style, style_sphere_from_data,
-                   govt_category)
+                   govt_category, dop_law as style_dop_law,
+                   GOVT_LAWS as STYLE_GOVT_LAWS)
 import prompt_engine
 from currency import (currency_unit, format_money, currency_system_text,
                       DEFAULT_CURRENCY)
@@ -1897,7 +1898,7 @@ def load_chamber_names():
     return _CHAMBER_NAMES
 
 
-def _chamber_rule_matches(rule, tag, cat, govt):
+def _chamber_rule_matches(rule, tag, cat, govt, govt_law="", dop=""):
     """一条 override 规则的全部条件 AND 匹配。"""
     if rule.get("tag") and str(rule["tag"]).upper() != tag:
         return False
@@ -1909,21 +1910,39 @@ def _chamber_rule_matches(rule, tag, cat, govt):
     prefix = rule.get("govt_prefix")
     if prefix and not govt.startswith(prefix):
         return False
+    if rule.get("govt_law") and rule["govt_law"] != govt_law:
+        return False
+    if rule.get("dop_law") and rule["dop_law"] != dop:
+        return False
     return True
 
 
+def _resolve_govt_law(data):
+    """当前治理原则法律 key: 优先 govt_law, 缺省时依次回退 active_laws / laws。"""
+    law = (data or {}).get("govt_law")
+    if law:
+        return law
+    for key in ("active_laws", "laws"):
+        hit = next((l for l in ((data or {}).get(key) or []) if l in STYLE_GOVT_LAWS), None)
+        if hit:
+            return hit
+    return ""
+
+
 def chamber_names(data):
-    """当前政体两院名称: 政体键/TAG 例外 → 政体类别 × 文化圈 → 兜底。"""
+    """当前政体两院名称: 政体键/法律/TAG 例外 → 政体类别 × 文化圈 → 兜底。"""
     data = data or {}
     cat = govt_category(data)
     sphere = style_sphere_from_data(data) or "other"
     tag = str(data.get("player_tag") or data.get("tag") or "").upper()
     govt = str(data.get("govt_key") or data.get("govt") or "")
+    govt_law = _resolve_govt_law(data)
+    dop = style_dop_law(data) or ""
     table = load_chamber_names()
     out = {"upper": "上院", "lower": "下院", "cat": cat, "sphere": sphere,
            "govt": govt}
     for rule in table.get("overrides") or []:
-        if _chamber_rule_matches(rule, tag, cat, govt):
+        if _chamber_rule_matches(rule, tag, cat, govt, govt_law, dop):
             out["upper"] = rule.get("upper") or out["upper"]
             out["lower"] = rule.get("lower") or out["lower"]
             return out
@@ -1957,10 +1976,7 @@ def upper_house_seats(pop):
 def has_elections(data):
     """现行法属选举法, 且快照里有上次选举的政党得票。"""
     data = data or {}
-    law = data.get("dop_law")
-    if law is None:
-        law = next((l for l in (data.get("laws") or []) if l in VOTING_LAWS),
-                   None)
+    law = style_dop_law(data)
     if law not in VOTING_LAWS:
         return False
     return bool((data.get("election") or {}).get("parties"))
