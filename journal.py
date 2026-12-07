@@ -458,7 +458,7 @@ def find_raw_files(year, journal_dir):
     """在 output/ 各会话文件夹的 data/ 中查找某年的原始数据文件。"""
     matches = []
     try:
-        for d in os.listdir(journal_dir):
+        for d in sorted(os.listdir(journal_dir)):
             dp = os.path.join(journal_dir, d, "data", f"raw_{year}.json")
             if os.path.isfile(dp):
                 matches.append(dp)
@@ -8866,25 +8866,63 @@ def cmd_once(cfg, logfile=None, force=False):
         handle_line(ln, builder, cfg, force)
     log(f"扫描完成, 共处理 {count} 行 |JOURNAL| 标记。")
 
-def cmd_regen(cfg, year, player=None):
+def _format_regen_candidates(entries):
+    """格式化 regen 候选会话列表，供多匹配提示与空匹配报错共用。"""
+    lines = []
+    for raw_path, sess_folder, data in entries:
+        p_name = data.get("player") or "未知"
+        try:
+            mtime = datetime.datetime.fromtimestamp(os.path.getmtime(raw_path)).strftime("%Y-%m-%d %H:%M")
+        except OSError:
+            mtime = "未知时间"
+        lines.append(f"  - 目录: {sess_folder} | 当年国名: {p_name} | 更新: {mtime}")
+    return "\n".join(lines)
+
+
+def cmd_regen(cfg, year, player=None, folder=None, regen_all=False):
     matches = find_raw_files(year, cfg["journal_dir"])
     if not matches:
         log(f"没有 {year} 年的原始数据。先用 watch 或 once 捕获数据, 或在游戏中推进到该年份。")
         return 1
-    SESSION["folder"] = None
+
+    entries = []
     for raw_path in matches:
+        sess_folder = os.path.basename(os.path.dirname(os.path.dirname(raw_path)))
         with open(raw_path, "r", encoding="utf-8") as f:
             data = json.load(f)
-        # --player 只用于修正「玩家名未知」的旧数据; 其他国家的同名 raw 跳过,
-        # 否则 regen 会把所有会话的该年份一起重写成同一个国名。
-        if player and data.get("player") and data["player"] != player:
-            log(f"跳过 {raw_path}: 玩家为 {data['player']}, 与 --player {player} 不符")
-            continue
-        if player:
+        entries.append((raw_path, sess_folder, data))
+
+    if folder:
+        selected = [e for e in entries if e[1] == folder]
+        target_desc = f"--folder {folder}"
+    elif player:
+        exact = [e for e in entries if e[1] == player or e[2].get("player") == player]
+        if exact:
+            selected = exact
+        else:
+            # 兼容旧数据「玩家名缺失或为未知」的回填场景
+            selected = [e for e in entries if not e[2].get("player") or e[2].get("player") == "未知"]
+        target_desc = f"--player {player}"
+    elif regen_all or len(entries) == 1:
+        selected = entries
+        target_desc = "--all" if regen_all else None
+    else:
+        log(f"找到 {len(entries)} 个会话包含 {year} 年数据，请用 --folder <目录名> / --player <国名> 指定目标，或加 --all 全部重生成：\n"
+            + _format_regen_candidates(entries))
+        return 1
+
+    if not selected:
+        log(f"未找到与 {target_desc} 匹配的 {year} 年数据。可用会话如下：\n"
+            + _format_regen_candidates(entries))
+        return 1
+
+    for raw_path, sess_folder, data in selected:
+        # 每次迭代独立绑定会话目录，防止多会话循环时互相串目录
+        SESSION["folder"] = sess_folder
+        data["output_dir"] = sess_folder
+        # 仅在旧数据缺国名或为「未知」时回填 --player，保留动态国名（如 美利坚联合工团）
+        if player and (not data.get("player") or data.get("player") == "未知"):
             data["player"] = player
-            # 重生成写回 raw 所在会话文件夹: 国名只用于抬头, 不另建编号文件夹
-            data["output_dir"] = os.path.basename(
-                os.path.dirname(os.path.dirname(raw_path)))
         on_block_complete(data, cfg, force=True)
     return 0
 
@@ -8958,7 +8996,9 @@ def main():
                                  "epilogue"])
     parser.add_argument("arg", nargs="?", help="once 的日志路径, regen 的年份, 或 epilogue 的国名")
     parser.add_argument("--force", action="store_true", help="发现新数据时强制重新生成已存在的报纸")
-    parser.add_argument("--player", default=None, help="regen 时覆盖玩家国家名(旧数据玩家名为未知时用)")
+    parser.add_argument("--player", default=None, help="regen 时按会话目录或当年国名筛选(也可用于补填旧数据的未知国名)")
+    parser.add_argument("--folder", default=None, help="regen 时指定会话目录名(如 美利坚合众国)")
+    parser.add_argument("--all", action="store_true", dest="regen_all", help="regen 时重生成该年份全部匹配会话")
     parser.add_argument("--no-bio", action="store_true", help="封档总评跳过《同龄人》一章")
     parser.add_argument("--dry-run", action="store_true", help="封档总评只打印材料, 不调模型")
     args = parser.parse_args()
@@ -8971,9 +9011,10 @@ def main():
         return cmd_once(cfg, logfile=args.arg, force=args.force)
     if args.command == "regen":
         if not args.arg or not args.arg.isdigit():
-            print("用法: python journal.py regen <年份> [--player 国家名], 例如 python journal.py regen 1837 --player 法兰西")
+            print("用法: python journal.py regen <年份> [--folder 会话目录 | --player 国家名 | --all], 例如 python journal.py regen 1917 --folder 美利坚合众国")
             return 1
-        return cmd_regen(cfg, int(args.arg), player=args.player)
+        return cmd_regen(cfg, int(args.arg), player=args.player,
+                         folder=args.folder, regen_all=args.regen_all)
     if args.command == "test-llm":
         return cmd_test_llm(cfg)
     if args.command == "check":
