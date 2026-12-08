@@ -351,12 +351,35 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
 .view-magazine h3{font-size:18px;color:#33506e;margin:22px 0 8px}
 .view-magazine p{line-height:2.1}
 
-/* 电影剧本版式 */
+/* 电影剧本版式 (兼容旧期散文 + 新版标准分场剧本 .script-mode) */
 .view-movie .masthead{font-family:"STKaiti","KaiTi","SimSun",serif;text-align:center;font-size:40px;letter-spacing:8px;color:#3c2a1a;margin:0 0 6px;font-weight:700}
 .view-movie h2{font-size:26px;color:#4a3220;margin:34px 0 12px;padding-left:12px;border-left:5px solid #b08d57}
 .view-movie h3{font-size:18px;color:#5c4630;margin:22px 0 8px}
 .view-movie p{line-height:2.1;text-indent:2em}
 .view-movie ul,.view-movie ol{margin:12px 0 12px 2em}
+.view-movie .script-wrap{--script-accent:#7a2e2e;--script-slug-bg:#f1eadc;max-width:780px;margin:0 auto}
+.view-movie .script-wrap[data-medium="silent"]{--script-accent:#2f2d2a;--script-slug-bg:#e9e5dc}
+.view-movie .script-wrap[data-medium="sound"]{--script-accent:#224466;--script-slug-bg:#eaeff4}
+.view-movie .script-wrap p{text-indent:0;line-height:1.9}
+.view-movie .script-header-card{border:1px solid rgba(0,0,0,.14);border-left:4px solid var(--script-accent);background:var(--script-slug-bg);padding:12px 16px;margin:14px 0 22px;font-size:14.5px;line-height:1.85;border-radius:3px}
+.view-movie .script-header-card p{margin:2px 0}
+.view-movie .script-cast-box{background:rgba(0,0,0,.025);border:1px solid rgba(0,0,0,.09);padding:10px 16px 12px;margin:0 0 24px;border-radius:3px}
+.view-movie .script-cast-box h2{font-size:19px;margin:0 0 8px;padding-left:10px;border-left:4px solid var(--script-accent);color:var(--script-accent)}
+.view-movie .script-cast-box ul{margin:4px 0 0 1.4em}
+.view-movie .script-cast-box li{margin:5px 0;line-height:1.8}
+.view-movie .script-act{text-align:center;font-size:23px;letter-spacing:.14em;border:none;border-top:1px solid rgba(0,0,0,.18);border-bottom:1px solid rgba(0,0,0,.18);padding:9px 0;margin:34px 0 16px;color:var(--script-accent)}
+.view-movie .script-slugline{display:flex;align-items:baseline;gap:10px;background:var(--script-slug-bg);border-left:3px solid var(--script-accent);padding:6px 12px;margin:22px 0 12px;font-size:16px;letter-spacing:.04em;color:#2c241b}
+.view-movie .script-slugline .slug-no{font-weight:700;color:var(--script-accent);white-space:nowrap}
+.view-movie .script-action{margin:10px 0;color:#2b2520}
+.view-movie .script-dialogue{margin:12px 26px 12px 34px;padding-left:14px;border-left:2px solid rgba(0,0,0,.1)}
+.view-movie .script-cue{margin-bottom:2px}
+.view-movie .script-speaker{font-weight:700;color:#111;letter-spacing:.05em}
+.view-movie .script-paren{font-size:.9em;color:#666;font-style:italic;margin-left:3px}
+.view-movie .script-speech{margin:2px 0 0;color:#1a1a1a}
+.view-movie .script-intertitle{margin:18px 34px;padding:14px 20px;background:#1b1917;color:#f4efe6;border:3px double #b9a98b;text-align:center;font-family:"Songti SC","SimSun",serif;letter-spacing:.08em;border-radius:2px}
+.view-movie .script-intertitle blockquote{margin:0;padding:0;border:none;background:none;color:inherit;font-style:normal}
+.view-movie .script-transition{text-align:right;font-size:13.5px;color:#6b655c;letter-spacing:.06em;margin:12px 0;font-style:italic}
+.view-movie .script-end{text-align:center;letter-spacing:.2em;color:#6b655c;margin:28px 0 6px;font-style:italic}
 
 /* 宪法悬浮窗 (2026-09): 报纸政界动态不再插《现行宪法要览》附刊, 改在页面右侧
    固定悬浮呈现; 修正案 (法律附则/政治让步) 紧贴其所属法条之下。数据源 =
@@ -391,6 +414,8 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
   .view-newspaper .masthead{font-size:27px;letter-spacing:3px}
   .view-magazine .masthead{font-size:26px;letter-spacing:2px}
   .view-movie .masthead{font-size:26px;letter-spacing:3px}
+  .view-movie .script-dialogue{margin:10px 4px 10px 10px}
+  .view-movie .script-intertitle{margin:14px 6px}
   .years{margin-left:0;width:100%}
 }
 @media print{
@@ -1246,6 +1271,136 @@ def _strip_constitution_annex(html):
     return _CONSTITUTION_ANNEX_RE.sub("", html or "")
 
 
+_SCRIPT_SLUG_DETECT_RE = re.compile(r"^###\s+场\s*\d+\s*·", re.M)
+_SCRIPT_DLG_DETECT_RE = re.compile(r"^\*\*[^*]+\*\*(?:（[^）]+）)?：", re.M)
+_SCRIPT_META_MEDIUM_RE = re.compile(r"媒介:\s*(stage|silent|sound)")
+_SCRIPT_DLG_LINE_RE = re.compile(r"^\*\*([^*]+)\*\*(?:（([^）]+)）)?：(.+)$")
+_SCRIPT_SLUG_LINE_RE = re.compile(r"^###\s+(场\s*\d+)\s*·\s*(.+)$")
+_SCRIPT_IT_LINE_RE = re.compile(r"^>\s*【字幕卡】(.+)$")
+_SCRIPT_TR_LINE_RE = re.compile(r"^\*【(.+)】\*$")
+
+
+def _inline_md_html(text):
+    """行内 Markdown 转义与粗斜体渲染（用于剧本结构化块内文本）。"""
+    s = html.escape(text or "")
+    s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
+    s = re.sub(r"\*(.+?)\*", r"<em>\1</em>", s)
+    return s
+
+
+def render_movie_html(md_text):
+    """电影剧本双模式渲染: 命中新版分场剧本契约走专属剧场 HTML，旧散文自动回退 md_to_html。"""
+    raw = str(md_text or "").replace("\r\n", "\n").replace("\r", "\n")
+    if not (_SCRIPT_SLUG_DETECT_RE.search(raw) and _SCRIPT_DLG_DETECT_RE.search(raw)):
+        return md_to_html(raw)
+
+    medium = "sound"
+    m_med = _SCRIPT_META_MEDIUM_RE.search(raw[:400])
+    if m_med:
+        medium = m_med.group(1)
+    elif "默片影戏" in raw[:600]:
+        medium = "silent"
+    elif "舞台新剧" in raw[:600]:
+        medium = "stage"
+
+    # 剥离顶层 HTML 注释
+    body = re.sub(r"^<!--.*?-->\s*", "", raw, flags=re.S)
+    lines = body.split("\n")
+    out = [f'<div class="script-wrap" data-medium="{medium}">']
+    i = 0
+    n = len(lines)
+    header_done = False
+
+    while i < n:
+        s = lines[i].strip()
+        if not s:
+            i += 1
+            continue
+        if s.startswith("# "):
+            out.append(f'<h1 class="masthead">{_inline_md_html(s[2:].strip())}</h1>')
+            i += 1
+            continue
+        if not header_done and s.startswith("> "):
+            card_lines = []
+            while i < n and lines[i].strip().startswith("> "):
+                card_lines.append(lines[i].strip()[2:].strip())
+                i += 1
+            header_done = True
+            inner = "".join(f"<p>{_inline_md_html(cl)}</p>" for cl in card_lines)
+            out.append(f'<section class="script-header-card">{inner}</section>')
+            continue
+        if s == "## 登场人物":
+            i += 1
+            cast_items = []
+            while i < n:
+                cur = lines[i].strip()
+                if not cur:
+                    i += 1
+                    continue
+                if cur.startswith("- "):
+                    cast_items.append(f"<li>{_inline_md_html(cur[2:].strip())}</li>")
+                    i += 1
+                else:
+                    break
+            out.append(
+                '<section class="script-cast-box"><h2>登场人物</h2>'
+                f'<ul>{"".join(cast_items)}</ul></section>'
+            )
+            continue
+        if s.startswith("## "):
+            out.append(f'<h2 class="script-act">{_inline_md_html(s[3:].strip())}</h2>')
+            i += 1
+            continue
+        m_slug = _SCRIPT_SLUG_LINE_RE.match(s)
+        if m_slug:
+            out.append(
+                '<h3 class="script-slugline">'
+                f'<span class="slug-no">{html.escape(m_slug.group(1))}</span>'
+                f'<span class="slug-meta">{_inline_md_html(m_slug.group(2))}</span></h3>'
+            )
+            i += 1
+            continue
+        m_it = _SCRIPT_IT_LINE_RE.match(s)
+        if m_it:
+            out.append(
+                '<figure class="script-intertitle">'
+                f'<blockquote>{_inline_md_html(m_it.group(1).strip())}</blockquote></figure>'
+            )
+            i += 1
+            continue
+        m_tr = _SCRIPT_TR_LINE_RE.match(s)
+        if m_tr:
+            out.append(f'<div class="script-transition">【{_inline_md_html(m_tr.group(1))}】</div>')
+            i += 1
+            continue
+        m_dlg = _SCRIPT_DLG_LINE_RE.match(s)
+        if m_dlg:
+            who = html.escape(m_dlg.group(1).strip())
+            paren = (m_dlg.group(2) or "").strip()
+            speech = _inline_md_html(m_dlg.group(3).strip())
+            paren_html = f'<span class="script-paren">（{html.escape(paren)}）</span>' if paren else ""
+            out.append(
+                '<div class="script-dialogue">'
+                f'<div class="script-cue"><span class="script-speaker">{who}</span>{paren_html}</div>'
+                f'<p class="script-speech">{speech}</p></div>'
+            )
+            i += 1
+            continue
+        if s == "---":
+            out.append("<hr>")
+            i += 1
+            continue
+        if s in ("*— 全剧终 —*", "— 全剧终 —", "—— 剧终 ——"):
+            out.append(f'<div class="script-end">{html.escape(s.strip("*"))}</div>')
+            i += 1
+            continue
+        out.append(f'<p class="script-action">{_inline_md_html(s)}</p>')
+        i += 1
+
+    out.append("</div>")
+    return "\n".join(out)
+
+
 def _collect_entries(base_dir):
     """扫描会话文件夹下的 封档总评/报纸/杂志/电影剧本 子目录, 汇总 (类型, 年份, 渲染HTML)。
 
@@ -1274,10 +1429,11 @@ def _collect_entries(base_dir):
                     text = f.read()
             except OSError:
                 continue
+            rendered = render_movie_html(text) if kind == "电影剧本" else md_to_html(text)
             entry = {
                 "type": kind,
                 "year": year,
-                "html": _strip_constitution_annex(md_to_html(text)),
+                "html": _strip_constitution_annex(rendered),
             }
             if label:
                 entry["label"] = label

@@ -342,25 +342,25 @@ def test_magazine_matrix():
 
 
 def test_movie_matrix():
-    print("[5] 电影剧本 11 体裁 × 电影/新剧动态装配")
-    for gid in PE.MOVIE_GENRE_TONES:
-        for term in ("新剧", "电影剧本"):
-            mv = {
-                "term": term,
-                "genre": [{"id": gid, "zh": gid, "percent": 100}],
-                "supporting": [{"name": "甲"}] if term == "电影剧本" else [],
-                "themes": [{"facts": "商约风波"}] if term == "电影剧本" else [],
-                "finale": {"zh": "真相大白"},
+    print("[5] 电影剧本 3 媒介 × 12 冲突轴纯正向故事圣经装配")
+    import movie_bible as MB
+    for medium_year, techs in (
+        (1842, []),
+        (1908, ["film", "railways"]),
+        (1935, ["film", "radio", "electrical_generation"]),
+    ):
+        for axis in MB.CONFLICT_AXES:
+            raw = {
+                "year": medium_year, "player": "测试国", "player_full": "测试共和国",
+                "govt": "共和国", "capital": "甲城", "capital_region": "甲州",
+                "currency": "美元", "sol": 16.0, "tech_keys": techs,
+                "states": [{"name": "甲州", "top_culture": "扬基"}],
+                "primary_cultures": ["扬基"], "religion": "protestant",
             }
-            for act_idx, act_name in enumerate(("序幕与第一幕", "第二幕", "第三幕与尾声")):
-                sig = PE.extract_movie_signals(mv, act_idx=act_idx, slots_text="测试槽位" * (60 if term == "电影剧本" else 10))
-                ab = PE.compose_movie_act_brief(act_name, sig)
-                audit_text(f"movie[{gid}/{term}/act{act_idx}]",
-                           ab["tone_guide"] + "\n" + ab["dynamic_brief"] + "\n" + ab["length_guide"])
-            sig_full = PE.extract_movie_signals(mv, slots_text="测试槽位" * 40)
-            fb = PE.compose_movie_full_brief(sig_full)
-            audit_text(f"movie[{gid}/{term}/full]",
-                       fb["tone_guide"] + "\n" + fb["dynamic_brief"] + "\n" + fb["length_guide"])
+            bible = MB.build_story_bible(raw, mag={}, seed=f"mat|{medium_year}|{axis}")
+            sys_m, usr_m = MB.render_movie_prompts(bible)
+            audit_text(f"movie[{medium_year}/{axis}/sys]", sys_m)
+            audit_text(f"movie[{medium_year}/{axis}/usr]", usr_m)
 
 
 def test_population_journalism_upgrade():

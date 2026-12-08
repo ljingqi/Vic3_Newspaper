@@ -197,35 +197,37 @@ def main():
     for k, v in (getattr(style, "MAGAZINE_VOICES", None) or {}).items():
         scan(f"MAGAZINE_VOICES[{k}]", v)
 
-    print("[6] movie.py 提示词与样本词清洗审计")
+    print("[6] movie_bible.py / movie.py 新版单次剧本提示词与后处理审计")
     import movie
-    for name in ("WORLD_FRAME_RULE", "SCREENPLAY_RULE"):
-        scan(f"movie.{name}", getattr(movie, name, ""))
-    sample_mv = {
-        "term": "新剧",
-        "genre": [{"id": "adventure", "zh": "冒险", "percent": 50},
-                  {"id": "comedy", "zh": "喜剧", "percent": 50}],
-        "setting": {"capital": "太子港", "state": "海地", "era": "1836年"},
-        "protagonist": {"name": "让·皮埃尔", "role": "劳工", "culture": "非裔安的列斯"},
-        "antagonist": {"name": "保罗·杜邦", "role": "地主"},
-        "supporting": [{"name": "玛丽", "role": "农民"}],
-        "themes": [{"facts": "档案有7个正在改信/同化的人群样本"},
-                   {"facts": "档案记录一宗盗窃案（详见杂志罪案报道）"}],
-        "finale": {"zh": "真相大白", "desc": "疑云散尽"},
-    }
-    for m_fn, label in (
-        (movie.build_title_messages(sample_mv, d), "movie.title"),
-        (movie.build_act_messages("序幕与第一幕", "", ("setting", "protagonist", "supporting", "antagonist"), sample_mv, d, "测试剧", act_idx=0), "movie.act0"),
-        (movie.build_act_messages("第二幕", "", ("themes", "protagonist", "antagonist"), sample_mv, d, "测试剧", prev="前幕", act_idx=1), "movie.act1"),
-        (movie.build_full_messages(sample_mv, d, "测试剧"), "movie.full"),
+    import movie_bible as MB
+    scan("movie_bible.SYSTEM_PROMPT", MB.SYSTEM_PROMPT)
+    for m_k, m_txt in MB.MEDIUM_ADDONS.items():
+        scan(f"movie_bible.MEDIUM_ADDONS[{m_k}]", m_txt)
+    for yr, tks, tag in (
+        (1842, [], "stage"),
+        (1908, ["film", "railways", "electrical_generation"], "silent"),
+        (1935, ["film", "radio", "telephone", "electrical_generation"], "sound"),
     ):
-        for msg in m_fn:
-            scan(f"{label}.{msg['role']}", msg["content"])
-            check("样本" not in msg["content"], f"[{label}] 仍含「样本」污染: {msg['content'][:80]}")
-    # 重复幕标题归一化检查
-    normed = movie._normalize_act("\n## 序幕与第一幕\n**序幕与第一幕**\n\n幕启。\n\n## 序幕与第一幕\n场中。", act_name="序幕与第一幕")
-    check("## 序幕与第一幕" not in normed and "**序幕与第一幕**" not in normed,
-          f"[movie._normalize_act] 重复幕标题未清洗: {normed!r}")
+        sample_raw = {
+            "year": yr, "player": "美利坚合众国", "player_full": "美利坚合众国",
+            "govt": "共和国", "capital": "华盛顿", "capital_region": "哥伦比亚特区",
+            "currency": "美元", "sol": 18.0, "tech_keys": tks,
+            "states": [{"name": "哥伦比亚特区", "top_culture": "扬基"}],
+            "primary_cultures": ["扬基"], "religion": "protestant",
+        }
+        msgs, _bible = movie.build_messages(sample_raw, mag={})
+        for msg in msgs:
+            scan(f"movie.{tag}.{msg['role']}", msg["content"])
+            check("样本" not in msg["content"], f"[movie.{tag}] 含「样本」污染")
+    dirty_out = (
+        "【剧名】《铁轨微光》\n【一句话梗概】风暴夜里，两位旧友围绕一张车票展开角力。\n\n"
+        "## 第一幕：风起\n#### 第一场 - 内景 - 站台 - 夜\n阿瑟(低声): 车快开了。\n"
+        "## 第二幕：转折\n### 场 5：外景·广场·晨\n> 字幕卡：天快亮了\n"
+        "## 第三幕：落幕\n### 场 9 · 内景 · 账房 · 暮\n（淡出）\n"
+    )
+    res = movie.parse_and_assemble_script(dirty_out, _bible)
+    check(res.title == "铁轨微光" and "### 场1 ·" in res.body and "### 场2 ·" in res.body and "### 场3 ·" in res.body,
+          f"[movie.parse_and_assemble_script] 归一化异常: {res.title!r} / {res.body[:120]!r}")
 
     print("[7] 工程流水线腔全仓防回退检查")
     import prompt_engine
@@ -236,13 +238,14 @@ def main():
     )
     eng_targets = [
         ("style.MATERIAL_HEAD", style.MATERIAL_HEAD),
-        ("movie.WORLD_FRAME_RULE", movie.WORLD_FRAME_RULE),
-        ("movie.SCREENPLAY_RULE", movie.SCREENPLAY_RULE),
+        ("movie_bible.SYSTEM_PROMPT", MB.SYSTEM_PROMPT),
         ("magazine.NONFICTION_RULE", magazine.NONFICTION_RULE),
         ("magazine.WORLD_FRAME_RULE", magazine.WORLD_FRAME_RULE),
         ("magazine.CRIME_TERM_RULE", magazine.CRIME_TERM_RULE),
         ("magazine.STATE_FLAVOR_RULE", magazine.STATE_FLAVOR_RULE),
     ]
+    for m_k, m_txt in MB.MEDIUM_ADDONS.items():
+        eng_targets.append((f"movie_bible.MEDIUM_ADDONS[{m_k}]", m_txt))
     for k, _t, req in journal.SECTION_DEFS:
         eng_targets.append((f"journal.SECTION_DEFS[{k}]", req))
     for art in magazine.ARTICLES:
@@ -251,8 +254,6 @@ def main():
     for pk, art in magazine.POOL.items():
         for sec in art["sections"]:
             eng_targets.append((f"magazine.POOL[{pk}].{sec['key']}", sec["req"]))
-    for k, v in prompt_engine.MOVIE_GENRE_TONES.items():
-        eng_targets.append((f"prompt_engine.MOVIE_GENRE_TONES[{k}]", v))
     for where, text in eng_targets:
         m = eng_re.search(text or "")
         check(not m, f"[D 工程腔回退] {where}: 命中「{m.group(0) if m else ''}」")

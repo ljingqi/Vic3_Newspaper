@@ -59,6 +59,7 @@ tools/*
 !tools/test_map_render.py
 !tools/test_papal2_9issues.py
 !tools/test_movement_vividness.py
+!tools/test_movie_script.py
 !tools/repair_war_goal_nl.py
 Source/
 

@@ -1,443 +1,405 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""维多利亚3 年度杂志附带的电影剧本生成 (movie.py)
-=====================================================
-每次杂志生成时, 按固定 7 槽叙事骨架生成一部剧本。骨架参考
-Hollywood-Animal-Calculator (https://callon84.github.io/Hollywood-Animal-Calculator/)
-的 Genre/Setting/Protagonist/Antagonist/Supporting/Theme&Event/Finale 结构,
-类型体系采用其 11 种体裁 + 双体裁配比机制 (V3 化中文名, 见 journal_save.MOVIE_GENRES)。
+"""维多利亚3 电影剧本 / 时代新剧生成模块 (movie.py)
+====================================================
+单次 LLM 调用一次性生成完整三幕标准分场剧本：
+- 上游由 `movie_bible.py` 确定性构建「故事圣经 (StoryBible)」与 100% 纯正向提示词；
+- 本模块负责单次调用模型（`max_tokens=8000`）、7 步确定性后处理与格式归一化、
+  三幕完整性门禁、落盘 `电影剧本_<年份>.md`、更新跨年防重台账 `movie_history.json`
+  并刷新阅读页 (`htmlview.rebuild_session`)。
 
-分工:
-- 槽位全部由 journal_save._movie_data 确定性选值 (种子=年份, 同年可复现),
-  人物/地点/事件/数字全部来自真实存档;
-- 本模块只负责把槽位值扩写成剧本散文: 片名 1 次 + 分幕 3 次调用 (full 模式),
-  或 片名 1 次 + 全剧 1 次 (compact 模式);
-- 输出独立文件 电影剧本_<年份>.md, 阅读页 (htmlview) 增加「电影剧本」页签。
-
-电影技术判定 (B2 决策): 存档已研发 film 发明或年份达 1895 → 称「电影剧本」,
-否则称「新剧」(7 槽骨架与生成流程不变, 仅称谓与格式微调)。
+命令行单年生成/重生成用法：
+    python movie.py 1935 --folder 美利坚合众国
 """
 
+import argparse
+from dataclasses import dataclass, field
 import datetime
+import json
 import os
 import re
+import sys
 
 import journal
-import prompt_engine
+import movie_bible as MB
 
 
 # ---------------------------------------------------------------------------
-# 提示词规则 (全部正向表述, 零工程腔、零红线词)
+# 后处理结果结构
 # ---------------------------------------------------------------------------
 
-WORLD_FRAME_RULE = (
-    "剧本所演为一个自成一体的世界，时间、疆域与社会制度悉依本期世事展开。"
-    "文中的单位一律采用公制单位书写。"
+@dataclass
+class ScriptResult:
+    title: str
+    logline: str
+    body: str
+    markdown: str
+    scene_count: int
+    char_count: int
+    passed_gate: bool
+    issues: list = field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# 7 步确定性后处理与拼装流水线
+# ---------------------------------------------------------------------------
+
+_ACT_HEAD_RE = re.compile(
+    r"^(?:#{1,4}\s*|\*\*\s*)?(第[一二三123]幕)(?:\s*[：:·—\-－]\s*(.+?))?(?:\s*\*\*)?\s*$"
+)
+_ACT_NUM_MAP = {"第1幕": "第一幕", "第2幕": "第二幕", "第3幕": "第三幕"}
+
+_SLUG_RE = re.compile(
+    r"^(?:#{2,5}\s*|\*\*\s*)?(?:第\s*([一二三四五六七八九十\d]+)\s*场|场\s*([一二三四五六七八九十\d]+))"
+    r"\s*[·•\-—:：/／\s]+\s*(.+?)(?:\s*\*\*)?\s*$"
+)
+_INTERTITLE_RE = re.compile(
+    r"^(?:>\s*)?(?:\*?\s*)?(?:【字幕卡】|字幕卡\s*[：:])\s*(.+?)(?:\s*\*)?\s*$"
+)
+_TRANSITION_RE = re.compile(
+    r"^(?:\*|_)?\s*[【\[（(]\s*((?:淡入|淡出|黑屏|切至|快切|化入|化出|叠化|转场|幕启|幕落|暗场|追光|配乐|画外声|音效)[^】\]）)]*)\s*[】\]）)]\s*(?:\*|_)?\s*$"
+)
+_END_LINE_RE = re.compile(r"^(?:[-—─=*#\s]*)(?:全剧终|剧终|完)(?:[-—─=*#\s]*)$")
+
+_BOLD_DIALOGUE_RE = re.compile(
+    r"^\*\*([^*：:]+?)\*\*\s*(?:[（(]([^）)]+)[）)])?\s*[：:]\s*(.+)$"
 )
 
-SCREENPLAY_RULE = (
-    "全剧取材本期实际发生的政局、战事、商情或市井风波，所涉国名、人名、地名、公历纪年与各项数目悉依实情落笔。"
-    "行文以具体场景、人物动作、精练贴合身份的对白和场面调度推动冲突，让戏剧张力从人物交锋与道具细节中自然生发。"
-)
 
+def _extract_title_and_logline(raw_text, bible):
+    """步骤 1: 多级容错提取剧名与一句话梗概。"""
+    text = str(raw_text or "").replace("\r\n", "\n").replace("\r", "\n")
+    head_lines = text.split("\n")[:25]
+    title = ""
+    logline = ""
 
-def _currency_rule(data):
-    base = data.get("currency") or journal.DEFAULT_CURRENCY
-    return f"货币口径：剧中涉及金额统一采用{base}体系，数额依循本期所记。"
-
-
-# 分幕结构: 每幕只发相关槽位资料 (分板块思路, 让每幕聚焦自己的数据)
-# 槽位映射: 序幕与第一幕=人物登场; 第二幕=主题事件推进; 第三幕与尾声=结局收束
-ACTS = (
-    ("序幕与第一幕",
-     "立起人物与情境：以背景、主角、配角、反派展开开场与第一次冲突，交代时代与处境。",
-     ("setting", "protagonist", "supporting", "antagonist")),
-    ("第二幕",
-     "事件展开与冲突升级：以主题/事件为核心推进情节，人物在事件中抉择与行动。",
-     ("themes", "protagonist", "antagonist")),
-    ("第三幕与尾声",
-     "收束与结局：按既定结局推向高潮并稳妥收束，交代人物去向。",
-     ("finale", "protagonist")),
-)
-
-
-# ---------------------------------------------------------------------------
-# 槽位文本渲染与存量工程词清洗 (prompt-last: 程序端根治「样本」污染)
-# ---------------------------------------------------------------------------
-
-def _sanitize_slot_text(text):
-    """清洗旧缓存 raw JSON 可能固化的「档案/样本/详见杂志」等工程词。"""
-    s = str(text or "").strip()
-    if not s:
-        return ""
-    s = re.sub(
-        r"档案有(\d+)个正在改信/同化的人群样本",
-        r"境内多处社区正经历改信与文化同化的冲击（涉及\1支群体）",
-        s,
-    )
-    s = re.sub(
-        r"档案记录一宗(.+?)案（详见杂志罪案报道）",
-        r"地方突发一宗\1案，震动街巷",
-        s,
-    )
-    s = s.replace("（详见杂志罪案报道）", "")
-    s = s.replace("人群样本", "当地民众").replace("人物样本", "当地人物")
-    s = re.sub(r"档案记录|档案有", "近期", s)
-    return s.strip()
-
-
-def _genre_text(movie):
-    gs = movie.get("genre") or []
-    if not gs:
-        return "正剧"
-    return " + ".join(
-        f"{g.get('zh') or g.get('id')}（{g.get('percent')}%）" for g in gs)
-
-
-def _char_fact(card, data=None):
-    """角色卡 → 一行事实 (数值一律转自然语言: 生活水平/识字率用档名,
-    月收支按币种主辅币格式化, 与杂志样本同口径)。"""
-    if not card or not isinstance(card, dict):
-        return "（待定）"
-    name = card.get("name")
-    role = card.get("role") or "当地人士"
-    bits = []
-    if card.get("culture"):
-        bits.append(f"{card['culture']}人")
-    if card.get("religion"):
-        bits.append(card["religion"])
-    if card.get("state"):
-        bits.append(f"居于{card['state']}")
-    if card.get("place"):
-        bits.append(card["place"])
-    if isinstance(card.get("sol"), (int, float)):
-        band = journal.sol_band(card["sol"])
-        bits.append(f"生活水平{band}" if band else f"生活水平{card['sol']}")
-    if isinstance(card.get("literacy"), (int, float)):
-        band = journal.literacy_band(card["literacy"])
-        bits.append(f"识字率{band}")
-    if card.get("family"):
-        bits.append(f"家庭：{card['family']}")
-    if (isinstance(card.get("income"), (int, float))
-            and isinstance(card.get("expense"), (int, float))):
-        unit = (data or {}).get("currency") or journal.DEFAULT_CURRENCY
-        rate = journal._fx_rate(data, unit) if data else None
-        bits.append("月收入约" + journal.format_money(
-            journal._monthly(card["income"]), unit, rate)
-            + "、月支出约" + journal.format_money(
-                journal._monthly(card["expense"]), unit, rate))
-    body = "，".join(bits)
-    if name:
-        return f"{name}（{role}）" + (f"，{body}" if body else "")
-    return f"（{role}）" + (f"，{body}" if body else "")
-
-
-def _setting_text(st):
-    st = st or {}
-    base = f"{st.get('capital') or '都城'}" + (
-        f"，{st['state']}" if st.get("state") else "")
-    if st.get("era"):
-        base += f"；{_sanitize_slot_text(st['era'])}"
-    return base
-
-
-def _slots_block(movie, keys=None, data=None):
-    """按槽位渲染戏剧设定块; keys 为 None 时渲染全部槽位。"""
-    lines = []
-    all_keys = ("setting", "protagonist", "antagonist", "supporting",
-                "themes", "finale", "genre", "term")
-    keys = all_keys if keys is None else keys
-    if "term" in keys:
-        lines.append("【剧种】" + str(movie.get("term") or "新剧"))
-    if "genre" in keys:
-        lines.append("【体裁】" + _genre_text(movie))
-    if "setting" in keys:
-        lines.append("【背景】" + _setting_text(movie.get("setting")))
-    if "protagonist" in keys:
-        lines.append("【主角】" + _char_fact(movie.get("protagonist"), data))
-    if "antagonist" in keys:
-        lines.append("【反派】" + _char_fact(movie.get("antagonist"), data))
-    if "supporting" in keys:
-        sup = movie.get("supporting") or []
-        if sup:
-            lines.append("【配角】" + "；".join(_char_fact(c, data) for c in sup))
-    if "themes" in keys:
-        th = movie.get("themes") or []
-        clean_th = [_sanitize_slot_text(t.get("facts")) for t in th if t.get("facts")]
-        if clean_th:
-            lines.append("【时代事件】" + "；".join(clean_th))
-    if "finale" in keys:
-        fn = movie.get("finale") or {}
-        lines.append("【结局】" + f"{fn.get('zh') or '未尽之约'}（{fn.get('desc') or ''}）")
-    return "\n".join(lines)
-
-
-def _cast_names(movie):
-    """登场人物名单块。"""
-    lines = ["【登场人物】"]
-    p = movie.get("protagonist") or {}
-    a = movie.get("antagonist") or {}
-    for label, c in (("主角", p), ("反派", a)):
-        if c.get("name"):
-            lines.append(f"- {label}：{c['name']}")
-        else:
-            lines.append(f"- {label}：{c.get('role') or '当地人士'}（以身份自然代称）")
-    for i, c in enumerate((movie.get("supporting") or [])[:3], 1):
-        if c.get("name"):
-            lines.append(f"- 配角{i}：{c['name']}")
-        else:
-            lines.append(f"- 配角{i}：{c.get('role') or '当地人士'}（以身份自然代称）")
-    return "\n".join(lines)
-
-
-# ---------------------------------------------------------------------------
-# 消息构建 (接入 prompt_engine 11 体裁戏剧笔调 + 弹性篇幅)
-# ---------------------------------------------------------------------------
-
-def _screenplay_system_msg(data):
-    """分幕与全剧共用同一 system，最大化前缀缓存命中。"""
-    return (
-        "你是活跃于当世舞台与银幕的剧作家，擅长从年度世事与市井风云中提炼戏剧冲突，"
-        "为戏院与影棚写出可排可演的近代新剧与电影剧本。\n\n"
-        + SCREENPLAY_RULE + "\n" + WORLD_FRAME_RULE + "\n" + _currency_rule(data)
-    )
-
-
-def build_title_messages(movie, data):
-    slots = _slots_block(movie, data=data)
-    sig = prompt_engine.extract_movie_signals(movie, slots_text=slots)
-    tone = prompt_engine.compose_movie_full_brief(sig)["tone_guide"]
-    sys_msg = (
-        "你是本刊特约剧作家。\n\n"
-        + SCREENPLAY_RULE + "\n" + WORLD_FRAME_RULE
-        + "\n为本期剧作拟定一个凝练贴切、富有戏剧感的正式剧名（2 至 12 字），直接写出剧名一行。"
-    )
-    user_msg = f"{slots}\n\n【体裁气质】\n{tone}"
-    return [{"role": "system", "content": sys_msg},
-            {"role": "user", "content": user_msg}]
-
-
-def build_act_messages(act_name, act_req, slot_keys, movie, data, title,
-                       prev=None, act_idx=None):
-    slots = _slots_block(movie, slot_keys, data=data)
-    if act_idx is None:
-        act_idx = next((i for i, a in enumerate(ACTS) if a[0] == act_name), 0)
-    sig = prompt_engine.extract_movie_signals(movie, act_idx=act_idx, slots_text=slots)
-    brief = prompt_engine.compose_movie_act_brief(act_name, sig)
-    sys_msg = _screenplay_system_msg(data)
-    prev_block = f"【前幕脉络】\n{prev}\n\n" if prev else ""
-    user_msg = (
-        f"【剧名】《{title}》·「{act_name}」\n\n"
-        f"{prev_block}"
-        f"【本幕设定】\n{slots}\n\n"
-        f"{_cast_names(movie)}\n\n"
-        "【编剧说明】\n"
-        f"笔调：{brief['tone_guide']}\n"
-        f"写法：{brief['dynamic_brief']}\n"
-        f"篇幅：{brief['length_guide']}\n"
-        f"直切「{act_name}」正文落笔，以空行自然分段。"
-    )
-    return [{"role": "system", "content": sys_msg},
-            {"role": "user", "content": user_msg}]
-
-
-def build_full_messages(movie, data, title):
-    """compact 模式: 一次生成全剧。"""
-    slots = _slots_block(movie, data=data)
-    sig = prompt_engine.extract_movie_signals(movie, slots_text=slots)
-    brief = prompt_engine.compose_movie_full_brief(sig)
-    sys_msg = _screenplay_system_msg(data)
-    user_msg = (
-        f"【剧名】《{title}》（全剧）\n\n"
-        f"【全剧设定】\n{slots}\n\n"
-        f"{_cast_names(movie)}\n\n"
-        "【编剧说明】\n"
-        f"笔调：{brief['tone_guide']}\n"
-        f"写法：{brief['dynamic_brief']}\n"
-        f"篇幅：{brief['length_guide']}\n"
-        "直切正文展开，各幕以二级标题分隔、段间空行。"
-    )
-    return [{"role": "system", "content": sys_msg},
-            {"role": "user", "content": user_msg}]
-
-
-# ---------------------------------------------------------------------------
-# 生成
-# ---------------------------------------------------------------------------
-
-def _normalize_act(text, act_name=None):
-    """清洗模型输出: 剥离开头重复的幕标题/加粗标题/空行，单换行统一为空行段落。"""
-    lines = [ln.rstrip() for ln in (text or "").split("\n")]
-    bold_re = re.compile(r"^\*\*(.+?)\*\*[:：]?\s*$")
-    while lines:
-        s = lines[0].strip()
+    for ln in head_lines:
+        s = ln.strip()
         if not s:
-            lines.pop(0)
             continue
-        if re.match(r"^#{1,4}\s*", s):
-            lines.pop(0)
-            continue
-        m = bold_re.match(s)
-        if m and (not act_name or act_name in m.group(1) or "幕" in m.group(1) or "尾声" in m.group(1)):
-            lines.pop(0)
-            continue
-        if act_name and s.strip("《》「」【】 ：:") == act_name:
-            lines.pop(0)
-            continue
-        break
-    # 剔除正文中偶发重复输出与本幕同名的二级标题行
-    if act_name:
-        lines = [
-            ln for ln in lines
-            if not re.match(rf"^#{{1,4}}\s*{re.escape(act_name)}\s*$", ln.strip())
-        ]
-    body = "\n".join(lines).strip()
-    body = re.sub(r"(?<!\n)\n(?!\n)", "\n\n", body)
-    return body
+        if not title:
+            m = re.match(r"^(?:\*\*)?【剧名】(?:\*\*)?\s*[：:]?\s*(.+)$", s)
+            if not m:
+                m = re.match(r"^(?:剧名|片名|标题)\s*[：:]\s*(.+)$", s)
+            if not m:
+                m = re.match(r"^#\s+(.+)$", s)
+            if m:
+                cand = m.group(1).strip().strip("《》「」『』\"'“”* ")
+                if 2 <= len(cand) <= 18:
+                    title = cand
+                    continue
+        if not logline:
+            m = re.match(r"^(?:\*\*)?【(?:一句话)?梗概】(?:\*\*)?\s*[：:]?\s*(.+)$", s)
+            if not m:
+                m = re.match(r"^(?:一句话梗概|梗概|故事梗概)\s*[：:]\s*(.+)$", s)
+            if m:
+                cand = m.group(1).strip().strip("「」\"'“” ")
+                if len(cand) >= 10:
+                    logline = cand
+                    continue
+
+    return (title or bible.fallback_title), (logline or bible.conflict_one_liner)
 
 
-def _generate_title(movie, data, cfg):
+def _slice_from_first_act(raw_text):
+    """步骤 2: 从首个「第一幕」标题起切片，丢弃前置杂讯与模型自造人物表。"""
+    text = str(raw_text or "").replace("\r\n", "\n").replace("\r", "\n")
+    lines = text.split("\n")
+    for idx, ln in enumerate(lines):
+        s = ln.strip()
+        m = _ACT_HEAD_RE.match(s)
+        if m and m.group(1) in ("第一幕", "第1幕"):
+            return "\n".join(lines[idx:])
+    # 兜底: 若未找到第一幕，从首个场次头起切
+    for idx, ln in enumerate(lines):
+        if _SLUG_RE.match(ln.strip()):
+            return "\n".join(lines[idx:])
+    return text.strip()
+
+
+def _known_speakers(bible):
+    """构建已知角色全名与简称集合（按长度倒序，优先匹配全名）。"""
+    names = set()
+    for c in (bible.cast or []):
+        nm = (c.name or "").strip()
+        if not nm:
+            continue
+        names.add(nm)
+        if "·" in nm:
+            for part in nm.split("·"):
+                if len(part.strip()) >= 2:
+                    names.add(part.strip())
+    return sorted(names, key=len, reverse=True)
+
+
+def _normalize_dialogue_line(line, speakers):
+    """步骤 4: 将台词行统一规范为 `**角色**（神态）：台词` 或 `**角色**：台词`。"""
+    s = line.strip()
+    m = _BOLD_DIALOGUE_RE.match(s)
+    if m:
+        who = m.group(1).strip()
+        paren = (m.group(2) or "").strip()
+        speech = m.group(3).strip()
+        # 处理角色名内部已附带半角括号的情况: **阿瑟(画外音)**
+        who = who.replace("(", "（").replace(")", "）")
+        if paren:
+            return f"**{who}**（{paren}）：{speech}"
+        return f"**{who}**：{speech}"
+
+    for sp in speakers:
+        if not s.startswith(sp):
+            continue
+        rest = s[len(sp):]
+        # 允许 `角色（画外音）（低声）：台词` 或 `角色（低声）：台词` 或 `角色：台词`
+        m2 = re.match(
+            r"^\s*(?:[（(](画外音|旁白|电话音|广播声)[）)])?\s*"
+            r"(?:[（(]([^）)]+)[）)])?\s*[：:]\s*(.+)$",
+            rest,
+        )
+        if m2:
+            tag = (m2.group(1) or "").strip()
+            paren = (m2.group(2) or "").strip()
+            speech = m2.group(3).strip()
+            who = f"{sp}（{tag}）" if tag else sp
+            if paren:
+                return f"**{who}**（{paren}）：{speech}"
+            return f"**{who}**：{speech}"
+    return s
+
+
+def _normalize_slug_body(body_text, medium):
+    """规整场次头分隔符为 `·`，保持景别/地点/时段清爽统一。"""
+    parts = [p.strip() for p in re.split(r"\s*[·•—\-/／]+\s*", body_text.strip()) if p.strip()]
+    if medium == "stage":
+        joined = " · ".join(parts)
+        if not joined.startswith("舞台布景"):
+            joined = "舞台布景：" + joined
+        return joined
+    return " · ".join(parts) if parts else body_text.strip()
+
+
+def _normalize_script_body(sliced_text, bible):
+    """步骤 3–6: 幕标题、场次序号、台词块、字幕卡、转场与排版清洗。"""
+    speakers = _known_speakers(bible)
+    out_lines = []
+    scene_seq = 0
+
+    for raw_ln in sliced_text.split("\n"):
+        s = raw_ln.strip()
+        if not s:
+            out_lines.append("")
+            continue
+        if _END_LINE_RE.match(s):
+            continue
+
+        # 幕标题归一化
+        m_act = _ACT_HEAD_RE.match(s)
+        if m_act:
+            act_cn = _ACT_NUM_MAP.get(m_act.group(1), m_act.group(1))
+            sub = (m_act.group(2) or "").strip().strip("《》「」* ")
+            out_lines.append(f"## {act_cn}：{sub}" if sub else f"## {act_cn}")
+            continue
+
+        # 场次头归一化与顺序重排
+        m_slug = _SLUG_RE.match(s)
+        if m_slug:
+            scene_seq += 1
+            norm_body = _normalize_slug_body(m_slug.group(3), bible.medium)
+            out_lines.append(f"### 场{scene_seq} · {norm_body}")
+            continue
+
+        # 默片字幕卡归一化
+        m_it = _INTERTITLE_RE.match(s)
+        if m_it:
+            quote = m_it.group(1).strip().strip("「」『』\"'“”")
+            out_lines.append(f"> 【字幕卡】「{quote}」")
+            continue
+
+        # 转场与声画提示归一化
+        m_tr = _TRANSITION_RE.match(s)
+        if m_tr:
+            cue = m_tr.group(1).strip()
+            out_lines.append(f"*【{cue}】*")
+            continue
+
+        # 台词块归一化
+        norm_ln = _normalize_dialogue_line(s, speakers)
+        out_lines.append(norm_ln)
+
+    body = "\n".join(out_lines)
+    # 压缩多余空行，确保块间留单空行
+    body = re.sub(r"\n{3,}", "\n\n", body).strip()
     try:
-        msg = build_title_messages(movie, data)
-        text = journal.call_deepseek(msg, cfg).strip()
-        lines = [ln.strip() for ln in text.split("\n") if ln.strip()]
-        if not lines:
-            return "未名之作"
-        cand = re.sub(r"^[#\s]*", "", lines[0])
-        cand = re.sub(r"^(?:片名[：:]|标题[：:]|剧名[：:])?\s*", "", cand).strip("《》 \t")
-        if 2 <= len(cand) <= 12:
-            return cand
-    except Exception as e:
-        journal.log(f"片名预生成失败: {e}")
-    return "未名之作"
+        body = journal.clean_number_spaces(body)
+    except Exception:
+        pass
+    return body, scene_seq
 
 
-def _generate_full(movie, data, cfg, title):
-    sec_cfg = dict(cfg)
-    sec_cfg["max_tokens"] = min(cfg.get("max_tokens", 8000), 4000)
-    acts = {}
-    prev = None
-    for idx, (act_name, act_req, slot_keys) in enumerate(ACTS):
-        msg = build_act_messages(act_name, act_req, slot_keys, movie, data,
-                                 title, prev=prev, act_idx=idx)
-        text = journal.call_deepseek(msg, sec_cfg).strip()
-        body = _normalize_act(text, act_name=act_name)
-        acts[act_name] = body
-        prev = body[-300:]
-    return acts
-
-
-def _generate_compact(movie, data, cfg, title):
-    sec_cfg = dict(cfg)
-    sec_cfg["max_tokens"] = min(cfg.get("max_tokens", 8000), 6000)
-    msg = build_full_messages(movie, data, title)
-    text = journal.call_deepseek(msg, sec_cfg).strip()
-    return {"序幕与第一幕／第二幕／第三幕与尾声": _normalize_act(text)}
-
-
-def _char_line(prefix, card):
-    """登场人物表一行。"""
-    if not card or not isinstance(card, dict):
-        return f"- {prefix}（待定人物）"
-    name = card.get("name")
-    role = card.get("role") or "未知身份"
-    bits = []
-    if card.get("culture"):
-        bits.append(f"{card['culture']}族")
-    if card.get("religion"):
-        bits.append(card["religion"])
-    if card.get("state"):
-        bits.append(f"居于{card['state']}")
-    if isinstance(card.get("sol"), (int, float)):
-        band = journal.sol_band(card["sol"])
-        bits.append(f"生活水平{band}" if band else f"生活水平{card['sol']}")
-    if card.get("desc"):
-        return f"- {prefix} {name or role}：{card['desc']}"
-    head = f"{prefix} {name}" if name else f"{prefix}（{role}）"
-    return "- " + head + ("，" + "，".join(bits) if bits else "")
-
-
-def _assemble(movie, data, title, acts):
-    st = movie.get("setting") or {}
-    parts = [f"# 《{title}》",
-             (f"国名：{data.get('player', '未知')}｜都城：{st.get('capital') or data.get('capital', '未知')}"
-              f"｜年份：{data.get('year', '?')}"),
-             (f"剧种：{movie.get('term') or '新剧'}｜体裁：{_genre_text(movie)}"
-              f"｜结局：{(movie.get('finale') or {}).get('zh') or '未知'}"),
-             "## 登场人物",
-             _char_line("主角", movie.get("protagonist")),
-             _char_line("反派", movie.get("antagonist"))]
-    for i, c in enumerate((movie.get("supporting") or [])[:3], 1):
-        parts.append(_char_line(f"配角{i}", c))
-    if st.get("flavor"):
-        parts.append("## 场景")
-        parts.extend(list(st["flavor"]))
-    for act_name, body in acts.items():
-        parts.append(f"## {act_name}")
-        parts.append(body)
-    parts.append("—— 剧终 ——")
+def _assemble_header_and_cast(title, logline, bible):
+    """程序端 100% 确定性拼装剧名、片头元信息卡与登场人物表。"""
+    loc_str = (
+        f"{bible.country_name}·{bible.anchor_state}（{bible.anchor_hub}）"
+        if bible.anchor_hub and bible.anchor_hub != bible.anchor_state
+        else f"{bible.country_name}·{bible.anchor_state}"
+    )
+    parts = [
+        f"# 《{title}》",
+        (
+            f"> **体裁**｜{bible.medium_label}（{bible.medium_subtitle} · {bible.censorship_tag}）"
+            f"　|　**年份**｜{bible.year} 年\n"
+            f"> **背景**｜{loc_str}　|　**类型**｜{bible.primary_genre} / {bible.secondary_genre}\n"
+            f"> **梗概**｜{logline}"
+        ),
+        "## 登场人物",
+    ]
+    cast_lines = []
+    for c in bible.cast:
+        cast_lines.append(
+            f"- **{c.name}**（{c.age_band}，{c.identity}｜{c.life_texture}）：{c.want}。"
+        )
+    parts.append("\n".join(cast_lines))
     return "\n\n".join(parts)
 
 
-def _check_names(movie, acts):
-    """人名校验 (软): 给定姓名 (全名或其「名」部分) 应在正文出现; 缺失仅记日志。"""
-    given = {}
-    for c in ([movie.get("protagonist"), movie.get("antagonist")]
-              + list((movie.get("supporting") or [])[:3])):
-        if c and isinstance(c, dict) and c.get("name"):
-            name = c["name"]
-            given[name] = name.split("·")[-1] if "·" in name else name
-    if not given:
-        return
-    text = "\n".join(str(v) for v in (acts or {}).values())
-    missing = [n for n, given_part in given.items()
-               if n not in text and given_part not in text]
+def parse_and_assemble_script(raw_text, bible):
+    """执行完整 7 步后处理、拼装最终 Markdown 并通过质量门禁校验。"""
+    title, logline = _extract_title_and_logline(raw_text, bible)
+    sliced = _slice_from_first_act(raw_text)
+    body, scene_count = _normalize_script_body(sliced, bible)
+
+    header_block = _assemble_header_and_cast(title, logline, bible)
+    markdown = (
+        f"{header_block}\n\n"
+        f"{body}\n\n"
+        "---\n\n"
+        "*— 全剧终 —*"
+    )
+
+    cjk_chars = len(re.findall(r"[\u4e00-\u9fff]", body))
+    issues = []
+    for act in ("## 第一幕", "## 第二幕", "## 第三幕"):
+        if act not in body:
+            issues.append(f"缺少{act}")
+    if scene_count < 4:
+        issues.append(f"场次数不足 ({scene_count}<4)")
+    if cjk_chars < 1800:
+        issues.append(f"正文中文字数不足 ({cjk_chars}<1800)")
+
+    return ScriptResult(
+        title=title,
+        logline=logline,
+        body=body,
+        markdown=markdown,
+        scene_count=scene_count,
+        char_count=cjk_chars,
+        passed_gate=(len(issues) == 0),
+        issues=issues,
+    )
+
+
+# ---------------------------------------------------------------------------
+# 消息构建与单次生成编排
+# ---------------------------------------------------------------------------
+
+def build_messages(raw, mag=None, history=None, seed=None):
+    """构建单次生成所需的 DeepSeek messages 与对应 StoryBible。"""
+    bible = MB.build_story_bible(raw, mag=mag, history=history, seed=seed)
+    sys_msg, user_msg = MB.render_movie_prompts(bible)
+    messages = [
+        {"role": "system", "content": sys_msg},
+        {"role": "user", "content": user_msg},
+    ]
+    return messages, bible
+
+
+def _load_mag_cache(base_dir, year):
+    """若调用方未传入 magazine_data，按年尝试加载 data/magazine_data_<年>.json。"""
+    p = os.path.join(base_dir, "data", f"magazine_data_{year}.json")
+    if not os.path.isfile(p):
+        return None
+    try:
+        with open(p, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def _check_cast_mentions(bible, body):
+    """软校验: 核对登场人物是否均在正文出现，缺失仅记日志。"""
+    missing = []
+    for c in bible.cast:
+        nm = c.name or ""
+        short = nm.split("·")[0] if "·" in nm else nm
+        if nm and (nm not in body) and (short not in body):
+            missing.append(nm)
     if missing:
-        journal.log(f"[movie] 人名校验(软): 以下给定姓名未在正文出现: {missing}")
+        journal.log(f"[movie] 人名校验(软): 以下角色未在正文出现: {missing}")
 
 
-def generate_movie(data, cfg, force=True):
-    year = data.get("year")
+def generate_movie(data, cfg, force=True, mag_data=None):
+    """生成单年电影剧本 / 时代新剧并刷新阅读页；返回落盘路径或 None。"""
+    year = (data or {}).get("year")
+    if not year:
+        journal.log("[movie] 缺少年份字段，已跳过电影剧本生成")
+        return None
     if not cfg.get("movie_script_enabled", True):
         journal.log(f"[{year}年] 电影剧本已按配置禁用 (movie_script_enabled=false)，跳过生成")
-        return
-    m = data.get("magazine") or {}
-    movie = m.get("movie") or data.get("movie") or {}
-    if not movie or movie.get("error"):
-        journal.log(f"[{year}年] 电影剧本数据缺失, 已跳过")
-        return
+        return None
+
     folder = data.get("output_dir") or journal.SESSION.get("folder") or ""
+    if not folder:
+        journal.log(f"[{year}年] 缺少会话目录名，无法确定电影剧本落盘路径")
+        return None
     base_dir = os.path.join(cfg["journal_dir"], folder)
+    data_dir = os.path.join(base_dir, "data")
     movie_dir = os.path.join(base_dir, "电影剧本")
-    try:
-        os.makedirs(movie_dir, exist_ok=True)
-    except Exception:
-        pass
+    os.makedirs(movie_dir, exist_ok=True)
     path = os.path.join(movie_dir, f"电影剧本_{year}.md")
+
     if os.path.exists(path) and not force:
-        journal.log(f"[{year}年] 电影剧本已存在, 跳过 (加 --force 重新生成): {path}")
-        return
+        journal.log(f"[{year}年] 电影剧本已存在，跳过 (加 --force 重新生成): {path}")
+        return path
+
     key = (cfg.get("deepseek_api_key") or "").strip()
     if not key or "sk-" not in key or "这里" in key or "填写" in key:
-        journal.log(f"[{year}年] 未配置 DeepSeek API Key, 已跳过电影剧本生成。")
-        return
+        journal.log(f"[{year}年] 未配置 DeepSeek API Key，已跳过电影剧本生成。")
+        return None
+
+    mag = mag_data if mag_data is not None else (data.get("magazine") or _load_mag_cache(base_dir, year))
+    history = MB.load_movie_history(data_dir)
+    messages, bible = build_messages(data, mag=mag, history=history)
+
+    sec_cfg = dict(cfg)
+    sec_cfg["max_tokens"] = min(max(int(cfg.get("max_tokens") or 8000), 8000), 8000)
+
     try:
-        title_cfg = dict(cfg)
-        title_cfg["max_tokens"] = min(cfg.get("max_tokens", 8000), 400)
-        title = _generate_title(movie, data, title_cfg)
-        movie["title"] = title
-        if cfg.get("movie_script_mode", "full") == "compact":
-            acts = _generate_compact(movie, data, cfg, title)
-        else:
-            acts = _generate_full(movie, data, cfg, title)
-        movie["acts"] = acts
-        _check_names(movie, acts)
-        text = _assemble(movie, data, title, acts)
-        header = (f"<!-- 数据来源: 维多利亚3 报纸Mod 电影剧本 | 报告日期: {data.get('date', '未知')} | "
-                  f"生成时间: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M')} -->\n\n")
+        result = None
+        for attempt in range(2):
+            raw_out = journal.call_deepseek(messages, sec_cfg).strip()
+            result = parse_and_assemble_script(raw_out, bible)
+            if result.passed_gate:
+                break
+            journal.log(
+                f"[{year}年] 电影剧本第 {attempt + 1} 次生成未通过完整性门禁 "
+                f"({', '.join(result.issues)})"
+                + ("，准备重试一次" if attempt == 0 else "，按当前成品落盘")
+            )
+
+        _check_cast_mentions(bible, result.body)
+        header = (
+            f"<!-- 数据来源: 维多利亚3 报纸Mod 电影剧本 | 媒介: {bible.medium} "
+            f"| 冲突轴: {bible.conflict_axis} | 报告日期: {data.get('date', '未知')} "
+            f"| 生成时间: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M')} -->\n\n"
+        )
         with open(path, "w", encoding="utf-8") as f:
-            f.write(header + text.rstrip() + "\n")
-        journal.log(f"[{year}年] 电影剧本已生成: {path}")
+            f.write(header + result.markdown.rstrip() + "\n")
+
+        MB.save_movie_history(data_dir, MB.history_entry_from_bible(bible, result.title))
+        journal.log(
+            f"[{year}年] {bible.medium_label}《{result.title}》已生成 "
+            f"({result.scene_count} 场 / {result.char_count} 字): {path}"
+        )
         try:
             import htmlview
             page = htmlview.rebuild_session(cfg["journal_dir"], folder)
@@ -445,5 +407,45 @@ def generate_movie(data, cfg, force=True):
                 journal.log(f"[{year}年] 阅读页已更新: {page}")
         except Exception as e:
             journal.log(f"[{year}年] 更新阅读页失败: {e}")
+        return path
     except Exception as e:
         journal.log(f"[{year}年] 电影剧本生成失败: {e}")
+        return None
+
+
+# ---------------------------------------------------------------------------
+# 命令行入口：单年离线预览故事圣经或直接单年生成
+# ---------------------------------------------------------------------------
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="维多利亚3 单年电影剧本 / 时代新剧生成器")
+    parser.add_argument("year", type=int, help="要生成的存档年份（如 1935）")
+    parser.add_argument("--folder", required=True, help="会话目录名（如 美利坚合众国）")
+    parser.add_argument("--dry-run", action="store_true", help="仅构建并打印故事圣经与提示词，不调用 LLM")
+    args = parser.parse_args(argv)
+
+    cfg = journal.load_config()
+    base_dir = os.path.join(cfg["journal_dir"], args.folder)
+    raw_path = os.path.join(base_dir, "data", f"raw_{args.year}.json")
+    if not os.path.isfile(raw_path):
+        print(f"未找到当年数据文件: {raw_path}")
+        return 1
+    with open(raw_path, encoding="utf-8") as f:
+        raw = json.load(f)
+    raw["output_dir"] = args.folder
+    mag = _load_mag_cache(base_dir, args.year)
+    if args.dry_run:
+        history = MB.load_movie_history(os.path.join(base_dir, "data"))
+        msgs, bible = build_messages(raw, mag=mag, history=history)
+        print(f"=== StoryBible ({bible.year} · {bible.medium_label} · {bible.conflict_name}) ===")
+        print("\n--- SYSTEM ---\n" + msgs[0]["content"])
+        print("\n--- USER ---\n" + msgs[1]["content"])
+        return 0
+    cfg_run = dict(cfg)
+    cfg_run["movie_script_enabled"] = True
+    out = generate_movie(raw, cfg_run, force=True, mag_data=mag)
+    return 0 if out else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
