@@ -846,7 +846,7 @@ def _pick_anchor_location(rnd, axis, raw, mag, history, year):
                     return p["hub_name"]
         if sname == cap_reg:
             return capital
-        return f"{sname}城"
+        return sname
 
     # 首都锚定型冲突轴
     if axis in ("constitutional_crisis", "market_frenzy", "espionage_diplomacy"):
@@ -924,9 +924,15 @@ def _extract_movement_slogan(raw, rnd):
     mname = _clean_text(top.get("name") or top.get("ideology") or "政治运动")
     try:
         import movement_slogans as MS
-        slogans = MS.movement_slogans(top, raw, max_count=1, seed_tag="movie")
-        if slogans:
-            return f"街头活跃着「{mname}」，巷尾传单与墙头可见标语：「{slogans[0]}」。"
+        res = MS.movement_slogans(top, raw, max_count=1, seed_tag="movie")
+        # movement_slogans 返回 (label, [slogan, ...]) 元组
+        if isinstance(res, tuple) and len(res) == 2 and res[1]:
+            sl_list = res[1]
+            sl = sl_list[0] if isinstance(sl_list, (list, tuple)) else str(sl_list)
+            if sl:
+                return f"街头活跃着「{mname}」，巷尾传单与墙头可见标语：「{sl}」。"
+        elif isinstance(res, list) and res:
+            return f"街头活跃着「{mname}」，巷尾传单与墙头可见标语：「{res[0]}」。"
     except Exception:
         pass
     return f"坊间正热议「{mname}」，酒馆与工坊里议论纷纷。"
@@ -1095,10 +1101,25 @@ def _split_surname(full_name, sphere):
     return parts[-1] if len(parts) > 1 else s
 
 
+def _split_given(full_name, sphere):
+    """提取名字部分（防同剧角色撞名）。"""
+    s = str(full_name or "").strip()
+    if not s:
+        return ""
+    if "·" in s:
+        return s.split("·")[0]
+    if sphere == "east_asian" and len(s) >= 2:
+        return s[1:]
+    parts = s.split()
+    return parts[0] if len(parts) > 1 else s
+
+
 def _generate_person_name(seed, culture_key, culture_zh, religion, gender,
-                          banned_names, banned_surnames, fixed_surname=None):
+                          banned_names, banned_surnames, banned_givens=None,
+                          fixed_surname=None):
     """优先调用 journal_save.person_names，缺失游戏目录时回退内置文化姓名池。"""
     sphere = _sphere_from_culture(culture_key, culture_zh, religion)
+    bg = banned_givens if banned_givens is not None else set()
     # 尝试调用项目真实姓名库
     try:
         import journal_save as JS
@@ -1106,7 +1127,7 @@ def _generate_person_name(seed, culture_key, culture_zh, religion, gender,
         if not ck and culture_zh:
             ck = JS.culture_key_from_zh(culture_zh)
         if ck:
-            for attempt in range(8):
+            for attempt in range(10):
                 nm_map = JS.person_names(
                     f"{seed}|a{attempt}",
                     [("角色", ck)],
@@ -1117,7 +1138,8 @@ def _generate_person_name(seed, culture_key, culture_zh, religion, gender,
                 if not cand:
                     break
                 sn = _split_surname(cand, sphere)
-                if cand in banned_names:
+                gv = _split_given(cand, sphere)
+                if cand in banned_names or (gv and gv in bg):
                     continue
                 if not fixed_surname and sn and sn in banned_surnames:
                     continue
@@ -1129,16 +1151,18 @@ def _generate_person_name(seed, culture_key, culture_zh, religion, gender,
     rnd = random.Random(f"fallback|{seed}|{gender}|{fixed_surname or ''}")
     surnames, males, females = _FALLBACK_NAMES.get(sphere, _FALLBACK_NAMES["west"])
     givens = females if gender == "female" else males
-    for _ in range(30):
+    for _ in range(40):
         sn = fixed_surname or rnd.choice(surnames)
         if not fixed_surname and sn in banned_surnames:
             continue
         gv = rnd.choice(givens)
+        if gv in bg:
+            continue
         cand = f"{sn}{gv}" if sphere == "east_asian" else f"{gv}·{sn}"
         if cand not in banned_names:
             return cand
     sn = fixed_surname or surnames[0]
-    gv = givens[0]
+    gv = next((g for g in givens if g not in bg), givens[0])
     return f"{sn}{gv}" if sphere == "east_asian" else f"{gv}·{sn}"
 
 
@@ -1203,6 +1227,7 @@ def _build_cast_and_relations(rnd, axis, raw, mag, anchor_state, anchor_hub, his
     for _gap, r in _recent_window(history, year, max_gap=5):
         banned_names.update(_safe_list(r.get("cast_names")))
     banned_surnames = set()
+    banned_givens = set()
 
     # 1) 主角
     prot_sample = _sample_culture_and_sol(raw, mag, anchor_state, spec["prot_tiers"])
@@ -1213,15 +1238,18 @@ def _build_cast_and_relations(rnd, axis, raw, mag, anchor_state, anchor_hub, his
         f"{year}|{player}|{axis}|prot",
         prot_sample.get("culture_key"), prot_sample.get("culture"),
         prot_sample.get("religion"), prot_gender,
-        banned_names, banned_surnames,
+        banned_names, banned_surnames, banned_givens,
     )
     prot_sphere = _sphere_from_culture(
         prot_sample.get("culture_key"), prot_sample.get("culture"), prot_sample.get("religion")
     )
     prot_surname = _split_surname(prot_name, prot_sphere)
+    prot_given = _split_given(prot_name, prot_sphere)
     banned_names.add(prot_name)
     if prot_surname:
         banned_surnames.add(prot_surname)
+    if prot_given:
+        banned_givens.add(prot_given)
 
     prot_role = rnd.choice(spec["prot_roles"])
     wp = _clean_text(prot_sample.get("workplace"))
@@ -1266,12 +1294,16 @@ def _build_cast_and_relations(rnd, axis, raw, mag, anchor_state, anchor_hub, his
         antag_name = _generate_person_name(
             f"{year}|{player}|{axis}|antag",
             antag_ck, antag_cul, antag_rel, "male",
-            banned_names, banned_surnames,
+            banned_names, banned_surnames, banned_givens,
         )
     banned_names.add(antag_name)
-    antag_sn = _split_surname(antag_name, _sphere_from_culture(antag_ck, antag_cul, antag_rel))
+    antag_sp = _sphere_from_culture(antag_ck, antag_cul, antag_rel)
+    antag_sn = _split_surname(antag_name, antag_sp)
+    antag_gv = _split_given(antag_name, antag_sp)
     if antag_sn:
         banned_surnames.add(antag_sn)
+    if antag_gv:
+        banned_givens.add(antag_gv)
 
     antag_sol = max(float(prot_sample.get("sol") or 12) + 8, 18)
     antag = CastMember(
@@ -1305,15 +1337,22 @@ def _build_cast_and_relations(rnd, axis, raw, mag, anchor_state, anchor_hub, his
         f"{year}|{player}|{axis}|pivot",
         prot_sample.get("culture_key"), prot_sample.get("culture"),
         prot_sample.get("religion"), pivot_gender,
-        banned_names, banned_surnames,
+        banned_names, banned_surnames, banned_givens,
         fixed_surname=kin_surname,
     )
     banned_names.add(pivot_name)
+    role_bind_txt = f"{pivot_role}{pivot_bind}"
+    if any(k in role_bind_txt for k in ("老", "长辈", "叔", "舅", "姑", "师长", "三十年的")):
+        pivot_age = rnd.choice(["五十岁上下", "五十五岁", "五十八岁"])
+    elif any(k in role_bind_txt for k in ("妹", "幼", "学徒", "未婚妻", "女儿", "侄")):
+        pivot_age = rnd.choice(["二十二岁", "二十五岁", "二十七岁"])
+    else:
+        pivot_age = rnd.choice(["三十二岁", "三十七岁", "四十二岁"])
     pivot = CastMember(
         slot="pivot",
         role_label="关键配角",
         name=pivot_name,
-        age_band=rnd.choice(["二十五岁", "三十二岁", "四十八岁"]),
+        age_band=pivot_age,
         identity=f"{anchor_hub}{pivot_role}",
         culture=prot.culture,
         religion=prot.religion,
@@ -1392,10 +1431,10 @@ def build_story_bible(raw, mag=None, history=None, seed=None):
         f"在{anchor_hub}{raw_locs[0]}落地时代气息与{p.name}的日常处境，「{mac_name}」首次露面并点明其利害分量。",
         f"本年{aspec['name']}风波骤然砸落，{a.name}带着期限压力现身与{p.name}正面交锋，倒计时就此启动。",
         f"在{anchor_hub}{raw_locs[1]}，{p.name}试探并争取{c.name}相助，{a.name}动用手中筹码步步施压。",
-        f"中点反转：隐藏内情或时局急转曝光，「{mac_name}」易主或显现出人意料的破绽，原定计划彻底失效。",
-        f"最低谷：{c.name}陷入两难被迫亮明立场，{p.name}被逼至退无可退的悬崖边缘。",
-        f"高潮摊牌：三人在{anchor_hub}{raw_locs[2]}正面亮底，围绕「{mac_name}」完成终极博弈，所有潜台词揭晓。",
-        f"落幕定格（{ending_label}）：{ending_desc}尾声以「{aspec['sound']}」与「{aspec['visual']}」的变奏收束全剧。",
+        f"隐藏内情或时局急转曝光，「{mac_name}」易主或显现出人意料的破绽，原定计划彻底失效。",
+        f"{c.name}陷入两难被迫亮明立场，{p.name}被逼至退无可退的悬崖边缘。",
+        f"三人在{anchor_hub}{raw_locs[2]}正面亮底，围绕「{mac_name}」完成终极博弈，所有潜台词揭晓。",
+        f"{ending_desc}尾声以「{aspec['sound']}」与「{aspec['visual']}」的变奏收束全剧。",
     ]
 
     one_liner = (
