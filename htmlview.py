@@ -379,6 +379,7 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
 .view-movie .script-intertitle{margin:18px 34px;padding:14px 20px;background:#1b1917;color:#f4efe6;border:3px double #b9a98b;text-align:center;font-family:"Songti SC","SimSun",serif;letter-spacing:.08em;border-radius:2px}
 .view-movie .script-intertitle blockquote{margin:0;padding:0;border:none;background:none;color:inherit;font-style:normal}
 .view-movie .script-transition{text-align:right;font-size:13.5px;color:#6b655c;letter-spacing:.06em;margin:12px 0;font-style:italic}
+.view-movie .script-stage-dir{text-align:left;font-size:14px;color:#5a5248;margin:10px 0;padding:4px 10px;border-left:2px dotted rgba(0,0,0,.18);font-style:italic;line-height:1.85}
 .view-movie .script-end{text-align:center;letter-spacing:.2em;color:#6b655c;margin:28px 0 6px;font-style:italic}
 
 /* 宪法悬浮窗 (2026-09): 报纸政界动态不再插《现行宪法要览》附刊, 改在页面右侧
@@ -1370,7 +1371,9 @@ def render_movie_html(md_text):
             continue
         m_tr = _SCRIPT_TR_LINE_RE.match(s)
         if m_tr:
-            out.append(f'<div class="script-transition">【{_inline_md_html(m_tr.group(1))}】</div>')
+            cue = m_tr.group(1).strip()
+            cls = "script-transition" if len(cue) <= 24 else "script-stage-dir"
+            out.append(f'<div class="{cls}">【{_inline_md_html(cue)}】</div>')
             i += 1
             continue
         m_dlg = _SCRIPT_DLG_LINE_RE.match(s)
