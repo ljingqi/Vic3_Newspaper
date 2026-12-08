@@ -1214,7 +1214,8 @@ yearSelect.addEventListener("change", () => {
   render();
 });
 
-const firstKind = kinds.find(k => has(k));
+// 默认始终锚定最新「报纸」(即使已生成封档总评), 无报纸时再按页签顺序回退
+const firstKind = has("报纸") ? "报纸" : kinds.find(k => has(k));
 if (firstKind) {
   buildTabs();
   selectType(firstKind);
@@ -2534,7 +2535,7 @@ def rebuild_session(journal_dir, folder):
         _copy_assets(base)
         # 社论疆域图: 逐篇报纸注入 map SVG + 收集悬浮数据
         entries, map_data = _inject_map_figures(base, entries)
-        title = f"{folder} · 封档总评/报纸/杂志/电影剧本阅读页"
+        title = folder
         out = (TEMPLATE
                .replace("__TITLE__", html.escape(title))
                .replace("__FOLDER__", html.escape(folder))

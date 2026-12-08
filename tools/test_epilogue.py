@@ -519,6 +519,37 @@ def test_htmlview():
         check(e.get("label") == "1836—1849 年", f"年份标签错误: {e.get('label')}")
         check("meta" not in e, "阅读页条目不应再带页脚元信息")
         check("<h1" in e["html"], "正文未渲染")
+
+        # 多截止年份封档总评并存 + 默认锚定报纸 + 标签页标题仅留国名
+        with open(os.path.join(sub, "测试国_封档总评_1836_1860.md"), "w", encoding="utf-8") as f:
+            f.write("# 《测试王国封档总评（1836—1860）》\n\n## 序论\n\n新版。\n")
+        news_sub = os.path.join(tmp, "报纸")
+        os.makedirs(news_sub)
+        with open(os.path.join(news_sub, "报纸_1860.md"), "w", encoding="utf-8") as f:
+            f.write("# 1860 年报\n\n要闻。\n")
+        entries2 = htmlview._collect_entries(tmp)
+        ep_entries = [x for x in entries2 if x["type"] == "封档总评"]
+        check([x["year"] for x in ep_entries] == [1849, 1860],
+              f"多截止年份封档总评应按末年递增收集: {[x['year'] for x in ep_entries]}")
+        check([x["label"] for x in ep_entries] == ["1836—1849 年", "1836—1860 年"],
+              f"多截止年份标签错误: {[x['label'] for x in ep_entries]}")
+        page = htmlview.rebuild_session(os.path.dirname(tmp), os.path.basename(tmp))
+        check(bool(page) and os.path.isfile(page), "rebuild_session 应写出 index.html")
+        with open(page, encoding="utf-8") as fp:
+            html_out = fp.read()
+        check(f"<title>{os.path.basename(tmp)}</title>" in html_out,
+              "标签页 <title> 应仅保留会话目录名")
+        check('has("报纸") ? "报纸"' in html_out,
+              "阅读页默认落地页应优先锚定报纸")
+
+        # load_campaign 支持 end_year 截止筛选
+        us_dir = os.path.join(ROOT, "output", "美利坚合众国")
+        if os.path.isdir(us_dir):
+            c1900 = E.load_campaign(us_dir, end_year=1900)
+            check(c1900["end"] == 1900 and c1900["start"] == 1836,
+                  f"end_year=1900 截断错误: {c1900['start']}—{c1900['end']}")
+            check(E.epilogue_path(c1900).endswith("美利坚合众国_封档总评_1836_1900.md"),
+                  f"截断后路径命名错误: {E.epilogue_path(c1900)}")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

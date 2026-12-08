@@ -9146,11 +9146,13 @@ def cmd_config(cfg):
             v = v[:6] + "..." + v[-4:]
         print(f"{k}: {v}")
 
-def cmd_epilogue(cfg, folder=None, force=False, no_bio=False, dry_run=False):
+def cmd_epilogue(cfg, folder=None, force=False, no_bio=False, dry_run=False,
+                 end_year=None):
     """封档总评: 无参数时进方向键菜单, 有国名时直接撰写该会话。"""
     import epilogue as E
     try:
-        out = E.run(cfg, folder=folder, force=force, no_bio=no_bio, dry_run=dry_run)
+        out = E.run(cfg, folder=folder, force=force, no_bio=no_bio,
+                    dry_run=dry_run, end_year=end_year)
     except KeyboardInterrupt:
         print("已中断")
         return 1
@@ -9172,6 +9174,7 @@ def main():
     parser.add_argument("--all", action="store_true", dest="regen_all", help="regen 时重生成该年份全部匹配会话")
     parser.add_argument("--no-bio", action="store_true", help="封档总评跳过《同龄人》一章")
     parser.add_argument("--dry-run", action="store_true", help="封档总评只打印材料, 不调模型")
+    parser.add_argument("--end", type=int, default=None, help="封档总评指定截止年份(如 1900)")
     args = parser.parse_args()
 
     cfg = load_config()
@@ -9195,7 +9198,8 @@ def main():
         return 0
     if args.command == "epilogue":
         return cmd_epilogue(cfg, folder=args.arg, force=args.force,
-                            no_bio=args.no_bio, dry_run=args.dry_run)
+                            no_bio=args.no_bio, dry_run=args.dry_run,
+                            end_year=args.end)
     return 0
 
 if __name__ == "__main__":

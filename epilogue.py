@@ -449,9 +449,11 @@ def data_years(folder_dir):
     return sorted(out)
 
 
-def load_campaign(folder_dir):
-    """读一个会话的全部逐年事实; 返回 {folder, years, facts, span, ...}。"""
+def load_campaign(folder_dir, end_year=None):
+    """读一个会话的全部逐年事实; 可选 end_year 截断截止年份; 返回 {folder, years, facts, span, ...}。"""
     years = data_years(folder_dir)
+    if end_year is not None:
+        years = [y for y in years if y <= int(end_year)]
     if not years:
         raise ValueError(f"没有逐年数据: {folder_dir}")
     facts = {}
@@ -2815,6 +2817,7 @@ def candidates(cfg):
             "govt": last.get("govt") or first.get("govt") or "",
             "report_date": last.get("date") or last.get("save_date") or "",
             "epilogue": eps[-1] if eps else "",
+            "epilogue_count": len(eps),
             "done": any(f"_{years[0]}_{years[-1]}.md" in fn for fn in eps),
         })
     out.sort(key=lambda r: (-r["end"], r["folder"]))
@@ -2832,9 +2835,10 @@ def menu(cands):
         msvcrt = None
     if msvcrt is None or not sys.stdin.isatty():
         for i, c in enumerate(cands, 1):
+            n_ep = c.get("epilogue_count") or 0
+            st_lbl = f"已封档 {n_ep} 篇" if n_ep else "待封档"
             print(f"  {i}. {c['folder']}｜{c['start']}—{c['end']}｜{c['span']} 年｜"
-                  f"{c['govt']}｜最新存档 {c['report_date']}｜"
-                  f"{'已封档' if c['done'] else '待封档'}")
+                  f"{c['govt']}｜最新存档 {c['report_date']}｜{st_lbl}")
         try:
             pick = int(input("选择会话（序号，回车取消）: ").strip() or "0")
         except (EOFError, ValueError):
@@ -2844,10 +2848,11 @@ def menu(cands):
     while True:
         os.system("cls")
         print("===== 封档总评：选择存档会话 =====")
-        print("  ↑/↓ 选择 · 回车开始撰写 · Q 退出\n")
+        print("  ↑/↓ 选择 · 回车开始撰写（已封档可再次生成） · Q 退出\n")
         for i, c in enumerate(cands):
             mark = "▶" if i == idx else " "
-            state = "已封档" if c["done"] else "待封档"
+            n_ep = c.get("epilogue_count") or 0
+            state = f"已封档 {n_ep} 篇" if n_ep else "待封档"
             print(f" {mark} {c['folder']:<14}{c['start']}—{c['end']}  "
                   f"{c['span']:>3} 年  {c['govt']:<8} 最新存档 {c['report_date']:<11}[{state}]")
         key = msvcrt.getch()
@@ -3020,9 +3025,38 @@ def _bio_messages(camp, shared, person, nodes, bio_mode, prompt=None):
     return msgs, int(brief["lo"] * 0.85)
 
 
-def run(cfg, folder=None, force=False, no_bio=False, dry_run=False, out_path=None):
-    """撰写一个会话的封档总评; 返回写出的路径、None (取消) 或 False (找不到会话)。"""
+def _prompt_end_year(row):
+    """交互模式下可选指定截止年份（直接回车采用最新年份）。"""
+    if not sys.stdin.isatty():
+        return None
+    s, e = row["start"], row["end"]
+    while True:
+        try:
+            raw = input(
+                f"\n已选 {row['folder']}（{s}—{e} 年）。"
+                f"直接回车按 {e} 年截止，或输入截止年份（Q 取消）: "
+            ).strip()
+        except EOFError:
+            return None
+        if not raw:
+            return None
+        if raw.lower() == "q":
+            return False
+        if raw.isdigit():
+            y = int(raw)
+            if s <= y <= e:
+                return y
+        print(f"请输入 {s} 至 {e} 之间的年份，或直接回车使用 {e}。")
+
+
+def run(cfg, folder=None, force=False, no_bio=False, dry_run=False,
+        out_path=None, end_year=None):
+    """撰写一个会话的封档总评; 返回写出的路径、None (取消) 或 False (找不到会话)。
+
+    选择战役后允许再次生成：不同截止年份按 `{国名}_封档总评_{起始}_{截止}.md` 并存，
+    同截止年份再次撰写则更新该文件，不再因已存在而跳过。"""
     cands = candidates(cfg)
+    interactive = not bool(folder)
     if folder:
         row = next((c for c in cands if c["folder"] == folder), None)
         if row is None:
@@ -3034,12 +3068,17 @@ def run(cfg, folder=None, force=False, no_bio=False, dry_run=False, out_path=Non
         if row is None:
             print("已取消")
             return None
-    camp = load_campaign(row["dir"])
+        if end_year is None:
+            picked_end = _prompt_end_year(row)
+            if picked_end is False:
+                print("已取消")
+                return None
+            end_year = picked_end
+    camp = load_campaign(row["dir"], end_year=end_year)
     custom_out = bool(out_path)
     out_path = out_path or epilogue_path(camp)
-    if os.path.exists(out_path) and not force and not dry_run:
-        print(f"已存在, 跳过 (加 --force 重新撰写): {out_path}")
-        return out_path
+    if os.path.exists(out_path) and not dry_run:
+        print(f"将重新撰写并更新：{out_path}")
 
     periods = periodize(camp)
     shared, vols = build_materials(camp, periods)
