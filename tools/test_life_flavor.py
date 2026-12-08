@@ -491,6 +491,60 @@ def main():
             seen_food_lines.add(fl)
     check("generic_temperate T5 40次采样饭食组合>=20种", len(seen_food_lines) >= 20, True)
 
+    print("\n== 12. 高 SoL / 现代后期绝迹土灶 ==")
+    # 1) 1935 年 SoL=76 资本家 (wood=1.014 因跨需求叠加略高于 oil=1.0) 不出柴灶/土灶
+    us_1935_cap_goods = [
+        {"key": "clothes", "name": "衣物", "weight": 2.0},
+        {"key": "groceries", "name": "加工食品", "weight": 2.0},
+        {"key": "automobiles", "name": "汽车", "weight": 1.775},
+        {"key": "wood", "name": "木材", "weight": 1.014},
+        {"key": "oil", "name": "油", "weight": 1.0},
+    ]
+    cap_lines = journal._living_flavor_lines(
+        us_1935_cap_goods, year=1935, sol=76, month=5, seed_key="us1935|cap",
+        grouped={}, religion="atheist", culture_key="afro_american",
+        region_key="STATE_ARKANSAS", tech_keys=modern_techs,
+        state_facts={"urban_lv": 12, "road_key": "road_highway"})
+    cap_stove = next((l for l in cap_lines if l.startswith("- 灶火：")), "")
+    check("1935 SoL=76 资本家有灶火行且零土灶/柴灶",
+          bool(cap_stove) and ("土灶" not in cap_stove) and ("柴灶" not in cap_stove), True)
+    # 2) 1925 年 SoL=42 军官 (top=10 截断仅剩 wood=1.137, 已研发发电科技) 自动升级电炉
+    us_1925_off_goods = [
+        {"key": "clothes", "name": "衣物", "weight": 2.0},
+        {"key": "groceries", "name": "加工食品", "weight": 2.0},
+        {"key": "automobiles", "name": "汽车", "weight": 1.378},
+        {"key": "wood", "name": "木材", "weight": 1.137},
+    ]
+    off_lines = journal._living_flavor_lines(
+        us_1925_off_goods, year=1925, sol=42, month=6, seed_key="us1925|off",
+        grouped={}, religion="atheist", culture_key="yankee",
+        region_key="STATE_NEW_YORK", tech_keys=modern_techs,
+        state_facts={"urban_lv": 15, "road_key": "road_turnpike"})
+    off_stove = next((l for l in off_lines if l.startswith("- 灶火：")), "")
+    check("1925 SoL=42 仅剩 wood 但已通电 → 升级现代电炉",
+          ("电炉" in off_stove) and ("土灶" not in off_stove), True)
+    # 3) T1 农村 1840 烧木柴仍保留「柴灶（土灶）」
+    rural_wood = [
+        {"key": "grain", "name": "谷物", "weight": 1.0},
+        {"key": "wood", "name": "木材", "weight": 0.9},
+    ]
+    rur_lines = journal._living_flavor_lines(
+        rural_wood, year=1840, sol=5, month=1, seed_key="rur1840",
+        grouped={}, religion="protestant", culture_key="yankee",
+        region_key="STATE_ARKANSAS", tech_keys=set(),
+        state_facts={"urban_lv": 1, "road_key": "road_trail"})
+    rur_stove = next((l for l in rur_lines if l.startswith("- 灶火：")), "")
+    check("1840 T1 农村木柴保留柴灶（土灶）", "柴灶（土灶）" in rur_stove, True)
+    # 4) T4 小康即便只有 wood 且无电也不出「土灶」
+    t4_lines = journal._living_flavor_lines(
+        rural_wood, year=1860, sol=17, month=1, seed_key="t4_1860",
+        grouped={}, religion="protestant", culture_key="yankee",
+        region_key="STATE_ARKANSAS", tech_keys=set(),
+        state_facts={"urban_lv": 2, "road_key": "road_post"})
+    t4_stove = next((l for l in t4_lines if l.startswith("- 灶火：")), "")
+    check("1860 T4 小康纯木柴使用铸铁炉灶/砖砌大灶而非土灶",
+          bool(t4_stove) and ("土灶" not in t4_stove), True)
+
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 

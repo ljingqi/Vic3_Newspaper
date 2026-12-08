@@ -5830,13 +5830,158 @@ def _ownership_lines(own):
 # 需要考据精修时只改这里。
 # ---------------------------------------------------------------------------
 
-# 燃料商品 → (灶具默认名, 最早年份, 火源说法)
+# 燃料商品 → (低档默认灶具名, 最早年份, 火源说法)
 _FUEL_STOVES = {
     "wood": ("柴灶（土灶）", 1836, "柴火"),
     "coal": ("煤炉（烧煤球）", 1836, "煤"),
     "oil": ("煤油炉", 1865, "煤油"),
     "electricity": ("电炉", 1890, None),
 }
+_FUEL_MODERN_RANK = {"wood": 0, "coal": 1, "oil": 2, "electricity": 3}
+
+
+def _stove_flavor_line(goods, year, tier, *, tech_keys=None, signals=None, rnd=None):
+    """按「档位 × 燃料 × 科技/电网 × 城乡」确定性生成灶火行；无燃料返回 None。
+
+    解决两类失真:
+    1. 存量 raw_*.json 中 wood 因 crude_items + heating 叠加权重大于 1.0，压倒
+       仅存于 heating 的 coal/oil/electricity，或在 top=10 截断时挤掉现代燃料；
+    2. 旧版对 wood 无条件输出「柴灶（土灶）」，导致后期高 SoL/都会家庭出现土灶。
+    """
+    if not goods:
+        return None
+    tk = tech_keys if isinstance(tech_keys, (set, frozenset)) else set(tech_keys or ())
+    sig = signals if isinstance(signals, (set, frozenset)) else set(signals or ())
+    have_all = {g.get("key") for g in goods if g.get("key")}
+
+    def _fuel_ok(key):
+        if key not in _FUEL_STOVES:
+            return False
+        if key == "electricity":
+            return ("electrical_generation" in tk) or (year >= 1890)
+        if key == "oil":
+            return (year >= 1865) or bool(tk & {"distillation", "pumpjacks"})
+        return year >= _FUEL_STOVES[key][1]
+
+    fuels = [g for g in goods
+             if _fuel_ok(g.get("key") or "")
+             and isinstance(g.get("weight"), (int, float))]
+    if not fuels:
+        return None
+
+    has_modern_durables = bool(have_all & {"automobiles", "radios", "telephones"})
+    is_city = "city" in sig
+    is_urban = ("urban" in sig) or is_city
+    is_modern_era = ("modern_era" in sig) or (
+        len(tk & {"steel_frame_buildings", "electrical_generation", "combustion_engine"}) >= 2
+    )
+    has_elec_grid = ("elec_grid" in sig) or (
+        "electrical_generation" in tk and (is_urban or "electricity" in have_all or tier >= 5)
+    )
+    prefer_modern = (tier >= 4) or has_modern_durables or is_city or is_modern_era
+
+    chosen = None
+    fkey = None
+    if prefer_modern:
+        modern_fuels = [g for g in fuels
+                        if g["key"] != "wood" and (g.get("weight") or 0) >= 0.2]
+        if modern_fuels:
+            modern_fuels.sort(key=lambda g: (
+                -_FUEL_MODERN_RANK.get(g["key"], 0), -(g.get("weight") or 0)
+            ))
+            chosen = modern_fuels[0]
+            fkey = chosen["key"]
+        elif tier >= 5 and has_elec_grid:
+            fkey = "electricity"
+        else:
+            fuels.sort(key=lambda g: (
+                -(g.get("weight") or 0), -_FUEL_MODERN_RANK.get(g["key"], 0)
+            ))
+            chosen = fuels[0]
+            fkey = chosen["key"]
+    else:
+        # 低中档: 若 wood 因跨需求叠加 >1.0 且篮内煤/油/电权重 ≥0.85 (主供暖燃料), 优先后者
+        non_wood_primary = [g for g in fuels
+                            if g["key"] != "wood" and (g.get("weight") or 0) >= 0.85]
+        wood_over = any(g["key"] == "wood" and (g.get("weight") or 0) > 1.0 for g in fuels)
+        if wood_over and non_wood_primary:
+            non_wood_primary.sort(key=lambda g: (
+                -(g.get("weight") or 0), -_FUEL_MODERN_RANK.get(g["key"], 0)
+            ))
+            chosen = non_wood_primary[0]
+        else:
+            fuels.sort(key=lambda g: (
+                -(g.get("weight") or 0), -_FUEL_MODERN_RANK.get(g["key"], 0)
+            ))
+            chosen = fuels[0]
+        fkey = chosen["key"]
+
+    def _pick(opts):
+        return rnd.choice(opts) if rnd is not None else opts[0]
+
+    fname = (_consumption_goods_name((chosen or {}).get("name"))
+             or _FUEL_STOVES[fkey][2] or fkey)
+
+    if fkey == "electricity":
+        if tier >= 5:
+            stove = _pick(("现代厨用电炉与烤箱", "嵌入式厨用电炉"))
+        elif tier == 4:
+            stove = "家用电炉"
+        else:
+            stove = "电炉"
+        return f"- 灶火：厨下用{stove}。"
+
+    if fkey == "oil":
+        if tier >= 5 and (is_modern_era or is_urban):
+            stove = _pick(("现代燃气灶与烤箱", "多头精制煤油厨灶"))
+            if "燃气" in stove:
+                return f"- 灶火：厨下设{stove}。"
+            return f"- 灶火：家用{stove}，以{fname}为火。"
+        if tier == 4:
+            stove = _pick(("双头煤油炉", "立式煤油灶"))
+            return f"- 灶火：家用{stove}，以{fname}为火。"
+        return f"- 灶火：家用煤油炉，以{fname}为火。"
+
+    if fkey == "coal":
+        if tier >= 5:
+            if has_elec_grid:
+                stove = _pick(("电热与煤气两用厨灶", "带烘箱的城市管道煤气灶"))
+                return f"- 灶火：厨下设{stove}。"
+            if is_urban and (year >= 1880 or is_modern_era):
+                stove = _pick(("城市管道煤气灶", "带烘箱的大型铸铁煤灶"))
+                if "煤气" in stove:
+                    return f"- 灶火：厨下设{stove}。"
+                return f"- 灶火：家用{stove}，以{fname}为火。"
+            return f"- 灶火：家用带烘箱的大型铸铁煤灶，以{fname}为火。"
+        if tier == 4:
+            if is_urban and (year >= 1885 or is_modern_era):
+                stove = _pick(("城市煤气灶", "铸铁厨灶"))
+                if "煤气" in stove:
+                    return f"- 灶火：厨下设{stove}。"
+                return f"- 灶火：家用{stove}，以{fname}为火。"
+            return f"- 灶火：家用铸铁厨灶，以{fname}为火。"
+        if tier == 3:
+            stove = "蜂窝煤炉" if year >= 1910 else "铸铁煤炉"
+            return f"- 灶火：家用{stove}，以{fname}为火。"
+        stove = "蜂窝煤炉" if year >= 1910 else _FUEL_STOVES["coal"][0]
+        return f"- 灶火：家用{stove}，以{fname}为火。"
+
+    # wood 分层: 仅 T1-T2 非都会保留「柴灶（土灶）」
+    if tier >= 5:
+        if is_modern_era and is_urban:
+            return "- 灶火：厨下设带烘箱的现代燃气厨灶。"
+        stove = _pick(("带烘箱的大型铸铁灶", "砖石大灶"))
+        return f"- 灶火：家用{stove}，以硬木柴为火。"
+    if tier == 4:
+        stove = _pick(("铸铁炉灶", "砖砌大灶"))
+        return f"- 灶火：家用{stove}，以硬木柴为火。"
+    if tier == 3:
+        stove = _pick(("砖砌柴灶", "铸铁柴炉"))
+        return f"- 灶火：家用{stove}，以木柴为火。"
+    if is_city:
+        stove = _pick(("简陋砖灶", "小铁炉"))
+        return f"- 灶火：家用{stove}，以柴火为火。"
+    return f"- 灶火：家用柴灶（土灶），以{fname}为火。"
 
 # 宗教忌口 → 命中该忌口的宗教键集合 (与快照 religion 字段同键; 键全集见
 # tools/gen_mod.py 的宗教表: 三基督系 + 三伊斯兰系 + 犹太 + 三佛教 + 儒/印度/神道/
@@ -6112,24 +6257,11 @@ def _food_flavor_lines_legacy(goods, year=None, religion=None, seed_key="",
     year = year if isinstance(year, (int, float)) else 9999
     rnd = random.Random(f"{year}|food|{salt}|{seed_key}")
     lines = []
-    # 灶具: 取篮子中年代达标、权重最大的燃料商品
-    fuels = [g for g in goods
-             if (g.get("key") or "") in _FUEL_STOVES
-             and year >= _FUEL_STOVES[g["key"]][1]
-             and isinstance(g.get("weight"), (int, float))]
-    if fuels:
-        fuels.sort(key=lambda g: -(g.get("weight") or 0))
-        fkey = fuels[0]["key"]
-        if fkey == "coal" and year >= 1910:
-            stove = "蜂窝煤炉"
-        else:
-            stove = _FUEL_STOVES[fkey][0]
-        if fkey == "electricity":
-            lines.append(f"- 灶火：厨下用{stove}。")
-        else:
-            fname = (_consumption_goods_name(fuels[0].get("name"))
-                     or _FUEL_STOVES[fkey][2] or fkey)
-            lines.append(f"- 灶火：家用{stove}，以{fname}为火。")
+    # 灶具: 按档位 × 燃料 × 科技分层选择
+    stove_ln = _stove_flavor_line(
+        goods, year, _tier_of(sol), rnd=rnd)
+    if stove_ln:
+        lines.append(stove_ln)
     # 饭食: 主食/主菜/佐餐/嗜好 四槽, 只写篮子里实际出现的商品
     present = sorted((g for g in goods
                       if (g.get("key") or "") in _FOOD_BASKETS),
@@ -6458,22 +6590,11 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
         return out
 
     lines = []
-    # ---- 灶火 (与 legacy 同逻辑: 篮内年代达标的燃料商品主导) ----
-    fuels = [g for g in goods
-             if (g.get("key") or "") in _FUEL_STOVES
-             and year >= _FUEL_STOVES[g["key"]][1]
-             and isinstance(g.get("weight"), (int, float))]
-    if fuels:
-        fuels.sort(key=lambda g: -(g.get("weight") or 0))
-        fkey = fuels[0]["key"]
-        stove = ("蜂窝煤炉" if fkey == "coal" and year >= 1910
-                 else _FUEL_STOVES[fkey][0])
-        if fkey == "electricity":
-            lines.append(f"- 灶火：厨下用{stove}。")
-        else:
-            fname = (_consumption_goods_name(fuels[0].get("name"))
-                     or _FUEL_STOVES[fkey][2] or fkey)
-            lines.append(f"- 灶火：家用{stove}，以{fname}为火。")
+    # ---- 灶火 (档位 × 燃料 × 科技/电网 × 城乡分层) ----
+    stove_ln = _stove_flavor_line(
+        goods, year, tier, tech_keys=tech_keys, signals=signals, rnd=rnd)
+    if stove_ln:
+        lines.append(stove_ln)
 
     # ---- 饭食: 一餐结构随档位 ----
     used = set()

@@ -2887,7 +2887,13 @@ def _consumption_profile(pop_needs_entry, sol, top=None):
     agg = {}
     engel_num = 0.0
     engel_den = 0.0
+    # Victoria 3 中 popneed_simple_clothing(0) 与 popneed_crude_items(1) 仅属低 SoL 需求,
+    # 高 SoL (≥15) 已转为 standard_clothing / household_items; 若继续累加会导致 wood 在
+    # crude_items + heating 两项叠加后权重超过 1.0, 反压并挤出 coal/oil/electricity。
+    skip_low_needs = isinstance(sol, (int, float)) and sol >= 15
     for idx in range(n_consume):
+        if skip_low_needs and idx in (0, 1):
+            continue
         ws = entries[idx].get("weights") or {}
         if not ws:
             continue
