@@ -243,14 +243,25 @@ def _assemble_header_and_cast(title, logline, bible):
         if bible.anchor_hub and bible.anchor_hub != bible.anchor_state
         else f"{bible.country_name}·{bible.anchor_state}"
     )
-    parts = [
-        f"# 《{title}》",
+    genre_str = bible.genre_mix_label or f"{bible.primary_genre} / {bible.secondary_genre}"
+    card_lines = [
         (
             f"> **体裁**｜{bible.medium_label}（{bible.medium_subtitle} · {bible.censorship_tag}）"
-            f"　|　**年份**｜{bible.year} 年\n"
-            f"> **背景**｜{loc_str}　|　**类型**｜{bible.primary_genre} / {bible.secondary_genre}\n"
-            f"> **梗概**｜{logline}"
+            f"　|　**年份**｜{bible.year} 年"
         ),
+        f"> **背景**｜{loc_str}　|　**类型**｜{genre_str}",
+    ]
+    if bible.structure_label or bible.ending_label:
+        extra_bits = []
+        if bible.structure_label:
+            extra_bits.append(f"**结构**｜{bible.structure_label}")
+        if bible.ending_label:
+            extra_bits.append(f"**结局原型**｜{bible.ending_label}")
+        card_lines.append("> " + "　|　".join(extra_bits))
+    card_lines.append(f"> **梗概**｜{logline}")
+    parts = [
+        f"# 《{title}》",
+        "\n".join(card_lines),
         "## 登场人物",
     ]
     cast_lines = []
@@ -411,6 +422,282 @@ def generate_movie(data, cfg, force=True, mag_data=None):
     except Exception as e:
         journal.log(f"[{year}年] 电影剧本生成失败: {e}")
         return None
+
+
+# ---------------------------------------------------------------------------
+# 互动小游戏：自定义配方预览、生成、同年度多版本管理与删除
+# ---------------------------------------------------------------------------
+
+MOVIE_FILE_RE = re.compile(r"^电影剧本_(\d{4})(?:_(\d+))?\.md$")
+
+
+def _scripts_index_path(base_dir, year):
+    return os.path.join(base_dir, "data", f"movie_scripts_{int(year)}.json")
+
+
+def _load_scripts_index(base_dir, year):
+    p = _scripts_index_path(base_dir, year)
+    if not os.path.isfile(p):
+        return []
+    try:
+        with open(p, encoding="utf-8") as f:
+            arr = json.load(f)
+        return arr if isinstance(arr, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def _save_scripts_index(base_dir, year, rows):
+    p = _scripts_index_path(base_dir, year)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(rows, f, ensure_ascii=False, indent=2)
+
+
+def _extract_title_from_md(md_text, fallback="未命名剧本"):
+    m = re.search(r"^#\s*《?([^》\n]+)》?", md_text or "", re.M)
+    return m.group(1).strip() if m else fallback
+
+
+def list_year_scripts(base_dir, year, include_html=False):
+    """列出某年已落盘的全部电影剧本（合并索引元数据与磁盘 .md 文件）。"""
+    year = int(year)
+    movie_dir = os.path.join(base_dir, "电影剧本")
+    idx_rows = _load_scripts_index(base_dir, year)
+    by_fn = {r.get("filename"): dict(r) for r in idx_rows if isinstance(r, dict) and r.get("filename")}
+
+    disk_files = []
+    if os.path.isdir(movie_dir):
+        for fn in sorted(os.listdir(movie_dir)):
+            m = MOVIE_FILE_RE.match(fn)
+            if m and int(m.group(1)) == year:
+                seq = int(m.group(2) or 1)
+                disk_files.append((seq, fn))
+    disk_files.sort(key=lambda x: x[0])
+
+    import htmlview as HV
+    out = []
+    for seq, fn in disk_files:
+        fpath = os.path.join(movie_dir, fn)
+        try:
+            with open(fpath, encoding="utf-8") as f:
+                md_text = f.read()
+        except OSError:
+            continue
+        meta = by_fn.get(fn) or {}
+        rec = {
+            "id": meta.get("id") or f"{year}_{seq}",
+            "seq": seq,
+            "filename": fn,
+            "year": year,
+            "title": meta.get("title") or _extract_title_from_md(md_text, f"{year}年剧本#{seq}"),
+            "logline": meta.get("logline") or "",
+            "medium": meta.get("medium") or "stage",
+            "medium_label": meta.get("medium_label") or "",
+            "genre_label": meta.get("genre_label") or "",
+            "scene_count": meta.get("scene_count") or 0,
+            "char_count": meta.get("char_count") or len(re.findall(r"[\u4e00-\u9fff]", md_text)),
+            "created_at": meta.get("created_at") or "",
+            "recipe": meta.get("recipe"),
+            "scores": meta.get("scores"),
+        }
+        if include_html:
+            rec["html"] = HV.render_movie_html(md_text)
+        out.append(rec)
+    return out
+
+
+def _load_year_raw_and_mag(base_dir, year):
+    raw_path = os.path.join(base_dir, "data", f"raw_{int(year)}.json")
+    if not os.path.isfile(raw_path):
+        return None, None
+    with open(raw_path, encoding="utf-8") as f:
+        raw = json.load(f)
+    mag = _load_mag_cache(base_dir, int(year))
+    return raw, mag
+
+
+def preview_custom_movie(folder, year, recipe, cfg=None):
+    """零 LLM 费用预览玩家自定义配方生成的 StoryBible 蓝图与实时评分。"""
+    cfg = cfg or journal.load_config()
+    base_dir = os.path.join(cfg["journal_dir"], folder)
+    raw, mag = _load_year_raw_and_mag(base_dir, year)
+    if raw is None:
+        raise FileNotFoundError(f"未找到 {folder} {year} 年原始存档数据 (raw_{year}.json)")
+    history = MB.load_movie_history(os.path.join(base_dir, "data"))
+    bible = MB.build_custom_story_bible(raw, mag=mag, recipe=recipe, history=history)
+    return {
+        "year": bible.year,
+        "country_name": bible.country_name,
+        "medium": bible.medium,
+        "medium_label": bible.medium_label,
+        "censorship_tag": bible.censorship_tag,
+        "genre_label": bible.genre_mix_label or f"{bible.primary_genre} / {bible.secondary_genre}",
+        "anchor_state": bible.anchor_state,
+        "anchor_hub": bible.anchor_hub,
+        "conflict_one_liner": bible.conflict_one_liner,
+        "structure_label": bible.structure_label,
+        "structure_guide": bible.structure_guide,
+        "ending_label": bible.ending_label,
+        "ending_desc": bible.ending_desc,
+        "macguffin_name": bible.macguffin_name,
+        "macguffin_role": bible.macguffin_role,
+        "sound_motif": bible.sound_motif,
+        "visual_motif": bible.visual_motif,
+        "world_context": bible.world_context,
+        "artifacts_line": bible.artifacts_line,
+        "locations": bible.locations,
+        "cast": [
+            {
+                "role_label": c.role_label,
+                "name": c.name,
+                "age_band": c.age_band,
+                "identity": c.identity,
+                "life_texture": c.life_texture,
+                "want": c.want,
+            }
+            for c in bible.cast
+        ],
+        "beats": bible.beats,
+        "recipe": (bible.recipe_meta or {}).get("recipe"),
+        "scores": (bible.recipe_meta or {}).get("scores"),
+    }
+
+
+def generate_custom_movie(folder, year, recipe, cfg=None, overwrite_id=None):
+    """玩家手动点击触发：融合自定义配方与当年史料生成三幕剧本并落盘刷新阅读页。"""
+    cfg = cfg or journal.load_config()
+    year = int(year)
+    base_dir = os.path.join(cfg["journal_dir"], folder)
+    data_dir = os.path.join(base_dir, "data")
+    movie_dir = os.path.join(base_dir, "电影剧本")
+    os.makedirs(movie_dir, exist_ok=True)
+
+    raw, mag = _load_year_raw_and_mag(base_dir, year)
+    if raw is None:
+        raise FileNotFoundError(f"未找到 {folder} {year} 年原始数据 (data/raw_{year}.json)")
+
+    key = (cfg.get("deepseek_api_key") or "").strip()
+    if not key or "sk-" not in key or "这里" in key or "填写" in key:
+        raise RuntimeError("尚未在 config.json 中配置有效的 deepseek_api_key")
+
+    history = MB.load_movie_history(data_dir)
+    bible = MB.build_custom_story_bible(raw, mag=mag, recipe=recipe, history=history)
+    sys_msg, user_msg = MB.render_movie_prompts(bible)
+    messages = [
+        {"role": "system", "content": sys_msg},
+        {"role": "user", "content": user_msg},
+    ]
+
+    sec_cfg = dict(cfg)
+    sec_cfg["max_tokens"] = min(max(int(cfg.get("max_tokens") or 8000), 8000), 8000)
+
+    result = None
+    for attempt in range(2):
+        raw_out = journal.call_deepseek(messages, sec_cfg).strip()
+        result = parse_and_assemble_script(raw_out, bible)
+        if result.passed_gate:
+            break
+        journal.log(
+            f"[{folder}/{year}年] 工坊剧本第 {attempt + 1} 次生成未通过完整性门禁 "
+            f"({', '.join(result.issues)})"
+            + ("，准备重试一次" if attempt == 0 else "，按当前成品落盘")
+        )
+
+    _check_cast_mentions(bible, result.body)
+
+    # 决定落盘文件名（首部兼容 电影剧本_<年>.md，同年续作递增 _2.md, _3.md...）
+    existing = list_year_scripts(base_dir, year, include_html=False)
+    target_fn = None
+    target_id = None
+    target_seq = 1
+    if overwrite_id:
+        for item in existing:
+            if item["id"] == overwrite_id:
+                target_fn = item["filename"]
+                target_id = item["id"]
+                target_seq = item["seq"]
+                break
+    if not target_fn:
+        used_seqs = {item["seq"] for item in existing}
+        seq = 1
+        while seq in used_seqs:
+            seq += 1
+        target_seq = seq
+        target_id = f"{year}_{seq}"
+        target_fn = f"电影剧本_{year}.md" if seq == 1 else f"电影剧本_{year}_{seq}.md"
+
+    now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+    header = (
+        f"<!-- 数据来源: 维多利亚3 剧本工坊 | 媒介: {bible.medium} "
+        f"| 剧本ID: {target_id} | 报告日期: {raw.get('date', '未知')} "
+        f"| 生成时间: {now_str} -->\n\n"
+    )
+    full_md = header + result.markdown.rstrip() + "\n"
+    out_path = os.path.join(movie_dir, target_fn)
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write(full_md)
+
+    rec_meta = {
+        "id": target_id,
+        "seq": target_seq,
+        "filename": target_fn,
+        "year": year,
+        "title": result.title,
+        "logline": result.logline,
+        "medium": bible.medium,
+        "medium_label": bible.medium_label,
+        "genre_label": bible.genre_mix_label or f"{bible.primary_genre} / {bible.secondary_genre}",
+        "scene_count": result.scene_count,
+        "char_count": result.char_count,
+        "created_at": now_str,
+        "recipe": (bible.recipe_meta or {}).get("recipe"),
+        "scores": (bible.recipe_meta or {}).get("scores"),
+    }
+    idx_rows = [r for r in _load_scripts_index(base_dir, year) if isinstance(r, dict) and r.get("filename") != target_fn]
+    idx_rows.append(rec_meta)
+    idx_rows.sort(key=lambda r: r.get("seq", 99))
+    _save_scripts_index(base_dir, year, idx_rows)
+
+    MB.save_movie_history(data_dir, MB.history_entry_from_bible(bible, result.title))
+    journal.log(
+        f"[{folder}/{year}年] 互动工坊生成《{result.title}》({result.scene_count} 场 / {result.char_count} 字): {out_path}"
+    )
+
+    import htmlview as HV
+    try:
+        HV.rebuild_session(cfg["journal_dir"], folder)
+    except Exception as e:
+        journal.log(f"[{folder}/{year}年] 更新阅读页失败: {e}")
+
+    rec_out = dict(rec_meta)
+    rec_out["html"] = HV.render_movie_html(full_md)
+    rec_out["markdown"] = full_md
+    rec_out["passed_gate"] = result.passed_gate
+    rec_out["issues"] = result.issues
+    return rec_out
+
+
+def delete_custom_movie(folder, year, script_id, cfg=None):
+    """删除同年度指定剧本草稿并刷新阅读页。"""
+    cfg = cfg or journal.load_config()
+    year = int(year)
+    base_dir = os.path.join(cfg["journal_dir"], folder)
+    existing = list_year_scripts(base_dir, year, include_html=False)
+    target = next((x for x in existing if x["id"] == script_id), None)
+    if not target:
+        return False
+    fpath = os.path.join(base_dir, "电影剧本", target["filename"])
+    if os.path.isfile(fpath):
+        os.remove(fpath)
+    idx_rows = [r for r in _load_scripts_index(base_dir, year) if isinstance(r, dict) and r.get("filename") != target["filename"]]
+    _save_scripts_index(base_dir, year, idx_rows)
+    try:
+        import htmlview as HV
+        HV.rebuild_session(cfg["journal_dir"], folder)
+    except Exception as e:
+        journal.log(f"[{folder}/{year}年] 删除剧本后更新阅读页失败: {e}")
+    return True
 
 
 # ---------------------------------------------------------------------------

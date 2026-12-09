@@ -77,6 +77,15 @@ class StoryBible:
     ending_desc: str = ""
     fallback_title: str = "时代回声"
     protagonist_tier: str = "middle"
+    genre_mix_label: str = ""
+    structure_label: str = ""
+    structure_guide: str = ""
+    tone_labels: list = field(default_factory=list)
+    theme_labels: list = field(default_factory=list)
+    event_labels: list = field(default_factory=list)
+    twist_labels: list = field(default_factory=list)
+    director_note: str = ""
+    recipe_meta: dict = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------
@@ -542,6 +551,11 @@ _FALLBACK_NAMES = {
         ["哈桑", "马哈茂德", "卡里姆", "纳赛尔", "拉希德", "法鲁克", "萨利赫", "塔里克"],
         ["优素福", "易卜拉欣", "奥马尔", "伊斯梅尔", "穆斯塔法", "哈立德"],
         ["莱拉", "法蒂玛", "阿米娜", "萨尔玛", "玛丽亚姆", "娜迪亚"],
+    ),
+    "french": (
+        ["莫罗", "杜邦", "勒菲弗", "洛朗", "贝尔纳", "博蒙", "瓦卢瓦", "布兰查德", "马丁", "德拉克洛瓦", "加尼叶", "勒克莱尔"],
+        ["亨利", "儒勒", "安托万", "皮埃尔", "埃米尔", "加布里埃尔", "卢西安", "马塞尔", "夏尔", "奥古斯特"],
+        ["卡米尔", "克莱尔", "科莱特", "约瑟芬", "玛德琳", "塞琳", "阿黛尔", "艾洛伊斯", "露西"],
     ),
     "west": (
         ["哈格里夫斯", "克劳福德", "惠特克", "莫雷尔", "科斯特", "卡特赖特", "贝内特", "兰登", "索耶", "米勒", "瓦格纳", "莫罗"],
@@ -1085,6 +1099,10 @@ def _sphere_from_culture(culture_key, culture_zh, religion):
         k in ck for k in ("arab", "turkish", "persian", "maghreb", "bedouin", "egypt")
     ):
         return "islam"
+    if any(k in ck for k in ("french", "occitan", "francoprovencal", "breton", "wallonian")) or any(
+        k in cz for k in ("法兰西", "法语", "欧西坦", "布列塔尼", "瓦隆")
+    ):
+        return "french"
     return "west"
 
 
@@ -1480,6 +1498,410 @@ def build_story_bible(raw, mag=None, history=None, seed=None):
 
 
 # ---------------------------------------------------------------------------
+# 8B. 互动工坊：玩家自定义配方 × 当年历史锚点 → StoryBible
+# ---------------------------------------------------------------------------
+
+_SETTING_SUBSPOTS = {
+    "s_salon": ("宅邸偏厅书房", "水晶灯沙龙会客厅", "二楼密谈露台"),
+    "s_factory": ("工厂二楼账房", "厂区大门口茶座", "蒸汽锅炉房与经理室"),
+    "s_exchange": ("经纪人窄寓书桌", "交易所报价牌长廊", "财团董事局密室"),
+    "s_parliament": ("议员私宅书房", "议会走廊咖啡座", "表决偏厅与旁听廊"),
+    "s_harbor": ("码头客栈阁楼", "轮船货棚茶摊", "港务稽查与关防大厅"),
+    "s_frontline": ("后方家宅厨房", "运兵火车站月台", "战地司令部值班室"),
+    "s_frontier": ("垦荒木屋灯下", "驿站杂货酒馆", "垦殖署与土地登记堂"),
+    "s_colony": ("港埠旅馆凉台", "商站货栈集市", "总督府议事厅"),
+    "s_manor": ("老宅旧书房", "葡萄园石桥茶亭", "庄园宴会厅与公证室"),
+    "s_press": ("地下排字油墨间", "报童聚集的街角书店", "新闻审检署讯问室"),
+    "s_train": ("头等卧铺包厢", "餐车长廊吧台", "车尾行李车厢"),
+    "s_opera": ("剧院化妆后台", "剧场包厢穿堂", "主舞台聚光幕后"),
+    "s_slum": ("窄巷阁楼租屋", "街口小酒馆与洗衣场", "巡捕房值班讯问室"),
+    "s_quarantine": ("诊所药柜值班室", "药材货栈外窗", "铁栅封锁的检疫哨所"),
+    "s_parish": ("教区学堂旧屋", "街坊茶铺市集", "修道院礼堂与登记室"),
+    "s_consulate": ("译员顶楼寓所", "使馆酒会大厅", "领事馆密电室"),
+    "s_lab": ("实验台铜仪阁楼", "大学石廊演讲厅", "学院评审密议室"),
+    "s_mine": ("矿工矮屋灯下", "矿口铁轨工棚", "矿务局调度室与深井口"),
+    "s_court": ("律师窄室书桌", "当铺与街角证人茶馆", "巡回法庭审判厅"),
+    "s_castle": ("古堡东翼旧卧房", "壁炉长廊大厅", "塔楼密室与钟楼"),
+}
+
+_STRUCTURE_GUIDES = {
+    "st_classic": "按起承转合线性推进三幕，层层累加危机并在第三幕正面决断。",
+    "st_flashback": "第一幕开场先定格高潮瞬间的悬念画面，随后倒叙回到风波起点，逐步逼近并超越开场一刻。",
+    "st_parallel": "前两幕以双线交替推进主角与对手（或两处空间）的行动，第三幕让两条线索猛然碰撞交汇。",
+    "st_countdown": "全剧压缩在天明前或表决前的同一昼夜密闭时段内，场次头标注清晰时刻，营造步步紧逼的实时倒计时。",
+    "st_rashomon": "围绕核心事件在各幕切换主角、对手与配角的陈述与视角，逐步剥落谎言、拼出令人震动的全貌。",
+    "st_trial": "以当堂质证或念读书信作为主干框架，穿插回忆场次与当下现场交锋，虚实呼应推向真相。",
+    "st_playinplay": "借排演剧目或戏台演出映射戏外真实时局，让台上戏词与台下博弈形成辛辣双关。",
+    "st_journey": "随列车停靠或航程一站站推进，在相对封闭的移动空间里逐一揭开众人秘密并迎来终点对决。",
+}
+
+_SETTING_MOTIFS = {
+    "s_parliament": ("议事厅表决钟声与走廊急促皮鞋声", "庄严石柱廊下与被雨打湿的街头传单"),
+    "s_exchange": ("交易所开市铜铃与纸票翻动声", "漫天作废报价单与锃亮怀表链"),
+    "s_factory": ("厂区交班汽笛与沉闷机器震动", "沾满机油的工装袖口与雪白资方告示"),
+    "s_press": ("手摇印机规律咔哒声与急促敲门声", "黑亮铅字墨痕与朱红查封条"),
+    "s_frontline": ("远处运兵列车汽笛与雨夜巡逻靴声", "崭新征兵布告与褪色全家旧影"),
+    "s_quarantine": ("铁栅锁链碰响与夜巡摇铃声", "苍白药纱与昏黄油灯光晕"),
+    "s_salon": ("沙龙钢琴圆舞曲与水晶杯轻碰声", "华丽缎面礼服与暗处紧攥的密信"),
+    "s_opera": ("乐池定音鼓声与幕布升降绳索声", "聚光灯下的浓妆与后台斑驳木架"),
+    "s_train": ("铁轨节律撞击声与穿夜蒸汽长鸣", "车窗掠过的寒夜灯火与紧锁包厢门"),
+    "s_consulate": ("电报机嘀嗒声与酒会低语笑声", "水晶吊灯辉光与暗格里的数字密文"),
+    "s_harbor": ("远洋轮船低沉汽笛与铁链拖曳声", "潮湿雾气里的绳缆与塞满旧衣的藤箱"),
+    "s_court": ("法庭木槌清脆敲响与旁听席低声骚动", "冷峻法台天平与颤抖的手写证词"),
+    "s_castle": ("寒风穿过长廊的呜咽与老挂钟报时", "摇曳烛影与尘封蜡封的旧纹章"),
+}
+
+
+def build_custom_story_bible(raw, mag=None, recipe=None, history=None, seed=None):
+    """依据玩家互动工坊所选配方 + 当年 V3 存档数据构建定制 StoryBible。"""
+    import movie_catalog as MC
+
+    raw = _safe_dict(raw)
+    mag = _safe_dict(mag)
+    if "data" in mag and isinstance(mag["data"], dict) and "state_flavors" in mag["data"]:
+        mag = mag["data"]
+    history = _safe_list(history)
+
+    cat = MC.load_catalog()
+    by_id = cat["_by_id"]
+    year_ctx = MC.extract_year_studio_context(raw, mag)
+    norm = MC.normalize_recipe(recipe, year_ctx=year_ctx)
+    eval_res = MC.evaluate_recipe(norm, year_ctx=year_ctx)
+
+    year = year_ctx["year"]
+    country = year_ctx["country_name"]
+    currency = year_ctx["currency"]
+    tech_keys = _safe_list(raw.get("tech_keys"))
+
+    # 确定性种子：包含配方指纹，让同一配方预览与生成人物一致，换配方则换新卡司
+    fp = json.dumps(norm, ensure_ascii=False, sort_keys=True)
+    rnd = random.Random(f"{seed if seed is not None else year}|{country}|custom|{fp}")
+
+    med = norm["medium_override"] if norm["medium_override"] in MEDIUM_SPECS else detect_medium(year, tech_keys)
+    mspec = MEDIUM_SPECS[med]
+
+    # 1. 类型与配比
+    genres = norm["genres"] or [{"id": "g_drama", "pct": 100}]
+    g_names = [by_id[g["id"]]["name"] for g in genres if g["id"] in by_id]
+    primary_genre = g_names[0] if g_names else "正剧"
+    secondary_genre = g_names[1] if len(g_names) > 1 else primary_genre
+    genre_mix_label = " / ".join(
+        f"{by_id[g['id']]['name']} {g['pct']}%" for g in genres if g["id"] in by_id
+    ) if len(genres) > 1 else primary_genre
+
+    # 2. 主舞台州与城邑
+    st_map = {s["name"]: s for s in year_ctx.get("states", [])}
+    chosen_st = st_map.get(norm["anchor_state"]) or (year_ctx["states"][0] if year_ctx.get("states") else None)
+    anchor_state = chosen_st["name"] if chosen_st else _clean_text(raw.get("capital_region") or "都城")
+    anchor_hub = chosen_st["hub"] if chosen_st else _clean_text(raw.get("capital") or anchor_state)
+
+    # 3. 时代底色：基础政局/世态 + 玩家勾选的当年真实事件（若全未勾选则自动保留前两条当年热点）
+    world_ctx = []
+    govt = year_ctx["govt"]
+    rad = raw.get("radicals_pct") or 0
+    loy = raw.get("loyalists_pct") or 0
+    if rad >= 15:
+        mood = "街头怨气暗涌，茶馆与厂房议论颇多"
+    elif rad >= 7:
+        mood = "市面表面平静，私下对时政各有计较"
+    elif loy >= 18:
+        mood = "市面安稳兴旺，百姓大多感念太平"
+    else:
+        mood = "时局波澜不惊，各行各业照常营生"
+    ruler_title = _clean_text(raw.get("ruler_title"))
+    ruler = _clean_text(raw.get("ruler"))
+    head = f"{ruler_title}{ruler}主政下的{govt}" if ruler else govt
+    world_ctx.append(f"政局气压：{head}，{mood}。")
+
+    ev_by_id = {e["id"]: e for e in year_ctx.get("events", [])}
+    chosen_ev_ids = list(norm.get("year_events") or [])
+    if not chosen_ev_ids:
+        chosen_ev_ids = [e["id"] for e in year_ctx.get("events", []) if e.get("default_checked")][:2]
+        if not chosen_ev_ids:
+            chosen_ev_ids = [e["id"] for e in year_ctx.get("events", [])][:2]
+    for eid in chosen_ev_ids:
+        ev_obj = ev_by_id.get(eid)
+        if ev_obj:
+            world_ctx.append(f"{ev_obj['badge']}（{ev_obj['title']}）：{ev_obj['detail']}")
+
+    if chosen_st and chosen_st.get("flavor"):
+        world_ctx.append(f"主舞台风物（{anchor_state}·{anchor_hub}）：{chosen_st['flavor']}")
+
+    # 世态与审检语境
+    wlaw = str(raw.get("women_law") or "")
+    if wlaw == "law_womens_suffrage":
+        women_note = "妇女已获参政与独立营生之权，女职员与女社员频现公共场合"
+    elif wlaw in ("law_women_in_the_workplace", "law_women_own_property"):
+        women_note = "女性已可持产或外出做工，宗法旧俗仍在暗中拉锯"
+    else:
+        women_note = "礼俗尚守旧制，女性抛头露面或掌管产业常遭坊间侧目"
+    censor_info = eval_res["censorship"]
+    world_ctx.append(f"世态与言论风气：{women_note}；{censor_info['message']}。")
+
+    # 4. 选角与人物关系网（严格落实现有原型 + 当年地道文化姓名 + 勾选真实人物）
+    prot_el = by_id.get(norm["protagonist"]) or by_id["p_journalist"]
+    antag_el = by_id.get(norm["antagonist"]) or by_id["a_bureaucrat"]
+    supp_els = [by_id[eid] for eid in (norm["supporting"] or []) if eid in by_id]
+    if not supp_els:
+        supp_els = [by_id["c_newsboy"]]
+
+    fig_by_id = {f["id"]: f for f in year_ctx.get("figures", [])}
+    chosen_figs = [fig_by_id[fid] for fid in (norm.get("year_figures") or []) if fid in fig_by_id]
+    leader_figs = [f for f in chosen_figs if f.get("kind") == "leader"]
+    ruler_figs = [f for f in chosen_figs if f.get("kind") == "ruler"]
+    if ruler_figs:
+        rf = ruler_figs[0]
+        world_ctx.append(f"庙堂人物映照：{rf['label']}的态度与动向成为全城议论与人物博弈的重要参照。")
+
+    banned_names = set()
+    for _gap, r in _recent_window(history, year, max_gap=5):
+        banned_names.update(_safe_list(r.get("cast_names")))
+    banned_surnames = set()
+    banned_givens = set()
+
+    prot_traits = set(prot_el.get("traits") or [])
+    want_tiers = ("low", "middle") if (prot_traits & {"working_class", "social", "frontier"}) else (
+        ("high", "middle") if (prot_traits & {"high_society", "finance"}) else ("middle",)
+    )
+    prot_sample = _sample_culture_and_sol(raw, mag, anchor_state, want_tiers)
+    prot_gender = "female" if (prot_el["id"] == "p_suffragette" or rnd.random() < 0.35) else "male"
+    prot_name = _generate_person_name(
+        f"{year}|{country}|custom|{prot_el['id']}|prot",
+        prot_sample.get("culture_key"), prot_sample.get("culture"),
+        prot_sample.get("religion"), prot_gender,
+        banned_names, banned_surnames, banned_givens,
+    )
+    prot_sp = _sphere_from_culture(prot_sample.get("culture_key"), prot_sample.get("culture"), prot_sample.get("religion"))
+    prot_sn = _split_surname(prot_name, prot_sp)
+    prot_gv = _split_given(prot_name, prot_sp)
+    banned_names.add(prot_name)
+    if prot_sn:
+        banned_surnames.add(prot_sn)
+    if prot_gv:
+        banned_givens.add(prot_gv)
+
+    prot_tier = _sol_tier_band(prot_sample.get("sol"))
+    prot = CastMember(
+        slot="protagonist",
+        role_label="主角",
+        name=prot_name,
+        age_band=rnd.choice(["二十七岁", "三十二岁", "三十七岁", "四十一岁"]),
+        identity=f"{anchor_hub}{prot_el['name']}",
+        culture=_clean_text(prot_sample.get("culture") or "本地"),
+        religion=_religion_zh(prot_sample.get("religion")),
+        life_texture=_sol_texture(prot_sample.get("sol"), prot_sample.get("literacy")),
+        want=f"{prot_el['desc']}，在{year}年{anchor_hub}的变局中竭力守住所信与所爱",
+        leverage="握有撬动局势的关键线索或筹码，自身也受制于时局压力与切身软肋",
+        gender=prot_gender,
+        tier_band=prot_tier,
+    )
+
+    # 核心对手（优先接纳玩家勾选的第 1 位真实利益集团领袖）
+    antag_cul = prot.culture
+    antag_rel = prot_sample.get("religion")
+    antag_ck = prot_sample.get("culture_key")
+    if leader_figs and antag_el["id"] != "a_calamity":
+        lf0 = leader_figs.pop(0)
+        antag_name = lf0["name"]
+        antag_identity = f"{anchor_hub}{lf0['ig']}领袖兼{antag_el['name']}"
+        antag_cul = lf0.get("culture") or antag_cul
+    else:
+        antag_name = _generate_person_name(
+            f"{year}|{country}|custom|{antag_el['id']}|antag",
+            antag_ck, antag_cul, antag_rel, "male",
+            banned_names, banned_surnames, banned_givens,
+        )
+        antag_identity = f"{anchor_hub}{antag_el['name']}"
+    banned_names.add(antag_name)
+    antag_sp = _sphere_from_culture(antag_ck, antag_cul, antag_rel)
+    if _split_surname(antag_name, antag_sp):
+        banned_surnames.add(_split_surname(antag_name, antag_sp))
+    if _split_given(antag_name, antag_sp):
+        banned_givens.add(_split_given(antag_name, antag_sp))
+
+    antag_sol = max(float(prot_sample.get("sol") or 12) + 8, 18)
+    antag = CastMember(
+        slot="antagonist",
+        role_label="对手",
+        name=antag_name,
+        age_band=rnd.choice(["四十四岁", "四十九岁", "五十五岁"]),
+        identity=antag_identity,
+        culture=antag_cul,
+        religion=_religion_zh(antag_rel),
+        life_texture=_sol_texture(antag_sol),
+        want=f"{antag_el['desc']}，力图在期限之前按自身规矩与利益彻底收口",
+        leverage="背负上峰死限、同业倾轧或家族存亡的现实压力，进退维谷之下步步紧逼",
+        gender="male",
+        tier_band="high",
+    )
+
+    cast = [prot, antag]
+    edges = [
+        f"{prot.name} ↔ {antag.name}（核心对抗）：同处{anchor_hub}，围绕核心事件针锋相对，双方皆有难以退让的现实重压。",
+    ]
+
+    # 关键配角（1–3 名，含玩家勾选的第 2 位真实政要领袖）
+    for idx, sel in enumerate(supp_els[:3]):
+        s_name_txt = sel["name"]
+        s_gender = "female" if any(k in s_name_txt for k in ("美人", "女仆", "恋人")) else (
+            "male" if any(k in s_name_txt for k in ("工头", "报童", "军官", "律师", "议员")) else (
+                "female" if idx % 2 == 0 else "male"
+            )
+        )
+        if leader_figs and idx == 0:
+            lf1 = leader_figs.pop(0)
+            s_person = lf1["name"]
+            s_identity = f"{anchor_hub}{lf1['ig']}要员（{s_name_txt}）"
+            s_cul = lf1.get("culture") or prot.culture
+        else:
+            s_person = _generate_person_name(
+                f"{year}|{country}|custom|{sel['id']}|supp{idx}",
+                prot_sample.get("culture_key"), prot_sample.get("culture"),
+                prot_sample.get("religion"), s_gender,
+                banned_names, banned_surnames, banned_givens,
+            )
+            s_identity = f"{anchor_hub}{s_name_txt}"
+            s_cul = prot.culture
+        banned_names.add(s_person)
+        ssp = _sphere_from_culture(prot_sample.get("culture_key"), s_cul, prot_sample.get("religion"))
+        if _split_surname(s_person, ssp):
+            banned_surnames.add(_split_surname(s_person, ssp))
+        if _split_given(s_person, ssp):
+            banned_givens.add(_split_given(s_person, ssp))
+
+        if any(k in s_name_txt for k in ("老", "长辈", "导师")):
+            s_age = rnd.choice(["五十一岁", "五十六岁"])
+        elif any(k in s_name_txt for k in ("报童", "女仆", "恋人")):
+            s_age = rnd.choice(["十九岁", "二十三岁", "二十六岁"])
+        else:
+            s_age = rnd.choice(["三十一岁", "三十六岁", "四十二岁"])
+
+        role_lbl = "关键配角" if idx == 0 else f"配角{idx + 1}"
+        member = CastMember(
+            slot=f"supporting_{idx}",
+            role_label=role_lbl,
+            name=s_person,
+            age_band=s_age,
+            identity=s_identity,
+            culture=s_cul,
+            religion=prot.religion,
+            life_texture=_sol_texture(prot_sample.get("sol")),
+            want=f"{sel['desc']}，在关键节点做出牵动全局的抉择",
+            leverage=f"与{prot.name}和{antag.name}皆有直接渊源或利害牵连",
+            gender=s_gender,
+            tier_band=prot_tier,
+        )
+        cast.append(member)
+        edges.append(
+            f"{member.name} ↔ {prot.name} / {antag.name}（杠杆牵连）：作为{s_name_txt}，既牵动{prot.name}的软肋或信任，也握有左右{antag.name}成败的一环。"
+        )
+
+    # 5. 场地群组（融合玩家选中的 1–2 个舞台场景 + 主舞台城邑）
+    set_els = [by_id[eid] for eid in (norm["setting"] or []) if eid in by_id]
+    if not set_els:
+        set_els = [by_id["s_salon"]]
+    primary_set = set_els[0]
+    spots = _SETTING_SUBSPOTS.get(primary_set["id"], ("旧屋私室", "街市茶座", "中心大厅"))
+    if len(set_els) >= 2:
+        sec_spots = _SETTING_SUBSPOTS.get(set_els[1]["id"], spots)
+        loc_1 = f"私密空间 · {anchor_hub}{spots[0]}（{primary_set['name']}一隅，人物卸防吐露隐衷之处）"
+        loc_2 = f"公共空间 · {anchor_hub}{sec_spots[1]}（{set_els[1]['name']}，消息交汇与暗流试探之所）"
+        loc_3 = f"决战空间 · {anchor_hub}{spots[2]}（{primary_set['name']}核心区，最终亮底与摊牌之场）"
+    else:
+        loc_1 = f"私密空间 · {anchor_hub}{spots[0]}（人物吐露隐衷、暴露软肋之处）"
+        loc_2 = f"公共空间 · {anchor_hub}{spots[1]}（消息流转、偶遇试探与暗流交汇之处）"
+        loc_3 = f"决战空间 · {anchor_hub}{spots[2]}（规矩落地、正面摊牌与最终决断之处）"
+    locations = [loc_1, loc_2, loc_3]
+
+    # 6. 核心道具、母题、事件、反转、结构、基调、结局
+    mac_el = by_id.get(norm["macguffin"]) if norm.get("macguffin") else None
+    if mac_el:
+        mac_id, mac_name, mac_role = mac_el["id"], mac_el["name"], mac_el["desc"]
+    else:
+        mac_id, mac_name, mac_role = "mg_watch", "镀金怀表与旧信", "一件在第一幕确立利害分量、第三幕见证终局抉择的贴身信物"
+
+    theme_els = [by_id[eid] for eid in (norm["theme"] or []) if eid in by_id]
+    event_els = [by_id[eid] for eid in (norm["event"] or []) if eid in by_id]
+    twist_els = [by_id[eid] for eid in (norm["twist"] or []) if eid in by_id]
+    tone_els = [by_id[eid] for eid in (norm["tone"] or []) if eid in by_id]
+    struct_el = by_id.get(norm["structure"]) or by_id["st_classic"]
+    finale_el = by_id.get(norm["finale"]) or by_id["fn_ironic"]
+
+    sound_motif, visual_motif = _SETTING_MOTIFS.get(
+        primary_set["id"],
+        ("城中老挂钟整点报时与远街车马声", "昏黄灯火下的神情微光与街头时局告示"),
+    )
+
+    ev_names = "、".join(e["name"] for e in event_els) if event_els else "突发变故"
+    tw_mid = twist_els[0]["name"] + "（" + twist_els[0]["desc"] + "）" if twist_els else "隐藏内情曝光令原计划骤然失效"
+    tw_end = (
+        f"并引爆第二重反转「{twist_els[1]['name']}」（{twist_els[1]['desc']}），"
+        if len(twist_els) > 1 else ""
+    )
+    pivot_name = cast[2].name
+    beats = [
+        f"依「{struct_el['name']}」手法开篇：在{anchor_hub}{spots[0]}铺开{year}年时代气息与{prot.name}的日常处境，「{mac_name}」首次亮相并确立利害分量。",
+        f"围绕「{ev_names}」的危机突然砸落，{antag.name}带着期限与权势压力与{prot.name}正面交锋，矛盾彻底点燃。",
+        f"在{anchor_hub}{spots[1]}，{prot.name}争取{pivot_name}相助并推进应对之策，{antag.name}动用筹码层层封堵。",
+        f"中点反转触发：{tw_mid}；围绕「{mac_name}」的局势急转直下。",
+        f"{pivot_name}在夹缝中被逼亮出真正立场，{prot.name}退无可退、跌入两难谷底。",
+        f"众人齐聚{anchor_hub}{spots[2]}正面亮底，{tw_end}围绕「{mac_name}」与核心事件完成终极对决。",
+        f"落实结局「{finale_el['name']}」：{finale_el['desc']}；尾声以「{sound_motif}」与「{visual_motif}」的意象变奏收束全剧。",
+    ]
+
+    theme_str = "与".join(e["name"] for e in theme_els[:2]) if theme_els else "时代与人心"
+    one_liner = (
+        f"{year}年{anchor_hub}，围绕「{ev_names}」与「{mac_name}」，{prot.identity}{prot.name}"
+        f"与{antag.identity}{antag.name}展开关于{theme_str}的殊死博弈，最终走向「{finale_el['name']}」。"
+    )
+
+    return StoryBible(
+        year=year,
+        country_name=country,
+        currency=currency,
+        medium=med,
+        medium_label=mspec["label"],
+        medium_subtitle=mspec["subtitle"],
+        censorship_tag=censor_info["tag"],
+        conflict_axis=f"custom:{primary_set['id']}",
+        conflict_name=ev_names,
+        primary_genre=primary_genre,
+        secondary_genre=secondary_genre,
+        conflict_one_liner=one_liner,
+        anchor_state=anchor_state,
+        anchor_hub=anchor_hub,
+        venue_cluster_id=primary_set["id"],
+        target_scenes=mspec["target_scenes"],
+        act_scene_counts=mspec["act_counts"],
+        world_context=world_ctx[:9],
+        artifacts_line=year_ctx["artifacts_line"],
+        cast=cast,
+        relationship_edges=edges,
+        locations=locations,
+        macguffin_id=mac_id,
+        macguffin_name=mac_name,
+        macguffin_role=mac_role,
+        sound_motif=sound_motif,
+        visual_motif=visual_motif,
+        beats=beats,
+        ending_id=finale_el["id"],
+        ending_label=finale_el["name"],
+        ending_desc=finale_el["desc"],
+        fallback_title=f"{anchor_hub}{primary_genre[:2]}夜",
+        protagonist_tier=prot_tier,
+        genre_mix_label=genre_mix_label,
+        structure_label=struct_el["name"],
+        structure_guide=_STRUCTURE_GUIDES.get(struct_el["id"], struct_el["desc"]),
+        tone_labels=[f"{e['name']}（{e['desc']}）" for e in tone_els],
+        theme_labels=[f"{e['name']}（{e['desc']}）" for e in theme_els],
+        event_labels=[f"{e['name']}（{e['desc']}）" for e in event_els],
+        twist_labels=[f"{e['name']}（{e['desc']}）" for e in twist_els],
+        director_note=norm.get("director_note", ""),
+        recipe_meta={"recipe": norm, "scores": eval_res},
+    )
+
+
+# ---------------------------------------------------------------------------
 # 9. 100% 纯正向单次生成提示词装配 (零禁令词、零软否定)
 # ---------------------------------------------------------------------------
 
@@ -1546,17 +1968,34 @@ def render_movie_prompts(bible):
     edges_block = "\n".join(f"- {e}" for e in bible.relationship_edges)
     loc_block = "\n".join(f"- {loc}" for loc in bible.locations)
 
+    genre_line = bible.genre_mix_label or f"{bible.primary_genre} / {bible.secondary_genre}"
+    craft_lines = []
+    if bible.structure_label:
+        craft_lines.append(f"- 叙事结构：{bible.structure_label}——{bible.structure_guide}")
+    if bible.tone_labels:
+        craft_lines.append(f"- 美学基调：{'；'.join(bible.tone_labels)}")
+    if bible.theme_labels:
+        craft_lines.append(f"- 核心母题：{'；'.join(bible.theme_labels)}")
+    if bible.event_labels:
+        craft_lines.append(f"- 必写戏肉事件：{'；'.join(bible.event_labels)}")
+    if bible.twist_labels:
+        craft_lines.append(f"- 预设剧情反转：{'；'.join(bible.twist_labels)}")
+    if bible.director_note:
+        craft_lines.append(f"- 导演构想补充：{bible.director_note}")
+    craft_block = ("\n【编剧自选要素组合】\n" + "\n".join(craft_lines) + "\n") if craft_lines else ""
+
     user_msg = (
         f"请依据以下「故事圣经」，一次性创作一部完整的三幕{bible.medium_label}剧本。\n\n"
         "【基础规格】\n"
         f"- 时代与国家：{bible.year} 年 · {bible.country_name}（货币：{bible.currency}）\n"
         f"- 主舞台：{bible.anchor_state}（{bible.anchor_hub}）\n"
-        f"- 戏剧类型：{bible.primary_genre} / {bible.secondary_genre}\n"
+        f"- 戏剧类型：{genre_line}\n"
         f"- 冲突核心：{bible.conflict_one_liner}\n"
-        f"- 建议结构：三幕共 {bible.target_scenes} 场（第一幕 {a1} 场、第二幕 {a2} 场、第三幕 {a3} 场）\n\n"
+        f"- 建议结构：三幕共 {bible.target_scenes} 场（第一幕 {a1} 场、第二幕 {a2} 场、第三幕 {a3} 场）\n"
+        f"{craft_block}\n"
         f"【时代底色】\n{ctx_block}\n\n"
         f"【当年可见器物与风物】\n{bible.artifacts_line}\n\n"
-        f"【登场人物与三角关系网】\n{cast_block}\n\n"
+        f"【登场人物与人物关系网】\n{cast_block}\n\n"
         f"人物牵连：\n{edges_block}\n\n"
         f"【核心场地群组】\n{loc_block}\n\n"
         "【贯穿道具与视听母题】\n"
@@ -1574,6 +2013,6 @@ def render_movie_prompts(bible):
         "- 第三幕（约 1,100 字）：\n"
         f"  6. 高潮摊牌：{bible.beats[5]}\n"
         f"  7. 结局落点（{bible.ending_label}）：{bible.beats[6]}\n\n"
-        "请严格使用上述登场人物的姓名与关系设定，沿着七个节拍把整部三幕剧本一气呵成写完，以富于时代余韵的最终画面落幕。"
+        "请严格使用上述登场人物的姓名与关系设定，把所选剧作要素与当年真实时局自然熔铸于对白与场景之中，沿着七个节拍把整部三幕剧本一气呵成写完，以富于时代余韵的最终画面落幕。"
     )
     return sys_msg, user_msg
