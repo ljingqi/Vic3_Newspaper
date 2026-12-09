@@ -3694,8 +3694,17 @@ def _building_production_methods(data, bid):
 # 键名符合游戏缺省约定 (pm_no_*/pm_unrefrigerated/*_no_effect) 与中文名以「无」
 # 开头; 无花果园(无花果=fig)、无线电生产、国家无神论(pm_no_urban_clergy)等
 # 语义真实的生产方式不受影响。
-_ABSENT_PM_KEY_RE = re.compile(r"(?:^pm_no_|_no_effect|^pm_unrefrigerated)")
+_ABSENT_PM_KEY_RE = re.compile(r"(?:^pm_no_|^pm_disabled_|_no_effect|^pm_unrefrigerated)")
 _ABSENT_PM_ZH_RE = re.compile(r"^无")
+
+# 早期生产方式动力/时代显性化改写: 游戏官方中文省略动力源的个别 PM 易令模型
+# 按现代常识脑补柴油机/电力设备 (如 pm_fishing_trawlers 实际消耗帆船, 早于蒸汽拖网渔船)。
+_PM_DISPLAY_OVERRIDES = {
+    "pm_fishing_trawlers": "风帆拖网渔船",
+    "pm_basic_port": "风帆货运港口",
+    "pm_basic_port_canal": "风帆货运港口",
+    "pm_early_trains": "早期蒸汽实验列车",
+}
 
 
 def _is_absent_pm(pm_key, zh_name):
@@ -3713,7 +3722,7 @@ def _drop_absent_pms(pairs):
 
 
 def _pm_names_zh(pms, drop_raw=False):
-    """生产方式 key 列表 → 中文名列表 (本地化, 含 $引用$ 解析)。
+    """生产方式 key 列表 → 中文名列表 (本地化, 含 $引用$ 解析与动力源显性化)。
     drop_raw=True 时丢弃未本地化的 key (与杂志 shelf 口径一致), 否则保留原 key。
     返回 None 表示无有效生产方式。"""
     if not pms:
@@ -3721,14 +3730,17 @@ def _pm_names_zh(pms, drop_raw=False):
     loc = _load_loc_all()
     pairs = []
     for pm in pms:
-        nm = loc.get(pm) or pm
-        seen = {pm}
-        while isinstance(nm, str) and nm.startswith("$") and nm.endswith("$"):
-            ref = nm[1:-1]
-            if ref in seen or ref not in loc:
-                break
-            seen.add(ref)
-            nm = loc[ref]
+        if pm in _PM_DISPLAY_OVERRIDES:
+            nm = _PM_DISPLAY_OVERRIDES[pm]
+        else:
+            nm = loc.get(pm) or pm
+            seen = {pm}
+            while isinstance(nm, str) and nm.startswith("$") and nm.endswith("$"):
+                ref = nm[1:-1]
+                if ref in seen or ref not in loc:
+                    break
+                seen.add(ref)
+                nm = loc[ref]
         if drop_raw and (nm == pm or "$" in str(nm)
                          or str(nm).startswith("pm_")):
             continue
@@ -8758,12 +8770,7 @@ def _pool_building_text(melted, ctx, cid, bid, obj, loc, gm, pops=None, place=No
     state = place or ctx.state_zh(obj.get("state")) or "未知州"
     bits = [f"{zh}（位于{state}）"]
     pms = obj.get("production_methods") or []
-    pms_zh = []
-    for p in pms:
-        v = loc.get(p)
-        if v and "$" not in v and v != p and not str(v).startswith("pm_"):
-            if not _is_absent_pm(p, v):
-                pms_zh.append(v)
+    pms_zh = _pm_names_zh(pms, drop_raw=True) or []
     if pms_zh:
         bits.append("采用" + "、".join(pms_zh))
     try:
@@ -18932,7 +18939,7 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     loc = _load_loc_all()
     tech_keys = _country_technologies(melted, cid)
     snap["tech_keys"] = tech_keys
-    snap["techs"] = [loc.get(t, t) for t in tech_keys]
+    snap["techs"] = [_resolve_loc_prose(loc.get(t, t), loc) for t in tech_keys]
     # 激进派/效忠派占全国人口比例
     tot = snap.get("total_population") or 0
     ps = (country.get("pop_statistics") or {})

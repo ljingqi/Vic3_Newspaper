@@ -841,6 +841,47 @@ _CRIME_ARTICLE_KEYS = ("crime", "crime_big", "crime_small_a", "crime_small_b")
 _NONVIOLENT_CRIME_HINTS = (
     "盗窃", "勒索", "欺诈", "走私", "贪腐", "伪造货币", "伪造文书", "骗婚", "盗粮",
 )
+_CRIME_TYPE_ZH = {
+    "murder": "凶杀案",
+    "arson": "纵火案",
+    "assault": "故意伤害案",
+    "blackmail": "勒索案",
+    "robbery": "抢劫案",
+    "theft": "盗窃案",
+    "kidnapping": "绑架案",
+    "terrorism": "激进派恐怖袭击案",
+    "counterfeiting": "伪造货币案",
+    "smuggling": "走私案",
+    "embezzlement": "官仓贪腐案",
+    "famine_theft": "饥年盗粮案",
+    "piracy": "海盗劫掠案",
+    "lynching": "私刑案",
+    "heresy": "异端审判案",
+    "desertion": "逃兵军纪案",
+    "grave_robbery": "坟场盗掘案",
+    "marriage_fraud": "骗婚案",
+    "forgery": "伪造文书案",
+    "serial_murder": "连环杀人案",
+    "poison_series": "连环毒杀案",
+    "body_snatching": "可疑盗尸案",
+    "double_life": "双重生活奇案",
+    "dismemberment": "分尸弃尸案",
+}
+
+
+def _crime_type_zh(raw_type, raw_ctype=""):
+    """罪案类型英文键 → 中文案型名; 未知英文键返回空串, 避免英文原键渗入提示词。"""
+    for cand in (raw_type, raw_ctype):
+        s = str(cand or "").strip()
+        if not s:
+            continue
+        if s in _CRIME_TYPE_ZH:
+            return _CRIME_TYPE_ZH[s]
+        if not re.fullmatch(r"[A-Za-z0-9_ -]+", s):
+            return s
+    return ""
+
+
 _TERROR_CRIME_HINTS = ("恐怖", "刺杀", "炸弹", "冲击政府", "政治绑架", "街头骚乱")
 
 
@@ -887,7 +928,7 @@ def extract_magazine_signals(
     # 罪案专项信号: 优先读取结构化 crime_type / subtype, 旧缓存仅扫案头首行避免误触发
     raw_ctype = str(art_data.get("crime_type") or "").strip()
     raw_sub = str(art_data.get("subtype") or "").strip()
-    crime_type = str(art_data.get("type") or raw_ctype or "")
+    crime_type = _crime_type_zh(art_data.get("type"), raw_ctype)
     oc = art_data.get("outcome") or {}
     sentence = str(oc.get("sentence") or "")
     first_line = (facts.split("\n", 1)[0] if facts else "")
@@ -995,6 +1036,13 @@ def extract_magazine_signals(
         "cargo_mode": cargo_mode,
         "is_single_batch": is_single_batch,
         "disease_ongoing": disease_ongoing,
+        "harbor_sail_only": (
+            article_key == "letters"
+            and section_key == "harbor"
+            and ("帆船" in facts)
+            and ("蒸汽" not in facts)
+            and ("铁路" not in facts)
+        ),
     }
 
 
@@ -1222,6 +1270,11 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
     voice_guide = style.MAGAZINE_VOICES.get(
         s["voice_key"], style.MAGAZINE_VOICES["social_chronicle"]
     )
+    if s.get("harbor_sail_only"):
+        voice_guide = voice_guide.replace(
+            "循着铁道线路、货轮航程、商行账簿或一封越洋家书的流转轨迹展开追访",
+            "循着帆船航程、商行账簿与越洋家书的流转轨迹展开追访",
+        )
 
     if s["is_lead"]:
         bridge_guide = "作为本篇开篇，立起全篇核心人物、主线物事与现场气息。"

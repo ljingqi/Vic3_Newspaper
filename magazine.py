@@ -468,7 +468,7 @@ def _section_nonfiction_rule(article_key, section_key):
 
 WORLD_FRAME_RULE = (
     "本刊所记为一个自成脉络的世界，全篇涉及的纪年、疆域、国名、人物与各项数目悉以本期事实为本。"
-    "文中的单位一律采用公制单位书写。"
+    "全文使用规范流畅的简体中文书写，文中的单位一律采用公制单位书写。"
 )
 
 _CRIME_KEYS = ("crime", "crime_big", "crime_small_a", "crime_small_b")
@@ -480,15 +480,23 @@ CRIME_TERM_RULE = (
 
 BATTLE_TYPE_ZH = {
     "land": "陆战",
+    "land_battle": "陆战",
     "naval": "海战",
+    "naval_battle": "海战",
     "naval_invasion_landing": "登陆战",
     "raid_supply": "袭扰补给",
     "invasion": "登陆作战",
+    "battle": "战役",
 }
 
 BATTLE_STATUS_ZH = {
     "attacker_victory": "攻方获胜",
     "defender_victory": "守方获胜",
+    "fighting": "激战中",
+    "ongoing": "交战中",
+    "stalemate": "僵持",
+    "draw": "平局",
+    "ended": "战事告一段落",
 }
 
 
@@ -646,8 +654,8 @@ def _formation_status_bits(f):
 
 def _fmt_battle(b):
     atk, dfd = b.get("attacker") or {}, b.get("defender") or {}
-    btype = BATTLE_TYPE_ZH.get(b.get("type"), b.get("type") or "未知")
-    status = BATTLE_STATUS_ZH.get(b.get("status"), b.get("status") or "未知")
+    btype = BATTLE_TYPE_ZH.get(b.get("type"), "战役")
+    status = BATTLE_STATUS_ZH.get(b.get("status"), "胜负未分")
     place = b.get("place") or "地点未知"
     lines = [
         f"{btype}发生于{place}，自{_fmt_date(b.get('start_date'))}至"
@@ -1577,7 +1585,7 @@ def _intro_framework(data):
         lines.append(
             f"本年度爆发战役{len(battles)}场（最近一场：{b.get('place') or '未知地点'}，"
             f"{_fmt_date(b.get('start_date'))}起，{atk}对{dfd}，"
-            f"{BATTLE_STATUS_ZH.get(b.get('status'), b.get('status') or '结果未知')}）。")
+            f"{BATTLE_STATUS_ZH.get(b.get('status'), '胜负未分')}）。")
     ongoing = [w for w in wars if not w.get("ended")]
     if ongoing:
         names = list(dict.fromkeys(
@@ -1655,7 +1663,7 @@ def _generate_article_titles(data, cfg):
     sys_msg = (
         "你是杂志的特稿编辑。本刊基调:\n" + voice + "\n\n"
         + guide + "\n"
-        "为本期每篇特稿各拟一个正式标题，每个标题 24 字以内，与主题贴合；每行一个标题，直接写出题名。"
+        "为本期每篇特稿各拟一个简体中文正式标题，每个标题 24 字以内，与主题贴合；每行一个标题，直接写出题名。"
     )
     user_msg = (f"本刊《{style.derive_magazine_name(data)}》。"
                 f"本期{len(articles)}篇特稿主题:\n{themes}")
@@ -1779,11 +1787,26 @@ def _lead_bridge_digest(lead_text, article, data):
                     seen.add(piece)
                     break
 
-    if not anchors:
-        cap = (data or {}).get("capital") or (data or {}).get("player") or ""
-        yr = (data or {}).get("year") or ""
-        base_title = article.get("title") or akey
-        anchors.append(f"本期专题：《{base_title}》（{yr}年｜{cap}）" if yr else f"本期专题：《{base_title}》")
+    cap = (data or {}).get("capital") or ""
+    yr = (data or {}).get("year") or ""
+    player = (data or {}).get("player") or ""
+    govt_zh = (data or {}).get("govt_zh") or (data or {}).get("govt") or ""
+    full_name = (journal.full_country_name(
+        player, govt_zh, (data or {}).get("govt_law"), (data or {}).get("govt_key"))
+        if player else "")
+    time_bits = []
+    if yr:
+        time_bits.append(f"{yr}年")
+    if full_name:
+        time_bits.append(full_name)
+    if cap:
+        time_bits.append(f"都城：{cap}")
+    if time_bits:
+        anchors.insert(0, "时空坐标：" + "｜".join(time_bits))
+
+    if len(anchors) <= (1 if time_bits else 0):
+        base_title = _article_display_title(article)
+        anchors.append(f"本期专题：《{base_title}》")
     return "\n".join(f"- {a}" for a in anchors[:5])
 
 

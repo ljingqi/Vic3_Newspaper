@@ -258,6 +258,54 @@ def main():
         m = eng_re.search(text or "")
         check(not m, f"[D 工程腔回退] {where}: 命中「{m.group(0) if m else ''}」")
 
+    print("[8] 提示词英文键与未展开占位符硬门禁")
+    # 抽检杂志非首节线索、罪案英文案型、战役状态与报头 XX 占位符
+    leak_re = re.compile(
+        r"\$[a-zA-Z0-9_]+\$|"
+        r"《(?:service|price|railway|multinational|letters|turmoil|voting|shelf|crime)》|"
+        r"这宗(?:murder|arson|robbery|theft|forgery|embezzlement|grave_robbery|smuggling|kidnapping)|"
+        r"《XX|"
+        r"(?:battle发生于|，fighting）)"
+    )
+    sample_mag_data = dict(d)
+    sample_mag_data["magazine"] = {
+        "battles": [{"type": "battle", "status": "fighting", "place": "南海",
+                     "start_date": "1841.6.1", "end_date": "1841.6.5",
+                     "attacker": {"country": "奥斯曼帝国", "commander": "阿里"},
+                     "defender": {"country": "希腊", "commander": "尼科斯"}}],
+        "crime": {"crime_type": "grave_robbery", "sections": {"case": "案发坟场。"}},
+        "service": {"sections": {"lead": "国家机构投入示例。"}},
+        "letters": {"sections": {"lead": "海外属地：阿尔及尔（尚未完全并入本土）。",
+                                 "harbor": "港口建筑：渔业码头（位于阿尔及尔），采用风帆拖网渔船，消耗帆船每年255艘。"}},
+    }
+    audit_samples = [
+        ("magazine._intro_framework", magazine._intro_framework(sample_mag_data)),
+        ("magazine._fmt_battle", magazine._fmt_battle(sample_mag_data["magazine"]["battles"][0])),
+        ("magazine._lead_bridge_digest[service]",
+         magazine._lead_bridge_digest("", dict(magazine.POOL["service"], key="service"), sample_mag_data)),
+        ("magazine._lead_bridge_digest[letters]",
+         magazine._lead_bridge_digest("", dict(magazine.POOL["letters"], key="letters"), sample_mag_data)),
+    ]
+    crime_sig = prompt_engine.extract_magazine_signals("crime", "case", sample_mag_data, "案发坟场。")
+    crime_brief = prompt_engine.compose_magazine_brief("crime", "case", crime_sig)
+    audit_samples.append(("prompt_engine.crime_brief", crime_brief["dynamic_brief"]))
+    harbor_sig = prompt_engine.extract_magazine_signals(
+        "letters", "harbor", sample_mag_data,
+        sample_mag_data["magazine"]["letters"]["sections"]["harbor"],
+    )
+    harbor_brief = prompt_engine.compose_magazine_brief("letters", "harbor", harbor_sig)
+    audit_samples.append(("prompt_engine.harbor_voice", harbor_brief["voice_guide"]))
+    for where, text in audit_samples:
+        m = leak_re.search(text or "")
+        check(not m, f"[F 英文键/占位符泄露] {where}: 命中「{m.group(0) if m else ''}」")
+    check("1841年" in audit_samples[3][1],
+          f"[时空坐标] letters 非首节线索缺少当前年份: {audit_samples[3][1]!r}")
+    check("帆船航程" in harbor_brief["voice_guide"] and "铁道线路" not in harbor_brief["voice_guide"],
+          f"[帆船港笔调] 未适配帆船港: {harbor_brief['voice_guide']!r}")
+    for msg in journal.build_masthead_messages(d, st):
+        m = leak_re.search(msg["content"] or "")
+        check(not m, f"[F 报头占位符] masthead.{msg['role']}: 命中「{m.group(0) if m else ''}」")
+
     print()
     if FAIL:
         print(f"共 {len(FAIL)} 项失败")

@@ -150,7 +150,7 @@ NEWSPAPER_STYLES = {
         "name": "二十世纪端正庄重群众日报风",
         "masthead": (
             "【报名】报头以【都城】名或国名结合二十世纪大众日报通行后缀自然拟定，"
-            "体例如《XX日报》《XX早报》《XX晨报》，如都城巴黎可作《巴黎日报》、"
+            "体例如《某地日报》《某地早报》《某地晨报》，如都城巴黎可作《巴黎日报》、"
             "都城京都可作《京都早报》；可再结合【政体】微调（如《巴黎共和日报》），"
             "并随时代变迁而调整。名号简洁响亮，亲切端方，具有朝夕相伴的市民大报气象。"
             "【都城】优先取用城邑专名（如「巴黎」「京都」；"
@@ -675,7 +675,7 @@ TOTALITARIAN_STYLES = {
         ),
         "masthead": (
             "【报名】报头以【都城】名或国名结合劳工与先锋机关报常见后缀自然拟定，"
-            "体例如《XX日报》《XX先锋报》《XX人民报》《XX工人报》，"
+            "体例如《某地日报》《某地先锋报》《某地人民报》《某地工人报》，"
             "如都城墨西哥城可作《墨西哥城人民报》。名号刚健响亮，"
             "彰显劳动者当家作主与集体建设的精神气象。"
             "若未记都城名，则退而用国名拟定，如《墨西哥人民报》。"
@@ -701,7 +701,7 @@ TOTALITARIAN_STYLES = {
         ),
         "masthead": (
             "【报名】报头以【都城】名或国名搭配国家建设与统合色彩的现代报刊称谓自然拟定，"
-            "体例如《XX日报》《XX建设报》《XX先锋报》《XX统合报》，"
+            "体例如《某地日报》《某地建设报》《某地先锋报》《某地统合报》，"
             "如都城墨西哥城可作《墨西哥城建设报》。名号雄浑凝重，"
             "传达凝聚国力、协力振兴的机关报威望。"
             "若未记都城名，则退而用国名拟定，如《墨西哥建设报》。"
@@ -726,7 +726,7 @@ TOTALITARIAN_STYLES = {
         ),
         "masthead": (
             "【报名】报头以【都城】名或国名结合通用现代机关报称谓自然拟定，"
-            "体例如《XX日报》《XX建设报》《XX公报》《XX先锋报》，"
+            "体例如《某地日报》《某地建设报》《某地公报》《某地先锋报》，"
             "如都城墨西哥城可作《墨西哥城日报》。名号端庄大气，"
             "体现统筹国政、面向全国的机关报定位。"
             "若未记都城名，则退而用国名拟定，如《墨西哥日报》。"
@@ -946,7 +946,7 @@ MODERNITY_TIERS = {
         "name": "日报（现代·现代大众时代）",
         "masthead": (
             "【报名】报头以【都城】名或国名结合现代通行的日报称谓自然拟定，"
-            "体例如《XX日报》《XX早报》《XX晨报》《XX时报》，如都城巴黎可作《巴黎日报》、"
+            "体例如《某地日报》《某地早报》《某地晨报》《某地时报》，如都城巴黎可作《巴黎日报》、"
             "都城京都可作《京都早报》；可再结合【政体】微调（如《巴黎共和日报》），"
             "并随时代变迁而调整。名号响亮端正，具有每日清晨送达千家万户的大众报刊风貌。"
             "{GOVT_STANCE}" + _MASTHEAD_BASE +
@@ -1515,6 +1515,8 @@ def resolve_newspaper_style(data, cfg=None):
     # 时代定位按科技实际水平(基础档)描述; 政体/投票权只决定最终文风档位
     era = build_era_profile(tech_keys, _tier_from_score(score))
     st = {}
+    yr = data.get("year")
+    pre_20c = isinstance(yr, (int, float)) and yr < 1895
     for k, v in tmpl.items():
         if isinstance(v, str):
             v = (v.replace("{GOVT_STANCE}", stance)
@@ -1523,6 +1525,8 @@ def resolve_newspaper_style(data, cfg=None):
                    .replace("{ERA}", era)
                    .replace("{CURRENCY}", currency_unit(
                        tag=data.get("player_tag"))))
+            if pre_20c and k == "voice" and tier == 3:
+                v = v.replace("二十世纪大众化现代日报资深编辑", "近代大众化日报资深编辑")
         st[k] = v
     st["tier"] = tier
     st["tier_name"] = TIER_NAMES.get(tier, "")
@@ -1553,27 +1557,27 @@ def resolve_newspaper_style(data, cfg=None):
 _MAGAZINE_SPHERE_REGISTER = {
     SPHERE_WEST: {
         1: ("本刊为旧制度下的官方或半官方刊物，受特许与审查；文风庄重克制，"
-            "以第三人称记述，纪年一律用公历（如1836年）。"),
+            "以第三人称记述，纪年一律用公历{YR_EX}。"),
         2: ("本刊为19世纪中后期的评论刊物，文风庄重典雅，长于论说与书评，"
-            "以「本刊」自称，纪年一律用公历（如1857年）。"),
+            "以「本刊」自称，纪年一律用公历{YR_EX}。"),
         3: ("本刊为面向公众的现代刊物，文风现代规范、庄重客观，"
-            "纪年一律用公历（如1890年）。"),
+            "纪年一律用公历{YR_EX}。"),
     },
     SPHERE_ISLAM: {
         1: ("本刊为伊斯兰政权的官方或半官方刊物，文风庄重，称君主以苏丹、沙阿、"
-            "汗、埃米尔等尊号，纪年一律用公历（如1836年）。"),
+            "汗、埃米尔等尊号，纪年一律用公历{YR_EX}。"),
         2: ("本刊为伊斯兰世界的改良报刊，文风庄重典雅，兼采古典辞令与近代术语，"
-            "纪年一律用公历（如1857年）。"),
+            "纪年一律用公历{YR_EX}。"),
         3: ("本刊为面向公众的现代刊物，文风现代规范，兼采本国制度词汇，"
-            "纪年一律用公历（如1890年）。"),
+            "纪年一律用公历{YR_EX}。"),
     },
     SPHERE_OTHER: {
         1: ("本刊为传统王廷或部族议事会的公报，文风庄重简明，"
-            "纪年一律用公历（如1836年）。"),
+            "纪年一律用公历{YR_EX}。"),
         2: ("本刊为近代报刊，文风庄重平实，以「本刊」自称，"
-            "纪年一律用公历（如1857年）。"),
+            "纪年一律用公历{YR_EX}。"),
         3: ("本刊为面向公众的现代刊物，文风现代规范平实，"
-            "纪年一律用公历（如1890年）。"),
+            "纪年一律用公历{YR_EX}。"),
     },
 }
 
@@ -1611,10 +1615,12 @@ _MAGAZINE_GOVT_STANCE = {
 }
 
 
-def _sphere_magazine_base(sphere, cat, tier):
+def _sphere_magazine_base(sphere, cat, tier, year=None):
     """文化圈刊物语域 + 该文化圈的政体立场 (1 / 2 / 3+ 档)。"""
     reg = (_MAGAZINE_SPHERE_REGISTER.get(sphere) or {}).get(
         1 if tier <= 1 else (2 if tier == 2 else 3), "")
+    yr_ex = f"（如{int(year)}年）" if isinstance(year, (int, float)) else ""
+    reg = reg.replace("{YR_EX}", yr_ex)
     table = _MAGAZINE_GOVT_STANCE.get(sphere) or {}
     stance = table.get(cat) or table.get("other", "")
     return reg + stance
@@ -1670,7 +1676,7 @@ def resolve_magazine_voice(data, at_war=None):
         base = TOTALITARIAN_STYLES[totalitarian_flavor(data)]["mag_voice"]
     elif sphere != SPHERE_SINIC:
         # 非中华文化圈: 全部档位走本文化圈刊物语域 (1~2 档仿古, 3 档以上现代)
-        base = _sphere_magazine_base(sphere, cat, tier)
+        base = _sphere_magazine_base(sphere, cat, tier, year=data.get("year"))
     else:
         base = _strip_name_guide(GOVT_PROMPTS.get(cat, GOVT_PROMPTS["other"]))
     parts = [base]
