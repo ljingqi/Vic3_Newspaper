@@ -35,6 +35,8 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+import law_guide as _law_guide
+
 try:
     import requests
 except ImportError:
@@ -2431,6 +2433,8 @@ def render_war(data, history=None):
             L.append("战争目的：")
             for line in war_goal_lines(wg):
                 L.append(f"- {line}")
+    if wars and data.get("active_laws"):
+        L.extend(_law_guide.render_law_group_lines(data["active_laws"], ("army", "navy")))
     return "\n".join(L)
 
 def _format_pact_date(sd):
@@ -3330,6 +3334,9 @@ def render_econ(data, history=None):
     if fiscal_lines:
         L.append(fiscal_lines)
     L.extend(_trade_lines(data))
+    if data.get("active_laws"):
+        L.extend(_law_guide.render_law_group_lines(
+            data["active_laws"], ("economy", "trade", "taxation")))
     return "\n".join(L)
 
 
@@ -3980,14 +3987,14 @@ def render_politics(data, history=None):
                     pass
             L.append(line)
     if "laws_enacted" in data or "laws_repealed" in data:
-        # 存档直读: laws 已只含本年度变化的法律, 直接展示新施行/废除;
+        # 存档直读: laws 已只含本年度变化的法律, 直接展示新施行/废除并附运作实态;
         # 本年度无法律变化时不输出任何占位行
         enacted = data.get("laws_enacted") or []
         repealed = data.get("laws_repealed") or []
         if enacted:
-            L.append("- 本年度新施行法律：" + "、".join(law_zh(l) for l in enacted))
+            L.append("- 本年度新施行法律：" + "；".join(_law_guide.render_law_note(l) for l in enacted))
         if repealed:
-            L.append("- 本年度废除法律：" + "、".join(law_zh(l) for l in repealed))
+            L.append("- 本年度废除法律：" + "；".join(_law_guide.render_law_note(l) for l in repealed))
     else:
         laws = data.get("laws") or []
         if laws:
@@ -3997,19 +4004,23 @@ def render_politics(data, history=None):
             cur = set(laws)
             added, removed = sorted(cur - old), sorted(old - cur)
             if added:
-                L.append("- 本年度新施行法律：" + "、".join(law_zh(l) for l in added))
+                L.append("- 本年度新施行法律：" + "；".join(_law_guide.render_law_note(l) for l in added))
             if removed:
-                L.append("- 本年度废除法律：" + "、".join(law_zh(l) for l in removed))
+                L.append("- 本年度废除法律：" + "；".join(_law_guide.render_law_note(l) for l in removed))
     for lp in (data.get("laws_in_progress") or []):
-        law_nm = law_zh(lp.get("law"))
+        lk = lp.get("law")
+        law_nm = law_zh(lk)
+        law_brief = _law_guide.render_law_note(lk, with_name=False)
         phase = lp.get("phase_zh") or f"阶段{lp.get('phase')}"
         sub = _v3_date_zh(lp.get("start_date"))
         rep = lp.get("replace_law")
         rep_s = f"以替代「{law_zh(rep)}」" if rep else ""
+        brief_s = f"（{law_brief}）" if law_brief else ""
         L.append(f"- 立法进行中：当前「{law_nm}」法案处于「{phase}」阶段，"
-                 f"该法案于{sub}提交{rep_s}")
+                 f"该法案于{sub}提交{rep_s}{brief_s}")
     for wd in _laws_withdrawn_of(data, history):
-        law_nm = law_zh(wd.get("law"))
+        lk = wd.get("law")
+        law_nm = law_zh(lk)
         if not law_nm:
             continue
         sd = _v3_date_zh(wd.get("stop_date")) if wd.get("stop_date") else ""
@@ -4244,9 +4255,19 @@ def render_epidemic(data, history=None):
     L.append(f"- 全国疫情合计：染病{_fmt_epidemic_num(nat.get('infected'))}人、"
              f"死亡{_fmt_epidemic_num(nat.get('deaths'))}人")
     techs = "、".join(resp.get("techs") or []) or "（无）"
-    L.append(f"- 本国应对：卫生法律为{resp.get('health_law')}；"
-             f"卫生机构{resp.get('health_institution')}；相关科技：{techs}"
-             f"（缓解力度约{resp.get('mitigation_pct')}%）")
+    h_lk = resp.get("health_law_key") or _law_guide.find_active_law(
+        data.get("active_laws"), "institution_health_system")
+    h_lv = resp.get("health_investment")
+    if h_lv is None:
+        h_lv = (data.get("institution_levels") or {}).get("institution_health_system", 0)
+    if h_lk:
+        h_card = _law_guide.render_institution_card(
+            "institution_health_system", h_lk, h_lv, compact=False)
+        L.append(f"- 本国应对：{h_card}相关科技：{techs}（缓解力度约{resp.get('mitigation_pct')}%）")
+    else:
+        L.append(f"- 本国应对：卫生法律为{resp.get('health_law')}；"
+                 f"卫生机构{resp.get('health_institution')}；相关科技：{techs}"
+                 f"（缓解力度约{resp.get('mitigation_pct')}%）")
     return "\n".join(L)
 
 def _pollution_band(p):
@@ -4364,17 +4385,17 @@ def _render_vital_stats(obj):
     else:
         hl = obj.get("health_law")
         if hl:
-            hline = f"- 医疗制度：{law_zh(hl)}"
-            if obj.get("health_investment") is not None:
-                hline += f"（卫生机构{_institution_level_zh(obj.get('health_investment'))}）"
+            hline = "- " + _law_guide.render_institution_card(
+                "institution_health_system", hl, obj.get("health_investment") or 0,
+                incorporated=True, compact=True)
             if obj.get("sewerage"):
                 hline += "，已普及现代下水道"
             L.append(hline)
         el = obj.get("education_law")
         if el:
-            eline = f"- 教育制度：{law_zh(el)}"
-            if obj.get("schools_investment") is not None:
-                eline += f"（教育机构{_institution_level_zh(obj.get('schools_investment'))}）"
+            eline = "- " + _law_guide.render_institution_card(
+                "institution_schools", el, obj.get("schools_investment") or 0,
+                incorporated=True, compact=True)
             L.append(eline)
     return L
 
@@ -7390,6 +7411,24 @@ def render_family(data, style=None):
     lab = _labor_law_line(data)
     if lab:
         L.append(lab)
+    _act_laws = data.get("active_laws") or []
+    _inst_lvs = data.get("institution_levels") or {}
+    if fi.get("hazard_pms") and _act_laws:
+        _ws_l = _law_guide.find_active_law(_act_laws, "institution_workplace_safety")
+        L.append("- " + _law_guide.render_institution_card(
+            "institution_workplace_safety", _ws_l,
+            _inst_lvs.get("institution_workplace_safety", 0),
+            incorporated=(fi.get("incorporation") is None or fi.get("incorporation") >= 1),
+            compact=True))
+    _br_f = fi.get("budget_rates") or {}
+    if (_br_f.get("welfare") or 0) > 0:
+        _wl = fi.get("welfare_law") or _law_guide.find_active_law(_act_laws, "institution_social_security")
+        if _wl:
+            L.append("- " + _law_guide.render_institution_card(
+                "institution_social_security", _wl,
+                _inst_lvs.get("institution_social_security", 0),
+                incorporated=(fi.get("incorporation") is None or fi.get("incorporation") >= 1),
+                compact=True))
     job_sat = fi.get("job_satisfaction")
     if job_sat is not None:
         band = job_satisfaction_band(job_sat)
@@ -7720,6 +7759,15 @@ def render_unemployed(data, style=None):
     lab = _labor_law_line(data)
     if lab:
         L.append(lab)
+    _u_laws = data.get("active_laws") or []
+    _u_insts = data.get("institution_levels") or {}
+    _u_wl = uni.get("welfare_law") or (_law_guide.find_active_law(_u_laws, "institution_social_security") if _u_laws else None)
+    if _u_wl:
+        L.append("- " + _law_guide.render_institution_card(
+            "institution_social_security", _u_wl,
+            _u_insts.get("institution_social_security", 0),
+            incorporated=(uni.get("incorporation") is None or uni.get("incorporation") >= 1),
+            compact=True))
     job_sat = uni.get("job_satisfaction")
     if job_sat is not None:
         band = job_satisfaction_band(job_sat)

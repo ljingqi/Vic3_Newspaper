@@ -1036,6 +1036,18 @@ def extract_magazine_signals(
         "cargo_mode": cargo_mode,
         "is_single_batch": is_single_batch,
         "disease_ongoing": disease_ongoing,
+        "service_has_health": (
+            art_data.get("has_health")
+            if art_data.get("has_health") is not None
+            else ("law_no_health_system" not in set(data.get("active_laws") or ())
+                  and "无卫生系统" not in facts)
+        ),
+        "service_has_schools": (
+            art_data.get("has_schools")
+            if art_data.get("has_schools") is not None
+            else ("law_no_schools" not in set(data.get("active_laws") or ())
+                  and "无学校" not in facts)
+        ),
         "harbor_sail_only": (
             article_key == "letters"
             and section_key == "harbor"
@@ -1243,10 +1255,34 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
             else:
                 clauses.append("锚定同一州份与下届大选时点，结合政治运动呼声、正在推进的法案进程与党派势头消长，写出代议格局的来年动向")
     elif article_key == "service":
-        if base_focus:
-            clauses.append(base_focus)
+        has_h = s.get("service_has_health", True)
+        has_s = s.get("service_has_schools", True)
+        focus = base_focus
+        if section_key == "lead":
+            focus = "依本国七大常设机构（含未设立机构的民间自理格局）与现行法律，写国家治理触角如何自上而下延伸至基层地方"
+        elif section_key == "classroom":
+            if not has_h and has_s:
+                focus = "结合当地识字率、公职雇员与教员，写学堂课堂与地方公署办事窗口的真实运转面貌，以及民间寻医买药的自理格局"
+            elif has_h and not has_s:
+                focus = "结合当地公职雇员与医护人员，写基层医院诊所与地方公署的真实运转面貌，以及民间私塾或作坊带徒的识字情形"
+            elif not has_h and not has_s:
+                focus = "结合当地公职雇员与基层实态，写地方公署办事窗口与民间私塾、药铺善堂的自理运转面貌"
+        elif section_key == "grassroots":
+            if not has_h and has_s:
+                focus = "以记者本次探访之州下层民众的一日行止为主线，写国家学务、福利与公署服务落入日常时的具体体验，以及生病时赴药铺善堂自理的冷暖"
+            elif not has_h and not has_s:
+                focus = "以记者本次探访之州下层民众的一日行止为主线，写地方公署与民间私塾、药铺善堂、宗族互助织成的日常冷暖"
+        if focus:
+            clauses.append(focus)
         if section_key in ("classroom", "grassroots"):
-            clauses.append("点出基层教员、医护或书吏在既定投入档位下的日常奔忙，以及普通家庭跨越识字与文书门槛时的真实冷暖")
+            if has_h and has_s:
+                clauses.append("点出基层教员、医护或书吏在既定投入档位下的日常奔忙，以及普通家庭跨越识字与文书门槛时的真实冷暖")
+            elif has_s:
+                clauses.append("点出基层教员与官署书吏在既定投入档位下的日常奔忙，以及普通家庭跨越识字与文书门槛时的真实冷暖")
+            elif has_h:
+                clauses.append("点出基层医护与官署书吏在既定投入档位下的日常奔忙，以及普通家庭就医办文的真实冷暖")
+            else:
+                clauses.append("点出官署书吏与民间街坊在国家公共服务尚未铺开时的日常周旋与冷暖")
     else:
         if base_focus:
             clauses.append(base_focus)
@@ -1275,6 +1311,8 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
             "循着铁道线路、货轮航程、商行账簿或一封越洋家书的流转轨迹展开追访",
             "循着帆船航程、商行账簿与越洋家书的流转轨迹展开追访",
         )
+    if article_key == "service" and not s.get("service_has_health", True):
+        voice_guide = voice_guide.replace("公立学堂与医局", "学堂与地方公署")
 
     if s["is_lead"]:
         bridge_guide = "作为本篇开篇，立起全篇核心人物、主线物事与现场气息。"

@@ -18,6 +18,7 @@ import copy
 from concurrent.futures import ThreadPoolExecutor
 
 import journal
+import law_guide as _law_guide
 import style
 import prompt_engine
 
@@ -769,6 +770,9 @@ def _facts_front(m, data):
         sup = journal._war_support_lines(w, modern_ws)
         if sup:
             lines.append("- 战争支持：" + "；".join(sup) + "。")
+    if data.get("active_laws"):
+        lines.extend(_law_guide.render_law_group_lines(
+            data["active_laws"], ("army", "navy"), prefix=""))
     return "\n".join(lines)
 
 
@@ -1045,14 +1049,14 @@ def _facts_minister(m, data):
 def _facts_decrees(m, data):
     lines = []
     if data.get("laws_enacted"):
-        lines.append("本年新施行法律：" + "、".join(
-            journal.law_zh(str(x)) for x in data["laws_enacted"]))
+        lines.append("本年新施行法律：" + "；".join(
+            _law_guide.render_law_note(str(x)) for x in data["laws_enacted"]))
     if data.get("laws_repealed"):
-        lines.append("本年废除法律：" + "、".join(
-            journal.law_zh(str(x)) for x in data["laws_repealed"]))
+        lines.append("本年废除法律：" + "；".join(
+            _law_guide.render_law_note(str(x)) for x in data["laws_repealed"]))
     if data.get("laws_in_progress"):
-        lines.append("立法进行中：" + "、".join(
-            f"{journal.law_zh(str(x.get('law')))}（{x.get('phase_zh') or '进行中'}）"
+        lines.append("立法进行中：" + "；".join(
+            f"{_law_guide.render_law_note(str(x.get('law')))}（{x.get('phase_zh') or '进行中'}）"
             for x in data["laws_in_progress"][:4]))
     ruler = m.get("ruler") or {}
     if ruler.get("activity"):

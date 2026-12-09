@@ -172,6 +172,67 @@ def main():
     })
     check(mod_note == "特设盐税法——由盐务官署统一专卖食盐以充国库", f"mod 回退异常: {mod_note!r}")
 
+    print("[5] 生产链路挂载与动态标题/笔调回归")
+    import journal_save as JS  # noqa: E402
+    import magazine as MAG  # noqa: E402
+    import prompt_engine as PE  # noqa: E402
+    # 5a. PM 动力显性化 & 否定态过滤
+    pms = JS._pm_names_zh(
+        ["pm_fishing_trawlers", "pm_disabled_steam_power", "pm_basic_port"],
+        drop_raw=True,
+    )
+    check(pms == ["风帆拖网渔船", "风帆货运港口"], f"PM 动力显性化/过滤异常: {pms!r}")
+
+    # 5b. 报纸经济/内政/失业/医疗挂载
+    sample_raw = json.load(open(os.path.join(ROOT, "output", "法兰西", "data", "raw_1836.json"), encoding="utf-8")) \
+        if os.path.exists(os.path.join(ROOT, "output", "法兰西", "data", "raw_1836.json")) else {
+            "year": 1836, "player": "法兰西", "capital": "巴黎", "currency": "法郎",
+            "active_laws": fr_laws, "laws_enacted": ["law_poor_laws"], "laws_repealed": [],
+            "laws_in_progress": [{"law": "law_proportional_taxation", "phase_zh": "审议",
+                                  "start_date": "1836.2.1", "replace_law": "law_per_capita_based_taxation"}],
+            "gdp": 12000000, "pop": 33000000, "sol": 10.5, "literacy": "47.9%",
+        }
+    econ_txt = journal.render_econ(sample_raw)
+    check("经济干预" in econ_txt and "贸易保护" in econ_txt and "人均税制" in econ_txt,
+          f"报纸经济栏未注入经济/贸易/税制说明: {econ_txt[-300:]!r}")
+    pol_sample = dict(sample_raw)
+    pol_sample["laws_enacted"] = ["law_poor_laws"]
+    pol_sample["laws_in_progress"] = [{"law": "law_proportional_taxation", "phase_zh": "审议",
+                                       "start_date": "1836.2.1", "replace_law": "law_per_capita_based_taxation"}]
+    pol_txt = journal.render_politics(pol_sample)
+    check("济贫院" in pol_txt and "统一税率" in pol_txt,
+          f"报纸内政栏立法说明缺失: {pol_txt[-300:]!r}")
+    dec_txt = MAG._facts_decrees({}, pol_sample)
+    check("济贫院" in dec_txt and "统一税率" in dec_txt,
+          f"杂志庙堂政令立法说明缺失: {dec_txt!r}")
+
+    # 5c. 杂志《国家的触手》无卫生系统动态引导 & 笔调 (不再提官办医局/诊所)
+    svc_data = {
+        "year": 1836, "player": "法兰西", "capital": "巴黎",
+        "active_laws": fr_laws,
+        "magazine": {
+            "service": {
+                "has_health": False, "has_schools": True,
+                "section_titles": {"classroom": "课堂与公署"},
+                "sections": {"classroom": "卫生法律：无卫生系统。"},
+            }
+        },
+    }
+    sig = PE.extract_magazine_signals("service", "classroom", svc_data, "卫生法律：无卫生系统。")
+    brief = PE.compose_magazine_brief("service", "classroom", sig, base_focus=MAG.POOL["service"]["sections"][1]["req"])
+    check("基层诊所" not in brief["dynamic_brief"] and "公立学堂与医局" not in brief["voice_guide"],
+          f"无卫生系统时仍含诊所/医局引导: {brief!r}")
+    check("民间寻医买药" in brief["dynamic_brief"] and "学堂与地方公署" in brief["voice_guide"],
+          f"无卫生系统动态引导缺失: {brief!r}")
+
+    # 5d. style.py 1837 年 Tier 3 不再输出「二十世纪」与「1890年」
+    import style  # noqa: E402
+    st_1837 = style.resolve_newspaper_style(sample_raw)
+    check("二十世纪" not in st_1837["voice"], f"1836/1837 报纸文风仍含「二十世纪」: {st_1837['voice']!r}")
+    mv_1837 = style.resolve_magazine_voice(sample_raw)
+    check("1890年" not in mv_1837 and "1836年" in mv_1837,
+          f"1836 杂志基调仍含硬编码 1890年 或缺实际年份: {mv_1837!r}")
+
     print()
     if FAIL:
         print(f"共 {len(FAIL)} 项失败")

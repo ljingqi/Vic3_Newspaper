@@ -45,6 +45,7 @@ from currency import (currency_unit, format_money, currency_system_text,
                       FX_ANCHOR, FX_ANCHOR_TAG, CURRENCY_GROUPS,
                       DEFAULT_CURRENCY)
 import journal as _journal
+import law_guide as _law_guide
 from movement_slogans import (
     format_movement_slogan_line as _format_movement_slogan_line,
     movement_phrase as _movement_phrase,
@@ -9480,29 +9481,18 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
     else:
         movement_lines.append("（该州当前暂无显著政治运动。）")
     law_lines = []
-    sel = {}
-    for grp, keys in (("公民权", _POOL_CITIZENSHIP_LAWS),
-                      ("内部安全", _POOL_SECURITY_LAWS),
-                      ("教会与国家", _POOL_CHURCH_LAWS),
-                      ("言论", _POOL_SPEECH_LAWS)):
-        hit = next((l for l in keys if l in laws), None)
-        if hit:
-            sel[grp] = hit
-    if sel:
-        law_lines.append("与冲突相关的现行法律：" + "；".join(
-            f"{g}法为{loc.get(k, k)}" for g, k in sel.items()) + "。")
-    else:
-        law_lines.append("（相关法律数据不足。）")
-    insts = _country_institution_levels(melted, cid)
-    if insts:
-        law_lines.append("全国机构投入：" + "；".join(
-            f"{loc.get(k, k)}：{_journal._institution_level_zh(v)}"
-            for k, v in sorted(insts.items())) + "。")
-    else:
-        law_lines.append("（该国暂无机构投入记录，机构均按未设立处理。）")
     incorp = (ctx.state_object(sid) or {}).get("incorporation")
+    st_incorp = (incorp is None or incorp >= 1)
+    grp_lines = _law_guide.render_law_group_lines(
+        laws, ("citizenship", "church", "speech"), prefix="", loc=loc)
+    law_lines.extend(grp_lines)
+    insts = _country_institution_levels(melted, cid) or {}
+    for ik in ("institution_police", "institution_home_affairs"):
+        lk = _law_guide.find_active_law(laws, ik)
+        law_lines.append(_law_guide.render_institution_card(
+            ik, lk, insts.get(ik, 0), incorporated=st_incorp, compact=True, loc=loc) + "。")
     if incorp is not None and incorp < 1:
-        law_lines.append(f"该州尚未完全并入本土（并入进度约{round(incorp * 100)}%），机构覆盖有限。")
+        law_lines.append(f"该州尚未完全并入本土（并入进度约{round(incorp * 100)}%），本土常设警政与内务机构覆及已并入州。")
     unit = currency_unit(country_obj=country)
     st_pops = {pid: obj for pid, obj in pops.items()
                if obj.get("location") == sid} or pops
@@ -10020,31 +10010,13 @@ def _pool_shelf_data(melted, snap, ctx, rnd, country, cid, data):
 
 
 def _pool_service_data(melted, snap, ctx, rnd, country, cid, data):
-    """为人民服务: 教育/医疗/执法机构 + 随机州随机 POP。"""
+    """为人民服务: 7大国家机构完整运作实态 (含0级民间替代图景与等级阶梯) + 随机州随机 POP。"""
     loc = _load_loc_all()
     insts = _country_institution_levels(melted, cid) or {}
     unit = currency_unit(country_obj=country)
     laws = query_laws(melted, cid)
     state_ids = _pool_state_ids(snap)
     states = snap.get("states") or []
-    if insts:
-        lead = ["国家机构投入：" + "；".join(
-            f"{loc.get(k, k)}：{_journal._institution_level_zh(v)}"
-            for k, v in sorted(insts.items())) + "。"]
-        # 机构对应法律组的现行法 (如 内务法律为秘密警察): 机构与法律一一对应,
-        # 让模型按实际法律写作, 不再凭机构档位空猜。
-        for k, v in sorted(insts.items()):
-            grp = _POOL_INSTITUTION_LAW_GROUPS.get(k)
-            if not grp:
-                continue
-            label, law_group = grp
-            law = next((l for l in law_group if l in laws), None)
-            if law:
-                lead.append(f"{label}为{loc.get(law, law)}。")
-    else:
-        lead = ["（该国暂无机构投入记录，机构均按未设立处理。）"]
-    if not insts:
-        lead.append("（机构数据不足，请据法律与民情含蓄写作。）")
     pops = ctx.player_pops(state_ids)
     state_pops = {}
     for pid, obj in pops.items():
@@ -10053,13 +10025,35 @@ def _pool_service_data(melted, snap, ctx, rnd, country, cid, data):
     st = rnd.choice(cand_states) if cand_states else (states[0] if states else {})
     sid = st.get("id")
     st_zh = ctx.state_zh(sid) or st.get("name") or "未知州"
+    sobj = ctx.state_object(sid) if sid is not None else None
+    incorp = (sobj or {}).get("incorporation")
+    st_incorp = (incorp is None or incorp >= 1)
+
+    # 全部 7 大机构运作实态 (含 0 级民间替代图景、行业专属等级阶梯与未并入州边界)
+    lead = [f"本次探访之州：{st_zh}" + ("（已并入本土）。" if st_incorp else f"（尚未完全并入本土，并入进度约{round((incorp or 0) * 100)}%）。")]
+    lead.append("【本国七大常设机构与现行法律实态】")
+    lead.extend(_law_guide.render_all_institutions_block(
+        laws, insts, incorporated=st_incorp, loc=loc))
+
+    health_law = _law_guide.find_active_law(laws, "institution_health_system")
+    school_law = _law_guide.find_active_law(laws, "institution_schools")
+    has_health = health_law not in (None, "law_no_health_system")
+    has_schools = school_law not in (None, "law_no_schools")
+
     sps = state_pops.get(sid) or []
     wf_tot = sum((o.get("workforce") or 0) for _p, o in sps)
     lit_tot = sum((o.get("num_literate") or 0) for _p, o in sps)
     classroom = [f"记者本次探访{st_zh}。"]
+    # 明确带出本州可触及的学务与医卫制度实态, 防止无卫生/无学校时脑补官办医局或公立学校
+    classroom.append(_law_guide.render_institution_card(
+        "institution_schools", school_law, insts.get("institution_schools", 0),
+        incorporated=st_incorp, compact=True, loc=loc) + "。")
+    classroom.append(_law_guide.render_institution_card(
+        "institution_health_system", health_law, insts.get("institution_health_system", 0),
+        incorporated=st_incorp, compact=True, loc=loc) + "。")
     if wf_tot > 0:
         classroom.append(f"该州识字率约{min(100, int(round(lit_tot / wf_tot * 100)))}%。")
-    gov_wf = (ctx.state_object(sid) or {}).get("pop_statistics") or {}
+    gov_wf = (sobj or {}).get("pop_statistics") or {}
     g = gov_wf.get("population_government_workforce")
     if g is not None:
         classroom.append(f"该州政府雇员约{format(int(round(g)), ',')}人。")
@@ -10097,6 +10091,16 @@ def _pool_service_data(melted, snap, ctx, rnd, country, cid, data):
         _lab = _labor_union_line(melted, cid, loc)
         if _lab:
             grassroots.append(_lab)
+        # 基层民众切身相关的福利与医卫制度短句
+        welfare_law = _law_guide.find_active_law(laws, "institution_social_security")
+        grassroots.append(_law_guide.render_institution_card(
+            "institution_social_security", welfare_law,
+            insts.get("institution_social_security", 0),
+            incorporated=st_incorp, compact=True, loc=loc) + "。")
+        grassroots.append(_law_guide.render_institution_card(
+            "institution_health_system", health_law,
+            insts.get("institution_health_system", 0),
+            incorporated=st_incorp, compact=True, loc=loc) + "。")
         grassroots.extend(_pool_investment_lines(snap, st_zh, o, "mag_service"))
     else:
         grassroots.append("（当地基层民众记录较简，从容落笔。）")
@@ -10116,13 +10120,23 @@ def _pool_service_data(melted, snap, ctx, rnd, country, cid, data):
                       f"{round(snap['population_radicals'] / snap['total_population'] * 100, 1)}%。")
     if not lights:
         lights.append("（收束数据不足，请据机构与法律含蓄展望。）")
+    section_titles = {}
+    if not has_health and has_schools:
+        section_titles["classroom"] = "课堂与公署"
+    elif has_health and not has_schools:
+        section_titles["classroom"] = "诊室与公署"
+    elif not has_health and not has_schools:
+        section_titles["classroom"] = "官署与巷陌"
     _fl = _pool_flavor_lines(melted, ctx, snap, country, None, pops, None, [sid])
     return {"sections": {
         "lead": "\n".join(lead),
         "classroom": "\n".join(classroom),
         "grassroots": "\n".join(grassroots),
         "lights": "\n".join(lights),
-    }, "state_flavor": {
+    }, "section_titles": section_titles,
+        "has_health": has_health,
+        "has_schools": has_schools,
+        "state_flavor": {
         "lead": _fl,
     }}
 
@@ -11198,6 +11212,14 @@ def _pool_letters_data(melted, snap, ctx, rnd, country, cid, data):
         lead.append(f"当地首府：{local_cap}。")
     if st.get("top_culture"):
         lead.append(f"当地主要文化：{st.get('top_culture')}。")
+    _letters_laws = snap.get("active_laws") or query_laws(melted, cid)
+    _letters_insts = _country_institution_levels(melted, cid) or {}
+    _col_law = _law_guide.find_active_law(_letters_laws, "institution_colonial_affairs")
+    lead.append(_law_guide.render_institution_card(
+        "institution_colonial_affairs", _col_law,
+        _letters_insts.get("institution_colonial_affairs", 0),
+        incorporated=False, compact=False, loc=loc))
+    lead.append("属地治理边界：本地属未并入领地，社会秩序与公共事务依本国殖民法与当地旧制运作，本土六大常设机构覆及已并入州。")
     harbor = []
     by_state, btype_map, objs = ctx.buildings_index(state_ids)
     gm = build_goods_map()
@@ -14572,14 +14594,14 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
             "写邻里议论、受害与加害两方家庭的情形。"
         )
         close_lines = [case_head, role_table]
-        if policing:
-            close_lines.append(f"现行警察机构法律：{law_zh(policing)}。")
-        if internal:
-            close_lines.append(f"现行国内安全法律：{law_zh(internal)}。")
-        close_lines.extend([
-            f"执法机构投入：{police_lv}。",
-            f"内务机构投入：{home_lv}。",
-        ])
+        _cs_incorp = (ctx.state_object(victim[1].get("location")) or {}).get("incorporation")
+        _cs_is_inc = (_cs_incorp is None or _cs_incorp >= 1)
+        close_lines.append(_law_guide.render_institution_card(
+            "institution_police", policing, insts.get("institution_police", 0),
+            incorporated=_cs_is_inc, compact=True, loc=loc) + "。")
+        close_lines.append(_law_guide.render_institution_card(
+            "institution_home_affairs", internal, insts.get("institution_home_affairs", 0),
+            incorporated=_cs_is_inc, compact=True, loc=loc) + "。")
         close_lines.extend(ev_full)
         if outcome:
             fw_line = f"现行刑法框架：{outcome['framework']}"
@@ -14716,14 +14738,14 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
     if outcome_line:
         perp_lines.append(outcome_line)
     justice_lines = [case_head, role_table]
-    if policing:
-        justice_lines.append(f"现行警察机构法律：{law_zh(policing)}。")
-    if internal:
-        justice_lines.append(f"现行国内安全法律：{law_zh(internal)}。")
-    justice_lines.extend([
-        f"执法机构投入：{police_lv}。",
-        f"内务机构投入：{home_lv}。",
-    ])
+    _cj_incorp = (ctx.state_object(victim[1].get("location")) or {}).get("incorporation")
+    _cj_is_inc = (_cj_incorp is None or _cj_incorp >= 1)
+    justice_lines.append(_law_guide.render_institution_card(
+        "institution_police", policing, insts.get("institution_police", 0),
+        incorporated=_cj_is_inc, compact=True, loc=loc) + "。")
+    justice_lines.append(_law_guide.render_institution_card(
+        "institution_home_affairs", internal, insts.get("institution_home_affairs", 0),
+        incorporated=_cj_is_inc, compact=True, loc=loc) + "。")
     justice_lines.extend(ev_full)
     if outcome:
         fw_line = f"现行刑法框架：{outcome['framework']}"
@@ -16019,9 +16041,11 @@ def _pool_epidemic_data(melted, snap, ctx, rnd, country, cid, data):
             f"{state_rows}{extra_states}\n"
             f"- 全国累计染病{_fmt(nat.get('infected'))}人、死亡{_fmt(nat.get('deaths'))}人。"),
         "healers": (
+            f"- 本国应对疫病的部署：{_law_guide.render_institution_card('institution_health_system', resp.get('health_law_key'), resp.get('health_investment', 0), compact=False, loc=_load_loc_all())}相关科技：{techs_txt}。\n"
+            if resp.get("health_law_key") else
             f"- 本国应对疫病的部署：卫生法律为{resp.get('health_law')}，"
             f"卫生机构{resp.get('health_institution')}，相关科技：{techs_txt}。\n"
-            f"- 疫区受访居民：\n{pop_txt}"),
+        ) + f"- 疫区受访居民：\n{pop_txt}",
         "households": (
             f"- 疫区实况：最重疫区"
             f"{_journal._region_with_division(top.get('name'), top.get('division') or div)}"
@@ -16856,11 +16880,11 @@ def _build_migration_pkg(melted, snap, ctx, rnd, country, cid, data,
         chr_s = _pool_church_rule_text(ch_l, snap.get("religion")) or const_corpus.get(ch_l) or ""
         law_bits.append(f"政教关系：{loc.get(ch_l, _journal.law_zh(ch_l))}" + (f"（{chr_s.rstrip('。')}）" if chr_s else ""))
     if edu_l:
-        sch_lv = insts.get("institution_schools")
-        lv_s = f"，教育机构投入{_journal._institution_level_zh(sch_lv)}" if sch_lv else ""
-        law_bits.append(f"教育制度：{loc.get(edu_l, _journal.law_zh(edu_l))}{lv_s}")
+        sch_lv = insts.get("institution_schools", 0)
+        law_bits.append(_law_guide.render_institution_card(
+            "institution_schools", edu_l, sch_lv, compact=True, loc=loc))
     if mig_l:
-        law_bits.append(f"移民控制：{loc.get(mig_l, _journal.law_zh(mig_l))}")
+        law_bits.append("移民控制：" + _law_guide.render_law_note(mig_l, loc=loc))
     if law_bits:
         assim_lines.append("【现行制度背景】" + "；".join(law_bits) + "。")
     yoy_rel = _yoy_religion_shift_line(prev_fp, cur_fp)
@@ -18611,6 +18635,7 @@ def build_journal_data(snap):
     data["laws_withdrawn"] = snap.get("laws_withdrawn") or []
     # 现行全部法律 + 全部现行法律附则 (程序端宪法要览附则段用)
     data["active_laws"] = snap.get("active_laws") or []
+    data["institution_levels"] = snap.get("institution_levels") or {}
     data["active_amendments"] = snap.get("active_amendments") or []
     # 本报告年新增修正案 (新闻素材用; 既有附则只进程序端附刊)
     data["new_amendments"] = snap.get("new_amendments") or []
@@ -18808,6 +18833,7 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     pops = ctx.aggregate_pops(state_ids)
     prim_cultures = _get_primary_cultures(melted, state_ids)
     _insts = ctx.institution_levels(cid)
+    snap["institution_levels"] = dict(_insts or {})
     _techs = ctx.technologies(cid)
     snap["states"] = ctx.player_states(
         state_ids, laws=active_laws, insts=_insts, techs=_techs)
@@ -24059,6 +24085,8 @@ def _simulate_epidemic_year(melted, snap, ctx, year, ledger):
     response = {
         "health_law": (_journal.law_zh(health_law) if health_law
                        else "未建立卫生法律"),
+        "health_law_key": health_law or "law_no_health_system",
+        "health_investment": int(health_inv or 0),
         "health_institution": _journal._institution_level_zh(health_inv),
         "techs": [tech_zh_map.get(t, t) for t in mitig_techs_dis],
         "mitigation_pct": round(min(m_base_dis + m_inst, EPIDEMIC_MITIG_CAP)
