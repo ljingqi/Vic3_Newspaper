@@ -28,6 +28,7 @@ except Exception:
 import htmlview  # noqa: E402
 import movie  # noqa: E402
 import movie_bible as MB  # noqa: E402
+import movie_catalog as MC  # noqa: E402
 
 PASS = 0
 FAIL = 0
@@ -271,6 +272,94 @@ def test_htmlview_dual_mode():
           "script-wrap" not in old_html and "阿肯色河面浮着一层薄雾" in old_html)
 
 
+def test_interactive_studio_catalog_and_custom_bible():
+    print("\n== 8. 互动工坊 12 大类词库、协同评算与自定义配方融合 ==")
+    cat = MC.load_catalog()
+    check("工坊词库覆盖 12 大类", len(cat.get("categories", [])) == 12, len(cat.get("categories", [])))
+    check("工坊元素总量 >= 180", len(cat.get("elements", [])) >= 180, len(cat.get("elements", [])))
+
+    cat_txt = open(MC.CATALOG_PATH, encoding="utf-8").read()
+    check("词库描述零硬禁令词", not HARD_NEG_RE.search(cat_txt))
+    check("词库描述零软否定词", not SOFT_NEG_RE.search(cat_txt))
+    check("词库描述零数据管道词(史料/档案/见载)",
+          not re.search(r"以资料为准|以资料为限|史料|见载|档案|册上|程序端|提示词", cat_txt))
+
+    # 黄金组合与冲突检测
+    raw_fr = _sample_raw(
+        1840,
+        player="法兰西",
+        player_full="法兰西王国",
+        govt="立宪君主国",
+        capital="巴黎",
+        capital_region="法兰西岛",
+        currency="法郎",
+        free_speech_law="law_censorship",
+        women_law="law_women_own_property",
+        states=[{"name": "法兰西岛", "top_culture": "法兰西"}],
+        primary_cultures=["法兰西"],
+        religion="catholic",
+        laws_in_progress=[{"law": "law_charitable_health_system", "phase_zh": "起草"}],
+        political_movements=[{"name": "激进主义运动", "radicalism": 25, "support": 12}],
+        interest_groups=[{"name": "ig_landowners", "leader_name": "维克托·德·布罗意", "in_government": True}],
+        stock_market={"companies": [{"name": "多尔菲斯-米格公司", "change_pct": 12.5, "industries": "纺织"}]},
+    )
+    yctx = MC.extract_year_studio_context(raw_fr, mag={})
+    check("当年史料锚点抽取含法案/运动/公司/政要",
+          any(e["tag"] == "law" for e in yctx["events"])
+          and any(e["tag"] == "movement" for e in yctx["events"])
+          and any(e["tag"] == "stock" for e in yctx["events"])
+          and any(f["name"] == "维克托·德·布罗意" for f in yctx["figures"]))
+    check("自动生成 3 套本年推荐预设", len(yctx["presets"]) == 3)
+
+    # 黄金组合 + 新闻审查预警
+    rec_gold = yctx["presets"][0]["recipe"]
+    ev_gold = MC.evaluate_recipe(rec_gold, yctx)
+    check("推荐预设触发黄金化学反应且评分 >= 7.5",
+          ev_gold["score"] >= 7.5 and len(ev_gold["golden_hits"]) >= 1,
+          (ev_gold["score"], [g["name"] for g in ev_gold["golden_hits"]]))
+    check("新闻审查制下敏感政治题材触发审检预警",
+          ev_gold["censorship"]["level"] in ("watch", "high"),
+          ev_gold["censorship"])
+
+    # 冲突警示但不阻断构建
+    rec_clash = {
+        "genres": [{"id": "g_farce", "pct": 100}],
+        "setting": ["s_quarantine"],
+        "protagonist": "p_doctor",
+        "antagonist": "a_calamity",
+        "event": ["ev_quarantine_run"],
+        "tone": ["tn_witty"],
+        "finale": "fn_sacrifice",
+    }
+    ev_clash = MC.evaluate_recipe(rec_clash, yctx)
+    check("闹剧×瘟疫×牺牲正确触发冲突警示", len(ev_clash["clash_hits"]) >= 2,
+          [c["name"] for c in ev_clash["clash_hits"]])
+
+    # 爬山优化尊重锁卡
+    opt_rec, opt_ev = MC.optimize_recipe(
+        {"protagonist": "p_detective", "setting": ["s_train"]},
+        locked_ids=["p_detective", "s_train"],
+        year_ctx=yctx,
+        seed=42,
+    )
+    check("爬山优化保留锁定元素并产出完整配方",
+          opt_rec["protagonist"] == "p_detective"
+          and "s_train" in opt_rec["setting"]
+          and not opt_ev["missing_required"],
+          (opt_rec["protagonist"], opt_rec["setting"], opt_ev["score"]))
+
+    # 自定义 StoryBible 融合与纯正向提示词检验
+    bible = MB.build_custom_story_bible(raw_fr, mag={}, recipe=rec_gold)
+    sys_m, usr_m = MB.render_movie_prompts(bible)
+    check("自定义配方 StoryBible 融入勾选政要领袖维克托·德·布罗意",
+          any(c.name == "维克托·德·布罗意" for c in bible.cast),
+          [c.name for c in bible.cast])
+    check("自定义配方提示词零硬禁令词与软否定词",
+          not HARD_NEG_RE.search(sys_m + usr_m) and not SOFT_NEG_RE.search(sys_m + usr_m))
+    check("自定义配方提示词融入类型配比、结构与当年法案",
+          ("60%" in usr_m and bible.structure_label in usr_m and "慈善" in usr_m))
+
+
 def main():
     test_zero_negative_prompts()
     test_medium_era_and_artifacts()
@@ -279,6 +368,7 @@ def main():
     test_sparse_and_missing_mag()
     test_postprocess_dirty_llm_output()
     test_htmlview_dual_mode()
+    test_interactive_studio_catalog_and_custom_bible()
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 

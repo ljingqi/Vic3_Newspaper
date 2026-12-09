@@ -2587,9 +2587,4 @@ def generate_magazine(data, cfg, force=True):
             journal.log(f"[{year}年] 更新阅读页失败: {e}")
     except Exception as e:
         journal.log(f"[{year}年] 写入杂志失败: {e}")
-    # 每次杂志生成时附带生成当期电影剧本 (movie_bible 确定性故事圣经 + 单次 LLM 生成三幕分场剧本)
-    try:
-        import movie
-        movie.generate_movie(data, cfg, force=force)
-    except Exception as e:
-        journal.log(f"[{year}年] 电影剧本生成异常: {e}")
+    # 电影剧本板块已改为阅读页「互动剧本工坊」小游戏，由玩家自由组合元素并手动点击生成，不再随杂志自动生成。

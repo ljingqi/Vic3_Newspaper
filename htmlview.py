@@ -427,6 +427,7 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
   #stage{max-width:none;margin:0}
 }
 </style>
+<link rel="stylesheet" href="assets/movie_studio.css">
 </head>
 <body>
 <div id="toolbar">
@@ -447,11 +448,13 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
 <!-- 行情图库 (TradingView Lightweight Charts, Apache-2.0): 由 rebuild 复制到
      会话目录的 assets/ 下, 与 index.html 同级, 离线 file:// 亦可加载 -->
 <script src="assets/lightweight-charts.standalone.production.js"></script>
+<script src="assets/movie_studio.js"></script>
 <script>
 const ARTICLES = __ARTICLES__;
 const CHARTS = __CHARTS__;
 const MAPS = __MAPS__;
 const CONSTITUTIONS = __CONSTITUTIONS__;
+const MOVIE_STUDIO = __MOVIE_STUDIO__;
 const kinds = ["封档总评", "报纸", "杂志", "电影剧本"];
 const tabsEl = document.getElementById("tabs");
 const yearSelect = document.getElementById("year-select");
@@ -1104,10 +1107,25 @@ function moveTip(ev) {
   mapTip.style.top = y + "px";
 }
 
+function movieStudioYears() {
+  const s = new Set();
+  if (MOVIE_STUDIO && MOVIE_STUDIO.years) {
+    Object.keys(MOVIE_STUDIO.years).forEach(y => s.add(Number(y)));
+  }
+  if (MOVIE_STUDIO && MOVIE_STUDIO.scripts) {
+    Object.keys(MOVIE_STUDIO.scripts).forEach(y => s.add(Number(y)));
+  }
+  ARTICLES.filter(a => a.type === "电影剧本").forEach(a => s.add(a.year));
+  return Array.from(s).filter(y => !isNaN(y)).sort((x, y) => x - y);
+}
 function yearsOf(k) {
+  if (k === "电影剧本") return movieStudioYears();
   return ARTICLES.filter(a => a.type === k).map(a => a.year).sort((x, y) => x - y);
 }
-function has(k) { return ARTICLES.some(a => a.type === k); }
+function has(k) {
+  if (k === "电影剧本") return movieStudioYears().length > 0;
+  return ARTICLES.some(a => a.type === k);
+}
 function labelOf(k, y) {
   const a = ARTICLES.find(a => a.type === k && a.year === y);
   return a && a.label ? a.label : y + " 年";
@@ -1210,8 +1228,33 @@ document.getElementById("const-close").addEventListener("click", () => {
   showConstitution(false);
 });
 
+let constSavedOpen = null;
+
 function render() {
+  const isMovie = type === "电影剧本";
+  document.body.classList.toggle("movie-studio-mode", isMovie);
+  if (isMovie) {
+    if (constSavedOpen === null) {
+      constSavedOpen = !constPanel.classList.contains("hidden");
+    }
+    if (!constPanel.classList.contains("hidden")) {
+      showConstitution(false);
+    }
+  } else if (constSavedOpen !== null) {
+    if (constSavedOpen && constYears.length) {
+      showConstitution(true);
+    }
+    constSavedOpen = null;
+  }
   renderConstitution();
+  if (isMovie && window.MovieStudio && MOVIE_STUDIO && MOVIE_STUDIO.catalog) {
+    if (year == null) {
+      stage.innerHTML = '<p class="empty">当前战役暂无可用年份数据</p>';
+      return;
+    }
+    window.MovieStudio.mount(stage, year);
+    return;
+  }
   const art = ARTICLES.find(a => a.type === type && a.year === year);
   if (!art) {
     stage.innerHTML = '<p class="empty">本期暂无内容</p>';
@@ -1240,6 +1283,10 @@ yearSelect.addEventListener("change", () => {
   render();
 });
 
+// 初始化剧本工坊互动引擎
+if (window.MovieStudio && MOVIE_STUDIO && MOVIE_STUDIO.catalog) {
+  window.MovieStudio.init(MOVIE_STUDIO);
+}
 // 默认始终锚定最新「报纸」(即使已生成封档总评), 无报纸时再按页签顺序回退
 const firstKind = has("报纸") ? "报纸" : kinds.find(k => has(k));
 if (firstKind) {
@@ -1443,6 +1490,76 @@ def _collect_entries(base_dir):
             entries.append(entry)
     entries.sort(key=lambda e: (e["type"], e["year"]))
     return entries
+
+
+def _collect_movie_studio_data(base_dir, folder):
+    """汇总剧本工坊所需数据：12大类词库 + 每年 V3 史料锚点 + 已生成多版本剧本。"""
+    port = 18360
+    try:
+        with open(os.path.join(SCRIPT_DIR, "config.json"), encoding="utf-8") as f:
+            cfg = json.load(f)
+        port = int(cfg.get("movie_server_port") or 18360)
+    except Exception:
+        pass
+
+    try:
+        import movie_catalog as MC
+        import movie as MV
+        catalog = MC.public_catalog_payload()
+    except Exception:
+        return {"folder": folder, "server_port": port, "catalog": None, "years": {}, "scripts": {}}
+
+    data_dir = os.path.join(base_dir, "data")
+    years_map = {}
+    all_years = set()
+    if os.path.isdir(data_dir):
+        for fn in sorted(os.listdir(data_dir)):
+            m = re.fullmatch(r"raw_(\d{4})\.json", fn)
+            if not m:
+                continue
+            yr = int(m.group(1))
+            all_years.add(yr)
+            try:
+                with open(os.path.join(data_dir, fn), encoding="utf-8") as f:
+                    raw = json.load(f)
+            except (OSError, ValueError):
+                continue
+            mag = None
+            mp = os.path.join(data_dir, f"magazine_data_{yr}.json")
+            if os.path.isfile(mp):
+                try:
+                    with open(mp, encoding="utf-8") as f:
+                        mag = json.load(f)
+                except (OSError, ValueError):
+                    mag = None
+            try:
+                years_map[str(yr)] = MC.extract_year_studio_context(raw, mag)
+            except Exception:
+                continue
+
+    movie_dir = os.path.join(base_dir, "电影剧本")
+    if os.path.isdir(movie_dir):
+        for fn in sorted(os.listdir(movie_dir)):
+            m = MV.MOVIE_FILE_RE.match(fn)
+            if m:
+                all_years.add(int(m.group(1)))
+
+    scripts_map = {}
+    for yr in sorted(all_years):
+        try:
+            rows = MV.list_year_scripts(base_dir, yr, include_html=True)
+            if rows:
+                scripts_map[str(yr)] = rows
+        except Exception:
+            continue
+
+    return {
+        "folder": folder,
+        "server_port": port,
+        "catalog": catalog,
+        "years": years_map,
+        "scripts": scripts_map,
+    }
 
 
 def _collect_constitution_data(base_dir):
@@ -2665,7 +2782,8 @@ def _copy_assets(base):
             os.makedirs(dst_dir, exist_ok=True)
             dst = os.path.join(dst_dir, fn)
             if (not os.path.exists(dst)
-                    or os.path.getsize(dst) != os.path.getsize(src)):
+                    or os.path.getsize(dst) != os.path.getsize(src)
+                    or os.path.getmtime(src) > os.path.getmtime(dst)):
                 shutil.copy2(src, dst)
             copied = True
         except OSError:
@@ -2691,6 +2809,7 @@ def rebuild_session(journal_dir, folder):
         charts = _collect_chart_data(base)
         _write_history_json(base, charts)
         constitutions = _collect_constitution_data(base)
+        movie_studio = _collect_movie_studio_data(base, folder)
         _copy_assets(base)
         # 社论疆域图: 逐篇报纸注入 map SVG + 收集悬浮数据
         entries, map_data = _inject_map_figures(base, entries)
@@ -2698,10 +2817,11 @@ def rebuild_session(journal_dir, folder):
         out = (TEMPLATE
                .replace("__TITLE__", html.escape(title))
                .replace("__FOLDER__", html.escape(folder))
-               .replace("__ARTICLES__", json.dumps(entries, ensure_ascii=False))
-               .replace("__CHARTS__", json.dumps(charts, ensure_ascii=False))
-               .replace("__CONSTITUTIONS__", json.dumps(constitutions, ensure_ascii=False))
-               .replace("__MAPS__", json.dumps(map_data, ensure_ascii=False)))
+               .replace("__ARTICLES__", json.dumps(entries, ensure_ascii=False).replace("</", "<\\/"))
+               .replace("__CHARTS__", json.dumps(charts, ensure_ascii=False).replace("</", "<\\/"))
+               .replace("__CONSTITUTIONS__", json.dumps(constitutions, ensure_ascii=False).replace("</", "<\\/"))
+               .replace("__MAPS__", json.dumps(map_data, ensure_ascii=False).replace("</", "<\\/"))
+               .replace("__MOVIE_STUDIO__", json.dumps(movie_studio, ensure_ascii=False).replace("</", "<\\/")))
         path = os.path.join(base, "index.html")
         tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
         try:

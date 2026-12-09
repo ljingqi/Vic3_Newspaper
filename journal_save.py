@@ -24507,6 +24507,13 @@ def _rebind_session_folder(cfg, player, player_tag, continue_mode,
 def cmd_watch(continue_mode=False):
     import journal
     cfg = journal.load_config()
+    try:
+        import movie_server
+        _srv, _port = movie_server.start_background_server(cfg=cfg)
+        if _port:
+            print(f"剧本工坊本地服务已就绪: http://127.0.0.1:{_port}/ （在阅读页「电影剧本」中即可点击生成）")
+    except Exception as e:
+        journal.log(f"[movie_server] 后台拉起跳过: {e}")
     print("监控存档中 (只处理本程序启动后保存的存档)...")
     print("启动时记录基准, 之后检测到存档更新才处理; 玩家变化视为新局。")
     # 启动基准: 忽略已有的旧存档, 只处理之后写入的
