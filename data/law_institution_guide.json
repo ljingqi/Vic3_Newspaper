@@ -1,0 +1,599 @@
+{
+  "_meta": {
+    "version": "1.0",
+    "description": "Victoria 3 全部 7 大机构 (含 0-5 级专属阶梯与特例) 及全部 152 项法律的 19 世纪运作实态知识库。全正向白话表述，供报纸与杂志按题材动态拼装。"
+  },
+  "institution_meta": {
+    "institution_schools": {
+      "name": "教育",
+      "law_label": "教育法律",
+      "default_zero_law": "law_no_schools",
+      "scope_incorporated": "覆盖已并入本土各州",
+      "scope_unincorporated": "本土常设学务限于已并入州，未并入领地按当地私塾或传教旧俗自理"
+    },
+    "institution_health_system": {
+      "name": "卫生系统",
+      "law_label": "卫生法律",
+      "default_zero_law": "law_no_health_system",
+      "scope_incorporated": "覆盖已并入本土各州",
+      "scope_unincorporated": "本土医卫体制限于已并入州，未并入领地由军医、传教诊所与当地土医自理"
+    },
+    "institution_police": {
+      "name": "执法",
+      "law_label": "警务法律",
+      "default_zero_law": "law_no_police",
+      "scope_incorporated": "覆盖已并入本土各州",
+      "scope_unincorporated": "本土常设警务限于已并入州，未并入领地由总督警备或驻军维系治安"
+    },
+    "institution_home_affairs": {
+      "name": "内务",
+      "law_label": "内务法律",
+      "default_zero_law": "law_no_home_affairs",
+      "scope_incorporated": "覆盖已并入本土各州",
+      "scope_unincorporated": "本土内务体系限于已并入州，未并入领地由总督府与驻军统筹防务"
+    },
+    "institution_social_security": {
+      "name": "社会保障",
+      "law_label": "福利法律",
+      "default_zero_law": "law_no_social_security",
+      "scope_incorporated": "覆盖已并入本土各州",
+      "scope_unincorporated": "本土救济名册限于已并入州，未并入领地沿用当地宗族与教会施济旧俗"
+    },
+    "institution_workplace_safety": {
+      "name": "工作场所安全部门",
+      "law_label": "劳工权利法律",
+      "default_zero_law": "law_no_workers_rights",
+      "scope_incorporated": "覆盖已并入本土各州",
+      "scope_unincorporated": "本土劳工监察限于已并入州，未并入领地工矿种植园仍循雇主旧规"
+    },
+    "institution_colonial_affairs": {
+      "name": "殖民事务",
+      "law_label": "殖民法律",
+      "default_zero_law": "law_no_colonial_affairs",
+      "scope_incorporated": "面向未并入领地与边疆拓殖事务",
+      "scope_unincorporated": "直接作用于当前未并入领地与边疆的拓殖、移民及资源治理"
+    }
+  },
+  "institution_laws": {
+    "law_no_social_security": {
+      "institution": "institution_social_security",
+      "name": "无社会保障",
+      "is_zero": true,
+      "operator": "家族宗亲、教区慈善堂、行会互助箱与民间善绅",
+      "mechanism": "国家财政与官署专司军政，民间贫病失业由家族照应、教区施粥棚、行会互济与街头募捐承托；荒年或停工潮里，地方官仅偶作临时开仓赈济，无常设法定救济名册。",
+      "compact": "无常设国家救济，贫病失业全凭家族宗亲、教区施粥棚与行会互助箱承托",
+      "scene_anchors": ["教区施粥铜锅", "行会互助铁箱", "当铺柜台票据", "商绅临时赈粮告示"]
+    },
+    "law_chiefs_distribute_aid": {
+      "institution": "institution_social_security",
+      "name": "首领家长式管理",
+      "is_zero": false,
+      "operator": "部族首领、氏族长老与地方头人掌管的公仓账房",
+      "mechanism": "以部族家长制和传统庇护维系救济，灾年与青黄不接时由首领向本族孤寡、随从武装与村堂分粮发银，受助者以血缘效忠与战时应征作答，强化传统首领与教士威望。",
+      "compact": "由部族首领与长老掌管公仓向本族孤寡与随从分粮发银，借家长制庇护维系效忠",
+      "scene_anchors": ["族长公仓粮袋", "村堂分粮木筹", "长老手书账簿", "随从枪手守仓"]
+    },
+    "law_poor_laws": {
+      "institution": "institution_social_security",
+      "name": "济贫法",
+      "is_zero": false,
+      "operator": "地方教区救济委员会与官办济贫院监管员",
+      "mechanism": "经严苛资产核查筛选赤贫失业者，多须迁入条件艰苦的济贫院从事敲石拆麻等苦役方得粗粮宿处；领救济者同时被剥夺部分政治与选民分量，意在保住糊口底线并倒逼健全劳力速返工坊。",
+      "compact": "经严苛资产核查与苦役济贫院发放最低救济，领助者承受政治与选民资格折损，倒逼返工",
+      "scene_anchors": ["济贫院灰褐粗布院服", "资产核查木柜台", "拆麻敲石苦役间", "领济除名选民簿"]
+    },
+    "law_wage_subsidies": {
+      "institution": "institution_social_security",
+      "name": "工资补贴",
+      "is_zero": false,
+      "operator": "市政劳动账房、核薪书吏与地方出纳窗口",
+      "mechanism": "核验在职低薪工与待业者的工票和家口，对低于常薪门槛者直接发放现金差额津贴；受助者保留完整公民颜面与选民权、无须进济贫院，但失业面扩大时国库福利支出迅猛攀升。",
+      "compact": "按常薪门槛向低薪与失业劳工发放现金差额津贴，保留公民颜面与选权，失业潮时国库承压极重",
+      "scene_anchors": ["市政出纳领款长队", "工票与家口核验簿", "铜币津贴信封", "厂主议论工薪告示"]
+    },
+    "law_old_age_pension": {
+      "institution": "institution_social_security",
+      "name": "养老金",
+      "is_zero": false,
+      "operator": "国家养老司核算书吏与各地邮局市政发款窗口",
+      "mechanism": "由国库向年迈退岗者及家庭受抚养成员按月发放定额养老金，高龄工匠与老农得以体面卸下重活，家庭非劳动成员收入大增、晚年安稳，同时财政养老项成为国库长期巨额开支。",
+      "compact": "国库按月向高龄退岗者与受抚养老者发放养老金，老迈劳工体面退岗，财政社保负担显著加重",
+      "scene_anchors": ["邮局月领养老金存折", "贴满缴费印花的卡片", "白发老匠收起工具箱", "市政预算养老专款账"]
+    },
+    "law_no_police": {
+      "institution": "institution_police",
+      "name": "无警察",
+      "is_zero": true,
+      "operator": "街巷更夫、乡勇团练、保甲民夫与商号自雇护院镖师",
+      "mechanism": "国家未设常设警务官署，平日治安由打更巡夜民夫、商行守夜人与地方乡绅团练自理；遇偷盗斗殴多靠邻里宗族调解，逢大股盗匪或严重暴乱方由官府调请驻军弹压。",
+      "compact": "无常设警察官署，街巷治安依靠更夫、乡勇团练与商号自雇护院维系，大乱方调驻军",
+      "scene_anchors": ["夜巡更夫提灯铜锣", "商号自雇看门护院", "巷口悬赏捉贼布告", "乡勇木棍巡街"]
+    },
+    "law_local_police": {
+      "institution": "institution_police",
+      "name": "地方警察部队",
+      "is_zero": false,
+      "operator": "地方乡绅治安官、郡县警长与本地招募巡丁",
+      "mechanism": "由地方地主乡绅与郡县署衙任命并支薪，缺乏全国统一操典与垂直考核；平日严查偷猎、流民与欠租闹事以保地方秩序，执勤尺度和权势明显倾向本地豪强地主阶层。",
+      "compact": "由地方乡绅与郡县任命支薪的本地警队，平抑乡里骚动同时壮大地主豪强的地方话语权",
+      "scene_anchors": ["治安法官签发拘票", "郡警马队巡查庄园路", "乡绅议事厅支薪账", "县署看守铁栅"]
+    },
+    "law_dedicated_police": {
+      "institution": "institution_police",
+      "name": "专职警察部队",
+      "is_zero": false,
+      "operator": "统一编制的职业制服巡警、分局警长与刑侦书吏",
+      "mechanism": "依成文法与职业操典垂直考核，着统一制服佩铜警号与短警棍定线步巡，设街区警署与留置室；独立于乡绅与军方，重在预防犯罪、现场取证与平抑动乱对商业税赋的冲击。",
+      "compact": "着统一制服的职业警队，定线步巡、依法取证留置，独立于乡绅豪强，专司维护商贸治安与缓和动乱",
+      "scene_anchors": ["深色制服与铜警号", "铜哨与短木警棍", "街区警署留置室", "街灯下定线步巡"]
+    },
+    "law_militarized_police": {
+      "institution": "institution_police",
+      "name": "军事化警察部队",
+      "is_zero": false,
+      "operator": "退伍军士充任的武装宪兵、骑警分队与兵营式警署",
+      "mechanism": "按军制驻扎营房式警署，配发步枪马刀与镇暴装备，与军方权势深度绑定；除侦办刑案外直接以军事队列驱散罢工游行、施行宵禁搜捕，街面威慑极强却在动乱时易酿流血伤亡。",
+      "compact": "按军制编组、配步枪马刀的武装宪兵警队，强力驱散骚动并壮大军方声势，动乱弹压常伴流血代价",
+      "scene_anchors": ["马刀步枪武装骑警", "兵营式宪兵警署", "宵禁关卡刺刀盘查", "驱散游行军号声"]
+    },
+    "law_no_home_affairs": {
+      "institution": "institution_home_affairs",
+      "name": "无内务机构",
+      "is_zero": true,
+      "operator": "常规地方行政官吏与临警调动的驻防军队",
+      "mechanism": "国家未另置全国政保、民团动员或民权申诉专署；地下传单、结社串谋与地方动乱全凭既有官署与常规军警事后处置，国家在政治风潮酝酿期缺少专职缓冲触角。",
+      "compact": "未设常设内务专署，政治动乱与异见暗流全凭常规地方官署与事后调兵应对",
+      "scene_anchors": ["地方官署急报驿马", "茶馆巷尾私传小册", "临警张贴戒严布告", "驻军营房紧急吹号"]
+    },
+    "law_national_guard": {
+      "institution": "institution_home_affairs",
+      "name": "国民警卫队",
+      "is_zero": false,
+      "operator": "城市店主、匠师、职员组成的市民志愿民团与地方团部",
+      "mechanism": "平日各营生计、闲时在广场操练的市民武装民团，壮大城市中产小资产阶级声势并制衡职业军官；遇洪涝旱灾抢险救灾，逢激进骚动或战事危急则奉召武装护卫市政厅、商铺并充作后备兵源。",
+      "compact": "由城市中产与体面市民组成的志愿民团，制衡职业军官，兼具战时征兵、护卫商铺与抢险减灾之用",
+      "scene_anchors": ["广场周末民团操练", "店主柜台后立着步枪", "洪灾堤坝民团抢险", "市政厅门前市民岗哨"]
+    },
+    "law_secret_police": {
+      "institution": "institution_home_affairs",
+      "name": "秘密警察",
+      "is_zero": false,
+      "operator": "便衣政保探员、邮政黑室拆信吏员与旅馆线人网",
+      "mechanism": "依托中央密档与线人网络潜伏于酒馆、印刷所与学界，密查书信、登记旅舍住客并提前瓦解革命分裂串联，强化军官与强硬派权势，异见领袖常遭密捕流放或离奇横祸，市井谈政多压低嗓音。",
+      "compact": "依托便衣密探、邮政拆信黑室与旅馆耳目侦伺政治异见，强力掐灭革命串联，令街头言谈格外谨慎",
+      "scene_anchors": ["邮政黑室蒸汽拆信封", "酒馆角落便衣耳目", "旅舍每日呈报住客单", "深夜无证敲门传唤"]
+    },
+    "law_guaranteed_liberties": {
+      "institution": "institution_home_affairs",
+      "name": "保障自由",
+      "is_zero": false,
+      "operator": "独立巡回法庭、人身保护令签发官与议会请愿受理署",
+      "mechanism": "将内务经费投入规范执法程序、保障合法游行与受理公民控告，民众不满通过公开法庭、律师辩护与议会请愿正当排解，以宪政程序正义化解激进暴动、培育国民对国法的认同。",
+      "compact": "以独立法庭、合法请愿与程序救济疏导民怨，通过保障公民权利化减激进动乱并增进体制认同",
+      "scene_anchors": ["公开法庭旁听长凳", "议会请愿书签名长卷", "依法报备的和平游行", "律师手持人身保护令"]
+    },
+    "law_third_section": {
+      "institution": "institution_home_affairs",
+      "name": "第三办公厅",
+      "is_zero": false,
+      "operator": "直属君主宫廷的蓝衣宪兵军官与精干内廷线人",
+      "mechanism": "直隶最高办公厅的精干政保体系，以贵族宪兵军官监视沙龙文稿、审查书刊并弹压密谋与农奴骚动；行政耗费较低但编制受限，带有浓厚的宫廷家长制与旧式官僚威仪。",
+      "compact": "直属君主办公厅的精干蓝衣宪兵与内廷政保署，监视文稿沙龙、弹压密谋，编制精简而直通宸衷",
+      "scene_anchors": ["浅蓝军服宪兵军官", "宫廷内廷密奏火漆", "书稿审查红笔批注", "贵族沙龙线人耳目"]
+    },
+    "law_okhrana": {
+      "institution": "institution_home_affairs",
+      "name": "暗探局",
+      "is_zero": false,
+      "operator": "专职保卫部探长、潜伏双面卧底与加密电报案卷室",
+      "mechanism": "近代化高密级政治警察署，系统建立嫌犯相片名录、派双面线人打入秘密社团与工人小组内部，并设驻外耳目追踪流亡激进派，以高度职业化的反颠覆网络维持君主专制秩序。",
+      "compact": "高度职业化的政治保卫署，善用卧底线人渗入地下社团并建相片密档，强力监控革命与流亡者",
+      "scene_anchors": ["嫌犯相片卡片抽屉", "地下社团双面线人", "驻外使馆密电簿", "火车站暗探盯梢"]
+    },
+    "law_extraordinary_commission": {
+      "institution": "institution_home_affairs",
+      "name": "非常委员会",
+      "is_zero": false,
+      "operator": "革命肃反委员、武装纠察队与厂矿基层检举小组",
+      "mechanism": "执掌非常逮捕、审讯与没收权限的革命政保机构，依托忠诚士兵与基层检举网络严厉清洗反革命、投机商与破坏活动，高压维系新政顺从度，对旧富裕阶层尤具肃杀震慑与伤亡代价。",
+      "compact": "握有非常逮捕与肃反权限的革命政保机关，动员士兵与纠察队严打反革命与投机，旧富阶层人人自危",
+      "scene_anchors": ["皮夹克武装肃反委员", "厂矿夜间突击搜查令", "没收资产封条", "非常审讯室案卷"]
+    },
+    "law_shinsengumi": {
+      "institution": "institution_home_affairs",
+      "name": "新选组",
+      "is_zero": false,
+      "fixed_no_level": true,
+      "operator": "佩长刀着浅葱羽织的精锐武士剑客执法团与町商供养账房",
+      "mechanism": "独立于官僚文牍系统的特设武士剑客执法队，依托商铺供养与幕府密令在旅笼、茶屋与京畿巷陌突袭激进志士，凭严酷队规与刀剑威慑维持都城治安并强化军官与店主声势。",
+      "compact": "由幕府委任的精锐武士剑客特设执法团，依托町商供养巡斩京畿乱党，凭刀剑与严酷队规震慑街头",
+      "scene_anchors": ["浅葱色山形纹羽织", "提灯夜袭旅笼剑影", "町商捐纳军粮账簿", "局中法度木牌"]
+    },
+    "law_no_schools": {
+      "institution": "institution_schools",
+      "name": "无学校",
+      "is_zero": true,
+      "operator": "富绅聘请的家庭教师、民间零星私塾、教会经堂与作坊带徒师傅",
+      "mechanism": "国家未建学制亦无常设学务预算，子弟启蒙全凭家境自谋：富户延请家庭教师或送往私立名塾，匠人子弟在作坊口传心授，绝大多数佃农与劳工目不识丁，读信立契多请写信先生代笔。",
+      "compact": "无国家常设学制，富户延师课子、匠户作坊带徒，寻常劳农多目不识丁，文书信件赖代笔先生",
+      "scene_anchors": ["富家书房家庭教师", "巷口代写家书摊桌", "作坊学徒跟师记账", "工友围听大声念报"]
+    },
+    "law_terakoya": {
+      "institution": "institution_schools",
+      "name": "寺子屋",
+      "is_zero": false,
+      "fixed_no_level": true,
+      "operator": "城乡寺庙偏殿与町屋私塾里的僧侣、退隐武士及乡绅教席",
+      "mechanism": "遍布城乡的民间分散私塾，收取微薄铜钱或米菜作束脩，广泛向町人与农家孩童教授读写与算盘，令平民基础识字率远胜同期农业旧邦，但教学重传统实用往来文书、少涉近代数理科学。",
+      "compact": "遍布城乡寺庙町屋的民间私塾，广教平民子弟读写算盘，庶民识字颇广而偏重传统实用文书",
+      "scene_anchors": ["寺庙偏殿低矮书桌", "孩童拨打算盘脆响", "束脩米袋与铜钱串", "往来物习字毛笔簿"]
+    },
+    "law_religious_schools": {
+      "institution": "institution_schools",
+      "name": "教会学校",
+      "is_zero": false,
+      "operator": "教区神父、修女、阿訇或寺院教习主持的堂区学堂",
+      "mechanism": "依托既有教堂与宗教地产兴办小学，财政耗费较省，课本融合基础读写算与教义问答；在普及民众识字的同时强力推动异教子弟改信国教，并显著扩大教士与虔诚阵营的基层号召力。",
+      "compact": "依托教区教堂与神职人员办学，财政较省，教授读写算与教义问答，同步推动改宗并壮大教会声势",
+      "scene_anchors": ["教堂偏房木长凳课堂", "神父领诵教理问答", "石板练写圣训词句", "教区学堂募捐木匣"]
+    },
+    "law_private_schools": {
+      "institution": "institution_schools",
+      "name": "私立学校",
+      "is_zero": false,
+      "operator": "商业化文法学校、寄宿公学、专科夜校与持牌私人教员",
+      "mechanism": "教育交由民间付费市场经营，国家仅核发办学牌照、行政开销极轻；商绅、律师、工程师与高薪技工子弟凭学费享优良师资与新式学科，壮大知识分子阵营，赤贫劳农子弟则受限于学费门槛。",
+      "compact": "教育由收费私校与公学市场运营，国库负担轻、壮大知识分子，受教育机会紧密随家境财富拉开梯度",
+      "scene_anchors": ["收费文法学校铜牌", "按季缴纳的学费收据", "理化挂图与外语课本", "夜校技工自费听课"]
+    },
+    "law_public_schools": {
+      "institution": "institution_schools",
+      "name": "公立学校",
+      "is_zero": false,
+      "operator": "国家教育部督学、公立小学校长与师范出身的世俗教员",
+      "mechanism": "由国库与地方学税兴办免费世俗学堂，不问贫富广收适龄学童，统一采用审定课本与标准国语教授读写算及本国史地；在大规模抬升全民识字的同时加速方言与少数族群的文化同化，财政与文牍负荷最重。",
+      "compact": "国库兴办免费世俗学堂，不问贫富统一国语授课，大幅普及全民识字并加速文化同化，财政负荷最重",
+      "scene_anchors": ["悬有地图的免费教室", "统一印制标准国语课本", "黑板粉笔与石板石笔", "督学巡堂点名簿"]
+    },
+    "law_public_schools_only": {
+      "institution": "institution_schools",
+      "name": "公立学校",
+      "is_zero": false,
+      "operator": "国家教育部督学、公立小学校长与师范出身的世俗教员",
+      "mechanism": "由国库与地方学税兴办免费世俗学堂，不问贫富广收适龄学童，统一采用审定课本与标准国语教授读写算及本国史地；在大规模抬升全民识字的同时加速方言与少数族群的文化同化，财政与文牍负荷最重。",
+      "compact": "国库兴办免费世俗学堂，不问贫富统一国语授课，大幅普及全民识字并加速文化同化，财政负荷最重",
+      "scene_anchors": ["悬有地图的免费教室", "统一印制标准国语课本", "黑板粉笔与石板石笔", "督学巡堂点名簿"]
+    },
+    "law_no_health_system": {
+      "institution": "institution_health_system",
+      "name": "无卫生系统",
+      "is_zero": true,
+      "operator": "街角挂牌私人医师、草药铺药师、教会善堂与病患亲眷",
+      "mechanism": "国家未设常设医卫官署与医保财政，民众生病全凭自费市场与地方慈善自理：富户重金延请私人医生出诊，寻常百姓赴药铺赊药、寻教会善堂义诊或居家硬扛，工矿浓烟与疫病全靠民间自防自渡。",
+      "compact": "无国家常设医卫官署，富户延请私医、平民靠街角药铺与教会善堂自理，烟尘疫病全凭民间自防",
+      "scene_anchors": ["私人医生出诊黑皮箱", "街角药铺玻璃药瓶", "教会慈善义诊长凳", "疫年商绅捐药告示"]
+    },
+    "law_charitable_health_system": {
+      "institution": "institution_health_system",
+      "name": "慈善医院",
+      "is_zero": false,
+      "operator": "修会修女、教会善堂医师与慈善理事会义诊病房",
+      "mechanism": "依托教会地产、富商捐款与国家少量补贴开办慈善医院，行政花费较省；为穷苦病患提供基础包扎、汤药、产科与防疫隔离，有效压低贫民夭折与烟尘危害，同时深化底层对教会与教士的依赖。",
+      "compact": "由教会修会与善堂承建济贫病房，财政耗费较省，为穷人施医减疫并增强教士在民间的威望",
+      "scene_anchors": ["修女巡查的长条大病房", "教会善堂煎药铜锅", "慈善理事会捐款碑", "免费发药竹牌号"]
+    },
+    "law_private_health_insurance": {
+      "institution": "institution_health_system",
+      "name": "私人医疗保险",
+      "is_zero": false,
+      "operator": "商业医保行会、友好互助社、持牌私人诊所与私立疗养院",
+      "mechanism": "以商业保险契约与缴费诊所构筑医卫网络，国家只司牌照与契约监管、财政耗费最轻，壮大城市中产小资产阶级；按家境财力拉开就医档次，中上层保户享新式药房与精良疗养，低薪贫户仍多靠廉价诊次勉力周旋。",
+      "compact": "商业保险与私营诊所主导的缴费医保，国库负担轻，中上阶层享优质诊治，贫户受保费门槛制约",
+      "scene_anchors": ["商业医保月缴保单簿", "明净私立疗养院诊室", "持牌西药房氯仿药柜", "互助社报销印章"]
+    },
+    "law_public_health_insurance": {
+      "institution": "institution_health_system",
+      "name": "公共医疗保险",
+      "is_zero": false,
+      "operator": "国家卫生署、市立公立医院、社区诊所与公卫防疫督察",
+      "mechanism": "由公帑与法定医保基金兴建遍及城乡的公立医院、牛痘站与排污防疫体系；无论矿工苦力或市民皆凭医保手册均等看病领药，强力压降全民死亡率与重工业烟尘毒害，成为国家财政与文官体系的重担。",
+      "compact": "公帑兴办全民均等公立医保与防疫网，强力压低全民死亡率与工业污染危害，财政行政负担沉重",
+      "scene_anchors": ["市立公立医院挂号窗", "工人随身医保小手册", "免费牛痘接种木牌", "公卫督察巡查排污沟"]
+    },
+    "law_no_workers_rights": {
+      "institution": "institution_workplace_safety",
+      "name": "无劳动者权利",
+      "is_zero": true,
+      "operator": "私营厂主、包工头与矿井监工自定的厂规工约",
+      "mechanism": "国家未设劳工安全监察与法定薪资底线，工时、工价与车间防护全由雇主与市场供需自决；机器皮带、矿井瓦斯与高热熔炉缺乏官督护具，工伤致残多凭厂主临时恤金或工人自认倒霉。",
+      "compact": "无国家劳工安全监察与法定薪资底线，工时、工价与车间防护全由厂主与工头自定，工伤风险自担",
+      "scene_anchors": ["裸露飞转的蒸汽皮带", "厂门招工临时牌价", "矿工自备明火油灯", "工伤解雇结算铜板"]
+    },
+    "law_regulatory_bodies": {
+      "institution": "institution_workplace_safety",
+      "name": "监管机构",
+      "is_zero": false,
+      "operator": "国家工厂视察员、矿山安全监察官与事故调查书吏",
+      "mechanism": "由专职视察员巡检工矿、锅炉、通风井与机械护罩，对违规厂主课以罚金并追责工伤事故，随投入提升大幅削减工伤致残死亡率；职权限于安全生产与合规巡查，工薪水平仍交由市场议定。",
+      "compact": "派驻专职视察员强制检查机械护罩、锅炉与矿井通风，显著降低工伤死亡率，工薪仍随市场自由议定",
+      "scene_anchors": ["视察员手持卷尺查验簿", "蒸汽锅炉年检铅封", "传动轴铁栅防护罩", "违规厂主罚单传票"]
+    },
+    "law_worker_protections": {
+      "institution": "institution_workplace_safety",
+      "name": "劳动者保障",
+      "is_zero": false,
+      "operator": "国家劳工安全视察员、法定薪资仲裁官与工伤赔付署",
+      "mechanism": "在严格推行工矿安全监察与工伤强制抚恤的同时，依全国行业常薪设定法定最低工资底线，将企业盈利切实导向劳工薪资袋；工人保障优厚，低效微利小厂则面临沉重人工成本压力。",
+      "compact": "兼行严格工矿安全监察与法定最低工资底线，大幅抬升劳工收入与保障，同时挤压微利小厂利润空间",
+      "scene_anchors": ["厂门张贴法定最低薪表", "劳工仲裁官调解案桌", "工伤强制抚恤金收据", "矿井安全灯与通风记录"]
+    },
+    "law_rights_of_workers": {
+      "institution": "institution_workplace_safety",
+      "name": "劳工权利",
+      "is_zero": false,
+      "operator": "国家劳工安全视察员、法定薪资仲裁官与工伤赔付署",
+      "mechanism": "在严格推行工矿安全监察与工伤强制抚恤的同时，依全国行业常薪设定法定最低工资底线，将企业盈利切实导向劳工薪资袋；工人保障优厚，低效微利小厂则面临沉重人工成本压力。",
+      "compact": "兼行严格工矿安全监察与法定最低工资底线，大幅抬升劳工收入与保障，同时挤压微利小厂利润空间",
+      "scene_anchors": ["厂门张贴法定最低薪表", "劳工仲裁官调解案桌", "工伤强制抚恤金收据", "矿井安全灯与通风记录"]
+    },
+    "law_no_colonial_affairs": {
+      "institution": "institution_colonial_affairs",
+      "name": "无殖民事务",
+      "is_zero": true,
+      "operator": "本土内政官署与自主往来的民间商帮船队",
+      "mechanism": "国家将财力与官僚力量集中于既有国土之内，未设殖民部或海外拓殖机构，民间商船远航专事通商贸易而不行海外圈地拓殖，本土故土族群获得更高认同安稳。",
+      "compact": "无殖民拓殖官署，国家精力专务既有国土治理，民间商船专事通商而不行海外圈地",
+      "scene_anchors": ["本土海关通商执照", "民间远洋商船货单", "疆界石碑定界图", "内政修路预算账"]
+    },
+    "law_frontier_colonization": {
+      "institution": "institution_colonial_affairs",
+      "name": "边疆殖民",
+      "is_zero": false,
+      "operator": "边疆开拓署丈量官、驿道骑兵哨所与垦荒授地局",
+      "mechanism": "专向与本土毗邻的陆路边疆推进垦殖，深得乡村农户支持；官署沿驿道与新线划拨荒地、护送垦荒篷车，以优厚土地前景强力吸引本土农户西进或北拓安家，不涉跨洋瓜分远邦。",
+      "compact": "专向毗邻陆路边疆丈量授地、吸引本土农夫篷车垦荒，深得乡村农户支持，不涉跨洋远征拓殖",
+      "scene_anchors": ["垦荒篷车与耕牛队", "丈量官木桩界标", "边疆木栅骑兵前哨", "免费授地契约告示"]
+    },
+    "law_colonial_resettlement": {
+      "institution": "institution_colonial_affairs",
+      "name": "殖民安置",
+      "is_zero": false,
+      "operator": "殖民部海外移民局、特许邮船公司与殖民地土地分配署",
+      "mechanism": "面向海外与边疆同步拓殖，核心在于向未并入领地大批输送本土移民定居：官署联合航运商发放廉价船票与授地契约，建起母国风貌的农庄、教堂与移民市镇，重塑属地人口格局。",
+      "compact": "以廉价船票与授地政策吸引本土人口大批迁往海外属地定居垦殖，重塑属地人口与城镇面貌",
+      "scene_anchors": ["港口移民船票告示", "海外授地丈量红图", "殖民地新建母国风教堂", "移民垦殖农场木篱"]
+    },
+    "law_colonial_exploitation": {
+      "institution": "institution_colonial_affairs",
+      "name": "殖民剥削",
+      "is_zero": false,
+      "operator": "海外总督府、特许资源公司监工与属地征税署",
+      "mechanism": "以榨取海外矿产与热带种植园原料为第一要务：母国派驻精干总督、税务官与监工，大幅催谷属地矿场和种植园产出，同时压低当地工薪与本土制造业发展，原住民怨愤与反抗张力经年难消。",
+      "compact": "以总督府与特许公司催谷属地矿产种植园原料回流母国，压低当地工薪与制造业，原住民反抗暗流频仍",
+      "scene_anchors": ["总督府征税账簿", "种植园监工巡视马鞭", "输矿码头成堆原木矿箱", "特许公司招股招贴"]
+    },
+    "law_internal_colonization": {
+      "institution": "institution_colonial_affairs",
+      "name": "内向殖民",
+      "is_zero": false,
+      "operator": "内政实边移民署、边疆屯垦官与铁路沿线安置站",
+      "mechanism": "面向本国广袤的未并入内陆边区，由官署发放路费、免税期与耕具，组织内地农户成批迁往边疆屯垦筑村，以实边、抚绥土著并逐步推动内陆边疆的文化整合与并入。",
+      "compact": "由官署资助内地农户迁往国内未并入边区屯垦实边，配发免税期与耕具，逐步推进边疆整合",
+      "scene_anchors": ["实边移民免费车船票", "边区免税屯垦木牌", "官发农具与谷种袋", "新筑边疆木屋村落"]
+    }
+  },
+  "institution_levels": {
+    "institution_social_security": {
+      "0": "当前无国家常设社保衙门，救济全由宗亲、教区施粥与民间慈善承托。",
+      "1": "投入尚处起步：仅首都与少数大商埠设寥寥数处救济局或济贫院，经费捉襟见肘、核查严苛，广大乡镇与矿区难见官府救济员，救济仅够免于冻饿。",
+      "2": "投入覆及主要城镇：各省会与工业市镇常驻救济委员与核账书吏，按季造册发款，能兜住短期失业工匠家庭，偏远农乡申领仍须奔波县城。",
+      "3": "投入趋于县郡常态化：覆盖全国绝大多数县郡与工矿重镇，救济名册与户籍税务互核，社保成为财政固定大宗，每月初出纳窗口排起领款长队，失业震荡明显缓和。",
+      "4": "投入织就厚重安全网：乡镇基层遍设专职巡查员与代办窗口，文牍严密，补贴足以维系煤火房租与温饱蔬肉，贫民饥馑绝迹，议会年年激辩福利财政重负。",
+      "5": "投入达致全境国家兜底：从京师到偏僻渔村无死角覆盖，庞大的社保司与成千核算书吏构成国家最昂贵支柱之一，民生底盘坚稳，任何衰退皆会骤然放大国库赤字压力。"
+    },
+    "institution_police": {
+      "0": "当前无国家常设警务系统，街巷夜巡全赖更夫、乡勇与商号自雇护院。",
+      "1": "警力尚处点状驻守：仅都城核心街区、衙署周边与官道要冲设少数警亭，警力单薄，大半城区与乡野仍靠更夫自保，巡警只顾得上大案要案与税关护卫。",
+      "2": "警力覆及主干商道：省会与工商重镇建成常设分局与白天步巡路线，市场扒窃与街头斗殴显著收敛，入夜后的贫民后巷与乡村仍多盲区，跨县追逃靠函件协查。",
+      "3": "警力建成市镇网格：全国主要城镇按街区划定巡逻片区，警哨、留置室、刑侦卷宗与户籍登记成制运转，市民街头呼哨即有巡警赶至，动乱对商税的冲击大减。",
+      "4": "警力实现城乡贯通：配齐骑警、电报联动与刑侦分科，大小城镇昼夜轮巡，铁路沿线与集镇皆设常驻警所，预算与编制庞大，对罢工聚众与流民迁徙具备全天候反应力。",
+      "5": "警力织成全境无缝天网：街巷、码头、车站与偏村皆在警务登记与巡查半径内，留置核查与通缉名册极度完备，常规犯罪与骚乱难成气候，街头密布的警徽与警政税费也让市民时刻感到威权贴身。"
+    },
+    "institution_home_affairs": {
+      "0": "当前无国家常设内务机构，政治暗流与地方动乱全凭常规官署与事后调兵处置。",
+      "1": "内务尚处京畿点状运作：仅在首都与要害口岸设小型专署或民团大队，人手寥寥，只能盯防最显眼的政治动向或维系京师有限秩序。",
+      "2": "内务覆及核心省城：各省首府设立分署或团部，跨省密报、灾害联动或巡回受理初成章法，工矿外围与偏远州县渗透仍较有限。",
+      "3": "内务深入城镇常态运转：全国主要城镇与交通枢纽皆有常驻触角，旅舍核验、民团常规演练或宪政申诉程序成为日常，能切实拖慢激进与分裂风暴的酝酿。",
+      "4": "内务建成全国协同网：依托中央总簿与电报实时通报，编制与纸面文牍浩大，全国范围内的政保监控、民团动员救灾或司法护权运转迅捷有力。",
+      "5": "内务实现全社会深层覆盖：触角深入工坊、学堂、邮亭与基层村镇，庞大经费与常设官僚体系令国家对政治风暴的掌控或疏导达到极致。"
+    },
+    "institution_schools": {
+      "0": "当前无国家常设教育官署，读书识字全凭家境延师、民间私塾或作坊带徒。",
+      "1": "学务尚处样板起步：仅首都与少数省城办起示范学堂或零星教区班，师资奇缺、几名孩童共翻一本旧课本，绝大多数农工子弟仍早早下地进厂。",
+      "2": "学务覆及主要城镇：大中城市各街区建成固定校舍与挂牌学监，市民、熟练工与殷实农户子弟普遍读完初级读写算，偏远乡村校舍尚稀且农忙出勤波动明显。",
+      "3": "学务在县乡连片成网：全国县城与较大乡镇皆设学区并派驻专职教员，课本、黑板与期考走上正轨，青年劳工识字比例大幅攀升，教化同化或改宗在年轻一代肉眼可见。",
+      "4": "学务迈向全面深耕：除极偏僻山区外，适龄孩童入学成常态，分龄分班与算术自然常识齐备，学务督学与课本印刷开销浩大，工厂不愁招到识图算账的技工文员。",
+      "5": "学务达致全境高阶普及：从都会到偏村校舍规整、师资充沛，新生代文盲几近绝迹，教育部与地方学税成为国家最沉重也最深远的长期投入之一。"
+    },
+    "institution_health_system": {
+      "0": "当前无国家常设医卫官署，治病防疫全靠私人医师、街角药铺与民间善堂自理。",
+      "1": "医卫尚处疫区急救起步：仅首都、大港与海运检疫站设少量病房与种痘点，逢烈疫方搭临时隔离棚，广大工矿区与乡镇依旧缺医少药。",
+      "2": "医卫建成省城医院网：主要城市与工业枢纽建起正规综合病房、产科与检疫官，牛痘接种与净水宣导在城区推开，急性烈疫势头趋缓，乡间仍多赖赤脚郎中与游方药商。",
+      "3": "医卫实现市镇诊所常态化：各县市普设医院或签约诊所，公卫督察开始整顿屠宰场、污水沟与厂区粉尘，寻常伤病可得近代医治，婴幼儿成活率显著抬升。",
+      "4": "医卫深入专科与排污护航：结核疗养、妇幼诊室、现代药房与卫生监察覆及县乡，即便重工业煤烟重镇也能大幅压减毒烟恶水之害，医疗拨款与文牍规模浩大。",
+      "5": "医卫织就全境现代屏障：从大都会医学中心到偏村医务室上下贯通，接种、接生、外科与药品供应遍及本土，国民寿数跃升、人口稳健增长，同时医疗财政开支举足轻重。"
+    },
+    "institution_workplace_safety": {
+      "0": "当前无国家常设劳工安全官署，车间矿井防护与工薪全由雇主与工头自定。",
+      "1": "监察尚处寥寥钦差巡视：全国仅屈指可数的工厂视察员乘车巡回大厂，往往人未到而厂主先遮掩，安全规程多停在告示纸面，小厂与偏矿无人问津。",
+      "2": "监察覆及高危大厂矿：工业重省设立劳工监察分局，重点盯防大煤矿、炼铁厂、火药厂与蒸汽织布厂，锅炉年检与皮带护栏在大厂落地，小作坊仍常钻空子。",
+      "3": "监察形成常规巡检问责：视察员分片包干并随时突击查验车间账簿，凡酿矿难或锅炉炸裂必开调查庭追责罚金，工矿致残死亡率明显回落。",
+      "4": "监察建成严密合规体系：绝大多数注册工矿、铁路与港口纳入季度安全核验与工伤赔付簿册，通风、防爆灯与护具成硬规矩，血汗作坊生存空间大为收窄。",
+      "5": "监察实现全境高标严管：国家劳工部、仲裁庭与密集视察员网消除绝大多数工业安全隐患，矿井钢厂虽仍繁重却不再沦为吞人虎口，企业合规支出亦成经营常态。"
+    },
+    "institution_colonial_affairs": {
+      "0": "当前无国家殖民拓殖官署，对外专务通商而疆界保持既定。",
+      "1": "拓殖尚处前哨探路：仅设小型边务处或少数特许商栈，测绘队、传教士与寥寥护卫在边地缓慢立桩，常因补给线长或土著摩擦而进展迟缓。",
+      "2": "拓殖初成商路与据点：成立专门拓殖司并开通定期驿道或邮船班次，前沿筑起木栅要塞、货栈与首批授地办事处，小股移民或资源监工成批进驻。",
+      "3": "拓殖迈向系统化经营：测绘、授地、征税与属地警备连成一体，新占区域迅速划区建镇或铺开矿场种植园与运矿线，本土报刊频现殖民公司招股与招募启事。",
+      "4": "拓殖化为高速扩张机器：殖民部成为显赫大衙，轮船专线、铁路延展与军事护航同步推进，每年新划疆土广袤，母国行政力与文官外派压力陡增。",
+      "5": "拓殖达致帝国巅峰网络：举国官僚与航运资源全速驱动，边疆测绘、安置营、特许矿区与总督府公文紧密咬合，扩张神速，同时母国朝野围绕海外军费与行政透支争论不休。"
+    }
+  },
+  "level_overrides": {
+    "law_secret_police:4": "政保监控已成全国严密网络：中央密档与电报实时通报联动，密探可提前数月瓦解地下印刷所与密谋小组，街头政治串联几乎无处遁形。",
+    "law_secret_police:5": "政保监控渗入社会毛细血管：耳目遍及工坊班组、学堂宿舍与乡间邮亭，人头卡片案卷浩如烟海，任何异动刚露苗头即被掐灭，市面静如止水而人人自危。",
+    "law_okhrana:5": "暗探局监控网覆及全境与海外：双面卧底深植地下社团，相片密档与驻外耳目无缝衔接，革命串联寸步难行，社会笼罩在沉郁猜忌之中。",
+    "law_extraordinary_commission:5": "肃反委员会掌控全境厂矿街区：武装委员与基层检举网密不透风，对反革命与旧富阶层实施铁腕清洗，新政控制力登峰造极而社会氛围极度肃杀。",
+    "law_national_guard:4": "国民警卫队成为全境民防与后备主力：各城镇团部装备齐整、电报联动，战时可迅速动员海量后备兵源，逢水旱风灾亦能第一时间抢险稳局。",
+    "law_national_guard:5": "国民警卫队实现市镇全民民团覆盖：几乎每座市镇均有成建制市民连队与救灾物资库，全民动员潜力、城市中产声势与全境抗灾韧性皆达顶峰。",
+    "law_guaranteed_liberties:4": "宪政护权体系在全国高效运转：独立法庭、申诉公署与新闻豁免深入县乡，绝大多数激进抗议被吸纳进合法政党与议会辩论，街头暴动锐减。",
+    "law_guaranteed_liberties:5": "公民权利保障织就完备法治屏障：诉权、律师辩护、合法集会与独立监察覆盖本土每个角落，暴力骚乱近乎绝迹，民众对国法怀有高度认同。",
+    "law_private_schools:4": "私立学堂网在城镇极度繁盛：文法中学、寄宿公学与专科夜校林立，中产与富裕家庭子女识字率与学术水准一骑绝尘，低薪贫户仍因学费高企而显落差。",
+    "law_private_schools:5": "商业化私校体系达致顶峰：中上阶层享有顶尖师资与现代学科训练，知识分子声势显赫；底层赤贫家庭子弟仍受制于学费门槛，阶层教育鸿沟清晰可见。",
+    "law_private_health_insurance:4": "商业医保与私立疗养体系高度发达：中产与富户保户享受新式外科、药房与优质病房，人均寿数显著跃升；赤贫劳工仅能负担廉价诊次或求助义诊。",
+    "law_private_health_insurance:5": "商业医保市场覆及全境：高财富阶层坐拥顶尖现代医护与疗养院，工业污染危害大幅对冲；底层低薪者仍按保单档次分级就医，贫富寿数仍有明显分野。",
+    "law_worker_protections:3": "劳工监察与最低薪制全面落地：视察员分片突检工矿安全，法定最低工资底线已实打实抬高底层工人的周薪袋，小厂主开始抱怨用工成本攀升。",
+    "law_worker_protections:4": "严密安全合规与高标底薪并行：工矿伤亡锐减，法定底薪紧跟全国常薪上行，工人生活显著宽裕，落后血汗小作坊在人工重负下加速洗牌出清。",
+    "law_worker_protections:5": "全境高标劳权与高额底薪成制：工业安全隐患近乎清零，法定最低工资紧咬全国高产部门均值，劳工收入丰厚，边缘低效企业面临严峻盈利挤压与裁员关停压力。",
+    "law_militarized_police:5": "军事化宪兵织成高压铁网：营房式警署、骑警与武装巡逻遍布全境，任何罢工与动乱瞬间遭到铁血镇压，街面秩序森严冷峻而流血冲突与民怨暗流并存。",
+    "law_colonial_exploitation:4": "殖民榨取机器全速运转：总督府与特许公司大举修筑运矿铁路、扩张种植园与矿井，低廉原料源源回流母国工厂，属地贫富撕裂与原住民反抗暗流愈烈。",
+    "law_colonial_exploitation:5": "帝国资源榨取网达致巅峰：跨洋航运、特许矿区与苛刻税吏紧密咬合，属地沦为母国工业的庞大原料仓，当地工薪受压、本土工业凋敝，骚动风险常年高悬。"
+  },
+  "general_laws": {
+    "law_chiefdom": {"group": "governance", "name": "酋邦制", "compact": "元首由望族酋长凭世系或推举担任，治权循部族旧俗与盟好网络维系，尚未形成近代中央集权官僚"},
+    "law_monarchy": {"group": "governance", "name": "君主制", "compact": "元首由世袭君主担任，王室统绪居国家中枢，宫廷与内阁共理政务，地主与贵族享有传统尊荣"},
+    "law_social_monarchy": {"group": "governance", "name": "社会君主制", "compact": "君主世袭临朝并与议会共治，王室以调和劳资矛盾、推行渐进社会改良为立国号召"},
+    "law_colonial_administration": {"group": "governance", "name": "殖民政府", "compact": "不具独立主权，由宗主国委派总督代行治权，财政与商贸大计听命于宗主国"},
+    "law_presidential_republic": {"group": "governance", "name": "总统共和制", "compact": "主权在民，民选总统兼任国家元首与最高行政长官，按宪制与议会分权制衡"},
+    "law_parliamentary_republic": {"group": "governance", "name": "议会共和制", "compact": "主权在民，议会居国政中心，内阁由议会多数席位产生并对议会负责，执政随党派联盟更迭"},
+    "law_theocracy": {"group": "governance", "name": "神权制", "compact": "教门尊长即为国家元首，政权与教权合而为一，国政兴废与律令悉以教法为纲"},
+    "law_council_republic": {"group": "governance", "name": "委员会共和制", "compact": "政权归劳动平民，由各级工农代表委员会合议执政，工会与劳动阶层居国家政治核心"},
+    "law_corporate_state": {"group": "governance", "name": "法团国家", "compact": "以国家统合的职业行业团体为治理骨架，强令劳资各界在国家纪纲下协同运作"},
+
+    "law_autocracy": {"group": "voting", "name": "独裁制", "compact": "国政大权统于元首一人，无民选议会与选举程序，百官悉承上命施政"},
+    "law_neo_absolutism": {"group": "voting", "name": "新专制主义", "compact": "君主总揽大权并依托近代官僚部院推行富国强兵改革，无民选议会亦无选举程序"},
+    "law_bakufu": {"group": "voting", "name": "幕府", "compact": "政柄归征夷大将军与武家法度，列藩世守领地、武士执兵理政，民间无代议选举"},
+    "law_technocracy": {"group": "voting", "name": "技术治国", "compact": "国政不付普选，而由工程师、学者与专门官僚组成的评议会依学理实效决断"},
+    "law_oligarchy": {"group": "voting", "name": "寡头制", "compact": "国政操于元首与少数权势显贵、豪商地主共议，普通市民与劳农置身选举之外"},
+    "law_organic_regulation": {"group": "voting", "name": "组织法规", "compact": "视社会为各安其分的有机整体，按法规统摄士农工商各业而不设民选议会"},
+    "law_elder_council": {"group": "voting", "name": "长老议会", "compact": "国政由邦族长老按齿德门望合议决断，循祖先惯例理政而不行近代选举"},
+    "law_landed_voting": {"group": "voting", "name": "地产投票", "compact": "选举权仅授贵族、庄园主、教士与资本产业主等有产显贵，无恒产佣工与佃农置身票站之外"},
+    "law_wealth_voting": {"group": "voting", "name": "财产投票", "compact": "选民资格按财产与纳税额划分且富户选票权重远高于常人，赤贫无产者无权投票"},
+    "law_census_voting": {"group": "voting", "name": "资格性选举制", "compact": "须同时满足一定财产与识字门槛方列选民名册，中产与识字技工入场而文盲贫户无票"},
+    "law_universal_suffrage": {"group": "voting", "name": "普选制", "compact": "受接纳的成年国民不论贫富门第皆享平等选票（妇女是否参选另依妇女权利法），底层男工与农夫手握选票"},
+    "law_labour_suffrage": {"group": "voting", "name": "劳工普选", "compact": "选举权专属躬亲劳作的下层与中层受接纳劳动者，贵族与资本家等上层食利阶层不列选民"},
+    "law_anarchy": {"group": "voting", "name": "无政府", "compact": "废除常设中央政府与官僚选举，日常公共事务由基层村社与工坊自由公议自治"},
+    "law_single_party_state": {"group": "voting", "name": "一党制国家", "compact": "选举依期举行但参选候选人悉由唯一合法执政党提出，党务与国家行政紧密一体"},
+
+    "law_subjecthood": {"group": "citizenship", "name": "臣民身份", "compact": "以效忠君主为臣民纽带，不强立单一国族同化，各族依旧俗自治而主体文化仍居尊位"},
+    "law_ethnostate": {"group": "citizenship", "name": "族裔国家", "compact": "仅主体族裔享有完整公民身份与权利，其余各族纵然世居境内、操同一言语亦受严厉排斥"},
+    "law_national_supremacy": {"group": "citizenship", "name": "民族至上", "compact": "主体民族及同血统同语言的近源族群获接纳，其余异族在参政、就职与待遇上皆受排斥"},
+    "law_racial_segregation": {"group": "citizenship", "name": "种族隔离", "compact": "公民接纳以血统祖源大类为界，同祖源文化获接纳，异祖源族群纵使同语同俗仍受隔离压制"},
+    "law_cultural_exclusion": {"group": "citizenship", "name": "文化排斥", "compact": "凡与主体文化共有语言传统或血统源流之一的族群即获一定接纳，全无共源者受压制"},
+    "law_multicultural": {"group": "citizenship", "name": "文化多元", "compact": "各族裔文化在法律面前一律平等接纳，出身与母语无碍参政、任官与日常生计"},
+    "law_official_nationality": {"group": "citizenship", "name": "官方民族性", "compact": "以主体民族为皇权正统典范，强力鼓动同源异族同化归附，殊俗异族仍受制度差别对待"},
+
+    "law_state_religion": {"group": "church", "name": "国教", "compact": "法定单一国教，教会与国家紧密绑定，国教信徒享制度优待，其余异教信徒在公共生活与晋升中受压制"},
+    "law_millet_system": {"group": "church", "name": "米勒特制", "compact": "以伊斯兰为国教，同时准许境内有经异教各立自治教团自理婚丧教务，纳赋守法而不强迫改宗"},
+    "law_people_of_the_book": {"group": "church", "name": "有经人", "compact": "以教法立国，准许犹太教与基督教等有经人自治教务、免服兵役并缴纳宗教赋税，其余教派不享此例"},
+    "law_caesaropapism": {"group": "church", "name": "普世政教合一", "compact": "国教教会直接编为国家官署，神职任免尽听君命，国教至尊而异教信徒承受制度压制"},
+    "law_freedom_of_conscience": {"group": "church", "name": "信仰自由", "compact": "仍奉传统国教为主流，同时宽容同源教派合法礼拜并行，唯异源宗教信徒略受差别限制"},
+    "law_total_separation": {"group": "church", "name": "完全分离", "compact": "政教彻底分家，国家不崇不抑任何宗教，各教信徒与无神论者在国法面前一律平等"},
+    "law_state_atheism": {"group": "church", "name": "国家无神论", "compact": "以无神论为官方立国立场，排斥教会干预公共事务，无神论者获宗教完全接纳而传统教徒承受制度扣分"},
+
+    "law_hereditary_bureaucrats": {"group": "bureaucracy", "name": "世袭官僚制", "compact": "官职俸禄依门第父死子继，极大壮大世袭地主权势，行政效率与全国征税触角受旧制牵绊"},
+    "law_appointed_bureaucrats": {"group": "bureaucracy", "name": "任命官僚制", "compact": "官员由中央考选委派、按俸供职，增强知识分子声势并显著提升国家征税与文牍统摄力"},
+    "law_elected_bureaucrats": {"group": "bureaucracy", "name": "选举官僚制", "compact": "地方理事官由本地选民公举产生，壮大城市小资产阶级并大幅减轻维系国家公共机构的行政负担"},
+    "law_crownland_diets": {"group": "bureaucracy", "name": "王冠领地议会", "compact": "地方行政委诸传统行省贵族议会，各邦领地保留浓厚自治惯例与贵族特权"},
+    "law_military_bureaucrats": {"group": "bureaucracy", "name": "军事官僚", "compact": "文武合流，中高级行政官职多由军官校尉擢任，政令如军令般直下而军方权势大张"},
+    "law_communal_administration": {"group": "bureaucracy", "name": "集体参政", "compact": "基层行政由工人自治团体经办，中央庶务交由公举代表合议统筹，削弱旧官僚阶层"},
+
+    "law_peasant_levies": {"group": "army", "name": "征召农兵", "compact": "常备职业军规模有限，战时由贵族军官向乡野大批征发农夫编营，训练粗浅而地主权势颇重"},
+    "law_professional_army": {"group": "army", "name": "职业军队", "compact": "国养精练常备职业兵团，将士以行伍为终身之业，军官集团政治声望显赫、战备训练精良"},
+    "law_national_militia": {"group": "army", "name": "国家民兵", "compact": "平日仅留小规模常备军，战时依托各州动员海量志愿乡土民兵御敌，军费较省且制衡军阀化"},
+    "law_mass_conscription": {"group": "army", "name": "大规模征兵", "compact": "庞大常备军配以全民义务兵役预备队，一朝开战即可迅速动员百万适龄男丁转入总体战"},
+    "law_revolutionary_guard": {"group": "army", "name": "革命卫队", "compact": "以工人民兵为骨干、军官由士卒推举，士兵与劳动阶级同心，担负保卫新政与御侮重任"},
+    "law_warrior_caste": {"group": "army", "name": "武士阶级", "compact": "持兵征战属世袭武士阶层专职特权，平民专司耕织商贾而无佩刀从军之权"},
+
+    "law_diplomatic_navy": {"group": "navy", "name": "外交舰队", "compact": "海军侧重远洋巡弋、护侨示威与列强港口访问，以舰影炮口撑起外交威望"},
+    "law_professional_navy": {"group": "navy", "name": "主力舰队", "compact": "倾力建造并常备决战型重炮主力战舰，以夺取制海权、震慑列强舰队为首要方略"},
+    "law_merchant_navy": {"group": "navy", "name": "商业海军", "compact": "舰队编成偏重巡洋护航与补给护运，全力护持跨海商路与海外粮货畅通"},
+    "law_jeune_ecole": {"group": "navy", "name": "绿水学派", "compact": "偏重轻快鱼雷艇、巡洋舰与近海袭扰战法，以小博大破袭敌方商路与巨舰"},
+
+    "law_traditionalism": {"group": "economy", "name": "传统主义", "compact": "前工业自给格局为主，缺乏近代资本市场与投资池，各省地方市场彼此割裂、官府统制薄弱"},
+    "law_agrarianism": {"group": "economy", "name": "农本主义", "compact": "以农林立国，允许官民合建与补贴，投资资金主要由庄园地主与农户驱动并倾向农牧拓垦"},
+    "law_interventionism": {"group": "economy", "name": "经济干预", "compact": "私营工商为主体，同时国家保留兴建官营厂路、对关键产业发放财政补贴或国有化调控之权"},
+    "law_laissez_faire": {"group": "economy", "name": "自由放任", "compact": "市场与私营资本全力主导，国家退出私企补贴并推动官厂民营化，资本家投资热情高涨、借贷成本低廉"},
+    "law_command_economy": {"group": "economy", "name": "计划经济", "compact": "国家官僚直接掌控工矿与铁路经营权，盈亏归公帑统筹分配，侧重国家指令建设与内向自足"},
+    "law_cooperative_ownership": {"group": "economy", "name": "合作社所有制", "compact": "工厂与农场归在职劳工集体持股共有，经营盈余直接分红给一线工人与农户，取代私人资本家独享股息"},
+    "law_extraction_economy": {"group": "economy", "name": "盘剥经济", "compact": "殖民榨取型体制，一切工矿与赋税安排尽服务于竭力敛聚财富与原料输往宗主国"},
+    "law_industry_banned": {"group": "economy", "name": "禁止工业", "compact": "尊崇传统农耕手艺，国家法度取缔重工业与大机器生产，社会维系田园与手工作坊风貌"},
+
+    "law_mercantilism": {"group": "trade", "name": "重商主义", "compact": "奉行奖出限入，鼓励本国货品低税外销倾销，同时对洋货进口设较高关税壁垒以积累金银顺差"},
+    "law_protectionism": {"group": "trade", "name": "贸易保护", "compact": "对进出口双向设防加征较高关税，既挡外来廉价制成品冲垮本国幼稚工业，也防煤铁粮等紧缺原料外流"},
+    "law_free_trade": {"group": "trade", "name": "自由贸易", "compact": "全面撤除关税壁垒、敞开关口任凭百货跨海流通，商行吞吐大增而国库放弃关税进项"},
+    "law_isolationism": {"group": "trade", "name": "孤立主义", "compact": "断绝常规对外商贸往来，国内生产与消费全数闭环自足，民间无从经海路进出口大宗货品"},
+    "law_canton_system": {"group": "trade", "name": "广州一口通商", "compact": "将一切外洋商船限定于广州单一通商口岸，由官定行商专司验货纳税与对外贸易"},
+    "law_sakoku": {"group": "trade", "name": "锁国", "compact": "严控海禁与对外交往，绝大部分口岸封闭谢客，仅留极窄官控窗口以维系旧秩序自给"},
+
+    "law_consumption_based_taxation": {"group": "taxation", "name": "消费税制", "compact": "几乎不向百姓直征田赋或所得税，国库全靠对烟酒茶糖等日用商品加征消费税维系，行政权威消耗较重"},
+    "law_land_based_taxation": {"group": "taxation", "name": "土地税制", "compact": "前工业农业税制，财政大宗取自乡间自给农的田赋与地税，工商业资本与高薪红利课税极轻"},
+    "law_per_capita_based_taxation": {"group": "taxation", "name": "人均税制", "compact": "工业化前期过渡税制，面向全体劳动者与农户按人头定额收税并辅以低额薪资所得税，底层工农税负感最重"},
+    "law_proportional_taxation": {"group": "taxation", "name": "比例税制", "compact": "告别旧式人头苛捐，按统一税率同时向各阶层工薪与企业股息红利征税，中上产分担国库开支"},
+    "law_graduated_taxation": {"group": "taxation", "name": "累进税制", "compact": "近代高累进税制，重课资本家与地主的高额红利分红、大幅减轻底层工薪税负，为现代福利与财政筹资"},
+
+    "law_serfdom": {"group": "land", "name": "农奴制", "compact": "农民在人身上固着于庄园田土、无法自由迁徙进城做工，须向领主服无偿劳役，地主掌控绝对乡土权势"},
+    "law_tenant_farmers": {"group": "land", "name": "佃农", "compact": "农民享有人身自由、可离乡进城谋生，但农地仍归地主豪绅所有，耕种者须缴地租，地主政治能量仍强"},
+    "law_homesteading": {"group": "land", "name": "宅地法", "compact": "耕者可就所垦荒地与农庄申领自有产权，大批独立自耕农崛起，大幅壮大乡村民众政治力量、削弱庄园贵族"},
+    "law_peasant_proprietorship": {"group": "land", "name": "农民产权", "compact": "农地多归独立小农与中等农场主自有，地主垄断瓦解，乡间盛行精耕细作的自耕小农格局"},
+    "law_commercialized_agriculture": {"group": "land", "name": "商品化农业", "compact": "农地与工商产业同等流入资本市场，金融区投资经营大型农场、雇佣农业工人（农工可参与工会）"},
+    "law_collectivized_agriculture": {"group": "land", "name": "集体化农业", "compact": "农地编为集体合营农场由农民共同耕作、按劳分配收成，取代私人庄园与地主收租"},
+    "law_manorialism": {"group": "land", "name": "庄园制", "compact": "农地属世袭豪门领主，佃农虽可自由移徙，仍须为庄园主承担无偿徭役以换取耕作份地"},
+    "law_latifundias": {"group": "land", "name": "大庄园制", "compact": "广袤农地集中于少数巨型庄园主之手，农忙时大批雇佣微薪日工劳作，乡间贫富极为悬殊"},
+    "law_expanded_latifundias": {"group": "land", "name": "扩大大庄园制", "compact": "国家进一步准许大庄园兼并拓产，微薪农业日工队伍庞大，庄园主垄断地方土地与出口农产"},
+
+    "law_outlawed_dissent": {"group": "speech", "name": "异议非法", "compact": "朝野舆论须与国是一致，批评政局之言论刊物悉以悖逆论罪究办，异见书报转入地下"},
+    "law_censorship": {"group": "speech", "name": "出版物审查", "compact": "容许合法报刊印行，但社论与书稿须先经官署审阅删节方准付梓，街头政治集会受严密卡控"},
+    "law_right_of_assembly": {"group": "speech", "name": "集会权", "compact": "公民依法享有和平集会与公开评议时政之权，报馆可针砭时弊、社团可依规借广场议事"},
+    "law_protected_speech": {"group": "speech", "name": "言论保护", "compact": "言论与出版自由受宪制明文保护，报刊、学者与反对派得以畅所欲言、自由传布新思潮"},
+    "law_free_speech": {"group": "speech", "name": "言论自由", "compact": "言论与出版自由受法律保障，报刊与民众得以公开评议国政与社会百态"},
+
+    "law_combination_acts": {"group": "labor_assoc", "name": "结社法", "compact": "严厉取缔一切劳工工会与工人串联的禁令法（名曰结社法实为禁结社），工人抱团议薪属违法受究，易催生地下激进暗流"},
+    "law_guild_system": {"group": "labor_assoc", "name": "行会制度", "compact": "由传统工艺与商业师傅行会垄断各业准入，须入行会方得执业开业，护持旧式匠帮规矩而异于近代产业工会"},
+    "law_anti_strike_laws": {"group": "labor_assoc", "name": "反罢工法", "compact": "准许工人成立合法互助工会并商议待遇，但明令取缔停工罢工与集体抵制，违规罢工即遭官署弹压"},
+    "law_right_to_associate": {"group": "labor_assoc", "name": "组织工会权", "compact": "劳工享有自由筹建独立工会、集体谈判与依法罢工之权，工会成为厂矿与议场举足轻重的政治力量"},
+    "law_corporatized_unions": {"group": "labor_assoc", "name": "法团化工会", "compact": "工会被收编纳入国家直接节制的行业体系，强令劳资协同合作，既压制激进罢工又令民生波动直指政权"},
+    "law_factory_councils": {"group": "labor_assoc", "name": "工厂委员会", "compact": "由一线工人公举的工厂委员会接管车间管理与生产事务，取代旧式资本家经理班子"},
+
+    "law_child_labor_allowed": {"group": "children", "name": "允许童工", "compact": "国家对童工无年龄与行业限制，穷家孩童广泛进入纺织厂、煤矿与农庄贴补家用，工伤与失学颇为常见"},
+    "law_restricted_child_labor": {"group": "children", "name": "限制童工", "compact": "法律将孩童清出高危重机器车间并缩短工时，但孩童仍可在农活与轻巧杂务中帮工，受教育时间随之增多"},
+    "law_compulsory_primary_school": {"group": "children", "name": "义务小学", "compact": "适龄孩童依法须入小学读书数年、彻底告别车间与矿井，童工绝迹而家庭短期劳力微减、长远识字率大升"},
+    "law_child_labor_forbidden": {"group": "children", "name": "禁止童工", "compact": "适龄孩童全面退出厂矿劳役转入课堂受教，家庭专注培育后代识字技能"},
+
+    "law_no_womens_rights": {"group": "women", "name": "法定监护", "compact": "妇女在法律上隶属父亲或丈夫监护，无独立财产权与选举权，专司家务育儿、社会出生率偏高而职场女工稀少"},
+    "law_women_in_the_fields": {"group": "women", "name": "女性耕作", "compact": "女性除操持家务外广泛参与田间农事与乡间副业，但在财产继承与公共参政上仍受传统礼法约束"},
+    "law_women_own_property": {"group": "women", "name": "有产妇女", "compact": "法律赋予已婚与未婚女性独立持有、继承与处分财产的民事权利，但尚未开放女性选举权，进厂务工仍属少数"},
+    "law_women_in_the_workplace": {"group": "women", "name": "女性工作", "compact": "大批女性合法走出家门进入纺织厂、邮局、商铺与写字间成为领薪职员，全国劳力大增、生育率随之渐趋回落"},
+    "law_womens_suffrage": {"group": "women", "name": "妇女选举权", "compact": "女性既可全面投身职场又依法享有与男性平等的选举投票权，标志近代两性平权步入新纪元"},
+
+    "law_no_migration_controls": {"group": "migration", "name": "无移民控制", "compact": "国境对人口进出敞开无阻，无论何种族群信仰皆可自由迁入谋生或远赴海外，口岸与新辟省区移民流动极活"},
+    "law_migration_controls": {"group": "migration", "name": "移民控制", "compact": "口岸按文化与宗教接纳度筛查跨国移民，受本国法律接纳的族群可获准迁入，其余异族则被挡在国门之外"},
+    "law_closed_borders": {"group": "migration", "name": "关闭边境", "compact": "国境全面封控人口迁徙，既拒外来移民入境，也严控本国百姓出洋外迁与跨州流动"},
+
+    "law_slavery_banned": {"group": "slavery", "name": "禁止蓄奴", "compact": "蓄奴与人口买卖在全境明文废绝，一切劳作均须以自由雇佣或自耕形式进行"},
+    "law_debt_slavery": {"group": "slavery", "name": "债务奴隶制", "compact": "无需跨海贩奴，本国极度赤贫或破产抵债的底层民众会被债主收为债奴，身陷无薪苦役"},
+    "law_slave_trade": {"group": "slavery", "name": "奴隶贸易", "compact": "准许跨国购入并转运奴隶补充本国种植园与矿场劳力，蓄奴港市与庄园经济深度依赖奴隶市场"},
+    "law_legacy_slavery": {"group": "slavery", "name": "遗留奴隶制", "compact": "海外购奴已停、自由州无蓄奴，但既有蓄奴州内的奴隶身份仍在种植园世代沿袭，南北制度裂痕深重"},
+    "law_colonial_slavery": {"group": "slavery", "name": "殖民地奴隶制", "compact": "本土已并入州实行自由雇佣，唯海外未并入殖民地仍保留蓄奴与种植园奴隶劳作"},
+
+    "law_strict_edo_system": {"group": "edo", "name": "严格等级秩序", "compact": "士农工商身份世袭森严，衣食宅制与执业皆受法度严管，平民终生无由跻身武士之列"},
+    "law_intermediate_edo_system": {"group": "edo", "name": "松动等级秩序", "compact": "传统身份壁垒渐次松动，殷实富商与豪农得以输财纳捐获得下级武士身份与体面"},
+    "law_lax_edo_system": {"group": "edo", "name": "宽松等级秩序", "compact": "昔日武士专任的不少职司渐向平民开放，旧式奢靡与职业禁令仅择重违者偶加究治"},
+
+    "law_hindu_caste_enforced": {"group": "caste", "name": "实施种姓制度", "compact": "种姓等级写进国法并由官署强制施行，婚姻、执业与社会升沉牢牢锁死在出身种姓之内"},
+    "law_hindu_caste_codified": {"group": "caste", "name": "种姓制度法典化", "compact": "国家法典明文认许种姓秩序并编入名册，传统等级深刻制约各阶层的就职与社会流动"},
+    "law_hindu_caste_not_enforced": {"group": "caste", "name": "不实施种姓制度", "compact": "国法卸除对种姓流动的强制束缚，但乡里世俗礼俗中的种姓隔膜与习惯歧视犹然留存"},
+    "law_affirmative_action": {"group": "caste", "name": "平权法案", "compact": "国家主动颁行扶助倾斜之政，为昔日见摈于外的边缘阶层与族群敞开就学、任官与上进之门"}
+  }
+}

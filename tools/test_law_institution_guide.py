@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""机构与法律运作实态知识库 (data/law_institution_guide.json + law_guide.py) 离线单测。
+
+覆盖:
+  1. JSON 结构完整性与全部 152 条原版/DLC 法律 100% 覆盖 (对照 journal.LAW_NAMES 与 constitution_clauses.json);
+  2. 7 大机构 × 0~5 级阶梯全覆盖 + 特例覆写有效;
+  3. 严格正向表述与零管道词/零游戏数值腔扫描 (对齐 test_prompt_audit.py 的禁用词正则);
+  4. 完整版 / 精简版渲染、0 级民间替代图景、未并入领地边界提示、mod 未知法律平滑回退。
+
+用法: python tools/test_law_institution_guide.py
+"""
+import json
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+import journal  # noqa: E402
+import law_guide as LG  # noqa: E402
+
+# 与 tools/test_prompt_audit.py 对齐的禁用词正则
+FORBIDDEN = {
+    "A 数据管道词/考据腔": re.compile(
+        r"以资料为准|以资料为限|以资料给出为准|以资料原文|照抄资料|照录资料|"
+        r"资料未给出|资料未写明|资料未保留|以给定资料为限|"
+        r"数据缺失的内容|数据缺失时|相应内容简写|简写或略去|"
+        r"史料未|见载|档案|册上|客观平实"),
+    "B 元指令残留": re.compile(
+        r"风格化估算|当地死亡情形|按当地死亡情形|数据未载|档位可查|"
+        r"程序端|提示词|提示行"),
+    "C 负向措辞": re.compile(
+        r"不要|请勿|禁止|避免|切勿|不得|严禁|不可|勿|不另"),
+    "D 样本工程词": re.compile(
+        r"样本州|人群样本|人物样本|工人样本|受访样本|兵源样本"),
+    "E 游戏数值/引擎腔": re.compile(
+        r"[+\-−]\d+(?:\.\d+)?%|\bSoL\b|\bPop\b|\bIG\b|modifier|修正值|行政力点数"),
+}
+
+# 游戏官方固有法律名称里本身含「禁止」的 3 个法名豁免 (仅豁免 name 字段本身, 不豁免说明正文)
+OFFICIAL_NAME_EXEMPT = {"law_industry_banned", "law_child_labor_forbidden", "law_slavery_banned"}
+
+FAIL = []
+
+
+def check(cond, msg):
+    if not cond:
+        FAIL.append(msg)
+        print(f"  FAIL  {msg}")
+    return cond
+
+
+def scan_text(where, text):
+    if not isinstance(text, str):
+        return
+    for label, rx in FORBIDDEN.items():
+        m = rx.search(text)
+        if m:
+            check(False, f"[{label}] {where}: 命中「{m.group(0)}」 -> {text}")
+
+
+def main():
+    g = LG.load_guide()
+    check(bool(g), "law_institution_guide.json 加载为空")
+
+    print("[1] 152 条法律 100% 覆盖校验")
+    cc = json.load(open(os.path.join(ROOT, "data", "constitution_clauses.json"), encoding="utf-8"))
+    expected_laws = set(journal.LAW_NAMES.keys()) | set(cc.keys())
+    inst_laws = g.get("institution_laws") or {}
+    gen_laws = g.get("general_laws") or {}
+    covered = set(inst_laws.keys()) | set(gen_laws.keys())
+    missing = sorted(expected_laws - covered)
+    overlap = sorted(set(inst_laws.keys()) & set(gen_laws.keys()))
+    check(not missing, f"缺失法律 ({len(missing)}): {missing[:15]}")
+    check(not overlap, f"机构法与非机构法重复 ({len(overlap)}): {overlap}")
+    print(f"      已覆盖 {len(covered)} 条法律 (机构法 {len(inst_laws)} + 非机构法 {len(gen_laws)})")
+
+    print("[2] 7 大机构元数据与 0~5 级阶梯校验")
+    meta = g.get("institution_meta") or {}
+    levels = g.get("institution_levels") or {}
+    check(set(LG.INSTITUTION_ORDER) == set(meta.keys()), "institution_meta 键集与 INSTITUTION_ORDER 不符")
+    for ik in LG.INSTITUTION_ORDER:
+        check(ik in levels, f"institution_levels 缺 {ik}")
+        for lv in range(6):
+            txt = (levels.get(ik) or {}).get(str(lv), "")
+            check(len(txt) >= 18, f"{ik} 等级 {lv} 说明过短: {txt!r}")
+        zlaw = (meta.get(ik) or {}).get("default_zero_law")
+        check(zlaw in inst_laws and inst_laws[zlaw].get("is_zero") is True,
+              f"{ik} 默认 0 级法异常: {zlaw!r}")
+    for ov_k, ov_v in (g.get("level_overrides") or {}).items():
+        lk, lv_s = ov_k.split(":", 1)
+        check(lk in inst_laws, f"level_overrides 引用未知法 {lk}")
+        check(lv_s in {"0", "1", "2", "3", "4", "5"}, f"level_overrides 非法等级 {lv_s}")
+        check(len(ov_v) >= 20, f"level_overrides[{ov_k}] 过短")
+
+    print("[3] 全量文案正向表述 / 无管道词 / 无游戏数值腔扫描")
+    for ik, m in meta.items():
+        for fk in ("scope_incorporated", "scope_unincorporated"):
+            scan_text(f"meta[{ik}].{fk}", m.get(fk, ""))
+    for lk, info in inst_laws.items():
+        if lk not in OFFICIAL_NAME_EXEMPT:
+            scan_text(f"inst[{lk}].name", info.get("name", ""))
+        for fk in ("operator", "mechanism", "compact"):
+            scan_text(f"inst[{lk}].{fk}", info.get(fk, ""))
+        for idx, anc in enumerate(info.get("scene_anchors") or []):
+            scan_text(f"inst[{lk}].anchor[{idx}]", anc)
+    for ik, lmap in levels.items():
+        for lv_s, txt in lmap.items():
+            scan_text(f"levels[{ik}][{lv_s}]", txt)
+    for ov_k, txt in (g.get("level_overrides") or {}).items():
+        scan_text(f"override[{ov_k}]", txt)
+    for lk, info in gen_laws.items():
+        if lk not in OFFICIAL_NAME_EXEMPT:
+            scan_text(f"gen[{lk}].name", info.get("name", ""))
+        scan_text(f"gen[{lk}].compact", info.get("compact", ""))
+
+    print("[4] 渲染逻辑与边界行为校验 (法兰西 1836 实景)")
+    fr_laws = [
+        "law_monarchy", "law_wealth_voting", "law_cultural_exclusion",
+        "law_freedom_of_conscience", "law_appointed_bureaucrats",
+        "law_professional_army", "law_professional_navy", "law_national_guard",
+        "law_interventionism", "law_protectionism", "law_per_capita_based_taxation",
+        "law_peasant_proprietorship", "law_colonial_resettlement",
+        "law_dedicated_police", "law_public_schools", "law_no_health_system",
+        "law_censorship", "law_no_workers_rights", "law_child_labor_allowed",
+        "law_women_own_property", "law_poor_laws", "law_no_migration_controls",
+        "law_colonial_slavery", "law_combination_acts",
+    ]
+    fr_insts = {
+        "institution_colonial_affairs": 1,
+        "institution_home_affairs": 1,
+        "institution_police": 1,
+        "institution_schools": 2,
+        "institution_social_security": 1,
+    }
+    cards = LG.render_all_institutions_block(fr_laws, fr_insts, incorporated=True)
+    check(len(cards) == 7, f"7 大机构完整块应为 7 行, 实得 {len(cards)}")
+    blob = "\n".join(cards)
+    check("济贫院" in blob and "选民" in blob, "济贫法缺少济贫院/选民核心机制")
+    check("制服巡警" in blob and "定线步巡" in blob, "专职警察缺少制服步巡机制")
+    check("市民" in blob and "救灾" in blob, "国民警卫队缺少市民民团与救灾机制")
+    check("无卫生系统" in blob and "私人医师" in blob and "街角药铺" in blob,
+          "0 级无卫生系统未输出民间替代图景")
+    check("无劳动者权利" in blob and "厂主" in blob,
+          "0 级无劳动者权利未输出雇主自定图景")
+    # 核对无裸「1级/2级」与无「初具雏形」空洞词
+    check("初具雏形" not in blob and "有限运转" not in blob, "仍残留旧版通用空洞档位词")
+
+    # 未并入领地边界
+    col_cards = LG.render_all_institutions_block(fr_laws, fr_insts, incorporated=False)
+    check(len(col_cards) == 8 and "尚未完全并入本土" in col_cards[0],
+          "未并入领地未输出顶部正向边界提示")
+
+    # 特例覆写: 秘密警察 5 级 vs 保障自由 5 级
+    sp5 = LG.render_institution_card("institution_home_affairs", "law_secret_police", 5)
+    gl5 = LG.render_institution_card("institution_home_affairs", "law_guaranteed_liberties", 5)
+    check("毛细血管" in sp5 and "人人自危" in sp5, f"秘密警察 5 级特例未生效: {sp5}")
+    check("法治屏障" in gl5 and "高度认同" in gl5, f"保障自由 5 级特例未生效: {gl5}")
+
+    # 精简卡 & 非机构法律分组渲染
+    econ_lines = LG.render_law_group_lines(fr_laws, ("economy", "trade", "taxation"))
+    check(len(econ_lines) == 3, f"经济三法行数异常: {econ_lines}")
+    check("经济干预" in econ_lines[0] and "贸易保护" in econ_lines[1] and "人均税制" in econ_lines[2],
+          f"经济三法渲染内容异常: {econ_lines}")
+
+    # 未知 mod 法律平滑回退
+    mod_note = LG.render_law_note("law_mod_custom_tax", loc={
+        "law_mod_custom_tax": "特设盐税法",
+        "law_mod_custom_tax_desc": "由盐务官署统一专卖食盐以充国库。",
+    })
+    check(mod_note == "特设盐税法——由盐务官署统一专卖食盐以充国库", f"mod 回退异常: {mod_note!r}")
+
+    print()
+    if FAIL:
+        print(f"共 {len(FAIL)} 项失败")
+        return 1
+    print(f"全部通过 ({len(covered)} 条法律 × 7 机构 0~5 级, 零负向/零管道词/零数值腔)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

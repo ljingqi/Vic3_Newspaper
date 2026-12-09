@@ -60,6 +60,7 @@ tools/*
 !tools/test_papal2_9issues.py
 !tools/test_movement_vividness.py
 !tools/test_movie_script.py
+!tools/test_law_institution_guide.py
 !tools/repair_war_goal_nl.py
 Source/
 
