@@ -183,18 +183,28 @@ def main():
     )
     check(pms == ["风帆拖网渔船", "风帆货运港口"], f"PM 动力显性化/过滤异常: {pms!r}")
 
-    # 5b. 报纸经济/内政/失业/医疗挂载
+    # 5b. 报纸经济/内政/失业/医疗挂载: 仅当年该法律修改时才附带知识库说明, 未修改不冗余铺陈
     sample_raw = json.load(open(os.path.join(ROOT, "output", "法兰西", "data", "raw_1836.json"), encoding="utf-8")) \
         if os.path.exists(os.path.join(ROOT, "output", "法兰西", "data", "raw_1836.json")) else {
             "year": 1836, "player": "法兰西", "capital": "巴黎", "currency": "法郎",
-            "active_laws": fr_laws, "laws_enacted": ["law_poor_laws"], "laws_repealed": [],
-            "laws_in_progress": [{"law": "law_proportional_taxation", "phase_zh": "审议",
-                                  "start_date": "1836.2.1", "replace_law": "law_per_capita_based_taxation"}],
+            "active_laws": fr_laws, "laws_enacted": [], "laws_repealed": [],
+            "laws_in_progress": [],
             "gdp": 12000000, "pop": 33000000, "sol": 10.5, "literacy": "47.9%",
         }
-    econ_txt = journal.render_econ(sample_raw)
-    check("经济干预" in econ_txt and "贸易保护" in econ_txt and "人均税制" in econ_txt,
-          f"报纸经济栏未注入经济/贸易/税制说明: {econ_txt[-300:]!r}")
+    unchanged_raw = dict(sample_raw, laws_enacted=[], laws_repealed=[])
+    econ_unchanged = journal.render_econ(unchanged_raw)
+    check("经济体制：" not in econ_unchanged and "贸易政策：" not in econ_unchanged and "税收制度：" not in econ_unchanged,
+          f"报纸经济栏在无修法年份仍输出法律知识库: {econ_unchanged[-300:]!r}")
+    changed_econ_raw = dict(sample_raw, laws_enacted=["law_protectionism"], laws_repealed=["law_mercantilism"])
+    econ_changed = journal.render_econ(changed_econ_raw)
+    check("贸易政策：贸易保护" in econ_changed and "经济体制：" not in econ_changed and "税收制度：" not in econ_changed,
+          f"报纸经济栏未仅针对当年修改法律输出说明: {econ_changed[-300:]!r}")
+    # 失业/民生: 福利法当年未改时不加知识库卡, 当年改为济贫法时才加
+    uni_unchanged = journal.render_unemployed(unchanged_raw)
+    check("济贫院" not in uni_unchanged, f"失业栏在无修法年份仍输出济贫法知识库卡: {uni_unchanged[-300:]!r}")
+    if unchanged_raw.get("unemployed_interview"):
+        uni_changed = journal.render_unemployed(dict(sample_raw, laws_enacted=["law_poor_laws"], laws_repealed=[]))
+        check("济贫院" in uni_changed, f"失业栏在当年改施济贫法时未输出知识库卡: {uni_changed[-300:]!r}")
     pol_sample = dict(sample_raw)
     pol_sample["laws_enacted"] = ["law_poor_laws"]
     pol_sample["laws_in_progress"] = [{"law": "law_proportional_taxation", "phase_zh": "审议",
