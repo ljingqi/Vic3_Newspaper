@@ -10659,9 +10659,19 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
             f"{o0.get('leader_ideology') or '温和'}，势力约{o0.get('clout_pct')}%）")
     if ldr_bits:
         lead.append("庙堂党争人物：" + "；".join(ldr_bits) + "。")
-    amends = [a.get("name") for a in (snap.get("active_amendments") or []) if a.get("name")]
-    if amends:
-        lead.append("现行宪法附则：" + "、".join(amends[:3]) + "。")
+    raw_amends = [a for a in (snap.get("active_amendments") or []) if isinstance(a, dict) and a.get("name")]
+    if raw_amends:
+        dop_ams = [a for a in raw_amends if dop and a.get("law_key") == dop]
+        if dop_ams:
+            try:
+                import constitution as _const
+                fused_dop, _ = _const.render_law_clause(dop, snap, amendments=dop_ams)
+                if fused_dop:
+                    lead.append(f"现行选举成文条文：{fused_dop}")
+            except Exception:
+                pass
+        am_names = [a.get("name") for a in raw_amends[:3]]
+        lead.append("现行宪法附则：" + "、".join(am_names) + "。")
 
     # ---------- 2. gate: 选民门槛与族群政力卡 ----------
     gate = [f"记者本次探访{st_zh}。"]

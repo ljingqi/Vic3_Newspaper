@@ -1,0 +1,1015 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""多文体宪法引擎与修正案正文融合模块 (constitution.py)
+
+架构分层:
+  1. 文体路由 (resolve_constitution_style):
+     依 (文化圈, 政体类别, 权力分配, 时代档位, 一党意识形态) 确定性路由至 7 大宪政文体:
+       - modern_statute        近代/现代宪政法典体 (法国宪章/拿破仑法典/欧美现代宪法)
+       - classical_imperial    中华律令钦定体 (大清会典/钦定宪法大纲/武家法度)
+       - royal_edict           王廷敕令体 (欧陆旧制王家敕令/奥斯曼御前敕令, 零中式官署词)
+       - theocratic_canon      神权教法体 (教宗国宗座宪章/宗教教法典章)
+       - revolutionary_charter 革命根本法体 (委员会共和国/公社根本法)
+       - organic_state         法团国家纲领体 (法团国家/右翼一党国家纲领)
+       - tribal_custom         部族盟约祖制体 (酋邦/长老议事传统惯例)
+  2. 动态宪政词槽 (resolve_constitution_lexicon):
+     确定性派生 {SUBJECT}(人民/公民/臣民/教民/部众/国民)、{COUNTRY}、{STATE}、
+     {RULER}、{GOVERNMENT}、{AUTHORITY}、{UPPER_CHAMBER}、{LOWER_CHAMBER}、
+     {STATE_RELIGION}、{GENDER_QUAL}、{FREE_QUAL}、{VOTER_GROUP} 等 17 槽位。
+  3. 跨法条联动 + 三层修正案融合 (render_law_clause):
+     - 跨法条: 选举法 × 妇女权利法 (law_womens_suffrage) × 奴隶制; 君主制 × 专制/立宪; 政教 × 具体国教。
+     - Tier 1 (rewrite): 槽位覆写或主句重铸 (200法郎选举权、投票年龄、11条一党主导、两级间接选举、法团提名偏向)。
+     - Tier 2 (inline): 同文体第二款/但书自然续接进正文 (53条实体修正案)。
+     - Tier 3 (standalone): 独立增修专条、政治让步、局势附注及第三方 Mod 未知修正案后置呈现。
+  4. 向后兼容:
+     完整保留 journal.constitution_payload / constitution_sections / write_constitution_json
+     既有字段与签名，同时提供中文日期格式 (1836年1月1日)、动态总题与融合溯源标记。
+
+CLI:
+  python constitution.py rebuild <国家名|--all>   从已有 data/raw_<年>.json 秒级回刷 constitution_<年>.json
+"""
+
+import glob
+import json
+import os
+import re
+import sys
+
+_ROOT = os.path.dirname(os.path.abspath(__file__))
+_DATA_DIR = os.path.join(_ROOT, "data", "constitution")
+_STYLES_DIR = os.path.join(_DATA_DIR, "styles")
+
+STYLE_IDS = (
+    "modern_statute",
+    "classical_imperial",
+    "royal_edict",
+    "theocratic_canon",
+    "revolutionary_charter",
+    "organic_state",
+    "tribal_custom",
+)
+
+# 旧法键别名 (与 law_guide.py 保持一致)
+_LAW_ALIASES = {
+    "law_public_schools_only": "law_public_schools",
+    "law_rights_of_workers": "law_worker_protections",
+    "law_free_speech": "law_protected_speech",
+    "law_child_labor_forbidden": "law_compulsory_primary_school",
+}
+
+_AUTOCRATIC_DOPS = frozenset({
+    "law_autocracy",
+    "law_neo_absolutism",
+    "law_oligarchy",
+    "law_bakufu",
+    "law_elder_council",
+    "law_technocracy",
+    "law_organic_regulation",
+})
+
+_ELECTORAL_DOPS = frozenset({
+    "law_landed_voting",
+    "law_wealth_voting",
+    "law_census_voting",
+    "law_universal_suffrage",
+    "law_labour_suffrage",
+})
+
+_ACTIVE_SLAVERY_LAWS = frozenset({
+    "law_slave_trade",
+    "law_legacy_slavery",
+    "law_debt_slavery",
+})
+
+_GOVERNANCE_LAWS = frozenset({
+    "law_chiefdom", "law_monarchy", "law_social_monarchy",
+    "law_colonial_administration", "law_presidential_republic",
+    "law_parliamentary_republic", "law_theocracy",
+    "law_council_republic", "law_corporate_state",
+})
+
+_CN_NUM = ("", "一", "二", "三", "四", "五", "六", "七", "八", "九")
+
+_LEXICON_CACHE = None
+_STYLE_CACHE = {}
+_AMENDMENTS_CACHE = None
+_OFFLINE_GROUP_CACHE = None
+
+_GUIDE_TO_LAWGROUP = {
+    "governance": ("lawgroup_governance_principles", "治理原则"),
+    "voting": ("lawgroup_distribution_of_power", "权力分配"),
+    "citizenship": ("lawgroup_citizenship", "公民身份"),
+    "church": ("lawgroup_church_and_state", "政教关系"),
+    "speech": ("lawgroup_free_speech", "言论与集会"),
+    "bureaucracy": ("lawgroup_bureaucracy", "官僚体制"),
+    "institution_home_affairs": ("lawgroup_internal_security", "国内安全"),
+    "institution_police": ("lawgroup_policing", "警察机构"),
+    "army": ("lawgroup_army_model", "军队类型"),
+    "navy": ("lawgroup_navy_model", "海军模式"),
+    "economy": ("lawgroup_economic_system", "经济体制"),
+    "trade": ("lawgroup_trade_policy", "贸易政策"),
+    "taxation": ("lawgroup_taxation", "赋税"),
+    "land": ("lawgroup_land_reform", "土地改革"),
+    "institution_colonial_affairs": ("lawgroup_colonization", "殖民机构"),
+    "institution_schools": ("lawgroup_education_system", "教育体制"),
+    "institution_health_system": ("lawgroup_health_system", "卫生系统"),
+    "institution_workplace_safety": ("lawgroup_labor_rights", "劳动者权益"),
+    "labor_assoc": ("lawgroup_labour_associations", "劳工组织"),
+    "children": ("lawgroup_childrens_rights", "儿童权利"),
+    "women": ("lawgroup_rights_of_women", "女性权利"),
+    "institution_social_security": ("lawgroup_welfare", "社会福利"),
+    "migration": ("lawgroup_migration", "移民制度"),
+    "slavery": ("lawgroup_slavery", "奴隶制"),
+    "edo": ("lawgroup_edo_social_system", "身份秩序"),
+    "caste": ("lawgroup_caste_hegemony", "社会等级"),
+}
+
+
+def _offline_law_group_fallback():
+    """从 data/law_institution_guide.json 离线派生 (law_group, group_zh, law_name) 兜底表，
+    确保游戏目录不可访问时全部 152 条原版/DLC 法律仍能按正确法律组归类。"""
+    global _OFFLINE_GROUP_CACHE
+    if _OFFLINE_GROUP_CACHE is not None:
+        return _OFFLINE_GROUP_CACHE
+    lg_map, gzh_map, name_map = {}, {}, {}
+    try:
+        path = os.path.join(_ROOT, "data", "law_institution_guide.json")
+        with open(path, "r", encoding="utf-8") as fp:
+            g = json.load(fp) or {}
+        for lk, info in (g.get("institution_laws") or {}).items():
+            inst = (info or {}).get("institution")
+            if inst in _GUIDE_TO_LAWGROUP:
+                gk, gtitle = _GUIDE_TO_LAWGROUP[inst]
+                lg_map[lk] = gk
+                gzh_map[gk] = gtitle
+            if (info or {}).get("name"):
+                name_map[lk] = info["name"]
+        for lk, info in (g.get("general_laws") or {}).items():
+            grp = (info or {}).get("group")
+            if grp in _GUIDE_TO_LAWGROUP:
+                gk, gtitle = _GUIDE_TO_LAWGROUP[grp]
+                lg_map[lk] = gk
+                gzh_map[gk] = gtitle
+            if (info or {}).get("name"):
+                name_map[lk] = info["name"]
+    except Exception:
+        pass
+    _OFFLINE_GROUP_CACHE = (lg_map, gzh_map, name_map)
+    return _OFFLINE_GROUP_CACHE
+
+
+def clear_caches():
+    """清空内存缓存 (便于离线测试与语料热重载)。"""
+    global _LEXICON_CACHE, _AMENDMENTS_CACHE
+    _LEXICON_CACHE = None
+    _AMENDMENTS_CACHE = None
+    _STYLE_CACHE.clear()
+
+
+def load_lexicon_config():
+    global _LEXICON_CACHE
+    if _LEXICON_CACHE is not None:
+        return _LEXICON_CACHE
+    path = os.path.join(_DATA_DIR, "lexicon.json")
+    try:
+        with open(path, "r", encoding="utf-8") as fp:
+            _LEXICON_CACHE = json.load(fp) or {}
+    except Exception:
+        _LEXICON_CACHE = {}
+    return _LEXICON_CACHE
+
+
+def load_style_clauses(style_id):
+    if style_id in _STYLE_CACHE:
+        return _STYLE_CACHE[style_id]
+    path = os.path.join(_STYLES_DIR, f"{style_id}.json")
+    data = {}
+    if os.path.isfile(path):
+        try:
+            with open(path, "r", encoding="utf-8") as fp:
+                raw = json.load(fp) or {}
+            if isinstance(raw, dict):
+                data = raw.get("clauses") if isinstance(raw.get("clauses"), dict) else raw
+        except Exception:
+            data = {}
+    _STYLE_CACHE[style_id] = data
+    return data
+
+
+def load_amendment_catalog():
+    global _AMENDMENTS_CACHE
+    if _AMENDMENTS_CACHE is not None:
+        return _AMENDMENTS_CACHE
+    path = os.path.join(_DATA_DIR, "amendments.json")
+    data = {}
+    if os.path.isfile(path):
+        try:
+            with open(path, "r", encoding="utf-8") as fp:
+                raw = json.load(fp) or {}
+            if isinstance(raw, dict):
+                data = raw.get("amendments") if isinstance(raw.get("amendments"), dict) else raw
+        except Exception:
+            data = {}
+    _AMENDMENTS_CACHE = data
+    return data
+
+
+def format_zh_date(date_str):
+    """'1836.1.1' / '1836-01-01' → '1836年1月1日'。已是中文或空串则原样返回。"""
+    s = str(date_str or "").strip()
+    if not s:
+        return ""
+    m = re.match(r"^(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})", s)
+    if m:
+        return f"{int(m.group(1))}年{int(m.group(2))}月{int(m.group(3))}日"
+    return s
+
+
+def _infer_govt_law(data, active_set):
+    gl = data.get("govt_law")
+    if gl:
+        return gl
+    for k in _GOVERNANCE_LAWS:
+        if k in active_set:
+            return k
+    return ""
+
+
+def _infer_dop_law(data, active_set):
+    try:
+        import style as _st
+        dop = _st.dop_law(data)
+        if dop:
+            return dop
+    except Exception:
+        pass
+    dop = data.get("dop_law")
+    if dop:
+        return dop
+    for k in (_AUTOCRATIC_DOPS | _ELECTORAL_DOPS | {"law_anarchy", "law_single_party_state"}):
+        if k in active_set:
+            return k
+    return ""
+
+
+def _infer_women_law(data, active_set):
+    wl = data.get("women_law")
+    if wl:
+        return wl
+    for k in ("law_womens_suffrage", "law_women_own_property",
+              "law_women_in_the_workplace", "law_women_in_the_fields",
+              "law_no_womens_rights"):
+        if k in active_set:
+            return k
+    return ""
+
+
+def resolve_constitution_style(data):
+    """按 (sphere, govt_category, dop_law, tier, 一党意识形态) 确定性路由至 7 大宪政文体。"""
+    data = data or {}
+    active_set = set(data.get("active_laws") or ())
+    govt_law = _infer_govt_law(data, active_set)
+    dop = _infer_dop_law(data, active_set)
+    try:
+        import style as _st
+        sphere = _st.style_sphere_from_data(data)
+        cat = _st.govt_category(data)
+        tier = _st.style_tier_from_data(data)
+    except Exception:
+        sphere = "other"
+        cat = "other"
+        tier = 2
+    if tier is None:
+        tier = 2
+
+    cfg = load_lexicon_config()
+    left_parties = set(cfg.get("left_party_dominance") or ())
+    ams = data.get("active_amendments") or []
+    am_types = {str(a.get("type") or "") for a in ams if isinstance(a, dict)}
+
+    # 1. 神权政体
+    if cat == "theocracy" or govt_law == "law_theocracy":
+        return "theocratic_canon"
+
+    # 2. 委员会共和 / 无政府公社 / 左翼一党制
+    if (cat == "council_republic"
+            or govt_law == "law_council_republic"
+            or dop == "law_anarchy"
+            or (dop == "law_single_party_state" and bool(am_types & left_parties))):
+        return "revolutionary_charter"
+
+    # 3. 法团国家 / 非左翼一党极权 / 有机统合
+    if (govt_law == "law_corporate_state"
+            or dop == "law_single_party_state"
+            or dop == "law_organic_regulation"):
+        return "organic_state"
+
+    # 4. 酋邦 / 长老议事
+    if cat == "chiefdom" or govt_law == "law_chiefdom" or dop == "law_elder_council":
+        return "tribal_custom"
+
+    # 5. 中华文化圈 (传统/君主/幕府/早期立宪)
+    is_monarch = cat in ("monarchy", "social_monarchy") or govt_law in ("law_monarchy", "law_social_monarchy")
+    if sphere == "sinic" and (
+        tier <= 2
+        or is_monarch
+        or dop == "law_bakufu"
+    ):
+        return "classical_imperial"
+
+    # 6. 非中华传统王廷 / 专制君主国 (伊斯兰/其他低档非共和, 或西方低档专制/寡头君主)
+    if sphere in ("islam", "other") and tier <= 2 and cat not in (
+        "presidential_republic", "parliamentary_republic"
+    ) and govt_law not in ("law_presidential_republic", "law_parliamentary_republic"):
+        return "royal_edict"
+    if (sphere == "west"
+            and is_monarch
+            and dop in _AUTOCRATIC_DOPS
+            and tier <= 2):
+        return "royal_edict"
+
+    # 7. 默认: 近代/现代宪政法典体
+    return "modern_statute"
+
+
+def _extract_state_short(country_full, govt_zh, govt_law, style_id):
+    """由正式国名与政体名提炼短称 (王国/帝国/共和国/联邦/苏丹国/教廷/幕府/汗国/本邦)。"""
+    text = f"{country_full} {govt_zh}"
+    for cand in (
+        "合众国", "联邦", "苏丹国", "哈里发国", "埃米尔国", "沙阿国",
+        "汗国", "玉兹", "幕府", "教廷", "教宗国", "大公国", "共和国", "帝国",
+        "王国", "公国", "酋邦",
+    ):
+        if cand in text:
+            if cand == "合众国":
+                return "联邦"
+            if cand == "教宗国":
+                return "教廷"
+            return cand
+    by_law = {
+        "law_monarchy": "王国",
+        "law_social_monarchy": "王国",
+        "law_presidential_republic": "共和国",
+        "law_parliamentary_republic": "共和国",
+        "law_council_republic": "共和国",
+        "law_theocracy": "教廷",
+        "law_chiefdom": "部族",
+        "law_corporate_state": "国家",
+        "law_colonial_administration": "属地",
+    }
+    if govt_law in by_law:
+        return by_law[govt_law]
+    if style_id == "tribal_custom":
+        return "部族"
+    if style_id == "classical_imperial":
+        return "本朝"
+    return "本国"
+
+
+def _resolve_ruler_title(data, govt_law, style_id):
+    rt = str(data.get("ruler_title") or "").strip()
+    if rt:
+        return rt
+    fallback = {
+        "law_monarchy": "君主",
+        "law_social_monarchy": "君主",
+        "law_presidential_republic": "总统",
+        "law_parliamentary_republic": "国家元首",
+        "law_council_republic": "中央执行委员会",
+        "law_theocracy": "最高教长",
+        "law_chiefdom": "大酋长",
+        "law_corporate_state": "国家领袖",
+        "law_colonial_administration": "总督",
+    }
+    if govt_law in fallback:
+        return fallback[govt_law]
+    if style_id == "tribal_custom":
+        return "部族首领"
+    return "国家元首"
+
+
+def _resolve_subject_term(style_id, cat, dop, active_set, govt_law=""):
+    """动态主体称谓: 人民 / 教民 / 部众 / 臣民 / 国民 / 公民。"""
+    if style_id == "revolutionary_charter" or cat == "council_republic" or govt_law == "law_council_republic" or dop == "law_anarchy":
+        return "人民"
+    if style_id == "theocratic_canon" or cat == "theocracy" or govt_law == "law_theocracy":
+        return "教民"
+    if style_id == "tribal_custom" or cat == "chiefdom" or govt_law == "law_chiefdom":
+        return "部众"
+    if "law_subjecthood" in active_set:
+        return "臣民"
+    is_monarch = (
+        cat in ("monarchy", "social_monarchy")
+        or govt_law in ("law_monarchy", "law_social_monarchy")
+        or style_id == "royal_edict"
+    )
+    if is_monarch and (dop in _AUTOCRATIC_DOPS or not dop):
+        return "臣民"
+    if dop == "law_bakufu":
+        return "臣民"
+    if style_id == "organic_state":
+        return "国民"
+    return "公民"
+
+
+def _resolve_doc_title(country_full, state_short, style_id, cat, dop, govt_zh):
+    """按正式国名 × 文体 × 政体生成动态宪法总题。"""
+    base = country_full or "本国"
+    if style_id == "theocratic_canon":
+        if "教宗" in base or "教廷" in str(govt_zh):
+            return f"{base}宗座宪章"
+        return f"{base}神圣教法宪章"
+    if style_id == "revolutionary_charter":
+        if dop == "law_anarchy":
+            return f"{base}自由公社盟约"
+        return f"{base}根本法"
+    if style_id == "organic_state":
+        return f"{base}国家宪章"
+    if style_id == "tribal_custom":
+        return f"{base}部族盟约"
+    if style_id == "classical_imperial":
+        if dop == "law_bakufu" or "幕府" in base:
+            return f"{base}法度与国制"
+        if dop in _ELECTORAL_DOPS or cat == "social_monarchy":
+            return f"{base}钦定宪法大纲"
+        return f"{base}会典国制"
+    if style_id == "royal_edict":
+        if "苏丹" in str(govt_zh) or "汗" in str(govt_zh) or "埃米尔" in str(govt_zh):
+            return f"{base}御前法典"
+        return f"{base}王家敕法"
+    # modern_statute
+    if cat in ("monarchy", "social_monarchy") and "帝国" not in base and "帝国" not in str(govt_zh):
+        return f"{base}宪章"
+    return f"{base}宪法"
+
+
+def resolve_constitution_lexicon(data, style_id=None, active_amendments=None):
+    """派生全套动态宪政词槽与文档标题。"""
+    data = data or {}
+    active_set = set(data.get("active_laws") or ())
+    govt_law = _infer_govt_law(data, active_set)
+    dop = _infer_dop_law(data, active_set)
+    women_law = _infer_women_law(data, active_set)
+    if style_id is None:
+        style_id = resolve_constitution_style(data)
+    try:
+        import style as _st
+        sphere = _st.style_sphere_from_data(data)
+        cat = _st.govt_category(data)
+    except Exception:
+        sphere = "other"
+        cat = "other"
+
+    # 正式国名与两院名称复用 journal.py
+    country_raw = str(data.get("player") or "").strip()
+    govt_raw = str(data.get("govt") or "").strip()
+    country_full = str(data.get("player_full") or "").strip() or country_raw
+    upper_ch = "上议院"
+    lower_ch = "众议院"
+    has_el = dop in _ELECTORAL_DOPS or dop == "law_single_party_state"
+    try:
+        import journal as _j
+        fc = _j.full_country_name(
+            country_raw, govt_raw,
+            govt_law=govt_law,
+            govt_key=data.get("govt_key"),
+        )
+        if fc:
+            country_full = fc
+    except Exception:
+        pass
+    try:
+        import journal as _j
+        ch = _j.chamber_names(data) or {}
+        if ch.get("upper"):
+            upper_ch = ch["upper"]
+        if ch.get("lower"):
+            lower_ch = ch["lower"]
+    except Exception:
+        pass
+
+    state_short = _extract_state_short(country_full, govt_raw, govt_law, style_id)
+    ruler = _resolve_ruler_title(data, govt_law, style_id)
+    subject = _resolve_subject_term(style_id, cat, dop, active_set, govt_law=govt_law)
+    state_rel = str(data.get("state_religion") or data.get("religion") or "").strip() or "国教"
+
+    # 行政中枢 {GOVERNMENT}
+    if style_id == "classical_imperial":
+        if dop == "law_bakufu" or "幕府" in country_full:
+            government = "幕府"
+        elif dop in _ELECTORAL_DOPS:
+            government = "内阁朝廷"
+        else:
+            government = "朝廷"
+    elif style_id == "royal_edict":
+        government = "王廷与迪万" if sphere == "islam" else "王廷"
+    elif style_id == "theocratic_canon":
+        government = "教廷" if ("天主" in state_rel or "教宗" in country_full) else "教政中枢"
+    elif style_id == "revolutionary_charter":
+        government = "公社联席会" if dop == "law_anarchy" else "人民委员会"
+    elif style_id == "tribal_custom":
+        government = "长老议事会"
+    elif style_id == "organic_state":
+        government = "国家政府"
+    else:
+        government = f"{state_short}政府" if state_short not in ("本国", "本朝", "国家") else "政府"
+
+    # 基层官署/行政机关 {AUTHORITY}
+    authority_map = {
+        "classical_imperial": "官府",
+        "royal_edict": "官署",
+        "theocratic_canon": "教区与官署",
+        "tribal_custom": "部族头人",
+        "revolutionary_charter": "国家机关",
+        "organic_state": "国家主管机关",
+        "modern_statute": "主管机关",
+    }
+    authority = authority_map.get(style_id, "主管机关")
+
+    chambers = f"{upper_ch}、{lower_ch}" if has_el else upper_ch
+
+    # 跨法条联动: 妇女选举权 & 奴隶制
+    has_women_suffrage = (women_law == "law_womens_suffrage")
+    gender_qual = "成年" if has_women_suffrage else "成年男性"
+    gender_suffix = "（男女平等）" if has_women_suffrage else ""
+    free_qual = "自由身" if bool(active_set & _ACTIVE_SLAVERY_LAWS) else ""
+
+    # Tier 1 修正案联动槽位 (年龄 / 主导党 / 法团偏向)
+    cfg = load_lexicon_config()
+    age_map = cfg.get("voting_age_prefixes") or {}
+    party_map = cfg.get("party_dominance_names") or {}
+    corp_map = cfg.get("corporate_bias_names") or {}
+
+    ams = active_amendments if active_amendments is not None else (data.get("active_amendments") or [])
+    min_age_prefix = ""
+    ruling_party = "法定执政党"
+    corporate_bias = ""
+    for am in ams:
+        if not isinstance(am, dict):
+            continue
+        t = str(am.get("type") or "")
+        if t in age_map and not min_age_prefix:
+            min_age_prefix = age_map[t]
+        if t in party_map:
+            ruling_party = party_map[t]
+        if t in corp_map:
+            corporate_bias = corp_map[t]
+
+    age_gender = ("" if has_women_suffrage else "男性") if min_age_prefix else gender_qual
+    voter_group = f"{min_age_prefix}{free_qual}{age_gender}{subject}{gender_suffix}"
+    doc_title = _resolve_doc_title(country_full, state_short, style_id, cat, dop, govt_raw)
+
+    return {
+        "COUNTRY": country_full or "本国",
+        "STATE": state_short,
+        "RULER": ruler,
+        "SUBJECT": subject,
+        "GOVERNMENT": government,
+        "AUTHORITY": authority,
+        "UPPER_CHAMBER": upper_ch,
+        "LOWER_CHAMBER": lower_ch,
+        "CHAMBERS": chambers,
+        "STATE_RELIGION": state_rel,
+        "GENDER_QUAL": gender_qual,
+        "GENDER_SUFFIX": gender_suffix,
+        "FREE_QUAL": free_qual,
+        "MIN_AGE_PREFIX": min_age_prefix,
+        "VOTER_GROUP": voter_group,
+        "RULING_PARTY": ruling_party,
+        "CORPORATE_BIAS": corporate_bias,
+        "_doc_title": doc_title,
+        "_style_id": style_id,
+        "_has_elections": has_el,
+        "_has_women_suffrage": has_women_suffrage,
+        "_dop_law": dop,
+        "_govt_law": govt_law,
+        "_sphere": sphere,
+        "_cat": cat,
+    }
+
+
+def _safe_format(template, slots):
+    """安全渲染 {SLOT} 模板; 未知占位符留空不崩溃, 清理多余标点与重复词。"""
+    if not template:
+        return ""
+    def _repl(m):
+        k = m.group(1)
+        val = slots.get(k)
+        return "" if val is None else str(val)
+    text = re.sub(r"\{([A-Z0-9_]+)\}", _repl, str(template))
+    # 清理相邻重复标点或空格
+    text = re.sub(r"。。+", "。", text)
+    text = re.sub(r"，，+", "，", text)
+    text = re.sub(r"（\s*）", "", text)
+    return text.strip()
+
+
+def clean_amendment_prose(text, state_term="我国"):
+    """清洗游戏本地化修正案里的第三人称游戏腔 ('该国家'/'该国') 与残余模板标记。"""
+    s = str(text or "").strip()
+    if not s:
+        return ""
+    # 去掉 Victoria 3 提示信息段落 (@information!...)
+    s = re.sub(r"(?:\\n|\n)+@information!.*$", "", s, flags=re.S).strip()
+    s = re.sub(r"@information!.*$", "", s, flags=re.S).strip()
+    # 展开残余本地化占位符
+    if "$" in s or "[" in s or "@" in s or "#" in s:
+        try:
+            from journal_save import _resolve_loc_prose
+            s = _resolve_loc_prose(s)
+        except Exception:
+            pass
+    # 第三人称游戏词转第一/本国视角
+    s = s.replace("该国家", state_term).replace("该国", state_term)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
+def _style_register(style_id):
+    cfg = load_lexicon_config()
+    info = (cfg.get("styles") or {}).get(style_id) or {}
+    return info.get("register") or "modern"
+
+
+def _pick_amendment_template(entry, style_id):
+    """从修正案条目中选取最匹配当前文体的模板 (精确 style_id > register > default)。"""
+    tmpls = entry.get("templates") or {}
+    if isinstance(tmpls, str):
+        return tmpls
+    if style_id in tmpls:
+        return tmpls[style_id]
+    reg = _style_register(style_id)
+    if reg in tmpls:
+        return tmpls[reg]
+    for fb in ("modern_statute", "modern", "default"):
+        if fb in tmpls:
+            return tmpls[fb]
+    return next(iter(tmpls.values()), "") if tmpls else ""
+
+
+def _law_variant_key(law_key, lex):
+    """跨法条子变体键选择 (如君主制依专制/立宪二分)。"""
+    if law_key in ("law_monarchy", "law_social_monarchy"):
+        return f"{law_key}@constitutional" if lex.get("_has_elections") else f"{law_key}@autocratic"
+    return law_key
+
+
+def render_law_clause(law_key, data, *, amendments=None, style_id=None, lex=None, fallback_desc=""):
+    """渲染单条法律的最终宪法条文，并完成三层修正案融合。
+
+    返回:
+        (final_clause: str, processed_amendments: list[dict])
+    其中每条 processed_amendment 带:
+        merged (bool): 是否已熔入正文
+        display_kind ("merged"|"article"|"note"): 前端呈现层级
+        added_date_zh (str): 中文施行日期 (如 '1836年1月1日')
+    """
+    canon_key = _LAW_ALIASES.get(law_key, law_key)
+    if style_id is None:
+        style_id = resolve_constitution_style(data)
+    if lex is None:
+        lex = resolve_constitution_lexicon(data, style_id=style_id)
+
+    style_clauses = load_style_clauses(style_id)
+    var_key = _law_variant_key(canon_key, lex)
+    base_tmpl = (
+        style_clauses.get(var_key)
+        or style_clauses.get(canon_key)
+        or load_style_clauses("modern_statute").get(var_key)
+        or load_style_clauses("modern_statute").get(canon_key)
+    )
+    if not base_tmpl:
+        # 回退旧扁平语料或游戏官方描述
+        try:
+            import journal as _j
+            base_tmpl = _j._load_constitution_corpus().get(canon_key) or ""
+        except Exception:
+            base_tmpl = ""
+    if not base_tmpl:
+        base_tmpl = fallback_desc or ""
+
+    # 针对挂在本法条上的修正案, 先构建本法条局部词槽 (避免其他法条的修正案串槽)
+    local_slots = dict(lex)
+    cfg = load_lexicon_config()
+    age_map = cfg.get("voting_age_prefixes") or {}
+    party_map = cfg.get("party_dominance_names") or {}
+    corp_map = cfg.get("corporate_bias_names") or {}
+
+    ams = list(amendments or [])
+    am_catalog = load_amendment_catalog()
+
+    # 检查本条法律上是否直接挂有投票年龄 / 主导党 / 法团偏向修正案
+    local_age = ""
+    for am in ams:
+        t = str(am.get("type") or "")
+        if t in age_map:
+            local_age = age_map[t]
+        if t in party_map:
+            local_slots["RULING_PARTY"] = party_map[t]
+        if t in corp_map:
+            local_slots["CORPORATE_BIAS"] = corp_map[t]
+    local_slots["MIN_AGE_PREFIX"] = local_age
+    local_age_gender = (
+        ("" if local_slots.get("_has_women_suffrage") else "男性")
+        if local_age else local_slots["GENDER_QUAL"]
+    )
+    local_slots["VOTER_GROUP"] = (
+        f"{local_age}{local_slots['FREE_QUAL']}{local_age_gender}"
+        f"{local_slots['SUBJECT']}{local_slots['GENDER_SUFFIX']}"
+    )
+
+    # ---- 三层修正案分流 ----
+    # Tier 1: rewrite (replace_clause / slot_only / append_primary)
+    # Tier 2: inline (续接进正文)
+    # Tier 3: standalone (独立附款 / 政治让步附注 / 未知 Mod)
+    clause_tmpl = base_tmpl
+    tier1_appends = []
+    tier2_appends = []
+    processed = []
+
+    for am in ams:
+        item = dict(am)
+        item["added_date_zh"] = format_zh_date(item.get("added_date"))
+        typ = str(item.get("type") or "")
+        entry = am_catalog.get(typ)
+
+        # 政治让步固定走 Tier 3 轻量附注
+        if item.get("kind") == "concession":
+            item["desc"] = clean_amendment_prose(item.get("desc") or "", state_term=local_slots["STATE"])
+            item["merged"] = False
+            item["display_kind"] = "note"
+            processed.append(item)
+            continue
+
+        if not entry:
+            # 第三方 Mod 或未收录修正案: 清洗后安全兜底后置
+            item["desc"] = clean_amendment_prose(item.get("desc") or "", state_term=local_slots["STATE"])
+            item["merged"] = False
+            item["display_kind"] = "article"
+            processed.append(item)
+            continue
+
+        tier = entry.get("tier") or "standalone"
+        action = entry.get("action") or "inline"
+        tmpl = _pick_amendment_template(entry, style_id)
+
+        if tier == "rewrite":
+            if action == "replace_clause" and tmpl:
+                clause_tmpl = tmpl
+            elif action == "slot_only":
+                # 槽位已由 local_slots 注入基础条文 (如投票年龄 18/21/25, 或一党制党名)
+                # 若基础条文未包含对应槽位，则追加简短补充句兜底
+                slot_name = entry.get("slot") or ""
+                if slot_name and f"{{{slot_name}}}" not in clause_tmpl and tmpl:
+                    tier1_appends.append(tmpl)
+            elif tmpl:
+                tier1_appends.append(tmpl)
+            item["desc"] = _safe_format(tmpl, local_slots) if tmpl else clean_amendment_prose(
+                item.get("desc") or "", state_term=local_slots["STATE"]
+            )
+            item["merged"] = True
+            item["display_kind"] = "merged"
+            processed.append(item)
+        elif tier == "inline":
+            if tmpl:
+                tier2_appends.append(tmpl)
+            item["desc"] = _safe_format(tmpl, local_slots) if tmpl else clean_amendment_prose(
+                item.get("desc") or "", state_term=local_slots["STATE"]
+            )
+            item["merged"] = True
+            item["display_kind"] = "merged"
+            processed.append(item)
+        else:
+            # Tier 3: standalone (独立增修专条 / 局势附注)
+            if tmpl:
+                item["desc"] = _safe_format(tmpl, local_slots)
+            else:
+                item["desc"] = clean_amendment_prose(item.get("desc") or "", state_term=local_slots["STATE"])
+            item["merged"] = False
+            item["display_kind"] = entry.get("display_kind") or "article"
+            processed.append(item)
+
+    parts = [_safe_format(clause_tmpl, local_slots)]
+    for t in tier1_appends + tier2_appends:
+        rendered = _safe_format(t, local_slots)
+        if rendered:
+            parts.append(rendered)
+
+    final_clause = "".join(
+        p if p.endswith(("。", "！", "？", "”")) else (p + "。")
+        for p in parts if p
+    )
+    return final_clause, processed
+
+
+def build_constitution_groups(data):
+    """构建完整宪法结构 (groups, other_amendments, meta)。
+
+    替代 journal._constitution_law_groups 的核心实现，保持完全兼容的返回字段，
+    并额外产出风格、动态总题、章节变体名与已融合条文。
+    """
+    import journal as _j
+
+    active = [l for l in (data.get("active_laws") or []) if l]
+    cat = _j._law_catalog()
+    fb_gmap, fb_gzh, fb_names = _offline_law_group_fallback()
+    gmap = dict(fb_gmap)
+    gmap.update(cat.get("law_group") or {})
+    gzh = dict(fb_gzh)
+    gzh.update(cat.get("group_zh") or {})
+    names = dict(fb_names)
+    names.update(cat.get("law_name") or {})
+    descs = cat.get("law_desc") or {}
+    ams = [a for a in (data.get("active_amendments") or []) if isinstance(a, dict)]
+    used = set()
+
+    style_id = resolve_constitution_style(data)
+    lex = resolve_constitution_lexicon(data, style_id=style_id, active_amendments=ams)
+    cfg = load_lexicon_config()
+    style_meta = (cfg.get("styles") or {}).get(style_id) or {}
+    ch_title_map = (cfg.get("chapter_titles") or {}).get(style_id) or {}
+    ch_title_default = (cfg.get("chapter_titles") or {}).get("default") or {}
+
+    def take_amendments(law_key, law_name):
+        mine = []
+        for i, am in enumerate(ams):
+            if i in used:
+                continue
+            k = am.get("law_key")
+            hit = (k == law_key) if k else (str(am.get("law_zh") or "") == law_name)
+            if hit:
+                mine.append(_j._constitution_amendment_item(am))
+                used.add(i)
+        return mine
+
+    def law_item(key):
+        name = names.get(key) or _j.law_zh(key)
+        mine = take_amendments(key, name)
+        clause, processed_ams = render_law_clause(
+            key, data, amendments=mine, style_id=style_id, lex=lex,
+            fallback_desc=descs.get(key) or "",
+        )
+        return {
+            "key": key,
+            "zh": name,
+            "clause": clause,
+            "amendments": processed_ams,
+        }
+
+    groups = []
+    seen = set()
+    for ch_key, default_title, laws in _j.CONSTITUTION_CHAPTERS:
+        key = next((l for l in active if l in laws), None)
+        if not key:
+            continue
+        seen.add(key)
+        no = len(groups) + 1
+        title = ch_title_map.get(ch_key) or ch_title_default.get(ch_key) or default_title
+        groups.append({
+            "key": gmap.get(key) or key,
+            "title": title,
+            "chapter": _CN_NUM[no] if no < len(_CN_NUM) else str(no),
+            "no": no,
+            "laws": [law_item(key)],
+        })
+
+    buckets = {}
+    for key in active:
+        if key in seen:
+            continue
+        buckets.setdefault(gmap.get(key) or "_other", []).append(key)
+
+    order = [g for g in _j._LAW_GROUP_ORDER if g in buckets]
+    order += sorted(g for g in buckets if g not in order and g != "_other")
+    if "_other" in buckets:
+        order.append("_other")
+
+    for g in order:
+        groups.append({
+            "key": g,
+            "title": gzh.get(g) or ("其他法律" if g == "_other" else g),
+            "chapter": None,
+            "no": None,
+            "laws": [law_item(k) for k in buckets[g]],
+        })
+
+    others = []
+    for i, am in enumerate(ams):
+        if i in used:
+            continue
+        item = _j._constitution_amendment_item(am)
+        item["added_date_zh"] = format_zh_date(item.get("added_date"))
+        item["desc"] = clean_amendment_prose(item.get("desc") or "", state_term=lex["STATE"])
+        item["merged"] = False
+        item["display_kind"] = "note" if item.get("kind") == "concession" else "article"
+        others.append(item)
+
+    meta = {
+        "doc_title": lex["_doc_title"],
+        "style_id": style_id,
+        "style_name": style_meta.get("name") or style_id,
+        "lexicon": {
+            "country": lex["COUNTRY"],
+            "state": lex["STATE"],
+            "ruler": lex["RULER"],
+            "subject": lex["SUBJECT"],
+            "government": lex["GOVERNMENT"],
+            "upper_chamber": lex["UPPER_CHAMBER"],
+            "lower_chamber": lex["LOWER_CHAMBER"],
+            "state_religion": lex["STATE_RELIGION"],
+            "women_suffrage": lex["_has_women_suffrage"],
+        },
+    }
+    return groups, others, meta
+
+
+def build_constitution_payload(data):
+    """宪法悬浮窗与 constitution_<年>.json 的完整载荷。"""
+    import journal as _j
+
+    groups, others, meta = build_constitution_groups(data)
+    chapters = []
+    for g in groups:
+        if not g.get("chapter"):
+            continue
+        for law in g["laws"]:
+            chapters.append({
+                "no": g["no"],
+                "cn_no": g["chapter"],
+                "title": g["title"],
+                "law_key": law["key"],
+                "law_zh": law["zh"],
+                "clause": law["clause"],
+                "amendments": law["amendments"],
+            })
+    return {
+        "year": data.get("year"),
+        "country": meta["lexicon"]["country"] or (data.get("player") or ""),
+        "player": data.get("player") or "",
+        "govt": _j.GOVT_NAMES.get(data.get("govt", ""), data.get("govt", "")),
+        "doc_title": meta["doc_title"],
+        "style_id": meta["style_id"],
+        "style_name": meta["style_name"],
+        "lexicon": meta["lexicon"],
+        "law_count": sum(len(g["laws"]) for g in groups),
+        "groups": groups,
+        "chapters": chapters,
+        "other_amendments": others,
+    }
+
+
+def rebuild_session_constitutions(session_dir):
+    """从已有 data/raw_<年>.json 批量重建 data/constitution_<年>.json (秒级离线)。"""
+    import journal as _j
+
+    data_dir = os.path.join(session_dir, "data")
+    if not os.path.isdir(data_dir):
+        return 0
+    raws = sorted(glob.glob(os.path.join(data_dir, "raw_*.json")))
+    count = 0
+    for rp in raws:
+        try:
+            with open(rp, "r", encoding="utf-8") as fp:
+                d = json.load(fp) or {}
+            if not d.get("active_laws"):
+                continue
+            out = _j.write_constitution_json(d, data_dir)
+            if out:
+                count += 1
+        except Exception as e:
+            print(f"[WARN] rebuild {rp} failed: {e}", file=sys.stderr)
+    return count
+
+
+def main(argv=None):
+    args = list(sys.argv[1:] if argv is None else argv)
+    if not args or args[0] != "rebuild":
+        print("用法: python constitution.py rebuild <国家名|--all>")
+        return 1
+    out_root = os.path.join(_ROOT, "output")
+    targets = []
+    if len(args) >= 2 and args[1] == "--all":
+        targets = sorted(
+            d for d in glob.glob(os.path.join(out_root, "*"))
+            if os.path.isdir(os.path.join(d, "data"))
+        )
+    elif len(args) >= 2:
+        for nm in args[1:]:
+            p = nm if os.path.isdir(nm) else os.path.join(out_root, nm)
+            if os.path.isdir(p):
+                targets.append(p)
+    else:
+        print("请指定国家名或 --all")
+        return 1
+
+    total = 0
+    for sd in targets:
+        n = rebuild_session_constitutions(sd)
+        total += n
+        print(f"  {os.path.basename(sd)}: 重建 {n} 年宪法数据")
+    print(f"完成，共重建 {total} 份 constitution_<年>.json")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

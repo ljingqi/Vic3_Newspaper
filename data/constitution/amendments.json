@@ -1,0 +1,865 @@
+{
+  "version": 1,
+  "amendments": {
+    "amendment_200_franc_suffrage": {
+      "tier": "rewrite",
+      "action": "replace_clause",
+      "templates": {
+        "modern_statute": "任何年满25周岁、年纳税额不少于200法郎的{FREE_QUAL}{GENDER_QUAL}{SUBJECT}{GENDER_SUFFIX}，均有权参加{LOWER_CHAMBER}选举投票；未达法定纳税门槛者不得列入选民名册。",
+        "classical_imperial": "凡年满25周岁、年纳税额不少于200法郎之{FREE_QUAL}{GENDER_QUAL}{SUBJECT}{GENDER_SUFFIX}，方得参加{LOWER_CHAMBER}选举投票；岁赋未足定额者概不得列名选籍。",
+        "royal_edict": "凡年满25周岁、年纳税额不少于200法郎的{FREE_QUAL}{GENDER_QUAL}{SUBJECT}{GENDER_SUFFIX}，蒙准行使{LOWER_CHAMBER}选举投票权；未达法定纳税门槛者不得登记入选民名册。",
+        "theocratic_canon": "凡年满25周岁、年纳税额不少于200法郎的{FREE_QUAL}{GENDER_QUAL}{SUBJECT}{GENDER_SUFFIX}，方得参与{LOWER_CHAMBER}选举表决；未足法定赋额者不得列入选民名录。",
+        "revolutionary_charter": "现行选举资格限定为年满25周岁、年纳税额不少于200法郎的{FREE_QUAL}{GENDER_QUAL}{SUBJECT}{GENDER_SUFFIX}，始得参加{LOWER_CHAMBER}选举投票；未达纳税门槛者暂不列入选民名册。",
+        "organic_state": "凡年满25周岁、年纳税额不少于200法郎的{FREE_QUAL}{GENDER_QUAL}{SUBJECT}{GENDER_SUFFIX}，依法享有{LOWER_CHAMBER}选举投票资格；未达法定纳税标准者不得编入选民名册。",
+        "tribal_custom": "凡年满25周岁、年纳税额不少于200法郎的{FREE_QUAL}{GENDER_QUAL}{SUBJECT}{GENDER_SUFFIX}，方得推举{LOWER_CHAMBER}议事代表；未足法定赋额者不列入选民名册。"
+      }
+    },
+    "amendment_voting_age_18": {
+      "tier": "rewrite",
+      "action": "slot_only",
+      "slot": "VOTER_GROUP",
+      "templates": {
+        "modern": "参加选举投票之最低法定年龄定为18周岁。",
+        "classical": "凡与选举投票者，其最低法定年龄定为18周岁。",
+        "solemn": "凡参与选举表决之{SUBJECT}，须年满18周岁方具法定资格。",
+        "mobilized": "法定最低选举投票年龄统一确定为18周岁，年满该龄之{SUBJECT}依法行使表决权。"
+      }
+    },
+    "amendment_voting_age_21": {
+      "tier": "rewrite",
+      "action": "slot_only",
+      "slot": "VOTER_GROUP",
+      "templates": {
+        "modern": "参加选举投票之最低法定年龄定为21周岁。",
+        "classical": "凡与选举投票者，其最低法定年龄定为21周岁。",
+        "solemn": "凡参与选举表决之{SUBJECT}，须年满21周岁方具法定资格。",
+        "mobilized": "法定最低选举投票年龄统一确定为21周岁，年满该龄之{SUBJECT}依法行使表决权。"
+      }
+    },
+    "amendment_voting_age_25": {
+      "tier": "rewrite",
+      "action": "slot_only",
+      "slot": "VOTER_GROUP",
+      "templates": {
+        "modern": "参加选举投票之最低法定年龄定为25周岁。",
+        "classical": "凡与选举投票者，其最低法定年龄定为25周岁。",
+        "solemn": "凡参与选举表决之{SUBJECT}，须年满25周岁方具法定资格。",
+        "mobilized": "法定最低选举投票年龄统一确定为25周岁，年满该龄之{SUBJECT}依法行使表决权。"
+      }
+    },
+    "amendment_chamber_of_gentleman_deputies": {
+      "tier": "rewrite",
+      "action": "append_primary",
+      "templates": {
+        "modern": "{LOWER_CHAMBER}（绅士议院）实行两阶段间接选举：先由大纳税人选民团体选出省议会议员，再由各省议会委任代表组成{LOWER_CHAMBER}。",
+        "classical": "{LOWER_CHAMBER}采两级复选之制：先由巨额纳税选民举定各省议绅，再由省议会委派代表入充绅士议院。",
+        "solemn": "{LOWER_CHAMBER}依两级间接选制产生：先由大额纳税人推举各省议会成员，继由省议会遴选代表入席绅士议院。",
+        "mobilized": "{LOWER_CHAMBER}实行两级间接选举程序：由大额纳税选民先行选出省议会，再由省议会指派代表组建绅士议院。"
+      }
+    },
+    "amendment_chamber_of_procurators": {
+      "tier": "rewrite",
+      "action": "append_primary",
+      "templates": {
+        "modern": "{LOWER_CHAMBER}实行两阶段间接选举：先由大纳税人及市镇议员组成的选举团推选950名代表，再由其委任议员组成{LOWER_CHAMBER}。",
+        "classical": "{LOWER_CHAMBER}采两级复选之法：先由巨额纳税者及城镇议绅公举代表950人，再由该等代表委任议员入充{LOWER_CHAMBER}。",
+        "solemn": "{LOWER_CHAMBER}依两级间接选制设立：先由大额纳税人与市镇议员共同推举950名代表，复由其遴选委任{LOWER_CHAMBER}议员。",
+        "mobilized": "{LOWER_CHAMBER}实行两级间接选举程序：先由大额纳税人及市镇议员选出950名代表，再由全体代表委任组建{LOWER_CHAMBER}。"
+      }
+    },
+    "amendment_agrarian_party_dominance": {
+      "tier": "rewrite",
+      "action": "slot_only",
+      "slot": "RULING_PARTY",
+      "templates": {
+        "modern": "全国实行一党宪政体制，由{RULING_PARTY}作为唯一法定执政党主导国政与农本施政方略。",
+        "classical": "境内行一党专政之制，定以{RULING_PARTY}为唯一法定执政党，总持国柄与农政大计。",
+        "solemn": "全境行一党统御之法度，奉{RULING_PARTY}为唯一法定执政党，统揽国家政柄。",
+        "mobilized": "国家全面确立一党领导体制，由{RULING_PARTY}作为唯一法定执政党统筹城乡国政。"
+      }
+    },
+    "amendment_anarchist_party_dominance": {
+      "tier": "rewrite",
+      "action": "slot_only",
+      "slot": "RULING_PARTY",
+      "templates": {
+        "modern": "全国实行单一政治组织主导体制，由{RULING_PARTY}作为唯一法定主导力量协调公共事务。",
+        "classical": "境内行单一社团主政之制，定以{RULING_PARTY}为唯一法定主事组织，综理公事。",
+        "solemn": "全境依单一主导体制运作，以{RULING_PARTY}为唯一法定枢纽协调各部公共事务。",
+        "mobilized": "全国确立由{RULING_PARTY}唯一主导的联合体制，通过基层自治网络统筹全部社会公共事务。"
+      }
+    },
+    "amendment_communist_party_dominance": {
+      "tier": "rewrite",
+      "action": "slot_only",
+      "slot": "RULING_PARTY",
+      "templates": {
+        "modern": "全国实行一党执政体制，由{RULING_PARTY}作为唯一法定执政党行使最高政治领导权。",
+        "classical": "境内行一党统领之制，定以{RULING_PARTY}为唯一法定执政党，总揽一切大政。",
+        "solemn": "全境确立一党主政法统，由{RULING_PARTY}作为唯一法定执政党执掌国家中枢。",
+        "mobilized": "国家坚定实行一党领导体制，由{RULING_PARTY}作为唯一法定执政党和先锋队领导全部国家事业。"
+      }
+    },
+    "amendment_conservative_party_dominance": {
+      "tier": "rewrite",
+      "action": "slot_only",
+      "slot": "RULING_PARTY",
+      "templates": {
+        "modern": "全国实行一党执政体制，由{RULING_PARTY}作为唯一法定执政党主导国政并维护传统秩序。",
+        "classical": "境内行一党专主之制，定以{RULING_PARTY}为唯一法定执政党，维系纲纪大政。",
+        "solemn": "全境行一党统御之典制，奉{RULING_PARTY}为唯一法定执政党，护持既有法统与秩序。",
+        "mobilized": "国家确立一党主导体制，由{RULING_PARTY}作为唯一法定执政党统一掌理国政与秩序建设。"
+      }
+    },
+    "amendment_fascist_party_dominance": {
+      "tier": "rewrite",
+      "action": "slot_only",
+      "slot": "RULING_PARTY",
+      "templates": {
+        "modern": "全国实行一党专政体制，由{RULING_PARTY}作为唯一法定执政党全面统合国家权力。",
+        "classical": "境内行一党集权之制，定以{RULING_PARTY}为唯一法定执政党，统摄朝野军政。",
+        "solemn": "全境行一党独尊之法度，由{RULING_PARTY}作为唯一法定执政党总揽一切国政威权。",
+        "mobilized": "国家实行高度集中的一党极权体制，由{RULING_PARTY}作为唯一法定执政党全面统合民族与国家意志。"
+      }
+    },
+    "amendment_free_trade_party_dominance": {
+      "tier": "rewrite",
+      "action": "slot_only",
+      "slot": "RULING_PARTY",
+      "templates": {
+        "modern": "全国实行一党执政体制，由{RULING_PARTY}作为唯一法定执政党主导国政与商贸政策。",
+        "classical": "境内行一党主政之制，定以{RULING_PARTY}为唯一法定执政党，综理国计通商。",
+        "solemn": "全境行一党统辖之制，以{RULING_PARTY}为唯一法定执政党主掌国务与财贸方略。",
+        "mobilized": "国家确立一党主导体制，由{RULING_PARTY}作为唯一法定执政党统筹政治秩序与自由商贸布局。"
+      }
+    },
+    "amendment_liberal_party_dominance": {
+      "tier": "rewrite",
+      "action": "slot_only",
+      "slot": "RULING_PARTY",
+      "templates": {
+        "modern": "全国实行一党执政体制，由{RULING_PARTY}作为唯一法定执政党主导立法与行政事务。",
+        "classical": "境内行一党专理之制，定以{RULING_PARTY}为唯一法定执政党，执掌议政枢要。",
+        "solemn": "全境行一党领政之典，由{RULING_PARTY}作为唯一法定执政党主持国务运行。",
+        "mobilized": "国家确立一党执政体制，由{RULING_PARTY}作为唯一法定执政党统一引导各项改革与国政。"
+      }
+    },
+    "amendment_military_party_dominance": {
+      "tier": "rewrite",
+      "action": "slot_only",
+      "slot": "RULING_PARTY",
+      "templates": {
+        "modern": "全国实行一党执政体制，由{RULING_PARTY}作为唯一法定执政党依托军政体系主导国政。",
+        "classical": "境内行一党军政专主之制，定以{RULING_PARTY}为唯一法定执政党，总持兵政大权。",
+        "solemn": "全境行一党尚武治国之典，由{RULING_PARTY}作为唯一法定执政党统御军国要务。",
+        "mobilized": "国家实行高度集中的军政一党体制，由{RULING_PARTY}作为唯一法定执政党统筹国防与内政全局。"
+      }
+    },
+    "amendment_radical_party_dominance": {
+      "tier": "rewrite",
+      "action": "slot_only",
+      "slot": "RULING_PARTY",
+      "templates": {
+        "modern": "全国实行一党执政体制，由{RULING_PARTY}作为唯一法定执政党主导政治与社会变革。",
+        "classical": "境内行一党专政之制，定以{RULING_PARTY}为唯一法定执政党，力行新政更张。",
+        "solemn": "全境行一党专主之法，由{RULING_PARTY}作为唯一法定执政党执掌革故鼎新之权。",
+        "mobilized": "国家实行一党集中领导体制，由{RULING_PARTY}作为唯一法定执政党全面推进社会改造与政治革新。"
+      }
+    },
+    "amendment_religious_party_dominance": {
+      "tier": "rewrite",
+      "action": "slot_only",
+      "slot": "RULING_PARTY",
+      "templates": {
+        "modern": "全国实行一党执政体制，由{RULING_PARTY}作为唯一法定执政党秉持宗教理念主导国政。",
+        "classical": "境内行一党崇教主政之制，定以{RULING_PARTY}为唯一法定执政党，以教化纲常治国。",
+        "solemn": "全境行一党奉教统政之典，由{RULING_PARTY}作为唯一法定执政党依循神圣信条执掌国务。",
+        "mobilized": "国家实行一党主导体制，由{RULING_PARTY}作为唯一法定执政党以传统信仰凝聚社会并统领国政。"
+      }
+    },
+    "amendment_socialist_party_dominance": {
+      "tier": "rewrite",
+      "action": "slot_only",
+      "slot": "RULING_PARTY",
+      "templates": {
+        "modern": "全国实行一党执政体制，由{RULING_PARTY}作为唯一法定执政党统筹国家政务与社会事业。",
+        "classical": "境内行一党主政之制，定以{RULING_PARTY}为唯一法定执政党，综理民生大政。",
+        "solemn": "全境确立一党主政法度，由{RULING_PARTY}作为唯一法定执政党执掌国政与民生建设。",
+        "mobilized": "国家坚定实行一党领导体制，由{RULING_PARTY}作为唯一法定执政党团结劳动大众统筹社会主义建设。"
+      }
+    },
+    "amendment_corporate_state_nominating_body_id": {
+      "tier": "rewrite",
+      "action": "append_primary",
+      "templates": {
+        "modern": "法团大会代表之提名机制以{CORPORATE_BIAS}为核心骨干，其推举名额享有法定优先地位。",
+        "classical": "法团大会推举代表，以{CORPORATE_BIAS}为枢要，其所举人选享有优叙之权。",
+        "solemn": "法团大会代表之遴选提名，制度性倚重{CORPORATE_BIAS}，其推举份额居于主导。",
+        "mobilized": "法团大会代表提名体系以{CORPORATE_BIAS}为中坚支柱，确保工商雇主力量在国家议政中居于核心地位。"
+      }
+    },
+    "amendment_corporate_state_nominating_body_it": {
+      "tier": "rewrite",
+      "action": "append_primary",
+      "templates": {
+        "modern": "法团大会代表之提名机制以{CORPORATE_BIAS}为核心骨干，其推举名额享有法定优先地位。",
+        "classical": "法团大会推举代表，以{CORPORATE_BIAS}为枢要，其所举贤能享有优叙之权。",
+        "solemn": "法团大会代表之遴选提名，制度性倚重{CORPORATE_BIAS}，由学界硕彦主导议席推荐。",
+        "mobilized": "法团大会代表提名体系以{CORPORATE_BIAS}为中坚支柱，确保知识界与专门学者在国家治理中居于核心地位。"
+      }
+    },
+    "amendment_corporate_state_nominating_body_tu": {
+      "tier": "rewrite",
+      "action": "append_primary",
+      "templates": {
+        "modern": "法团大会代表之提名机制以{CORPORATE_BIAS}为核心骨干，其推举名额享有法定优先地位。",
+        "classical": "法团大会推举代表，以{CORPORATE_BIAS}为枢要，其所举工众代表享有优叙之权。",
+        "solemn": "法团大会代表之遴选提名，制度性倚重{CORPORATE_BIAS}，由劳工行业组织主导推举。",
+        "mobilized": "法团大会代表提名体系以{CORPORATE_BIAS}为中坚支柱，确保广大劳动者组织在国家议政中居于核心地位。"
+      }
+    },
+    "amendment_tradition_of_free_elections": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "全国选举恪守自由、公正之宪政传统，依法设制保障投票程序免受任何势力干预。",
+        "classical": "境内置选恪守公明旧章，严立防弊法度，凡选举事宜概禁权势干预。",
+        "solemn": "全国选举秉承自由公允之成宪传统，严明法度以杜绝一切势力干预投票。",
+        "mobilized": "各级选举坚持公开公正原则，建立严密制度防线，彻底杜绝任何势力操纵或干涉投票。"
+      }
+    },
+    "amendment_electoral_clientelism": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "地方选举实务长期由与执政势力共生之政治庇护网络把持，借由利益输送与施压左右选区结果。",
+        "classical": "各邑选举之务多为附丽执政之豪强网络把持，常以利诱威慑驱策选民，左右选局。",
+        "solemn": "选举事务实质受制于与当权者共生的地方权势网络，其以恩惠与威慑动员附庸确保胜选。",
+        "mobilized": "选举进程实际受控于与执政集团勾连的政治庇护体系，通过物质笼络与强制动员定向确保既定政党胜出。"
+      }
+    },
+    "amendment_voter_suppression_policies": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "虽名义上实行普选，然现行选务规则对投票设置多重壁垒，实质显著限制下层{SUBJECT}行使选举权。",
+        "classical": "虽名行普选，然选务科条繁苛、重设门槛，致使下层{SUBJECT}实难与选。",
+        "solemn": "名义虽采普选之制，然选务规程多方设障，致使底层{SUBJECT}行使投票权受阻甚重。",
+        "mobilized": "形式上虽标榜普选，但实际选举制度遍设门槛与障碍，系统性压缩下层{SUBJECT}的投票参与。"
+      }
+    },
+    "amendment_co_ed_schools": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "公立学校实行男女合校制度，不分性别之适龄学童均依法在同一校舍接受平等教育。",
+        "classical": "官立学堂实行男女同校之制，凡属学龄子弟，不分男女皆一体入学肄业。",
+        "solemn": "公办学校通行男女同校之规，凡适龄男女学子均获准同堂修业，一视同仁。",
+        "mobilized": "公立学校全面实行男女合校，保障所有性别的适龄学生在同一校园平等接受教育。"
+      }
+    },
+    "amendment_single_sex_education": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "公立教育体系按性别分设平行学校，实行男女分校与分班授课制度。",
+        "classical": "官立学堂依男女之别分设两途，各立学舍，并行施教而不相混。",
+        "solemn": "公办教育循男女分学旧规，按性别分别设立平行学校与教习体系。",
+        "mobilized": "国民教育体系严格按性别划分平行校舍与教学编制，实行单性别分班施教。"
+      }
+    },
+    "amendment_secular_school_system": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "公立学校全面实行世俗化办学，依法排除宗教机构对课程设置与校务管理之干预。",
+        "classical": "官立学堂悉归世俗掌管，凡宗教门户皆不得干预学务教课与师资任免。",
+        "solemn": "公办学校已尽归世俗体制管辖，宗教权威对校务与学业之影响悉受节制。",
+        "mobilized": "公立学校彻底完成世俗化改造，全面清除宗教势力在教育体系与课堂教学中的影响。"
+      }
+    },
+    "amendment_church_organised_schools": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "公立学校体系在组织架构上深度依托既有宗教办学网络，校务运作仍保留显著宗教教育特征。",
+        "classical": "官立学堂多仍依附原有教门书院旧基，其学规教法仍多承袭宗门遗制。",
+        "solemn": "公办教育体系多承袭宗教机构既有校舍与教统，其办学规制仍深具圣教风范。",
+        "mobilized": "公立教育网络仍大面积依托既有宗教办学体系运作，日常教学保留浓厚教会组织特征。"
+      }
+    },
+    "amendment_provided_school_supplies": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "{GOVERNMENT}直接动用公共税收统一采购教材与学具，无偿供给有需要之师生使用。",
+        "classical": "由{GOVERNMENT}径拨公帑购置书籍笔墨，给发贫寒师生，以资肄业而免困乏。",
+        "solemn": "{GOVERNMENT}特拨税赋公款采办书册学具，周济清贫学子与执教之人。",
+        "mobilized": "由{GOVERNMENT}统筹财政税收统一配发教材与学习用品，切实保障困难师生教学所需。"
+      }
+    },
+    "amendment_unfunded_school_supplies": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "公立学校不另行补助学具费用，学生所需书籍及学习用品概由其家庭自行购置承担。",
+        "classical": "官立学堂不给纸笔书册之资，凡就学所需用物，概归学子家门自备。",
+        "solemn": "学校公费不涉学具开销，凡子弟求学所需书籍文具，皆由其家庭独力备办。",
+        "mobilized": "教育经费不涵盖个人学具支出，学生日常所需课本与学习用品一律由家庭自行筹措。"
+      }
+    },
+    "amendment_prussian_education": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "国民教育体系以纪律训练与秩序规范为核心导向，着重培养恪守法纪、服从号令的{SUBJECT}。",
+        "classical": "学务施教以整齐严肃为宗，专尚法纪节制，务期养成谨饬服从之{SUBJECT}。",
+        "solemn": "学校教化以严明纲纪为本，着力陶冶恪守秩序、谨遵号令之{SUBJECT}。",
+        "mobilized": "国民教育以铁的纪律和高度服从为核心准则，系统锻造令行禁止、忠于集体的{SUBJECT}。"
+      }
+    },
+    "amendment_ragged_schools": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "宗教慈善机构开办之贫民学校作为公立教育的重要补充，专门向孤儿及赤贫劳工子女提供免费启蒙教育。",
+        "classical": "教门义塾与贫民学堂相辅而行，专收孤幼及赤贫工役子弟，施以蒙学教化。",
+        "solemn": "宗教慈善团体所设贫民义学广为补益，专事收教孤苦幼童与贫寒工匠子弟。",
+        "mobilized": "宗教慈善力量兴办的贫民学校作为补充渠道，面向孤儿与赤贫劳动家庭子女提供基础识字教育。"
+      }
+    },
+    "amendment_veterans_pensions": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "社会保障体系设立专项抚恤制度，向退伍军人及阵亡将士遗孀按期发放优厚国家养老金。",
+        "classical": "恤政特立优典，凡退伍兵勇及阵亡将士遗孀，均由公帑按期优给赡养之俸。",
+        "solemn": "济恤典章特设军功恩俸，由国库向退伍兵士及阵亡将士遗孀颁给优渥养老金。",
+        "mobilized": "国家福利体系优先保障国防功臣，向退伍战士与烈士遗孀发放优厚的专项生活抚恤金。"
+      }
+    },
+    "amendment_religious_workhouses": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "各地济贫院之日常运营主要委托宗教机构承担，旨在收容贫民的同时施以道德感化与规训。",
+        "classical": "各地济贫院舍悉委教门主理，收养穷黎之余，兼以道德礼教化导其心。",
+        "solemn": "济贫院之主理权责委诸宗教机构，既济困厄，复以道德教化规劝受助之人。",
+        "mobilized": "各地济贫院的实际管理交由宗教组织负责，在组织收容劳动的同时对贫民施加道德教化。"
+      }
+    },
+    "amendment_workhouse_regulations": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "{AUTHORITY}依法制定济贫院管理条例，对院内劳动条件、每日工时及基本生活保障作出明确限定。",
+        "classical": "{AUTHORITY}明定济贫院章程，凡院内做工时限与劳役情形，皆立规条以资稽核。",
+        "solemn": "{AUTHORITY}颁立济贫院规约，明文限定院内劳作工时与日常起居条件，不得逾越。",
+        "mobilized": "{AUTHORITY}统一颁布济贫院规章，对受助者的劳动时长、作业环境及管理秩序作出强制规范。"
+      }
+    },
+    "amendment_welfare_pro_employer_bias": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "公共救济金发放标准受到严格压低，借以抑制劳工议价能力并敦促失业者迅速重返雇佣岗位。",
+        "classical": "恤金给发刻意从严核减，以抑工役气焰，促令失业之众速归作坊受雇。",
+        "solemn": "济贫赈给刻意从薄核定，以节制劳工势头，驱策失业之民尽速复业谋生。",
+        "mobilized": "救济补助标准被人为压低，借此削弱劳工议价筹码，倒逼失业人员尽快重返生产岗位。"
+      }
+    },
+    "amendment_malthusian_foundations": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "现行福利制度以防范人口过度膨胀导致资源枯竭为立法前提，通过收紧救助条件抑制下层人口增长。",
+        "classical": "恤政立意以防生齿繁衍致资用匮乏为本，故严定赈济之格，以节下户滋生。",
+        "solemn": "济贫法度以节制人口繁衍、免致物产匮竭为宗旨，刻意约束下层生计以遏其增殖。",
+        "mobilized": "福利制度建立在防范人口过剩与资源危机的教条之上，通过严格约束救济以压制下层人口增长。"
+      }
+    },
+    "amendment_migration_religious_restrictions": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "现行移民法对特定异国宗教信仰者施加限制，禁止其取得境内长期居留资格。",
+        "classical": "现行迁徙律令严加甄别，凡奉行特定异域教门者，概不准在境内长期寄籍居留。",
+        "solemn": "境内置民法度严守教界，凡持特定异邦信仰之外人，一律不许享有长期居留之权。",
+        "mobilized": "移民管控条例附设严格信仰审查，禁止特定异国宗教信徒获得境内长期居留权。"
+      }
+    },
+    "amendment_migration_tariff_exemptions": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "本法在严格管控人员流动的同时附设关税豁免条款，以安抚自由贸易派并保障跨境商品自由流通。",
+        "classical": "本律虽严禁人丁往来，然特准商货免税通行，以安通商之论，畅达货殖流通。",
+        "solemn": "本敕于严禁人员迁徙之外特许商货免税流通，以绥靖通商派众，保货殖畅通无阻。",
+        "mobilized": "法案在严控人口流入的同时给予商品关税豁免，以平衡自由贸易势力并维持物资畅通。"
+      }
+    },
+    "amendment_nativist_labour_market": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "劳动法规明确实行本土优先原则，鼓励雇佣本国出生之{SUBJECT}，并对涉外劳工就业施加限制。",
+        "classical": "雇工章程以优待本土所生{SUBJECT}为宗，劝令东主先用土著，严限外籍佣工之途。",
+        "solemn": "劳务规约明定本土优先之义，奖掖雇佣本境所生{SUBJECT}，节制外邦劳工谋职之机。",
+        "mobilized": "劳动法规全面贯彻本土优先方针，大力扶持本土出生{SUBJECT}就业，严格限制外籍劳工进入。"
+      }
+    },
+    "amendment_factory_councils": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "受革命浪潮鼓舞，各地工厂工人接管所属生产场所并设立工厂委员会，取代原有资方管理架构。",
+        "classical": "各地机厂工匠乘变局接管厂坊，公举工厂委员会理事，以代旧日东主执事之制。",
+        "solemn": "各地工坊作场之劳工因变局自主接管厂务，设立工厂委员会以取代旧有东主管理体系。",
+        "mobilized": "广大工人在革命高潮中果断接管工厂车间，建立工厂委员会彻底取代旧式资本家管理机构。"
+      }
+    },
+    "amendment_shop_councils": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "众多中小商户在{GOVERNMENT}主导下整合组建店主委员会，由原企业主共同参与行业协调与经营管理。",
+        "classical": "中小商铺由{GOVERNMENT}督率归并，设店主公所，仍以原各号东主共同议事理业。",
+        "solemn": "各处中小行铺由{GOVERNMENT}统筹合组为店主委员会，通常由原东主共推代表共理商事。",
+        "mobilized": "中小商户在{GOVERNMENT}统筹引导下合并组建店主委员会，由原业主协同纳入集体经营管理。"
+      }
+    },
+    "amendment_haiti_polish_naturalization": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "依宪法特别条款，曾与海地革命者并肩作战的波兰军人后裔享有与黑人同等法律地位，得持有财产与完整公民权。",
+        "classical": "特准昔日随军协战之波兰兵弁后裔，一律视同本邦黑人，同等入籍为民，许其置产受业。",
+        "solemn": "依根本法特恩，昔年与革命先驱并肩浴血之波兰将士后裔，享有与黑人同等法权，得置产业并获完整籍民身份。",
+        "mobilized": "宪法特别确认，曾与革命者并肩战斗的波兰军人后代享有与黑人完全平等的法律地位、财产权与{SUBJECT}身份。"
+      }
+    },
+    "amendment_racialized_subjecthood": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "为维系殖民秩序，殖民当局依种族谱系划分辖境居民，凡与统治民族具共同种族渊源者均归入统治阶层。",
+        "classical": "殖民官署为固辖治，按族类血统区划民籍，凡与上国主族同源者，皆列统治之班。",
+        "solemn": "殖民当局为稳固治权，明按种族源流分列等第，凡与统治民族同根同源者悉归统治阶级。",
+        "mobilized": "殖民管理体制按种族血统严格划定身份等级，凡与主体统治民族同源者一律享有统治阶层特权。"
+      }
+    },
+    "amendment_restricted_colonial_outsourcing": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "{GOVERNMENT}颁行专项法规保护本土劳动者就业权益，限制企业借殖民地廉价劳工冲击国内劳务市场。",
+        "classical": "{GOVERNMENT}特立禁约，护持本土工役生计，严限商厂雇佣外属廉价劳力以防夺业之患。",
+        "solemn": "{GOVERNMENT}颁布护工敕令，庇护本土劳作之民，遏制殖民地廉价工力倾轧本土生计。",
+        "mobilized": "{GOVERNMENT}实施严格劳工保护法规，严禁资本借殖民地廉价劳力外包冲击本土劳动者就业。"
+      }
+    },
+    "amendment_draconian_blasphemy_laws": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "现行刑律对多项渎神与宗教重罪维持死刑刑罚，并授权宗教机构在相关案件中行使生杀裁决权。",
+        "classical": "律例严治渎神重罪，仍存大辟之刑，且授教门执事以生杀予夺之权。",
+        "solemn": "严刑惩治一切亵渎圣教之罪，多项宗教重罪俱处极刑，生杀裁决之柄归于宗教机构。",
+        "mobilized": "国家刑法对系列宗教渎神罪行维持严酷死刑，并赋予宗教权威决定生死的极端裁量权。"
+      }
+    },
+    "amendment_state_anti_clericalism": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "{GOVERNMENT}积极推行反教权政策，系统性清除宗教组织对公共事务的影响，与传统教权建制形成尖锐对立。",
+        "classical": "{GOVERNMENT}力行抑教之策，悉数革除宗门干政积弊，遂与旧日教权贵势势成水火。",
+        "solemn": "{GOVERNMENT}厉行削弱教权之策，尽除宗教势力于国政之外，与传统教门建制公开对峙。",
+        "mobilized": "{GOVERNMENT}坚决推进国家反教权斗争，彻底肃清宗教势力对公共事务的渗透，同旧教权集团针锋相对。"
+      }
+    },
+    "amendment_degenerate_art": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "{AUTHORITY}严厉查禁与受歧视少数群体相关的艺术流派，同时动用公共资源大力扶持主体民族及传统题材艺术。",
+        "classical": "{AUTHORITY}严禁斥为颓靡之异族艺文，同时广发官资，力倡主族正统与古风雅艺。",
+        "solemn": "{AUTHORITY}厉行艺文整肃，严禁边缘少数群体所出艺术形式，并竭力弘扬主体民族传统风尚。",
+        "mobilized": "{AUTHORITY}严厉取缔被定性为颓废的少数群体艺术流派，集中力量大力弘扬主体民族与传统题材文艺。"
+      }
+    },
+    "amendment_frugal_ordinance": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "{GOVERNMENT}颁行俭约法令，对平民阶层购置奢侈品、参与娱乐活动及接触文学作品的权利实施严格管制。",
+        "classical": "{GOVERNMENT}特颁俭约禁令，严限庶民享用奢靡器物、游乐百戏及阅览稗官文辞。",
+        "solemn": "{GOVERNMENT}颁行崇俭敕令，对平民获取奢华器物、娱乐消遣及文学典籍之权悉加严管。",
+        "mobilized": "{GOVERNMENT}全面推行俭约管制令，严格限制普通民众消费奢侈品、涉足娱乐与阅览各类文艺作品。"
+      }
+    },
+    "amendment_agricultural_communes": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "在广大农村地区，采用现代农艺技术的自治农业公社网络已实质取代原有国家基层行政权力。",
+        "classical": "乡野农区遍设自治农社，共习新式农艺，其公社联结之网已代官府行基层治权。",
+        "solemn": "乡村田野之间，推行新式耕作的自治农业公社网络兴盛，已实质替代原有基层官治权力。",
+        "mobilized": "广大农村已建成采用现代农业技术的自治农业公社网络，全面取代旧有国家基层政权。"
+      }
+    },
+    "amendment_farmers_cooperatives": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "土地改革受益农户广泛联合组建小型农业合作社乡村联盟，依法限制大型资本企业进入农业生产领域。",
+        "classical": "土改受田之农多合组乡间小农合作之社，结盟互保，以限巨商大号插足农田。",
+        "solemn": "受惠于土改之耕农纷纷结成小型农业合作社联盟，共御大型商号资本渗入乡土农事。",
+        "mobilized": "土改翻身农民广泛组建小型农业合作社乡村联盟，坚决筑牢防线限制大企业资本侵入农业。"
+      }
+    },
+    "amendment_vertically_integrated_agriculture": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "农业经济呈现高度集中态势，少数大型农业企业通过垂直整合掌控从生产至产销全供应链之所有权。",
+        "classical": "境内置农之业多归巨室大号兼并，自耕种以至贩运，全链产业悉为大商掌控。",
+        "solemn": "全境农政经济高度集中，若干大型商企贯穿上下游产销各节，独揽农业供应链全权。",
+        "mobilized": "农业经济由少数大型龙头企业全面垂直整合，从田间耕作到流通加工的全供应链所有权高度集中。"
+      }
+    },
+    "amendment_homestead_acts": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "{GOVERNMENT}设立法定公地授田渠道，允许拓荒定居者依法申请取得未整合领土上公共土地之所有权。",
+        "classical": "{GOVERNMENT}明定垦荒授地官途，凡边疆未入版籍之公田，准许移垦之民依法领契承业。",
+        "solemn": "{GOVERNMENT}特开官办授田之途，准许拓垦定居者依法获颁未整合疆域内之公有土地业权。",
+        "mobilized": "{GOVERNMENT}开辟官方公地分配通道，组织并保障拓荒定居者依法获取未整合疆域公有土地的所有权。"
+      }
+    },
+    "amendment_redemption_payments": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "废除农奴制所需赎身价款由{GOVERNMENT}先行垫付，获得自由的原农奴须依法向国库缴纳专项赎回税。",
+        "classical": "革除农奴之赎身银两由{GOVERNMENT}先行拨付，凡脱籍之旧农，须按期输纳特项赎赋以偿公帑。",
+        "solemn": "{GOVERNMENT}由国库拨款代为赎出农奴之身，获释农奴须按期向国库输纳专项赎身税以偿其费。",
+        "mobilized": "废除农奴制的赎买费用由{GOVERNMENT}财政先行垫付，获释农民须通过缴纳专项赎回税逐年偿还。"
+      }
+    },
+    "amendment_individual_redemption_payments": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "废除农奴制的经济代价直接由农奴本人承担，其须自行向原领主支付赎身价款以买断人身依附契约。",
+        "classical": "革除农奴之赎资悉由农奴自筹，须径向旧主纳银买断身契，方得彻底脱籍自主。",
+        "solemn": "解脱农奴羁绊之财赋重负径落于农奴自身，须由其自筹款项向旧主赎买契约以求自由。",
+        "mobilized": "农奴解放的经济负担被直接转嫁到农奴个人身上，必须自行支付赎金买断与旧主的依附契约。"
+      }
+    },
+    "amendment_extraterritoriality_rights": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "外国农业投资者依法享有部分国内法豁免权，其经营活动与涉诉事宜仅受投资母国法律管辖。",
+        "classical": "外商来境置农者获免部分本邦律令之拘，其一切讼事规约概依其母国法律断决。",
+        "solemn": "外邦农垦投资者蒙准豁免本境部分法度，其产业与争讼悉归其母国律法管辖。",
+        "mobilized": "外国农业资本享有凌驾于国内部分法律之上的治外法权，仅接受投资方所属母国的法律约束。"
+      }
+    },
+    "amendment_foreign_investment_seizures": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "{GOVERNMENT}得视公共利益之需，依法将外资持有之产业收归国有或移交国家组织之工会接管。",
+        "classical": "凡外商在境所置产业，{GOVERNMENT}得度势径行收归官有，或交由官督工会接管。",
+        "solemn": "凡外邦所持境内产业，{GOVERNMENT}得依时势需要收归国有，或交由国家所辖工会掌管。",
+        "mobilized": "{GOVERNMENT}有权根据国家需要，果断将外资控制产业收归国有，或交由国家组织的工会直接接管。"
+      }
+    },
+    "amendment_industrial_socialization": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "凡雇员规模逾百人之特定工业企业，{GOVERNMENT}得视需要依法收归国有或交由国家组织之工会接管。",
+        "classical": "凡雇工逾百人之大厂巨坊，{GOVERNMENT}得随时酌情收归官办，或交官立工会掌理。",
+        "solemn": "凡雇工逾百人之重要实业，{GOVERNMENT}得依政局之需收归公有，或移交国家所辖工会统管。",
+        "mobilized": "凡雇员超过一百人的骨干工业企业，{GOVERNMENT}可按需果断实行国有化或交由国家组织的工会接管。"
+      }
+    },
+    "amendment_short_term_tax_cuts": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "为缓和税制改革初期的民众税负，{GOVERNMENT}在法定过渡期限内实施一系列阶段性减税宽免措施。",
+        "classical": "为纾税制更张之初民力困苦，{GOVERNMENT}特于定限之内施行减免诸策，期满即止。",
+        "solemn": "为体恤改制伊始之税负艰难，{GOVERNMENT}特施恩减税若干端，以迄既定期限。",
+        "mobilized": "为减轻税制改革带来的短期负担，{GOVERNMENT}在规定过渡期内推出一揽子阶段性减税举措。"
+      }
+    },
+    "amendment_zaibatsu_oligopoly": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "国民经济实质上由与{GOVERNMENT}紧密共生的封闭式大型军工财阀集团主导，核心产业呈寡头垄断格局。",
+        "classical": "境内财赋实业渐为依附{GOVERNMENT}之富厚军工财阀把持，门户森严，遂成垄断之势。",
+        "solemn": "全境工商命脉渐由与{GOVERNMENT}相依为命之封闭军工财阀把持，财富与实业高度聚于少数豪门。",
+        "mobilized": "国民经济命脉实质由与{GOVERNMENT}深度共生的封闭军工财阀圈层牢牢掌控，形成高度集中的垄断格局。"
+      }
+    },
+    "amendment_zaibatsu_oligopoly_1": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "与{GOVERNMENT}紧密共生的军工财阀集团深度主导重工业建设与资本配置，形成高度封闭之寡头经济架构。",
+        "classical": "与{GOVERNMENT}相维系之军工财阀执掌兴造与重工大柄，门第封闭，资财悉聚于数家巨阀。",
+        "solemn": "依附{GOVERNMENT}之封闭军工财阀圈层统御实业兴建与资财流转，主导全国经济运行格局。",
+        "mobilized": "与{GOVERNMENT}高度共生的军工财阀集团全面统领重大工程建设与实业扩张，构筑起严密的垄断体系。"
+      }
+    },
+    "amendment_zaibatsu_oligopoly_2": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "与{GOVERNMENT}深度绑定的军工财阀圈层获授广泛特许经营权，实质垄断关键实业部门与金融命脉。",
+        "classical": "附丽{GOVERNMENT}之军工财阀广受特许专办之权，盘踞各业要津，渐成财阀寡头独擅之局。",
+        "solemn": "与{GOVERNMENT}休戚与共之封闭军工财阀获颁优渥专营特许，牢牢掌控国家工商与金融枢纽。",
+        "mobilized": "与{GOVERNMENT}紧密绑定的军工财阀集团凭借特许垄断权，全面掌控核心工业与商业扩张通道。"
+      }
+    },
+    "amendment_bourgeois_specialists": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "为弥补管理经验之不足，{GOVERNMENT}以丰厚薪酬延揽旧政权时期受过专业教育的专家出任国家机构公职。",
+        "classical": "因新进工众尚未谙熟政事机务，{GOVERNMENT}特以厚禄延聘旧朝受教专才，授以官署要职。",
+        "solemn": "为补政务管治经验之阙，{GOVERNMENT}以优渥俸禄留用旧制之下受过专学之士，委以国家公职。",
+        "mobilized": "为弥补工人阶级行政管理经验不足，{GOVERNMENT}以优厚薪酬留用旧政权培养的专业人士担任国家机构公职。"
+      }
+    },
+    "amendment_preserved_bureaucratic_caste": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "行政体制改革虽已推行，然既有官僚架构大体得以留存，相当比例的高级公职仍由旧体制遗留官僚执掌。",
+        "classical": "官制虽经更张，而旧有衙署纲纪大抵仍存，高层要职仍多由旧制宿僚充任。",
+        "solemn": "官僚体制虽历改易，然旧制根基犹在，高级官署之中仍多为前朝遗留之世袭旧吏。",
+        "mobilized": "官僚机构改革保留了大批原有架构，相当比例的高级行政岗位仍由旧体制遗留官僚把持。"
+      }
+    },
+    "amendment_cossacks": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "{GOVERNMENT}正式收编半游牧之哥萨克农兵群体，赋予其屯垦边疆地区与维护边防治安的法定职责。",
+        "classical": "{GOVERNMENT}招抚收编半牧半耕之哥萨克部众，授以实边屯垦、弹压疆陲之专责。",
+        "solemn": "{GOVERNMENT}收编半游牧之哥萨克民兵，命其世守边疆、屯田定居并绥靖四境。",
+        "mobilized": "{GOVERNMENT}将半游牧的哥萨克武装力量纳入国家建制，赋予其屯垦边疆与巩固边防秩序的专项任务。"
+      }
+    },
+    "amendment_reformed_shinsengumi": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "本境秘密警察机构渊源自昔日受幕府委任维系京都治安的精英剑客武装新选组，至今承袭其严密肃反传统。",
+        "classical": "境内秘察缉捕之司源出昔年奉幕府之命镇守京畿之精锐剑队新选组，迄今犹承其风。",
+        "solemn": "境内秘密警务机构肇始于昔年受命镇护京师之精锐剑士队伍新选组，沿袭其严峻执法传统。",
+        "mobilized": "国家秘密警察体系直接渊源自当年受幕府委任维持京都秩序的精锐武装新选组，延续其铁腕维稳传统。"
+      }
+    },
+    "amendment_american_fugitive_slaves_act": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "奴隶主依法享有跨辖区追回逃亡奴隶之法定权利，不受逃奴所在地方法律是否禁止奴隶制之限制。",
+        "classical": "奴主享有越境追捕逃奴之法定权利，不论逃奴所匿州郡律例是否禁绝蓄奴，概须交还。",
+        "solemn": "凡奴主皆享跨境追回逃奴之法权，无论逃奴所至之地律例是否禁蓄奴隶，当地皆不得庇护。",
+        "mobilized": "奴隶主享有跨区域追捕并押返逃奴的强制权利，即便逃奴身处禁止奴隶制的辖区亦不得豁免。"
+      }
+    },
+    "amendment_sovereign_of_the_nation": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "{RULER}以现代民族主义原则为合法性根基，居于全体民族与{COUNTRY}最高人格化代表之宪制地位。",
+        "classical": "{RULER}以民族大义为法统所系，躬膺全国最高表率，统摄万民归心。",
+        "solemn": "{RULER}以民族共同体之正统为法源，躬膺全体{SUBJECT}与{COUNTRY}之至高代表。",
+        "mobilized": "{RULER}汲取民族主义意识形态合法性，被确立为凝聚整个民族与{COUNTRY}的最高象征和领袖。"
+      }
+    },
+    "amendment_taikunate": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "德川氏在现行议会宪制框架下保留特殊世袭特权，其家主依法永久担任{GOVERNMENT}首脑职务。",
+        "classical": "德川氏于现行议院国制中犹存世袭殊典，其宗家家主永任{GOVERNMENT}首脑，世世承袭。",
+        "solemn": "德川氏于本议会制度之内保有特殊世权，其家主永居{GOVERNMENT}首脑之尊位。",
+        "mobilized": "德川氏在现行议会体制中保留不可动摇的特殊地位，其家主永久执掌{GOVERNMENT}首脑职位。"
+      }
+    },
+    "amendment_cult_of_personality": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "借由个人威望与国家宣传机器之持续塑造，{RULER}在公共政治生活中享有高度个人崇拜与超凡权威。",
+        "classical": "{RULER}藉自身威仪及官府宣教之力，深得万众景仰，形成显赫之个人尊崇。",
+        "solemn": "凭借非凡感召与国家宣教之力，{RULER}在全境备受炽烈尊崇，声望超乎寻常礼制。",
+        "mobilized": "依托领袖个人魅力与全面国家宣传机器，{RULER}在全国享有高度狂热的个人崇拜与绝对权威。"
+      }
+    },
+    "amendment_reinstated_fueros": {
+      "tier": "inline",
+      "action": "inline",
+      "templates": {
+        "modern": "经由正式敕令确认，巴斯克地区绵延数世纪的传统地方特权与自治法权依法予以恢复并受保障。",
+        "classical": "兹奉明敕，巴斯克地方历世相承之传统特权与自治旧法，悉数恢复如初。",
+        "solemn": "兹依王家明敕，巴斯克诸邦绵延数百年之传统法权与地方旧典，悉予光复承袭。",
+        "mobilized": "经由国家最高法令核准，巴斯克地区延续数世纪的传统地方特权与自治法权正式恢复生效。"
+      }
+    },
+    "amendment_american_second_amendment": {
+      "tier": "standalone",
+      "action": "standalone",
+      "display_kind": "article",
+      "templates": {
+        "modern": "纪律良好的民兵队伍，对于一个自由国家的安全乃属必要；{SUBJECT}持有与携带武器的权利，不得予以侵犯。",
+        "classical": "纪律严明之民兵团练，乃护持自由邦国安宁所必需；凡{SUBJECT}收藏及佩带军械之权，概不得加以侵夺。",
+        "solemn": "训练有素、纪律严明之民兵，实乃自由邦国安危所系；{SUBJECT}持有与佩带武器之权利，神圣不可侵犯。",
+        "mobilized": "纪律严明的民兵武装是保卫自由国家安全的必要柱石，{SUBJECT}持有和携带武器的权利绝不容许侵犯。"
+      }
+    },
+    "amendment_geheime_staatskonferenz": {
+      "tier": "standalone",
+      "action": "standalone",
+      "display_kind": "article",
+      "templates": {
+        "modern": "鉴于斐迪南一世被认定无力独立施行统治，兹遵先帝弗朗茨一世遗旨设立秘密国家会议，作为摄政议会与事实上的统治内阁代行国政，直至弗朗茨·约瑟夫大公成年。",
+        "classical": "因斐迪南一世难堪亲政重任，兹遵先帝弗朗茨一世遗诏，特设秘密国家会议，代行摄政暨中枢内阁之权，以迄弗朗茨·约瑟夫大公成年亲政。",
+        "solemn": "鉴于斐迪南一世无力独任御极之责，谨遵先帝弗朗茨一世遗敕设立秘密国家会议，权充摄政会议与事实统治内阁，直至弗朗茨·约瑟夫大公成年。",
+        "mobilized": "鉴于斐迪南一世无法独立行使最高统治权，依先帝弗朗茨一世遗旨组建秘密国家会议，作为摄政议会和实际最高统治内阁统筹国政，直至弗朗茨·约瑟夫大公成年。"
+      }
+    },
+    "amendment_geheime_staatskonferenz_kolowrat": {
+      "tier": "standalone",
+      "action": "standalone",
+      "display_kind": "article",
+      "templates": {
+        "modern": "遵先帝弗朗茨一世遗旨设立之秘密国家会议代行摄政，直至弗朗茨·约瑟夫大公成年；经国务大臣弗朗茨·安东·冯·科洛夫拉特改组后，由科洛夫拉特执掌会议主导权，并禁止总理大臣梅特涅插手外交以外之事务。",
+        "classical": "遵先帝弗朗茨一世遗诏所设摄政秘密国家会议，代行国政至弗朗茨·约瑟夫大公成年；兹经大臣弗朗茨·安东·冯·科洛夫拉特改制，归柄于科洛夫拉特，总理大臣梅特涅除交涉外务外概不得与闻他政。",
+        "solemn": "谨遵先帝弗朗茨一世遗敕设立之秘密国家会议代行摄政，迄至弗朗茨·约瑟夫大公成年；经大臣弗朗茨·安东·冯·科洛夫拉特厘革后，由科洛夫拉特主掌枢机，严限总理大臣梅特涅仅专司外交事务。",
+        "mobilized": "依先帝弗朗茨一世遗旨设立的秘密国家会议代行摄政直至弗朗茨·约瑟夫大公成年；经国务大臣弗朗茨·安东·冯·科洛夫拉特改组，会议主导权集中归于科洛夫拉特，禁止总理大臣梅特涅介入外交以外一切事务。"
+      }
+    },
+    "amendment_geheime_staatskonferenz_metternich": {
+      "tier": "standalone",
+      "action": "standalone",
+      "display_kind": "article",
+      "templates": {
+        "modern": "遵先帝弗朗茨一世遗旨设立之秘密国家会议代行摄政，直至弗朗茨·约瑟夫大公成年；经总理大臣克莱门斯·冯·梅特涅主持改组，健全会议职能并确立梅特涅无可争议的领导地位。",
+        "classical": "遵先帝弗朗茨一世遗诏所设摄政秘密国家会议，代行国政至弗朗茨·约瑟夫大公成年；兹经总理大臣克莱门斯·冯·梅特涅厘定职司，规制益备，确立梅特涅总揽首辅之无可争议威权。",
+        "solemn": "谨遵先帝弗朗茨一世遗敕设立之秘密国家会议代行摄政，迄至弗朗茨·约瑟夫大公成年；经总理大臣克莱门斯·冯·梅特涅重整架构，完备枢务职能并确立梅特涅无可置疑的领导地位。",
+        "mobilized": "依先帝弗朗茨一世遗旨设立的秘密国家会议代行摄政直至弗朗茨·约瑟夫大公成年；经总理大臣克莱门斯·冯·梅特涅改组整顿，理顺会议运作并确立梅特涅绝对统一的领导核心地位。"
+      }
+    },
+    "amendment_economic_regeneration_1": {
+      "tier": "standalone",
+      "action": "standalone",
+      "display_kind": "note",
+      "templates": {
+        "modern": "经济复兴计划取得显著成效，市场与投资者信心高涨；只要{GOVERNMENT}继续沿着现行路线稳步推进，资金供给将源源不断。",
+        "classical": "振兴实业之策大著成效，商贾财东信心倍增；但使{GOVERNMENT}循此成规稳步推进，则资财源源不绝。",
+        "solemn": "复兴大计卓有成效，四方商贾与投资之众信心大振；惟望{GOVERNMENT}恪守现策不辍，财源供给自当绵延不绝。",
+        "mobilized": "经济复兴计划大获成功，社会投资信心空前高涨；只要{GOVERNMENT}坚定沿着既定路线推进，建设资金必将源源不断。"
+      }
+    },
+    "amendment_economic_regeneration_2": {
+      "tier": "standalone",
+      "action": "standalone",
+      "display_kind": "note",
+      "templates": {
+        "modern": "经济复兴计划持续奏效，海内外投资者信心巩固攀升；只要{GOVERNMENT}维持当前路线稳步施政，资金供给将持续充沛涌入。",
+        "classical": "振兴之政久行弥固，内外商贾倚信益深；{GOVERNMENT}若仍守兹成宪稳慎施行，则国库与市肆资财恒久充盈。",
+        "solemn": "复兴盛业根基日固，各方出资者信赖逾深；{GOVERNMENT}只要循轨而行，资财汇流必将长盛不衰。",
+        "mobilized": "经济复兴红利持续释放，市场与资本信心高度稳固；只要{GOVERNMENT}坚持既定政策方向，发展资金将持续充沛供给。"
+      }
+    },
+    "amendment_open_legal_questions": {
+      "tier": "standalone",
+      "action": "standalone",
+      "display_kind": "note",
+      "templates": {
+        "modern": "本法部分措辞在国内法与域外法适用边界上引发若干未决法律争议，致使外国投资者对潜在高额跨国法律冲突深感担忧。",
+        "classical": "本律文辞于境内外律法辖境尚多未明之处，致使外商虑及涉讼靡费，颇怀戒心。",
+        "solemn": "此项法令措辞于本境律法与外邦域外法适用界限尚存悬疑，令外国投资者深忧涉讼耗费不菲。",
+        "mobilized": "条文表述在国内法与域外法适用范围上存在未决争议，导致外国投资者担忧陷入代价高昂的法律冲突。"
+      }
+    },
+    "amendment_orthodox_conversions": {
+      "tier": "standalone",
+      "action": "standalone",
+      "display_kind": "note",
+      "templates": {
+        "modern": "受减税与赐地传闻驱使，兼之抵制东德意志地主的诉求，波罗的海地区的拉脱维亚与爱沙尼亚农民掀起大规模皈依东正教浪潮。",
+        "classical": "因传闻改宗可获蠲税赐田，复怀抗拒东德意志地主之志，波罗的海拉脱维亚暨爱沙尼亚乡农遂掀大举皈依东正教之潮。",
+        "solemn": "为减税赐地之传言所动，兼欲抗衡东德意志地主之势，波罗的海地区之拉脱维亚与爱沙尼亚农民遂纷纷皈依东正教。",
+        "mobilized": "在减税授地传闻推动及反抗东德意志地主压迫的双重驱使下，波罗的海地区的拉脱维亚与爱沙尼亚农民爆发大规模皈依东正教浪潮。"
+      }
+    },
+    "amendment_generic_sponsor_polstr_approval_increase": {
+      "tier": "standalone",
+      "action": "standalone",
+      "display_kind": "note",
+      "templates": {
+        "modern": "为争取关键政治团体支持并促成本法通过，立法过程中依法向相关利益集团作出部分政治权力与政策让步。",
+        "classical": "为期本律顺行并得相关势派赞襄，议律之际特酌让部分政柄以资折衷。",
+        "solemn": "为赢得特定政治势力首肯并促成法度颁行，议政之际特向其让渡部分权责以达成妥协。",
+        "mobilized": "为争取关键利益集团支持并保障法案落地，立法磋商阶段向其让渡了部分政治权力与利益份额。"
+      }
+    },
+    "amendment_generic_sponsor_polstr_increase": {
+      "tier": "standalone",
+      "action": "standalone",
+      "display_kind": "note",
+      "templates": {
+        "modern": "为促成本法顺利获得通过，立法过程中依法将部分政治权力让渡予特定利益集团。",
+        "classical": "为期本律顺利颁行，议定之际特将部分政治权柄酌让予特定势派。",
+        "solemn": "为促成此项法度通过，议政之际特将部分政治权力让渡予特定利益集团以成妥协。",
+        "mobilized": "为推动本法顺利通过实施，立法过程中将部分政治权力让渡给了特定利益集团。"
+      }
+    },
+    "amendment_generic_sponsor_polstr_increase_negotiation_1": {
+      "tier": "standalone",
+      "action": "standalone",
+      "display_kind": "note",
+      "templates": {
+        "modern": "经由首阶段立法协商，为换取支持以促成本法通过，已依法向特定利益集团让渡部分政治权力。",
+        "classical": "经首轮议律折衷，为促本律通过，特向特定势派酌让部分政治权柄。",
+        "solemn": "经由初期议政磋商，为使此法得以颁行，特向特定利益集团让渡部分政治权力。",
+        "mobilized": "经过首轮立法谈判，为换取通过所需支持，已向特定利益集团让渡部分政治权力。"
+      }
+    },
+    "amendment_generic_sponsor_polstr_increase_negotiation_2": {
+      "tier": "standalone",
+      "action": "standalone",
+      "display_kind": "note",
+      "templates": {
+        "modern": "经由进一步立法协商，为弥合分歧并促成本法通过，已依法向特定利益集团让渡部分政治权力。",
+        "classical": "经再轮议律磋商，为弭纷争而促本律颁行，特向特定势派让渡部分政治权柄。",
+        "solemn": "经由续轮议政折衷，为化解阻滞、促成法度通过，特向特定利益集团让渡部分政治权力。",
+        "mobilized": "经过进一步立法协商，为破除阻力并确保法案通过，已向特定利益集团让渡部分政治权力。"
+      }
+    },
+    "amendment_generic_sponsor_polstr_increase_negotiation_3": {
+      "tier": "standalone",
+      "action": "standalone",
+      "display_kind": "note",
+      "templates": {
+        "modern": "经由最终立法妥协协商，为确保本法顺利定案通过，已依法向特定利益集团让渡部分政治权力。",
+        "classical": "经终局议律妥协，为保本律定案颁行，特向特定势派让渡部分政治权柄。",
+        "solemn": "经由末轮议政妥协，为使此项法度终获通过，特向特定利益集团让渡部分政治权力。",
+        "mobilized": "经过最终阶段立法妥协，为锁定法案顺利通过，已向特定利益集团让渡部分政治权力。"
+      }
+    }
+  }
+}

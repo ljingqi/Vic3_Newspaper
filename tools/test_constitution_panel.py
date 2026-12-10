@@ -60,8 +60,10 @@ def check(name, got, want):
 def main():
     # ---- 1. 章节与修正案挂钩 ----
     chapters, others = journal._constitution_parts(DATA)
-    check("三章 (现行法律所覆盖者)", [c["title"] for c in chapters],
-          ["政体", "选举与权力分配", "言论与集会"])
+    check("三章 (现行法律所覆盖者·王廷敕令体)", [c["title"] for c in chapters],
+          ["国体与王权", "政务与权力分配", "言论与集会"])
+    check("奥斯曼专制主体称谓为臣民", "臣民" in chapters[2]["clause"], True)
+    check("修正案中文日期格式化", chapters[2]["amendments"][0]["added_date_zh"], "1842年3月1日")
     check("章号连续重编", [c["no"] for c in chapters], [1, 2, 3])
     check("law_key 精确挂钩", chapters[2]["amendments"][0]["name"], "审查附则")
     check("law_zh 兜底挂钩", chapters[0]["amendments"][0]["name"], "王位继承附则")
@@ -165,7 +167,121 @@ def main():
     finally:
         shutil.rmtree(tmp2, ignore_errors=True)
 
-    # ---- 7. 端到端 (测试集存在时) ----
+    # ---- 7. 多文体、动态词槽、修正案正文融合与跨法条联动 ----
+    import constitution
+    import re as _re
+    lex_cfg = constitution.load_lexicon_config()
+    wl = set(lex_cfg["slot_whitelist"])
+    slot_re = _re.compile(r"\{([A-Z0-9_]+)\}")
+    check("7 大宪政文体齐全", len(constitution.STYLE_IDS), 7)
+    bad_style_entries = []
+    for sid in constitution.STYLE_IDS:
+        sc = constitution.load_style_clauses(sid)
+        if len(sc) != 152:
+            bad_style_entries.append(f"{sid}:len={len(sc)}")
+        for k, v in sc.items():
+            if any(c.isdigit() for c in v) or not v.rstrip().endswith("。"):
+                bad_style_entries.append(f"{sid}.{k}:fmt")
+            if any(s not in wl for s in slot_re.findall(v)):
+                bad_style_entries.append(f"{sid}.{k}:slot")
+    check("7 套文体 152 条全量格式与槽位合法", bad_style_entries, [])
+
+    am_cat = constitution.load_amendment_catalog()
+    check("83 条官方修正案全量收录", len(am_cat), 83)
+
+    # 法兰西 1836 七月王朝 vs 1847 第二帝国 vs 女性选举权联动
+    fra_1836 = {
+        "year": 1836, "player": "法兰西", "player_tag": "FRA",
+        "govt": "立宪君主国", "govt_key": "gov_fra_constitutional_monarchy_orleanist",
+        "govt_law": "law_monarchy", "ruler_title": "国王", "state_religion": "天主教",
+        "tech_keys": ["rationalism", "democracy", "mass_communication", "egalitarianism"],
+        "active_laws": ["law_monarchy", "law_wealth_voting", "law_cultural_exclusion",
+                        "law_freedom_of_conscience", "law_censorship", "law_women_own_property"],
+        "active_amendments": [
+            {"type": "amendment_200_franc_suffrage", "name": "200法郎选举权",
+             "law_key": "law_wealth_voting", "law_zh": "财产投票",
+             "desc": "仅年满25岁，每年缴纳至少200法郎赋税的男性拥有选举权。", "added_date": "1836.1.1"},
+            {"type": "amendment_tradition_of_free_elections", "name": "自由选举传统",
+             "law_key": "law_wealth_voting", "law_zh": "财产投票",
+             "desc": "该国家拥有自由公正选举的传统，以及使全国选举难以干预的制度。", "added_date": "1836.1.1"},
+        ],
+    }
+    pl_fra36 = journal.constitution_payload(fra_1836)
+    check("法兰西1836总题", pl_fra36["doc_title"], "法兰西王国宪章")
+    check("法兰西1836文体", pl_fra36["style_id"], "modern_statute")
+    check("法兰西1836主体称谓=公民", pl_fra36["lexicon"]["subject"], "公民")
+    check("法兰西1836政体含国王与贵族院/众议院",
+          "国王" in pl_fra36["chapters"][0]["clause"] and "贵族院、众议院" in pl_fra36["chapters"][0]["clause"], True)
+    vote_36 = pl_fra36["chapters"][1]
+    check("200法郎修正案熔入正文(成年男性公民)",
+          "200法郎" in vote_36["clause"] and "成年男性公民" in vote_36["clause"] and "众议院" in vote_36["clause"], True)
+    check("自由选举传统熔入正文且无该国家",
+          "自由、公正" in vote_36["clause"] and "该国家" not in vote_36["clause"], True)
+    check("两条选举修正案均标记 merged=True",
+          all(a["merged"] for a in vote_36["amendments"]), True)
+    check("中文施行日期 1836年1月1日",
+          vote_36["amendments"][0]["added_date_zh"], "1836年1月1日")
+
+    fra_1847_ws = dict(fra_1836)
+    fra_1847_ws["year"] = 1847
+    fra_1847_ws["govt"] = "立宪帝国"
+    fra_1847_ws["govt_key"] = "gov_constitutional_empire"
+    fra_1847_ws["ruler_title"] = "皇帝"
+    fra_1847_ws["active_laws"] = [
+        "law_monarchy", "law_wealth_voting", "law_cultural_exclusion",
+        "law_freedom_of_conscience", "law_censorship", "law_womens_suffrage",
+    ]
+    pl_fra47 = journal.constitution_payload(fra_1847_ws)
+    check("法兰西1847总题随政体升级", pl_fra47["doc_title"], "法兰西帝国宪法")
+    check("法兰西1847含皇帝与参议院/立法团",
+          "皇帝" in pl_fra47["chapters"][0]["clause"] and "参议院、立法团" in pl_fra47["chapters"][0]["clause"], True)
+    check("女性选举权联动200法郎条文(男女平等)",
+          "成年公民（男女平等）" in pl_fra47["chapters"][1]["clause"] and "男性" not in pl_fra47["chapters"][1]["clause"], True)
+
+    # 其余 6 大文体与动态主体称谓抽验
+    for lbl, sample, want_style, want_subj in (
+        ("大清", {"year": 1838, "player": "大清", "player_tag": "CHI", "govt": "专制帝国",
+                  "govt_law": "law_monarchy", "ruler_title": "皇帝",
+                  "active_laws": ["law_monarchy", "law_autocracy", "law_subjecthood"]},
+         "classical_imperial", "臣民"),
+        ("教宗国", {"year": 1839, "player": "教宗国", "player_tag": "PAP", "govt": "教廷",
+                    "govt_law": "law_theocracy", "ruler_title": "教宗", "state_religion": "天主教",
+                    "active_laws": ["law_theocracy", "law_oligarchy", "law_state_religion"]},
+         "theocratic_canon", "教民"),
+        ("委员会共和", {"year": 1922, "player": "俄罗斯", "player_tag": "RUS", "govt": "苏维埃共和国",
+                        "govt_law": "law_council_republic", "ruler_title": "主席",
+                        "active_laws": ["law_council_republic", "law_labour_suffrage", "law_multicultural"]},
+         "revolutionary_charter", "人民"),
+        ("法团国家", {"year": 1930, "player": "意大利", "player_tag": "ITA", "govt": "法西斯法团国家",
+                      "govt_law": "law_corporate_state", "ruler_title": "领袖",
+                      "active_laws": ["law_corporate_state", "law_single_party_state"]},
+         "organic_state", "国民"),
+        ("酋邦", {"year": 1836, "player": "祖鲁", "player_tag": "ZUL", "govt": "酋邦",
+                  "govt_law": "law_chiefdom", "ruler_title": "大酋长",
+                  "active_laws": ["law_chiefdom", "law_elder_council", "law_subjecthood"]},
+         "tribal_custom", "部众"),
+    ):
+        pl_s = journal.constitution_payload(sample)
+        check(f"{lbl}文体路由", pl_s["style_id"], want_style)
+        check(f"{lbl}主体称谓", pl_s["lexicon"]["subject"], want_subj)
+
+    # Tier 3 独立增修条款 (美国第二修正案) 保持不合并
+    usa_2a = {
+        "year": 1840, "player": "美利坚合众国", "player_tag": "USA", "govt": "共和国",
+        "govt_law": "law_presidential_republic", "ruler_title": "总统",
+        "active_laws": ["law_presidential_republic", "law_census_voting"],
+        "active_amendments": [
+            {"type": "amendment_american_second_amendment", "name": "宪法第二修正案",
+             "law_key": "law_presidential_republic", "law_zh": "总统共和制", "added_date": "1791.12.15"},
+        ],
+    }
+    pl_usa = journal.constitution_payload(usa_2a)
+    am_2a = pl_usa["chapters"][0]["amendments"][0]
+    check("第二修正案走独立增修款不硬塞总统制正文", am_2a["merged"], False)
+    check("第二修正案 display_kind=article", am_2a["display_kind"], "article")
+    check("第二修正案中文日期", am_2a["added_date_zh"], "1791年12月15日")
+
+    # ---- 8. 端到端 (测试集存在时) ----
     ottoman = os.path.join(ROOT, "output", "奥斯曼帝国")
     if os.path.isdir(os.path.join(ottoman, "data")):
         got = htmlview._collect_constitution_data(ottoman)

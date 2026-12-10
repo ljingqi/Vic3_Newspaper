@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "styles": {
+    "modern_statute": {
+      "name": "近代宪政法典体",
+      "register": "modern",
+      "desc": "欧陆与美式近代成文宪法条文体，规范明晰、权责分明"
+    },
+    "classical_imperial": {
+      "name": "中华律令钦定体",
+      "register": "classical",
+      "desc": "中土会典律令与钦定宪章体，典雅凝练、辨析专制与立宪"
+    },
+    "royal_edict": {
+      "name": "王廷敕令体",
+      "register": "solemn",
+      "desc": "欧陆旧制王家敕令与伊斯兰/东方王廷御前法典体，庄重去中式官署词"
+    },
+    "theocratic_canon": {
+      "name": "神权教法体",
+      "register": "solemn",
+      "desc": "宗座宪章与宗教教法典章体，肃穆庄严、援引神圣法统"
+    },
+    "revolutionary_charter": {
+      "name": "革命根本法体",
+      "register": "mobilized",
+      "desc": "委员会共和国与公社根本法体，昂扬直白、彰显劳动人民主权"
+    },
+    "organic_state": {
+      "name": "法团国家纲领体",
+      "register": "mobilized",
+      "desc": "法团统合与一党国家纲领体，刚硬集中、强调国家与职业协同"
+    },
+    "tribal_custom": {
+      "name": "部族盟约祖制体",
+      "register": "solemn",
+      "desc": "酋邦与长老议事传统惯例体，质朴古拙、宗族共守"
+    }
+  },
+  "slot_whitelist": [
+    "COUNTRY",
+    "STATE",
+    "RULER",
+    "SUBJECT",
+    "GOVERNMENT",
+    "AUTHORITY",
+    "UPPER_CHAMBER",
+    "LOWER_CHAMBER",
+    "CHAMBERS",
+    "STATE_RELIGION",
+    "GENDER_QUAL",
+    "GENDER_SUFFIX",
+    "FREE_QUAL",
+    "MIN_AGE_PREFIX",
+    "VOTER_GROUP",
+    "RULING_PARTY",
+    "CORPORATE_BIAS"
+  ],
+  "chapter_titles": {
+    "default": {
+      "governance": "政体",
+      "voting": "选举与权力分配",
+      "citizenship": "公民身份",
+      "church": "国教与信仰",
+      "speech": "言论与集会"
+    },
+    "classical_imperial": {
+      "governance": "国体与大统",
+      "voting": "权柄与选举",
+      "citizenship": "籍民与族属",
+      "church": "祀典与教化",
+      "speech": "言路与集会"
+    },
+    "royal_edict": {
+      "governance": "国体与王权",
+      "voting": "政务与权力分配",
+      "citizenship": "臣民与籍属",
+      "church": "国教与信仰",
+      "speech": "言论与集会"
+    },
+    "theocratic_canon": {
+      "governance": "圣统与政体",
+      "voting": "治权与议事",
+      "citizenship": "教民与籍属",
+      "church": "圣教与信仰",
+      "speech": "宣讲与言论"
+    },
+    "revolutionary_charter": {
+      "governance": "国家政体",
+      "voting": "人民权力与选举",
+      "citizenship": "民族与人民权利",
+      "church": "信仰与政教",
+      "speech": "言论与集会自由"
+    },
+    "organic_state": {
+      "governance": "国家体制",
+      "voting": "权力架构与法团",
+      "citizenship": "国民身份与民族",
+      "church": "宗教与国家",
+      "speech": "舆论与公共秩序"
+    },
+    "tribal_custom": {
+      "governance": "部族大统",
+      "voting": "长老与议事",
+      "citizenship": "族籍与部众",
+      "church": "祭祀与信仰",
+      "speech": "部议与言论"
+    }
+  },
+  "party_dominance_names": {
+    "amendment_agrarian_party_dominance": "农业党",
+    "amendment_anarchist_party_dominance": "无政府主义社团",
+    "amendment_communist_party_dominance": "共产党",
+    "amendment_conservative_party_dominance": "保守党",
+    "amendment_fascist_party_dominance": "法西斯党",
+    "amendment_free_trade_party_dominance": "自由贸易党",
+    "amendment_liberal_party_dominance": "自由党",
+    "amendment_military_party_dominance": "军政党",
+    "amendment_radical_party_dominance": "激进党",
+    "amendment_religious_party_dominance": "信仰党",
+    "amendment_socialist_party_dominance": "社会党"
+  },
+  "corporate_bias_names": {
+    "amendment_corporate_state_nominating_body_id": "雇主协会与工商企业团体",
+    "amendment_corporate_state_nominating_body_it": "大学与学术界团体",
+    "amendment_corporate_state_nominating_body_tu": "工会与劳工协会团体"
+  },
+  "voting_age_prefixes": {
+    "amendment_voting_age_18": "年满18周岁的",
+    "amendment_voting_age_21": "年满21周岁的",
+    "amendment_voting_age_25": "年满25周岁的"
+  },
+  "left_party_dominance": [
+    "amendment_communist_party_dominance",
+    "amendment_socialist_party_dominance",
+    "amendment_anarchist_party_dominance"
+  ]
+}

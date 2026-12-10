@@ -397,6 +397,10 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
 #constitution .c-clause{color:var(--ink-soft);margin:2px 0 0;text-indent:2em;font-size:13px}
 #constitution .c-amend{margin:6px 0 0;padding:6px 9px;background:#f3ecd8;border-left:3px solid var(--gold);font-size:12.5px;line-height:1.75}
 #constitution .c-amend b{color:var(--accent)}
+#constitution .c-amend-note{margin:5px 0 0;padding:4px 8px;background:rgba(243,236,216,.55);border-left:2px solid #b8a57a;font-size:12px;line-height:1.65;color:var(--ink-soft)}
+#constitution .c-amend-note b{color:var(--ink)}
+#constitution .c-merged{margin:3px 0 0;padding-left:2em;font-size:11.5px;line-height:1.55;color:#8a7a55}
+#constitution .c-merged-tag{cursor:help;border-bottom:1px dotted #b8a57a}
 #constitution .c-date{color:#8a7a55;font-size:12px;margin-left:4px}
 #constitution .c-none{color:#8a7a55;font-size:12.5px;text-align:center;padding:14px 0}
 #constitution .c-law-row{margin:7px 0 2px}
@@ -1164,17 +1168,38 @@ const constPanel = document.getElementById("constitution");
 const constBody = document.getElementById("const-body");
 const constYears = Object.keys(CONSTITUTIONS).sort();
 
+function fmtZhDate(s) {
+  const txt = String(s || "").trim();
+  if (!txt) return "";
+  const m = txt.match(/^(\\d{4})[.\\-/](\\d{1,2})[.\\-/](\\d{1,2})/);
+  return m ? `${Number(m[1])}年${Number(m[2])}月${Number(m[3])}日` : txt;
+}
+
 function amendHtml(a, inChapter) {
+  const isNote = a.kind === "concession" || a.display_kind === "note";
+  const cls = isNote ? "c-amend-note" : "c-amend";
   const head = a.kind === "concession"
     ? `<b>${esc(a.name || "政治让步")}</b>`
     : `<b>《${esc(a.name || "法律附则")}》</b>`;
   const where = inChapter
-    ? "（本章附则）"
+    ? (isNote ? "（附注）" : "（增修条款）")
     : (a.law_zh ? `（附于《${esc(a.law_zh)}》）` : "");
-  const date = a.added_date
-    ? `<span class="c-date">自${esc(a.added_date)}起施行</span>` : "";
+  const zhDate = a.added_date_zh || fmtZhDate(a.added_date);
+  const date = zhDate
+    ? `<span class="c-date">自${esc(zhDate)}起施行</span>` : "";
   const desc = a.desc ? `：${esc(a.desc)}` : "";
-  return `<div class="c-amend">${head}${where}${desc}${date}</div>`;
+  return `<div class="${cls}">${head}${where}${desc}${date}</div>`;
+}
+
+function mergedTagsHtml(list) {
+  if (!list || !list.length) return "";
+  const parts = list.map(a => {
+    const zhDate = a.added_date_zh || fmtZhDate(a.added_date);
+    const label = esc(a.name || "法律附则") + (zhDate ? `（${esc(zhDate)}）` : "");
+    const tip = a.desc ? ` title="${esc(a.desc)}"` : "";
+    return `<span class="c-merged-tag"${tip}>${label}</span>`;
+  });
+  return `<div class="c-merged">已并入：${parts.join(" · ")}</div>`;
 }
 
 function renderConstitution() {
@@ -1185,7 +1210,9 @@ function renderConstitution() {
       + '<p class="c-none">该年无宪法数据。</p>';
     return;
   }
-  let html = '<div class="c-title">现行宪法</div>'
+  const titleText = p.doc_title || "现行宪法";
+  const titleTip = p.style_name ? ` title="文体：${esc(p.style_name)}"` : "";
+  let html = `<div class="c-title"${titleTip}>${esc(titleText)}</div>`
     + `<div class="c-sub">${esc(p.country || "")}`
     + (p.govt ? `｜${esc(p.govt)}` : "") + `｜${esc(p.year)}年</div>`;
   if (p.law_count) html += `<div class="c-count">现行法律共 ${esc(p.law_count)} 条</div>`;
@@ -1201,7 +1228,11 @@ function renderConstitution() {
       html += '<div class="c-law-row">'
         + `<span class="c-law-name">《${esc(law.zh)}》</span>`;
       if (law.clause) html += `<p class="c-clause">${esc(law.clause)}</p>`;
-      (law.amendments || []).forEach(a => { html += amendHtml(a, true); });
+      const allAms = law.amendments || [];
+      const mergedAms = allAms.filter(a => a && a.merged);
+      const standaloneAms = allAms.filter(a => a && !a.merged);
+      if (mergedAms.length) html += mergedTagsHtml(mergedAms);
+      standaloneAms.forEach(a => { html += amendHtml(a, true); });
       html += "</div>";
     });
     html += "</div>";

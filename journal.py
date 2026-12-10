@@ -3441,6 +3441,10 @@ def amendment_fact_lines(data, only_new=False):
     输出可直接进提示词的素材行。"""
     src = ((data.get("new_amendments") if only_new
             else data.get("active_amendments")) or [])
+    try:
+        import constitution as _const
+    except Exception:
+        _const = None
     out = []
     for am in src:
         if not isinstance(am, dict):
@@ -3449,6 +3453,8 @@ def amendment_fact_lines(data, only_new=False):
         name = _clean_loc_prose(am.get("name") or "")
         law_zh = str(am.get("law_zh") or "").strip()
         desc = _clean_loc_prose(am.get("desc") or "")
+        if _const is not None:
+            desc = _const.clean_amendment_prose(desc, state_term="我国")
         if am.get("kind") == "concession":
             label = "本年度新增政治让步" if only_new else "现行政治让步"
             if desc:
@@ -3459,7 +3465,8 @@ def amendment_fact_lines(data, only_new=False):
             continue
         label = "本年度新增法律附则" if only_new else "现行法律附则（修正案）"
         added = str(am.get("added_date") or "").strip()
-        tail = f"（自{added}起施行）" if (not only_new and added) else ""
+        added_zh = _const.format_zh_date(added) if (_const is not None and added) else added
+        tail = f"（自{added_zh}起施行）" if (not only_new and added_zh) else ""
         if desc:
             out.append(f"- {label}：「{name}」附于{law_zh}——{desc}{tail}"
                        if law_zh else f"- {label}：「{name}」——{desc}{tail}")
@@ -3595,11 +3602,14 @@ def _law_catalog():
 def _constitution_law_groups(data):
     """(法律组列表, 未挂钩修正案列表)。
 
-    组 = {key, title, chapter, no, laws:[{key, zh, clause, amendments}]}。
-    前五组是宪法性法律组 (政体/选举与权力分配/公民身份/国教与信仰/言论与集会),
-    带章号 chapter="一".."五"; 其余现行法律按游戏法律组 (经济体制/赋税/军队类型…)
-    依次在后。修正案按 law_key 精确挂到所属法条, law_key 缺失时按中文法名匹配,
-    所附法律不在现行之列者归入 others。"""
+    委托 constitution.build_constitution_groups 执行多文体法典渲染、动态词槽替换、
+    跨法条联动与三层修正案正文融合; 仅当 constitution 模块不可用时退回旧扁平语料。"""
+    try:
+        import constitution as _const
+        groups, others, _meta = _const.build_constitution_groups(data)
+        return groups, others
+    except Exception:
+        pass
     active = [l for l in (data.get("active_laws") or []) if l]
     cat = _law_catalog()
     gmap = cat.get("law_group") or {}
@@ -3698,8 +3708,13 @@ def constitution_sections(data):
 def constitution_payload(data):
     """宪法悬浮窗/JSON 的完整数据 (不含渲染, 供 htmlview 与落盘共用)。
 
-    groups = 现行**全部**法条按法律组归集 (五章宪法性法律组在前并带章号, 其余
-    组依次在后); chapters 是五章的旧口径视图 (报纸附刊开关打开时仍按它渲染)。"""
+    委托 constitution.build_constitution_payload 生成多文体、动态总题、词槽替换与
+    修正案正文融合后的完整载荷; 回退路径兼容旧口径。"""
+    try:
+        import constitution as _const
+        return _const.build_constitution_payload(data)
+    except Exception:
+        pass
     groups, others = _constitution_law_groups(data)
     chapters = []
     for g in groups:
