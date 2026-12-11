@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "description": "文化圈口号风味覆盖/增补层（west / sinic / islam / other），按国家文化圈叠加地道时代口吻",
+  "spheres": {
+    "west": {
+      "supremacist": [
+        "{player}是{chosen}的{player}！",
+        "{player}归{chosen}自己做主！",
+        "守住{player}国门，别让外人抢走工作与议席！",
+        "{chosen}的祖国，{chosen}当家！"
+      ],
+      "family_urge": {
+        "radical_liberal": [
+          "为了宪法与选票，立刻推行{name}！",
+          "把{name}写进国法，别让老爷们拖延！"
+        ],
+        "labor_socialist": [
+          "车间与街头齐声呼喊：我们要{name}！",
+          "工友流汗不是白流，立刻实行{name}！"
+        ],
+        "conservative_royalist": [
+          "守住王座与乡绅秩序，应当实行{name}！",
+          "稳住国家体面，推行{name}！"
+        ]
+      },
+      "family_repeal": {
+        "radical_liberal": [
+          "把过时的{name}扔出议会大门！",
+          "市民绝不容忍{name}，立刻废除！"
+        ],
+        "labor_socialist": [
+          "厂房工人受够了{name}，彻底取消！",
+          "废除压在工友头上的{name}！"
+        ]
+      }
+    },
+    "sinic": {
+      "supremacist": [
+        "{player}是{chosen}的{player}！",
+        "{player}江山归{chosen}自己做主！",
+        "守住{player}疆土，绝不容外族染指！",
+        "保种保国，{player}只属{chosen}！"
+      ],
+      "family_urge": {
+        "radical_liberal": [
+          "开国会、行宪政，速办{name}！",
+          "顺应民情，早日施行{name}！"
+        ],
+        "modernizer_reform": [
+          "变法图强，刻不容缓，速行{name}！",
+          "兴学办厂以自强，即刻推行{name}！"
+        ],
+        "conservative_royalist": [
+          "维系旧章与社稷安宁，当行{name}！",
+          "守持正道，应当施行{name}！"
+        ],
+        "labor_socialist": [
+          "体恤工农生计，立刻施行{name}！",
+          "苦力工友也要活路，我们要{name}！"
+        ]
+      },
+      "family_repeal": {
+        "radical_liberal": [
+          "革除积弊，立即废止{name}！",
+          "不废{name}，何以言宪政！"
+        ],
+        "modernizer_reform": [
+          "除旧布新，先废陈腐的{name}！",
+          "扫除守旧弊政，废除{name}！"
+        ]
+      },
+      "anti_repression": [
+        "查禁报馆封不住天下悠悠之口！",
+        "抓得走志士，挡不住变法大潮！"
+      ]
+    },
+    "islam": {
+      "supremacist": [
+        "{player}是{chosen}的{player}！",
+        "{player}归{chosen}自己治理！",
+        "守住{player}故土，绝不让外邦插手！"
+      ],
+      "family_urge": {
+        "radical_liberal": [
+          "重开议会与宪法，立刻实行{name}！",
+          "以公正律法治理国家，推行{name}！"
+        ],
+        "modernizer_reform": [
+          "革新军政与实业，速行{name}！",
+          "变法自强，振兴国家，实行{name}！"
+        ],
+        "religious": [
+          "守住清真传统与教法正道，实行{name}！",
+          "不可背弃圣训与传统，推行{name}！"
+        ]
+      },
+      "family_repeal": {
+        "radical_liberal": [
+          "废除专断的{name}，还国家公正宪章！",
+          "取消压迫百姓的{name}！"
+        ],
+        "religious": [
+          "废除违背传统的{name}，守住信仰根本！",
+          "取消冒犯教众的{name}！"
+        ]
+      }
+    },
+    "other": {
+      "supremacist": [
+        "{player}是{chosen}的{player}！",
+        "{player}归{chosen}自己当家！",
+        "守住{player}乡土，不许外人做主！"
+      ],
+      "family_urge": {
+        "modernizer_reform": [
+          "自强图存，立刻实行{name}！",
+          "兴办实业新法，推行{name}！"
+        ]
+      }
+    }
+  }
+}
