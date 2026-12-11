@@ -7641,13 +7641,35 @@ def parse_battles(data, player_id=None, wars=None, zh=None, gp_ids=None, ctx=Non
         b_end = obj.get(prefix + "_ending_battalions")
         init_size = (d.get("initial_battle_size") or {}).get("script_value_data_result")
 
-        def _men(fraction, battalions):
-            """存档兵力为满编比例(0~1): 实际人数 = 比例 × 参战营数 × 1000。"""
-            if not isinstance(fraction, (int, float)) or not isinstance(battalions, (int, float)):
+        def _men(val):
+            """存档 starting_manpower / ending_manpower 单位为十万人 (×100,000),
+            与 attacker_manpower_trend[0] 精确对齐。"""
+            if not isinstance(val, (int, float)) or val <= 0:
                 return None
-            if battalions <= 0:
-                return None
-            return int(round(fraction * battalions * 1000))
+            return int(round(val * 100000))
+
+        def _sum_stats(stats):
+            dead = wounded = demoralized = 0.0
+            has_any = False
+            for row in (stats or []):
+                if not isinstance(row, dict):
+                    continue
+                for fld in ("num_dead", "num_wounded", "num_demoralized"):
+                    v = row.get(fld)
+                    if isinstance(v, (int, float)) and v > 0:
+                        has_any = True
+                dead += float(row.get("num_dead") or 0.0)
+                wounded += float(row.get("num_wounded") or 0.0)
+                demoralized += float(row.get("num_demoralized") or 0.0)
+            if not has_any:
+                return None, None, None
+            return (int(round(dead * 100000)),
+                    int(round(wounded * 100000)),
+                    int(round(demoralized * 100000)))
+
+        dead, wounded, demoralized = _sum_stats(d.get("statistics"))
+        cond = d.get("battle_condition")
+        cond_zh = loc.get(cond) if isinstance(cond, str) and cond else None
 
         return {
             "country_id": cid,
@@ -7655,15 +7677,17 @@ def parse_battles(data, player_id=None, wars=None, zh=None, gp_ids=None, ctx=Non
             "commander": (ch or {}).get("name"),
             "commander_home": (ch or {}).get("home_region"),
             "formation": d.get("formation"),
-            "condition": d.get("battle_condition"),
+            "condition": cond,
+            "condition_zh": cond_zh,
             "order_type": d.get("order_type"),
             "initial_size": init_size,
             "battalions_start": b_start,
             "battalions_end": b_end,
-            "manpower_start": _men(obj.get(prefix + "_starting_manpower"),
-                                   b_start if isinstance(b_start, (int, float)) else init_size),
-            "manpower_end": _men(obj.get(prefix + "_ending_manpower"),
-                                 b_end if isinstance(b_end, (int, float)) else b_start),
+            "manpower_start": _men(obj.get(prefix + "_starting_manpower")),
+            "manpower_end": _men(obj.get(prefix + "_ending_manpower")),
+            "dead": dead,
+            "wounded": wounded,
+            "demoralized": demoralized,
             "ce_start": obj.get(prefix + "_start_ce"),
             "ce_end": obj.get(prefix + "_end_ce"),
             "morale_start": obj.get(prefix + "_starting_morale"),
@@ -7787,6 +7811,8 @@ def parse_naval_battles(data, player_id=None, wars=None, zh=None, gp_ids=None, c
         ch = chars.get(d.get("commander"))
         cid = d.get("country")
         init_size = (d.get("initial_battle_size") or {}).get("script_value_data_result")
+        cond_key = condition.get("type") if isinstance(condition, dict) else (condition if isinstance(condition, str) else None)
+        cond_zh = loc.get(cond_key) if cond_key else None
         return {
             "country_id": cid,
             "country": zh.get(cid) if cid is not None else None,
@@ -7794,6 +7820,7 @@ def parse_naval_battles(data, player_id=None, wars=None, zh=None, gp_ids=None, c
             "commander_home": (ch or {}).get("home_region"),
             "formation": d.get("formation"),
             "condition": condition,
+            "condition_zh": cond_zh,
             "order_type": None,
             "initial_size": init_size,
             "battalions_start": None,
@@ -8202,9 +8229,12 @@ def _building_state_map(data):
     return out
 
 
-def parse_combat_units(data, country_id, formations=None):
+def parse_combat_units(data, country_id, formations=None,
+                       comp_formation_ids=None, out_comp=None):
     """解析 new_combat_unit_manager 中某国的营。
     营名按游戏命名规则重建: 第{name_number}{文化名}{兵种名}营。
+    若传入 comp_formation_ids (str 集合) 与 out_comp (dict), 在同一遍扫描中同步汇总
+    指定军团 (含敌方参战军团) 的兵种构成: {fid_str: [{type, type_zh, count}, ...]}。
     返回 [{id, name, name_number, type, type_zh, culture, culture_zh,
            formation, formation_name, building, building_state, manpower,
            veterancy, mobilization}]。"""
@@ -8223,18 +8253,26 @@ def parse_combat_units(data, country_id, formations=None):
     loc = _load_loc_all()
     bmap = _building_state_map(data)
     fm_by_id = {f.get("id"): f for f in (formations or [])}
+    want_comp = {str(x) for x in comp_formation_ids} if comp_formation_ids else None
+    comp_counts = {}
     out = []
     for uid, v in units.items():
-        if not isinstance(v, dict) or v.get("country") != country_id:
+        if not isinstance(v, dict):
             continue
+        fid = v.get("formation")
+        fid_s = str(fid) if fid is not None else None
         t = v.get("type")
+        if want_comp is not None and fid_s in want_comp and t:
+            cdict = comp_counts.setdefault(fid_s, {})
+            cdict[t] = cdict.get(t, 0) + 1
+        if v.get("country") != country_id:
+            continue
         cult = v.get("culture")
         cult_zh = culture_id_to_name(cult) if cult is not None else None
         type_zh = loc.get(t, t) if t else None
-        fid = v.get("formation")
         formation_name = ""
-        if fid is not None:
-            formation_name = (fm_by_id.get(str(fid)) or {}).get("name") or ""
+        if fid_s is not None:
+            formation_name = (fm_by_id.get(fid_s) or {}).get("name") or ""
         out.append({
             "id": str(uid),
             "name": f"第{v.get('name_number')}{cult_zh or ''}{type_zh or ''}营",
@@ -8251,6 +8289,12 @@ def parse_combat_units(data, country_id, formations=None):
             "veterancy": v.get("current_veterancy_level"),
             "mobilization": bool(v.get("mobilization")),
         })
+    if isinstance(out_comp, dict):
+        for fid_s, cdict in comp_counts.items():
+            out_comp[fid_s] = [
+                {"type": tk, "type_zh": loc.get(tk, tk), "count": cnt}
+                for tk, cnt in sorted(cdict.items(), key=lambda kv: -kv[1])
+            ]
     return out
 
 
@@ -17235,14 +17279,14 @@ def build_magazine_data(melted, snap, folder, year, ctx=None,
 
     # 战役 (仅玩家参战, ≤12 场; 玩家未参战的列强战役不进杂志)
     # 陆战与海战各自独立解析, 合并时两池各以 50% 概率被抽取
-    data["battles"] = _mix_land_naval_battles(
+    all_battles = _mix_land_naval_battles(
         parse_battles(melted, player_id=snap.get("country_id"),
                       wars=snap.get("wars"), zh=zh, gp_ids=gp_ids0, ctx=ctx),
         parse_naval_battles(melted, player_id=snap.get("country_id"),
                             wars=snap.get("wars"), zh=zh, gp_ids=gp_ids0, ctx=ctx),
         snap.get("year"))
     # 报告年度: 存档在年初(1月)时报道上一历年, 否则报道本年度至今。
-    # 战役州只取报告年度内的战役, 避免把前几年的战场/遗留荒废度误报为当前战乱。
+    # 战役只保留报告年度内发生/结束或仍在进行中的战事, 避免跨年旧战役充当本年新战报。
     # 一律按真实存档日期 save_date 判定 (date 可能已被随机出版日期覆盖)。
     report_year = _journal._report_year_of(snap)
 
@@ -17252,7 +17296,23 @@ def build_magazine_data(melted, snap, folder, year, ctx=None,
         except (ValueError, TypeError):
             return None
 
-    recent_battles = [b for b in data["battles"] if _battle_year(b) == report_year]
+    def _battle_end_year(b):
+        try:
+            return int(str(b.get("end_date") or "").split(".")[0])
+        except (ValueError, TypeError):
+            return None
+
+    if report_year:
+        recent_battles = [
+            b for b in all_battles
+            if _battle_year(b) == report_year
+            or _battle_end_year(b) == report_year
+            or b.get("status") in ("fighting", "ongoing")
+        ]
+        data["battles"] = recent_battles
+    else:
+        data["battles"] = all_battles
+        recent_battles = list(all_battles)
     battle_state_ids = set()
     battle_place_names = set()
     for b in recent_battles:
@@ -17307,11 +17367,44 @@ def build_magazine_data(melted, snap, folder, year, ctx=None,
             zh=zh, gp_ids=gp_ids0, dp_index=dp_index0, index=index0,
             tag_names=load_current_country_names(melted, index0))
 
-    # 军团 / 营 / 舰船
+    # 军团 / 营 / 舰船 (含攻守双方参战军团的动员选项与兵种构成, 单遍扫描)
     cid = snap.get("country_id") or snap.get("player_country_id")
     formations = ctx.formations()
+    fm_by_id = {str(f.get("id")): f for f in formations if f.get("id") is not None}
     data["formations"] = [f for f in formations if f.get("country") == cid]
-    data["units"] = parse_combat_units(melted, cid, formations=formations)
+    comp_fids = {str(f.get("id")) for f in data["formations"] if f.get("id") is not None}
+    for b in data["battles"]:
+        for side in ("attacker", "defender"):
+            sd = b.get(side) or {}
+            sfid = sd.get("formation")
+            if sfid is not None and sfid != 4294967295:
+                comp_fids.add(str(sfid))
+    comp_by_fid = {}
+    data["units"] = parse_combat_units(
+        melted, cid, formations=formations,
+        comp_formation_ids=comp_fids, out_comp=comp_by_fid,
+    )
+    for f in data["formations"]:
+        fid_s = str(f.get("id"))
+        if fid_s in comp_by_fid:
+            f["unit_composition"] = comp_by_fid[fid_s]
+    for b in data["battles"]:
+        for side in ("attacker", "defender"):
+            sd = b.get(side)
+            if not isinstance(sd, dict):
+                continue
+            sfid = sd.get("formation")
+            if sfid is None or sfid == 4294967295:
+                continue
+            fid_s = str(sfid)
+            fm_obj = fm_by_id.get(fid_s)
+            if fm_obj:
+                if fm_obj.get("name"):
+                    sd["formation_name"] = fm_obj["name"]
+                if fm_obj.get("active_mobilization_options"):
+                    sd["mobilization_options"] = list(fm_obj["active_mobilization_options"])
+            if fid_s in comp_by_fid:
+                sd["unit_composition"] = comp_by_fid[fid_s]
     naval_cids = set()
     for b in data["battles"]:
         if b.get("naval"):

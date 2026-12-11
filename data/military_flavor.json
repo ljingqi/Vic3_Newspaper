@@ -1,0 +1,268 @@
+{
+  "version": 1,
+  "description": "Victoria 3 全时代陆海军兵种、动员选项（军事PM）与战场态势的写实器物与战法锚点表",
+  "mobilization_options": {
+    "mobilization_option_basic_supplies": {
+      "name": "基础补给",
+      "category": "supply",
+      "notable": false,
+      "front_anchor": "随军配发常规口粮与弹药基数",
+      "aftermath_anchor": ""
+    },
+    "mobilization_option_extra_supplies": {
+      "name": "额外补给",
+      "category": "supply",
+      "notable": true,
+      "front_anchor": "前线加配肉类、干粮与备用弹药，兵站补给车队昼夜往返",
+      "aftermath_anchor": ""
+    },
+    "mobilization_option_luxurious_supplies": {
+      "name": "奢侈补给",
+      "category": "supply",
+      "notable": true,
+      "front_anchor": "军需处配发丰裕副食、热饮与精良装具，营中给养充沛",
+      "aftermath_anchor": ""
+    },
+    "mobilization_option_chocolate": {
+      "name": "巧克力",
+      "category": "extras",
+      "notable": true,
+      "front_anchor": "官兵行军袋中配发军用巧克力干粮以提神充饥",
+      "aftermath_anchor": ""
+    },
+    "mobilization_option_tobacco": {
+      "name": "烟草",
+      "category": "extras",
+      "notable": true,
+      "front_anchor": "阵地休整时按日分发烟丝与卷烟，用以稳住官兵神经",
+      "aftermath_anchor": ""
+    },
+    "mobilization_option_liquor": {
+      "name": "烈酒",
+      "category": "extras",
+      "notable": true,
+      "front_anchor": "临战前营官按例配发烈酒驱寒壮胆",
+      "aftermath_anchor": ""
+    },
+    "mobilization_option_opium": {
+      "name": "鸦片",
+      "category": "extras",
+      "notable": true,
+      "front_anchor": "军中配发鸦片制剂以镇痛麻痹疲惫，营帐间弥漫苦涩烟气",
+      "aftermath_anchor": "伤兵与退伍老兵遗留鸦片镇痛依赖"
+    },
+    "mobilization_option_narcotics_supplies": {
+      "name": "麻醉品供给",
+      "category": "extras",
+      "notable": true,
+      "front_anchor": "军医与连队配发麻醉止痛剂，以缓解前线剧痛与战壕焦躁",
+      "aftermath_anchor": "战地包扎所与后方医院依赖麻醉镇痛剂处置重伤员"
+    },
+    "mobilization_option_forced_march": {
+      "name": "强行军",
+      "category": "transport",
+      "notable": true,
+      "front_anchor": "部队昼夜兼程强行军急进，靴底磨穿、人马俱疲却抢占先机",
+      "aftermath_anchor": ""
+    },
+    "mobilization_option_rail_transport": {
+      "name": "铁路运输",
+      "category": "transport",
+      "notable": true,
+      "front_anchor": "依托铁道军列将整营兵员、火炮与辎重快速调运至前线兵站",
+      "aftermath_anchor": "后方医院专列沿铁道线成批转运前线伤员"
+    },
+    "mobilization_option_truck_transport": {
+      "name": "卡车运输",
+      "category": "transport",
+      "notable": true,
+      "front_anchor": "军用机动卡车编队在泥泞官道上往返拉运兵员与弹药箱，摆脱畜力掣肘",
+      "aftermath_anchor": "军用卡车与救护车往返战区清运伤员与物资"
+    },
+    "mobilization_option_machinegunners": {
+      "name": "机枪手",
+      "category": "special",
+      "notable": true,
+      "front_anchor": "重机枪阵地与沙袋掩体织成密集交叉火网，连发枪声压制步兵冲锋",
+      "aftermath_anchor": "前沿阵地遍布弹壳与机枪火网留下的密集伤亡"
+    },
+    "mobilization_option_flamethrowers": {
+      "name": "火焰喷射器",
+      "category": "special",
+      "notable": true,
+      "front_anchor": "突击工兵背负燃料罐抵近碉堡与堑壕喷射烈焰清障，火光黑烟翻腾",
+      "aftermath_anchor": "街巷与掩体遍留焦黑焚毁痕迹与严重烧伤员"
+    },
+    "mobilization_option_chemical_weapons": {
+      "name": "化学武器",
+      "category": "special",
+      "notable": true,
+      "front_anchor": "炮兵与工兵施放毒气弹，低洼战壕弥漫呛人黄绿毒雾，官兵戴防毒面具在毒烟中死战",
+      "aftermath_anchor": "毒气残烟灼伤肺腑与眼目，战地收容所挤满中毒咳血官兵与受波及的战区平民"
+    },
+    "mobilization_option_balloon_recon": {
+      "name": "气球侦察",
+      "category": "recon",
+      "notable": true,
+      "front_anchor": "系留观察气球升空俯瞰敌阵纵深，吊篮观察员借望远镜与旗语电话引导炮兵校射",
+      "aftermath_anchor": ""
+    },
+    "mobilization_option_motorized_recon": {
+      "name": "摩托化侦察",
+      "category": "recon",
+      "notable": true,
+      "front_anchor": "装甲侦察车与摩托骑手穿插侧翼探明敌军防线虚实与补给线",
+      "aftermath_anchor": ""
+    },
+    "mobilization_option_aerial_recon": {
+      "name": "空中侦察",
+      "category": "recon",
+      "notable": true,
+      "front_anchor": "双翼侦察机轰鸣掠过敌阵上空测绘炮位与兵力调动，拍下航拍底片或以无线电信号回传军情",
+      "aftermath_anchor": ""
+    },
+    "mobilization_option_first_aid": {
+      "name": "急救",
+      "category": "medical",
+      "notable": true,
+      "front_anchor": "随营配发战地急救绷带与担架队，火线旁就地止血包扎",
+      "aftermath_anchor": "担架队与包扎所昼夜抢运轻重伤兵，绷带与消毒药水告急"
+    },
+    "mobilization_option_field_hospitals": {
+      "name": "战地医院",
+      "category": "medical",
+      "notable": true,
+      "front_anchor": "前线后方搭建野战帐篷手术室与伤员分诊站，军医护士流水救治重伤官兵",
+      "aftermath_anchor": "野战帐篷医院灯火彻夜不熄，军医在消毒水气味中清创手术、分批转送重伤员"
+    }
+  },
+  "combat_unit_types": {
+    "combat_unit_type_irregular_infantry": {
+      "name": "非正规步兵",
+      "branch": "步兵",
+      "anchor": "自带旧式火绳枪、冷兵器或土枪的乡勇民兵，依地形散漫接战"
+    },
+    "combat_unit_type_line_infantry": {
+      "name": "线列步兵",
+      "branch": "步兵",
+      "anchor": "身着制式军服持前装滑膛枪与刺刀，伴随鼓笛列阵齐射推进"
+    },
+    "combat_unit_type_skirmish_infantry": {
+      "name": "散兵",
+      "branch": "步兵",
+      "anchor": "配发线膛步枪与后膛枪，依托矮墙土坡散开队列精准射击"
+    },
+    "combat_unit_type_trench_infantry": {
+      "name": "堑壕步兵",
+      "branch": "步兵",
+      "anchor": "持栓动连发步枪与手榴弹，依托铁丝网和纵深堑壕体系拉锯攻防"
+    },
+    "combat_unit_type_squad_infantry": {
+      "name": "步兵班步兵",
+      "branch": "步兵",
+      "anchor": "以轻机枪、迫击炮与冲锋步兵班组交替掩护渗透突击"
+    },
+    "combat_unit_type_mechanized_infantry": {
+      "name": "机械化步兵",
+      "branch": "步兵",
+      "anchor": "乘装甲运兵车与半履带车协同快速穿插，火力与机动兼备"
+    },
+    "combat_unit_type_cannon_artillery": {
+      "name": "加农炮",
+      "branch": "炮兵",
+      "anchor": "青铜或铸铁前装实心弹加农炮，黑火药硝烟弥漫阵前"
+    },
+    "combat_unit_type_mobile_artillery": {
+      "name": "机动火炮",
+      "branch": "炮兵",
+      "anchor": "马拉轻型野战炮连随军机动作战，快速展开阵地提供火力支援"
+    },
+    "combat_unit_type_shrapnel_artillery": {
+      "name": "榴弹炮",
+      "branch": "炮兵",
+      "anchor": "后膛线膛榴弹炮发射空爆破片榴弹，大面积杀伤开阔地步兵"
+    },
+    "combat_unit_type_siege_artillery": {
+      "name": "攻城炮",
+      "branch": "炮兵",
+      "anchor": "重型大口径攻城臼炮与重榴弹炮轰击要塞与筑垒城市，震天撼地",
+      "aftermath_anchor": "重型攻城炮火将城镇街区与工事轰成瓦砾焦土"
+    },
+    "combat_unit_type_heavy_tank": {
+      "name": "重型坦克",
+      "branch": "装甲",
+      "anchor": "履带式重型装甲战车碾过铁丝网与弹坑，以车载火炮掩护步兵突破防线",
+      "aftermath_anchor": "履带碾痕与损毁装甲车残骸散落田野与村道"
+    },
+    "combat_unit_type_hussars": {
+      "name": "骠骑兵",
+      "branch": "骑兵",
+      "anchor": "轻装骠骑兵侦察袭扰敌后补给线、高速追击溃兵"
+    },
+    "combat_unit_type_dragoons": {
+      "name": "龙骑兵",
+      "branch": "骑兵",
+      "anchor": "骑马快速机动、下马持卡宾枪依托掩体列阵射击"
+    },
+    "combat_unit_type_cuirassiers": {
+      "name": "胸甲骑兵",
+      "branch": "骑兵",
+      "anchor": "披钢制胸甲执重马刀的冲击重骑兵，以密集马阵突击步兵侧翼"
+    },
+    "combat_unit_type_lancers": {
+      "name": "枪骑兵",
+      "branch": "骑兵",
+      "anchor": "挥舞长矛冲锋的枪骑兵纵队，威慑步兵方阵并扩大突破口"
+    },
+    "combat_unit_type_light_tanks": {
+      "name": "轻型坦克",
+      "branch": "装甲",
+      "anchor": "机动轻型坦克集群伴随步兵高速穿插，压制敌方机枪巢"
+    },
+    "combat_unit_type_low_tier_marines": {
+      "name": "舰载海军陆战队",
+      "branch": "陆战队",
+      "anchor": "随舰出征的登船陆战队，负责抢滩与护舰接舷"
+    },
+    "combat_unit_type_mid_tier_marines": {
+      "name": "登陆海军陆战队",
+      "branch": "陆战队",
+      "anchor": "专司渡海抢滩登陆的精锐陆战队，依托舰炮掩护强攻海岸"
+    },
+    "combat_unit_type_high_tier_marines": {
+      "name": "突击海军陆战队",
+      "branch": "陆战队",
+      "anchor": "配备自动化武器与登陆艇的两栖突击精锐"
+    }
+  },
+  "battle_conditions": {
+    "battle_condition_aggressive_maneuver": {"zh": "冒进机动", "flavor": "急于求成强行突击"},
+    "battle_condition_blunder": {"zh": "指挥失策", "flavor": "临阵调度失误露出破绽"},
+    "battle_condition_broken_supply_line": {"zh": "补给线中断", "flavor": "后勤补给受阻、弹药口粮吃紧"},
+    "battle_condition_camouflaged": {"zh": "伪装隐蔽", "flavor": "依托地物隐蔽接敌"},
+    "battle_condition_careful_maneuver": {"zh": "谨慎机动", "flavor": "稳扎稳打交替掩护"},
+    "battle_condition_charted_terrain": {"zh": "地形勘测", "flavor": "摸清地形高地与火力死角"},
+    "battle_condition_controlled_retreat": {"zh": "有序撤退", "flavor": "节节抵抗、保持建制有序后撤"},
+    "battle_condition_death_from_below": {"zh": "水下伏击", "flavor": "潜艇隐蔽逼近发动鱼雷奇袭"},
+    "battle_condition_dug_in": {"zh": "深挖堑壕", "flavor": "依托深壕掩体顽强固守"},
+    "battle_condition_exhausted": {"zh": "精疲力尽", "flavor": "连日苦战人困马乏"},
+    "battle_condition_good_visibility": {"zh": "视野清晰", "flavor": "天清气朗利于远距炮击观测"},
+    "battle_condition_guerilla_ambush": {"zh": "伏击突袭", "flavor": "依托复杂地形设伏奇袭"},
+    "battle_condition_guerilla_disarray": {"zh": "阵脚混乱", "flavor": "遭遇袭扰指挥一时紊乱"},
+    "battle_condition_guerilla_skirmish": {"zh": "游击袭扰", "flavor": "小股部队多点袭扰拉扯战线"},
+    "battle_condition_logistics_secured": {"zh": "后勤稳固", "flavor": "弹药粮草源源不断运抵前线"},
+    "battle_condition_lost": {"zh": "迷失方向", "flavor": "复杂地形中分队失联迷途"},
+    "battle_condition_mud": {"zh": "泥泞受阻", "flavor": "大雨泥泞致使炮车与步兵举步维艰"},
+    "battle_condition_panicked_retreat": {"zh": "仓皇溃退", "flavor": "防线崩裂后官兵仓皇撤离"},
+    "battle_condition_poor_visibility": {"zh": "能见度极差", "flavor": "浓雾阴雨遮蔽视线"},
+    "battle_condition_pursuit": {"zh": "乘胜追击", "flavor": "趁敌军后撤之际发起衔尾追击"},
+    "battle_condition_ramming_maneuver": {"zh": "撞击机动", "flavor": "战舰加速抢占风向强行撞击"},
+    "battle_condition_rapid_advance": {"zh": "快速推进", "flavor": "突破防线后疾速挺进"},
+    "battle_condition_rough_waters": {"zh": "风大浪急", "flavor": "巨浪颠簸影响舰炮瞄准"},
+    "battle_condition_strong_winds": {"zh": "强风呼啸", "flavor": "烈风搅动海面与硝烟"},
+    "battle_condition_surprise_maneuver": {"zh": "出奇突袭", "flavor": "乘敌不备发起突然攻势"},
+    "naval_condition_rough_waters": {"zh": "海面风浪大作", "flavor": "涌浪颠簸令舰炮齐射大受掣肘"},
+    "naval_condition_fog": {"zh": "海面浓雾弥漫", "flavor": "白雾笼罩海域，舰队近距方见敌影"},
+    "naval_condition_calm_seas": {"zh": "海面风平浪静", "flavor": "能见度良好利于舰列对射"}
+  }
+}

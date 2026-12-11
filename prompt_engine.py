@@ -1032,6 +1032,10 @@ def extract_magazine_signals(
         "at_war": bool(at_war),
         "has_battles": bool(battles),
         "has_wars": bool(wars),
+        "has_mil_pm": any(k in facts for k in (
+            "战时保障与作战方式", "主力兵种构成", "主力兵种与器械", "兵种构成：", "战场态势：",
+        )),
+        "has_mil_aftermath_pm": "战地救护与兵器余波" in facts,
         "garrison_tone": garrison_tone,
         "has_law_change": has_law_change,
         "has_investment": "投资结果" in facts,
@@ -1178,11 +1182,23 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
         if s["at_war"]:
             if section_key == "front":
                 if s["has_battles"]:
-                    clauses.append("报道前线真实战役的发生地、起止日期、攻守双方将领与兵力胜负，军队名可据将领与家乡州合情拟称")
+                    clauses.append("报道前线真实战役的发生地、起止日期、攻守双方将领、兵力战损与胜负撤退实况，军队名可据将领与家乡州合情拟称")
+                    if s.get("has_mil_pm"):
+                        clauses.append("将参战双方的兵种装备、侦察运输、特种支援武器与临阵态势具体写进交战过程")
                 elif s["has_wars"]:
                     clauses.append("围绕参战各方、开战时日、战争目的与战争支持度写清当前战局拉锯态势")
                 else:
                     clauses.append("写战云之下国内各州与民生的真实气象")
+            elif section_key == "soldier":
+                if base_focus:
+                    clauses.append(base_focus)
+                if s.get("has_mil_pm"):
+                    clauses.append("将部队配发的兵种器械、补给运输、侦察、特种武器或战地救护等战时保障融进营地与阵地现场")
+            elif section_key == "aftermath":
+                if base_focus:
+                    clauses.append(base_focus)
+                if s.get("has_mil_aftermath_pm"):
+                    clauses.append("结合野战医疗救护或新式兵器留下的战区创痕，写清伤员转运与废墟善后")
             else:
                 if base_focus:
                     clauses.append(base_focus)

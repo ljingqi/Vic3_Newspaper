@@ -46,13 +46,13 @@ ARTICLES = [
             {
                 "key": "front",
                 "title": "战地报道",
-                "req": "报道前线真实战役的发生地、起止日期、攻守双方将领与兵力胜负，军队名可据将领与家乡州合情拟称。",
+                "req": "报道前线真实战役的发生地、起止日期、攻守双方将领、兵力战损、作战方式与胜负撤退实况，军队名可据将领与家乡州合情拟称。",
                 "facts": "front",
             },
             {
                 "key": "soldier",
                 "title": "士兵与营",
-                "req": "以我方某营步兵、敌军一营与当地平民三方处境展开战场对照，营番号与军队名可合情拟称。",
+                "req": "以我方参战营队、敌军一营与当地平民三方处境展开战场对照，结合兵种装备与战时保障写清营地与前线实景，营番号与军队名可合情拟称。",
                 "facts": "soldier",
             },
             {
@@ -553,18 +553,96 @@ def _morale_change(start, end):
     return f"士气由{s}跌至{e}"
 
 
-def _battalion_change(start, end):
-    """营数起止 → 自然语言, 如「参战19营, 战后全军覆没」「保持19营完整」。"""
+_MIL_FLAVOR_CACHE = None
+
+
+def _load_military_flavor():
+    """惰性加载 data/military_flavor.json（19兵种 + 19动员选项 + 战场态势写实锚点）。"""
+    global _MIL_FLAVOR_CACHE
+    if _MIL_FLAVOR_CACHE is not None:
+        return _MIL_FLAVOR_CACHE
+    path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "data",
+        "military_flavor.json",
+    )
+    try:
+        with open(path, encoding="utf-8") as f:
+            raw = json.load(f)
+        _MIL_FLAVOR_CACHE = raw if isinstance(raw, dict) else {}
+    except Exception:
+        _MIL_FLAVOR_CACHE = {}
+    return _MIL_FLAVOR_CACHE
+
+
+def _retreat_phrase(condition=None, demoralized=None, heavy_loss=False):
+    """按战场态势与士气溃散人数生成准确撤退短语（杜绝误报全军覆没）。"""
+    ck = condition.get("type") if isinstance(condition, dict) else condition
+    if heavy_loss:
+        return "建制几近打残，残部撤出阵地"
+    if ck == "battle_condition_controlled_retreat":
+        if isinstance(demoralized, (int, float)) and demoralized > 0:
+            return f"余部约{_fmt_int(demoralized)}人有序撤出阵地"
+        return "余部有序撤出阵地"
+    if ck == "battle_condition_panicked_retreat":
+        if isinstance(demoralized, (int, float)) and demoralized > 0:
+            return f"约{_fmt_int(demoralized)}人溃退撤离战场"
+        return "余部溃退撤离战场"
+    if isinstance(demoralized, (int, float)) and demoralized > 0:
+        return f"约{_fmt_int(demoralized)}人失却战意撤出阵地"
+    return "战后不支撤出战场"
+
+
+def _battalion_change(start, end, *, status=None, is_winner=None,
+                      manpower_start=None, dead=None, wounded=None,
+                      demoralized=None, condition=None):
+    """营数与战损撤退口径 → 自然语言（区分交战中、真实伤亡与败退撤出，杜绝全军覆没误报）。"""
     if start is None:
         return None
     s = int(round(start))
-    if end is None or int(round(end)) == s:
+    if status in ("fighting", "ongoing"):
+        return f"参战{s}营（仍在激战）"
+
+    has_stats = any(isinstance(v, (int, float)) for v in (dead, wounded, demoralized))
+    e = int(round(end)) if isinstance(end, (int, float)) else None
+    lost_field = (is_winner is False) or (is_winner is None and e == 0)
+
+    if has_stats:
+        d_i = int(round(dead or 0))
+        w_i = int(round(wounded or 0))
+        cas_bits = []
+        if d_i > 0:
+            cas_bits.append(f"阵亡约{_fmt_int(d_i)}人")
+        if w_i > 0:
+            cas_bits.append(f"负伤约{_fmt_int(w_i)}人")
+        cas_s = "、".join(cas_bits)
+        if lost_field:
+            heavy = False
+            if isinstance(manpower_start, (int, float)) and manpower_start > 0:
+                heavy = ((d_i + w_i) / manpower_start >= 0.85
+                         and (demoralized or 0) < 0.10 * manpower_start)
+            ret_s = _retreat_phrase(condition, demoralized, heavy_loss=heavy)
+            parts = [f"参战{s}营"]
+            if cas_s:
+                parts.append(cas_s)
+            parts.append(ret_s)
+            return "，".join(parts)
+        parts = [f"参战{s}营"]
+        if e is not None and 0 < e < s:
+            parts.append(f"战后尚余{e}营坚守阵线")
+        if cas_s:
+            parts.append(cas_s)
+        return "，".join(parts)
+
+    # 兼容旧缓存（无 statistics 字段）
+    if e is None or e == s:
+        if lost_field:
+            return f"参战{s}营，{_retreat_phrase(condition)}"
         return f"参战{s}营"
-    e = int(round(end))
     if e == 0:
-        return f"参战{s}营，战后全军覆没"
+        return f"参战{s}营，{_retreat_phrase(condition)}"
     if e < s:
-        return f"参战{s}营，战后仅余{e}营"
+        return f"参战{s}营，战后尚余{e}营坚守阵线"
     return f"参战{s}营，战后增至{e}营"
 
 
@@ -620,21 +698,101 @@ MOBILIZATION_OPTION_ZH = {
 }
 
 
-def _mobilization_options_zh(keys):
-    """动员选项 key 列表 → 中文名; 补给类只保留最高档, 未知 key 原样保留。"""
+def _keep_top_mobilization_keys(keys):
+    """动员选项 key 列表 → 去重且补给类只保留最高档。"""
     keys = list(keys or [])
     best = None
     for k in MOBILIZATION_SUPPLIES_TIER:
         if k in keys:
             best = k
     kept = []
+    seen = set()
     for k in keys:
+        if k in seen:
+            continue
         if k in MOBILIZATION_SUPPLIES_TIER:
             if k == best:
                 kept.append(k)
+                seen.add(k)
         else:
             kept.append(k)
+            seen.add(k)
+    return kept
+
+
+def _mobilization_options_zh(keys):
+    """动员选项 key 列表 → 中文名; 补给类只保留最高档, 未知 key 原样保留。"""
+    kept = _keep_top_mobilization_keys(keys)
     return [MOBILIZATION_OPTION_ZH.get(k, k) for k in kept]
+
+
+def _notable_mob_option_keys(keys):
+    """仅筛选具战地画面感的特色动员选项（排除默认的 basic_supplies），按战场重要性排序。"""
+    kept = _keep_top_mobilization_keys(keys)
+    mf = _load_military_flavor().get("mobilization_options") or {}
+    cat_order = {"special": 0, "recon": 1, "medical": 2, "transport": 3, "supply": 4, "extras": 5}
+    out = []
+    for k in kept:
+        info = mf.get(k) or {}
+        if k == "mobilization_option_basic_supplies" or info.get("notable") is False:
+            continue
+        out.append(k)
+    out.sort(key=lambda k: (cat_order.get((mf.get(k) or {}).get("category", "extras"), 9), k))
+    return out
+
+
+def _format_mob_option_anchors(keys, *, mode="front", limit=4):
+    """动员选项 key 列表 → 具象战场器物锚点列表。"""
+    mf = _load_military_flavor().get("mobilization_options") or {}
+    notable = _notable_mob_option_keys(keys)
+    field = "aftermath_anchor" if mode == "aftermath" else "front_anchor"
+    out = []
+    for k in notable:
+        info = mf.get(k) or {}
+        nm = info.get("name") or MOBILIZATION_OPTION_ZH.get(k, k)
+        anc = (info.get(field) or "").strip()
+        if mode == "aftermath":
+            if anc:
+                out.append(f"{nm}（{anc}）")
+        else:
+            out.append(f"{nm}（{anc}）" if anc else nm)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _format_unit_composition(comp, *, with_anchor=True, limit=3):
+    """兵种构成列表 [{type, type_zh, count}] → 自然语言（含器物/战术锚点）。"""
+    if not comp:
+        return ""
+    uf = _load_military_flavor().get("combat_unit_types") or {}
+    bits = []
+    for item in comp[:limit]:
+        if not isinstance(item, dict):
+            continue
+        tk = item.get("type") or ""
+        info = uf.get(tk) or {}
+        nm = item.get("type_zh") or info.get("name") or tk
+        cnt = item.get("count")
+        anc = (info.get("anchor") or "").strip() if with_anchor else ""
+        if not nm:
+            continue
+        head = f"{nm}{cnt}营" if isinstance(cnt, int) and cnt > 0 else nm
+        bits.append(f"{head}（{anc}）" if anc else head)
+    return "；".join(bits)
+
+
+def _condition_flavor_text(cond, cond_zh=None):
+    """battle_condition / naval_condition → 自然中文描述。"""
+    ck = cond.get("type") if isinstance(cond, dict) else (cond if isinstance(cond, str) else None)
+    if not ck:
+        return cond_zh or ""
+    cf = (_load_military_flavor().get("battle_conditions") or {}).get(ck) or {}
+    zh = cf.get("zh") or cond_zh or ""
+    fl = (cf.get("flavor") or "").strip()
+    if zh and fl:
+        return f"{zh}（{fl}）"
+    return zh
 
 
 def _formation_status_bits(f):
@@ -656,36 +814,92 @@ def _formation_status_bits(f):
 def _fmt_battle(b):
     atk, dfd = b.get("attacker") or {}, b.get("defender") or {}
     btype = BATTLE_TYPE_ZH.get(b.get("type"), "战役")
-    status = BATTLE_STATUS_ZH.get(b.get("status"), "胜负未分")
+    raw_status = b.get("status")
+    status = BATTLE_STATUS_ZH.get(raw_status, "胜负未分")
     place = b.get("place") or "地点未知"
-    lines = [
-        f"{btype}发生于{place}，自{_fmt_date(b.get('start_date'))}至"
-        f"{_fmt_date(b.get('end_date'))}，以{status}告终。",
-    ]
-    for label, sd in (("攻方", atk), ("守方", dfd)):
+    sdate = _fmt_date(b.get("start_date"))
+    edate = _fmt_date(b.get("end_date"))
+    if raw_status in ("fighting", "ongoing") or edate == "未知":
+        lines = [f"{btype}发生于{place}，自{sdate}起交火，目前{status}。"]
+    else:
+        lines = [f"{btype}发生于{place}，自{sdate}至{edate}，以{status}告终。"]
+
+    for label, side_key, sd in (("攻方", "attacker", atk), ("守方", "defender", dfd)):
         if not sd:
             continue
-        bits = [f"{label}为{sd.get('country') or '未知'}，由{sd.get('commander') or '未知'}统帅"]
-        bc = _battalion_change(sd.get("battalions_start"), sd.get("battalions_end"))
+        is_winner = None
+        if raw_status == "attacker_victory":
+            is_winner = (side_key == "attacker")
+        elif raw_status == "defender_victory":
+            is_winner = (side_key == "defender")
+
+        cmd = sd.get("commander") or "未知"
+        fname = sd.get("formation_name")
+        cmd_part = f"由{cmd}统帅{fname}" if fname else f"由{cmd}统帅"
+        bits = [f"{label}为{sd.get('country') or '未知'}，{cmd_part}"]
+        bc = _battalion_change(
+            sd.get("battalions_start"),
+            sd.get("battalions_end"),
+            status=raw_status,
+            is_winner=is_winner,
+            manpower_start=sd.get("manpower_start"),
+            dead=sd.get("dead"),
+            wounded=sd.get("wounded"),
+            demoralized=sd.get("demoralized"),
+            condition=sd.get("condition"),
+        )
         if bc:
             bits.append(bc)
         ships = sd.get("ships_start")
         if ships is not None:
             s = int(round(ships))
             se = sd.get("ships_end")
-            if se is None or int(round(se)) == s:
-                bits.append(f"参战{s}艘")
-            else:
-                e = int(round(se))
-                if e <= 0:
-                    bits.append(f"参战{s}艘，战后全数沉没")
+            if raw_status in ("fighting", "ongoing"):
+                bits.append(f"参战{s}艘（仍在海上交锋）")
+            elif se is None or int(round(se)) <= 0:
+                if is_winner is False:
+                    bits.append(f"参战{s}艘，战后败退脱离海域")
                 else:
-                    bits.append(f"参战{s}艘，战后仅余{e}艘")
+                    bits.append(f"参战{s}艘")
+            elif int(round(se)) < s:
+                e = int(round(se))
+                if is_winner is False:
+                    bits.append(f"参战{s}艘，战后余{e}艘撤离海域")
+                else:
+                    bits.append(f"参战{s}艘，战后仍可作战者{e}艘")
+            else:
+                bits.append(f"参战{s}艘")
         mp = _manpower_phrase(sd.get("manpower_start"),
                               sd.get("battalions_start") or sd.get("initial_size"))
         if mp:
             bits.append(mp)
         lines.append("，".join(bits) + "。")
+
+        # 兵种装备与动员选项（全时代军事PM具象锚点）
+        u_str = _format_unit_composition(sd.get("unit_composition"), with_anchor=True, limit=3)
+        if u_str:
+            lines.append(f"  {label}兵种构成：{u_str}。")
+        m_ancs = _format_mob_option_anchors(sd.get("mobilization_options"), mode="front", limit=4)
+        if m_ancs:
+            lines.append(f"  {label}战时保障与作战方式：{'；'.join(m_ancs)}。")
+
+    # 战场临阵态势（battle_condition / naval_condition）
+    cond_bits = []
+    if b.get("naval"):
+        nc = _condition_flavor_text((atk or {}).get("condition") or (dfd or {}).get("condition"),
+                                    (atk or {}).get("condition_zh") or (dfd or {}).get("condition_zh"))
+        if nc:
+            cond_bits.append(f"海况：{nc}")
+    else:
+        ac = _condition_flavor_text((atk or {}).get("condition"), (atk or {}).get("condition_zh"))
+        dc = _condition_flavor_text((dfd or {}).get("condition"), (dfd or {}).get("condition_zh"))
+        if ac:
+            cond_bits.append(f"攻方{ac}")
+        if dc:
+            cond_bits.append(f"守方{dc}")
+    if cond_bits:
+        lines.append("战场态势：" + "；".join(cond_bits) + "。")
+
     if b.get("war_participants"):
         lines.append("该役所属战争参战方包括：" + "、".join(
             str(x) for x in b["war_participants"][:8]) + "。")
@@ -770,15 +984,71 @@ def _facts_front(m, data):
         sup = journal._war_support_lines(w, modern_ws)
         if sup:
             lines.append("- 战争支持：" + "；".join(sup) + "。")
+    # 兼容旧缓存或战役内未附带装备/动员选项时，从我方已动员/特色军团补齐兵种与战时保障
+    joined = "\n".join(lines)
+    if "战时保障与作战方式" not in joined:
+        fms = _rank_formations_for_war(m.get("formations") or [], battles, peacetime=False)
+        all_mob = []
+        for f in fms[:4]:
+            all_mob.extend(f.get("active_mobilization_options") or [])
+        m_ancs = _format_mob_option_anchors(all_mob, mode="front", limit=5)
+        if m_ancs:
+            lines.append("我军战时保障与作战方式：" + "；".join(m_ancs) + "。")
+    if "兵种构成：" not in joined:
+        units = m.get("units") or []
+        if units:
+            cnt = {}
+            zh_map = {}
+            for u in units:
+                tk = u.get("type")
+                if tk:
+                    cnt[tk] = cnt.get(tk, 0) + 1
+                    if u.get("type_zh"):
+                        zh_map[tk] = u["type_zh"]
+            comp = [{"type": k, "type_zh": zh_map.get(k, k), "count": v}
+                    for k, v in sorted(cnt.items(), key=lambda kv: -kv[1])]
+            u_str = _format_unit_composition(comp, with_anchor=True, limit=3)
+            if u_str:
+                lines.append(f"我军主力兵种构成：{u_str}。")
     if data.get("active_laws"):
         lines.extend(_law_guide.render_law_group_lines(
             data["active_laws"], ("army", "navy"), prefix=""))
     return "\n".join(lines)
 
 
+def _rank_formations_for_war(formations, battles, peacetime=False):
+    """军团优先级排序：战时优先实际参战军团 → 已动员且具特色动员选项的陆军 → 其余陆军 → 舰队。"""
+    battle_fids = set()
+    if not peacetime:
+        for b in (battles or []):
+            for side in ("attacker", "defender"):
+                sfid = (b.get(side) or {}).get("formation")
+                if sfid is not None and sfid != 4294967295:
+                    battle_fids.add(str(sfid))
+
+    def _score(f):
+        fid_s = str(f.get("id"))
+        flags = set(f.get("flags") or [])
+        is_army = (f.get("type") == "army")
+        in_battle = (fid_s in battle_fids)
+        is_mob = ("is_mobilized" in flags)
+        n_notable = len(_notable_mob_option_keys(f.get("active_mobilization_options")))
+        has_name = bool(f.get("name"))
+        return (
+            0 if in_battle else 1,
+            0 if (is_army and is_mob) else (1 if is_army else 2),
+            -n_notable,
+            0 if has_name else 1,
+            fid_s,
+        )
+
+    return sorted(list(formations or []), key=_score)
+
+
 def _facts_soldier(m, data, peacetime=False):
     soldiers = m.get("soldiers") or []
     civilians = m.get("civilians") or []
+    battles = m.get("battles") or []
     lines = []
     if peacetime:
         lines.append("当前我国无战事记录。")
@@ -787,14 +1057,19 @@ def _facts_soldier(m, data, peacetime=False):
         acc_dom = _acceptance_zh(dom)
         if dom and tone_name and acc_dom:
             lines.append(f"驻地军民关系基调：{tone_name}（当地接受度为{acc_dom}）。")
-    formations = m.get("formations") or []
+    formations = _rank_formations_for_war(m.get("formations") or [], battles, peacetime=peacetime)
     units = m.get("units") or []
     if formations or units:
         lines.append("我方军团与营：")
+        featured_mobs = []
+        featured_comp = []
         for f in formations[:3]:
             fname = (f.get("name")
                      or f"第{f.get('ordinal_number')}{'军' if f.get('type') == 'army' else '舰队'}")
             uu = [u for u in units if str(u.get("formation")) == str(f.get("id"))]
+            # 优先展示实编满员营 (manpower > 0), 避免全列空编营
+            uu.sort(key=lambda u: (0 if (u.get("manpower") or 0) > 0 else 1,
+                                   -(u.get("manpower") or 0)))
             if uu:
                 unames = "、".join(
                     f"{u.get('name')}{_unit_manpower(u.get('manpower'))}"
@@ -806,6 +1081,27 @@ def _facts_soldier(m, data, peacetime=False):
             if sbits:
                 line += "（" + "；".join(sbits) + "）"
             lines.append(line)
+            featured_mobs.extend(f.get("active_mobilization_options") or [])
+            if f.get("unit_composition") and not featured_comp:
+                featured_comp = f["unit_composition"]
+        # 兵种装备与战时保障具象锚点（让早期到后期所有军事PM落入营地与阵地描写）
+        if not featured_comp and units:
+            cnt = {}
+            zh_map = {}
+            for u in units:
+                tk = u.get("type")
+                if tk:
+                    cnt[tk] = cnt.get(tk, 0) + 1
+                    if u.get("type_zh"):
+                        zh_map[tk] = u["type_zh"]
+            featured_comp = [{"type": k, "type_zh": zh_map.get(k, k), "count": v}
+                             for k, v in sorted(cnt.items(), key=lambda kv: -kv[1])]
+        u_str = _format_unit_composition(featured_comp, with_anchor=True, limit=3)
+        if u_str:
+            lines.append(f"主力兵种与器械：{u_str}。")
+        m_ancs = _format_mob_option_anchors(featured_mobs, mode="front", limit=5)
+        if m_ancs:
+            lines.append(f"军团战时保障与作战方式：{'；'.join(m_ancs)}。")
     lines.append("我方士兵与军官：")
     if soldiers:
         for p in soldiers[:3]:
@@ -1001,6 +1297,31 @@ def _facts_aftermath(m, data):
                 if md:
                     bits.append(f"守方（{dfd.get('country') or '未知'}）" + md)
                 lines.append(f"- {b.get('place') or '地点未知'}一役，" + "，".join(bits) + "。")
+    # 战地医疗与破坏性兵器余波（化学武器、火焰喷射器、攻城炮、战地医院、急救等）
+    af_mobs = []
+    af_units = set()
+    for b in battles[:3]:
+        for side in ("attacker", "defender"):
+            sd = b.get(side) or {}
+            af_mobs.extend(sd.get("mobilization_options") or [])
+            for uc in (sd.get("unit_composition") or []):
+                if isinstance(uc, dict) and uc.get("type"):
+                    af_units.add(uc["type"])
+    for f in (m.get("formations") or []):
+        af_mobs.extend(f.get("active_mobilization_options") or [])
+        for uc in (f.get("unit_composition") or []):
+            if isinstance(uc, dict) and uc.get("type"):
+                af_units.add(uc["type"])
+    af_ancs = _format_mob_option_anchors(af_mobs, mode="aftermath", limit=4)
+    uf = _load_military_flavor().get("combat_unit_types") or {}
+    for tk in ("combat_unit_type_siege_artillery", "combat_unit_type_heavy_tank"):
+        if tk in af_units:
+            info = uf.get(tk) or {}
+            anc = (info.get("aftermath_anchor") or "").strip()
+            if anc:
+                af_ancs.append(f"{info.get('name', tk)}（{anc}）")
+    if af_ancs:
+        lines.append("战地救护与兵器余波：" + "；".join(af_ancs) + "。")
     civ = m.get("civilians") or []
     ck = next((c.get("culture_key") for c in civ if c.get("culture_key")), None)
     blk = _mag_person_names(data, "war_family", [("战区平民代表", ck)],
