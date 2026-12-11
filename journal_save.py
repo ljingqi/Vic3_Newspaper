@@ -6396,13 +6396,164 @@ def _pick_interview_set(data, state_ids, ig_slots=None, building_map=None, price
 # 战争解析
 # ---------------------------------------------------------------------------
 
+def _parse_v3_ymd(date_str):
+    """解析 V3 存档日期 '1841.8.18' / '1841.8.18.6' → (year, month, day); 无效返回 None。"""
+    if not date_str:
+        return None
+    parts = str(date_str).strip().split(".")
+    if len(parts) < 3:
+        return None
+    try:
+        y, m, d = int(parts[0]), int(parts[1]), int(parts[2])
+        if y <= 1:
+            return None
+        return (y, m, d)
+    except ValueError:
+        return None
+
+
+def _v3_approx_days(ymd):
+    """(y, m, d) → 近似天数 (按年365/月30估算, 用于判断距今是否一年内, 兼容游戏2月30日)。"""
+    y, m, d = ymd
+    return y * 365 + (m - 1) * 30 + d
+
+
+def _norm_v3_date(date_str):
+    """标准化 V3 日期为 'Y.M.D' (去除 '.6' 等小时尾缀); 无效返回 None。"""
+    ymd = _parse_v3_ymd(date_str)
+    return f"{ymd[0]}.{ymd[1]}.{ymd[2]}" if ymd else None
+
+
+def _extract_save_date_fast(data):
+    """从熔件字节串头部快速读取 meta_data.game_date (如 '1847.1.1'); 找不到返回 None。"""
+    if not data:
+        return None
+    head = bytes(data[:4096])
+    m = re.search(rb'"game_date"\s*:\s*"(\d+\.\d+\.\d+)', head)
+    if m:
+        return m.group(1).decode("ascii", "ignore")
+    return None
+
+
+def _extract_country_bankruptcy(cobj, save_date=None):
+    """从国家对象提取破产 (declared_bankruptcy) 与违约 (in_default) 状态。
+
+    返回 None 表示该国无破产记录且未违约。返回字典字段:
+      active             : 是否仍处于 declared_bankruptcy 定时修正期内
+      declared_this_year : 是否在最近一年内 (<=365天) 刚刚宣布破产
+      start_date         : 破产日期 'Y.M.D'
+      end_date           : 罚期届满日期 'Y.M.D'
+      in_default         : 当前是否处于违约状态 (欠债触信用上限或带 in_default 修正)
+      debt_ratio_pct     : 债务占信用上限百分比 (可选)
+    """
+    if not isinstance(cobj, dict):
+        return None
+    tm = cobj.get("timed_modifiers")
+    mods = tm.get("modifiers") if isinstance(tm, dict) else None
+    bk_mod = None
+    has_default_mod = False
+    if isinstance(mods, list):
+        for item in mods:
+            if not isinstance(item, dict):
+                continue
+            mname = item.get("modifier")
+            if mname == "declared_bankruptcy":
+                if bk_mod is None or str(item.get("start_date") or "") > str(bk_mod.get("start_date") or ""):
+                    bk_mod = item
+            elif mname == "in_default":
+                has_default_mod = True
+    start_raw = (bk_mod.get("start_date") if bk_mod else None) or cobj.get("last_bankruptcy_date")
+    start_date = _norm_v3_date(start_raw)
+    end_date = _norm_v3_date(bk_mod.get("end_date")) if bk_mod else None
+    save_ymd = _parse_v3_ymd(save_date)
+    start_ymd = _parse_v3_ymd(start_date)
+    declared_this_year = False
+    if save_ymd and start_ymd:
+        diff = _v3_approx_days(save_ymd) - _v3_approx_days(start_ymd)
+        if 0 <= diff <= 365:
+            declared_this_year = True
+    bud = cobj.get("budget") if isinstance(cobj.get("budget"), dict) else {}
+    credit = bud.get("credit")
+    principal = bud.get("principal")
+    debt_ratio_pct = None
+    in_default = bool(has_default_mod)
+    if isinstance(credit, (int, float)) and credit > 0 and isinstance(principal, (int, float)) and principal > 0:
+        debt_ratio_pct = round(principal / credit * 100.0, 1)
+        if principal >= credit * 0.999:
+            in_default = True
+    active = bool(bk_mod)
+    if not (active or declared_this_year or in_default or start_date):
+        return None
+    out = {
+        "active": active,
+        "declared_this_year": declared_this_year,
+        "start_date": start_date,
+        "end_date": end_date,
+        "in_default": in_default,
+    }
+    if debt_ratio_pct is not None:
+        out["debt_ratio_pct"] = debt_ratio_pct
+    return out
+
+
+def _parse_country_rankings(data):
+    """解析存档顶层 country_rankings → {cid: {rank, score, prestige}}。
+
+    V3 引擎在顶层直接维护每个国家的官方位次 (great_power / major_power /
+    unrecognized_major_power 等), 已经过受承认状态、附庸约束与声望门槛计算。"""
+    out = {}
+    if not data:
+        return out
+    idx = data.find(b'"country_rankings"')
+    if idx < 0:
+        return out
+    ob = data.find(b'{', idx)
+    if ob < 0:
+        return out
+    raw, _ = extract_json_object(data, ob)
+    if not raw:
+        return out
+    try:
+        obj = json.loads(raw)
+    except Exception:
+        return out
+    items = obj.get("country_rankings") if isinstance(obj, dict) else None
+    if not isinstance(items, list):
+        return out
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        cid = item.get("country")
+        rk = item.get("rank")
+        if isinstance(cid, int) and isinstance(rk, str):
+            out[cid] = {
+                "rank": rk,
+                "score": item.get("score"),
+                "prestige": item.get("prestige"),
+            }
+    return out
+
+
+def _all_subject_ids(data):
+    """扫描 pacts.database 返回全图所有附庸国 id 集合 (first=宗主, second=附庸)。"""
+    subs = set()
+    for pact in _iter_pacts(data):
+        if pact.get("action") in SUBJECT_ACTIONS:
+            tg = pact.get("targets") or {}
+            sec = tg.get("second")
+            if isinstance(sec, int):
+                subs.add(sec)
+    return subs
+
+
 def _build_indexes(data):
     """一次遍历构建三种索引, 供列强判定与战争解析共用:
-      index   : {cid: {"definition", "prestige"(最后值), "is_main_tag"}}
-      gp_ids  : 列强国家 id 集合 (prestige 排名前 8)
+      index   : {cid: {"definition", "prestige", "is_main_tag", "country_type", "rank", "rank_score", "bankruptcy"}}
+      gp_ids  : 列强国家 id 集合 (优先直读存档 country_rankings 中 rank == "great_power")
       dp_index: {dp_id: dp对象} (diplomatic_plays.database, 含伤亡/花费数据)
     """
     index = {}
+    save_date = _extract_save_date_fast(data)
     _IDOBJ = re.compile(rb'"(\d+)":\{')
     cm = data.find(b'"country_manager"')
     if cm >= 0:
@@ -6450,7 +6601,7 @@ def _build_indexes(data):
                 cap = obj.get("capital")
                 if isinstance(cap, int) and 0 <= cap < 4294967295:
                     entry["capital"] = cap
-                ctype = obj.get("type")
+                ctype = obj.get("country_type") or obj.get("type")
                 if isinstance(ctype, str):
                     entry["country_type"] = ctype
                 pre = obj.get("prestige")
@@ -6463,13 +6614,43 @@ def _build_indexes(data):
                             last = vals[-1]
                     if last is not None:
                         entry["prestige"] = last
+                bk = _extract_country_bankruptcy(obj, save_date=save_date)
+                if bk:
+                    entry["bankruptcy"] = bk
                 index[int(m.group(1))] = entry
             j = end
-    # 列强 = prestige 排名前 8 (V3 无 rank 字段, 列强由声望动态决定)
-    ranked = sorted([cid for cid, e in index.items()
-                     if e.get("prestige") is not None],
-                    key=lambda c: -index[c]["prestige"])
-    gp_ids = set(ranked[:8])
+    # 列强判定: 主口径直读顶层 country_rankings 中 rank == "great_power",
+    # 自动排除未受承认大国(大清等)与附庸(东印度公司等); 缺该表时按官方规则回退。
+    rank_map = _parse_country_rankings(data)
+    if rank_map:
+        for cid, rinfo in rank_map.items():
+            if cid in index:
+                index[cid]["rank"] = rinfo.get("rank")
+                if rinfo.get("score") is not None:
+                    index[cid]["rank_score"] = rinfo["score"]
+                if index[cid].get("prestige") is None and rinfo.get("prestige") is not None:
+                    index[cid]["prestige"] = rinfo["prestige"]
+        gp_ids = {cid for cid, rinfo in rank_map.items()
+                  if rinfo.get("rank") == "great_power" and cid in index}
+    else:
+        sub_ids = _all_subject_ids(data)
+        eligible = [
+            cid for cid, e in index.items()
+            if e.get("prestige") is not None
+            and cid not in sub_ids
+            and (e.get("country_type") or "recognized") in ("recognized", "colonial", "company")
+        ]
+        eligible.sort(key=lambda c: -index[c]["prestige"])
+        if eligible:
+            pos_pres = [e["prestige"] for e in index.values()
+                        if isinstance(e.get("prestige"), (int, float)) and e["prestige"] > 0]
+            avg_p = (sum(pos_pres) / len(pos_pres)) if pos_pres else 0.0
+            max_p = max(pos_pres) if pos_pres else 0.0
+            thresh = [c for c in eligible
+                      if index[c]["prestige"] >= 5.0 * avg_p or index[c]["prestige"] >= 0.75 * max_p]
+            gp_ids = set((thresh or eligible)[:8])
+        else:
+            gp_ids = set()
     # diplomatic_plays.database: war 的伤亡/花费存在关联的 dp 对象里
     dp_index = {}
     dm = data.find(b'"diplomatic_plays":{"database"')
@@ -17962,12 +18143,16 @@ def query_laws_withdrawn(data, country_id, report_date=None, *,
 # ---------------------------------------------------------------------------
 
 _RULER_ACTIVITY_POOL = [
-    # (权重, 活动类型)
-    (25, "inspect_building"),
-    (25, "cabinet_meeting"),
-    (20, "visit_pop"),
-    (15, "receive_envoys"),
+    # (基础权重, 活动类型)
+    (20, "inspect_building"),
+    (18, "cabinet_meeting"),
+    (14, "visit_pop"),
+    (12, "receive_envoys"),
     (10, "review_troops"),
+    (8, "inspect_railway"),
+    (8, "visit_academy"),
+    (8, "meet_tycoon"),
+    (5, "receive_subject"),
     (5, "religious_ceremony"),
 ]
 
@@ -17976,50 +18161,130 @@ _RULER_NO_OWNERSHIP_TYPES = frozenset((
     "building_manor_house", "building_financial_district",
 ))
 
+# 元首视察建筑时跳过自给农牧、纯所有权容器与通用杂项建筑
+_RULER_SKIP_BUILDING_PREFIXES = (
+    "building_subsistence", "building_port",
+)
+_RULER_SKIP_BUILDING_TYPES = frozenset((
+    "building_urban_center",
+    "building_manor_house",
+    "building_financial_district",
+    "building_trade_center",
+    "building_monument_dummy",
+))
+_HOSTILE_PACT_ACTIONS = frozenset((
+    "rivalry", "expel_diplomats", "embargo", "humiliation", "damage_relations",
+))
+_MILITARY_LAND_TYPES = frozenset(("building_barrack", "building_conscription_center", "building_army_logistics_center"))
+_MILITARY_NAVAL_TYPES = frozenset(("building_naval_base", "building_naval_administration", "building_naval_logistics_center"))
+_ACADEMY_TYPES = frozenset(("building_university", "building_art_academy"))
 
-def _pick_state(snap, rnd=None, prefer_capital=True):
-    """从玩家州里挑一个: 优先首都所在州, 其次任一非空州。"""
+
+def _is_incorporated_state(st):
+    """判定该州是否为本土已整合州 (incorporation >= 1.0 且非空)。"""
+    if not isinstance(st, dict) or st.get("empty"):
+        return False
+    inc = st.get("incorporation")
+    if isinstance(inc, (int, float)):
+        return inc >= 1.0
+    return st.get("division") not in ("殖民地",)
+
+
+def _incorporated_states(snap):
+    """返回玩家本土已整合州列表; 仅当全国无已整合州时回退至全部非空州。"""
     states = snap.get("states") or []
-    if not states:
-        return None
-    rnd = rnd or random
-    if prefer_capital:
-        cap = snap.get("capital") or ""
-        for s in states:
-            if cap and s.get("name") and cap in (s.get("name") or ""):
-                return s
-    nonempty = [s for s in states if not s.get("empty")]
-    return rnd.choice(nonempty or states)
+    inc = [s for s in states if _is_incorporated_state(s)]
+    if inc:
+        return inc
+    return [s for s in states if isinstance(s, dict) and not s.get("empty")] or list(states)
 
 
-def _pick_building(melted, state_id, rnd=None, buildings_index=None, building_type_map=None,
-                   building_objs=None):
-    """随机挑一个该州建筑, 返回 (本地化中文名, 建筑id, 建筑类型); 挑不到返回 (None, None, None)。"""
+def _eligible_state_buildings(melted, state_id, buildings_index=None,
+                              building_type_map=None, building_objs=None,
+                              loc=None, allow_types=None):
+    """返回指定州中适合元首视察的建筑列表: [(bid, btype, levels, name_zh)]。
+
+    自动排除自给建筑 (building_subsistence_*)、港口、公司总部、纯容器/城镇中心与空壳建筑。"""
     if state_id is None:
-        return None, None, None
-    rnd = rnd or random
+        return []
     if buildings_index is None:
         bids = list(_buildings_in_state(melted, state_id))
     else:
         bids = buildings_index.get(state_id) or []
-    loc = _load_loc_all()
-    pairs = []
+    loc = loc if loc is not None else _load_loc_all()
+    if building_objs is None and building_type_map is None:
+        building_type_map = _building_type_map(melted, [state_id])
+    out = []
     for b in bids:
         if building_objs is not None:
             obj = building_objs.get(b)
-            t = (obj or {}).get("building") if isinstance(obj, dict) else None
+            if not isinstance(obj, dict):
+                continue
+            t = obj.get("building")
+            lvl = obj.get("levels")
+            if isinstance(lvl, (int, float)) and lvl <= 0:
+                continue
+            lvl_val = float(lvl) if isinstance(lvl, (int, float)) else 1.0
         else:
-            if building_type_map is None:
-                building_type_map = _building_type_map(melted, [state_id])
             t = building_type_map.get(b)
-        if t and (loc.get(t) or "") not in ("", t) \
-                and not _is_company_building_type(t) \
-                and not t.startswith("building_port"):
-            pairs.append((b, t))
-    if not pairs:
+            lvl_val = 1.0
+        if not t:
+            continue
+        if allow_types is not None:
+            if t not in allow_types:
+                continue
+        else:
+            if any(t.startswith(px) for px in _RULER_SKIP_BUILDING_PREFIXES):
+                continue
+            if t in _RULER_SKIP_BUILDING_TYPES or _is_company_building_type(t):
+                continue
+        nm = loc.get(t) or ""
+        if nm in ("", t):
+            continue
+        out.append((b, t, lvl_val, nm))
+    return out
+
+
+def _pick_state(snap, rnd=None, prefer_capital=True, capital_id=None, state_weights=None):
+    """从本土已整合州里挑选出巡州: 精确匹配 capital_id, 首都占约30%, 其余重省按产业规模加权占70%。"""
+    cands = _incorporated_states(snap)
+    if not cands:
+        return None
+    rnd = rnd or random
+    cap_state = None
+    if capital_id is not None:
+        cap_state = next((s for s in cands if s.get("id") == capital_id), None)
+    if cap_state is None:
+        cap = snap.get("capital") or ""
+        cap_reg = snap.get("capital_region") or ""
+        for s in cands:
+            sname = s.get("name") or ""
+            if (cap and sname and cap in sname) or (cap_reg and sname and cap_reg == sname):
+                cap_state = s
+                break
+    others = [s for s in cands if s is not cap_state]
+    if prefer_capital and cap_state is not None:
+        if not others or rnd.random() < 0.30:
+            return cap_state
+        weights = [max(1.0, float((state_weights or {}).get(s.get("id"), 1.0))) for s in others]
+        return rnd.choices(others, weights=weights, k=1)[0]
+    weights = [max(1.0, float((state_weights or {}).get(s.get("id"), 1.0))) for s in cands]
+    return rnd.choices(cands, weights=weights, k=1)[0]
+
+
+def _pick_building(melted, state_id, rnd=None, buildings_index=None, building_type_map=None,
+                   building_objs=None):
+    """按建筑规模加权挑选指定州的近代/实业建筑 (彻底排除自给建筑与容器建筑)。
+    返回 (本地化中文名, 建筑id, 建筑类型); 挑不到返回 (None, None, None)。"""
+    rnd = rnd or random
+    cands = _eligible_state_buildings(
+        melted, state_id, buildings_index=buildings_index,
+        building_type_map=building_type_map, building_objs=building_objs)
+    if not cands:
         return None, None, None
-    bid, t = rnd.choice(pairs)
-    return loc.get(t), bid, t
+    weights = [max(1.0, lvl) ** 0.7 for _b, _t, lvl, _nm in cands]
+    bid, t, _lvl, nm = rnd.choices(cands, weights=weights, k=1)[0]
+    return nm, bid, t
 
 
 def _religion_zh(key):
@@ -18033,47 +18298,126 @@ def _religion_zh(key):
         return key
 
 
-def _pick_envoy_country(snap, rnd):
+def _war_enemy_ids_and_names(snap, player_id=None):
+    """返回当前未结束战争中与玩家敌对的 (国家id集合, 国家中文名集合)。"""
+    e_ids, e_names = set(), set()
+    player = snap.get("player") or ""
+    player_tag = snap.get("player_tag") or snap.get("tag")
+    for w in (snap.get("wars") or []):
+        if w.get("ended") or not w.get("player_involved"):
+            continue
+        parts = w.get("participants") or []
+        me_side = None
+        for p in parts:
+            if (player_id is not None and p.get("id") == player_id) or (
+                player and p.get("name") == player
+            ) or (player_tag and p.get("definition") == player_tag):
+                me_side = p.get("side")
+                break
+        for p in parts:
+            pid = p.get("id")
+            pnm = p.get("name")
+            if (player_id is not None and pid == player_id) or (player and pnm == player):
+                continue
+            if me_side in ("initiator", "target") and p.get("side") == me_side:
+                continue
+            if pid is not None:
+                e_ids.add(pid)
+            if pnm:
+                e_names.add(pnm)
+    return e_ids, e_names
+
+
+def _pick_envoy_country(snap, rnd, all_subject_ids=None, player_id=None, index=None):
     """选「接见外国使节」的对象国:
-    优先有外交关系(非附庸、非宿敌、非玩家)的国家, 在候选中随机取一个;
-    没有则回退为随机非玩家列强; 再不行从条约里取非玩家对方国。
+    严格排除玩家自身、宿敌 (rivals)、交战敌国、敌对外交行动国 (驱逐外交官/禁运等)、
+    本国附庸以及一切他国附庸 (如东印度公司)。
+    优先从条约/友好协定对象国中选取, 其次从非敌对独立列强中选取。
+    返回 (对象国名, 邦交主题短语); 无合格对象返回 ("", "")。
     """
     player = snap.get("player") or ""
-    subs = {s.get("name") for s in (snap.get("subjects") or []) if s.get("name")}
+    forbidden_names = {player} if player else set()
+    forbidden_ids = {player_id} if player_id is not None else set()
+    if all_subject_ids:
+        forbidden_ids.update(all_subject_ids)
+    for s in (snap.get("subjects") or []):
+        if isinstance(s, dict):
+            if s.get("name"):
+                forbidden_names.add(s["name"])
+            if s.get("country_id") is not None:
+                forbidden_ids.add(s["country_id"])
+    for r in (snap.get("rivals") or []):
+        if isinstance(r, dict):
+            if r.get("name"):
+                forbidden_names.add(r["name"])
+            if r.get("country_id") is not None:
+                forbidden_ids.add(r["country_id"])
+    w_ids, w_names = _war_enemy_ids_and_names(snap, player_id=player_id)
+    forbidden_ids.update(w_ids)
+    forbidden_names.update(w_names)
+    for p in (snap.get("pacts") or []):
+        if p.get("action") in _HOSTILE_PACT_ACTIONS:
+            for side_id, side_nm in ((p.get("first"), p.get("first_name")),
+                                     (p.get("second"), p.get("second_name"))):
+                if side_id != player_id and side_nm != player:
+                    if side_id is not None:
+                        forbidden_ids.add(side_id)
+                    if side_nm:
+                        forbidden_names.add(side_nm)
 
-    def partner_of(first, second):
-        if not first or not second:
-            return None
-        if first == player:
-            return second
-        if second == player:
-            return first
-        return None
+    def _allowed(cid_val, nm_val):
+        if not nm_val or nm_val in forbidden_names:
+            return False
+        if cid_val is not None and cid_val in forbidden_ids:
+            return False
+        return True
 
-    rels = []
-    for t in snap.get("treaties") or []:
-        p = partner_of(t.get("first_name"), t.get("second_name"))
-        if p and p != player and p not in subs and p not in rels:
-            rels.append(p)
-    for p in snap.get("pacts") or []:
-        if p.get("action") in SUBJECT_ACTIONS or p.get("action") == "rivalry":
+    def _treaty_topic(t):
+        arts = [a.get("article") for a in (t.get("articles") or []) if isinstance(a, dict)]
+        if any(a in ("defensive_pact", "alliance", "military_assistance", "guarantee_independence") for a in arts):
+            return "就两国盟谊与防务合作交换意见"
+        if any(a in ("trade_privilege", "foreign_investment_rights", "goods_transfer", "transit_rights") for a in arts):
+            return "就两国通商与邦交事宜交换意见"
+        return "就两国邦交交换意见"
+
+    rels = {}  # name -> topic
+    for t in (snap.get("treaties") or []):
+        f_nm, s_nm = t.get("first_name"), t.get("second_name")
+        f_id, s_id = t.get("first"), t.get("second")
+        if f_nm == player or (player_id is not None and f_id == player_id):
+            p_id, p_nm = s_id, s_nm
+        elif s_nm == player or (player_id is not None and s_id == player_id):
+            p_id, p_nm = f_id, f_nm
+        else:
             continue
-        pn = partner_of(p.get("first_name"), p.get("second_name"))
-        if pn and pn != player and pn not in subs and pn not in rels:
-            rels.append(pn)
+        if _allowed(p_id, p_nm) and p_nm not in rels:
+            rels[p_nm] = _treaty_topic(t)
+    for p in (snap.get("pacts") or []):
+        act = p.get("action")
+        if act in SUBJECT_ACTIONS or act in _HOSTILE_PACT_ACTIONS:
+            continue
+        f_nm, s_nm = p.get("first_name"), p.get("second_name")
+        f_id, s_id = p.get("first"), p.get("second")
+        if f_nm == player or (player_id is not None and f_id == player_id):
+            p_id, p_nm = s_id, s_nm
+        elif s_nm == player or (player_id is not None and s_id == player_id):
+            p_id, p_nm = f_id, f_nm
+        else:
+            continue
+        if _allowed(p_id, p_nm) and p_nm not in rels:
+            rels[p_nm] = "就两国邦交交换意见"
     if rels:
-        return rnd.choice(rels)
-    others = [p.get("name") for p in (snap.get("powers") or [])
-              if not p.get("is_player") and p.get("name")]
-    others = [o for o in dict.fromkeys(others) if o != player]
+        chosen = rnd.choice(list(rels.keys()))
+        return chosen, rels[chosen]
+    others = []
+    for pw in (snap.get("powers") or []):
+        if pw.get("is_player"):
+            continue
+        if _allowed(pw.get("id"), pw.get("name")) and pw["name"] not in others:
+            others.append(pw["name"])
     if others:
-        return rnd.choice(others)
-    for t in snap.get("treaties") or []:
-        if t.get("first_name") and t.get("first_name") != player:
-            return t["first_name"]
-        if t.get("second_name") and t.get("second_name") != player:
-            return t["second_name"]
-    return ""
+        return rnd.choice(others), "就两国邦交交换意见"
+    return "", ""
 
 
 def _pick_visit_pop(snap, capital_id, pops_index=None):
@@ -18151,13 +18495,18 @@ def _pick_visit_pop(snap, capital_id, pops_index=None):
 
 def _assemble_ruler_activity(melted, snap, country_id, buildings_index=None,
                              building_type_map=None, visit_pop_obj=None,
-                             building_objs=None, workforce_map=None):
-    """按概率拼装一条「统治者活动」事实 (程序侧完成, 直接作为数据传给模型)。
+                             building_objs=None, workforce_map=None,
+                             capital_id=None, chars=None, all_subject_ids=None,
+                             prev_activity_kind=None, companies_db=None):
+    """按概率与当前国情拼装一条「统治者活动」事实 (程序侧完成, 直接作为数据传给模型)。
 
-    活动池: 视察某地建筑 / 召集内阁会议 / 走访某州某文化某宗教的 POP 家庭 /
-    接见外国使节 / 检阅驻军 / 出席宗教典礼。以年份为随机种子, 同年重生成结果稳定。
-    任一素材缺失时自动换下一候选, 全部不可用返回 (None, None, None)。
-    返回 (事实文本, 活动类型, 走访州id); 走访类返回的州id供家庭采访联动取材。
+    修复三项旧缺陷:
+      1. 视察州严格限定在本土已整合州 (incorporation>=1.0), 按首都/重省实业规模加权;
+      2. 视察建筑彻底排除自给农牧、港口、公司总部、纯容器与空壳建筑;
+      3. 接见使节严格排除宿敌、交战敌国、敌对 pact 国与一切附庸 (含他国附庸)。
+    并扩充铁路视察、高等学府、召见公司总裁、危机处置、属邦代表与军港/重省阅兵等真实存档联动活动,
+    结合 prev_activity_kind 降低连年同类重复概率。
+    返回 (事实文本, 活动类型, 走访州id)。
     """
     ri = snap.get("ruler_info") or {}
     name = ri.get("display_name") or ri.get("name")
@@ -18167,17 +18516,55 @@ def _assemble_ruler_activity(melted, snap, country_id, buildings_index=None,
     ruler = (title + name) if title else name
     rnd = random.Random(snap.get("year") or 0)
     states = snap.get("states") or []
+    inc_states = _incorporated_states(snap)
     capital = snap.get("capital") or ""
     igs = snap.get("interest_groups") or []
-    # 行政区划后缀 (省/州, 随政体): 引用州名时拼在州名后, 如「走访了西海地省…」
+    active_laws = set(snap.get("active_laws") or snap.get("laws") or [])
     div = _pool_division_label(snap)
+    loc = _load_loc_all()
 
     def _place(state_name, is_state, division=None):
-        """州名 + 行政区划后缀 (如 西海地省/贝宁殖民地); 首都等非州名原样返回。"""
+        """州名 + 行政区划后缀 (如 勃艮第省); 首都等非州名原样返回。"""
         d = division or div
         return f"{state_name}{d}" if (is_state and d) else state_name
 
-    pool = list(_RULER_ACTIVITY_POOL)
+    # 预计算各本土已整合州的合格建筑权重 (只扫描本土州, 毫秒级)
+    state_weights = {}
+    for s in inc_states:
+        sid = s.get("id")
+        if sid is None:
+            continue
+        blds = _eligible_state_buildings(
+            melted, sid, buildings_index=buildings_index,
+            building_type_map=building_type_map, building_objs=building_objs, loc=loc)
+        state_weights[sid] = sum(lvl for _b, _t, lvl, _nm in blds) if blds else 0.0
+
+    # 构建动态活动池 (情境加权 + 跨年去重降权)
+    pool = []
+    bk = snap.get("bankruptcy") or {}
+    bk_crisis = bool(bk.get("declared_this_year") or bk.get("in_default"))
+    devastated_states = [s for s in inc_states
+                         if isinstance(s.get("devastation"), (int, float)) and s["devastation"] >= 0.1]
+    violent_mvs = [m for m in (snap.get("political_movements") or [])
+                   if isinstance(m, dict) and (m.get("radicalism") or 0) >= 0.75]
+    at_war = any(not w.get("ended") and w.get("player_involved") for w in (snap.get("wars") or []))
+    if bk_crisis or devastated_states or violent_mvs:
+        pool.append((32 if bk_crisis else 20, "crisis_council"))
+
+    for base_w, kind in _RULER_ACTIVITY_POOL:
+        w = float(base_w)
+        if kind == "religious_ceremony":
+            if "law_state_atheism" in active_laws:
+                continue
+            if "law_total_separation" in active_laws:
+                w *= 0.5
+        if kind == "review_troops" and at_war:
+            w *= 1.8
+        if prev_activity_kind and kind == prev_activity_kind:
+            w *= 0.2
+        if w > 0:
+            pool.append((w, kind))
+
     tried = set()
     while pool:
         kind = rnd.choices(pool, weights=[w for w, _t in pool])[0][1]
@@ -18185,8 +18572,33 @@ def _assemble_ruler_activity(melted, snap, country_id, buildings_index=None,
         if kind in tried:
             continue
         tried.add(kind)
-        if kind == "inspect_building":
-            st = _pick_state(snap, rnd=rnd) or {}
+
+        if kind == "crisis_council":
+            where = capital or "宫中"
+            if bk.get("declared_this_year"):
+                return (f"{ruler}在{where}紧急召见财政与实业重臣，商议国家破产后的债务善后与国有实业处置事宜",
+                        kind, None)
+            if bk.get("in_default"):
+                return (f"{ruler}在{where}召集财税重臣密议国库违约危机，筹划开源节流之策",
+                        kind, None)
+            if devastated_states:
+                st = max(devastated_states, key=lambda x: x.get("devastation") or 0)
+                stname = _place(st.get("name"), bool(st.get("name")), st.get("division"))
+                return (f"{ruler}亲赴历经兵燹的{stname}视察灾后重建，抚恤受损商民",
+                        kind, None)
+            if violent_mvs:
+                mv_nm = violent_mvs[0].get("name") or "街头动荡"
+                return (f"{ruler}在{where}召见内务与治安要员，商议应对{mv_nm}引发的街头风潮",
+                        kind, None)
+
+        elif kind == "inspect_building":
+            # 优先从确有合格近代建筑的本土已整合州中选取
+            valid_inc = [s for s in inc_states if state_weights.get(s.get("id"), 0) > 0]
+            if not valid_inc:
+                continue
+            st = _pick_state(
+                {"states": valid_inc, "capital": capital, "capital_region": snap.get("capital_region")},
+                rnd=rnd, prefer_capital=True, capital_id=capital_id, state_weights=state_weights) or {}
             bld, bid, btype = _pick_building(
                 melted, st.get("id"), rnd=rnd,
                 buildings_index=buildings_index,
@@ -18196,7 +18608,6 @@ def _assemble_ruler_activity(melted, snap, country_id, buildings_index=None,
                 where = _place(st.get("name"), bool(st.get("name")),
                                st.get("division")) \
                     if st.get("name") else (capital or "某地")
-                # 金融区/庄园的自持份额天然属于本楼从业者, 追加所有权说明只是同义反复
                 if bid is not None and btype not in _RULER_NO_OWNERSHIP_TYPES:
                     bobj = (building_objs or {}).get(bid)
                     holders, _t = _ownership_holders(
@@ -18216,15 +18627,79 @@ def _assemble_ruler_activity(melted, snap, country_id, buildings_index=None,
                         return (f"{ruler}视察了位于{where}的{bld}"
                                 f"（该建筑物由{joined}共同持有）", kind, None)
                 return f"{ruler}视察了位于{where}的{bld}", kind, None
+
+        elif kind == "inspect_railway":
+            rail_states = []
+            for s in inc_states:
+                blds = _eligible_state_buildings(
+                    melted, s.get("id"), buildings_index=buildings_index,
+                    building_type_map=building_type_map, building_objs=building_objs,
+                    loc=loc, allow_types={"building_railway"})
+                if blds:
+                    rail_states.append((s, sum(lvl for _b, _t, lvl, _nm in blds)))
+            if rail_states:
+                st = rnd.choices([x[0] for x in rail_states],
+                                 weights=[max(1.0, x[1]) for x in rail_states], k=1)[0]
+                where = _place(st.get("name"), bool(st.get("name")), st.get("division"))
+                return f"{ruler}亲赴{where}视察铁路干线运转情形，勉励商货流通与实业往来", kind, None
+
+        elif kind == "visit_academy":
+            acad_cands = []
+            for s in inc_states:
+                blds = _eligible_state_buildings(
+                    melted, s.get("id"), buildings_index=buildings_index,
+                    building_type_map=building_type_map, building_objs=building_objs,
+                    loc=loc, allow_types=_ACADEMY_TYPES)
+                for _b, btype, lvl, nm in blds:
+                    acad_cands.append((s, btype, lvl, nm))
+            if acad_cands:
+                st, btype, _lvl, nm = rnd.choices(
+                    acad_cands, weights=[max(1.0, x[2]) for x in acad_cands], k=1)[0]
+                where = _place(st.get("name"), bool(st.get("name")), st.get("division"))
+                if btype == "building_art_academy":
+                    return f"{ruler}造访了位于{where}的{nm}，观摩新作并与艺界名流座谈", kind, None
+                return f"{ruler}视察了位于{where}的{nm}，垂询学术风气与新式工艺研究", kind, None
+
+        elif kind == "meet_tycoon":
+            ruler_cid = snap.get("ruler_id")
+            cdb = companies_db if companies_db is not None else _companies_database(melted)
+            tycoons = []
+            for _cid2, _cobj in (cdb or {}).items():
+                if _cobj.get("country") != country_id:
+                    continue
+                ceo_id = _cobj.get("ceo")
+                if not isinstance(ceo_id, int) or ceo_id == ruler_cid:
+                    continue
+                cn = _company_display_name(_cobj, loc)
+                ch = (chars or {}).get(ceo_id)
+                ceo_nm = (ch or {}).get("name")
+                if cn and cn != "未知公司" and ceo_nm:
+                    tycoons.append((cn, ceo_nm))
+            if tycoons:
+                cn, ceo_nm = rnd.choice(tycoons)
+                where = capital or "宫中"
+                return f"{ruler}在{where}召见{cn}总裁{ceo_nm}，垂询公司产销与实业筹资近况", kind, None
+
         elif kind == "cabinet_meeting":
             leaders = [g.get("leader_name") for g in igs
                        if g.get("in_government") and g.get("leader_name")]
+            where = capital or "宫中"
+            lip = snap.get("laws_in_progress") or []
+            law_topic = ""
+            if lip and isinstance(lip[0], dict) and lip[0].get("law"):
+                try:
+                    from journal import law_zh as _law_zh
+                    lnm = _law_zh(lip[0]["law"])
+                    if lnm:
+                        law_topic = f"就「{lnm}」法案推进"
+                except Exception:
+                    pass
             if leaders:
                 names = "、".join(list(dict.fromkeys(leaders))[:3])
-                where = capital or "宫中"
-                return f"{ruler}在{where}召集内阁会议，与{names}等共商国是", kind, None
+                return f"{ruler}在{where}召集内阁会议，与{names}等{law_topic}共商国是", kind, None
             if capital:
-                return f"{ruler}在{capital}召集内阁会议，与各部大臣共商国是", kind, None
+                return f"{ruler}在{capital}召集内阁会议，与各部大臣{law_topic}共商国是", kind, None
+
         elif kind == "visit_pop":
             if not visit_pop_obj:
                 continue
@@ -18246,14 +18721,48 @@ def _assemble_ruler_activity(melted, snap, country_id, buildings_index=None,
                         f"在信奉{rel_zh}的居民家中体察民情", kind, sid)
             if stname and culture:
                 return f"{ruler}走访了{stname}的{culture}人家，体察民情", kind, sid
+
         elif kind == "receive_envoys":
-            foreign = _pick_envoy_country(snap, rnd)
+            foreign, topic = _pick_envoy_country(
+                snap, rnd, all_subject_ids=all_subject_ids, player_id=country_id)
             if foreign:
                 where = capital or "宫中"
-                return f"{ruler}在{where}接见了{foreign}的使节，就两国邦交交换意见", kind, None
+                return f"{ruler}在{where}接见了{foreign}的使节，{topic}", kind, None
+
+        elif kind == "receive_subject":
+            subs = [s for s in (snap.get("subjects") or []) if isinstance(s, dict) and s.get("name")]
+            if subs:
+                sub = rnd.choice(subs)
+                try:
+                    from journal import PACT_NAMES as _PN
+                    styp = _PN.get(sub.get("type"), "属邦")
+                except Exception:
+                    styp = "属邦"
+                where = capital or "宫中"
+                return f"{ruler}在{where}接见了{styp}{sub['name']}的来访代表，重申邦交与保护之谊", kind, None
+
         elif kind == "review_troops":
+            mil_cands = []
+            for s in inc_states:
+                for branch, allow in (("navy", _MILITARY_NAVAL_TYPES), ("army", _MILITARY_LAND_TYPES)):
+                    blds = _eligible_state_buildings(
+                        melted, s.get("id"), buildings_index=buildings_index,
+                        building_type_map=building_type_map, building_objs=building_objs,
+                        loc=loc, allow_types=allow)
+                    if blds:
+                        mil_cands.append((s, branch, sum(lvl for _b, _t, lvl, _nm in blds)))
+            if mil_cands:
+                st, branch, _lvl = rnd.choices(
+                    mil_cands, weights=[max(1.0, x[2]) for x in mil_cands], k=1)[0]
+                stname = _place(st.get("name"), bool(st.get("name")), st.get("division"))
+                if branch == "navy":
+                    act_s = "慰问即将出航的舰队官兵" if at_war else "检阅驻泊港口的舰队官兵"
+                    return f"{ruler}亲赴{stname}军港，{act_s}", kind, None
+                act_s = "校阅并慰问即将开赴前线的陆军将士" if at_war else "检阅驻防当地的陆军部队"
+                return f"{ruler}亲赴{stname}，{act_s}", kind, None
             where = capital or "京师"
             return f"{ruler}检阅了驻防{where}的禁卫部队", kind, None
+
         elif kind == "religious_ceremony":
             rel_zh = _religion_zh(snap.get("religion"))
             if rel_zh:
@@ -18626,6 +19135,7 @@ def build_journal_data(snap):
     data["ruler_ideology"] = ri.get("ideology")
     data["ruler_status"] = ri.get("status")
     data["ruler_activity"] = snap.get("ruler_activity")
+    data["ruler_activity_kind"] = snap.get("ruler_activity_kind")
     data["ruler_culture"] = ri.get("culture")
     data["ruler_religion"] = ri.get("religion")
     data["ruler_home_region"] = ri.get("home_region")
@@ -18706,6 +19216,8 @@ def build_journal_data(snap):
     # 国家财政块 (岁入/岁出/税收与支出结构): 报纸经济要闻与杂志导言共用;
     # 旧快照没有该字段时为 None, 相关板块自动省略财政行
     data["fiscal"] = snap.get("fiscal")
+    data["bankruptcy"] = snap.get("bankruptcy")
+    data["partner_bankruptcies"] = snap.get("partner_bankruptcies") or []
     # 对外贸易: 当年各州进出口的商品占比与出超/入超 (封档总评贸易段用)
     data["trade"] = snap.get("trade")
     data["society_flavor_lines"] = snap.get("society_flavor_lines") or []
@@ -18913,21 +19425,65 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     pops_index = ctx.pops_by_state(state_ids)
     ig_slots = _country_ig_slots(melted, cid)
     price_map = _market_price_map(melted, country)
+    id_names = snap.get("country_names") or build_country_id_names(melted, index)
+    _save_date = snap.get("save_date") or snap.get("date")
+    snap["bankruptcy"] = _extract_country_bankruptcy(country, save_date=_save_date)
     snap["interest_groups"] = _extract_interest_groups(melted, cid, chars=chars)
     snap["election"] = _extract_election(melted, cid, snap["interest_groups"])
+    # 外交关系与列强、政治运动均提前到元首活动拼装之前, 确保接见使节/危机处置拿到完整数据
     snap["powers"] = _extract_powers(melted, names, index=index, gp_ids=gp_ids,
-                                     player_id=cid, player_tag=player_tag)
+                                     player_id=cid, player_tag=player_tag,
+                                     id_names=id_names)
+    gp_war_ids = {p.get("id") for w in snap["wars"] if not w.get("ended")
+                  for p in w.get("participants", []) if p.get("rank") == "great_power"}
+    for pw in snap["powers"]:
+        if pw.get("id") in gp_war_ids:
+            pw["war"] = True
+    gp_mvs = _extract_gp_movements(melted, gp_ids, cid, index, save_date=_save_date)
+    for pw in snap["powers"]:
+        mvs = gp_mvs.get(pw.get("id"))
+        if mvs:
+            pw["movements"] = mvs
+    snap["treaties"] = _extract_treaties(melted, names, index=index, gp_ids=gp_ids, player_id=cid)
+    # pacts.database 只扫描一次, 附庸/宿敌/其他外交行动共用同一份结果
+    pact_list = _extract_pacts(melted, cid, names, index=index, id_names=id_names)
+    snap["pacts"] = pact_list
+    snap["subjects"] = _extract_subjects(melted, cid, names, index=index, pacts=pact_list)
+    snap["rivals"] = _extract_rivals(melted, cid, names, index=index, pacts=pact_list)
+    snap["partner_bankruptcies"] = _extract_partner_bankruptcies(
+        index, snap, cid, gp_ids, names, id_names=id_names)
+    primary_culture_keys = [c.get("key") for c in (snap.get("cultures") or [])
+                            if isinstance(c, dict) and c.get("key")]
+    snap["political_movements"] = _extract_political_movements(
+        melted, cid, state_ids, (country.get("pop_statistics") or {}),
+        player_tag=player_tag, pops=ctx.player_pops(state_ids),
+        primary_culture_keys=primary_culture_keys,
+        chars=chars, report_year=snap.get("year"))
+    try:
+        import movement_slogans as _ms
+        _ms.compute_movement_yoy_fields(
+            snap["political_movements"],
+            (prev_snap or {}).get("political_movements") if isinstance(prev_snap, dict) else None,
+            report_year=snap.get("year"),
+        )
+    except Exception:
+        pass
     # 统治者: 用与利益集团首领相同的方式解析姓名/意识形态, 再据政体键读游戏头衔;
     # 程序侧拼装统治者活动；走访类先从首都州选真实 POP，供家庭采访复用同一 POP。
     snap["ruler_info"] = _ruler_info(melted, cid, (country or {}).get("ruler"),
                                      snap.get("govt"), chars=chars)
+    _companies_db = None
+    try:
+        _companies_db = _companies_database(melted)
+    except Exception:
+        _companies_db = {}
     # 统治者兼公司总裁联动 (2026-08-25): 统治者角色 id 恰为某国家级公司 CEO 时,
     # 在 ruler_info 记下公司名, 供报纸/杂志政界动态引用 (如「另任蒙特雷钢铁总裁」)。
     _ri = snap.get("ruler_info") or {}
     _ruler_cid = (country or {}).get("ruler")
     if _ri and isinstance(_ruler_cid, int):
         try:
-            for _cid2, _cobj in _companies_database(melted).items():
+            for _cid2, _cobj in (_companies_db or {}).items():
                 if _cobj.get("country") == cid and _cobj.get("ceo") == _ruler_cid:
                     _cn = _company_display_name(_cobj, _load_loc_all())
                     if _cn and _cn != "未知公司":
@@ -18937,12 +19493,17 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
             pass
     capital_id = (country or {}).get("capital")
     visit_pop_obj = _pick_visit_pop(snap, capital_id, pops_index=pops_index)
+    all_sub_ids = _all_subject_ids(melted)
+    prev_act_kind = (prev_snap or {}).get("ruler_activity_kind") if isinstance(prev_snap, dict) else None
     ruler_act, act_kind, visit_state = _assemble_ruler_activity(
         melted, snap, cid, buildings_index=buildings_index,
         building_type_map=building_map, visit_pop_obj=visit_pop_obj,
         building_objs=building_objs,
-        workforce_map=_workforce_by_building(pops_index))
+        workforce_map=_workforce_by_building(pops_index),
+        capital_id=capital_id, chars=chars, all_subject_ids=all_sub_ids,
+        prev_activity_kind=prev_act_kind, companies_db=_companies_db)
     snap["ruler_activity"] = ruler_act
+    snap["ruler_activity_kind"] = act_kind
     # 家庭采访样本: 走访活动必须与统治者访问的家庭完全一致;
     # 其它活动按年份确定性随机，避免同年重生成结果漂移。
     # 上一年访谈样本 (防连年重复): 未显式传入时按玩家 TAG 内部补算 (改名兼容)。
@@ -18952,8 +19513,6 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
             tag=snap.get("player_tag"),
             playthrough_id=snap.get("playthrough_id"))
     forced_family = visit_pop_obj if (act_kind == "visit_pop" and visit_pop_obj is not None) else None
-    primary_culture_keys = [c.get("key") for c in (snap.get("cultures") or [])
-                            if isinstance(c, dict) and c.get("key")]
     interview_rnd = random.Random(snap.get("year") or 0)
     interview = _pick_interview_set(melted, state_ids, ig_slots, building_map, price_map,
                                     cid=cid, player_tag=player_tag,
@@ -18982,33 +19541,6 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     if tot:
         snap["radicals_pct"] = round((ps.get("population_radicals") or 0) / tot * 100, 2)
         snap["loyalists_pct"] = round((ps.get("population_loyalists") or 0) / tot * 100, 2)
-    snap["treaties"] = _extract_treaties(melted, names, index=index, gp_ids=gp_ids, player_id=cid)
-    # pacts.database 只扫描一次, 附庸/宿敌/其他外交行动共用同一份结果
-    pact_list = _extract_pacts(melted, cid, names, index=index)
-    snap["pacts"] = pact_list
-    snap["subjects"] = _extract_subjects(melted, cid, names, index=index, pacts=pact_list)
-    snap["rivals"] = _extract_rivals(melted, cid, names, index=index, pacts=pact_list)
-    snap["political_movements"] = _extract_political_movements(
-        melted, cid, state_ids, (country.get("pop_statistics") or {}),
-        player_tag=player_tag, pops=ctx.player_pops(state_ids),
-        primary_culture_keys=primary_culture_keys,
-        chars=chars, report_year=snap.get("year"))
-    try:
-        import movement_slogans as _ms
-        _ms.compute_movement_yoy_fields(
-            snap["political_movements"],
-            (prev_snap or {}).get("political_movements") if isinstance(prev_snap, dict) else None,
-            report_year=snap.get("year"),
-        )
-    except Exception:
-        pass
-    # 列强交战状态: 依据进行中战争的参与者
-    gp_war_ids = {p.get("id") for w in snap["wars"] if not w.get("ended")
-                  for p in w.get("participants", []) if p.get("rank") == "great_power"}
-    tag_to_id = {e.get("definition"): cid for cid, e in index.items() if e.get("definition")}
-    for pw in snap["powers"]:
-        if tag_to_id.get(pw["definition"]) in gp_war_ids:
-            pw["war"] = True
     # 州情风味层 + 股市动态 (幂等; 无 journal_dir 时仍计算当前年, 不做同比)
     try:
         _attach_snapshot_extras(melted, snap, ctx, country, cid,
@@ -19029,25 +19561,230 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     _journal.roll_report_date(snap)
     return snap
 
-def _extract_powers(data, names, index=None, gp_ids=None, player_id=None, player_tag=None):
-    """提取列强名单: prestige 排名前 8 (V3 列强由声望动态决定)。
-    player_id/player_tag 用于标注玩家所在国 (is_player=True)。"""
+def _extract_powers(data, names, index=None, gp_ids=None, player_id=None, player_tag=None,
+                    id_names=None):
+    """提取真实列强名单 (直读 country_rankings 中 rank == 'great_power', 不含未受承认国与附庸)。
+    按官方排名 score 升序 (缺省按声望降序) 排列。"""
     if index is None or gp_ids is None:
         index, gp_ids, _ = _build_indexes(data)
+    if id_names is None:
+        id_names = build_country_id_names(data, index)
+    cids = [cid for cid in gp_ids if cid in index]
+    cids.sort(key=lambda c: (
+        index[c].get("rank_score") if isinstance(index[c].get("rank_score"), (int, float)) else 9999,
+        -(index[c].get("prestige") or 0),
+    ))
     powers = []
-    ranked = sorted([cid for cid, e in index.items()
-                     if e.get("prestige") is not None],
-                    key=lambda c: -index[c]["prestige"])
-    for cid in ranked[:8]:
+    for cid in cids:
         entry = index[cid]
         tag = entry.get("definition")
         if not tag:
             continue
-        powers.append({"name": names.get(tag, tag), "definition": tag,
-                       "war": False, "prestige": entry.get("prestige"),
-                       "is_player": (player_id is not None and cid == player_id)
-                                    or bool(player_tag and tag == player_tag)})
+        item = {
+            "id": cid,
+            "name": id_names.get(cid) or names.get(tag, tag),
+            "definition": tag,
+            "war": False,
+            "prestige": entry.get("prestige"),
+            "rank": entry.get("rank") or "great_power",
+            "is_player": (player_id is not None and cid == player_id)
+                         or (player_id is None and bool(player_tag and tag == player_tag)),
+        }
+        if entry.get("rank_score") is not None:
+            item["score"] = entry["rank_score"]
+        bk = entry.get("bankruptcy")
+        if bk and (bk.get("declared_this_year") or bk.get("in_default")):
+            item["bankruptcy"] = bk
+        powers.append(item)
     return powers
+
+
+def _civil_war_progress_by_countries(data, country_ids):
+    """一次扫描 civil_war.database → {country_id: {movement_id: {type, progress}}}。"""
+    out = {}
+    targets = set(country_ids or ())
+    if not targets:
+        return out
+    key = b'"civil_war"'
+    pos = 0
+    found = None
+    while True:
+        idx = data.find(key, pos)
+        if idx < 0:
+            break
+        j = idx + len(key)
+        if j < len(data) and data[j:j + 1] == b':':
+            j += 1
+        while j < len(data) and data[j:j + 1] in b" \t\r\n":
+            j += 1
+        if data[j:j + 1] == b'{':
+            brace = j
+            mgr_end = _object_end(data, brace)
+            if data.find(b'"database"', brace, mgr_end) >= 0:
+                found = (idx, brace, mgr_end)
+                break
+        pos = idx + 1
+    if not found:
+        return out
+    idx, _mgr_brace, mgr_end = found
+    db = data.find(b'"database"', idx, mgr_end)
+    if db < 0:
+        return out
+    _IDOBJ = re.compile(rb'"(\d+)":\{')
+    j = data.find(b'{', db)
+    while True:
+        m = _IDOBJ.search(data, j, mgr_end - 1)
+        if not m:
+            break
+        ob2 = m.start() + len(m.group(0)) - 1
+        raw, end = extract_json_object(data, ob2)
+        if not raw:
+            break
+        try:
+            obj = json.loads(raw)
+        except Exception:
+            j = end
+            continue
+        oc = obj.get("origin_country") if isinstance(obj, dict) else None
+        if oc in targets:
+            mid = obj.get("political_movement")
+            if mid is not None:
+                out.setdefault(oc, {})[int(mid)] = {
+                    "type": obj.get("type"),
+                    "progress": round(obj.get("progress") or 0.0, 4),
+                }
+        j = end
+    return out
+
+
+def _extract_gp_movements(data, gp_ids, player_id, index, save_date=None, limit_per_gp=2):
+    """一次扫描提取非玩家列强国内爆发/激化的政治运动 → {cid: [movement_dict]}。
+
+    收录门槛 (任一满足即收录, 避免常驻消极运动噪音):
+      1. 激进度 >= 0.50 (抗议 / 武斗) 或存在进行中的内战/分离进程 (progress > 0);
+      2. 最近一年内新爆发 (start_date 距 save_date <= 365 天) 且激进度 >= 0.25;
+      3. 遭当局镇压 (managed_status == 'suppressed') 且激进度 >= 0.25。
+    """
+    target_ids = {c for c in (gp_ids or ()) if c != player_id}
+    if not target_ids:
+        return {}
+    loc = _load_loc_all()
+    idx = data.find(b'"political_movement_manager"')
+    if idx < 0:
+        return {}
+    mgr_end = _object_end(data, data.find(b'{', idx))
+    db = data.find(b'"database"', idx, mgr_end)
+    if db < 0:
+        return {}
+    cw_by_c = _civil_war_progress_by_countries(data, target_ids)
+    save_ymd = _parse_v3_ymd(save_date)
+    _IDOBJ = re.compile(rb'"(\d+)":\{')
+    j = data.find(b'{', db)
+    grouped = {}
+    while True:
+        m = _IDOBJ.search(data, j, mgr_end - 1)
+        if not m:
+            break
+        ob2 = m.start() + len(m.group(0)) - 1
+        raw, end = extract_json_object(data, ob2)
+        if not raw:
+            break
+        if b'"country":' in raw:
+            try:
+                obj = json.loads(raw)
+            except Exception:
+                obj = None
+            if isinstance(obj, dict) and obj.get("country") in target_ids:
+                ident = obj.get("identity")
+                mtype = ident.get("type") if isinstance(ident, dict) else None
+                if isinstance(mtype, str) and mtype.startswith("movement_"):
+                    cid = obj["country"]
+                    mid = int(m.group(1))
+                    rad = float(obj.get("radicalism") or 0.0)
+                    cw = (cw_by_c.get(cid) or {}).get(mid)
+                    has_cw = bool(cw and (cw.get("progress") or 0) > 0)
+                    managed = obj.get("managed_status")
+                    if managed not in ("promoted", "suppressed"):
+                        managed = None
+                    start_date = _norm_v3_date(obj.get("start_date"))
+                    is_new = False
+                    if save_ymd and start_date:
+                        s_ymd = _parse_v3_ymd(start_date)
+                        if s_ymd and 0 <= _v3_approx_days(save_ymd) - _v3_approx_days(s_ymd) <= 365:
+                            is_new = True
+                    if (rad >= 0.50 or has_cw
+                            or (is_new and rad >= 0.25)
+                            or (managed == "suppressed" and rad >= 0.25)):
+                        if rad < 0.25:
+                            tier = "消极"
+                        elif rad < 0.50:
+                            tier = "不满"
+                        elif rad < 0.75:
+                            tier = "抗议"
+                        else:
+                            tier = "武斗"
+                        centry = (index or {}).get(cid) or {}
+                        ctag = centry.get("definition")
+                        pcult_keys = [culture_id_to_key(c) for c in (centry.get("cultures") or [])]
+                        pcult_keys = [k for k in pcult_keys if k]
+                        name_zh = _movement_display_name(
+                            mtype, ident, loc, player_tag=ctag,
+                            primary_culture_keys=pcult_keys or None)
+                        grouped.setdefault(cid, []).append({
+                            "id": mid,
+                            "type": mtype,
+                            "name": name_zh,
+                            "radicalism": round(rad, 4),
+                            "activism": tier,
+                            "managed_status": managed,
+                            "civil_war": cw if has_cw else None,
+                            "start_date": start_date,
+                            "is_new_this_year": is_new,
+                        })
+        j = end
+    out = {}
+    for cid, mvs in grouped.items():
+        mvs.sort(key=lambda x: (
+            1 if x.get("civil_war") else 0,
+            x.get("radicalism") or 0.0,
+            1 if x.get("is_new_this_year") else 0,
+        ), reverse=True)
+        out[cid] = mvs[:limit_per_gp]
+    return out
+
+
+def _extract_partner_bankruptcies(index, snap, player_id, gp_ids, names, id_names=None):
+    """提取非列强但属我国条约缔约国或宿敌、且当年宣布破产的国家简讯。"""
+    out = []
+    seen = set(gp_ids or ())
+    if player_id is not None:
+        seen.add(player_id)
+    candidates = []
+    for r in (snap.get("rivals") or []):
+        if isinstance(r, dict) and r.get("country_id") is not None:
+            candidates.append((r["country_id"], r.get("name"), "宿敌"))
+    for t in (snap.get("treaties") or []):
+        f_id, s_id = t.get("first"), t.get("second")
+        if f_id == player_id and s_id is not None:
+            candidates.append((s_id, t.get("second_name"), "条约缔约国"))
+        elif s_id == player_id and f_id is not None:
+            candidates.append((f_id, t.get("first_name"), "条约缔约国"))
+    for cid, nm, rel in candidates:
+        if cid in seen:
+            continue
+        entry = (index or {}).get(cid) or {}
+        bk = entry.get("bankruptcy") or {}
+        if bk.get("declared_this_year"):
+            seen.add(cid)
+            tag = entry.get("definition")
+            disp = nm or (id_names or {}).get(cid) or (names or {}).get(tag, tag) or str(cid)
+            out.append({
+                "id": cid,
+                "name": disp,
+                "relation": rel,
+                "start_date": bk.get("start_date"),
+            })
+    return out
 
 # 附庸关系类型: pacts.database 中 first=宗主, second=附庸
 SUBJECT_ACTIONS = {"colony", "dominion", "protectorate", "puppet", "tributary",

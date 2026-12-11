@@ -503,6 +503,13 @@ def extract_newspaper_signals(
         t in facts for t in ("暴力敌视", "文化抹除", "公开歧视", "二等公民")
     )
 
+    bk = data.get("bankruptcy") or {}
+    has_bankruptcy_new = bool(bk.get("declared_this_year")) or ("宣布国家破产" in facts) or ("- 国家破产：" in facts)
+    has_default = bool(bk.get("in_default")) or ("国库违约" in facts) or ("进入违约状态" in facts)
+    has_power_bankruptcy = ("国际财政异动" in facts) or ("本年宣布国家破产" in facts)
+    has_power_movements = "国内政潮：" in facts
+    has_power_rank_change = "列强位次变动" in facts
+
     return {
         "key": key,
         "facts_chars": len(facts),
@@ -516,6 +523,11 @@ def extract_newspaper_signals(
         "has_subjects": bool(data.get("subjects")) or ("附庸" in facts),
         "has_pacts": bool(data.get("pacts")) or ("外交行动" in facts),
         "has_powers": bool(data.get("powers")) or ("世界八强" in facts) or ("列强" in facts),
+        "has_power_bankruptcy": has_power_bankruptcy,
+        "has_power_movements": has_power_movements,
+        "has_power_rank_change": has_power_rank_change,
+        "has_bankruptcy_new": has_bankruptcy_new,
+        "has_default": has_default,
         "has_territory_change": ("新获" in facts) or ("失去" in facts) or ("疆域变动" in facts),
         "has_fiscal": has_fiscal,
         "fiscal_status": fiscal_status,
@@ -580,24 +592,30 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
 
     if key == "headline":
         core = "以凝练有力的一句话导语概括本年度头等大事，点明正式国名与公历年份"
-        if s["has_war"] and s["has_territory_change"]:
+        if s.get("has_bankruptcy_new"):
+            core += "，突出本年度国家破产与财政震荡"
+        elif s.get("has_default"):
+            core += "，突出国库违约与财政危机"
+        elif s["has_war"] and s["has_territory_change"]:
             core += "，突出战局与疆域进退"
         elif s["has_war"]:
             core += "，突出战事动态"
         elif s["has_territory_change"]:
             core += "，突出疆域进退"
         else:
-            core += "，立足本年度实有政务、立法、经济民生或对外动态落笔成句"
+            core += "，立足本年度实有政务、新法、经济民生或对外动态落笔成句"
         parts.append(core + "。")
     elif key == "war":
         line = "报道上一历年发生的战事：交战双方主力、死伤规模、耗资、战争支持度与战事结局"
         if s["has_stalemate"]:
             line += "；结合战局拉锯或僵持态势与各方战争支持度写清前线相持局面"
+        if s.get("has_bankruptcy_new"):
+            line += "；点明本国破产导致军费吃紧与前线攻防战力受挫的影响"
         parts.append(line + "。")
     elif key == "diplo":
         items = []
         if s["has_treaties"]:
-            items.append("同盟、商约与各项条约往来")
+            items.append("同盟、商约与各项条约往来（突出本年新订条约）")
         if s["has_rivals"]:
             items.append("敌对与宿敌动向")
         if s["has_subjects"]:
@@ -609,11 +627,22 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
         if s["has_powers"]:
             items.append("世界列强格局")
         focus = "、".join(items) if items else "本国对外往来与国际局势"
-        parts.append(f"围绕{focus}展开报道，勾勒本国在国际格局中的处境。")
+        clauses = [f"围绕{focus}展开报道，勾勒本国在国际格局中的处境"]
+        if s.get("has_power_rank_change"):
+            clauses.append("交代列强位次的新晋与升降变化")
+        if s.get("has_power_movements"):
+            clauses.append("报道各列强国内爆发的激化政治运动、街头风潮或内战危机及其对外局势的牵动")
+        if s.get("has_power_bankruptcy"):
+            clauses.append("通报本年度宣布国家破产的列强或邦交国，剖析其财政失信对国际均势的震动")
+        parts.append("；".join(clauses) + "。")
     elif key == "econ":
         core = "报道本国经济总貌：国民生产总值、人口、生活水平与识字率"
         if s["has_fiscal"]:
             core += "，以及国家财政的岁入、岁出、盈余或赤字与收支分项占比"
+        if s.get("has_bankruptcy_new"):
+            core += "，重点写清本年国家破产带来的建筑现金储备清空、国有建筑强制私有化、借贷利率飙升、市场传导受阻与福利停发等财政经济冲击"
+        elif s.get("has_default"):
+            core += "，重点交代国库违约、建造停摆与债务触顶风险"
         if s["has_trade"]:
             core += "，并交代对外贸易的出超或入超、顺逆差额及大宗进出口商品"
         parts.append(core + "。")
@@ -633,11 +662,17 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
             clauses.append("新上市企业标明「新设上市」")
         if s["has_cross_state"]:
             clauses.append("跨州经营的企业分州交代各自的主营产销")
+        if s.get("has_bankruptcy_new"):
+            clauses.append("结合本年国家破产、企业储备遭清空与国有实业强制私有化写清资本流向与市场震荡")
         parts.append("；".join(clauses) + "。")
     elif key == "politics":
         clauses = ["以执政利益集团、上院席位与首领政见为主轴，写清政体运转、中枢势力格局与当期施政倾向"]
         if s["has_elections"]:
             clauses.append("交代下院政党席位与上次选期，上下两院各用专名")
+        if s.get("has_bankruptcy_new"):
+            clauses.append("写清本年国家破产引发的朝野震荡、持股阶层与民众激进化、国有资产强制私有化争端及行政机构扩编停滞")
+        elif s.get("has_default"):
+            clauses.append("交代国库违约引发的朝野财税争议与问责压力")
         if s["has_politics_movements"]:
             clauses.append("报道当前影响最大的政治运动、民间诉求、支持规模与街头动态")
         if s.get("has_mv_govt_action"):
@@ -658,6 +693,8 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
             "从集市、铺面、礼拜堂、车站或乡间学堂等公共空间的日常切面起笔，"
             "自然分段展开，将全国族群构成、宗教并置与识字风尚织入市井众生相与街巷见闻之中"
         ]
+        if s.get("has_bankruptcy_new"):
+            clauses.append("写出本年国家破产后社会福利停发、外来移民遇冷与民间资产受损所引发的市井恐慌与激进情绪")
         if s["has_migration"]:
             clauses.append("写清各州间的人口迁移潮汐与落脚景象")
         if s["has_state_flavor"]:
@@ -754,6 +791,8 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
         parts.append("；".join(clauses) + "。")
     elif key == "comment":
         clauses = ["以编辑部评论视角，纵览历年走势对照，评述国运兴衰与民生冷暖之变迁"]
+        if s.get("has_bankruptcy_new"):
+            clauses.append("结合本年国家破产与历年财政走势剖析危机根由与善后方向")
         if s["has_pi"]:
             clauses.append("结合物价通胀与实际产出起伏衡量民间体感")
         if s["has_stock"]:

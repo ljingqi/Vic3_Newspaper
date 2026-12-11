@@ -62,6 +62,7 @@ tools/*
 !tools/test_movie_script.py
 !tools/test_law_institution_guide.py
 !tools/repair_war_goal_nl.py
+!tools/test_france_4issues.py
 Source/
 
 # 会话生成输出统一输出到 output/（报纸/杂志/原始 JSON 一律不入库）

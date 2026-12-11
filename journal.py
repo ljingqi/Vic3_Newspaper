@@ -2052,6 +2052,13 @@ def _ruling_party_seats(data, seats):
     return sum((seats or {}).get(nm, 0) for nm in names)
 
 
+def _bankruptcy_date_zh(bk):
+    """破产字典里的 start_date → 中文日期 (如 '1841年8月18日'); 缺失返回空串。"""
+    if not isinstance(bk, dict):
+        return ""
+    return _v3_date_zh(bk.get("start_date")) or ""
+
+
 def render_overview(data, history=None):
     L = []
     capital = data.get('capital', '') or '（按国名常识补填该国广为人知的都城名）'
@@ -2070,42 +2077,15 @@ def render_overview(data, history=None):
     if data.get("radicals_pct") is not None or data.get("loyalists_pct") is not None:
         L.append(f"- 政治倾向：激进派占人口约{data.get('radicals_pct', '?')}%，"
                  f"效忠派占人口约{data.get('loyalists_pct', '?')}%")
-    igs = data.get("interest_groups") or []
-    names = chamber_names(data)
-    upper_seats = upper_house_seats(data.get("pop"))
-    upper_map = ig_seat_map(igs, upper_seats) if upper_seats else {}
-    if upper_seats:
-        L.append(f"- {names['upper']}：共{upper_seats}席")
-    ruling = [g for g in igs if g.get("in_government")]
-    if ruling:
-        parts = []
-        for g in ruling:
-            nm = ig_zh(g.get('name'), g.get('definition'))
-            seat = ig_seat_text(g, upper_map, names["upper"])
-            parts.append(f"{nm}（{seat}）" if seat else nm)
-        L.append("- 当前执政利益集团：" + "、".join(parts))
-        if upper_seats:
-            ruling_upper = sum(
-                upper_map.get(str(g.get("name") or g.get("definition") or ""), 0)
-                for g in ruling)
-            L.append(f"- 执政各集团在{names['upper']}共{ruling_upper}席")
-    if has_elections(data):
-        election = data.get("election") or {}
-        lower_seats = legislature_seats(data.get("pop"))
-        party_seats = party_seat_map(election.get("parties"), lower_seats) \
-            if lower_seats else {}
-        when = election_day_zh(election.get("last_election"))
-        line = f"- {names['lower']}：共{lower_seats}席"
-        if when:
-            line += f"，上次选举{when}"
-        if lower_seats:
-            L.append(line)
-        party_parts = election_party_parts(election, party_seats)
-        if party_parts:
-            L.append(f"- {names['lower']}各党：{'、'.join(party_parts)}")
-        if lower_seats and party_seats:
-            L.append(f"- 执政各党在{names['lower']}共"
-                     f"{_ruling_party_seats(data, party_seats)}席")
+    # 国家破产危机: 仅破产当年 (declared_this_year) 或当前违约 (in_default) 时上头版
+    bk = data.get("bankruptcy") or {}
+    if bk.get("declared_this_year"):
+        when = _bankruptcy_date_zh(bk)
+        when_s = f"于{when}" if when else "本年度"
+        L.append(f"- 国家财政危机：我国{when_s}正式宣布国家破产，国债清零同时清空所借建筑现金储备，"
+                 "国有建筑被迫开放强制私有化，国家声誉、军力与社会福利俱遭重创")
+    elif bk.get("in_default"):
+        L.append("- 国家财政警讯：国库欠债触及信用上限进入违约状态，政府建造暂停，实业产出与军力承压")
     terr_lines = _render_territory_change(data, history)
     L.extend(terr_lines)
     # 列强之间的战事 = 国际背景, 与本国无关: 每场战争单独一行,
@@ -2174,7 +2154,8 @@ def render_overview(data, history=None):
     ended = [e for e in (data.get("events") or []) if e.get("kind") == "war_end"]
     if ended:
         L.append("- 结束战事：" + "；".join(f"{e.get('actor', '?')}对{e.get('target', '?')}" for e in ended))
-    # 和平且无疆域变动年份: 补入精简内政要务 (新法/废法/立法推进/元首动向), 供头版导语有据可落
+    # 和平且无疆域变动年份: 补入精简内政要务 (新法/废法/撤回立法/元首动向), 供头版导语有据可落;
+    # 议会审议中的法案留给政界动态板块, 不在头版展开。
     if not player_wars and not opponents and not terr_lines:
         enacted = data.get("laws_enacted") or []
         repealed = data.get("laws_repealed") or []
@@ -2182,11 +2163,6 @@ def render_overview(data, history=None):
             L.append("- 本年度新施行法律：" + "、".join(law_zh(l) for l in enacted))
         if repealed:
             L.append("- 本年度废除法律：" + "、".join(law_zh(l) for l in repealed))
-        for lp in (data.get("laws_in_progress") or [])[:2]:
-            law_nm = law_zh(lp.get("law"))
-            phase = lp.get("phase_zh") or f"阶段{lp.get('phase')}"
-            if law_nm:
-                L.append(f"- 立法进行中：当前「{law_nm}」法案处于「{phase}」阶段")
         for wd in _laws_withdrawn_of(data, history)[:2]:
             law_nm = law_zh(wd.get("law"))
             if law_nm:
@@ -2438,6 +2414,12 @@ def render_war(data, history=None):
         _chg_act = [l for l in (data.get("active_laws") or []) if l in _chg]
         if _chg_act:
             L.extend(_law_guide.render_law_group_lines(_chg_act, ("army", "navy")))
+        bk = data.get("bankruptcy") or {}
+        if any(w.get("player_involved") for w in wars):
+            if bk.get("declared_this_year"):
+                L.append("- 战时财政冲击：本年度我国宣布国家破产，军费与后勤骤紧，前线部队攻防战力遭受重挫（-75%）")
+            elif bk.get("in_default"):
+                L.append("- 战时财政警讯：国库违约拖累军需补给，前线部队作战能力明显承压")
     return "\n".join(L)
 
 def _format_pact_date(sd):
@@ -2638,7 +2620,44 @@ def _period_article_text(a, fname, sname, meta, data, reciprocal=False):
     return None
 
 
-def render_diplo(data):
+def _treaty_is_new_this_year(treaty, data):
+    """判断条约是否在本报告年度 (或上一年末) 新近签订。"""
+    yr = data.get("year")
+    td = str((treaty or {}).get("date") or "").strip()
+    if not yr or not td:
+        return False
+    m = re.match(r"(\d{4})\.", td)
+    if not m:
+        return False
+    ty = int(m.group(1))
+    return ty == yr or ty == yr - 1
+
+
+def _format_gp_movement_phrase(mv):
+    """把列强国内激化政治运动格式化为外交栏简明短语。"""
+    nm = strip_loc_formatting(mv.get("name") or mv.get("type") or "政治运动")
+    cw = mv.get("civil_war") if isinstance(mv.get("civil_war"), dict) else None
+    if cw and (cw.get("progress") or 0) > 0:
+        pct = int(round(float(cw["progress"]) * 100))
+        kind = "分离危机" if "secession" in str(cw.get("type") or "") else "内战危机"
+        return f"{nm}逼近{kind}（进度{pct}%）"
+    tier = mv.get("activism") or ""
+    if tier == "武斗":
+        s = f"{nm}爆发街头暴力冲突"
+    elif tier == "抗议":
+        s = f"{nm}引发街头抗议"
+    elif mv.get("managed_status") == "suppressed":
+        s = f"{nm}遭当局严厉镇压"
+    elif mv.get("is_new_this_year"):
+        s = f"本年新起{nm}"
+    else:
+        s = f"{nm}引发社会不满"
+    if mv.get("managed_status") == "suppressed" and "镇压" not in s:
+        s += "（遭当局镇压）"
+    return s
+
+
+def render_diplo(data, history=None):
     L = []
     rivals = data.get("rivals") or []
     if rivals:
@@ -2647,7 +2666,8 @@ def render_diplo(data):
     if treaties:
         L.append("- 本国条约：")
         for t in treaties:
-            L.append(f"  - {strip_loc_formatting(t['name'])}：{strip_loc_formatting(t['first_name'])}"
+            new_mark = "【本年新订】" if _treaty_is_new_this_year(t, data) else ""
+            L.append(f"  - {new_mark}{strip_loc_formatting(t['name'])}：{strip_loc_formatting(t['first_name'])}"
                      f"与{strip_loc_formatting(t['second_name'])}签订于{_format_pact_date(t.get('date'))}")
             arts = [a for a in (t.get("articles") or []) if isinstance(a, dict)]
             used = set()
@@ -2724,17 +2744,67 @@ def render_diplo(data):
             L.append(f"  - 自{_format_pact_date(p.get('start_date'))}起，{line}")
     L.append(f"- 恶名：{_infamy_band(data.get('infamy'))}")
     powers = data.get("powers") or []
+    bk_alerts = []
     if powers:
-        L.append("- 世界前八强战况：")
+        L.append(f"- 世界列强格局与动向（共{len(powers)}国，按国际位次排序）：")
+        # 同比上年列强升降 (仅当上年 powers 同样带 rank=='great_power' 标记时对比, 避免拿旧八强口径错比)
+        prev_pws = (history[-1].get("powers") or []) if (history and isinstance(history[-1], dict)) else []
+        if prev_pws and all(x.get("rank") == "great_power" for x in prev_pws):
+            cur_tags = {p.get("definition"): strip_loc_formatting(p.get("name") or "") for p in powers if p.get("definition")}
+            prev_tags = {p.get("definition"): strip_loc_formatting(p.get("name") or "") for p in prev_pws if p.get("definition")}
+            entered = [cur_tags[t] for t in cur_tags if t not in prev_tags]
+            dropped = [prev_tags[t] for t in prev_tags if t not in cur_tags]
+            chg_bits = []
+            if entered:
+                chg_bits.append("、".join(entered) + "新晋列强")
+            if dropped:
+                chg_bits.append("、".join(dropped) + "跌出列强")
+            if chg_bits:
+                L.append(f"  - 列强位次变动（较上年）：{'；'.join(chg_bits)}")
         for p in powers:
             nm = strip_loc_formatting(p['name'])
             if p.get("is_player"):
                 nm += "（我国）"
             if p.get("war"):
                 detail = _power_war_detail(p, data.get("wars") or [])
-                L.append(f"  - {nm}：交战中（{detail}）" if detail else f"  - {nm}：交战中")
+                status_s = f"交战中（{detail}）" if detail else "交战中"
             else:
-                L.append(f"  - {nm}：和平")
+                status_s = "和平"
+            extras = []
+            pbk = p.get("bankruptcy") if isinstance(p.get("bankruptcy"), dict) else {}
+            if pbk.get("declared_this_year"):
+                when = _bankruptcy_date_zh(pbk)
+                extras.append(f"本年宣布国家破产（{when}）" if when else "本年宣布国家破产")
+                if not p.get("is_player"):
+                    bk_alerts.append(
+                        f"列强{strip_loc_formatting(p['name'])}"
+                        + (f"于{when}" if when else "本年度")
+                        + "宣布国家破产，债务违约、声望与军力大受重创")
+            elif pbk.get("in_default"):
+                extras.append("国库违约、濒临破产")
+            mvs = p.get("movements") or []
+            if mvs and not p.get("is_player"):
+                mv_texts = [_format_gp_movement_phrase(mv) for mv in mvs if isinstance(mv, dict)]
+                if mv_texts:
+                    extras.append("国内政潮：" + "；".join(mv_texts))
+            line = f"  - {nm}：{status_s}"
+            if extras:
+                line += "；" + "；".join(extras)
+            L.append(line)
+    # 我国条约国 / 宿敌当年破产简讯
+    for pb in (data.get("partner_bankruptcies") or []):
+        if not isinstance(pb, dict) or not pb.get("name"):
+            continue
+        when = _v3_date_zh(pb.get("start_date")) or ""
+        rel = pb.get("relation") or "邦交国"
+        bk_alerts.append(
+            f"我国{rel}{strip_loc_formatting(pb['name'])}"
+            + (f"于{when}" if when else "本年度")
+            + "宣布国家破产，财政信誉与偿债能力大幅受挫")
+    if bk_alerts:
+        L.append("- 国际财政异动（破产通报）：")
+        for alert in bk_alerts:
+            L.append(f"  - {alert}")
     # 疫情外溢: 疫情专题推演的越境传入邻国信息 (决策2: 外交板块提及)
     ep_abroad = []
     div = _division_label(data.get("govt_key")) or "州"
@@ -2987,6 +3057,14 @@ def render_stock(data, cfg=None):
         L.append("- 本年市场事件：")
         for ev in events:
             L.append(f"  - {ev.get('desc', '')}")
+    bk = data.get("bankruptcy") or {}
+    if bk.get("declared_this_year"):
+        when = _bankruptcy_date_zh(bk)
+        when_s = f"（{when}）" if when else ""
+        L.append(f"- 金融与产权震荡：本年国家宣布破产{when_s}，国库债务清零同时清空各建筑现金储备，"
+                 "国有建筑被迫开放强制私有化，债市信用受挫、民间资本流向剧烈波动")
+    elif bk.get("in_default"):
+        L.append("- 金融市况警讯：国库欠债触顶违约，市场借贷趋紧，实业筹资承压")
     # 传输过滤: 国家级全量 + 地方企业 前N涨/前N跌/新设
     comps = sm.get("companies") or []
     nationals = [c for c in comps if c.get("kind") == "national"]
@@ -3186,6 +3264,22 @@ def _fiscal_lines(data):
             spend_bits.append(f"{label}{value:.1f}%")
     if spend_bits:
         lines.append("- 支出占岁出：" + "、".join(spend_bits))
+    bk = data.get("bankruptcy") or {}
+    if bk.get("declared_this_year"):
+        when = _bankruptcy_date_zh(bk)
+        when_s = f"于{when}" if when else "本年度"
+        lines.append(
+            f"- 国家破产：政府{when_s}宣布破产，国债清零的同时清空国家借取的全部建筑现金储备；"
+            "国有建筑被迫开放强制私有化以偿债抵损，新举债利率骤升（+50%），"
+            "市场接入价格传导受阻（-10%），社会福利停发，国家财政信誉遭受重创"
+        )
+    elif bk.get("in_default"):
+        ratio = bk.get("debt_ratio_pct")
+        ratio_s = f"（债务率已达{ratio:.1f}%）" if isinstance(ratio, (int, float)) else ""
+        lines.append(
+            f"- 国库违约：政府负债触及信用上限{ratio_s}，全部政府建造被迫暂停，"
+            "实业建筑产出承压，正面临宣布国家破产的重大风险"
+        )
     return "\n".join(lines)
 
 
@@ -3851,6 +3945,14 @@ def render_politics(data, history=None):
     if data.get("radicals_pct") is not None or data.get("loyalists_pct") is not None:
         L.append(f"- 民意倾向：激进派占人口约{data.get('radicals_pct', '?')}%，"
                  f"效忠派占人口约{data.get('loyalists_pct', '?')}%")
+    bk = data.get("bankruptcy") or {}
+    if bk.get("declared_this_year"):
+        when = _bankruptcy_date_zh(bk)
+        when_s = f"（{when}）" if when else ""
+        L.append(f"- 破产引发的政局震荡：本年国家宣布破产{when_s}，大批持股阶层与民众因储备清空而迅速激进化，"
+                 "国有建筑强制私有化引发朝野激烈博弈，且政府行政机构扩编近乎停滞（-95%）")
+    elif bk.get("in_default"):
+        L.append("- 财政违约与政局压力：国库陷入违约危机，朝野围绕减支加税与债务处置展开激烈争论")
     igs = data.get("interest_groups") or []
     names = chamber_names(data)
     upper_seats = upper_house_seats(data.get("pop"))
@@ -4172,6 +4274,10 @@ def render_society(data):
         pol_bits.append(f"效忠派约{_lp}%")
     if pol_bits:
         L.append("- 政治倾向(占总人群比例)：" + "、".join(pol_bits))
+    bk = data.get("bankruptcy") or {}
+    if bk.get("declared_this_year"):
+        L.append("- 破产对社会民生的冲击：本年国家破产导致社会福利停发（-100%）、对外来移民吸引力大幅下滑（-75%），"
+                 "民间商号与民众资产受损，街头怨气与激进情绪显著上升")
     # 国教(国家官方宗教)与主流文化(国族): 存档直读自国家对象, 供模型把握社会基调
     religion = data.get("religion")
     if religion:
@@ -8128,7 +8234,7 @@ def render_section_facts(key, data, history=None, style=None):
     if key == "war":
         return render_war(data, history)
     if key == "diplo":
-        return render_diplo(data)
+        return render_diplo(data, history)
     if key == "econ":
         return render_econ(data, history)
     if key == "stock":
