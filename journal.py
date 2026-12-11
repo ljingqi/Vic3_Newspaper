@@ -2747,9 +2747,9 @@ def render_diplo(data, history=None):
     bk_alerts = []
     if powers:
         L.append(f"- 世界列强格局与动向（共{len(powers)}国，按国际位次排序）：")
-        # 同比上年列强升降 (仅当上年 powers 同样带 rank=='great_power' 标记时对比, 避免拿旧八强口径错比)
+        # 同比上年列强升降 (仅当上年 powers 同样带 rank 标记时对比, 避免拿旧无口径缓存错比)
         prev_pws = (history[-1].get("powers") or []) if (history and isinstance(history[-1], dict)) else []
-        if prev_pws and all(x.get("rank") == "great_power" for x in prev_pws):
+        if prev_pws and all(bool(x.get("rank")) for x in prev_pws):
             cur_tags = {p.get("definition"): strip_loc_formatting(p.get("name") or "") for p in powers if p.get("definition")}
             prev_tags = {p.get("definition"): strip_loc_formatting(p.get("name") or "") for p in prev_pws if p.get("definition")}
             entered = [cur_tags[t] for t in cur_tags if t not in prev_tags]

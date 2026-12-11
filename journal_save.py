@@ -6619,9 +6619,23 @@ def _build_indexes(data):
                     entry["bankruptcy"] = bk
                 index[int(m.group(1))] = entry
             j = end
-    # 列强判定: 主口径直读顶层 country_rankings 中 rank == "great_power",
-    # 自动排除未受承认大国(大清等)与附庸(东印度公司等); 缺该表时按官方规则回退。
+    # 列强判定: 按排名前 8 选取, 排除未受认可国家 (unrecognized/decentralized) 与
+    # 非独立附庸国 (pacts 中 SUBJECT_ACTIONS 的 second), 缺额向下顺延至满 8 国。
     rank_map = _parse_country_rankings(data)
+    sub_ids = _all_subject_ids(data)
+
+    def _is_recognized_independent(cid, entry, rk=None):
+        if cid in sub_ids:
+            return False
+        ctype = entry.get("country_type") or "recognized"
+        if ctype not in ("recognized", "colonial", "company"):
+            return False
+        if isinstance(rk, str) and (
+            rk.startswith("unrecognized") or rk.startswith("decentralized")
+        ):
+            return False
+        return True
+
     if rank_map:
         for cid, rinfo in rank_map.items():
             if cid in index:
@@ -6630,27 +6644,25 @@ def _build_indexes(data):
                     index[cid]["rank_score"] = rinfo["score"]
                 if index[cid].get("prestige") is None and rinfo.get("prestige") is not None:
                     index[cid]["prestige"] = rinfo["prestige"]
-        gp_ids = {cid for cid, rinfo in rank_map.items()
-                  if rinfo.get("rank") == "great_power" and cid in index}
+        eligible = [
+            cid for cid, rinfo in rank_map.items()
+            if cid in index
+            and _is_recognized_independent(cid, index[cid], rinfo.get("rank"))
+        ]
+        eligible.sort(key=lambda c: (
+            index[c].get("rank_score")
+            if isinstance(index[c].get("rank_score"), (int, float)) else 99999,
+            -(index[c].get("prestige") or 0),
+        ))
+        gp_ids = set(eligible[:8])
     else:
-        sub_ids = _all_subject_ids(data)
         eligible = [
             cid for cid, e in index.items()
             if e.get("prestige") is not None
-            and cid not in sub_ids
-            and (e.get("country_type") or "recognized") in ("recognized", "colonial", "company")
+            and _is_recognized_independent(cid, e)
         ]
         eligible.sort(key=lambda c: -index[c]["prestige"])
-        if eligible:
-            pos_pres = [e["prestige"] for e in index.values()
-                        if isinstance(e.get("prestige"), (int, float)) and e["prestige"] > 0]
-            avg_p = (sum(pos_pres) / len(pos_pres)) if pos_pres else 0.0
-            max_p = max(pos_pres) if pos_pres else 0.0
-            thresh = [c for c in eligible
-                      if index[c]["prestige"] >= 5.0 * avg_p or index[c]["prestige"] >= 0.75 * max_p]
-            gp_ids = set((thresh or eligible)[:8])
-        else:
-            gp_ids = set()
+        gp_ids = set(eligible[:8])
     # diplomatic_plays.database: war 的伤亡/花费存在关联的 dp 对象里
     dp_index = {}
     dm = data.find(b'"diplomatic_plays":{"database"')
@@ -19563,8 +19575,7 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
 
 def _extract_powers(data, names, index=None, gp_ids=None, player_id=None, player_tag=None,
                     id_names=None):
-    """提取真实列强名单 (直读 country_rankings 中 rank == 'great_power', 不含未受承认国与附庸)。
-    按官方排名 score 升序 (缺省按声望降序) 排列。"""
+    """提取列强前八强名单 (受认可独立国按官方排名 score 升序取前 8, 排除未受认可国与附庸并向下顺延)。"""
     if index is None or gp_ids is None:
         index, gp_ids, _ = _build_indexes(data)
     if id_names is None:

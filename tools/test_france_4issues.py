@@ -168,29 +168,64 @@ def test_headline_no_parliament():
 
 def test_great_powers_and_diplo_expansion():
     print("[3] test_great_powers_and_diplo_expansion")
-    # 3a. 真实 tools/melt.json (1847 法兰西) 验证
+    # 3a-1. 合成数据验证: 排名前 8, 排除未受认可(CHI/EGY)与非独立附庸(BIC), 向下顺延
+    import json
+    mock_save = json.dumps({
+        "country_manager": {"database": {
+            "1": {"definition": "GBR", "is_main_tag": True, "country_type": "recognized"},
+            "2": {"definition": "FRA", "is_main_tag": True, "country_type": "recognized"},
+            "3": {"definition": "RUS", "is_main_tag": True, "country_type": "recognized"},
+            "4": {"definition": "USA", "is_main_tag": True, "country_type": "recognized"},
+            "5": {"definition": "CHI", "is_main_tag": True, "country_type": "unrecognized"},
+            "6": {"definition": "BIC", "is_main_tag": True, "country_type": "company"},
+            "7": {"definition": "SPA", "is_main_tag": True, "country_type": "recognized"},
+            "8": {"definition": "BRZ", "is_main_tag": True, "country_type": "recognized"},
+            "9": {"definition": "NET", "is_main_tag": True, "country_type": "recognized"},
+            "10": {"definition": "AUS", "is_main_tag": True, "country_type": "recognized"},
+            "11": {"definition": "TUR", "is_main_tag": True, "country_type": "recognized"},
+        }},
+        "pacts": {"database": {
+            "100": {"action": "chartered_company", "targets": {"first": 1, "second": 6}},
+        }},
+        "country_rankings": {"country_rankings": [
+            {"country": 1, "rank": "great_power", "score": 1, "prestige": 1097},
+            {"country": 2, "rank": "great_power", "score": 2, "prestige": 1078},
+            {"country": 3, "rank": "great_power", "score": 3, "prestige": 445},
+            {"country": 4, "rank": "great_power", "score": 4, "prestige": 353},
+            {"country": 5, "rank": "unrecognized_major_power", "score": 5, "prestige": 807},
+            {"country": 6, "rank": "minor_power", "score": 6, "prestige": 531},
+            {"country": 7, "rank": "major_power", "score": 7, "prestige": 139},
+            {"country": 8, "rank": "major_power", "score": 8, "prestige": 102},
+            {"country": 9, "rank": "major_power", "score": 9, "prestige": 99},
+            {"country": 10, "rank": "major_power", "score": 10, "prestige": 97},
+            {"country": 11, "rank": "major_power", "score": 11, "prestige": 96},
+        ]},
+    }, separators=(",", ":")).encode("utf-8")
+    m_idx, m_gp, _ = js._build_indexes(mock_save)
+    m_powers = js._extract_powers(mock_save, {}, index=m_idx, gp_ids=m_gp,
+                                  player_id=2, player_tag="FRA", id_names={})
+    m_tags = [p["definition"] for p in m_powers]
+    check(m_tags == ["GBR", "FRA", "RUS", "USA", "SPA", "BRZ", "NET", "AUS"],
+          f"前8向下顺延异常 (应排除 CHI/BIC 并顺延至 AUS): got={m_tags}")
+
+    # 3a-2. 真实 tools/melt.json 验证 (兼容任意存档年份)
     melt_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "melt.json")
     if os.path.exists(melt_path):
         with open(melt_path, "rb") as f:
             melted = f.read()
         index, gp_ids, _dp = js._build_indexes(melted)
         names = js.load_current_country_names(melted, index)
-        id_names = js.build_country_id_names(melted, index)
         powers = js._extract_powers(melted, names, index=index, gp_ids=gp_ids,
-                                    player_id=5, player_tag="FRA", id_names=id_names)
+                                    player_id=5, player_tag="FRA", id_names={})
         tags = [p["definition"] for p in powers]
-        check(set(tags) == {"GBR", "RUS", "FRA", "AUS", "USA", "PRU"},
-              f"1847 法兰西真实列强应为英俄法奥美普6国, got={tags}")
+        check(len(tags) == 8, f"受认可独立列强应顺延取满8国, got={len(tags)} {tags}")
         check("CHI" not in tags and "BIC" not in tags, f"大清/东印度公司不应在列强中: {tags}")
-        check(tags[:3] == ["GBR", "RUS", "FRA"], f"列强未按官方排名排序: {tags}")
-        # 列强国内激化政治运动
-        gp_mvs = js._extract_gp_movements(melted, gp_ids, 5, index, save_date="1847.1.1")
-        check(9 in gp_mvs and 10 in gp_mvs and 1 in gp_mvs,
-              f"应命中奥/美/英激化运动, got cids={list(gp_mvs.keys())}")
-        check(6 not in gp_mvs and 3 not in gp_mvs,
-              f"普/俄无激化运动不应刷屏, got={gp_mvs.get(6)}, {gp_mvs.get(3)}")
+        scores = [p.get("score") for p in powers if p.get("score") is not None]
+        check(scores == sorted(scores), f"列强未按官方排名排序: {tags} {scores}")
+        gp_mvs = js._extract_gp_movements(melted, gp_ids, 5, index,
+                                           save_date=js._extract_save_date_fast(melted))
         check(all(len(v) <= 2 for v in gp_mvs.values()), f"每列强运动上限应<=2: {gp_mvs}")
-        print(f"    1847 melt.json 列强={tags}, 命中列强运动={ {k: [m['name'] for m in v] for k, v in gp_mvs.items()} }")
+        print(f"    melt.json 前8列强={tags}, 命中列强运动={ {k: [m['name'] for m in v] for k, v in gp_mvs.items()} }")
 
     # 3b. render_diplo 渲染扩充验证
     d = _sample_france_data(
