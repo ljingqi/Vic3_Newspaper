@@ -528,6 +528,7 @@ def extract_newspaper_signals(
         "has_power_rank_change": has_power_rank_change,
         "has_bankruptcy_new": has_bankruptcy_new,
         "has_default": has_default,
+        "_war_bk_hint": "战时财政" if "战时财政" in facts else "",
         "has_territory_change": ("新获" in facts) or ("失去" in facts) or ("疆域变动" in facts),
         "has_fiscal": has_fiscal,
         "fiscal_status": fiscal_status,
@@ -609,7 +610,7 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
         line = "报道上一历年发生的战事：交战双方主力、死伤规模、耗资、战争支持度与战事结局"
         if s["has_stalemate"]:
             line += "；结合战局拉锯或僵持态势与各方战争支持度写清前线相持局面"
-        if s.get("has_bankruptcy_new"):
+        if "战时财政" in (s.get("_war_bk_hint") or ""):
             line += "；点明本国破产导致军费吃紧与前线攻防战力受挫的影响"
         parts.append(line + "。")
     elif key == "diplo":
