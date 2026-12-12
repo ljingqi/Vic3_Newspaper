@@ -6731,6 +6731,7 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
 
     cult = (cuisine.get("cultures") or {}).get(culture_key)
     avoid = list((cult.get("avoid") or []) if isinstance(cult, dict) else ())
+    cbanks = (cult.get("banks") or {}) if isinstance(cult, dict) else {}
     drink_dairy = ((cuisine.get("religions") or {}).get(religion or "", {})
                    .get("drink_mode") == "dairy")
     tier = _tier_of(sol)
@@ -6746,9 +6747,9 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
     # 可选闸的输入: 篮内商品集合 + 州级信号 (与衣食住行层同口径; 缺数据即放行)
     signals = _life_state_signals(facts, state_facts, tech_keys, have)
 
-    def pool(slot):
+    def _gate(entries):
         out = []
-        for e in banks.get(slot) or []:
+        for e in entries or []:
             if not _bank_entry_ok(e, year, tier, season, religion,
                                   tech_keys=tech_keys, have_goods=have,
                                   signals=signals):
@@ -6761,6 +6762,14 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
             e2["d"] = _dish_display(raw)
             out.append(e2)
         return out
+
+    def pool(slot):
+        """民系池优先: 民系池在该槽位有合格条目则只用民系池, 否则回落生态池。"""
+        if cbanks.get(slot):
+            out = _gate(cbanks.get(slot))
+            if out:
+                return out
+        return _gate(banks.get(slot))
 
     lines = []
     # ---- 灶火 (档位 × 燃料 × 科技/电网 × 城乡分层) ----
