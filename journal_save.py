@@ -237,7 +237,11 @@ def _loc_roots():
                               os.path.join(_CFG_PATHS["v3_user_dir"], "mod"))):
         if not os.path.isdir(base):
             continue
-        for d in sorted(os.listdir(base)):
+        try:
+            entries = sorted(os.listdir(base))
+        except OSError:
+            continue
+        for d in entries:
             p = os.path.join(base, d)
             if os.path.isdir(os.path.join(p, "localization")):
                 roots.append((f"all{i}_{d}", p))
@@ -2053,12 +2057,15 @@ def _infer_pop_acceptance(pop, active_laws=None, primary_culture_keys=None,
         share_non_heritage = False
         if ck and ck in ctraits and prim_keys:
             ch, cl, ct = ctraits[ck]
+            hmeta = (_load_culture_traits_doc().get("heritages") or {})
+            chg = (hmeta.get(ch) or {}).get("group") if ch else None
             for pk in prim_keys:
                 pt = ctraits.get(pk)
                 if not pt:
                     continue
                 ph, pl, ptr = pt
-                if ch and ph and ch == ph:
+                phg = (hmeta.get(ph) or {}).get("group") if ph else None
+                if (ch and ph and ch == ph) or (chg and phg and chg == phg):
                     same_heritage = True
                 if (cl and pl and cl == pl) or (ct and ptr and (ct & ptr)):
                     share_non_heritage = True
@@ -3488,6 +3495,21 @@ _POLLUTION_HEALTH_LAW_ZH = {
 _CN_INST_LEVEL = {1: "一级", 2: "二级", 3: "三级", 4: "四级", 5: "五级"}
 
 
+def _pollution_mitigation_phrase(red_pct):
+    """污染治理削减百分比 → 定性短语 (不向模型输出具体治理百分比)。"""
+    try:
+        pct = float(red_pct or 0)
+    except (TypeError, ValueError):
+        return ""
+    if pct <= 0:
+        return ""
+    if pct <= 30:
+        return "小部分影响已被消除"
+    if pct <= 59:
+        return "一半影响已被消除"
+    return "大部分影响已被消除"
+
+
 def _pollution_mitigation(laws=None, health_inv=0, sewerage=False,
                           incorporation=1.0):
     """计算州级污染健康影响治理削减 (对齐 V3 卫生机构 + 现代排水公式)。
@@ -3509,9 +3531,9 @@ def _pollution_mitigation(laws=None, health_inv=0, sewerage=False,
     red_pct = int(round(red_ratio * 100))
     if red_pct <= 0:
         tier = "none"
-    elif red_pct <= 25:
+    elif red_pct <= 30:
         tier = "basic"
-    elif red_pct <= 55:
+    elif red_pct <= 59:
         tier = "moderate"
     else:
         tier = "strong"
@@ -3563,24 +3585,25 @@ def _format_pollution_state_line(raw_poll, mit=None, div="州"):
                     f"本土卫生机构尚未覆盖，污染影响{eff_band}。")
         return (f"- {div}情·环境：{lead}当地尚未建立排污与公卫治理体系，"
                 f"污染影响{eff_band}。")
+    phrase = _pollution_mitigation_phrase(red_pct)
     if tier == "basic":
         if uninc_gap:
             return (f"- {div}情·环境：{lead}已有{measures_zh}疏浚排污，"
                     f"因该{div}尚未完全并入本土、卫生机构尚未覆盖，"
                     f"实际污染影响仍属{eff_band}。")
         return (f"- {div}情·环境：{lead}已推行{measures_zh}，"
-                f"烟尘治理初见成效（压减约{red_pct}%危害），"
+                f"烟尘的{phrase}，"
                 f"实际健康影响属{eff_band}。")
     if tier == "moderate":
         if eff_band == raw_band:
-            return (f"- {div}情·环境：{lead}依托{measures_zh}治理已压减约{red_pct}%烟尘危害，"
+            return (f"- {div}情·环境：{lead}依托{measures_zh}治理，烟尘的{phrase}，"
                     f"惟当地工业烟尘过于浓重，实际健康影响仍属{eff_band}。")
-        return (f"- {div}情·环境：{lead}依托{measures_zh}治理已压减约{red_pct}%烟尘危害，"
+        return (f"- {div}情·环境：{lead}依托{measures_zh}治理，烟尘的{phrase}，"
                 f"实际健康影响缓和至{eff_band}。")
     if eff_band == raw_band:
-        return (f"- {div}情·环境：{lead}完备的{measures_zh}已压减约{red_pct}%烟尘致病危害，"
+        return (f"- {div}情·环境：{lead}依托完备的{measures_zh}，烟尘的{phrase}，"
                 f"惟当地重工业过于密集，实际健康影响仍属{eff_band}。")
-    return (f"- {div}情·环境：{lead}完备的{measures_zh}已压减约{red_pct}%烟尘致病危害，"
+    return (f"- {div}情·环境：{lead}依托完备的{measures_zh}，烟尘的{phrase}，"
             f"市民所受实际污染影响已受控于{eff_band}。")
 
 
@@ -7545,10 +7568,14 @@ def _character_index_scan(data, ids):
         ideo = obj.get("ideology")
         out[cid] = {
             "name": nm or None,
+            "culture_id": obj.get("culture"),
             "culture": (culture_id_to_name(obj.get("culture"))
                         if obj.get("culture") is not None else None),
             "culture_key": (culture_id_to_key(obj.get("culture"))
                             if obj.get("culture") is not None else None),
+            "religion": obj.get("religion"),
+            "religion_zh": (_religion_zh(obj.get("religion"))
+                            if obj.get("religion") else None),
             "home_region": (_clean_loc_name(loc.get(hr, hr), loc) if hr else None),
             "ideology": (_clean_loc_name(loc.get(ideo, ideo), loc) if ideo else None),
             "roles": obj.get("character_roles") or [],
@@ -9261,7 +9288,9 @@ def _pool_pop_text(pid, obj, ctx, loc, unit=None, literacy_band=False,
 
 
 def _pool_consumption_basket_lines(snap, ctx, pop_obj, unit, seed_key,
-                                   prices=None, gm=None, flavor=False):
+                                   prices=None, gm=None, flavor=False,
+                                   culture_key_override=None,
+                                   religion_override=None):
     """杂志样本池消费篮子 (与报纸民生访谈同口径): 下层人群样本附每月消费量 +
     每显示单位市价 (「主要消费商品月消费：谷物每月约X千克…」), 供涉及日常生活的
     文章池 (餐桌上的账本/疫区人物样本/货架/服务/铁道/海外来信) 复用。
@@ -9319,17 +9348,20 @@ def _pool_consumption_basket_lines(snap, ctx, pop_obj, unit, seed_key,
             try:
                 # 民系键: 常规为数字 culture id; 已是中文名/键时走反查 (旧样本兼容),
                 # 反查失败也不影响素材行 (民系表缺该键时回落 zone 生态池)。
-                _ck = None
-                try:
-                    _ck = culture_id_to_key(pop_obj.get("culture"))
-                except Exception:
-                    _ck = None
+                _ck = culture_key_override
+                if not _ck:
+                    try:
+                        _ck = culture_id_to_key(pop_obj.get("culture"))
+                    except Exception:
+                        _ck = None
                 if not _ck:
                     try:
                         _ck = culture_key_from_zh(
                             str(pop_obj.get("culture") or ""))
                     except Exception:
                         _ck = None
+                _rel = (religion_override if religion_override is not None
+                        else pop_obj.get("religion"))
                 _facts = None
                 _sf = ((snap.get("state_facts") or {}).get(str(sid))
                        if sid is not None else None)
@@ -9344,7 +9376,7 @@ def _pool_consumption_basket_lines(snap, ctx, pop_obj, unit, seed_key,
                             break
                 lines.extend(_journal._living_flavor_lines(
                     basket["consumption_goods"], year=snap.get("year"),
-                    religion=pop_obj.get("religion"),
+                    religion=_rel,
                     sol=pop_obj.get("previous_quality_of_life"),
                     culture_key=_ck,
                     region_key=(ctx.state_region_key(sid)
@@ -16590,7 +16622,7 @@ def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
             continue
         candidates.append({
             "id": comp_id, "obj": cobj, "name": name,
-            "hq_state": hq_state, "hq": hq, "assets": asset_rows,
+            "hq_bid": bid, "hq_state": hq_state, "hq": hq, "assets": asset_rows,
             "foreign": foreign,
         })
     if not candidates:
@@ -16611,11 +16643,19 @@ def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
     est_year = int(m_est.group(1)) if m_est else None
     ceo_name = None
     ceo_ck = None
+    ceo_cid = None
+    ceo_cul_zh = None
+    ceo_rel = None
+    ceo_rel_zh = None
     ceo_id = cobj.get("ceo")
     if isinstance(ceo_id, int):
         info = _character_index(melted, [ceo_id], ctx).get(ceo_id) or {}
         ceo_name = info.get("name")
         ceo_ck = info.get("culture_key")
+        ceo_cid = info.get("culture_id")
+        ceo_cul_zh = info.get("culture")
+        ceo_rel = info.get("religion")
+        ceo_rel_zh = info.get("religion_zh")
     hq_lines = [
         f"- 公司名称：{name}",
         f"- 总部：{hq_place}",
@@ -16624,21 +16664,54 @@ def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
     if est_year:
         hq_lines.append(f"- 创立年份：{est_year}年")
     if ceo_name:
-        hq_lines.append(f"- 总裁：{ceo_name}")
+        _ceo_tag = _pool_pop_identity(ceo_cul_zh or "", ceo_rel_zh or "", "", compact=True)
+        hq_lines.append(f"- 总裁：{ceo_name}（{_ceo_tag}）" if _ceo_tag else f"- 总裁：{ceo_name}")
     hq_lines.append(
         f"- 名下资产：{len(pick['assets'])}处，"
         f"其中海外生产建筑{len(pick['foreign'])}处；下列销售额最高的3处。")
 
-    # 总裁一家的生活素材: 总部所在州的上层家庭样本 + 确定性姓名。
+    # 总裁一家的生活素材: 优先总部建筑/同文化大宗资本家 POP 作为家计消费参照,
+    # 家庭身份与衣食住行风味严格锁定总裁本人的文化与宗教 (避免被总部州随机小族 POP 串台)。
     family_sample = None
     try:
         fam_pops = ctx.player_pops([hq_state])
-        fam_rnd = random.Random(f"{snap.get('year')}|multinational|family")
-        fam = _pool_pick_pops(fam_pops, classes=("upper_class",), n=1, rnd=fam_rnd)
-        if not fam:
-            fam = _pool_pick_pops(fam_pops, classes=("middle_class",), n=1, rnd=fam_rnd)
-        if fam:
-            family_sample = fam[0]
+        hq_bid = pick.get("hq_bid")
+
+        def _pick_ceo_ref_pop(pop_dict):
+            upper = [(pid, o) for pid, o in (pop_dict or {}).items()
+                     if isinstance(o, dict) and _pool_pop_class(o) == "upper_class"
+                     and (o.get("workforce") or 0) > 0]
+            mid = [(pid, o) for pid, o in (pop_dict or {}).items()
+                   if isinstance(o, dict) and _pool_pop_class(o) == "middle_class"
+                   and (o.get("workforce") or 0) > 0]
+            caps = [x for x in upper if x[1].get("type") == "capitalists"] or upper
+            by_wf = lambda seq: sorted(seq, key=lambda kv: -(kv[1].get("workforce") or 0))
+            hq_u = [x for x in caps if hq_bid is not None and x[1].get("workplace") == hq_bid]
+            for pool_src in (hq_u, caps, upper):
+                if not pool_src:
+                    continue
+                if ceo_cid is not None and ceo_rel:
+                    m_both = [x for x in pool_src
+                              if x[1].get("culture") == ceo_cid
+                              and x[1].get("religion") == ceo_rel
+                              and (x[1].get("workforce") or 0) >= 20]
+                    if m_both:
+                        return by_wf(m_both)[0]
+                if ceo_cid is not None:
+                    m_cul = [x for x in pool_src
+                             if x[1].get("culture") == ceo_cid
+                             and (x[1].get("workforce") or 0) >= 20]
+                    if m_cul:
+                        return by_wf(m_cul)[0]
+                if pool_src is hq_u:
+                    return by_wf(pool_src)[0]
+            if caps:
+                return by_wf(caps)[0]
+            if mid:
+                return by_wf(mid)[0]
+            return None
+
+        family_sample = _pick_ceo_ref_pop(fam_pops)
     except Exception:
         family_sample = None
     family_pop = family_sample[1] if family_sample else None
@@ -16666,21 +16739,35 @@ def _pool_multinational_data(melted, snap, ctx, rnd, country, cid, data):
     if family_sample:
         pid, po = family_sample
         try:
-            from journal import POP_TYPE_NAMES
+            from journal import POP_TYPE_NAMES, sol_band as _sol_band
         except Exception:
             POP_TYPE_NAMES = {}
-        _fam_type = POP_TYPE_NAMES.get(po.get("type"), po.get("type") or "未知职业")
-        hq_lines.append("- 家庭身份：" + _pool_pop_identity(
-            culture_id_to_name(po.get("culture")) or "",
-            _religion_zh(po.get("religion")) or "",
-            _fam_type, compact=True))
-        hq_lines.append(
-            "- 总部所在州的上层人家："
-            + _pool_pop_text(pid, po, ctx, loc, unit=unit,
-                             snap=snap, compact_identity=True).rstrip("。"))
+            _sol_band = None
+        _fam_type = POP_TYPE_NAMES.get(po.get("type"), po.get("type") or "资本家")
+        _eff_cul_zh = ceo_cul_zh or culture_id_to_name(po.get("culture")) or ""
+        _eff_rel_zh = ceo_rel_zh or _religion_zh(po.get("religion")) or ""
+        _eff_ident = _pool_pop_identity(_eff_cul_zh, _eff_rel_zh, _fam_type, compact=True)
+        hq_lines.append("- 家庭身份：" + _eff_ident)
+        # 家计参照行保持与总裁本人文化/宗教一致, 不输出随机 POP 冲突族属
+        _ref_bits = [f"居住在{hq_place}"]
+        _qol = po.get("previous_quality_of_life")
+        if isinstance(_qol, (int, float)) and _sol_band:
+            _sb = _sol_band(_qol)
+            if _sb:
+                _ref_bits.append(f"生活水平{_sb}")
+        _wf = po.get("workforce") or 0
+        _wb = po.get("weekly_budget") or []
+        if isinstance(_wb, list) and _wb and _wf > 0:
+            _inc = sum(v for v in _wb[:4] if isinstance(v, (int, float)))
+            if _inc > 0:
+                _m_inc = _fm_pounds(snap, _inc / _wf * 4.33, unit)
+                if _m_inc:
+                    _ref_bits.append(f"人均月收支约{_m_inc}")
+        hq_lines.append(f"- 总裁府邸家计参照：{_eff_ident}，" + "，".join(_ref_bits))
         for _ln in _pool_consumption_basket_lines(
                 snap, ctx, po, unit,
-                f"{snap.get('year')}|{cid}|multinational|family", flavor=True):
+                f"{snap.get('year')}|{cid}|multinational|family", flavor=True,
+                culture_key_override=ceo_ck, religion_override=ceo_rel):
             if _ln.startswith("- 主要消费品市价"):
                 continue
             hq_lines.append(_ln)

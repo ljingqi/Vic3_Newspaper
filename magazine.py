@@ -2437,7 +2437,7 @@ def build_lead_messages(article, data, intro):
         f"笔调：{brief['voice_guide']}\n"
         f"写法：{brief['dynamic_brief']}\n"
         f"篇幅：{brief['length_guide']}\n"
-        f"首行写出文章题名《{title}》，空一行后直切《{sec['title']}》正文，以空行自然分段。"
+        f"直切《{sec['title']}》正文落笔，以自然段落展开。"
     )
     return [{"role": "system", "content": sys_msg},
             {"role": "user", "content": user_msg}]
@@ -2488,7 +2488,7 @@ def build_section_messages(article, section, data, intro, lead_text,
         f"推进：{brief['bridge_guide']}\n"
         f"写法：{brief['dynamic_brief']}\n"
         f"篇幅：{brief['length_guide']}\n"
-        f"直切《{section['title']}》正文落笔，以空行自然分段。"
+        f"直切《{section['title']}》正文落笔，以自然段落展开。"
     )
     return [{"role": "system", "content": sys_msg},
             {"role": "user", "content": user_msg}]
@@ -2532,11 +2532,14 @@ def _strip_markdown_tables(text):
     return "\n".join(out)
 
 
-def _normalize_section(text, title, data=None):
+_META_BLANK_ECHO_RE = re.compile(r"^(?:请)?空[一两二\d]?行(?:后.*)?[:：]?$")
+
+
+def _normalize_section(text, title, data=None, article_title=None):
     """板块正文规范化: 所有标题降为 ###, 表格转自然语言, 无标题时补 ### 板块名。
     加粗回显标题行 (**案件卷宗** / **案件卷宗：**) 归一化为 ### 标题, 已有时删除。
-    编辑体例说明括号行 (如「（本刊所载均据官方发布，不加评断。）」) 整行剔除,
-    判定复用 journal._is_editorial_note_line (与报纸同一套确定性规则)。"""
+    编辑体例说明括号行 (如「（本刊所载均据官方发布，不加评断。）」) 与排版元指令回显
+    (如「空一行」「空一行后直切《…》正文：」) 整行剔除。"""
     _bold = re.compile(r"^\*\*(.+?)[:：]?\*\*[:：]?\s*$")
     out = []
     saw_title = False
@@ -2547,7 +2550,13 @@ def _normalize_section(text, title, data=None):
             continue
         if journal._is_editorial_note_line(s) or journal._is_byline_line(s):
             continue
+        if _META_BLANK_ECHO_RE.match(s):
+            continue
+        is_leading = not any(x.strip() and not x.startswith("#") for x in out)
         if s.startswith("#"):
+            h_bare = re.sub(r"^#{1,6}\s+", "", s).strip().strip("《》「」【】 \t").rstrip("：:")
+            if is_leading and article_title and h_bare == article_title and article_title != title:
+                continue
             if title in s:
                 saw_title = True
             s = re.sub(r"^(#{1,6})\s+", "### ", s)
@@ -2556,15 +2565,19 @@ def _normalize_section(text, title, data=None):
         m = _bold.match(s)
         if m:
             name = m.group(1).strip().strip("《》「」").strip().rstrip("：:")
+            if is_leading and article_title and name == article_title and article_title != title:
+                continue
             if name == title:
                 if saw_title:
                     continue
                 saw_title = True
                 out.append(f"### {title}")
                 continue
-        # 剔除段首裸子标题回显: 如「总部与总裁一家」「《一船货的去处》」「《文章名》·《海外的厂矿》」
-        if not any(x.strip() and not x.startswith("#") for x in out):
+        # 剔除段首裸子标题/文章标题回显: 如「总部与总裁一家」「《一船货的去处》」「《文章名》·《海外的厂矿》」
+        if is_leading:
             bare = s.strip("《》「」【】 \t").rstrip("：:")
+            if article_title and bare == article_title and article_title != title:
+                continue
             if (bare == title
                     or re.match(rf"^《[^》]+》\s*[·・\-—]\s*《?{re.escape(title)}》?$", s)):
                 if not saw_title:
@@ -2818,21 +2831,20 @@ def generate_magazine(data, cfg, force=True):
         try:
             msg = build_lead_messages(article, data, intro)
             text = journal.call_deepseek(msg, sec_cfg).strip()
-            fallback = (article.get("default_title")
-                        or article.get("title") or article["key"])
-            title, body = _parse_article_title(text, fallback)
-            # 标题一致性安全网: 预生成标题已由程序给定, 模型偏离时强制回收,
-            # 保证导言预告/首板块/后续板块全刊同名。
             fixed = article.get("default_title") or article.get("title")
-            if fixed and title != fixed:
-                title = fixed
+            if fixed:
+                title, body = fixed, text
+            else:
+                fallback = article["key"]
+                title, body = _parse_article_title(text, fallback)
             if article["key"] in _CRIME_KEYS:
                 # 罪案称谓安全网: 提示词已要求, 此处兜底硬性词汇要求
                 title = title.replace("凶手", "嫌疑人")
                 body = (body or "").replace("凶手", "嫌疑人")
             body = _normalize_section(body or text,
                                       article["sections"][0]["title"],
-                                      data=data)
+                                      data=data,
+                                      article_title=title)
             # 开篇板块: 模型常以单换行代替分段 (Markdown 下仍是一段),
             # 统一转为空行分隔的段落。
             body = re.sub(r"(?<!\n)\n(?!\n)", "\n\n", body)
@@ -2898,7 +2910,8 @@ def generate_magazine(data, cfg, force=True):
             text = journal.call_deepseek(msg, sec2).strip()
             if article["key"] in _CRIME_KEYS:
                 text = text.replace("凶手", "嫌疑人")
-            body = _normalize_section(text, section["title"], data=data)
+            body = _normalize_section(text, section["title"], data=data,
+                                      article_title=titles.get(article["key"]))
             return article["key"], section["key"], body
         except Exception as e:
             journal.log(f"板块《{section['title']}》生成失败: {e}")

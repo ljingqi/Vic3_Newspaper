@@ -66,6 +66,7 @@ tools/*
 !tools/repair_war_goal_nl.py
 !tools/test_france_4issues.py
 !tools/test_france_3issues_round2.py
+!tools/test_france_7issues.py
 Source/
 
 # 会话生成输出统一输出到 output/（报纸/杂志/原始 JSON 一律不入库）

@@ -4545,6 +4545,21 @@ def _life_expectancy_hint(sol, death_pct, hazard_excess_pct=None,
     return hint
 
 
+def _pollution_mitigation_phrase(red_pct):
+    """污染治理削减百分比 → 定性短语 (不输出具体百分比)。"""
+    try:
+        pct = float(red_pct or 0)
+    except (TypeError, ValueError):
+        return ""
+    if pct <= 0:
+        return ""
+    if pct <= 30:
+        return "小部分影响已被消除"
+    if pct <= 59:
+        return "一半影响已被消除"
+    return "大部分影响已被消除"
+
+
 def _render_vital_stats(obj, changed_laws=None):
     """出生/死亡信息: 修正后的年化估算率 + 污染/荒废度 + (本土) 医疗/教育制度。"""
     L = []
@@ -4577,8 +4592,9 @@ def _render_vital_stats(obj, changed_laws=None):
         measures = obj.get("pollution_mitigation_measures") or ""
         if (isinstance(eff_pol, (int, float)) and red_pct > 0
                 and pol >= 5 and measures):
+            _mit_phrase = _pollution_mitigation_phrase(red_pct)
             L.append(f"- 污染与治理：工业烟尘{_pollution_band(pol)}，"
-                     f"依托{measures}压减约{red_pct}%烟尘危害，"
+                     f"依托{measures}，{_mit_phrase}，"
                      f"实际健康影响{_pollution_band(eff_pol)}")
         else:
             # 只传档位, 不传具体百分比 (模型对原始数值不敏感)
