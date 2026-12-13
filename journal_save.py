@@ -14944,14 +14944,6 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
     laws = query_laws(melted, cid)
     techs = _country_technologies(melted, cid)
     price_map = _market_price_map(melted, country)
-    try:
-        _st_prices = _build_state_local_prices(
-            ctx, state_ids, price_map,
-            buildings_index=buildings_index, building_objs=building_objs,
-            pops_index=pops_index, laws=active_laws, techs=_techs)
-    except Exception:
-        _st_prices = {}
-    snap["state_goods_prices"] = _st_prices
     if profile == "big":
         case = _crime_pick_big_case(melted, snap, ctx, rnd, cid, pops, objs,
                                     used_pids=used_pids, unit=unit)
@@ -24571,14 +24563,6 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None,
                 techs=snap.get("tech_keys"))
         except Exception:
             snap["state_goods_prices"] = {}
-    try:
-        _st_prices = _build_state_local_prices(
-            ctx, state_ids, price_map,
-            buildings_index=buildings_index, building_objs=building_objs,
-            pops_index=pops_index, laws=active_laws, techs=_techs)
-    except Exception:
-        _st_prices = {}
-    snap["state_goods_prices"] = _st_prices
     try:
         snap["trade"] = _extract_trade_summary(ctx, state_ids, price_map)
     except Exception:
