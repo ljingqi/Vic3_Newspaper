@@ -62,11 +62,12 @@ Get-ChildItem output\<国名>\data | Select-Object Name,Length,LastWriteTime |
    先核 `_meta.save_name` 与 `_meta.save_mtime` 是否对应当前存档，再引用里面的事实。
 4. **改提示词/事实层前后各跑一次离线回归**（`tools/test_prompt_*.py`），
    端到端 `regen` 只在里程碑跑。
-5. **证据落文件**：本轮新证据写 `logs/<主题>.txt`（UTF-8），
-   `... | Out-File -Encoding UTF8 logs\x.txt`，一次写入可反复 `read`，控制台乱码以文件读取消解。
-   目录约定：`logs/` 只放运行时日志与取证文本，`logs/` 已被 `.gitignore` 覆盖。
-6. **探针与一次性脚本放 `tools/`**（该目录只白名单入库），调试完即可丢弃；
-   长期回归脚本追加到 `.gitignore` 白名单并写进 `README.md` 命令表。
+5. **证据落文件**：本轮新证据写 `logs/<YYYYMMDD>_<主题>/`（UTF-8），与产出它的脚本同夹，
+   一次写入可反复 `read`，控制台乱码以文件读取消解。
+   目录约定见 `.agents/skills/log-task-folders`：`logs/` 根只放程序自写的 `*.log`，
+   历史取证在 `logs/archive/`；`logs/` 已被 `.gitignore` 覆盖。
+6. **探针与一次性脚本放 `logs/<YYYYMMDD>_<主题>/`**（见 `log-task-folders`）；
+   跨任务复用的长期回归脚本留在 `tools/`，追加到 `.gitignore` 白名单并写进 `README.md` 命令表。
 7. **多会话先确认文件夹**：同一国家开新档会生成 `国名2`，用 `--player <国名>`
    或看 `output/` 下的 `LastWriteTime` 定位目标会话。
 8. **要「回到干净状态」就换一份 `raw_*.json` 或提交 checkpoint 后重跑**，
@@ -85,4 +86,4 @@ Get-ChildItem output\<国名>\data | Select-Object Name,Length,LastWriteTime |
 2. 用到的 `raw_*.json` / `snapshot_*.json` 是不是本来就躺在 `output/<国名>/data/` 里？
 3. 断言是不是跑在离线测试或单年 `regen` 上，而不是全量数据上？
 4. 引用的快照 `_meta` 与当前存档对得上吗（存档名、mtime）？
-5. 本轮证据是否已写进 `logs/*.txt` 并在回复里给出路径？
+5. 本轮证据是否已写进 `logs/<YYYYMMDD>_<主题>/` 并在回复里给出路径？
