@@ -1856,13 +1856,31 @@ _FALLBACK_RELIGION_HERITAGE = {
 }
 
 
+def _load_culture_traits_doc():
+    """读取 data/culture_traits.json (V3 1.10+ 全量文化特质表; 失败回退空)。"""
+    p = os.path.join(SCRIPT_DIR, "data", "culture_traits.json")
+    try:
+        with open(p, encoding="utf-8") as fp:
+            return json.load(fp) or {}
+    except Exception:
+        return {}
+
+
 def _load_culture_traits():
-    """解析 game/common/cultures/*.txt → {culture_key: (heritage, language, traditions_set)}。
-    离线/无 GAME_DIR 时自动合并 _FALLBACK_CULTURE_TRAITS。"""
+    """解析 data/culture_traits.json + game/common/cultures/*.txt → {culture_key: (heritage, language, traditions_set)}。
+    离线/无 GAME_DIR 时以 data/culture_traits.json (V3 1.10+) 为主基线, 兜底合并 _FALLBACK_CULTURE_TRAITS。"""
     global _CULTURE_TRAITS_CACHE
     if _CULTURE_TRAITS_CACHE is not None:
         return _CULTURE_TRAITS_CACHE
     out = {k: (h, l, set(tr)) for k, (h, l, tr) in _FALLBACK_CULTURE_TRAITS.items()}
+    doc = _load_culture_traits_doc()
+    for ck, rec in (doc.get("cultures") or {}).items():
+        if isinstance(rec, dict):
+            her = rec.get("heritage")
+            lang = rec.get("language")
+            trads = set(rec.get("traditions") or ())
+            if her or lang or trads:
+                out[ck] = (her, lang, trads)
     try:
         import glob
         for fn in sorted(glob.glob(os.path.join(CULTURE_FILES, "*.txt"))):

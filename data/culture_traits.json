@@ -1,0 +1,3897 @@
+{
+  "schema": 1,
+  "source": "Victoria 3 common/cultures + common/discrimination_traits",
+  "cultures": {
+    "abkhazian": {
+      "zh": "阿布哈兹",
+      "heritage": "heritage_north_caucasian",
+      "language": "language_adyghe",
+      "lang_zh": "阿迪格语",
+      "traditions": [
+        "tradition_caucasian"
+      ]
+    },
+    "aborigine": {
+      "zh": "澳洲土著",
+      "heritage": "heritage_australian",
+      "language": "language_aboriginal",
+      "lang_zh": "澳洲土著语言",
+      "traditions": []
+    },
+    "afar": {
+      "zh": "阿法尔",
+      "heritage": "heritage_abyssinian",
+      "language": "language_afar",
+      "lang_zh": "阿法尔语",
+      "traditions": []
+    },
+    "afro_american": {
+      "zh": "非裔美利坚",
+      "heritage": "heritage_african_diaspora",
+      "language": "language_anglophone",
+      "lang_zh": "英语",
+      "traditions": []
+    },
+    "afro_antillean": {
+      "zh": "非裔安的列斯",
+      "heritage": "heritage_african_diaspora",
+      "language": "language_creole",
+      "lang_zh": "克里奥尔语",
+      "traditions": []
+    },
+    "afro_brazilian": {
+      "zh": "非裔巴西",
+      "heritage": "heritage_african_diaspora",
+      "language": "language_lusophone",
+      "lang_zh": "葡萄牙语",
+      "traditions": []
+    },
+    "afro_caribbean": {
+      "zh": "非裔英语加勒比",
+      "heritage": "heritage_african_diaspora",
+      "language": "language_patois",
+      "lang_zh": "牙买加方言",
+      "traditions": []
+    },
+    "afro_caribeno": {
+      "zh": "非裔西语加勒比",
+      "heritage": "heritage_african_diaspora",
+      "language": "language_hispanophone",
+      "lang_zh": "西班牙语",
+      "traditions": []
+    },
+    "aimara": {
+      "zh": "艾马拉",
+      "heritage": "heritage_andean",
+      "language": "language_aymaran",
+      "lang_zh": "艾马拉语",
+      "traditions": []
+    },
+    "ainu": {
+      "zh": "阿伊努",
+      "heritage": "heritage_ainu",
+      "language": "language_ainu",
+      "lang_zh": "阿伊努语",
+      "traditions": []
+    },
+    "akan": {
+      "zh": "阿肯",
+      "heritage": "heritage_guinean",
+      "language": "language_akan",
+      "lang_zh": "阿肯语",
+      "traditions": []
+    },
+    "albanian": {
+      "zh": "阿尔巴尼亚",
+      "heritage": "heritage_albanian",
+      "language": "language_albanian",
+      "lang_zh": "阿尔巴尼亚语",
+      "traditions": [
+        "tradition_rumelian"
+      ]
+    },
+    "alemannic": {
+      "zh": "阿勒曼尼",
+      "heritage": "heritage_germanic",
+      "language": "language_germanophone",
+      "lang_zh": "德语",
+      "traditions": [
+        "tradition_helvetic"
+      ]
+    },
+    "algonquian": {
+      "zh": "阿尔冈昆",
+      "heritage": "heritage_eastern_woodlands_indian",
+      "language": "language_algonquian",
+      "lang_zh": "阿尔冈昆语",
+      "traditions": []
+    },
+    "amazonian": {
+      "zh": "亚马逊",
+      "heritage": "heritage_amazonian",
+      "language": "language_amazonian",
+      "lang_zh": "亚马逊语",
+      "traditions": []
+    },
+    "amazonic": {
+      "zh": "亚马逊尼克",
+      "heritage": "heritage_latin_american_settler",
+      "language": "language_lusophone",
+      "lang_zh": "葡萄牙语",
+      "traditions": []
+    },
+    "amhara": {
+      "zh": "阿姆哈拉",
+      "heritage": "heritage_abyssinian",
+      "language": "language_amharic",
+      "lang_zh": "阿姆哈拉语",
+      "traditions": []
+    },
+    "anglo_canadian": {
+      "zh": "英裔加拿大",
+      "heritage": "heritage_north_american_settler",
+      "language": "language_anglophone",
+      "lang_zh": "英语",
+      "traditions": []
+    },
+    "apache": {
+      "zh": "阿帕奇",
+      "heritage": "heritage_plains_indian",
+      "language": "language_apachean",
+      "lang_zh": "阿帕奇语",
+      "traditions": []
+    },
+    "aragonese": {
+      "zh": "阿拉贡",
+      "heritage": "heritage_iberian",
+      "language": "language_aragonese",
+      "lang_zh": "阿拉贡语",
+      "traditions": []
+    },
+    "argentine": {
+      "zh": "阿根廷",
+      "heritage": "heritage_latin_american_settler",
+      "language": "language_hispanophone",
+      "lang_zh": "西班牙语",
+      "traditions": []
+    },
+    "armenian": {
+      "zh": "亚美尼亚",
+      "heritage": "heritage_armenian",
+      "language": "language_armenian",
+      "lang_zh": "亚美尼亚语",
+      "traditions": [
+        "tradition_caucasian",
+        "tradition_persianate"
+      ]
+    },
+    "ashkenazi": {
+      "zh": "阿什肯纳兹犹太",
+      "heritage": "heritage_ashkenazi",
+      "language": "language_yiddish",
+      "lang_zh": "意第绪语",
+      "traditions": [
+        "tradition_israelite"
+      ]
+    },
+    "assamese": {
+      "zh": "阿萨姆",
+      "heritage": "heritage_assamese",
+      "language": "language_eastern_hindi",
+      "lang_zh": "东印地语",
+      "traditions": []
+    },
+    "assyrian": {
+      "zh": "亚述",
+      "heritage": "heritage_syriac",
+      "language": "language_aramaic",
+      "lang_zh": "阿拉米语",
+      "traditions": []
+    },
+    "asturleonese": {
+      "zh": "阿斯图尔‑莱昂",
+      "heritage": "heritage_iberian",
+      "language": "language_asturleonese",
+      "lang_zh": "阿斯图尔‑莱昂语",
+      "traditions": []
+    },
+    "athabaskan": {
+      "zh": "阿萨巴斯卡",
+      "heritage": "heritage_circumpolar",
+      "language": "language_athabaskan",
+      "lang_zh": "阿萨巴斯卡语",
+      "traditions": []
+    },
+    "australian": {
+      "zh": "澳大利亚",
+      "heritage": "heritage_british",
+      "language": "language_anglophone",
+      "lang_zh": "英语",
+      "traditions": []
+    },
+    "avadhi": {
+      "zh": "阿瓦蒂",
+      "heritage": "heritage_gangetic",
+      "language": "language_hindustani",
+      "lang_zh": "印度斯坦语",
+      "traditions": []
+    },
+    "azande": {
+      "zh": "阿赞德",
+      "heritage": "heritage_congolese",
+      "language": "language_zande",
+      "lang_zh": "阿赞德语",
+      "traditions": []
+    },
+    "azerbaijani": {
+      "zh": "阿塞拜疆",
+      "heritage": "heritage_anatolian",
+      "language": "language_oghuz",
+      "lang_zh": "阿塞拜疆语",
+      "traditions": [
+        "tradition_caucasian",
+        "tradition_persianate"
+      ]
+    },
+    "baganda": {
+      "zh": "巴干达",
+      "heritage": "heritage_eastern_bantu",
+      "language": "language_lacustrine_bantu",
+      "lang_zh": "大湖班图语",
+      "traditions": []
+    },
+    "bageli": {
+      "zh": "巴哥里",
+      "heritage": "heritage_central",
+      "language": "language_hindustani",
+      "lang_zh": "印度斯坦语",
+      "traditions": []
+    },
+    "baguirmi": {
+      "zh": "巴吉尔米",
+      "heritage": "heritage_sahelian",
+      "language": "language_bagirmi",
+      "lang_zh": "巴吉尔米语",
+      "traditions": []
+    },
+    "bakongo": {
+      "zh": "巴刚果",
+      "heritage": "heritage_congolese",
+      "language": "language_kongo",
+      "lang_zh": "刚果语",
+      "traditions": []
+    },
+    "balinese": {
+      "zh": "巴厘",
+      "heritage": "heritage_insulindian",
+      "language": "language_malay",
+      "lang_zh": "巴厘语",
+      "traditions": []
+    },
+    "baluchi": {
+      "zh": "俾路支",
+      "heritage": "heritage_iranian",
+      "language": "language_baluchi",
+      "lang_zh": "俾路支语",
+      "traditions": [
+        "tradition_persianate"
+      ]
+    },
+    "bambara": {
+      "zh": "班巴拉",
+      "heritage": "heritage_sahelian",
+      "language": "language_manding",
+      "lang_zh": "班巴拉语",
+      "traditions": []
+    },
+    "bashkir": {
+      "zh": "巴什基尔",
+      "heritage": "heritage_tatar",
+      "language": "language_kipchak",
+      "lang_zh": "巴什基尔语",
+      "traditions": [
+        "tradition_russosphere"
+      ]
+    },
+    "basque": {
+      "zh": "巴斯克",
+      "heritage": "heritage_iberian",
+      "language": "language_basque",
+      "lang_zh": "巴斯克语",
+      "traditions": []
+    },
+    "bassa": {
+      "zh": "巴萨",
+      "heritage": "heritage_guinean",
+      "language": "language_kru",
+      "lang_zh": "克鲁语",
+      "traditions": []
+    },
+    "batak": {
+      "zh": "巴塔克",
+      "heritage": "heritage_insulindian",
+      "language": "language_batak",
+      "lang_zh": "巴塔克语",
+      "traditions": []
+    },
+    "bedouin": {
+      "zh": "贝都因",
+      "heritage": "heritage_arab",
+      "language": "language_arabic",
+      "lang_zh": "阿拉伯语",
+      "traditions": []
+    },
+    "beja": {
+      "zh": "贝贾",
+      "heritage": "heritage_abyssinian",
+      "language": "language_beja",
+      "lang_zh": "贝贾语",
+      "traditions": []
+    },
+    "bengali": {
+      "zh": "孟加拉",
+      "heritage": "heritage_gangetic",
+      "language": "language_magadhan",
+      "lang_zh": "孟加拉语",
+      "traditions": []
+    },
+    "berber": {
+      "zh": "阿马齐格",
+      "heritage": "heritage_berber",
+      "language": "language_berber",
+      "lang_zh": "柏柏尔语",
+      "traditions": []
+    },
+    "bidan": {
+      "zh": "比丹",
+      "heritage": "heritage_berber",
+      "language": "language_arabic",
+      "lang_zh": "阿拉伯语",
+      "traditions": []
+    },
+    "bihari": {
+      "zh": "比哈尔",
+      "heritage": "heritage_gangetic",
+      "language": "language_magadhan",
+      "lang_zh": "比哈尔语",
+      "traditions": []
+    },
+    "boer": {
+      "zh": "布尔",
+      "heritage": "heritage_african_settler",
+      "language": "language_dutch",
+      "lang_zh": "荷兰语",
+      "traditions": []
+    },
+    "bolivian": {
+      "zh": "玻利维亚",
+      "heritage": "heritage_latin_american_settler",
+      "language": "language_hispanophone",
+      "lang_zh": "西班牙语",
+      "traditions": []
+    },
+    "bornean": {
+      "zh": "婆罗洲",
+      "heritage": "heritage_insulindian",
+      "language": "language_malay",
+      "lang_zh": "马来语",
+      "traditions": []
+    },
+    "bosniak": {
+      "zh": "波斯尼亚",
+      "heritage": "heritage_south_slavic",
+      "language": "language_south_slavic",
+      "lang_zh": "波斯尼亚语",
+      "traditions": [
+        "tradition_rumelian"
+      ]
+    },
+    "brazilian": {
+      "zh": "巴西",
+      "heritage": "heritage_latin_american_settler",
+      "language": "language_lusophone",
+      "lang_zh": "葡萄牙语",
+      "traditions": []
+    },
+    "breton": {
+      "zh": "布列塔尼",
+      "heritage": "heritage_gallic",
+      "language": "language_brythonic",
+      "lang_zh": "布列塔尼语",
+      "traditions": []
+    },
+    "british": {
+      "zh": "英格兰",
+      "heritage": "heritage_british",
+      "language": "language_anglophone",
+      "lang_zh": "英语",
+      "traditions": []
+    },
+    "bulgarian": {
+      "zh": "保加利亚",
+      "heritage": "heritage_south_slavic",
+      "language": "language_bulgarian",
+      "lang_zh": "保加利亚语",
+      "traditions": []
+    },
+    "bundeli": {
+      "zh": "本德尔",
+      "heritage": "heritage_central",
+      "language": "language_hindustani",
+      "lang_zh": "印度斯坦语",
+      "traditions": []
+    },
+    "burmese": {
+      "zh": "缅甸",
+      "heritage": "heritage_burmese",
+      "language": "language_burmic",
+      "lang_zh": "缅语",
+      "traditions": []
+    },
+    "buryat": {
+      "zh": "布里亚特",
+      "heritage": "heritage_mongolian",
+      "language": "language_buryat",
+      "lang_zh": "布里亚特语",
+      "traditions": []
+    },
+    "byelorussian": {
+      "zh": "白俄罗斯",
+      "heritage": "heritage_east_slavic",
+      "language": "language_east_slavic",
+      "lang_zh": "白俄罗斯语",
+      "traditions": []
+    },
+    "caddoan": {
+      "zh": "卡多",
+      "heritage": "heritage_plains_indian",
+      "language": "language_caddoan",
+      "lang_zh": "卡多语",
+      "traditions": []
+    },
+    "cajun": {
+      "zh": "卡津",
+      "heritage": "heritage_north_american_settler",
+      "language": "language_francophone",
+      "lang_zh": "法语",
+      "traditions": []
+    },
+    "cariban": {
+      "zh": "加勒比",
+      "heritage": "heritage_caribbean",
+      "language": "language_cariban",
+      "lang_zh": "加勒比语",
+      "traditions": []
+    },
+    "caribeno": {
+      "zh": "西语加勒比",
+      "heritage": "heritage_latin_american_settler",
+      "language": "language_hispanophone",
+      "lang_zh": "西班牙语",
+      "traditions": []
+    },
+    "catalan": {
+      "zh": "加泰罗尼亚",
+      "heritage": "heritage_iberian",
+      "language": "language_occitano_romance",
+      "lang_zh": "加泰罗尼亚语",
+      "traditions": []
+    },
+    "caucasian_turk": {
+      "zh": "高加索土耳其",
+      "heritage": "heritage_north_caucasian",
+      "language": "language_kipchak",
+      "lang_zh": "钦察语",
+      "traditions": [
+        "tradition_caucasian"
+      ]
+    },
+    "central_american": {
+      "zh": "中美",
+      "heritage": "heritage_latin_american_settler",
+      "language": "language_hispanophone",
+      "lang_zh": "西班牙语",
+      "traditions": []
+    },
+    "champa": {
+      "zh": "占婆",
+      "heritage": "heritage_insulindian",
+      "language": "language_cham",
+      "lang_zh": "占语",
+      "traditions": []
+    },
+    "chechen": {
+      "zh": "车臣",
+      "heritage": "heritage_north_caucasian",
+      "language": "language_vainakh",
+      "lang_zh": "车臣语",
+      "traditions": [
+        "tradition_caucasian"
+      ]
+    },
+    "cherokee": {
+      "zh": "切罗基",
+      "heritage": "heritage_subarctic_indian",
+      "language": "language_cherokee",
+      "lang_zh": "切罗基语",
+      "traditions": []
+    },
+    "chewa": {
+      "zh": "切瓦",
+      "heritage": "heritage_eastern_bantu",
+      "language": "language_nyasa",
+      "lang_zh": "尼亚萨语",
+      "traditions": []
+    },
+    "chhattisgarhi": {
+      "zh": "切蒂斯格尔",
+      "heritage": "heritage_central",
+      "language": "language_hindustani",
+      "lang_zh": "印度斯坦语",
+      "traditions": []
+    },
+    "chilean": {
+      "zh": "智利",
+      "heritage": "heritage_latin_american_settler",
+      "language": "language_hispanophone",
+      "lang_zh": "西班牙语",
+      "traditions": []
+    },
+    "chukchi": {
+      "zh": "楚科奇",
+      "heritage": "heritage_siberian",
+      "language": "language_luoravetlan",
+      "lang_zh": "楚科奇语",
+      "traditions": []
+    },
+    "chuvash": {
+      "zh": "楚瓦什",
+      "heritage": "heritage_tatar",
+      "language": "language_oghuric",
+      "lang_zh": "楚瓦什语",
+      "traditions": []
+    },
+    "circassian": {
+      "zh": "切尔克斯",
+      "heritage": "heritage_north_caucasian",
+      "language": "language_adyghe",
+      "lang_zh": "阿迪格语",
+      "traditions": [
+        "tradition_caucasian"
+      ]
+    },
+    "colombian": {
+      "zh": "哥伦比亚",
+      "heritage": "heritage_latin_american_settler",
+      "language": "language_hispanophone",
+      "lang_zh": "西班牙语",
+      "traditions": []
+    },
+    "comanche": {
+      "zh": "科曼切",
+      "heritage": "heritage_plains_indian",
+      "language": "language_numic",
+      "lang_zh": "努米克语",
+      "traditions": []
+    },
+    "corsican": {
+      "zh": "科西嘉",
+      "heritage": "heritage_italic",
+      "language": "language_italian",
+      "lang_zh": "科西嘉语",
+      "traditions": []
+    },
+    "cree": {
+      "zh": "克里",
+      "heritage": "heritage_subarctic_indian",
+      "language": "language_cree",
+      "lang_zh": "克里语",
+      "traditions": []
+    },
+    "crimean_tatar": {
+      "zh": "克里米亚鞑靼",
+      "heritage": "heritage_tatar",
+      "language": "language_kipchak",
+      "lang_zh": "克里米亚鞑靼语",
+      "traditions": []
+    },
+    "croat": {
+      "zh": "克罗地亚",
+      "heritage": "heritage_south_slavic",
+      "language": "language_south_slavic",
+      "lang_zh": "克罗地亚语",
+      "traditions": []
+    },
+    "czech": {
+      "zh": "捷克",
+      "heritage": "heritage_west_slavic",
+      "language": "language_west_slavic",
+      "lang_zh": "捷克语",
+      "traditions": []
+    },
+    "dagestani": {
+      "zh": "达吉斯坦",
+      "heritage": "heritage_north_caucasian",
+      "language": "language_avaric",
+      "lang_zh": "阿瓦尔语",
+      "traditions": [
+        "tradition_caucasian"
+      ]
+    },
+    "dakota": {
+      "zh": "达科他",
+      "heritage": "heritage_subarctic_indian",
+      "language": "language_siouan",
+      "lang_zh": "苏语",
+      "traditions": []
+    },
+    "danish": {
+      "zh": "丹麦",
+      "heritage": "heritage_nordic",
+      "language": "language_scandinavian",
+      "lang_zh": "丹麦语",
+      "traditions": []
+    },
+    "dayak": {
+      "zh": "达雅",
+      "heritage": "heritage_insulindian",
+      "language": "language_dayak",
+      "lang_zh": "达雅语",
+      "traditions": []
+    },
+    "deccani": {
+      "zh": "德干",
+      "heritage": "heritage_deccani",
+      "language": "language_hindustani",
+      "lang_zh": "印度斯坦语",
+      "traditions": []
+    },
+    "dinka": {
+      "zh": "丁卡",
+      "heritage": "heritage_nilotic",
+      "language": "language_dinka",
+      "lang_zh": "丁卡语",
+      "traditions": []
+    },
+    "dixie": {
+      "zh": "迪克西",
+      "heritage": "heritage_north_american_settler",
+      "language": "language_anglophone",
+      "lang_zh": "英语",
+      "traditions": []
+    },
+    "dutch": {
+      "zh": "荷兰",
+      "heritage": "heritage_netherlandish",
+      "language": "language_dutch",
+      "lang_zh": "荷兰语",
+      "traditions": []
+    },
+    "dyula": {
+      "zh": "迪尤拉",
+      "heritage": "heritage_sahelian",
+      "language": "language_manding",
+      "lang_zh": "迪乌拉语",
+      "traditions": []
+    },
+    "east_german": {
+      "zh": "东德意志",
+      "heritage": "heritage_germanic",
+      "language": "language_germanophone",
+      "lang_zh": "德语",
+      "traditions": [
+        "tradition_russosphere"
+      ]
+    },
+    "ecuadorian": {
+      "zh": "厄瓜多尔",
+      "heritage": "heritage_latin_american_settler",
+      "language": "language_hispanophone",
+      "lang_zh": "西班牙语",
+      "traditions": []
+    },
+    "edo": {
+      "zh": "埃多",
+      "heritage": "heritage_guinean",
+      "language": "language_edo",
+      "lang_zh": "埃多语",
+      "traditions": []
+    },
+    "equatorial_bantu": {
+      "zh": "赤道班图",
+      "heritage": "heritage_congolese",
+      "language": "language_equatorial_bantu",
+      "lang_zh": "赤道班图语",
+      "traditions": []
+    },
+    "estonian": {
+      "zh": "爱沙尼亚",
+      "heritage": "heritage_baltic",
+      "language": "language_finnic",
+      "lang_zh": "爱沙尼亚语",
+      "traditions": []
+    },
+    "evenki": {
+      "zh": "鄂温克",
+      "heritage": "heritage_siberian",
+      "language": "language_ewenic",
+      "lang_zh": "鄂温克语",
+      "traditions": []
+    },
+    "ewe": {
+      "zh": "埃维",
+      "heritage": "heritage_guinean",
+      "language": "language_gbe",
+      "lang_zh": "格贝语",
+      "traditions": []
+    },
+    "fang": {
+      "zh": "芳",
+      "heritage": "heritage_guinean",
+      "language": "language_beti",
+      "lang_zh": "贝蒂语",
+      "traditions": []
+    },
+    "filipino": {
+      "zh": "菲律宾",
+      "heritage": "heritage_insulindian",
+      "language": "language_philippinic",
+      "lang_zh": "菲律宾语",
+      "traditions": []
+    },
+    "filipino_hispanophone": {
+      "zh": "菲律宾",
+      "heritage": "heritage_insulindian",
+      "language": "language_hispanophone",
+      "lang_zh": "西班牙语",
+      "traditions": []
+    },
+    "filipino_mestizo": {
+      "zh": "菲律宾梅斯蒂索",
+      "heritage": "heritage_insulindian",
+      "language": "language_hispanophone",
+      "lang_zh": "西班牙语",
+      "traditions": []
+    },
+    "finnish": {
+      "zh": "芬兰",
+      "heritage": "heritage_nordic",
+      "language": "language_finnic",
+      "lang_zh": "芬兰语",
+      "traditions": []
+    },
+    "flemish": {
+      "zh": "弗拉芒",
+      "heritage": "heritage_netherlandish",
+      "language": "language_dutch",
+      "lang_zh": "荷兰语",
+      "traditions": []
+    },
+    "fluvian_bantu": {
+      "zh": "河谷班图",
+      "heritage": "heritage_congolese",
+      "language": "language_fluvial_bantu",
+      "lang_zh": "河谷班图语",
+      "traditions": []
+    },
+    "fon": {
+      "zh": "丰",
+      "heritage": "heritage_guinean",
+      "language": "language_gbe",
+      "lang_zh": "格贝语",
+      "traditions": []
+    },
+    "franco_canadian": {
+      "zh": "法裔加拿大",
+      "heritage": "heritage_north_american_settler",
+      "language": "language_francophone",
+      "lang_zh": "法语",
+      "traditions": []
+    },
+    "francoprovencal": {
+      "zh": "法兰克‑普罗旺斯",
+      "heritage": "heritage_gallic",
+      "language": "language_arpitan",
+      "lang_zh": "阿尔皮坦语",
+      "traditions": [
+        "tradition_helvetic"
+      ]
+    },
+    "french": {
+      "zh": "法兰西",
+      "heritage": "heritage_gallic",
+      "language": "language_francophone",
+      "lang_zh": "法语",
+      "traditions": []
+    },
+    "fulbe": {
+      "zh": "富尔贝",
+      "heritage": "heritage_sahelian",
+      "language": "language_fulani",
+      "lang_zh": "富拉尼语",
+      "traditions": []
+    },
+    "fur": {
+      "zh": "富尔",
+      "heritage": "heritage_darfurian",
+      "language": "language_fur",
+      "lang_zh": "富尔语",
+      "traditions": []
+    },
+    "galician": {
+      "zh": "加利西亚",
+      "heritage": "heritage_iberian",
+      "language": "language_lusophone",
+      "lang_zh": "加利西亚语",
+      "traditions": []
+    },
+    "georgian": {
+      "zh": "格鲁吉亚",
+      "heritage": "heritage_georgian",
+      "language": "language_georgian",
+      "lang_zh": "格鲁吉亚语",
+      "traditions": [
+        "tradition_caucasian"
+      ]
+    },
+    "gondi": {
+      "zh": "贡德",
+      "heritage": "heritage_central",
+      "language": "language_south_central",
+      "lang_zh": "中南达罗毗荼语",
+      "traditions": []
+    },
+    "greek": {
+      "zh": "希腊",
+      "heritage": "heritage_greek",
+      "language": "language_greek",
+      "lang_zh": "希腊语",
+      "traditions": []
+    },
+    "griqua": {
+      "zh": "格里夸",
+      "heritage": "heritage_southern_bantu",
+      "language": "language_dutch",
+      "lang_zh": "荷兰语",
+      "traditions": []
+    },
+    "guajiro": {
+      "zh": "瓜希罗",
+      "heritage": "heritage_caribbean",
+      "language": "language_guajiro",
+      "lang_zh": "瓜希罗语",
+      "traditions": []
+    },
+    "guarani": {
+      "zh": "瓜拉尼",
+      "heritage": "heritage_guarani",
+      "language": "language_guarani",
+      "lang_zh": "瓜拉尼语",
+      "traditions": []
+    },
+    "gujarati": {
+      "zh": "古吉拉特",
+      "heritage": "heritage_gujarati",
+      "language": "language_western_indic",
+      "lang_zh": "古吉拉特语",
+      "traditions": []
+    },
+    "hakka": {
+      "zh": "客家",
+      "heritage": "heritage_han",
+      "language": "language_hakka",
+      "lang_zh": "客家话",
+      "traditions": [
+        "tradition_sinosphere"
+      ]
+    },
+    "han": {
+      "zh": "汉",
+      "heritage": "heritage_han",
+      "language": "language_mandarin",
+      "lang_zh": "官话",
+      "traditions": [
+        "tradition_sinosphere"
+      ]
+    },
+    "haratin": {
+      "zh": "哈拉廷",
+      "heritage": "heritage_afro_arab",
+      "language": "language_arabic",
+      "lang_zh": "阿拉伯语",
+      "traditions": []
+    },
+    "hausa": {
+      "zh": "豪萨",
+      "heritage": "heritage_sahelian",
+      "language": "language_hausa",
+      "lang_zh": "豪萨语",
+      "traditions": []
+    },
+    "hawaiian": {
+      "zh": "夏威夷",
+      "heritage": "heritage_polynesian",
+      "language": "language_polynesian",
+      "lang_zh": "波利尼西亚语",
+      "traditions": []
+    },
+    "hazara": {
+      "zh": "哈扎拉",
+      "heritage": "heritage_hazaran",
+      "language": "language_persian",
+      "lang_zh": "波斯语",
+      "traditions": [
+        "tradition_persianate"
+      ]
+    },
+    "herero": {
+      "zh": "赫雷罗",
+      "heritage": "heritage_southwest_bantu",
+      "language": "language_kavango",
+      "lang_zh": "卡万戈语",
+      "traditions": []
+    },
+    "hindustani": {
+      "zh": "印度斯坦",
+      "heritage": "heritage_gangetic",
+      "language": "language_hindustani",
+      "lang_zh": "印度斯坦语",
+      "traditions": []
+    },
+    "hokan": {
+      "zh": "霍坎",
+      "heritage": "heritage_californian_indian",
+      "language": "language_hokan",
+      "lang_zh": "霍坎语",
+      "traditions": []
+    },
+    "hungarian": {
+      "zh": "匈牙利",
+      "heritage": "heritage_magyar",
+      "language": "language_hungarian",
+      "lang_zh": "匈牙利语",
+      "traditions": []
+    },
+    "iberian": {
+      "zh": "伊比利亚",
+      "heritage": "heritage_iberian",
+      "language": "language_esperanto",
+      "lang_zh": "世界语",
+      "traditions": []
+    },
+    "ibibio": {
+      "zh": "伊比比奥",
+      "heritage": "heritage_guinean",
+      "language": "language_ibibio",
+      "lang_zh": "伊比比奥语",
+      "traditions": []
+    },
+    "ibo": {
+      "zh": "伊博",
+      "heritage": "heritage_guinean",
+      "language": "language_igbo",
+      "lang_zh": "伊博语",
+      "traditions": []
+    },
+    "icelandic": {
+      "zh": "冰岛",
+      "heritage": "heritage_nordic",
+      "language": "language_scandinavian",
+      "lang_zh": "冰岛语",
+      "traditions": []
+    },
+    "ilocano": {
+      "zh": "伊洛卡诺",
+      "heritage": "heritage_insulindian",
+      "language": "language_philippinic",
+      "lang_zh": "伊洛卡诺语",
+      "traditions": []
+    },
+    "inuit": {
+      "zh": "因纽特",
+      "heritage": "heritage_circumpolar",
+      "language": "language_eskimoan",
+      "lang_zh": "爱斯基摩语",
+      "traditions": []
+    },
+    "irish": {
+      "zh": "爱尔兰",
+      "heritage": "heritage_british",
+      "language": "language_gaelic",
+      "lang_zh": "爱尔兰语",
+      "traditions": []
+    },
+    "iroquoian": {
+      "zh": "易洛魁",
+      "heritage": "heritage_eastern_woodlands_indian",
+      "language": "language_iroquoian",
+      "lang_zh": "易洛魁语",
+      "traditions": []
+    },
+    "japanese": {
+      "zh": "大和",
+      "heritage": "heritage_japanese",
+      "language": "language_japanese",
+      "lang_zh": "日语",
+      "traditions": []
+    },
+    "javan": {
+      "zh": "爪哇",
+      "heritage": "heritage_insulindian",
+      "language": "language_malay",
+      "lang_zh": "爪哇语",
+      "traditions": []
+    },
+    "kachin": {
+      "zh": "克钦",
+      "heritage": "heritage_burmese",
+      "language": "language_kachinic",
+      "lang_zh": "克钦语",
+      "traditions": []
+    },
+    "kalmyk": {
+      "zh": "卡尔梅克",
+      "heritage": "heritage_mongolian",
+      "language": "language_mongolian",
+      "lang_zh": "蒙古语",
+      "traditions": [
+        "tradition_russosphere"
+      ]
+    },
+    "kannada": {
+      "zh": "卡纳达",
+      "heritage": "heritage_deccani",
+      "language": "language_tamil_tulu",
+      "lang_zh": "卡纳达语",
+      "traditions": []
+    },
+    "kanuri": {
+      "zh": "卡努里",
+      "heritage": "heritage_sahelian",
+      "language": "language_kanuri",
+      "lang_zh": "卡努里语",
+      "traditions": []
+    },
+    "karelian": {
+      "zh": "卡累利阿",
+      "heritage": "heritage_nordic",
+      "language": "language_finnic",
+      "lang_zh": "卡累利阿语",
+      "traditions": []
+    },
+    "karen": {
+      "zh": "克伦",
+      "heritage": "heritage_burmese",
+      "language": "language_karenic",
+      "lang_zh": "克伦语",
+      "traditions": []
+    },
+    "kashmiri": {
+      "zh": "克什米尔",
+      "heritage": "heritage_kashmiri",
+      "language": "language_dardic",
+      "lang_zh": "达尔德语",
+      "traditions": []
+    },
+    "kavango_bantu": {
+      "zh": "卡万戈班图",
+      "heritage": "heritage_southwest_bantu",
+      "language": "language_kavango",
+      "lang_zh": "卡万戈语",
+      "traditions": []
+    },
+    "kazak": {
+      "zh": "哈萨克",
+      "heritage": "heritage_kipchak",
+      "language": "language_kipchak",
+      "lang_zh": "哈萨克语",
+      "traditions": []
+    },
+    "khmer": {
+      "zh": "高棉",
+      "heritage": "heritage_cambodian",
+      "language": "language_khmeric",
+      "lang_zh": "高棉语",
+      "traditions": []
+    },
+    "khmu": {
+      "zh": "克木",
+      "heritage": "heritage_khmu",
+      "language": "language_khmuic",
+      "lang_zh": "克木语",
+      "traditions": []
+    },
+    "kho": {
+      "zh": "吉德拉尔",
+      "heritage": "heritage_kashmiri",
+      "language": "language_dardic",
+      "lang_zh": "达尔德语",
+      "traditions": []
+    },
+    "khoisan": {
+      "zh": "科伊桑",
+      "heritage": "heritage_khoisan",
+      "language": "language_khoisan",
+      "lang_zh": "科伊桑语",
+      "traditions": []
+    },
+    "kikuyu": {
+      "zh": "基库尤",
+      "heritage": "heritage_eastern_bantu",
+      "language": "language_kikuyu",
+      "lang_zh": "基库尤语",
+      "traditions": []
+    },
+    "kirgiz": {
+      "zh": "吉尔吉斯",
+      "heritage": "heritage_kipchak",
+      "language": "language_kipchak",
+      "lang_zh": "吉尔吉斯语",
+      "traditions": []
+    },
+    "kissi": {
+      "zh": "基西",
+      "heritage": "heritage_guinean",
+      "language": "language_kissi",
+      "lang_zh": "基西语",
+      "traditions": []
+    },
+    "korean": {
+      "zh": "朝鲜",
+      "heritage": "heritage_korean",
+      "language": "language_korean",
+      "lang_zh": "朝鲜语",
+      "traditions": [
+        "tradition_sinosphere"
+      ]
+    },
+    "kru": {
+      "zh": "克鲁",
+      "heritage": "heritage_guinean",
+      "language": "language_kru",
+      "lang_zh": "克鲁语",
+      "traditions": []
+    },
+    "kurdish": {
+      "zh": "库尔德",
+      "heritage": "heritage_iranian",
+      "language": "language_kurdish",
+      "lang_zh": "库尔德语",
+      "traditions": [
+        "tradition_persianate"
+      ]
+    },
+    "lacustrine_bantu": {
+      "zh": "大湖班图",
+      "heritage": "heritage_eastern_bantu",
+      "language": "language_lacustrine_bantu",
+      "lang_zh": "大湖班图语",
+      "traditions": []
+    },
+    "lao": {
+      "zh": "佬",
+      "heritage": "heritage_tai",
+      "language": "language_laotian",
+      "lang_zh": "老挝语",
+      "traditions": []
+    },
+    "latvian": {
+      "zh": "拉脱维亚",
+      "heritage": "heritage_baltic",
+      "language": "language_baltic",
+      "lang_zh": "拉脱维亚语",
+      "traditions": []
+    },
+    "lithuanian": {
+      "zh": "立陶宛",
+      "heritage": "heritage_baltic",
+      "language": "language_baltic",
+      "lang_zh": "立陶宛语",
+      "traditions": []
+    },
+    "lomwe": {
+      "zh": "隆韦",
+      "heritage": "heritage_eastern_bantu",
+      "language": "language_makua",
+      "lang_zh": "马库阿语",
+      "traditions": []
+    },
+    "luba": {
+      "zh": "卢巴",
+      "heritage": "heritage_congolese",
+      "language": "language_luba",
+      "lang_zh": "卢巴语",
+      "traditions": []
+    },
+    "lumad": {
+      "zh": "卢马德",
+      "heritage": "heritage_insulindian",
+      "language": "language_philippinic",
+      "lang_zh": "菲律宾语",
+      "traditions": []
+    },
+    "lunda": {
+      "zh": "隆达",
+      "heritage": "heritage_congolese",
+      "language": "language_lunda",
+      "lang_zh": "隆达语",
+      "traditions": []
+    },
+    "luo": {
+      "zh": "卢奥",
+      "heritage": "heritage_nilotic",
+      "language": "language_luo",
+      "lang_zh": "卢奥语",
+      "traditions": []
+    },
+    "luri": {
+      "zh": "卢尔",
+      "heritage": "heritage_iranian",
+      "language": "language_persian",
+      "lang_zh": "波斯语",
+      "traditions": [
+        "tradition_persianate"
+      ]
+    },
+    "lushai": {
+      "zh": "卢夏",
+      "heritage": "heritage_eastern_highlands",
+      "language": "language_mizo",
+      "lang_zh": "米佐语",
+      "traditions": []
+    },
+    "maasai": {
+      "zh": "马赛",
+      "heritage": "heritage_nilotic",
+      "language": "language_maa",
+      "lang_zh": "马赛语",
+      "traditions": []
+    },
+    "maghrebi": {
+      "zh": "马格里布",
+      "heritage": "heritage_arab",
+      "language": "language_arabic",
+      "lang_zh": "阿拉伯语",
+      "traditions": []
+    },
+    "makua": {
+      "zh": "马库阿",
+      "heritage": "heritage_eastern_bantu",
+      "language": "language_makua",
+      "lang_zh": "马库阿语",
+      "traditions": []
+    },
+    "malagasy": {
+      "zh": "马达加斯加",
+      "heritage": "heritage_east_african",
+      "language": "language_malagasy",
+      "lang_zh": "马达加斯加语",
+      "traditions": []
+    },
+    "malay": {
+      "zh": "马来",
+      "heritage": "heritage_insulindian",
+      "language": "language_malay",
+      "lang_zh": "马来语",
+      "traditions": []
+    },
+    "malayalam": {
+      "zh": "马拉雅拉姆",
+      "heritage": "heritage_carnatic",
+      "language": "language_tamil_tulu",
+      "lang_zh": "马拉雅拉姆语",
+      "traditions": []
+    },
+    "maltese": {
+      "zh": "马耳他",
+      "heritage": "heritage_italic",
+      "language": "language_arabic",
+      "lang_zh": "阿拉伯语",
+      "traditions": []
+    },
+    "manchu": {
+      "zh": "满",
+      "heritage": "heritage_manchu",
+      "language": "language_jurchenic",
+      "lang_zh": "女真语",
+      "traditions": [
+        "tradition_sinosphere"
+      ]
+    },
+    "mande": {
+      "zh": "曼德",
+      "heritage": "heritage_sahelian",
+      "language": "language_mande",
+      "lang_zh": "曼德语",
+      "traditions": []
+    },
+    "manipuri": {
+      "zh": "曼尼普尔",
+      "heritage": "heritage_eastern_highlands",
+      "language": "language_meitei",
+      "lang_zh": "梅泰语",
+      "traditions": []
+    },
+    "maori": {
+      "zh": "毛利",
+      "heritage": "heritage_polynesian",
+      "language": "language_polynesian",
+      "lang_zh": "波利尼西亚语",
+      "traditions": []
+    },
+    "marathi": {
+      "zh": "马拉地",
+      "heritage": "heritage_deccani",
+      "language": "language_southern_indic",
+      "lang_zh": "马拉地语",
+      "traditions": []
+    },
+    "mari": {
+      "zh": "马里",
+      "heritage": "heritage_volga_uralic",
+      "language": "language_mari",
+      "lang_zh": "马里语",
+      "traditions": []
+    },
+    "mashriqi": {
+      "zh": "马什里克",
+      "heritage": "heritage_arab",
+      "language": "language_arabic",
+      "lang_zh": "阿拉伯语",
+      "traditions": []
+    },
+    "mayan": {
+      "zh": "玛雅",
+      "heritage": "heritage_mesoamerican",
+      "language": "language_mayan",
+      "lang_zh": "玛雅语",
+      "traditions": []
+    },
+    "mazanderani": {
+      "zh": "马赞德兰",
+      "heritage": "heritage_iranian",
+      "language": "language_tabari",
+      "lang_zh": "塔巴里语",
+      "traditions": [
+        "tradition_persianate"
+      ]
+    },
+    "melanesian": {
+      "zh": "美拉尼西亚",
+      "heritage": "heritage_melanesian",
+      "language": "language_melanesian",
+      "lang_zh": "美拉尼西亚语",
+      "traditions": []
+    },
+    "metis": {
+      "zh": "梅蒂",
+      "heritage": "heritage_subarctic_indian",
+      "language": "language_metis",
+      "lang_zh": "梅蒂语",
+      "traditions": []
+    },
+    "mexican": {
+      "zh": "墨西哥",
+      "heritage": "heritage_latin_american_settler",
+      "language": "language_hispanophone",
+      "lang_zh": "西班牙语",
+      "traditions": []
+    },
+    "miao": {
+      "zh": "苗",
+      "heritage": "heritage_miao",
+      "language": "language_hmong",
+      "lang_zh": "苗语",
+      "traditions": [
+        "tradition_sinosphere"
+      ]
+    },
+    "micronesian": {
+      "zh": "密克罗尼西亚",
+      "heritage": "heritage_micronesian",
+      "language": "language_micronesian",
+      "lang_zh": "密克罗尼西亚语",
+      "traditions": []
+    },
+    "min": {
+      "zh": "闽",
+      "heritage": "heritage_han",
+      "language": "language_min",
+      "lang_zh": "闽语",
+      "traditions": [
+        "tradition_sinosphere"
+      ]
+    },
+    "miskito": {
+      "zh": "米斯基托",
+      "heritage": "heritage_caribbean",
+      "language": "language_miskito",
+      "lang_zh": "米斯基托语",
+      "traditions": []
+    },
+    "misri": {
+      "zh": "密思儿",
+      "heritage": "heritage_arab",
+      "language": "language_arabic",
+      "lang_zh": "阿拉伯语",
+      "traditions": []
+    },
+    "mixtec": {
+      "zh": "米斯特克",
+      "heritage": "heritage_mesoamerican",
+      "language": "language_mixtecan",
+      "lang_zh": "米斯特克语",
+      "traditions": []
+    },
+    "moluccan": {
+      "zh": "摩鹿加",
+      "heritage": "heritage_insulindian",
+      "language": "language_moluccan",
+      "lang_zh": "摩鹿加语",
+      "traditions": []
+    },
+    "mon": {
+      "zh": "孟",
+      "heritage": "heritage_burmese",
+      "language": "language_monic",
+      "lang_zh": "孟语",
+      "traditions": []
+    },
+    "mongo": {
+      "zh": "蒙戈",
+      "heritage": "heritage_congolese",
+      "language": "language_mongo",
+      "lang_zh": "蒙戈语",
+      "traditions": []
+    },
+    "mongol": {
+      "zh": "蒙古",
+      "heritage": "heritage_mongolian",
+      "language": "language_mongolian",
+      "lang_zh": "蒙古语",
+      "traditions": []
+    },
+    "mordvin": {
+      "zh": "莫尔多瓦",
+      "heritage": "heritage_volga_uralic",
+      "language": "language_mordvinic",
+      "lang_zh": "莫尔多瓦语",
+      "traditions": []
+    },
+    "moro": {
+      "zh": "摩洛",
+      "heritage": "heritage_insulindian",
+      "language": "language_philippinic",
+      "lang_zh": "菲律宾语",
+      "traditions": []
+    },
+    "mossi": {
+      "zh": "莫西",
+      "heritage": "heritage_guinean",
+      "language": "language_mossi",
+      "lang_zh": "莫西语",
+      "traditions": []
+    },
+    "muisca": {
+      "zh": "穆伊斯卡",
+      "heritage": "heritage_andean",
+      "language": "language_muiscan",
+      "lang_zh": "穆伊斯卡语",
+      "traditions": []
+    },
+    "muskogean": {
+      "zh": "穆斯科基",
+      "heritage": "heritage_subarctic_indian",
+      "language": "language_creek",
+      "lang_zh": "克里克语",
+      "traditions": []
+    },
+    "naga": {
+      "zh": "纳加",
+      "heritage": "heritage_eastern_highlands",
+      "language": "language_naga",
+      "lang_zh": "纳加语",
+      "traditions": []
+    },
+    "nahua": {
+      "zh": "纳瓦",
+      "heritage": "heritage_mesoamerican",
+      "language": "language_nahuan",
+      "lang_zh": "纳瓦语",
+      "traditions": []
+    },
+    "navajo": {
+      "zh": "纳瓦霍",
+      "heritage": "heritage_southwest_indian",
+      "language": "language_apachean",
+      "lang_zh": "阿帕奇语",
+      "traditions": []
+    },
+    "nepali": {
+      "zh": "尼泊尔",
+      "heritage": "heritage_himalayan",
+      "language": "language_pahari",
+      "lang_zh": "帕哈里语",
+      "traditions": [
+        "tradition_himalayan"
+      ]
+    },
+    "nez_perce": {
+      "zh": "内兹珀斯",
+      "heritage": "heritage_plateau_indian",
+      "language": "language_sahaptian",
+      "lang_zh": "萨哈普廷语",
+      "traditions": []
+    },
+    "nguni": {
+      "zh": "恩古尼",
+      "heritage": "heritage_southern_bantu",
+      "language": "language_nguni",
+      "lang_zh": "恩古尼语",
+      "traditions": []
+    },
+    "nilotic": {
+      "zh": "尼罗",
+      "heritage": "heritage_nilotic",
+      "language": "language_nilotic",
+      "lang_zh": "尼罗语",
+      "traditions": []
+    },
+    "nordestino": {
+      "zh": "诺德斯蒂诺",
+      "heritage": "heritage_latin_american_settler",
+      "language": "language_lusophone",
+      "lang_zh": "葡萄牙语",
+      "traditions": []
+    },
+    "north_andean": {
+      "zh": "北安第斯",
+      "heritage": "heritage_latin_american_settler",
+      "language": "language_hispanophone",
+      "lang_zh": "西班牙语",
+      "traditions": []
+    },
+    "north_german": {
+      "zh": "北德意志",
+      "heritage": "heritage_germanic",
+      "language": "language_germanophone",
+      "lang_zh": "德语",
+      "traditions": []
+    },
+    "north_italian": {
+      "zh": "北意大利",
+      "heritage": "heritage_italic",
+      "language": "language_italian",
+      "lang_zh": "意大利语",
+      "traditions": []
+    },
+    "norwegian": {
+      "zh": "挪威",
+      "heritage": "heritage_nordic",
+      "language": "language_scandinavian",
+      "lang_zh": "挪威语",
+      "traditions": []
+    },
+    "nuba": {
+      "zh": "努巴",
+      "heritage": "heritage_kordofanian",
+      "language": "language_kordofanian",
+      "lang_zh": "科尔多凡语",
+      "traditions": []
+    },
+    "nuer": {
+      "zh": "努尔",
+      "heritage": "heritage_nilotic",
+      "language": "language_nuer",
+      "lang_zh": "努尔语",
+      "traditions": []
+    },
+    "nyamwezi": {
+      "zh": "尼亚姆韦齐",
+      "heritage": "heritage_eastern_bantu",
+      "language": "language_nyamwezi",
+      "lang_zh": "尼亚姆韦齐语",
+      "traditions": []
+    },
+    "occitan": {
+      "zh": "奥克",
+      "heritage": "heritage_gallic",
+      "language": "language_occitano_romance",
+      "lang_zh": "奥克语",
+      "traditions": []
+    },
+    "oodham": {
+      "zh": "奥哈姆",
+      "heritage": "heritage_eastern_woodlands_indian",
+      "language": "language_piman",
+      "lang_zh": "皮马语",
+      "traditions": []
+    },
+    "oriya": {
+      "zh": "奥里萨",
+      "heritage": "heritage_gangetic",
+      "language": "language_magadhan",
+      "lang_zh": "奥里亚语",
+      "traditions": []
+    },
+    "oromo": {
+      "zh": "奥罗莫",
+      "heritage": "heritage_abyssinian",
+      "language": "language_galla",
+      "lang_zh": "加拉语",
+      "traditions": []
+    },
+    "ossetian": {
+      "zh": "奥塞梯",
+      "heritage": "heritage_north_caucasian",
+      "language": "language_ossetic",
+      "lang_zh": "奥塞梯语",
+      "traditions": [
+        "tradition_caucasian"
+      ]
+    },
+    "ovimbundu": {
+      "zh": "奥文本杜",
+      "heritage": "heritage_southwest_bantu",
+      "language": "language_umbundu",
+      "lang_zh": "翁本杜语",
+      "traditions": []
+    },
+    "pahari": {
+      "zh": "帕哈里",
+      "heritage": "heritage_himalayan",
+      "language": "language_pahari",
+      "lang_zh": "帕哈里语",
+      "traditions": []
+    },
+    "paiute": {
+      "zh": "派尤特",
+      "heritage": "heritage_great_basin_indian",
+      "language": "language_numic",
+      "lang_zh": "努米克语",
+      "traditions": []
+    },
+    "panjabi": {
+      "zh": "旁遮普",
+      "heritage": "heritage_indusine",
+      "language": "language_northwestern_indic",
+      "lang_zh": "旁遮普语",
+      "traditions": []
+    },
+    "paraguayan": {
+      "zh": "巴拉圭",
+      "heritage": "heritage_latin_american_settler",
+      "language": "language_hispanophone",
+      "lang_zh": "西班牙语",
+      "traditions": []
+    },
+    "pashtun": {
+      "zh": "普什图",
+      "heritage": "heritage_iranian",
+      "language": "language_pashto",
+      "lang_zh": "普什图语",
+      "traditions": [
+        "tradition_persianate"
+      ]
+    },
+    "patagonian": {
+      "zh": "巴塔哥尼亚",
+      "heritage": "heritage_patagonian",
+      "language": "language_chonan",
+      "lang_zh": "崇语",
+      "traditions": []
+    },
+    "pathan": {
+      "zh": "帕坦",
+      "heritage": "heritage_iranian",
+      "language": "language_hindustani",
+      "lang_zh": "印度斯坦语",
+      "traditions": [
+        "tradition_persianate"
+      ]
+    },
+    "paulista": {
+      "zh": "保利斯塔",
+      "heritage": "heritage_latin_american_settler",
+      "language": "language_lusophone",
+      "lang_zh": "葡萄牙语",
+      "traditions": []
+    },
+    "persian": {
+      "zh": "波斯",
+      "heritage": "heritage_iranian",
+      "language": "language_persian",
+      "lang_zh": "波斯语",
+      "traditions": [
+        "tradition_persianate"
+      ]
+    },
+    "peruvian": {
+      "zh": "秘鲁",
+      "heritage": "heritage_latin_american_settler",
+      "language": "language_hispanophone",
+      "lang_zh": "西班牙语",
+      "traditions": []
+    },
+    "platinean": {
+      "zh": "普拉塔",
+      "heritage": "heritage_latin_american_settler",
+      "language": "language_hispanophone",
+      "lang_zh": "西班牙语",
+      "traditions": []
+    },
+    "polish": {
+      "zh": "波兰",
+      "heritage": "heritage_west_slavic",
+      "language": "language_west_slavic",
+      "lang_zh": "波兰语",
+      "traditions": []
+    },
+    "polynesian": {
+      "zh": "波利尼西亚",
+      "heritage": "heritage_polynesian",
+      "language": "language_polynesian",
+      "lang_zh": "波利尼西亚语",
+      "traditions": []
+    },
+    "portuguese": {
+      "zh": "葡萄牙",
+      "heritage": "heritage_iberian",
+      "language": "language_lusophone",
+      "lang_zh": "葡萄牙语",
+      "traditions": []
+    },
+    "promethean": {
+      "zh": "普罗米修斯",
+      "heritage": "heritage_promethean",
+      "language": "language_promethean",
+      "lang_zh": "普罗米修斯语",
+      "traditions": []
+    },
+    "pueblo": {
+      "zh": "普韦布洛",
+      "heritage": "heritage_southwest_indian",
+      "language": "language_hopi",
+      "lang_zh": "霍皮语",
+      "traditions": []
+    },
+    "quechua": {
+      "zh": "克丘亚",
+      "heritage": "heritage_andean",
+      "language": "language_quechuan",
+      "lang_zh": "克丘亚语",
+      "traditions": []
+    },
+    "rajput": {
+      "zh": "拉杰普特",
+      "heritage": "heritage_rajasthani",
+      "language": "language_western_indic",
+      "lang_zh": "拉贾斯坦语",
+      "traditions": []
+    },
+    "romanian": {
+      "zh": "罗马尼亚",
+      "heritage": "heritage_romanian",
+      "language": "language_eastern_romance",
+      "lang_zh": "罗马尼亚语",
+      "traditions": []
+    },
+    "ruanda": {
+      "zh": "卢旺达",
+      "heritage": "heritage_eastern_bantu",
+      "language": "language_lacustrine_bantu",
+      "lang_zh": "大湖班图语",
+      "traditions": []
+    },
+    "rundi": {
+      "zh": "隆迪",
+      "heritage": "heritage_eastern_bantu",
+      "language": "language_lacustrine_bantu",
+      "lang_zh": "大湖班图语",
+      "traditions": []
+    },
+    "russian": {
+      "zh": "俄罗斯",
+      "heritage": "heritage_east_slavic",
+      "language": "language_east_slavic",
+      "lang_zh": "俄语",
+      "traditions": [
+        "tradition_russosphere"
+      ]
+    },
+    "ryukyuan": {
+      "zh": "琉球",
+      "heritage": "heritage_japanese",
+      "language": "language_ryukyuan",
+      "lang_zh": "琉球语",
+      "traditions": [
+        "tradition_sinosphere"
+      ]
+    },
+    "salish": {
+      "zh": "萨利什",
+      "heritage": "heritage_northwest_coast_indian",
+      "language": "language_salish",
+      "lang_zh": "萨利什语",
+      "traditions": []
+    },
+    "sami": {
+      "zh": "萨米",
+      "heritage": "heritage_sami",
+      "language": "language_sami",
+      "lang_zh": "萨米语",
+      "traditions": []
+    },
+    "sara": {
+      "zh": "萨拉",
+      "heritage": "heritage_sahelian",
+      "language": "language_sara",
+      "lang_zh": "萨拉语",
+      "traditions": []
+    },
+    "scottish": {
+      "zh": "苏格兰",
+      "heritage": "heritage_british",
+      "language": "language_anglophone",
+      "lang_zh": "英语",
+      "traditions": []
+    },
+    "scottish_gaelic": {
+      "zh": "盖尔",
+      "heritage": "heritage_british",
+      "language": "language_gaelic",
+      "lang_zh": "苏格兰盖尔语",
+      "traditions": []
+    },
+    "sena": {
+      "zh": "塞纳",
+      "heritage": "heritage_southern_bantu",
+      "language": "language_nyasa",
+      "lang_zh": "尼亚萨语",
+      "traditions": []
+    },
+    "senufo": {
+      "zh": "塞努福",
+      "heritage": "heritage_sahelian",
+      "language": "language_senufo",
+      "lang_zh": "塞努福语",
+      "traditions": []
+    },
+    "sephardic": {
+      "zh": "塞法迪犹太人",
+      "heritage": "heritage_sephardic",
+      "language": "language_ladino",
+      "lang_zh": "拉迪诺语",
+      "traditions": [
+        "tradition_israelite",
+        "tradition_rumelian"
+      ]
+    },
+    "serb": {
+      "zh": "塞尔维亚",
+      "heritage": "heritage_south_slavic",
+      "language": "language_south_slavic",
+      "lang_zh": "塞尔维亚语",
+      "traditions": []
+    },
+    "shan": {
+      "zh": "掸",
+      "heritage": "heritage_tai",
+      "language": "language_shan",
+      "lang_zh": "掸语",
+      "traditions": []
+    },
+    "shona": {
+      "zh": "绍纳",
+      "heritage": "heritage_southern_bantu",
+      "language": "language_shona",
+      "lang_zh": "绍纳语",
+      "traditions": []
+    },
+    "sidama": {
+      "zh": "锡达莫",
+      "heritage": "heritage_abyssinian",
+      "language": "language_sidama",
+      "lang_zh": "锡达莫语",
+      "traditions": []
+    },
+    "sindi": {
+      "zh": "信德",
+      "heritage": "heritage_indusine",
+      "language": "language_northwestern_indic",
+      "lang_zh": "信德语",
+      "traditions": []
+    },
+    "sinhala": {
+      "zh": "僧伽罗",
+      "heritage": "heritage_insular",
+      "language": "language_southern_indic",
+      "lang_zh": "僧伽罗语",
+      "traditions": []
+    },
+    "siouan": {
+      "zh": "苏",
+      "heritage": "heritage_plains_indian",
+      "language": "language_siouan",
+      "lang_zh": "苏语",
+      "traditions": []
+    },
+    "slovak": {
+      "zh": "斯洛伐克",
+      "heritage": "heritage_west_slavic",
+      "language": "language_west_slavic",
+      "lang_zh": "斯洛伐克语",
+      "traditions": []
+    },
+    "slovene": {
+      "zh": "斯洛文尼亚",
+      "heritage": "heritage_south_slavic",
+      "language": "language_slovene",
+      "lang_zh": "斯洛文尼亚语",
+      "traditions": []
+    },
+    "somali": {
+      "zh": "索马里",
+      "heritage": "heritage_somali",
+      "language": "language_somali",
+      "lang_zh": "索马里语",
+      "traditions": []
+    },
+    "songhai": {
+      "zh": "桑海",
+      "heritage": "heritage_sahelian",
+      "language": "language_songhai",
+      "lang_zh": "桑海语",
+      "traditions": []
+    },
+    "sorb": {
+      "zh": "索布",
+      "heritage": "heritage_west_slavic",
+      "language": "language_west_slavic",
+      "lang_zh": "索布语",
+      "traditions": []
+    },
+    "sotho": {
+      "zh": "索托",
+      "heritage": "heritage_southern_bantu",
+      "language": "language_sotho",
+      "lang_zh": "索托语",
+      "traditions": []
+    },
+    "south_andean": {
+      "zh": "南安第斯",
+      "heritage": "heritage_latin_american_settler",
+      "language": "language_hispanophone",
+      "lang_zh": "西班牙语",
+      "traditions": []
+    },
+    "south_german": {
+      "zh": "南德意志",
+      "heritage": "heritage_germanic",
+      "language": "language_germanophone",
+      "lang_zh": "德语",
+      "traditions": []
+    },
+    "south_italian": {
+      "zh": "南意大利",
+      "heritage": "heritage_italic",
+      "language": "language_italian",
+      "lang_zh": "意大利语",
+      "traditions": []
+    },
+    "spanish": {
+      "zh": "西班牙",
+      "heritage": "heritage_iberian",
+      "language": "language_hispanophone",
+      "lang_zh": "西班牙语",
+      "traditions": []
+    },
+    "sudanese": {
+      "zh": "苏丹",
+      "heritage": "heritage_afro_arab",
+      "language": "language_arabic",
+      "lang_zh": "阿拉伯语",
+      "traditions": []
+    },
+    "sukuma": {
+      "zh": "苏库马",
+      "heritage": "heritage_eastern_bantu",
+      "language": "language_takama",
+      "lang_zh": "塔卡马语",
+      "traditions": []
+    },
+    "sulista": {
+      "zh": "苏利斯塔",
+      "heritage": "heritage_latin_american_settler",
+      "language": "language_lusophone",
+      "lang_zh": "葡萄牙语",
+      "traditions": []
+    },
+    "sumatran": {
+      "zh": "苏门答腊",
+      "heritage": "heritage_insulindian",
+      "language": "language_malay",
+      "lang_zh": "马来语",
+      "traditions": []
+    },
+    "swahili": {
+      "zh": "斯瓦希里",
+      "heritage": "heritage_eastern_bantu",
+      "language": "language_swahili",
+      "lang_zh": "斯瓦希里语",
+      "traditions": []
+    },
+    "swedish": {
+      "zh": "瑞典",
+      "heritage": "heritage_nordic",
+      "language": "language_scandinavian",
+      "lang_zh": "瑞典语",
+      "traditions": []
+    },
+    "szekely": {
+      "zh": "塞凯伊",
+      "heritage": "heritage_magyar",
+      "language": "language_hungarian",
+      "lang_zh": "匈牙利语",
+      "traditions": []
+    },
+    "tagalog": {
+      "zh": "他加禄",
+      "heritage": "heritage_insulindian",
+      "language": "language_philippinic",
+      "lang_zh": "他加禄语",
+      "traditions": []
+    },
+    "tajik": {
+      "zh": "塔吉克",
+      "heritage": "heritage_iranian",
+      "language": "language_persian",
+      "lang_zh": "波斯语",
+      "traditions": [
+        "tradition_persianate"
+      ]
+    },
+    "tamil": {
+      "zh": "泰米尔",
+      "heritage": "heritage_carnatic",
+      "language": "language_tamil_tulu",
+      "lang_zh": "泰米尔语",
+      "traditions": []
+    },
+    "tarascan": {
+      "zh": "塔拉斯卡",
+      "heritage": "heritage_mesoamerican",
+      "language": "language_tarascan",
+      "lang_zh": "塔拉斯卡语",
+      "traditions": []
+    },
+    "tatar": {
+      "zh": "鞑靼",
+      "heritage": "heritage_tatar",
+      "language": "language_kipchak",
+      "lang_zh": "鞑靼语",
+      "traditions": [
+        "tradition_russosphere"
+      ]
+    },
+    "teda": {
+      "zh": "图布",
+      "heritage": "heritage_sahelian",
+      "language": "language_tebu",
+      "lang_zh": "特达语",
+      "traditions": []
+    },
+    "telegu": {
+      "zh": "泰卢固",
+      "heritage": "heritage_deccani",
+      "language": "language_south_central",
+      "lang_zh": "中南达罗毗荼语",
+      "traditions": []
+    },
+    "thai": {
+      "zh": "泰",
+      "heritage": "heritage_tai",
+      "language": "language_siamese",
+      "lang_zh": "暹罗语",
+      "traditions": []
+    },
+    "tibetan": {
+      "zh": "藏",
+      "heritage": "heritage_tibetan",
+      "language": "language_tibetan",
+      "lang_zh": "藏语",
+      "traditions": [
+        "tradition_himalayan"
+      ]
+    },
+    "tigray": {
+      "zh": "提格雷",
+      "heritage": "heritage_abyssinian",
+      "language": "language_tigrinya",
+      "lang_zh": "提格雷语",
+      "traditions": []
+    },
+    "tiv": {
+      "zh": "蒂夫",
+      "heritage": "heritage_guinean",
+      "language": "language_tiv",
+      "lang_zh": "蒂夫语",
+      "traditions": []
+    },
+    "tonga": {
+      "zh": "通加",
+      "heritage": "heritage_southern_bantu",
+      "language": "language_tonga",
+      "lang_zh": "通加语",
+      "traditions": []
+    },
+    "tswana": {
+      "zh": "茨瓦纳",
+      "heritage": "heritage_southern_bantu",
+      "language": "language_sotho",
+      "lang_zh": "索托语",
+      "traditions": []
+    },
+    "tuareg": {
+      "zh": "图阿雷格",
+      "heritage": "heritage_berber",
+      "language": "language_berber",
+      "lang_zh": "柏柏尔语",
+      "traditions": []
+    },
+    "tupinamba": {
+      "zh": "图皮南巴",
+      "heritage": "heritage_atlantic",
+      "language": "language_tupi",
+      "lang_zh": "图皮语",
+      "traditions": []
+    },
+    "turkish": {
+      "zh": "土耳其",
+      "heritage": "heritage_anatolian",
+      "language": "language_oghuz",
+      "lang_zh": "土耳其语",
+      "traditions": [
+        "tradition_rumelian"
+      ]
+    },
+    "turkmen": {
+      "zh": "土库曼",
+      "heritage": "heritage_turkmen",
+      "language": "language_oghuz",
+      "lang_zh": "土库曼语",
+      "traditions": [
+        "tradition_persianate"
+      ]
+    },
+    "tuvan": {
+      "zh": "图瓦",
+      "heritage": "heritage_siberian",
+      "language": "language_siberian",
+      "lang_zh": "西伯利亚语",
+      "traditions": []
+    },
+    "udmurt": {
+      "zh": "乌德穆尔特",
+      "heritage": "heritage_volga_uralic",
+      "language": "language_permic",
+      "lang_zh": "彼尔姆语",
+      "traditions": []
+    },
+    "ugrian": {
+      "zh": "乌戈尔",
+      "heritage": "heritage_siberian",
+      "language": "language_ugric",
+      "lang_zh": "乌戈尔语",
+      "traditions": []
+    },
+    "uighur": {
+      "zh": "维吾尔",
+      "heritage": "heritage_uighur",
+      "language": "language_karluk",
+      "lang_zh": "维吾尔语",
+      "traditions": []
+    },
+    "ukrainian": {
+      "zh": "乌克兰",
+      "heritage": "heritage_east_slavic",
+      "language": "language_east_slavic",
+      "lang_zh": "乌克兰语",
+      "traditions": []
+    },
+    "uruguayan": {
+      "zh": "乌拉圭",
+      "heritage": "heritage_latin_american_settler",
+      "language": "language_hispanophone",
+      "lang_zh": "西班牙语",
+      "traditions": []
+    },
+    "uzbek": {
+      "zh": "乌兹别克",
+      "heritage": "heritage_uzbek",
+      "language": "language_karluk",
+      "lang_zh": "乌兹别克语",
+      "traditions": [
+        "tradition_persianate"
+      ]
+    },
+    "venezuelan": {
+      "zh": "委内瑞拉",
+      "heritage": "heritage_latin_american_settler",
+      "language": "language_hispanophone",
+      "lang_zh": "西班牙语",
+      "traditions": []
+    },
+    "vietnamese": {
+      "zh": "京",
+      "heritage": "heritage_vietnamese",
+      "language": "language_vietic",
+      "lang_zh": "越南语",
+      "traditions": [
+        "tradition_sinosphere"
+      ]
+    },
+    "visayan": {
+      "zh": "米沙鄢",
+      "heritage": "heritage_insulindian",
+      "language": "language_philippinic",
+      "lang_zh": "米沙鄢语",
+      "traditions": []
+    },
+    "wallonian": {
+      "zh": "瓦隆",
+      "heritage": "heritage_netherlandish",
+      "language": "language_francophone",
+      "lang_zh": "法语",
+      "traditions": []
+    },
+    "welsh": {
+      "zh": "威尔士",
+      "heritage": "heritage_british",
+      "language": "language_brythonic",
+      "lang_zh": "威尔士语",
+      "traditions": []
+    },
+    "wolof": {
+      "zh": "沃洛夫",
+      "heritage": "heritage_sahelian",
+      "language": "language_wolof",
+      "lang_zh": "沃洛夫语",
+      "traditions": []
+    },
+    "xhosa": {
+      "zh": "科萨",
+      "heritage": "heritage_southern_bantu",
+      "language": "language_nguni",
+      "lang_zh": "恩古尼语",
+      "traditions": []
+    },
+    "yakut": {
+      "zh": "雅库特",
+      "heritage": "heritage_siberian",
+      "language": "language_siberian",
+      "lang_zh": "西伯利亚语",
+      "traditions": []
+    },
+    "yankee": {
+      "zh": "扬基",
+      "heritage": "heritage_north_american_settler",
+      "language": "language_anglophone",
+      "lang_zh": "英语",
+      "traditions": []
+    },
+    "yao": {
+      "zh": "约奥",
+      "heritage": "heritage_eastern_bantu",
+      "language": "language_yao",
+      "lang_zh": "约奥语",
+      "traditions": []
+    },
+    "yemenite": {
+      "zh": "也门",
+      "heritage": "heritage_arab",
+      "language": "language_arabic",
+      "lang_zh": "阿拉伯语",
+      "traditions": []
+    },
+    "yi": {
+      "zh": "彝",
+      "heritage": "heritage_yi",
+      "language": "language_yi",
+      "lang_zh": "彝语",
+      "traditions": [
+        "tradition_sinosphere"
+      ]
+    },
+    "yoruba": {
+      "zh": "约鲁巴",
+      "heritage": "heritage_guinean",
+      "language": "language_yoruba",
+      "lang_zh": "约鲁巴语",
+      "traditions": []
+    },
+    "yuanzhumin": {
+      "zh": "台湾原住民",
+      "heritage": "heritage_formosan",
+      "language": "language_formosan",
+      "lang_zh": "台湾南岛语",
+      "traditions": []
+    },
+    "yue": {
+      "zh": "粤",
+      "heritage": "heritage_han",
+      "language": "language_yue",
+      "lang_zh": "粤语",
+      "traditions": [
+        "tradition_sinosphere"
+      ]
+    },
+    "zapotec": {
+      "zh": "萨波特克",
+      "heritage": "heritage_mesoamerican",
+      "language": "language_zapotecan",
+      "lang_zh": "萨波特克语",
+      "traditions": []
+    },
+    "zhuang": {
+      "zh": "壮",
+      "heritage": "heritage_tai",
+      "language": "language_zhuang",
+      "lang_zh": "壮语",
+      "traditions": [
+        "tradition_sinosphere"
+      ]
+    },
+    "zulu": {
+      "zh": "祖鲁",
+      "heritage": "heritage_southern_bantu",
+      "language": "language_nguni",
+      "lang_zh": "恩古尼语",
+      "traditions": []
+    }
+  },
+  "heritages": {
+    "heritage_abyssinian": {
+      "zh": "阿比西尼亚",
+      "group": "heritage_group_african",
+      "group_zh": "非洲"
+    },
+    "heritage_afghan": {
+      "zh": "阿富汗",
+      "group": "heritage_group_central_asian",
+      "group_zh": "中亚"
+    },
+    "heritage_african_diaspora": {
+      "zh": "非裔",
+      "group": "heritage_group_african",
+      "group_zh": "非洲"
+    },
+    "heritage_african_settler": {
+      "zh": "非洲移民",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_afro_arab": {
+      "zh": "非裔阿拉伯",
+      "group": "heritage_group_african",
+      "group_zh": "非洲"
+    },
+    "heritage_ainu": {
+      "zh": "阿伊努",
+      "group": "heritage_group_north_asian",
+      "group_zh": "北亚"
+    },
+    "heritage_albanian": {
+      "zh": "阿尔巴尼亚",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_amazonian": {
+      "zh": "亚马逊",
+      "group": "heritage_group_indigenous_american",
+      "group_zh": "美洲原住民"
+    },
+    "heritage_anatolian": {
+      "zh": "安纳托利亚",
+      "group": "heritage_group_middle_eastern",
+      "group_zh": "中东"
+    },
+    "heritage_andean": {
+      "zh": "安第斯",
+      "group": "heritage_group_indigenous_american",
+      "group_zh": "美洲原住民"
+    },
+    "heritage_arab": {
+      "zh": "阿拉伯",
+      "group": "heritage_group_middle_eastern",
+      "group_zh": "中东"
+    },
+    "heritage_armenian": {
+      "zh": "亚美尼亚",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_ashkenazi": {
+      "zh": "阿什肯纳兹犹太",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_assamese": {
+      "zh": "阿萨姆",
+      "group": "heritage_group_south_asian",
+      "group_zh": "南亚"
+    },
+    "heritage_atlantic": {
+      "zh": "大西洋",
+      "group": "heritage_group_indigenous_american",
+      "group_zh": "美洲原住民"
+    },
+    "heritage_australian": {
+      "zh": "澳大利亚",
+      "group": "heritage_group_indigenous_oceanic",
+      "group_zh": "大洋洲原住民"
+    },
+    "heritage_baltic": {
+      "zh": "波罗的",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_baluchi": {
+      "zh": "俾路支",
+      "group": "heritage_group_central_asian",
+      "group_zh": "中亚"
+    },
+    "heritage_berber": {
+      "zh": "柏柏尔",
+      "group": "heritage_group_middle_eastern",
+      "group_zh": "中东"
+    },
+    "heritage_british": {
+      "zh": "不列颠",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_burmese": {
+      "zh": "缅甸",
+      "group": "heritage_group_southeast_asian",
+      "group_zh": "东南亚"
+    },
+    "heritage_californian_indian": {
+      "zh": "加利福尼亚印第安",
+      "group": "heritage_group_indigenous_american",
+      "group_zh": "美洲原住民"
+    },
+    "heritage_cambodian": {
+      "zh": "柬埔寨",
+      "group": "heritage_group_southeast_asian",
+      "group_zh": "东南亚"
+    },
+    "heritage_caribbean": {
+      "zh": "加勒比",
+      "group": "heritage_group_indigenous_american",
+      "group_zh": "美洲原住民"
+    },
+    "heritage_carnatic": {
+      "zh": "卡纳提克",
+      "group": "heritage_group_south_asian",
+      "group_zh": "南亚"
+    },
+    "heritage_caucasian": {
+      "zh": "高加索",
+      "group": "heritage_group_middle_eastern",
+      "group_zh": "中东"
+    },
+    "heritage_central": {
+      "zh": "中印度",
+      "group": "heritage_group_south_asian",
+      "group_zh": "南亚"
+    },
+    "heritage_circumpolar": {
+      "zh": "极地",
+      "group": "heritage_group_indigenous_american",
+      "group_zh": "美洲原住民"
+    },
+    "heritage_congolese": {
+      "zh": "刚果",
+      "group": "heritage_group_african",
+      "group_zh": "非洲"
+    },
+    "heritage_darfurian": {
+      "zh": "达尔富尔",
+      "group": "heritage_group_african",
+      "group_zh": "非洲"
+    },
+    "heritage_deccani": {
+      "zh": "德干",
+      "group": "heritage_group_south_asian",
+      "group_zh": "南亚"
+    },
+    "heritage_east_african": {
+      "zh": "东非",
+      "group": "heritage_group_african",
+      "group_zh": "非洲"
+    },
+    "heritage_east_slavic": {
+      "zh": "东斯拉夫",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_eastern_bantu": {
+      "zh": "东班图",
+      "group": "heritage_group_african",
+      "group_zh": "非洲"
+    },
+    "heritage_eastern_highlands": {
+      "zh": "东部高地",
+      "group": "heritage_group_southeast_asian",
+      "group_zh": "东南亚"
+    },
+    "heritage_eastern_woodlands_indian": {
+      "zh": "东部林地印第安",
+      "group": "heritage_group_indigenous_american",
+      "group_zh": "美洲原住民"
+    },
+    "heritage_formosan": {
+      "zh": "台湾",
+      "group": "heritage_group_indigenous_oceanic",
+      "group_zh": "大洋洲原住民"
+    },
+    "heritage_gallic": {
+      "zh": "高卢",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_gangetic": {
+      "zh": "恒河流域",
+      "group": "heritage_group_south_asian",
+      "group_zh": "南亚"
+    },
+    "heritage_georgian": {
+      "zh": "格鲁吉亚",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_germanic": {
+      "zh": "日耳曼",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_great_basin_indian": {
+      "zh": "大盆地印第安",
+      "group": "heritage_group_indigenous_american",
+      "group_zh": "美洲原住民"
+    },
+    "heritage_greek": {
+      "zh": "希腊",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_guarani": {
+      "zh": "瓜拉尼",
+      "group": "heritage_group_indigenous_american",
+      "group_zh": "美洲原住民"
+    },
+    "heritage_guinean": {
+      "zh": "几内亚",
+      "group": "heritage_group_african",
+      "group_zh": "非洲"
+    },
+    "heritage_gujarati": {
+      "zh": "古吉拉特",
+      "group": "heritage_group_south_asian",
+      "group_zh": "南亚"
+    },
+    "heritage_han": {
+      "zh": "汉",
+      "group": "heritage_group_east_asian",
+      "group_zh": "东亚"
+    },
+    "heritage_hazaran": {
+      "zh": "哈扎拉",
+      "group": "heritage_group_central_asian",
+      "group_zh": "中亚"
+    },
+    "heritage_himalayan": {
+      "zh": "喜马拉雅",
+      "group": "heritage_group_south_asian",
+      "group_zh": "南亚"
+    },
+    "heritage_iberian": {
+      "zh": "伊比利亚",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_indusine": {
+      "zh": "印度河流域",
+      "group": "heritage_group_south_asian",
+      "group_zh": "南亚"
+    },
+    "heritage_insular": {
+      "zh": "海岛",
+      "group": "heritage_group_south_asian",
+      "group_zh": "南亚"
+    },
+    "heritage_insulindian": {
+      "zh": "印苏林迪亚",
+      "group": "heritage_group_southeast_asian",
+      "group_zh": "东南亚"
+    },
+    "heritage_iranian": {
+      "zh": "伊朗",
+      "group": "heritage_group_middle_eastern",
+      "group_zh": "中东"
+    },
+    "heritage_italic": {
+      "zh": "意大利",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_japanese": {
+      "zh": "日本",
+      "group": "heritage_group_east_asian",
+      "group_zh": "东亚"
+    },
+    "heritage_kashmiri": {
+      "zh": "克什米尔",
+      "group": "heritage_group_south_asian",
+      "group_zh": "南亚"
+    },
+    "heritage_khmu": {
+      "zh": "克木",
+      "group": "heritage_group_southeast_asian",
+      "group_zh": "东南亚"
+    },
+    "heritage_khoisan": {
+      "zh": "科伊桑",
+      "group": "heritage_group_african",
+      "group_zh": "非洲"
+    },
+    "heritage_kipchak": {
+      "zh": "钦察",
+      "group": "heritage_group_central_asian",
+      "group_zh": "中亚"
+    },
+    "heritage_kordofanian": {
+      "zh": "科尔多凡",
+      "group": "heritage_group_african",
+      "group_zh": "非洲"
+    },
+    "heritage_korean": {
+      "zh": "朝鲜",
+      "group": "heritage_group_east_asian",
+      "group_zh": "东亚"
+    },
+    "heritage_kurdish": {
+      "zh": "库尔德",
+      "group": "heritage_group_middle_eastern",
+      "group_zh": "中东"
+    },
+    "heritage_latin_american_settler": {
+      "zh": "拉美移民",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_magyar": {
+      "zh": "马扎尔",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_manchu": {
+      "zh": "满",
+      "group": "heritage_group_north_asian",
+      "group_zh": "北亚"
+    },
+    "heritage_melanesian": {
+      "zh": "美拉尼西亚",
+      "group": "heritage_group_indigenous_oceanic",
+      "group_zh": "大洋洲原住民"
+    },
+    "heritage_mesoamerican": {
+      "zh": "美索美洲",
+      "group": "heritage_group_indigenous_american",
+      "group_zh": "美洲原住民"
+    },
+    "heritage_miao": {
+      "zh": "苗",
+      "group": "heritage_group_east_asian",
+      "group_zh": "东亚"
+    },
+    "heritage_micronesian": {
+      "zh": "密克罗尼西亚",
+      "group": "heritage_group_indigenous_oceanic",
+      "group_zh": "大洋洲原住民"
+    },
+    "heritage_mongolian": {
+      "zh": "蒙古",
+      "group": "heritage_group_north_asian",
+      "group_zh": "北亚"
+    },
+    "heritage_netherlandish": {
+      "zh": "尼德兰",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_nilotic": {
+      "zh": "尼罗",
+      "group": "heritage_group_african",
+      "group_zh": "非洲"
+    },
+    "heritage_nordic": {
+      "zh": "北欧",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_north_american_settler": {
+      "zh": "北美移民",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_north_caucasian": {
+      "zh": "北高加索",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_northwest_coast_indian": {
+      "zh": "西北海岸印第安",
+      "group": "heritage_group_indigenous_american",
+      "group_zh": "美洲原住民"
+    },
+    "heritage_oceanic_settler": {
+      "zh": "大洋洲移民",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_patagonian": {
+      "zh": "巴塔哥尼亚",
+      "group": "heritage_group_indigenous_american",
+      "group_zh": "美洲原住民"
+    },
+    "heritage_persian": {
+      "zh": "波斯",
+      "group": "heritage_group_middle_eastern",
+      "group_zh": "中东"
+    },
+    "heritage_plains_indian": {
+      "zh": "大平原印第安",
+      "group": "heritage_group_indigenous_american",
+      "group_zh": "美洲原住民"
+    },
+    "heritage_plateau_indian": {
+      "zh": "高原印第安",
+      "group": "heritage_group_indigenous_american",
+      "group_zh": "美洲原住民"
+    },
+    "heritage_polynesian": {
+      "zh": "波利尼西亚",
+      "group": "heritage_group_indigenous_oceanic",
+      "group_zh": "大洋洲原住民"
+    },
+    "heritage_promethean": {
+      "zh": "普罗米修斯",
+      "group": "heritage_group_promethean",
+      "group_zh": "普罗米修斯"
+    },
+    "heritage_rajasthani": {
+      "zh": "拉贾斯坦",
+      "group": "heritage_group_south_asian",
+      "group_zh": "南亚"
+    },
+    "heritage_romanian": {
+      "zh": "罗马尼亚",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_sahelian": {
+      "zh": "萨赫勒",
+      "group": "heritage_group_african",
+      "group_zh": "非洲"
+    },
+    "heritage_sami": {
+      "zh": "萨米",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_sephardic": {
+      "zh": "塞法迪犹太",
+      "group": "heritage_group_middle_eastern",
+      "group_zh": "中东"
+    },
+    "heritage_siberian": {
+      "zh": "西伯利亚",
+      "group": "heritage_group_north_asian",
+      "group_zh": "北亚"
+    },
+    "heritage_somali": {
+      "zh": "索马里",
+      "group": "heritage_group_african",
+      "group_zh": "非洲"
+    },
+    "heritage_south_slavic": {
+      "zh": "南斯拉夫",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_southeast_indian": {
+      "zh": "东南印第安",
+      "group": "heritage_group_indigenous_american",
+      "group_zh": "美洲原住民"
+    },
+    "heritage_southern_bantu": {
+      "zh": "南班图",
+      "group": "heritage_group_african",
+      "group_zh": "非洲"
+    },
+    "heritage_southwest_bantu": {
+      "zh": "西南班图",
+      "group": "heritage_group_african",
+      "group_zh": "非洲"
+    },
+    "heritage_southwest_indian": {
+      "zh": "西南印第安",
+      "group": "heritage_group_indigenous_american",
+      "group_zh": "美洲原住民"
+    },
+    "heritage_subarctic_indian": {
+      "zh": "亚北极印第安",
+      "group": "heritage_group_indigenous_american",
+      "group_zh": "美洲原住民"
+    },
+    "heritage_syriac": {
+      "zh": "亚述",
+      "group": "heritage_group_middle_eastern",
+      "group_zh": "中东"
+    },
+    "heritage_tai": {
+      "zh": "泰",
+      "group": "heritage_group_southeast_asian",
+      "group_zh": "东南亚"
+    },
+    "heritage_tajik": {
+      "zh": "塔吉克",
+      "group": "heritage_group_central_asian",
+      "group_zh": "中亚"
+    },
+    "heritage_tatar": {
+      "zh": "鞑靼",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_tibetan": {
+      "zh": "藏",
+      "group": "heritage_group_east_asian",
+      "group_zh": "东亚"
+    },
+    "heritage_turkmen": {
+      "zh": "土库曼",
+      "group": "heritage_group_central_asian",
+      "group_zh": "中亚"
+    },
+    "heritage_uighur": {
+      "zh": "维吾尔",
+      "group": "heritage_group_central_asian",
+      "group_zh": "中亚"
+    },
+    "heritage_uzbek": {
+      "zh": "乌兹别克",
+      "group": "heritage_group_central_asian",
+      "group_zh": "中亚"
+    },
+    "heritage_vietnamese": {
+      "zh": "越南",
+      "group": "heritage_group_southeast_asian",
+      "group_zh": "东南亚"
+    },
+    "heritage_volga_uralic": {
+      "zh": "伏尔加‑乌拉尔",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_west_slavic": {
+      "zh": "西斯拉夫",
+      "group": "heritage_group_european",
+      "group_zh": "欧洲"
+    },
+    "heritage_yi": {
+      "zh": "彝",
+      "group": "heritage_group_east_asian",
+      "group_zh": "东亚"
+    },
+    "heritage_zhuang": {
+      "zh": "壮",
+      "group": "heritage_group_east_asian",
+      "group_zh": "东亚"
+    }
+  },
+  "languages": {
+    "language_aboriginal": {
+      "zh": "澳洲土著语言",
+      "group": "language_group_pama_nyungan",
+      "group_zh": "帕马‑牛雅语系"
+    },
+    "language_adyghe": {
+      "zh": "阿迪格语",
+      "group": "language_group_circassic",
+      "group_zh": "西北高加索语系"
+    },
+    "language_afar": {
+      "zh": "阿法尔语",
+      "group": "language_group_kushitic",
+      "group_zh": "库施语族"
+    },
+    "language_ainu": {
+      "zh": "阿伊努语",
+      "group": "language_group_ainuic",
+      "group_zh": "阿伊努语"
+    },
+    "language_akan": {
+      "zh": "阿肯语",
+      "group": "language_group_kwa",
+      "group_zh": "克瓦语支"
+    },
+    "language_albanian": {
+      "zh": "阿尔巴尼亚语",
+      "group": "language_group_albanic",
+      "group_zh": "阿尔巴尼亚语族"
+    },
+    "language_algonquian": {
+      "zh": "阿尔冈昆语",
+      "group": "language_group_algic",
+      "group_zh": "阿尔吉克语系"
+    },
+    "language_amazonian": {
+      "zh": "亚马逊语",
+      "group": "language_group_tupian",
+      "group_zh": "图皮语系"
+    },
+    "language_amharic": {
+      "zh": "阿姆哈拉语",
+      "group": "language_group_semitic",
+      "group_zh": "闪语族"
+    },
+    "language_anglophone": {
+      "zh": "英语",
+      "group": "language_group_germanic",
+      "group_zh": "日耳曼语族"
+    },
+    "language_apachean": {
+      "zh": "阿帕奇语",
+      "group": "language_group_na_dene",
+      "group_zh": "纳‑德内语系"
+    },
+    "language_arabic": {
+      "zh": "阿拉伯语",
+      "group": "language_group_semitic",
+      "group_zh": "闪语族"
+    },
+    "language_aragonese": {
+      "zh": "阿拉贡语",
+      "group": "language_group_romance",
+      "group_zh": "罗曼语族"
+    },
+    "language_aramaic": {
+      "zh": "阿拉米语",
+      "group": "language_group_semitic",
+      "group_zh": "闪语族"
+    },
+    "language_armenian": {
+      "zh": "亚美尼亚语",
+      "group": "language_group_armenian",
+      "group_zh": "亚美尼亚语族"
+    },
+    "language_arpitan": {
+      "zh": "阿尔皮坦语",
+      "group": "language_group_romance",
+      "group_zh": "罗曼语族"
+    },
+    "language_asturleonese": {
+      "zh": "阿斯图尔‑莱昂语",
+      "group": "language_group_romance",
+      "group_zh": "罗曼语族"
+    },
+    "language_athabaskan": {
+      "zh": "阿萨巴斯卡语",
+      "group": "language_group_na_dene",
+      "group_zh": "纳‑德内语系"
+    },
+    "language_avaric": {
+      "zh": "阿瓦尔语",
+      "group": "language_group_caucasic",
+      "group_zh": "东北高加索语系"
+    },
+    "language_aymaran": {
+      "zh": "艾马拉语",
+      "group": "language_group_aymaran",
+      "group_zh": "艾马拉语系"
+    },
+    "language_bagirmi": {
+      "zh": "巴吉尔米语",
+      "group": "language_group_central_sudanic",
+      "group_zh": "中苏丹语"
+    },
+    "language_baltic": {
+      "zh": "波罗的语",
+      "group": "language_group_baltic",
+      "group_zh": "波罗的语族"
+    },
+    "language_baluchi": {
+      "zh": "俾路支语",
+      "group": "language_group_iranic",
+      "group_zh": "伊朗语族"
+    },
+    "language_basque": {
+      "zh": "巴斯克语",
+      "group": "language_group_vasconic",
+      "group_zh": "巴斯克语族"
+    },
+    "language_batak": {
+      "zh": "巴塔克语",
+      "group": "language_group_austronesian",
+      "group_zh": "南岛语系"
+    },
+    "language_beja": {
+      "zh": "贝贾语",
+      "group": "language_group_kushitic",
+      "group_zh": "库施语族"
+    },
+    "language_berber": {
+      "zh": "柏柏尔语",
+      "group": "language_group_berber",
+      "group_zh": "柏柏尔语族"
+    },
+    "language_beti": {
+      "zh": "贝蒂语",
+      "group": "language_group_bantu",
+      "group_zh": "班图语支"
+    },
+    "language_brythonic": {
+      "zh": "布立吞语支",
+      "group": "language_group_celtic",
+      "group_zh": "凯尔特语族"
+    },
+    "language_bulgarian": {
+      "zh": "保加利亚语",
+      "group": "language_group_slavic",
+      "group_zh": "斯拉夫语族"
+    },
+    "language_burmic": {
+      "zh": "缅语",
+      "group": "language_group_tibeto_burman",
+      "group_zh": "藏缅语族"
+    },
+    "language_buryat": {
+      "zh": "布里亚特语",
+      "group": "language_group_mongolic",
+      "group_zh": "蒙古语系"
+    },
+    "language_caddoan": {
+      "zh": "卡多语",
+      "group": "language_group_caddoan",
+      "group_zh": "卡多语系"
+    },
+    "language_cariban": {
+      "zh": "加勒比语",
+      "group": "language_group_cariban",
+      "group_zh": "加勒比语族"
+    },
+    "language_cham": {
+      "zh": "查姆",
+      "group": "language_group_austronesian",
+      "group_zh": "南岛语系"
+    },
+    "language_cherokee": {
+      "zh": "切罗基语",
+      "group": "language_group_iroquoian",
+      "group_zh": "易洛魁语系"
+    },
+    "language_chonan": {
+      "zh": "崇语",
+      "group": "language_group_chonan",
+      "group_zh": "崇语族"
+    },
+    "language_cree": {
+      "zh": "克里语",
+      "group": "language_group_algic",
+      "group_zh": "阿尔吉克语系"
+    },
+    "language_creek": {
+      "zh": "克里克语",
+      "group": "language_group_muskogean",
+      "group_zh": "穆斯科基语系"
+    },
+    "language_creole": {
+      "zh": "克里奥尔语",
+      "group": "language_group_romance",
+      "group_zh": "罗曼语族"
+    },
+    "language_dardic": {
+      "zh": "达尔德语",
+      "group": "language_group_indo_aryan",
+      "group_zh": "印度‑雅利安语支"
+    },
+    "language_dayak": {
+      "zh": "达雅语",
+      "group": "language_group_austronesian",
+      "group_zh": "南岛语系"
+    },
+    "language_dinka": {
+      "zh": "丁卡语",
+      "group": "language_group_nilotic",
+      "group_zh": "尼罗语支"
+    },
+    "language_dutch": {
+      "zh": "荷兰语",
+      "group": "language_group_germanic",
+      "group_zh": "日耳曼语族"
+    },
+    "language_east_slavic": {
+      "zh": "东斯拉夫语支",
+      "group": "language_group_slavic",
+      "group_zh": "斯拉夫语族"
+    },
+    "language_eastern_hindi": {
+      "zh": "东印地语",
+      "group": "language_group_indo_aryan",
+      "group_zh": "印度‑雅利安语支"
+    },
+    "language_eastern_romance": {
+      "zh": "东罗曼语支",
+      "group": "language_group_romance",
+      "group_zh": "罗曼语族"
+    },
+    "language_edo": {
+      "zh": "埃多语",
+      "group": "language_group_volta_niger",
+      "group_zh": "沃尔特‑尼日尔语支"
+    },
+    "language_equatorial_bantu": {
+      "zh": "赤道班图语",
+      "group": "language_group_bantu",
+      "group_zh": "班图语支"
+    },
+    "language_eskimoan": {
+      "zh": "爱斯基摩语",
+      "group": "language_group_eskaleut",
+      "group_zh": "爱斯基摩‑阿留申语系"
+    },
+    "language_esperanto": {
+      "zh": "世界语",
+      "group": "language_group_romance",
+      "group_zh": "罗曼语族"
+    },
+    "language_ewenic": {
+      "zh": "鄂温克语",
+      "group": "language_group_tungusic",
+      "group_zh": "通古斯语系"
+    },
+    "language_finnic": {
+      "zh": "芬兰语",
+      "group": "language_group_uralic",
+      "group_zh": "乌拉尔语系"
+    },
+    "language_fluvial_bantu": {
+      "zh": "河谷班图语",
+      "group": "language_group_bantu",
+      "group_zh": "班图语支"
+    },
+    "language_formosan": {
+      "zh": "台湾南岛语",
+      "group": "language_group_austronesian",
+      "group_zh": "南岛语系"
+    },
+    "language_francophone": {
+      "zh": "法语",
+      "group": "language_group_romance",
+      "group_zh": "罗曼语族"
+    },
+    "language_fulani": {
+      "zh": "富拉尼语",
+      "group": "language_group_senegambian",
+      "group_zh": "塞内冈比亚语支"
+    },
+    "language_fur": {
+      "zh": "富尔语",
+      "group": "language_group_furan",
+      "group_zh": "富尔语族"
+    },
+    "language_gaelic": {
+      "zh": "盖尔语",
+      "group": "language_group_celtic",
+      "group_zh": "凯尔特语族"
+    },
+    "language_galla": {
+      "zh": "加拉语",
+      "group": "language_group_kushitic",
+      "group_zh": "库施语族"
+    },
+    "language_gbe": {
+      "zh": "格贝语",
+      "group": "language_group_volta_niger",
+      "group_zh": "沃尔特‑尼日尔语支"
+    },
+    "language_georgian": {
+      "zh": "格鲁吉亚语",
+      "group": "language_group_kartvelian",
+      "group_zh": "卡特维尔语系"
+    },
+    "language_germanophone": {
+      "zh": "德语",
+      "group": "language_group_germanic",
+      "group_zh": "日耳曼语族"
+    },
+    "language_greek": {
+      "zh": "希腊语",
+      "group": "language_group_hellenic",
+      "group_zh": "希腊语族"
+    },
+    "language_guajiro": {
+      "zh": "瓜希罗语",
+      "group": "language_group_arawakan",
+      "group_zh": "阿拉瓦克语系"
+    },
+    "language_guarani": {
+      "zh": "瓜拉尼语",
+      "group": "language_group_tupian",
+      "group_zh": "图皮语系"
+    },
+    "language_hakka": {
+      "zh": "客家话",
+      "group": "language_group_sinitic",
+      "group_zh": "汉语族"
+    },
+    "language_hausa": {
+      "zh": "豪萨语",
+      "group": "language_group_chadic",
+      "group_zh": "乍得语族"
+    },
+    "language_hindustani": {
+      "zh": "印度斯坦语",
+      "group": "language_group_indo_aryan",
+      "group_zh": "印度‑雅利安语支"
+    },
+    "language_hispanophone": {
+      "zh": "西班牙语",
+      "group": "language_group_romance",
+      "group_zh": "罗曼语族"
+    },
+    "language_hmong": {
+      "zh": "苗语",
+      "group": "language_group_hmongic",
+      "group_zh": "苗瑶语族"
+    },
+    "language_hokan": {
+      "zh": "霍坎语",
+      "group": "language_group_hokan",
+      "group_zh": "霍坎语系"
+    },
+    "language_hopi": {
+      "zh": "霍皮语",
+      "group": "language_group_uto_aztecan",
+      "group_zh": "犹他‑阿兹特克语系"
+    },
+    "language_hungarian": {
+      "zh": "匈牙利语",
+      "group": "language_group_uralic",
+      "group_zh": "乌拉尔语系"
+    },
+    "language_ibibio": {
+      "zh": "伊比比奥语",
+      "group": "language_group_benue_congo",
+      "group_zh": "贝努埃‑刚果语支"
+    },
+    "language_igbo": {
+      "zh": "伊博语",
+      "group": "language_group_volta_niger",
+      "group_zh": "沃尔特‑尼日尔语支"
+    },
+    "language_iroquoian": {
+      "zh": "易洛魁语",
+      "group": "language_group_iroquoian",
+      "group_zh": "易洛魁语系"
+    },
+    "language_italian": {
+      "zh": "意大利语",
+      "group": "language_group_romance",
+      "group_zh": "罗曼语族"
+    },
+    "language_japanese": {
+      "zh": "日语",
+      "group": "language_group_japonic",
+      "group_zh": "日本语系"
+    },
+    "language_jurchenic": {
+      "zh": "女真语",
+      "group": "language_group_tungusic",
+      "group_zh": "通古斯语系"
+    },
+    "language_kachinic": {
+      "zh": "克钦语",
+      "group": "language_group_tibeto_burman",
+      "group_zh": "藏缅语族"
+    },
+    "language_kanuri": {
+      "zh": "卡努里语",
+      "group": "language_group_saharan",
+      "group_zh": "撒哈拉语族"
+    },
+    "language_karenic": {
+      "zh": "克伦语",
+      "group": "language_group_tibeto_burman",
+      "group_zh": "藏缅语族"
+    },
+    "language_karluk": {
+      "zh": "葛逻禄语支",
+      "group": "language_group_turkic",
+      "group_zh": "突厥语系"
+    },
+    "language_kavango": {
+      "zh": "卡万戈语",
+      "group": "language_group_bantu",
+      "group_zh": "班图语支"
+    },
+    "language_khmeric": {
+      "zh": "高棉语",
+      "group": "language_group_austroasiatic",
+      "group_zh": "南亚语系"
+    },
+    "language_khmuic": {
+      "zh": "克木语",
+      "group": "language_group_austroasiatic",
+      "group_zh": "南亚语系"
+    },
+    "language_khoisan": {
+      "zh": "科伊桑语",
+      "group": "language_group_khoisan",
+      "group_zh": "科伊桑语系"
+    },
+    "language_kikuyu": {
+      "zh": "基库尤语",
+      "group": "language_group_bantu",
+      "group_zh": "班图语支"
+    },
+    "language_kipchak": {
+      "zh": "钦察语",
+      "group": "language_group_turkic",
+      "group_zh": "突厥语系"
+    },
+    "language_kissi": {
+      "zh": "基西语",
+      "group": "language_group_mal",
+      "group_zh": "马尔语族"
+    },
+    "language_kongo": {
+      "zh": "刚果语",
+      "group": "language_group_bantu",
+      "group_zh": "班图语支"
+    },
+    "language_kordofanian": {
+      "zh": "科尔多凡语",
+      "group": "language_group_kordofanian",
+      "group_zh": "科尔多凡语族"
+    },
+    "language_korean": {
+      "zh": "朝鲜语",
+      "group": "language_group_koreanic",
+      "group_zh": "朝鲜语"
+    },
+    "language_kru": {
+      "zh": "克鲁语",
+      "group": "language_group_kru",
+      "group_zh": "克鲁语支"
+    },
+    "language_kurdish": {
+      "zh": "库尔德语",
+      "group": "language_group_iranic",
+      "group_zh": "伊朗语族"
+    },
+    "language_lacustrine_bantu": {
+      "zh": "大湖班图语",
+      "group": "language_group_bantu",
+      "group_zh": "班图语支"
+    },
+    "language_ladino": {
+      "zh": "拉迪诺语",
+      "group": "language_group_romance",
+      "group_zh": "罗曼语族"
+    },
+    "language_laotian": {
+      "zh": "老挝语",
+      "group": "language_group_daic",
+      "group_zh": "壮侗语系"
+    },
+    "language_luba": {
+      "zh": "卢巴语",
+      "group": "language_group_bantu",
+      "group_zh": "班图语支"
+    },
+    "language_lunda": {
+      "zh": "隆达语",
+      "group": "language_group_bantu",
+      "group_zh": "班图语支"
+    },
+    "language_luo": {
+      "zh": "卢奥语",
+      "group": "language_group_nilotic",
+      "group_zh": "尼罗语支"
+    },
+    "language_luoravetlan": {
+      "zh": "楚科奇语",
+      "group": "language_group_luoravetlan",
+      "group_zh": "楚科奇语系"
+    },
+    "language_lusophone": {
+      "zh": "葡萄牙语",
+      "group": "language_group_romance",
+      "group_zh": "罗曼语族"
+    },
+    "language_maa": {
+      "zh": "马赛语",
+      "group": "language_group_nilotic",
+      "group_zh": "尼罗语支"
+    },
+    "language_magadhan": {
+      "zh": "摩揭陀语",
+      "group": "language_group_indo_aryan",
+      "group_zh": "印度‑雅利安语支"
+    },
+    "language_makua": {
+      "zh": "马库阿语",
+      "group": "language_group_bantu",
+      "group_zh": "班图语支"
+    },
+    "language_malagasy": {
+      "zh": "马达加斯加语",
+      "group": "language_group_austronesian",
+      "group_zh": "南岛语系"
+    },
+    "language_malay": {
+      "zh": "马来语",
+      "group": "language_group_austronesian",
+      "group_zh": "南岛语系"
+    },
+    "language_mandarin": {
+      "zh": "官话",
+      "group": "language_group_sinitic",
+      "group_zh": "汉语族"
+    },
+    "language_mande": {
+      "zh": "曼德语",
+      "group": "language_group_mande",
+      "group_zh": "曼德语族"
+    },
+    "language_manding": {
+      "zh": "曼丁语支",
+      "group": "language_group_mande",
+      "group_zh": "曼德语族"
+    },
+    "language_mari": {
+      "zh": "马里语",
+      "group": "language_group_uralic",
+      "group_zh": "乌拉尔语系"
+    },
+    "language_mayan": {
+      "zh": "玛雅语",
+      "group": "language_group_mayan",
+      "group_zh": "玛雅语系"
+    },
+    "language_meitei": {
+      "zh": "梅泰语",
+      "group": "language_group_tibeto_burman",
+      "group_zh": "藏缅语族"
+    },
+    "language_melanesian": {
+      "zh": "美拉尼西亚语",
+      "group": "language_group_austronesian",
+      "group_zh": "南岛语系"
+    },
+    "language_metis": {
+      "zh": "梅蒂语",
+      "group": "language_group_romance",
+      "group_zh": "罗曼语族"
+    },
+    "language_micronesian": {
+      "zh": "密克罗尼西亚语",
+      "group": "language_group_austronesian",
+      "group_zh": "南岛语系"
+    },
+    "language_min": {
+      "zh": "闽语",
+      "group": "language_group_sinitic",
+      "group_zh": "汉语族"
+    },
+    "language_miskito": {
+      "zh": "米斯基托语",
+      "group": "language_group_misumalpan",
+      "group_zh": "米苏马尔潘语系"
+    },
+    "language_mixtecan": {
+      "zh": "米斯特克语",
+      "group": "language_group_oto_manguean",
+      "group_zh": "奥托‑曼格安语系"
+    },
+    "language_mizo": {
+      "zh": "米佐语",
+      "group": "language_group_tibeto_burman",
+      "group_zh": "藏缅语族"
+    },
+    "language_moluccan": {
+      "zh": "摩鹿加语",
+      "group": "language_group_austronesian",
+      "group_zh": "南岛语系"
+    },
+    "language_mongo": {
+      "zh": "蒙戈语",
+      "group": "language_group_bantu",
+      "group_zh": "班图语支"
+    },
+    "language_mongolian": {
+      "zh": "蒙古语",
+      "group": "language_group_mongolic",
+      "group_zh": "蒙古语系"
+    },
+    "language_monic": {
+      "zh": "孟语",
+      "group": "language_group_austroasiatic",
+      "group_zh": "南亚语系"
+    },
+    "language_mordvinic": {
+      "zh": "莫尔多瓦语",
+      "group": "language_group_uralic",
+      "group_zh": "乌拉尔语系"
+    },
+    "language_mossi": {
+      "zh": "莫西语",
+      "group": "language_group_gur",
+      "group_zh": "古尔语支"
+    },
+    "language_muiscan": {
+      "zh": "穆伊斯卡语",
+      "group": "language_group_chibchan",
+      "group_zh": "奇布查语系"
+    },
+    "language_naga": {
+      "zh": "纳加语",
+      "group": "language_group_tibeto_burman",
+      "group_zh": "藏缅语族"
+    },
+    "language_nahuan": {
+      "zh": "纳瓦语",
+      "group": "language_group_uto_aztecan",
+      "group_zh": "犹他‑阿兹特克语系"
+    },
+    "language_nguni": {
+      "zh": "恩古尼语",
+      "group": "language_group_bantu",
+      "group_zh": "班图语支"
+    },
+    "language_nilotic": {
+      "zh": "尼罗语",
+      "group": "language_group_nilotic",
+      "group_zh": "尼罗语支"
+    },
+    "language_northwestern_indic": {
+      "zh": "西北印度语支",
+      "group": "language_group_indo_aryan",
+      "group_zh": "印度‑雅利安语支"
+    },
+    "language_nuer": {
+      "zh": "努尔语",
+      "group": "language_group_nilotic",
+      "group_zh": "尼罗语支"
+    },
+    "language_numic": {
+      "zh": "努米克语",
+      "group": "language_group_uto_aztecan",
+      "group_zh": "犹他‑阿兹特克语系"
+    },
+    "language_nyamwezi": {
+      "zh": "尼亚姆韦齐语",
+      "group": "language_group_bantu",
+      "group_zh": "班图语支"
+    },
+    "language_nyasa": {
+      "zh": "尼亚萨语",
+      "group": "language_group_bantu",
+      "group_zh": "班图语支"
+    },
+    "language_occitano_romance": {
+      "zh": "奥克‑罗曼语支",
+      "group": "language_group_romance",
+      "group_zh": "罗曼语族"
+    },
+    "language_oghuric": {
+      "zh": "乌古尔语支",
+      "group": "language_group_turkic",
+      "group_zh": "突厥语系"
+    },
+    "language_oghuz": {
+      "zh": "乌古斯语支",
+      "group": "language_group_turkic",
+      "group_zh": "突厥语系"
+    },
+    "language_ossetic": {
+      "zh": "奥塞梯语",
+      "group": "language_group_iranic",
+      "group_zh": "伊朗语族"
+    },
+    "language_pahari": {
+      "zh": "帕哈里语",
+      "group": "language_group_indo_aryan",
+      "group_zh": "印度‑雅利安语支"
+    },
+    "language_pashto": {
+      "zh": "普什图语",
+      "group": "language_group_iranic",
+      "group_zh": "伊朗语族"
+    },
+    "language_patois": {
+      "zh": "牙买加方言",
+      "group": "language_group_germanic",
+      "group_zh": "日耳曼语族"
+    },
+    "language_permic": {
+      "zh": "彼尔姆语",
+      "group": "language_group_uralic",
+      "group_zh": "乌拉尔语系"
+    },
+    "language_persian": {
+      "zh": "波斯语",
+      "group": "language_group_iranic",
+      "group_zh": "伊朗语族"
+    },
+    "language_philippinic": {
+      "zh": "菲律宾语",
+      "group": "language_group_austronesian",
+      "group_zh": "南岛语系"
+    },
+    "language_piman": {
+      "zh": "皮马语",
+      "group": "language_group_uto_aztecan",
+      "group_zh": "犹他‑阿兹特克语系"
+    },
+    "language_polynesian": {
+      "zh": "波利尼西亚语",
+      "group": "language_group_austronesian",
+      "group_zh": "南岛语系"
+    },
+    "language_promethean": {
+      "zh": "普罗米修斯语",
+      "group": "language_group_promethean",
+      "group_zh": "普罗米修斯语"
+    },
+    "language_quechuan": {
+      "zh": "克丘亚语",
+      "group": "language_group_quechuan",
+      "group_zh": "克丘亚语系"
+    },
+    "language_ryukyuan": {
+      "zh": "琉球语",
+      "group": "language_group_japonic",
+      "group_zh": "日本语系"
+    },
+    "language_sahaptian": {
+      "zh": "萨哈普廷语",
+      "group": "language_group_penutian",
+      "group_zh": "佩纽蒂语系"
+    },
+    "language_salish": {
+      "zh": "萨利什语",
+      "group": "language_group_salishan",
+      "group_zh": "萨利希语系"
+    },
+    "language_sami": {
+      "zh": "萨米语",
+      "group": "language_group_uralic",
+      "group_zh": "乌拉尔语系"
+    },
+    "language_sara": {
+      "zh": "萨拉语",
+      "group": "language_group_central_sudanic",
+      "group_zh": "中苏丹语"
+    },
+    "language_scandinavian": {
+      "zh": "斯堪的纳维亚语支",
+      "group": "language_group_germanic",
+      "group_zh": "日耳曼语族"
+    },
+    "language_senufo": {
+      "zh": "塞努福语",
+      "group": "language_group_senufic",
+      "group_zh": "塞努福语族"
+    },
+    "language_shan": {
+      "zh": "掸语",
+      "group": "language_group_daic",
+      "group_zh": "壮侗语系"
+    },
+    "language_shona": {
+      "zh": "绍纳语",
+      "group": "language_group_bantu",
+      "group_zh": "班图语支"
+    },
+    "language_siamese": {
+      "zh": "暹罗语",
+      "group": "language_group_daic",
+      "group_zh": "壮侗语系"
+    },
+    "language_siberian": {
+      "zh": "西伯利亚语",
+      "group": "language_group_turkic",
+      "group_zh": "突厥语系"
+    },
+    "language_sidama": {
+      "zh": "锡达莫语",
+      "group": "language_group_kushitic",
+      "group_zh": "库施语族"
+    },
+    "language_siouan": {
+      "zh": "苏语",
+      "group": "language_group_siouan",
+      "group_zh": "苏语系"
+    },
+    "language_slovene": {
+      "zh": "斯洛文尼亚语",
+      "group": "language_group_slavic",
+      "group_zh": "斯拉夫语族"
+    },
+    "language_somali": {
+      "zh": "索马里语",
+      "group": "language_group_kushitic",
+      "group_zh": "库施语族"
+    },
+    "language_songhai": {
+      "zh": "桑海语",
+      "group": "language_group_songhai",
+      "group_zh": "桑海语族"
+    },
+    "language_sotho": {
+      "zh": "索托语",
+      "group": "language_group_bantu",
+      "group_zh": "班图语支"
+    },
+    "language_south_central": {
+      "zh": "中南达罗毗荼语",
+      "group": "language_group_dravidian",
+      "group_zh": "达罗毗荼语系"
+    },
+    "language_south_slavic": {
+      "zh": "南斯拉夫语支",
+      "group": "language_group_slavic",
+      "group_zh": "斯拉夫语族"
+    },
+    "language_southern_indic": {
+      "zh": "南印度语支",
+      "group": "language_group_indo_aryan",
+      "group_zh": "印度‑雅利安语支"
+    },
+    "language_swahili": {
+      "zh": "斯瓦希里语",
+      "group": "language_group_bantu",
+      "group_zh": "班图语支"
+    },
+    "language_tabari": {
+      "zh": "塔巴里语",
+      "group": "language_group_iranic",
+      "group_zh": "伊朗语族"
+    },
+    "language_takama": {
+      "zh": "塔卡马语",
+      "group": "language_group_bantu",
+      "group_zh": "班图语支"
+    },
+    "language_tamil_tulu": {
+      "zh": "泰米尔‑图卢语",
+      "group": "language_group_dravidian",
+      "group_zh": "达罗毗荼语系"
+    },
+    "language_tarascan": {
+      "zh": "塔拉斯卡语",
+      "group": "language_group_tarascan",
+      "group_zh": "塔拉斯卡语"
+    },
+    "language_tebu": {
+      "zh": "特达语",
+      "group": "language_group_saharan",
+      "group_zh": "撒哈拉语族"
+    },
+    "language_tibetan": {
+      "zh": "藏语",
+      "group": "language_group_tibeto_burman",
+      "group_zh": "藏缅语族"
+    },
+    "language_tigrinya": {
+      "zh": "提格雷语",
+      "group": "language_group_semitic",
+      "group_zh": "闪语族"
+    },
+    "language_tiv": {
+      "zh": "蒂夫语",
+      "group": "language_group_bantu",
+      "group_zh": "班图语支"
+    },
+    "language_tonga": {
+      "zh": "通加语",
+      "group": "language_group_bantu",
+      "group_zh": "班图语支"
+    },
+    "language_tupi": {
+      "zh": "图皮语",
+      "group": "language_group_tupian",
+      "group_zh": "图皮语系"
+    },
+    "language_ugric": {
+      "zh": "乌戈尔语支",
+      "group": "language_group_uralic",
+      "group_zh": "乌拉尔语系"
+    },
+    "language_umbundu": {
+      "zh": "翁本杜语",
+      "group": "language_group_bantu",
+      "group_zh": "班图语支"
+    },
+    "language_vainakh": {
+      "zh": "纳赫语支",
+      "group": "language_group_caucasic",
+      "group_zh": "东北高加索语系"
+    },
+    "language_vietic": {
+      "zh": "越南语",
+      "group": "language_group_austroasiatic",
+      "group_zh": "南亚语系"
+    },
+    "language_west_slavic": {
+      "zh": "西斯拉夫语支",
+      "group": "language_group_slavic",
+      "group_zh": "斯拉夫语族"
+    },
+    "language_western_indic": {
+      "zh": "西印度语支",
+      "group": "language_group_indo_aryan",
+      "group_zh": "印度‑雅利安语支"
+    },
+    "language_wolof": {
+      "zh": "沃洛夫语",
+      "group": "language_group_senegambian",
+      "group_zh": "塞内冈比亚语支"
+    },
+    "language_yao": {
+      "zh": "约奥语",
+      "group": "language_group_bantu",
+      "group_zh": "班图语支"
+    },
+    "language_yi": {
+      "zh": "彝语",
+      "group": "language_group_tibeto_burman",
+      "group_zh": "藏缅语族"
+    },
+    "language_yiddish": {
+      "zh": "意第绪语",
+      "group": "language_group_germanic",
+      "group_zh": "日耳曼语族"
+    },
+    "language_yoruba": {
+      "zh": "约鲁巴语",
+      "group": "language_group_volta_niger",
+      "group_zh": "沃尔特‑尼日尔语支"
+    },
+    "language_yue": {
+      "zh": "粤语",
+      "group": "language_group_sinitic",
+      "group_zh": "汉语族"
+    },
+    "language_zande": {
+      "zh": "阿赞德语",
+      "group": "language_group_ubangian",
+      "group_zh": "乌班吉语支"
+    },
+    "language_zapotecan": {
+      "zh": "萨波特克语",
+      "group": "language_group_oto_manguean",
+      "group_zh": "奥托‑曼格安语系"
+    },
+    "language_zhuang": {
+      "zh": "壮语",
+      "group": "language_group_daic",
+      "group_zh": "壮侗语系"
+    }
+  }
+}

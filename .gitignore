@@ -34,6 +34,8 @@ tools/*
 !tools/build_food_zones.py
 !tools/build_province_grid.py
 !tools/build_life_db.py
+!tools/build_culture_traits.py
+!tools/build_food_heritages.py
 !tools/audit_life_db.py
 !tools/gen_country_sphere.py
 !tools/test_style_sphere.py

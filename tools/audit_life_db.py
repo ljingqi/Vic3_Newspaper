@@ -73,31 +73,54 @@ def audit_shard(path):
     with open(path, encoding="utf-8") as fp:
         doc = json.load(fp)
 
-    # 食物表专项审计
-    if os.path.basename(path) == "food_cuisine.json" or (
-        isinstance(doc.get("zones"), dict)
-        and any(isinstance(v, dict) and "banks" in v for v in doc["zones"].values())
-    ):
-        for zid, z in (doc.get("zones") or {}).items():
-            for slot, arr in (z.get("banks") or {}).items():
-                tiers_hi = 0
-                for i, e in enumerate(arr):
-                    d = str(e.get("d") or "")
-                    tag = f"food.{zid}.{slot}[{i}]"
-                    if not d or YEAR_RE.search(d):
-                        errs.append(f"{tag}: 缺 d 或含四位年份 ({d})")
-                    if PLACEHOLDER_RE.search(d):
-                        errs.append(f"{tag}: 含模板占位词 ({d})")
-                    t = e.get("tier") or 1
-                    tm = e.get("tier_max")
-                    if tm is not None and tm < t:
-                        errs.append(f"{tag}: tier_max({tm}) < tier({t})")
-                    if POVERTY_FOOD_RE.search(d) and (tm is None or tm > 2):
-                        errs.append(f"{tag}: 赤贫食物缺 tier_max<=2 ({d})")
-                    if t >= 4:
-                        tiers_hi += 1
-                if slot in ("grain", "meat", "veg") and tiers_hi == 0:
-                    warns.append(f"food.{zid}.{slot}: 缺 T4+ 高档菜品")
+    # 食物表专项审计 (支持 food_cuisine.json / food_heritages.json / food_src/heritages_*.json)
+    bn = os.path.basename(path)
+    is_food = (
+        bn in ("food_cuisine.json", "food_heritages.json")
+        or bn.startswith("heritages_")
+        or (isinstance(doc.get("heritages"), dict))
+        or (
+            isinstance(doc.get("zones"), dict)
+            and any(isinstance(v, dict) and "banks" in v for v in doc["zones"].values())
+        )
+    )
+    if is_food:
+        _VALID_BANS = {"pork", "alcohol", "beef", None, ""}
+        _FOOD_SLOTS = {"grain", "meat", "fish", "veg", "fruit", "dairy", "tea", "drink_fest"}
+
+        def _audit_food_bank_map(prefix, bank_map):
+            for gid, g in (bank_map or {}).items():
+                if not isinstance(g, dict) or "banks" not in g:
+                    continue
+                for slot, arr in (g.get("banks") or {}).items():
+                    if slot not in _FOOD_SLOTS:
+                        errs.append(f"food.{prefix}.{gid}: 非法槽位 {slot}")
+                        continue
+                    tiers_hi = 0
+                    for i, e in enumerate(arr or []):
+                        d = str(e.get("d") or "")
+                        tag = f"food.{prefix}.{gid}.{slot}[{i}]"
+                        if not d or YEAR_RE.search(d):
+                            errs.append(f"{tag}: 缺 d 或含四位年份 ({d})")
+                        if PLACEHOLDER_RE.search(d):
+                            errs.append(f"{tag}: 含模板占位词 ({d})")
+                        t = e.get("tier") or 1
+                        tm = e.get("tier_max")
+                        if tm is not None and tm < t:
+                            errs.append(f"{tag}: tier_max({tm}) < tier({t})")
+                        if POVERTY_FOOD_RE.search(d) and (tm is None or tm > 2):
+                            errs.append(f"{tag}: 赤贫食物缺 tier_max<=2 ({d})")
+                        ban = e.get("ban")
+                        if not isinstance(ban, (str, type(None))) or ban not in _VALID_BANS:
+                            errs.append(f"{tag}: 非法 ban 值 ({ban!r})")
+                        if t >= 4:
+                            tiers_hi += 1
+                    if slot in ("grain", "meat", "veg") and tiers_hi == 0:
+                        warns.append(f"food.{prefix}.{gid}.{slot}: 缺 T4+ 高档菜品")
+
+        _audit_food_bank_map("zones", doc.get("zones"))
+        _audit_food_bank_map("heritages", doc.get("heritages"))
+        _audit_food_bank_map("cultures", doc.get("cultures"))
         return errs, warns
 
     signals, techs, good_ok = _load_meta()

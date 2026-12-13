@@ -6488,16 +6488,127 @@ def _food_flavor_lines_legacy(goods, year=None, religion=None, seed_key="",
 # ===========================================================================
 
 _FOOD_JSON_CACHE = None
+_CULTURE_TRAITS_JSON_CACHE = None
+
+
+def _load_culture_traits_json():
+    """读取 data/culture_traits.json (惰性缓存; 失败回退空)。"""
+    global _CULTURE_TRAITS_JSON_CACHE
+    if _CULTURE_TRAITS_JSON_CACHE is None:
+        p = os.path.join(SCRIPT_DIR, "data", "culture_traits.json")
+        try:
+            with open(p, encoding="utf-8") as fp:
+                _CULTURE_TRAITS_JSON_CACHE = json.load(fp) or {}
+        except Exception:
+            _CULTURE_TRAITS_JSON_CACHE = {}
+    return _CULTURE_TRAITS_JSON_CACHE
+
+
+def culture_heritage_key(culture_key):
+    """文化键 → V3 遗产特质键 (如 breton → heritage_gallic); 缺席返回 None。"""
+    if not culture_key:
+        return None
+    ct = _load_culture_traits_json().get("cultures") or {}
+    rec = ct.get(str(culture_key))
+    return rec.get("heritage") if isinstance(rec, dict) else None
+
+
+def culture_language_info(culture_key):
+    """文化键 → {key, zh, group, group_zh} 语言特质信息; 缺席返回 None。"""
+    if not culture_key:
+        return None
+    doc = _load_culture_traits_json()
+    rec = (doc.get("cultures") or {}).get(str(culture_key))
+    if not isinstance(rec, dict):
+        return None
+    lkey = rec.get("language")
+    if not lkey:
+        return None
+    lmeta = (doc.get("languages") or {}).get(lkey) or {}
+    return {
+        "key": lkey,
+        "zh": rec.get("lang_zh") or lmeta.get("zh") or lkey,
+        "group": lmeta.get("group"),
+        "group_zh": lmeta.get("group_zh") or "",
+    }
+
+
+def culture_key_from_zh(name):
+    """中文文化名 → 文化键 (用于旧 raw JSON 回退推导官方语言); 精确匹配。"""
+    if not name:
+        return None
+    target = str(name).strip()
+    if target.endswith("人") and len(target) > 1:
+        target_no_ren = target[:-1]
+    else:
+        target_no_ren = target
+    ct = _load_culture_traits_json().get("cultures") or {}
+    if target in ct:
+        return target
+    for ck, rec in ct.items():
+        zh = (rec or {}).get("zh")
+        if zh and (zh == target or zh == target_no_ren):
+            return ck
+    return None
+
+
+def official_languages_from_cultures(primary_cultures):
+    """主体文化列表 (键/中文名/dict) → 去重后的国家官方语言列表。"""
+    out = []
+    seen = set()
+    for item in (primary_cultures or []):
+        ck = None
+        if isinstance(item, dict):
+            ck = item.get("key") or culture_key_from_zh(item.get("name"))
+        elif isinstance(item, str):
+            ck = culture_key_from_zh(item)
+        info = culture_language_info(ck) if ck else None
+        if not info:
+            continue
+        sig = (info["key"], info["zh"])
+        if sig in seen:
+            continue
+        seen.add(sig)
+        out.append(info)
+    return out
+
+
+def language_relation_text(culture_key, official_langs, *, show_same=False):
+    """计算人群母语与国家官方语言的语系关系自然语言描述。
+
+    show_same=False 时同语人群返回空串 (零冗余);
+    同化等板块传 show_same=True 可显式输出同语事实。"""
+    info = culture_language_info(culture_key)
+    if not info or not info.get("zh"):
+        return ""
+    ozh_list = [x.get("zh") for x in (official_langs or []) if isinstance(x, dict) and x.get("zh")]
+    okeys = {x.get("key") for x in (official_langs or []) if isinstance(x, dict) and x.get("key")}
+    ogroups = {x.get("group") for x in (official_langs or []) if isinstance(x, dict) and x.get("group")}
+    off_str = "、".join(ozh_list)
+    if not okeys:
+        return f"母语为{info['zh']}"
+    if info["key"] in okeys and info["zh"] in ozh_list:
+        return f"母语为{info['zh']}，与国家官方语言一致" if show_same else ""
+    if info["key"] in okeys:
+        return f"母语为{info['zh']}，与国家官方语言{off_str}同源互通"
+    if info.get("group") and info["group"] in ogroups:
+        g_zh = info.get("group_zh") or "同一语族"
+        return f"母语为{info['zh']}，与国家官方语言{off_str}同属{g_zh}"
+    g_zh = info.get("group_zh")
+    if g_zh:
+        return f"母语为{info['zh']}（属{g_zh}），与国家官方语言{off_str}分属不同语系"
+    return f"母语为{info['zh']}，与国家官方语言{off_str}不同"
 
 
 def _load_food_json():
-    """读取 data/food_cuisine.json + data/food_zones.json (惰性缓存; 失败回退空)。"""
+    """读取 data/food_cuisine.json + data/food_zones.json + data/food_heritages.json (惰性缓存; 失败回退空)。"""
     global _FOOD_JSON_CACHE
     if _FOOD_JSON_CACHE is None:
         data = {}
         base = os.path.join(SCRIPT_DIR, "data")
         for fn, key in (("food_cuisine.json", "cuisine"),
-                        ("food_zones.json", "zones")):
+                        ("food_zones.json", "zones"),
+                        ("food_heritages.json", "heritages")):
             p = os.path.join(base, fn)
             try:
                 with open(p, encoding="utf-8") as fp:
@@ -6730,8 +6841,16 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
             region_name=region_name, month=month)
 
     cult = (cuisine.get("cultures") or {}).get(culture_key)
+    hkey = culture_heritage_key(culture_key)
+    her_table = (fd.get("heritages") or {}).get("heritages") or cuisine.get("heritages") or {}
+    her_obj = her_table.get(hkey) if hkey else None
     avoid = list((cult.get("avoid") or []) if isinstance(cult, dict) else ())
+    if isinstance(her_obj, dict) and her_obj.get("avoid"):
+        for tok in her_obj.get("avoid") or []:
+            if tok not in avoid:
+                avoid.append(tok)
     cbanks = (cult.get("banks") or {}) if isinstance(cult, dict) else {}
+    hbanks = (her_obj.get("banks") or {}) if isinstance(her_obj, dict) else {}
     drink_dairy = ((cuisine.get("religions") or {}).get(religion or "", {})
                    .get("drink_mode") == "dairy")
     tier = _tier_of(sol)
@@ -6764,9 +6883,13 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
         return out
 
     def pool(slot):
-        """民系池优先: 民系池在该槽位有合格条目则只用民系池, 否则回落生态池。"""
+        """三级查表: 民系专池 → 遗产共享池 (heritage_*) → 地理生态池。"""
         if cbanks.get(slot):
             out = _gate(cbanks.get(slot))
+            if out:
+                return out
+        if hbanks.get(slot):
+            out = _gate(hbanks.get(slot))
             if out:
                 return out
         return _gate(banks.get(slot))
