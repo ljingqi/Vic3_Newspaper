@@ -1228,6 +1228,10 @@ def _facts_homefront(m, data):
             for s in soldiers[:3] if s.get("state_name") or s.get("state")))
         if st:
             lines.append("士兵所在州：" + "、".join(st) + "。")
+    _hf_dec = journal.format_state_decrees_line(
+        data, categories=("military", "order", "relief"), label="后方相关州法令")
+    if _hf_dec:
+        lines.append(_hf_dec.lstrip("- ").rstrip("。") + "。")
     ck = next((p.get("culture_key") for p in fam if p.get("culture_key")), None)
     blk = _mag_person_names(data, "war_family", [("留守军属", ck)],
                             soldier=True)
@@ -1408,6 +1412,9 @@ def _facts_decrees(m, data):
             lines.append(head + "：" + "、".join(party_bits) + "。")
     # 本报告年新增修正案素材 (既有附则只进报纸程序端附刊, 不进新闻素材), 无则省
     lines.extend(journal.amendment_fact_lines(data, only_new=True))
+    _st_dec = journal.format_state_decrees_line(data, label="各州现行法令")
+    if _st_dec:
+        lines.append(_st_dec.lstrip("- ").rstrip("。") + "。")
     return "\n".join(lines)
 
 

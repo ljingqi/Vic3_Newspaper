@@ -8640,6 +8640,120 @@ def _player_pops_with_id(data, state_ids, social_hierarchy=None):
     return out
 
 
+# 州法令元数据: decree_key -> (默认中文名, 路由分类, 去游戏机制化自然中文说明)
+_DECREE_META = {
+    "decree_road_maintenance": (
+        "道路养护", "infra", "官府督修路网与驿道、加快工程营造"
+    ),
+    "decree_violent_suppression": (
+        "暴力镇压", "order", "官府派兵严厉弹压动乱以维持秩序，街头冲突死伤加重"
+    ),
+    "decree_emergency_relief": (
+        "紧急救济", "relief", "官府减免地方赋税、调运赈粮平抑市价"
+    ),
+    "decree_promote_social_mobility": (
+        "促进社会流动", "education", "官府兴办技学与夜校，提升民众识字与晋升通道"
+    ),
+    "decree_promote_national_values": (
+        "弘扬国家价值", "assimilation",
+        "官府强推国族教化，加速文化同化与改信，同时加剧受歧视族群不满"
+    ),
+    "decree_encourage_manufacturing_industry": (
+        "鼓励制造业", "industry", "官府扶持工坊与制造产线扩产增效"
+    ),
+    "decree_encourage_agricultural_industry": (
+        "鼓励农业", "agriculture", "官府扶持农场、种植园与牧场增产"
+    ),
+    "decree_encourage_resource_industry": (
+        "鼓励资源产业", "resource", "官府扶持矿山、伐木与渔业等资源采掘"
+    ),
+    "decree_greener_grass_campaign": (
+        "青草运动", "migration", "官府张榜招徕外来移民、鼓励迁居落户"
+    ),
+    "decree_enlistment_efforts": (
+        "鼓励征兵", "military", "官府大举征募新兵并加紧营房操练"
+    ),
+    "decree_establish_missions": (
+        "建立传教团", "colony", "官府遣派传教团拓殖边疆、兼办教化与启蒙学堂"
+    ),
+}
+
+
+def _decree_meta(dtype, loc=None):
+    """州法令 key → (中文名, 路由分类, 自然中文说明); 兼容 *_tsarpoints 及 mod 法令。"""
+    key = str(dtype or "").strip()
+    base = re.sub(r"_tsarpoints$", "", key)
+    meta = _DECREE_META.get(key) or _DECREE_META.get(base)
+    zh = (loc or {}).get(key) if isinstance(loc, dict) else None
+    if zh:
+        zh = _clean_loc_name(zh, loc)
+    if not zh:
+        zh = meta[0] if meta else key
+    cat = meta[1] if meta else "other"
+    eff = meta[2] if meta else ""
+    return zh, cat, eff
+
+
+def _parse_state_decrees(data, player_cid=None, ctx=None, loc=None):
+    """单次扫描 decree_manager.database, 返回指定国家正在施行的州法令列表。"""
+    if not data or player_cid is None:
+        return []
+    idx = data.find(b'"decree_manager"')
+    if idx < 0:
+        return []
+    ob = data.find(b'{', idx)
+    if ob < 0:
+        return []
+    end = _object_end(data, ob)
+    db = data.find(b'"database"', idx)
+    if db < 0 or db > end:
+        return []
+    dob = data.find(b'{', db)
+    if dob < 0 or dob > end:
+        return []
+    raw_db, _ = extract_json_object(data, dob)
+    if not raw_db:
+        return []
+    try:
+        entries = json.loads(raw_db)
+    except Exception:
+        return []
+    if not isinstance(entries, dict):
+        return []
+    if loc is None:
+        try:
+            loc = _load_loc_all()
+        except Exception:
+            loc = {}
+    out = []
+    seen = set()
+    for _dk, obj in entries.items():
+        if not isinstance(obj, dict):
+            continue
+        if obj.get("owner") != player_cid:
+            continue
+        sid = obj.get("state")
+        dtype = obj.get("type")
+        if sid is None or not dtype:
+            continue
+        sig = (sid, dtype)
+        if sig in seen:
+            continue
+        seen.add(sig)
+        dname, cat, eff = _decree_meta(dtype, loc)
+        st_zh = (ctx.state_zh(sid) if ctx is not None else None) or f"州{sid}"
+        out.append({
+            "state_id": sid,
+            "state": st_zh,
+            "type": dtype,
+            "name": dname,
+            "category": cat,
+            "effect_zh": eff,
+        })
+    out.sort(key=lambda x: (x["state"], x["name"]))
+    return out
+
+
 class SaveContext:
     """进程内共享的存档读取上下文 (阶段1)。
 
@@ -8668,6 +8782,7 @@ class SaveContext:
         self._inst_levels = {}
         self._techs = {}
         self._cc_cache = {}
+        self._state_decrees = {}
         self._culture_map_ready = False
 
     def set_social_hierarchy(self, tag):
@@ -8785,6 +8900,15 @@ class SaveContext:
         if cid not in self._inst_levels:
             self._inst_levels[cid] = _country_institution_levels(self.data, cid)
         return self._inst_levels[cid]
+
+    def state_decrees(self, cid):
+        """国家 id → 正在施行的州法令列表 (按 cid 缓存)。"""
+        if cid is None:
+            return []
+        if cid not in self._state_decrees:
+            self._state_decrees[cid] = _parse_state_decrees(
+                self.data, player_cid=cid, ctx=self)
+        return self._state_decrees[cid]
 
     def technologies(self, cid):
         """国家 id → 已解锁科技列表 (按 cid 缓存)。"""
@@ -9748,6 +9872,14 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
             ik, lk, insts.get(ik, 0), incorporated=st_incorp, compact=True, loc=loc) + "。")
     if incorp is not None and incorp < 1:
         law_lines.append(f"该州尚未完全并入本土（并入进度约{round(incorp * 100)}%），本土常设警政与内务机构覆及已并入州。")
+    _tm_decs = [d for d in (snap.get("state_decrees") or [])
+                if d.get("state_id") == sid
+                and d.get("category") in ("order", "relief", "assimilation")]
+    if _tm_decs:
+        _tm_dl = _journal.format_state_decrees_line(
+            {"state_decrees": _tm_decs}, label="该州现行治安与治理法令")
+        if _tm_dl:
+            law_lines.append(_tm_dl.lstrip("- ").rstrip("。") + "。")
     unit = currency_unit(country_obj=country)
     st_pops = {pid: obj for pid, obj in pops.items()
                if obj.get("location") == sid} or pops
@@ -17182,6 +17314,13 @@ def _build_migration_pkg(melted, snap, ctx, rnd, country, cid, data,
     _off_lang_zh = "、".join(x["zh"] for x in _off_langs if x.get("zh"))
     if _off_lang_zh:
         assim_lines.append(f"国家官方语言：{_off_lang_zh}。")
+    _as_decs = [d for d in (snap.get("state_decrees") or [])
+                if d.get("category") in ("assimilation", "education", "colony")]
+    if _as_decs:
+        _as_dl = _journal.format_state_decrees_line(
+            {"state_decrees": _as_decs}, label="相关州法令")
+        if _as_dl:
+            assim_lines.append(_as_dl.lstrip("- ").rstrip("。") + "。")
     yoy_rel = _yoy_religion_shift_line(prev_fp, cur_fp)
     if yoy_rel:
         assim_lines.append(yoy_rel)
@@ -19354,6 +19493,7 @@ def build_journal_data(snap):
     data["election"] = snap.get("election")
     data["political_movements"] = snap.get("political_movements") or []
     data["states"] = snap.get("states") or []
+    data["state_decrees"] = snap.get("state_decrees") or []
     # 本国各州迁出记录: 移民动向逐条抽取具体流向 (迁出州→迁入地)
     data["migrations"] = snap.get("migrations") or []
     # 州 id → 州域/所有者/显示名: 供下一年解析已被运行时重排的旧 id
@@ -19528,6 +19668,18 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     _techs = ctx.technologies(cid)
     snap["states"] = ctx.player_states(
         state_ids, laws=active_laws, insts=_insts, techs=_techs)
+    _decs = ctx.state_decrees(cid)
+    snap["state_decrees"] = _decs
+    if _decs and snap.get("states"):
+        _dec_by_sid = {}
+        for _d in _decs:
+            _dec_by_sid.setdefault(_d["state_id"], []).append(_d)
+        for _st in snap["states"]:
+            _sd = _dec_by_sid.get(_st.get("id"))
+            if _sd:
+                _st["decrees"] = [{"type": d["type"], "name": d["name"],
+                                   "category": d["category"],
+                                   "effect_zh": d["effect_zh"]} for d in _sd]
     # 本国人口流动三层采集: 大规模移民 + 年化主账 + 待迁零头桶明细
     _mm_list, _mig_sum, _rec_cc = _collect_migration_overview(
         melted, ctx, state_ids, cid, snap.get("country_names"),
@@ -22197,6 +22349,19 @@ def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
     mosaic = _state_pop_mosaic(pops, sid)
     if mosaic:
         lines.append(f"- {div}情·人群：{mosaic}。")
+    _all_decs = snap.get("state_decrees")
+    if _all_decs is None and cid is not None and ctx is not None:
+        try:
+            _all_decs = ctx.state_decrees(cid)
+        except Exception:
+            _all_decs = []
+    _st_decs = [d for d in (_all_decs or []) if d.get("state_id") == sid]
+    if _st_decs:
+        _dbits = [
+            f"「{d['name']}」（{d['effect_zh']}）" if d.get("effect_zh") else f"「{d['name']}」"
+            for d in _st_decs
+        ]
+        lines.append(f"- {div}情·法令：当地现正施行{'；'.join(_dbits)}。")
     # 结构化州情档位 (2026-09): 供「衣食住行」素材层作州级信号门 (路网/铁路/
     # 城邑/公共马车), 不必从自然语言行反解。旧快照无此字段时该层自动不开槽。
     facts = {k: infra_f[k] for k in ("road_key", "sat_key", "rail_key",

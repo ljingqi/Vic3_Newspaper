@@ -2420,7 +2420,52 @@ def render_war(data, history=None):
                 L.append("- 战时财政冲击：本年度我国宣布国家破产，军费与后勤骤紧，前线部队攻防战力遭受重挫（-75%）")
             elif bk.get("in_default"):
                 L.append("- 战时财政警讯：国库违约拖累军需补给，前线部队作战能力明显承压")
+        _war_dec = format_state_decrees_line(
+            data, categories=("military", "order"), label="战时相关州法令")
+        if _war_dec:
+            L.append(_war_dec)
     return "\n".join(L)
+
+def format_state_decrees_line(data, categories=None, label="现行州法令", state_ids=None):
+    """按法令归并输出自然语言州法令摘要行; 无匹配法令返回 None (零噪音)。"""
+    decs = (data or {}).get("state_decrees") or []
+    if not decs:
+        return None
+    cat_set = set(categories) if categories else None
+    sid_set = set(state_ids) if state_ids else None
+    grouped = {}
+    order = []
+    for d in decs:
+        if not isinstance(d, dict) or not d.get("name"):
+            continue
+        if cat_set is not None and d.get("category") not in cat_set:
+            continue
+        if sid_set is not None and d.get("state_id") not in sid_set:
+            continue
+        nm = d["name"]
+        if nm not in grouped:
+            grouped[nm] = {"states": [], "effect_zh": d.get("effect_zh") or ""}
+            order.append(nm)
+        st = d.get("state")
+        if st and st not in grouped[nm]["states"]:
+            grouped[nm]["states"].append(st)
+    if not order:
+        return None
+    parts = []
+    for nm in order:
+        info = grouped[nm]
+        st_s = "、".join(info["states"][:6]) + ("等州" if len(info["states"]) > 6 else "")
+        eff = info["effect_zh"]
+        if st_s and eff:
+            parts.append(f"「{nm}」（施行于{st_s}，{eff}）")
+        elif st_s:
+            parts.append(f"「{nm}」（施行于{st_s}）")
+        elif eff:
+            parts.append(f"「{nm}」（{eff}）")
+        else:
+            parts.append(f"「{nm}」")
+    return f"- {label}：" + "；".join(parts)
+
 
 def _format_pact_date(sd):
     """存档 pact 起始日期 "1847.11.5.18" → "1847年11月5日"; 异常值原样返回。"""
@@ -3436,6 +3481,11 @@ def render_econ(data, history=None):
     if _chg_act:
         L.extend(_law_guide.render_law_group_lines(
             _chg_act, ("economy", "trade", "taxation")))
+    _econ_dec = format_state_decrees_line(
+        data, categories=("industry", "agriculture", "resource", "infra", "relief"),
+        label="经济与基建州法令")
+    if _econ_dec:
+        L.append(_econ_dec)
     return "\n".join(L)
 
 
@@ -4165,6 +4215,9 @@ def render_politics(data, history=None):
         rep_s = f"（原拟替代「{law_zh(rep)}」）" if rep else ""
         L.append(f"- 政府撤回立法：政府{when_s}撤回「{law_nm}」改革法案{rep_s}，原法律维持不变")
     L.extend(amendment_fact_lines(data, only_new=True))
+    _pol_dec = format_state_decrees_line(data, label="各州现行法令")
+    if _pol_dec:
+        L.append(_pol_dec)
     return "\n".join(L)
 
 def _fmt_mig_people(n):
@@ -4338,6 +4391,12 @@ def render_society(data):
     if sfl:
         L.append("- 【全国社会演进】")
         L.extend(sfl)
+    _soc_dec = format_state_decrees_line(
+        data,
+        categories=("education", "migration", "assimilation", "relief", "order", "colony"),
+        label="民生与教化州法令")
+    if _soc_dec:
+        L.append(_soc_dec)
     return "\n".join(L)
 
 
