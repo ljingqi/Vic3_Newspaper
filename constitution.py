@@ -942,11 +942,15 @@ def build_constitution_payload(data):
                 "clause": law["clause"],
                 "amendments": law["amendments"],
             })
+    off_langs = data.get("official_languages") or _j.official_languages_from_cultures(
+        data.get("primary_cultures") or [])
+    off_lang_zh = [x["zh"] for x in off_langs if isinstance(x, dict) and x.get("zh")]
     return {
         "year": data.get("year"),
         "country": meta["lexicon"]["country"] or (data.get("player") or ""),
         "player": data.get("player") or "",
         "govt": _j.GOVT_NAMES.get(data.get("govt", ""), data.get("govt", "")),
+        "official_languages": off_lang_zh,
         "doc_title": meta["doc_title"],
         "style_id": meta["style_id"],
         "style_name": meta["style_name"],

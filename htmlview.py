@@ -1215,7 +1215,12 @@ function renderConstitution() {
   let html = `<div class="c-title"${titleTip}>${esc(titleText)}</div>`
     + `<div class="c-sub">${esc(p.country || "")}`
     + (p.govt ? `｜${esc(p.govt)}` : "") + `｜${esc(p.year)}年</div>`;
-  if (p.law_count) html += `<div class="c-count">现行法律共 ${esc(p.law_count)} 条</div>`;
+  const metaBits = [];
+  if (p.official_languages && p.official_languages.length) {
+    metaBits.push(`官方语言：${esc(p.official_languages.join("、"))}`);
+  }
+  if (p.law_count) metaBits.push(`现行法律共 ${esc(p.law_count)} 条`);
+  if (metaBits.length) html += `<div class="c-count">${metaBits.join("｜")}</div>`;
   // 新版数据用 groups (全部现行法条按法律组归集); 旧数据回退到 chapters (仅五章)
   const groups = p.groups || (p.chapters || []).map(c => ({
     title: c.title, chapter: c.cn_no,

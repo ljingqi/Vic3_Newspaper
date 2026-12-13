@@ -9767,6 +9767,10 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
             + _pool_pop_text(rep_pid, rep, ctx, loc, unit=unit, snap=snap)
         )
     rep_ck = culture_id_to_key(rep.get("culture")) if rep is not None and rep.get("culture") is not None else None
+    _tm_off = snap.get("official_languages") or _journal.official_languages_from_cultures(snap.get("cultures") or [])
+    _tm_lang = _journal.language_relation_text(rep_ck, _tm_off, show_same=False)
+    if _tm_lang:
+        movement_lines.append(f"当地运动群体语言：{_tm_lang}。")
     _blk = person_names_block(f"{snap.get('year')}|{cid}|turmoil",
                               [("运动支持者代表", rep_ck)],
                               female_pct=women_law_female_pct(snap.get("women_law")))
@@ -10308,6 +10312,10 @@ def _pool_service_data(melted, snap, ctx, rnd, country, cid, data):
         incorporated=st_incorp, compact=True, loc=loc) + "。")
     if wf_tot > 0:
         classroom.append(f"该州识字率约{min(100, int(round(lit_tot / wf_tot * 100)))}%。")
+    _srv_off = snap.get("official_languages") or _journal.official_languages_from_cultures(snap.get("cultures") or [])
+    _srv_off_zh = "、".join(x["zh"] for x in _srv_off if x.get("zh"))
+    if _srv_off_zh:
+        classroom.append(f"学堂与公署通行官方语言：{_srv_off_zh}。")
     gov_wf = (sobj or {}).get("pop_statistics") or {}
     g = gov_wf.get("population_government_workforce")
     if g is not None:
@@ -10340,6 +10348,10 @@ def _pool_service_data(melted, snap, ctx, rnd, country, cid, data):
     if grassroots_pop:
         pid, o = grassroots_pop[0]
         grassroots.append(_pool_pop_text(pid, o, ctx, loc, unit=unit, snap=snap))
+        _gr_ck0 = culture_id_to_key(o.get("culture")) if o.get("culture") is not None else None
+        _gr_lang = _journal.language_relation_text(_gr_ck0, _srv_off, show_same=False)
+        if _gr_lang:
+            grassroots.append(f"- 语言处境：{_gr_lang}。")
         grassroots.extend(_pool_consumption_basket_lines(
             snap, ctx, o, unit, f"{snap.get('year')}|{cid}|service|grassroots",
             flavor=True))
@@ -10930,6 +10942,10 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
 
     # ---------- 2. gate: 选民门槛与族群政力卡 ----------
     gate = [f"记者本次探访{st_zh}。"]
+    _vt_off = snap.get("official_languages") or _journal.official_languages_from_cultures(snap.get("cultures") or [])
+    _vt_off_zh = "、".join(x["zh"] for x in _vt_off if x.get("zh"))
+    if _vt_off_zh:
+        gate.append(f"选票、名册与选举公告通行官方语言：{_vt_off_zh}。")
     if evs["eligible_people"] is not None and evs["participants"]:
         _g = (f"该州政治活跃人口约{format(evs['participants'], ',')}人，"
               f"其中合格选民约{format(evs['eligible_people'], ',')}人"
@@ -11503,10 +11519,15 @@ def _pool_letters_data(melted, snap, ctx, rnd, country, cid, data):
     sps = state_pops.get(sid) or []
     isl_ck = None
     if sps:
+        _lt_off = snap.get("official_languages") or _journal.official_languages_from_cultures(snap.get("cultures") or [])
         sampled = rnd.sample(sps, min(2, len(sps)))
         for pid, o in sampled:
             island.append("- " + _pool_pop_text(pid, o, ctx, loc,
                                                 unit=unit, snap=snap))
+            _ick = culture_id_to_key(o.get("culture")) if o.get("culture") is not None else None
+            _ilg = _journal.language_relation_text(_ick, _lt_off, show_same=False)
+            if _ilg:
+                island.append(f"- 属地语言：{_ilg}。")
             island.extend(_pool_consumption_basket_lines(
                 snap, ctx, o, unit, f"{snap.get('year')}|{cid}|letters|island",
                 flavor=True))
@@ -17029,6 +17050,11 @@ def _build_migration_pkg(melted, snap, ctx, rnd, country, cid, data,
                 focus_cul_key = culture_id_to_key(focus_cul_id)
                 focus_cul_zh = culture_id_to_name(focus_cul_id)
             mig_lines.append("【移民代表切片】" + _pool_pop_text(mpid, mpo, ctx, loc, unit=unit, snap=snap))
+            _off_langs = snap.get("official_languages") or _journal.official_languages_from_cultures(snap.get("cultures") or [])
+            _mp_ck = culture_id_to_key(mpo.get("culture")) if mpo.get("culture") is not None else focus_cul_key
+            _mp_lang = _journal.language_relation_text(_mp_ck, _off_langs, show_same=False)
+            if _mp_lang:
+                mig_lines.append(f"- 语言处境：{_mp_lang}。")
             mig_lines.extend(_pool_consumption_basket_lines(
                 snap, ctx, mpo, unit, f"{year}|{cid}|mig_rep|{mpid}", flavor=True))
 
@@ -17152,6 +17178,10 @@ def _build_migration_pkg(melted, snap, ctx, rnd, country, cid, data,
         law_bits.append("移民控制：" + _law_guide.render_law_note(mig_l, loc=loc))
     if law_bits:
         assim_lines.append("【现行制度背景】" + "；".join(law_bits) + "。")
+    _off_langs = snap.get("official_languages") or _journal.official_languages_from_cultures(snap.get("cultures") or [])
+    _off_lang_zh = "、".join(x["zh"] for x in _off_langs if x.get("zh"))
+    if _off_lang_zh:
+        assim_lines.append(f"国家官方语言：{_off_lang_zh}。")
     yoy_rel = _yoy_religion_shift_line(prev_fp, cur_fp)
     if yoy_rel:
         assim_lines.append(yoy_rel)
@@ -17181,13 +17211,22 @@ def _build_migration_pkg(melted, snap, ctx, rnd, country, cid, data,
                 dirs.append(f"正改信{_religion_zh(o['conversion_religion'])}")
             if o.get("assimilation_culture") is not None:
                 ac_zh = culture_id_to_name(o["assimilation_culture"])
+                ac_ck = culture_id_to_key(o["assimilation_culture"])
+                ac_li = _journal.culture_language_info(ac_ck) if ac_ck else None
+                pop_li = _journal.culture_language_info(ck) if ck else None
                 if ac_zh:
-                    dirs.append(f"正同化为{ac_zh}人")
+                    if (ac_li and ac_li.get("zh")
+                            and (not pop_li or pop_li.get("zh") != ac_li.get("zh"))):
+                        dirs.append(f"正同化为{ac_zh}人（改习{ac_li['zh']}）")
+                    else:
+                        dirs.append(f"正同化为{ac_zh}人")
+            lang_rel = _journal.language_relation_text(ck, _off_langs, show_same=True)
+            lang_s = f"，{lang_rel}" if lang_rel else ""
             wp = o.get("workplace")
             wp_zh = _building_type_zh(bmap.get(wp)) if (wp is not None and bmap.get(wp)) else None
             wp_s = f"，供职于{wp_zh}" if wp_zh else ""
             base = _pool_pop_text(pid, o, ctx, loc, unit=unit, snap=snap).rstrip("。")
-            assim_lines.append(f"- {base}{hl_tag}{wp_s}，{'、'.join(dirs)}。")
+            assim_lines.append(f"- {base}{hl_tag}{lang_s}{wp_s}，{'、'.join(dirs)}。")
         # 附首个改信州的教派/族群政力背景
         if assim_sids:
             c_sobj = ctx.state_object(assim_sids[0]) or {}
@@ -17238,6 +17277,10 @@ def _build_migration_pkg(melted, snap, ctx, rnd, country, cid, data,
             nh_cands.sort(key=lambda x: -(x[1].get("workforce") or 0))
             npid, npo = nh_cands[0]
             nh_lines.append("【异乡门户生活切片】" + _pool_pop_text(npid, npo, ctx, loc, unit=unit, snap=snap))
+            _np_ck = culture_id_to_key(npo.get("culture")) if npo.get("culture") is not None else focus_cul_key
+            _np_lang = _journal.language_relation_text(_np_ck, _off_langs, show_same=False)
+            if _np_lang:
+                nh_lines.append(f"- 语言处境：{_np_lang}。")
             nh_lines.extend(_pool_consumption_basket_lines(
                 snap, ctx, npo, unit, f"{year}|{cid}|newhome|{npid}", flavor=True))
 
@@ -19263,13 +19306,16 @@ def build_journal_data(snap):
     data["ruler_religion"] = ri.get("religion")
     data["ruler_home_region"] = ri.get("home_region")
     data["ruler_company"] = ri.get("company")
-    # 主流文化(国族): 来自国家对象的 primary cultures 列表(本地化中文名),
-    # 与按人口占比排序的 pop_cultures 分开传递, 供社会板块提示词使用
+    # 主流文化(国族)与国家官方语言: 来自国家对象的 primary cultures 列表
     prim = []
     for c in (snap.get("cultures") or []):
         if isinstance(c, dict) and c.get("name"):
             prim.append(c["name"])
     data["primary_cultures"] = prim or None
+    data["official_languages"] = (
+        snap.get("official_languages")
+        or _journal.official_languages_from_cultures(snap.get("cultures") or prim)
+    )
     # 存档直读: laws 只含本年度变化的法律 (新施行 + 废除), 另附 enacted/repealed 明细
     data["laws"] = snap.get("laws") or []
     data["laws_enacted"] = snap.get("laws_enacted") or []

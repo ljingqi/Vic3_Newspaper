@@ -4288,6 +4288,11 @@ def render_society(data):
     prim_names = [n for n in prim_names if n]
     if prim_names:
         L.append("- 主体文化：" + "、".join(f"{n}人" for n in prim_names))
+    off_langs = data.get("official_languages") or official_languages_from_cultures(prim)
+    off_zh_list = [x.get("zh") for x in off_langs if isinstance(x, dict) and x.get("zh")]
+    off_keys = {x.get("key") for x in off_langs if isinstance(x, dict) and x.get("key")}
+    if off_zh_list:
+        L.append("- 国家官方语言：" + "、".join(off_zh_list))
     cultures = [c for c in (data.get("pop_cultures") or data.get("cultures") or [])
                 if isinstance(c, dict)]
     weight = {"majority": 3, "large": 2, "notable": 1, "minor": 0}
@@ -4300,7 +4305,12 @@ def render_society(data):
                 sh = f"占人口{c['pct']:.1f}%"
             else:
                 sh = SHARE_NAMES.get(c.get('share'), c.get('share')) if c.get('share') else '(占比数据缺)'
-            L.append(f"  - {nm}（{sh}）")
+            ck = c.get('key') or culture_key_from_zh(c.get('name'))
+            li = culture_language_info(ck) if ck else None
+            if li and li.get("zh") and (li.get("key") not in off_keys or li.get("zh") not in off_zh_list):
+                L.append(f"  - {nm}（母语{li['zh']}，{sh}）")
+            else:
+                L.append(f"  - {nm}（{sh}）")
     religions = data.get("pop_religions") or data.get("religions") or []
     if religions:
         L.append("- 主要宗教(按占比取前三)：")
@@ -7561,6 +7571,17 @@ def _living_flavor_lines(goods, year=None, religion=None, seed_key="",
     return lines
 
 
+def _interview_language_line(obj, data):
+    """受访者母语不同于国家官方语言时返回语言注解行; 同语返回 None (零冗余)。"""
+    ck = obj.get("culture_key") or culture_key_from_zh(obj.get("culture"))
+    if not ck:
+        return None
+    off_langs = data.get("official_languages") or official_languages_from_cultures(
+        data.get("primary_cultures") or [])
+    rel = language_relation_text(ck, off_langs, show_same=False)
+    return f"- 语言：{rel}" if rel else None
+
+
 def render_family(data, style=None):
     """民生访谈: 记者跟踪采访一个随机选取的平民家庭 (存档直读)。"""
     fi = data.get("family_interview")
@@ -7608,6 +7629,9 @@ def render_family(data, style=None):
             L.append(f"- 统治者走访：{who}近日曾走访该家庭（详见政界动态「本期统治者活动」），"
                      f"受访者对此记忆犹新，可在访谈中自然提及")
     # 本土归属: 存档直读时按“该州域是否是该族本土(add_homeland)”判定
+    _lang_ln = _interview_language_line(fi, data)
+    if _lang_ln:
+        L.append(_lang_ln)
     homeland = fi.get("is_homeland")
     if homeland is not None:
         if homeland:
@@ -7807,6 +7831,9 @@ def render_peer(data, style=None):
             L.append(f"- 对照关系：与《{family_title}》的{fi_zh}家庭同在一处谋生")
         else:
             L.append(f"- 对照关系：与《{family_title}》的{fi_zh}家庭同处{region}一地")
+    _lang_ln = _interview_language_line(peer, data)
+    if _lang_ln:
+        L.append(_lang_ln)
     homeland = peer.get("is_homeland")
     if homeland is not None:
         if homeland:
@@ -7961,6 +7988,9 @@ def render_unemployed(data, style=None):
     L.append(f"- 该州失业率（失业人口/该州总人口）：{rate_s}")
     L.extend(_ownership_lines_for_workplace(
         uni.get("workplace_ownership"), uni.get("workplace")))
+    _lang_ln = _interview_language_line(uni, data)
+    if _lang_ln:
+        L.append(_lang_ln)
     homeland = uni.get("is_homeland")
     if homeland is not None:
         if homeland:

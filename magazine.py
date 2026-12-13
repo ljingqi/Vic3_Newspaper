@@ -1681,15 +1681,30 @@ def _facts_assimilation(m, data):
         return "\n".join(lines)
     convs = m.get("conversions") or []
     lines = []
+    off_langs = data.get("official_languages") or journal.official_languages_from_cultures(
+        data.get("primary_cultures") or [])
+    off_zh = "、".join(x["zh"] for x in off_langs if isinstance(x, dict) and x.get("zh"))
+    if off_zh:
+        lines.append(f"国家官方语言：{off_zh}。")
     if convs:
         lines.append("正在改信/同化的真实人群：")
         for c in convs[:3]:
             extra = []
+            ck_c = c.get("culture_key") or journal.culture_key_from_zh(c.get("culture"))
+            rel_l = journal.language_relation_text(ck_c, off_langs, show_same=True) if ck_c else ""
+            if rel_l:
+                extra.append(rel_l)
             if c.get("converting_to_religion"):
                 extra.append(f"正改信{c['converting_to_religion']}")
             if c.get("assimilating_to_culture"):
-                extra.append(
-                    f"正同化为{_culture_demonym(c['assimilating_to_culture'])}")
+                ac_nm = c["assimilating_to_culture"]
+                ac_ck = journal.culture_key_from_zh(ac_nm)
+                ac_li = journal.culture_language_info(ac_ck) if ac_ck else None
+                pop_li = journal.culture_language_info(ck_c) if ck_c else None
+                if ac_li and ac_li.get("zh") and (not pop_li or pop_li.get("zh") != ac_li.get("zh")):
+                    extra.append(f"正同化为{_culture_demonym(ac_nm)}（改习{ac_li['zh']}）")
+                else:
+                    extra.append(f"正同化为{_culture_demonym(ac_nm)}")
             base = _fmt_pop(c)
             if extra:
                 base = base.rstrip("。") + "，" + "、".join(extra) + "。"
