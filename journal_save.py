@@ -2996,6 +2996,293 @@ def _market_price_map(data, country):
         j = data.find(b'}', ob2) + 1
     return {}
 
+
+_LOCAL_ONLY_GOODS = frozenset(("services", "transportation", "electricity"))
+_STATE_REGION_MAPI_CACHE = None
+
+
+def _state_region_mapi_bonus():
+    """从游戏 common/state_traits 与 map_data/state_regions 解析各州域 MAPI 加成
+    (如主要河流 state_market_access_price_impact = 0.05); 游戏目录不可读时返回 {}。"""
+    global _STATE_REGION_MAPI_CACHE
+    if _STATE_REGION_MAPI_CACHE is not None:
+        return _STATE_REGION_MAPI_CACHE
+    out = {}
+    if not GAME_DIR:
+        _STATE_REGION_MAPI_CACHE = out
+        return out
+    try:
+        trait_bonus = {}
+        t_dir = os.path.join(GAME_DIR, "game", "common", "state_traits")
+        if os.path.isdir(t_dir):
+            for fn in os.listdir(t_dir):
+                if not fn.endswith(".txt"):
+                    continue
+                txt = open(os.path.join(t_dir, fn), encoding="utf-8-sig", errors="replace").read()
+                for tname, body in _parse_braced_blocks(txt):
+                    m = re.search(r"\bstate_market_access_price_impact\s*=\s*([+-]?[0-9.]+)", body)
+                    if m:
+                        try:
+                            v = float(m.group(1))
+                            if v:
+                                trait_bonus[tname] = v
+                        except ValueError:
+                            pass
+        sr_dir = os.path.join(GAME_DIR, "game", "map_data", "state_regions")
+        if trait_bonus and os.path.isdir(sr_dir):
+            for fn in os.listdir(sr_dir):
+                if not fn.endswith(".txt"):
+                    continue
+                txt = open(os.path.join(sr_dir, fn), encoding="utf-8-sig", errors="replace").read()
+                for rname, body in _parse_braced_blocks(txt):
+                    if not rname.startswith("STATE_"):
+                        continue
+                    tm = re.search(r"\btraits\s*=\s*\{([^}]*)\}", body)
+                    if not tm:
+                        continue
+                    tot = 0.0
+                    for tk in re.findall(r'"([^"]+)"', tm.group(1)):
+                        tot += trait_bonus.get(tk, 0.0)
+                    if tot:
+                        out[rname] = round(tot, 4)
+    except Exception:
+        pass
+    _STATE_REGION_MAPI_CACHE = out
+    return out
+
+
+def _state_price_map(snap_or_state_prices, sid, fallback=None):
+    """取单个州 sid 的 MAPI 本地商品价映射 {gid_str_and_int: price};
+    缺失州或缺失商品回退全国市场价 fallback (兼容旧快照)。"""
+    merged = {}
+    if isinstance(fallback, dict):
+        for k, v in fallback.items():
+            if isinstance(v, (int, float)):
+                merged[str(k)] = float(v)
+                try:
+                    merged[int(k)] = float(v)
+                except (TypeError, ValueError):
+                    pass
+    if sid is None or not snap_or_state_prices:
+        return merged
+    sp_root = snap_or_state_prices
+    if isinstance(sp_root, dict) and "state_goods_prices" in sp_root:
+        sp_root = sp_root.get("state_goods_prices") or {}
+    if not isinstance(sp_root, dict):
+        return merged
+    st_map = sp_root.get(str(sid))
+    if st_map is None:
+        st_map = sp_root.get(sid)
+    if isinstance(st_map, dict):
+        for k, v in st_map.items():
+            if isinstance(v, (int, float)) and v > 0:
+                merged[str(k)] = float(v)
+                try:
+                    merged[int(k)] = float(v)
+                except (TypeError, ValueError):
+                    pass
+    return merged
+
+
+def _build_state_local_prices(ctx, state_ids, market_prices,
+                              buildings_index=None, building_objs=None,
+                              pops_index=None, laws=None, techs=None, gm=None):
+    """重建各州 MAPI 本地商品价 {str(sid): {str(gid): price}} (游戏镑/单位)。
+
+    两层融合 (零额外大文件扫描, 复用 SaveContext 已缓存索引):
+    1) 真值直读: 单产出建筑 goods_sales/output_qty 与单投入建筑 goods_cost/input_qty
+       即为游戏引擎当周实际结算的州本地价 (0.0% 误差, 多栋按量加权均值);
+    2) V3 MAPI 公式推算: 其余商品按 建筑供需 + 州贸易 + POP(weekly_budget[7]×pop_needs)
+       算纯本地价 P_only = base×(1 + 0.75×clamp((D-S)/min(S,D), -1, 1)),
+       再以 W = MA × MAPI (含法律/科技/未合并州 -10%/河流州特质; 纯本地品 W=0)
+       与全国市价混合: P_local = W·P_market + (1-W)·P_only。"""
+    if not state_ids or not market_prices:
+        return {}
+    gm = gm or build_goods_map()
+    order = gm.get("order") or []
+    cost_map = gm.get("cost") or {}
+    tq_map = gm.get("tq") or {}
+    if not order:
+        return {}
+
+    laws_set = set(laws or ())
+    techs_set = set(techs or ())
+    base_mapi = 0.75
+    if "law_traditionalism" in laws_set:
+        base_mapi -= 0.15
+    if "stock_exchange" in techs_set:
+        base_mapi += 0.10
+    if "zeppelins" in techs_set:
+        base_mapi += 0.05
+    if "macroeconomics" in techs_set:
+        base_mapi += 0.05
+
+    region_bonus = _state_region_mapi_bonus()
+    mp_by_int = {}
+    for k, v in market_prices.items():
+        if isinstance(v, (int, float)) and v > 0:
+            try:
+                mp_by_int[int(k)] = float(v)
+            except (TypeError, ValueError):
+                pass
+    if not mp_by_int:
+        return {}
+
+    buildings_index = buildings_index or {}
+    building_objs = building_objs or {}
+    pops_index = pops_index or {}
+
+    out = {}
+    for sid in state_ids:
+        sobj = ctx.state_object(sid) if ctx is not None else None
+        if not isinstance(sobj, dict):
+            sobj = {}
+        inf = sobj.get("infrastructure")
+        use = sobj.get("infrastructure_usage")
+        if isinstance(inf, (int, float)) and isinstance(use, (int, float)) and use > 0:
+            ma = min(1.0, max(0.0, float(inf) / float(use)))
+        else:
+            ma = 1.0
+        incorp = sobj.get("incorporation")
+        incorp_pen = 0.10 if (incorp is None or (isinstance(incorp, (int, float)) and incorp < 1)) else 0.0
+        st_bonus = region_bonus.get(sobj.get("region"), 0.0)
+        st_mapi = min(1.0, max(0.0, base_mapi - incorp_pen + st_bonus))
+
+        b_sell = {}
+        b_buy = {}
+        direct_sum = {}
+        direct_w = {}
+
+        for bid in (buildings_index.get(sid) or ()):
+            bobj = building_objs.get(bid)
+            if not isinstance(bobj, dict):
+                continue
+            og = ((bobj.get("output_goods") or {}).get("goods") or {})
+            ig = ((bobj.get("input_goods") or {}).get("goods") or {})
+            gsales = bobj.get("goods_sales")
+            gcost = bobj.get("goods_cost")
+            nz_o = []
+            for gk, gv in og.items():
+                val = gv.get("value") if isinstance(gv, dict) else gv
+                if isinstance(val, (int, float)) and val > 0:
+                    gi = int(gk)
+                    b_sell[gi] = b_sell.get(gi, 0.0) + val
+                    if val > 0.1:
+                        nz_o.append((gi, val))
+            nz_i = []
+            for gk, gv in ig.items():
+                val = gv.get("value") if isinstance(gv, dict) else gv
+                if isinstance(val, (int, float)) and val > 0:
+                    gi = int(gk)
+                    b_buy[gi] = b_buy.get(gi, 0.0) + val
+                    if val > 0.1:
+                        nz_i.append((gi, val))
+            if len(nz_o) == 1 and isinstance(gsales, (int, float)) and gsales > 0:
+                gi, q0 = nz_o[0]
+                pr = gsales / q0
+                direct_sum[gi] = direct_sum.get(gi, 0.0) + pr * q0
+                direct_w[gi] = direct_w.get(gi, 0.0) + q0
+            if len(nz_i) == 1 and isinstance(gcost, (int, float)) and gcost > 0:
+                gi, q0 = nz_i[0]
+                pr = gcost / q0
+                direct_sum[gi] = direct_sum.get(gi, 0.0) + pr * q0
+                direct_w[gi] = direct_w.get(gi, 0.0) + q0
+
+        # 州级世界市场贸易单: value > 0 为出口(增加本地买单), value < 0 为进口(增加本地卖单)
+        tgoods = ((sobj.get("trade") or {}).get("goods") or {})
+        if isinstance(tgoods, dict):
+            for gk, gv in tgoods.items():
+                val = gv.get("value") if isinstance(gv, dict) else gv
+                if not isinstance(val, (int, float)) or val == 0:
+                    continue
+                try:
+                    gi = int(gk)
+                except (TypeError, ValueError):
+                    continue
+                key = order[gi] if 0 <= gi < len(order) else None
+                qty = abs(val) * float(tq_map.get(key) or 1.0)
+                if val > 0:
+                    b_buy[gi] = b_buy.get(gi, 0.0) + qty
+                else:
+                    b_sell[gi] = b_sell.get(gi, 0.0) + qty
+
+        # 州内 POP 周消费买单: weekly_budget[7] (负值) 按州 pop_needs 权重拆算
+        pop_buy = {}
+        pn = sobj.get("pop_needs") or {}
+        if isinstance(pn, dict) and pn:
+            for pobj in (pops_index.get(sid) or ()):
+                wb = pobj.get("weekly_budget") or []
+                spend = (-wb[7] if len(wb) > 7 and isinstance(wb[7], (int, float)) and wb[7] < 0 else 0.0)
+                if spend <= 0:
+                    continue
+                ck = pobj.get("culture")
+                entry = pn.get(str(ck)) if ck is not None else None
+                if entry is None and ck is not None:
+                    entry = pn.get(ck)
+                if not isinstance(entry, dict):
+                    continue
+                entries = entry.get("pop_need_entry_data") or []
+                if not entries:
+                    continue
+                sol = pobj.get("previous_quality_of_life")
+                n_c = len(entries)
+                for sol_th, n_lim in _NEEDS_BY_SOL:
+                    if sol is None or sol < sol_th:
+                        n_c = n_lim
+                        break
+                n_c = min(n_c, len(entries))
+                skip_low = isinstance(sol, (int, float)) and sol >= 15
+                agg = {}
+                for idx in range(n_c):
+                    if skip_low and idx in (0, 1):
+                        continue
+                    ws = entries[idx].get("weights") or {}
+                    if not ws:
+                        continue
+                    mx = max(ws.values()) or 1.0
+                    for gk, w in ws.items():
+                        gi = int(gk)
+                        agg[gi] = agg.get(gi, 0.0) + w / mx
+                wsum = sum(agg.values())
+                if wsum <= 0:
+                    continue
+                for gi, w in agg.items():
+                    key = order[gi] if 0 <= gi < len(order) else None
+                    mp0 = mp_by_int.get(gi) or (cost_map.get(key) if key else None) or 30.0
+                    if mp0 > 0:
+                        pop_buy[gi] = pop_buy.get(gi, 0.0) + (spend * (w / wsum)) / mp0
+
+        st_out = {}
+        for gi, mp in mp_by_int.items():
+            if gi < 0 or gi >= len(order):
+                continue
+            key = order[gi]
+            base = cost_map.get(key)
+            if not isinstance(base, (int, float)) or base <= 0:
+                continue
+            if direct_w.get(gi, 0.0) > 0:
+                lp = direct_sum[gi] / direct_w[gi]
+            else:
+                s_ord = b_sell.get(gi, 0.0)
+                d_ord = b_buy.get(gi, 0.0) + pop_buy.get(gi, 0.0)
+                if s_ord <= 0 and d_ord <= 0:
+                    p_only = base
+                elif s_ord <= 0:
+                    p_only = base * 1.75
+                elif d_ord <= 0:
+                    p_only = base * 0.25
+                else:
+                    delta = max(-1.0, min(1.0, (d_ord - s_ord) / min(s_ord, d_ord)))
+                    p_only = base * (1.0 + 0.75 * delta)
+                w = 0.0 if key in _LOCAL_ONLY_GOODS else (ma * st_mapi)
+                lp = w * mp + (1.0 - w) * p_only
+            lp = max(base * 0.25, min(base * 1.75, lp))
+            st_out[str(gi)] = round(lp, 3)
+        if st_out:
+            out[str(sid)] = st_out
+    return out
+
+
 def _extract_trade_summary(ctx, state_ids, price_map, top_n=4, min_share=3.0):
     """玩家各州对外贸易: 出超/入超、年化贸易差额与主要进出口商品占比。
 
@@ -5090,13 +5377,19 @@ def _family_from_pop(pop, region_name, region_key=None, ig_slots=None,
             workplace = _building_type_zh(btype)
     # 消费画像: 州 pop_needs 按该 pop 文化 id 取需求权重
     profile = _consumption_profile((pop_needs or {}).get(str(pop.get("culture"))), sol)
-    # 消费商品市价对比 (市价 vs 商品基准价 cost)
+    # 消费商品市价对比 (优先州级 MAPI 本地价, 无则全国市价; 同带精确 price 供单价显示避免整数百分比撞价)
     gm = build_goods_map()
     for g in profile["goods"]:
         base = gm["cost"].get(g["key"]) if g.get("key") else None
-        price = (price_map or {}).get(g.get("id"))
+        gid = g.get("id")
+        price = None
+        if price_map and gid is not None:
+            price = price_map.get(gid)
+            if price is None:
+                price = price_map.get(str(gid))
         if base and price is not None:
-            g["dev_pct"] = round((price - base) / base * 100)
+            g["price"] = round(float(price), 3)
+            g["dev_pct"] = round((price - base) / base * 100, 1)
         else:
             g["dev_pct"] = None
     # 访谈地点: 优先用工作建筑所属 hub 的城市名 (建筑级上下文已按州预取一次)
@@ -6267,7 +6560,7 @@ def _pick_interview_set(data, state_ids, ig_slots=None, building_map=None, price
                         pops_index=None, buildings_index=None,
                         forced_family=None, rnd=None, building_objs=None,
                         prev_interview=None, seed_year=None, govt_key=None,
-                        primary_culture_keys=None):
+                        primary_culture_keys=None, state_prices=None):
     """在全国候选池中随机选一栋建筑 → 取建筑内 SoL 最低与最高两个 POP
     (劳动力>MIN_POP_WORKFORCE, 与杂志各文章池同一门槛)
     分别作为「民生访谈」与「邻里富户」数据块。
@@ -6385,11 +6678,12 @@ def _pick_interview_set(data, state_ids, ig_slots=None, building_map=None, price
             local_label=_local_division_label(division or ""))
         if holders:
             own_block = {"summary": summary, "holders": holders}
+    st_price_map = _state_price_map(state_prices, sid, fallback=price_map)
     common = dict(region_name=region_name, region_key=region_key, ig_slots=ig_slots,
                   building_map=building_map, incorporation=incorporation,
                   division=division,
                   harvest_conditions=harvest_conditions, pop_needs=pop_needs,
-                  hub_names=hub_names, price_map=price_map,
+                  hub_names=hub_names, price_map=st_price_map,
                   state_obj=state_obj, building_ctx=building_ctx,
                   vital=dict(pollution_pct=pollution_pct, devastation=devastation,
                              bits=bits, schools_inv=schools_inv,
@@ -9314,8 +9608,9 @@ def _pool_consumption_basket_lines(snap, ctx, pop_obj, unit, seed_key,
             return []
         gm = gm or build_goods_map()
         if prices is None:
-            prices = ((snap.get("stock_market") or {}).get("goods_prices")
-                      or {})
+            nat_prices = ((snap.get("stock_market") or {}).get("goods_prices")
+                          or {})
+            prices = _state_price_map(snap, sid, fallback=nat_prices)
         basket = {
             "budget_rates": _pop_budget_rates(
                 pop_obj.get("weekly_budget") or [], pop_obj.get("workforce"),
@@ -9336,7 +9631,8 @@ def _pool_consumption_basket_lines(snap, ctx, pop_obj, unit, seed_key,
                 if _p0 is None:
                     _p0 = prices.get(_g.get("id"))
             if _b0 and _p0 is not None:
-                _g["dev_pct"] = round((_p0 - _b0) / _b0 * 100)
+                _g["price"] = round(float(_p0), 3)
+                _g["dev_pct"] = round((_p0 - _b0) / _b0 * 100, 1)
             else:
                 _g["dev_pct"] = None
         _life_on = bool(flavor) and _journal._life_flavor_on()
@@ -11551,10 +11847,11 @@ def _pool_price_data(melted, snap, ctx, rnd, country, cid, data):
         # 每显示单位市价 (谷物每月约X千克、每千克约X分…), 使餐桌账本与
         # 人群采访完全一致。
         if prof and prof.get("goods"):
+            _hh_prices = _state_price_map(snap, o.get("location"), fallback=prices)
             household.extend(_pool_consumption_basket_lines(
                 snap, ctx, o, unit,
                 f"{snap.get('year')}|{cid}|price|household",
-                prices=prices, gm=gm, flavor=True))
+                prices=_hh_prices, gm=gm, flavor=True))
         household.extend(_pool_investment_lines(snap, st_zh, o, "mag_price"))
     market = ["本刊关注的几件商品与市价："]
     for r in rows[:5]:
@@ -14647,6 +14944,14 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
     laws = query_laws(melted, cid)
     techs = _country_technologies(melted, cid)
     price_map = _market_price_map(melted, country)
+    try:
+        _st_prices = _build_state_local_prices(
+            ctx, state_ids, price_map,
+            buildings_index=buildings_index, building_objs=building_objs,
+            pops_index=pops_index, laws=active_laws, techs=_techs)
+    except Exception:
+        _st_prices = {}
+    snap["state_goods_prices"] = _st_prices
     if profile == "big":
         case = _crime_pick_big_case(melted, snap, ctx, rnd, cid, pops, objs,
                                     used_pids=used_pids, unit=unit)
@@ -19826,6 +20131,14 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     pops_index = ctx.pops_by_state(state_ids)
     ig_slots = _country_ig_slots(melted, cid)
     price_map = _market_price_map(melted, country)
+    try:
+        _st_prices = _build_state_local_prices(
+            ctx, state_ids, price_map,
+            buildings_index=buildings_index, building_objs=building_objs,
+            pops_index=pops_index, laws=active_laws, techs=_techs)
+    except Exception:
+        _st_prices = {}
+    snap["state_goods_prices"] = _st_prices
     id_names = snap.get("country_names") or build_country_id_names(melted, index)
     _save_date = snap.get("save_date") or snap.get("date")
     snap["bankruptcy"] = _extract_country_bankruptcy(country, save_date=_save_date)
@@ -19917,6 +20230,7 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     interview_rnd = random.Random(snap.get("year") or 0)
     interview = _pick_interview_set(melted, state_ids, ig_slots, building_map, price_map,
                                     cid=cid, player_tag=player_tag,
+                                    state_prices=snap.get("state_goods_prices"),
                                     preferred_state=(forced_family.get("location")
                                                      if forced_family is not None else None),
                                     ruler_visited=forced_family is not None,
@@ -24246,6 +24560,25 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None,
     pops = ctx.player_pops(state_ids)
     buildings = ctx.buildings_index(state_ids)
     price_map = _market_price_map(melted, country)
+    if "state_goods_prices" not in snap:
+        try:
+            _b_idx, _b_map, _b_objs = buildings
+            snap["state_goods_prices"] = _build_state_local_prices(
+                ctx, state_ids, price_map,
+                buildings_index=_b_idx, building_objs=_b_objs,
+                pops_index=ctx.pops_by_state(state_ids),
+                laws=snap.get("active_laws") or snap.get("laws"),
+                techs=snap.get("tech_keys"))
+        except Exception:
+            snap["state_goods_prices"] = {}
+    try:
+        _st_prices = _build_state_local_prices(
+            ctx, state_ids, price_map,
+            buildings_index=buildings_index, building_objs=building_objs,
+            pops_index=pops_index, laws=active_laws, techs=_techs)
+    except Exception:
+        _st_prices = {}
+    snap["state_goods_prices"] = _st_prices
     try:
         snap["trade"] = _extract_trade_summary(ctx, state_ids, price_map)
     except Exception:
@@ -24379,7 +24712,10 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None,
 # Version 26 (1.15.3): POP records no longer carry social_class; infer it from
 # profession + the country's social_hierarchy (default / edo / caste).
 # Version 27: playthrough_id persisted for same-playthrough rename continuity.
-SNAPSHOT_CACHE_VERSION = 28
+# Version 28: state decrees + pollution qualitative phrases.
+# Version 29: state-level MAPI local goods prices (`state_goods_prices`) for
+# regional household price differentiation across states.
+SNAPSHOT_CACHE_VERSION = 29
 # raw/snapshot 携带国家名解析表版本: 跨年合并时若上一年 raw 无此表,
 # 只能沿用烘焙名, 提示用 tools/regen_data.py 重新生成。
 NAME_TABLE_VERSION = 1
@@ -24409,7 +24745,8 @@ def _snapshot_cache_path(journal_dir, folder, year):
 # 版本 4 (1.15): 战争对象新增支持率与拉锯/僵局判定, 战争目的含 executed。
 # 版本 5-6: 州情速写单段化与逐池去重; 版本 7: 1.15 POP 阶层推断。
 # 版本 8: 1.15 统一战争目标精确到州 (nl 措辞更新)。
-MAGAZINE_DATA_CACHE_VERSION = 8
+# 版本 9: 消费篮子接州级 MAPI 本地价 (state_goods_prices)。
+MAGAZINE_DATA_CACHE_VERSION = 9
 _MAGAZINE_DATA_KEYS = ("country_id", "year", "save_date", "wars",
                        "last_year_wars", "prev_year_wars", "war_goals",
                        "epidemic")

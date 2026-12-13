@@ -662,6 +662,55 @@ def test_labour_suffrage_civil_war_and_regen():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def test_mapi_state_local_prices():
+    import journal_save as js
+    gm = {
+        "order": ["grain", "clothes", "coal", "services"],
+        "cost": {"grain": 20, "clothes": 30, "coal": 30, "services": 30},
+        "tq": {"grain": 1, "clothes": 1, "coal": 1, "services": 1},
+    }
+
+    class _FakeCtx:
+        def state_object(self, sid):
+            return {
+                1: {"region": "STATE_NORMANDY", "incorporation": 1,
+                    "infrastructure": 200, "infrastructure_usage": 100,
+                    "pop_needs": {"1": {"pop_need_entry_data": [{"weights": {"1": 1.0}}]}}},
+                2: {"region": "STATE_RHINELAND", "incorporation": 1,
+                    "infrastructure": 200, "infrastructure_usage": 100,
+                    "pop_needs": {"1": {"pop_need_entry_data": [{"weights": {"1": 1.0}}]}}},
+                3: {"region": "STATE_SINAI", "incorporation": None,
+                    "infrastructure": 50, "infrastructure_usage": 100,
+                    "pop_needs": {"1": {"pop_need_entry_data": [{"weights": {"1": 1.0}}]}}},
+            }[sid]
+
+    b_idx = {1: [101], 2: [], 3: []}
+    b_objs = {101: {"building": "building_textile_mill",
+                    "output_goods": {"goods": {"1": {"value": 900.0}}},
+                    "input_goods": {"goods": {}}, "goods_sales": 21690.0}}
+    pops = {
+        sid: [{"culture": 1, "previous_quality_of_life": 12,
+               "weekly_budget": [0, 0, 0, 0, 0, 0, 0, -5000]}]
+        for sid in (1, 2, 3)
+    }
+    mp = {0: 22.0, 1: 24.53, 2: 29.56, 3: 15.0}
+    sp = js._build_state_local_prices(
+        _FakeCtx(), [1, 2, 3], mp, buildings_index=b_idx, building_objs=b_objs,
+        pops_index=pops, laws=["law_laissez_faire"], techs=["stock_exchange"], gm=gm)
+    p1, p2, p3 = sp["1"]["1"], sp["2"]["1"], sp["3"]["1"]
+    check(abs(p1 - 24.10) < 0.01, f"单产出建筑真值反推误差: {p1}")
+    check(p1 < p2 < p3, f"MAPI 分化应满足 产区 < 本土非产区 < 低接入殖民地: {p1}, {p2}, {p3}")
+
+    snap = {"currency": "法郎", "exchange_rates": {"法郎": 1.0}}
+    t1 = journal._goods_unit_price_text(snap, {"key": "clothes", "name": "衣物", "price": p1}, "法郎")
+    t2 = journal._goods_unit_price_text(snap, {"key": "clothes", "name": "衣物", "price": p2}, "法郎")
+    t3 = journal._goods_unit_price_text(snap, {"key": "clothes", "name": "衣物", "price": p3}, "法郎")
+    check(len({t1, t2, t3}) == 3, f"不同州衣物单价应分化: {t1} | {t2} | {t3}")
+    # 旧快照兼容: 无 price 字段时回退 dev_pct
+    t_old = journal._goods_unit_price_text(snap, {"key": "clothes", "name": "衣物", "dev_pct": -18}, "法郎")
+    check(bool(t_old) and "衣物每件" in t_old, f"旧快照 dev_pct 回退失败: {t_old}")
+
+
 def main():
     for fn in (test_empty_diplo, test_section_header_once, test_full_name_dedup,
                test_history_table, test_ownership_skip, test_migration_lines,
@@ -678,7 +727,8 @@ def main():
                test_treaty_monopoly_and_extras,
                test_ruler_inspection_and_ownership,
                test_dynamic_section_system_prompt,
-               test_labour_suffrage_civil_war_and_regen):
+               test_labour_suffrage_civil_war_and_regen,
+               test_mapi_state_local_prices):
         print(f"[{fn.__name__}]")
         fn()
     if FAIL:

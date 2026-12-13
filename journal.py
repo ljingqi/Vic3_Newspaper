@@ -5469,20 +5469,26 @@ def _fmt_month_qty(name, q, unit):
 
 
 def _goods_unit_price_text(data, g, unit=None):
-    """主要消费商品每单位市价文本: 基准价×(1+dev/100)÷ppu → 主辅币。
-    dev_pct 为市价相对正常价 (基准价) 的偏离率, ppu 为价格显示换算
-    (每游戏单位显示单位数, 缺省同 per; 黄金用 ppu 保史实金价);
+    """主要消费商品每单位市价文本: 优先使用州级 MAPI 本地游戏镑价 g['price'] ÷ ppu,
+    旧快照无 price 时回退 基准价×(1+dev/100)÷ppu → 主辅币。
     量词走家庭消费口径 (_home_measure: 煤炭等大单位商品在家庭账本按千克);
     数据不足或抽象单位 (如「单位」) 返回 None。"""
     key = g.get("key")
+    raw_p = g.get("price")
     d = g.get("dev_pct")
-    if not key or not isinstance(d, (int, float)):
+    if not key:
+        return None
+    if not isinstance(raw_p, (int, float)) and not isinstance(d, (int, float)):
         return None
     unit_, _per, _dec, base, ppu, _prod, _mm = _home_measure(key)
-    if unit_ is None or unit_ == "单位" or not isinstance(base, (int, float)) \
-            or base <= 0 or ppu <= 0:
+    if unit_ is None or unit_ == "单位" or not isinstance(ppu, (int, float)) or ppu <= 0:
         return None
-    price = base * (1 + d / 100.0) / ppu
+    if isinstance(raw_p, (int, float)) and raw_p > 0:
+        price = float(raw_p) / ppu
+    else:
+        if not isinstance(base, (int, float)) or base <= 0:
+            return None
+        price = base * (1 + d / 100.0) / ppu
     unit = unit or data.get("currency") or DEFAULT_CURRENCY
     return (f"{_consumption_goods_name(g.get('name'))}每{unit_}约"
             f"{format_money(price, unit, _fx_rate(data, unit))}")
