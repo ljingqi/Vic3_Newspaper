@@ -175,9 +175,10 @@ def test_food_zones_and_diet(goods):
         region_key="STATE_EASTERN_THRACE", region_name="东特拉基亚",
         tech_keys=set())
     joined = "\n".join(lines_m)
-    check("饭食行落在麦制饼/碎麦/抓饭一类新编目上",
+    check("饭食行落在安纳托利亚/奥斯曼风味新编目上",
           any(t in joined for t in ("薄麦饼", "发面饼", "圆麦面包", "碎麦饭",
-                                    "抓饭", "酸麦汤", "芝麻圈")), True)
+                                    "抓饭", "酸麦汤", "芝麻圈", "酸面包",
+                                    "羊碎肉", "烤肉", "白奶酪", "扁豆", "皮德")), True)
     # 同一张表同一篮子: 穆斯林不含猪, 基督徒含猪 (忌口只对相应宗教生效)
     gt = ((cuisine.get("zones") or {}).get("generic_temperate") or {}).get("banks") or {}
     pork_entry = next((e for e in (gt.get("meat") or [])
