@@ -221,12 +221,18 @@ def main():
             check("样本" not in msg["content"], f"[movie.{tag}] 含「样本」污染")
     dirty_out = (
         "【剧名】《铁轨微光》\n【一句话梗概】风暴夜里，两位旧友围绕一张车票展开角力。\n\n"
-        "## 第一幕：风起\n#### 第一场 - 内景 - 站台 - 夜\n阿瑟(低声): 车快开了。\n"
-        "## 第二幕：转折\n### 场 5：外景·广场·晨\n> 字幕卡：天快亮了\n"
-        "## 第三幕：落幕\n### 场 9 · 内景 · 账房 · 暮\n（淡出）\n"
+        "## 第一幕：风起\n#### 第一场 - 内景 - 站台 - 夜\n雨夜站台上，阿瑟紧攥车票等待发车。\n"
+        "## 第二幕：转折\n### 场 5：外景·广场·晨\n> 字幕卡：天快亮了\n两人再度交锋，真相浮出水面。\n"
+        "## 第三幕：落幕\n### 场 9 · 内景 · 账房 · 暮\n黎明到来，众人各自踏上新路。\n（淡出）\n"
     )
     res = movie.parse_and_assemble_script(dirty_out, _bible)
-    check(res.title == "铁轨微光" and "### 场1 ·" in res.body and "### 场2 ·" in res.body and "### 场3 ·" in res.body,
+    check(res.title == "铁轨微光"
+          and "## 第一幕：风起" in res.body
+          and "## 第二幕：转折" in res.body
+          and "## 第三幕：落幕" in res.body
+          and "### 场" not in res.body
+          and "淡出" not in res.body
+          and "> 【字幕卡】「天快亮了」" in res.body,
           f"[movie.parse_and_assemble_script] 归一化异常: {res.title!r} / {res.body[:120]!r}")
 
     print("[7] 工程流水线腔全仓防回退检查")

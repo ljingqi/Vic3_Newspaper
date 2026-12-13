@@ -361,6 +361,7 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
 .view-movie .script-wrap[data-medium="silent"]{--script-accent:#2f2d2a;--script-slug-bg:#e9e5dc}
 .view-movie .script-wrap[data-medium="sound"]{--script-accent:#224466;--script-slug-bg:#eaeff4}
 .view-movie .script-wrap p{text-indent:0;line-height:1.9}
+.view-movie .script-wrap.synopsis-mode p.synopsis-para{text-indent:2em;line-height:2.05;margin:12px 0;color:#26201a}
 .view-movie .script-header-card{border:1px solid rgba(0,0,0,.14);border-left:4px solid var(--script-accent);background:var(--script-slug-bg);padding:12px 16px;margin:14px 0 22px;font-size:14.5px;line-height:1.85;border-radius:3px}
 .view-movie .script-header-card p{margin:2px 0}
 .view-movie .script-cast-box{background:rgba(0,0,0,.025);border:1px solid rgba(0,0,0,.09);padding:10px 16px 12px;margin:0 0 24px;border-radius:3px}
@@ -460,6 +461,7 @@ const MAPS = __MAPS__;
 const CONSTITUTIONS = __CONSTITUTIONS__;
 const MOVIE_STUDIO = __MOVIE_STUDIO__;
 const kinds = ["封档总评", "报纸", "杂志", "电影剧本"];
+const TAB_LABELS = {"电影剧本": "电影梗概"};
 const tabsEl = document.getElementById("tabs");
 const yearSelect = document.getElementById("year-select");
 const stage = document.getElementById("stage");
@@ -1141,7 +1143,8 @@ function buildTabs() {
     if (!has(k)) return;
     const b = document.createElement("button");
     b.className = "tab-btn" + (k === type ? " active" : "");
-    b.textContent = k;
+    b.dataset.kind = k;
+    b.textContent = TAB_LABELS[k] || k;
     b.addEventListener("click", () => selectType(k));
     tabsEl.appendChild(b);
   });
@@ -1150,7 +1153,7 @@ function buildTabs() {
 function selectType(k) {
   type = k;
   document.querySelectorAll(".tab-btn").forEach(b =>
-    b.classList.toggle("active", b.textContent === k));
+    b.classList.toggle("active", b.dataset.kind === k));
   const years = yearsOf(k);
   yearSelect.innerHTML = years.map(y => `<option value="${y}">${labelOf(k, y)}</option>`).join("");
   if (years.includes(year)) {
@@ -1357,6 +1360,8 @@ def _strip_constitution_annex(html):
 
 _SCRIPT_SLUG_DETECT_RE = re.compile(r"^###\s+场\s*\d+\s*·", re.M)
 _SCRIPT_DLG_DETECT_RE = re.compile(r"^\*\*[^*]+\*\*(?:（[^）]+）)?：", re.M)
+_SYNOPSIS_HEAD_DETECT_RE = re.compile(r"^>\s*\*\*体裁\*\*｜", re.M)
+_SYNOPSIS_ACT_DETECT_RE = re.compile(r"^##\s+第一幕", re.M)
 _SCRIPT_META_MEDIUM_RE = re.compile(r"媒介:\s*(stage|silent|sound)")
 _SCRIPT_DLG_LINE_RE = re.compile(r"^\*\*([^*]+)\*\*(?:（([^）]+)）)?：(.+)$")
 _SCRIPT_SLUG_LINE_RE = re.compile(r"^###\s+(场\s*\d+)\s*·\s*(.+)$")
@@ -1365,7 +1370,7 @@ _SCRIPT_TR_LINE_RE = re.compile(r"^\*【(.+)】\*$")
 
 
 def _inline_md_html(text):
-    """行内 Markdown 转义与粗斜体渲染（用于剧本结构化块内文本）。"""
+    """行内 Markdown 转义与粗斜体渲染（用于梗概/剧本结构化块内文本）。"""
     s = html.escape(text or "")
     s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
     s = re.sub(r"\*(.+?)\*", r"<em>\1</em>", s)
@@ -1373,9 +1378,16 @@ def _inline_md_html(text):
 
 
 def render_movie_html(md_text):
-    """电影剧本双模式渲染: 命中新版分场剧本契约走专属剧场 HTML，旧散文自动回退 md_to_html。"""
+    """电影梗概/剧本三模式渲染:
+    1) 存量分场剧本 (命中 ### 场N + **角色**：台词) → .script-wrap 剧场模式 (旧期零破坏);
+    2) 新版电影梗概 (命中 > **体裁**｜ + ## 第一幕, 无分场台词) → .script-wrap.synopsis-mode 梗概精排;
+    3) 早期散文旧稿 → 自动回退 md_to_html。"""
     raw = str(md_text or "").replace("\r\n", "\n").replace("\r", "\n")
-    if not (_SCRIPT_SLUG_DETECT_RE.search(raw) and _SCRIPT_DLG_DETECT_RE.search(raw)):
+    is_script = bool(_SCRIPT_SLUG_DETECT_RE.search(raw) and _SCRIPT_DLG_DETECT_RE.search(raw))
+    is_synopsis = (not is_script) and bool(
+        _SYNOPSIS_HEAD_DETECT_RE.search(raw) and _SYNOPSIS_ACT_DETECT_RE.search(raw)
+    )
+    if not is_script and not is_synopsis:
         return md_to_html(raw)
 
     medium = "sound"
@@ -1390,7 +1402,8 @@ def render_movie_html(md_text):
     # 剥离顶层 HTML 注释
     body = re.sub(r"^<!--.*?-->\s*", "", raw, flags=re.S)
     lines = body.split("\n")
-    out = [f'<div class="script-wrap" data-medium="{medium}">']
+    wrap_cls = "script-wrap synopsis-mode" if is_synopsis else "script-wrap"
+    out = [f'<div class="{wrap_cls}" data-medium="{medium}">']
     i = 0
     n = len(lines)
     header_done = False
@@ -1413,7 +1426,8 @@ def render_movie_html(md_text):
             inner = "".join(f"<p>{_inline_md_html(cl)}</p>" for cl in card_lines)
             out.append(f'<section class="script-header-card">{inner}</section>')
             continue
-        if s == "## 登场人物":
+        if s in ("## 登场人物", "## 主要人物"):
+            cast_title = s[3:].strip()
             i += 1
             cast_items = []
             while i < n:
@@ -1427,7 +1441,7 @@ def render_movie_html(md_text):
                 else:
                     break
             out.append(
-                '<section class="script-cast-box"><h2>登场人物</h2>'
+                f'<section class="script-cast-box"><h2>{html.escape(cast_title)}</h2>'
                 f'<ul>{"".join(cast_items)}</ul></section>'
             )
             continue
@@ -1435,15 +1449,16 @@ def render_movie_html(md_text):
             out.append(f'<h2 class="script-act">{_inline_md_html(s[3:].strip())}</h2>')
             i += 1
             continue
-        m_slug = _SCRIPT_SLUG_LINE_RE.match(s)
-        if m_slug:
-            out.append(
-                '<h3 class="script-slugline">'
-                f'<span class="slug-no">{html.escape(m_slug.group(1))}</span>'
-                f'<span class="slug-meta">{_inline_md_html(m_slug.group(2))}</span></h3>'
-            )
-            i += 1
-            continue
+        if is_script:
+            m_slug = _SCRIPT_SLUG_LINE_RE.match(s)
+            if m_slug:
+                out.append(
+                    '<h3 class="script-slugline">'
+                    f'<span class="slug-no">{html.escape(m_slug.group(1))}</span>'
+                    f'<span class="slug-meta">{_inline_md_html(m_slug.group(2))}</span></h3>'
+                )
+                i += 1
+                continue
         m_it = _SCRIPT_IT_LINE_RE.match(s)
         if m_it:
             out.append(
@@ -1452,35 +1467,37 @@ def render_movie_html(md_text):
             )
             i += 1
             continue
-        m_tr = _SCRIPT_TR_LINE_RE.match(s)
-        if m_tr:
-            cue = m_tr.group(1).strip()
-            cls = "script-transition" if len(cue) <= 24 else "script-stage-dir"
-            out.append(f'<div class="{cls}">【{_inline_md_html(cue)}】</div>')
-            i += 1
-            continue
-        m_dlg = _SCRIPT_DLG_LINE_RE.match(s)
-        if m_dlg:
-            who = html.escape(m_dlg.group(1).strip())
-            paren = (m_dlg.group(2) or "").strip()
-            speech = _inline_md_html(m_dlg.group(3).strip())
-            paren_html = f'<span class="script-paren">（{html.escape(paren)}）</span>' if paren else ""
-            out.append(
-                '<div class="script-dialogue">'
-                f'<div class="script-cue"><span class="script-speaker">{who}</span>{paren_html}</div>'
-                f'<p class="script-speech">{speech}</p></div>'
-            )
-            i += 1
-            continue
+        if is_script:
+            m_tr = _SCRIPT_TR_LINE_RE.match(s)
+            if m_tr:
+                cue = m_tr.group(1).strip()
+                cls = "script-transition" if len(cue) <= 24 else "script-stage-dir"
+                out.append(f'<div class="{cls}">【{_inline_md_html(cue)}】</div>')
+                i += 1
+                continue
+            m_dlg = _SCRIPT_DLG_LINE_RE.match(s)
+            if m_dlg:
+                who = html.escape(m_dlg.group(1).strip())
+                paren = (m_dlg.group(2) or "").strip()
+                speech = _inline_md_html(m_dlg.group(3).strip())
+                paren_html = f'<span class="script-paren">（{html.escape(paren)}）</span>' if paren else ""
+                out.append(
+                    '<div class="script-dialogue">'
+                    f'<div class="script-cue"><span class="script-speaker">{who}</span>{paren_html}</div>'
+                    f'<p class="script-speech">{speech}</p></div>'
+                )
+                i += 1
+                continue
         if s == "---":
             out.append("<hr>")
             i += 1
             continue
-        if s in ("*— 全剧终 —*", "— 全剧终 —", "—— 剧终 ——"):
+        if s in ("*— 全剧终 —*", "— 全剧终 —", "—— 剧终 ——", "*— 剧情梗概完 —*", "— 剧情梗概完 —"):
             out.append(f'<div class="script-end">{html.escape(s.strip("*"))}</div>')
             i += 1
             continue
-        out.append(f'<p class="script-action">{_inline_md_html(s)}</p>')
+        p_cls = "synopsis-para" if is_synopsis else "script-action"
+        out.append(f'<p class="{p_cls}">{_inline_md_html(s)}</p>')
         i += 1
 
     out.append("</div>")

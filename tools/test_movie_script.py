@@ -192,14 +192,14 @@ def test_sparse_and_missing_mag():
 
 
 def test_postprocess_dirty_llm_output():
-    print("\n== 6. 脏输出 7 步后处理归一化与质量门禁 ==")
+    print("\n== 6. 剧情梗概脏输出后处理归一化与质量门禁 ==")
     raw = _sample_raw(1908, techs=["film", "railways"])
     bible = MB.build_story_bible(raw, mag={}, seed="postproc")
     sp0 = bible.cast[0].name
     sp1 = bible.cast[1].name
-    filler = "雨丝斜织，站台煤气灯在风里轻轻晃动，众人各自盘算着今夜的去路。" * 45
+    filler = f"雨丝斜织，站台煤气灯在风里轻轻晃动，{sp0}攥紧怀里的账簿，与{sp1}在夜色中展开无声博弈。" * 24
     dirty = (
-        "好的，下面为您创作剧本：\n"
+        "好的，下面为您撰写剧情梗概：\n"
         "剧名：《铁轨空票》\n"
         "梗概：暴风雨夜，两股势力围绕一张车票展开殊死较量。\n\n"
         "## 登场人物\n- 模型自造多余角色（应被切掉）\n\n"
@@ -207,39 +207,55 @@ def test_postprocess_dirty_llm_output():
         "#### 第一场 - 内景 - 站台账房 - 夜\n"
         "（淡入）\n"
         f"{filler}\n"
-        f"{sp0}(低声): 票在我手里。\n"
-        f"**{sp1}** (冷笑) : 你走出这道门试试。\n"
         "> 字幕卡：子夜的钟声敲响了。\n\n"
         "## 第二幕：风急浪高\n"
-        "### 场 5：外景 / 货场 / 深夜\n"
         f"{filler}\n"
-        "【切至：石桥雨夜】\n"
-        "### 场 8 - 内景 - 茶座 - 黎明\n"
-        f"{sp0}：账本已经送出去了。\n\n"
+        "【切至：石桥雨夜】\n\n"
         "## 第三幕：天明之后\n"
-        "### 场 12 · 内景 · 清算室 · 晨\n"
         f"{filler}\n"
-        f"**{sp1}**：你赢了这一回。\n"
         "【幕落】\n"
-        "—— 剧终 ——\n"
+        "—— 剧情梗概完 ——\n"
     )
     res = movie.parse_and_assemble_script(dirty, bible)
     check("剧名提取正确", res.title == "铁轨空票", res.title)
     check("模型自造多余人物表已切净", "模型自造多余角色" not in res.markdown)
-    check("场次编号重排为 1, 2, 3, 4",
-          all(f"### 场{i} ·" in res.body for i in (1, 2, 3, 4)),
-          re.findall(r"^### .+$", res.body, re.M))
-    check("台词归一化为全角加粗格式",
-          f"**{sp0}**（低声）：票在我手里。" in res.body
-          and f"**{sp1}**（冷笑）：你走出这道门试试。" in res.body)
+    check("偶发剧本场次头与孤立转场已剥离",
+          "### 场" not in res.body and "第一场" not in res.body and "淡入" not in res.body)
+    check("三幕标题归一化完整",
+          "## 第一幕：煤烟初起" in res.body
+          and "## 第二幕：风急浪高" in res.body
+          and "## 第三幕：天明之后" in res.body)
     check("默片字幕卡归一化", "> 【字幕卡】「子夜的钟声敲响了。」" in res.body)
-    check("转场提示归一化", "*【淡入】*" in res.body and "*【幕落】*" in res.body)
-    check("通过三幕完整性质量门禁", res.passed_gate, str(res.issues))
+    check("尾签为剧情梗概完", "*— 剧情梗概完 —*" in res.markdown)
+    check("通过三幕剧情梗概质量门禁", res.passed_gate, str(res.issues))
 
 
 def test_htmlview_dual_mode():
-    print("\n== 7. htmlview.py 剧本双模式渲染 ==")
-    new_md = (
+    print("\n== 7. htmlview.py 电影梗概/剧本三模式渲染 ==")
+    synopsis_md = (
+        "<!-- 数据来源: 维多利亚3 电影梗概 | 体裁: synopsis | 媒介: silent -->\n\n"
+        "# 《铁轨空票》\n\n"
+        "> **体裁**｜默片影戏（银盐默片剧情梗概）　|　**年份**｜1908 年\n"
+        "> **背景**｜美利坚合众国·纽约　|　**类型**｜金融商战 / 社会悬疑\n"
+        "> **梗概**｜清盘前夜的一场账本攻防。\n\n"
+        "## 登场人物\n\n"
+        "- **阿瑟**（会计）：守住工友养老钱。\n\n"
+        "## 第一幕：煤烟初起\n\n"
+        "黄昏时分，煤气灯在红砖纺织厂二楼账房里滋滋作响，阿瑟反复核对两本互助金总账。\n\n"
+        "> 【字幕卡】「门外马车到了。」\n\n"
+        "---\n\n"
+        "*— 剧情梗概完 —*\n"
+    )
+    syn_html = htmlview.render_movie_html(synopsis_md)
+    check("新版剧情梗概命中 synopsis-mode 与 silent 主题",
+          'class="script-wrap synopsis-mode" data-medium="silent"' in syn_html)
+    check("新版剧情梗概生成片头卡、人物框、幕标题、叙事段落与字幕卡",
+          all(cls in syn_html for cls in (
+              "script-header-card", "script-cast-box", "script-act",
+              "synopsis-para", "script-intertitle", "script-end",
+          )))
+
+    old_script_md = (
         "<!-- 数据来源: 维多利亚3 报纸Mod 电影剧本 | 媒介: silent | 冲突轴: market_frenzy -->\n\n"
         "# 《铁轨空票》\n\n"
         "> **体裁**｜默片影戏（银盐胶片·配乐字幕本）　|　**年份**｜1908 年\n"
@@ -256,19 +272,14 @@ def test_htmlview_dual_mode():
         "---\n\n"
         "*— 全剧终 —*\n"
     )
-    new_html = htmlview.render_movie_html(new_md)
-    check("新版剧本命中剧场容器与 silent 主题",
-          'class="script-wrap" data-medium="silent"' in new_html)
-    check("新版剧本生成片头卡、人物框、场次横幅、台词块与字幕卡",
-          all(cls in new_html for cls in (
-              "script-header-card", "script-cast-box", "script-act",
-              "script-slugline", "script-dialogue", "script-intertitle",
-              "script-transition",
-          )))
+    new_html = htmlview.render_movie_html(old_script_md)
+    check("存量分场剧本保持剧场容器兼容",
+          'class="script-wrap" data-medium="silent"' in new_html
+          and "script-slugline" in new_html and "script-dialogue" in new_html)
 
     legacy_md = "# 《旧版散文剧》\n\n## 序幕与第一幕\n\n阿肯色河面浮着一层薄雾，查理从长桌后起身。\n"
     old_html = htmlview.render_movie_html(legacy_md)
-    check("旧版散文剧本自动回退 md_to_html",
+    check("早期纯散文旧稿自动回退 md_to_html",
           "script-wrap" not in old_html and "阿肯色河面浮着一层薄雾" in old_html)
 
 

@@ -724,7 +724,7 @@
             html:
               "<b>未检测到本地剧本工坊服务</b>（当前为纯离线静态阅读页）。<br>" +
               "请双击仓库根目录的 <code>启动剧本工坊.bat</code>（或保持 <code>启动监控.bat</code> / <code>启动续传.bat</code> 运行），" +
-              "待左上角状态灯变绿后再次点击「开始生成剧本」即可一键落盘！",
+              "待左上角状态灯变绿后再次点击「开始生成梗概」即可一键落盘！",
           };
           this.renderRight();
           return;
@@ -799,7 +799,7 @@
 
     deleteScript: function (scriptId) {
       if (!scriptId || this.generating) return;
-      if (!window.confirm("确定删除这部剧本草稿吗？删除后将从磁盘移除该文件。")) return;
+      if (!window.confirm("确定删除这部电影梗概草稿吗？删除后将从磁盘移除该文件。")) return;
       this.checkHealth().then((st) => {
         if (st === "offline") {
           this.bannerMsg = {
@@ -1009,7 +1009,7 @@
           `<div class="ms-yr-field"><label>主舞台州邑</label><select id="ms-anchor-state">${stOpts}</select></div>` +
           `<div class="ms-yr-field"><label>演出媒介形态</label><select id="ms-medium-ov">${medOpts}</select></div></div>` +
           (curSt && curSt.flavor ? `<div class="ms-state-flavor">${esc(curSt.flavor)}</div>` : "") +
-          (evChips ? `<div class="ms-yr-sub">本年真实时事（勾选 1–3 项揉入剧本）</div><div class="ms-ev-list">${evChips}</div>` : "") +
+          (evChips ? `<div class="ms-yr-sub">本年真实时事（勾选 1–3 项揉入剧情）</div><div class="ms-ev-list">${evChips}</div>` : "") +
           (fgChips ? `<div class="ms-yr-sub">本年真实人物客串（可选 0–2 位）</div><div class="ms-ev-list">${fgChips}</div>` : "") +
           `</div></div>`;
       }
@@ -1098,7 +1098,7 @@
 
       box.innerHTML =
         `<div class="ms-left-head">` +
-        `<div class="ms-head-top"><span class="ms-title">🎬 剧本构思工坊</span>` +
+        `<div class="ms-head-top"><span class="ms-title">🎬 电影梗概工坊</span>` +
         `<span id="ms-status-pill" class="ms-status ${this.serverState}"><i></i><span>${esc(statusText)}</span></span></div>` +
         `<div class="ms-tools">` +
         `<input id="ms-search" class="ms-search" type="search" placeholder="快搜 188 个元素（如 侦探/列车/反转）…" value="${esc(this.searchQuery)}">` +
@@ -1123,7 +1123,7 @@
         `<div class="ms-footer">` +
         `<button type="button" class="ms-btn-sec" id="ms-btn-preview" ${this.generating ? "disabled" : ""}>👁 预演蓝图</button>` +
         `<button type="button" class="ms-btn-gen" id="ms-btn-gen" ${this.generating ? "disabled" : ""}>` +
-        (this.generating ? "⏳ 正在创作三幕剧本…" : `🎬 开始生成 ${esc(this.year)} 年剧本`) +
+        (this.generating ? "⏳ 正在撰写电影梗概…" : `🎬 开始生成 ${esc(this.year)} 年梗概`) +
         `</button></div>`;
 
       const newScrollEl = box.querySelector(".ms-scroll");
@@ -1334,9 +1334,9 @@
         bodyHtml =
           `<article class="paper view-movie"><div class="ms-loading">` +
           `<div class="ms-clapper">🎬</div>` +
-          `<h2>片场开拍 · 正在执笔 ${esc(this.year)} 年剧本</h2>` +
+          `<h2>片场立项 · 正在撰写 ${esc(this.year)} 年电影梗概</h2>` +
           `<p>类型配比：<b>${esc(gLabel || "筹备中")}</b> ｜ 主舞台：<b>${esc(this.recipe.anchor_state || "")}</b></p>` +
-          `<p>正在融合当年史料、构建人物关系网并一次性创作三幕分场剧本（通常需 30–60 秒）…</p>` +
+          `<p>正在融合当年史料、构建人物关系网并一次性撰写完整三幕剧情梗概（通常需 20–45 秒）…</p>` +
           `<p>已耗时：<b id="ms-gen-elapsed">0 秒</b></p>` +
           `</div></article>`;
       } else if (activeScript) {
@@ -1460,7 +1460,7 @@
         `</div></div>` +
         histHtml +
         serverCastHtml +
-        `<div class="ms-bp-cta">👈 在左侧自由增删元素、拖动类型配比、勾选本年真事；点「<b>预演蓝图</b>」可免费查看人物命名与节拍，满意后点「<b>开始生成 ${esc(this.year)} 年剧本</b>」正式开拍！</div>` +
+        `<div class="ms-bp-cta">👈 在左侧自由增删元素、拖动类型配比、勾选本年真事；点「<b>预演蓝图</b>」可免费查看人物命名与节拍，满意后点「<b>开始生成 ${esc(this.year)} 年梗概</b>」正式成稿！</div>` +
         `</article>`
       );
     },

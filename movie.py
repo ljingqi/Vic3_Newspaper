@@ -59,7 +59,7 @@ _INTERTITLE_RE = re.compile(
 _TRANSITION_RE = re.compile(
     r"^(?:\*|_)?\s*[【\[（(]\s*((?:淡入|淡出|黑屏|切至|快切|化入|化出|叠化|转场|幕启|幕落|暗场|追光|配乐|画外声|音效)[^】\]）)]*)\s*[】\]）)]\s*(?:\*|_)?\s*$"
 )
-_END_LINE_RE = re.compile(r"^(?:[-—─=*#\s]*)(?:全剧终|剧终|完)(?:[-—─=*#\s]*)$")
+_END_LINE_RE = re.compile(r"^(?:[-—─=*#\s]*)(?:全剧终|剧终|剧情梗概完|梗概完|完)(?:[-—─=*#\s]*)$")
 
 _BOLD_DIALOGUE_RE = re.compile(
     r"^\*\*([^*：:]+?)\*\*\s*(?:[（(]([^）)]+)[）)])?\s*[：:]\s*(.+)$"
@@ -179,10 +179,9 @@ def _normalize_slug_body(body_text, medium):
 
 
 def _normalize_script_body(sliced_text, bible):
-    """步骤 3–6: 幕标题、场次序号、台词块、字幕卡、转场与排版清洗。"""
-    speakers = _known_speakers(bible)
+    """步骤 3–6: 三幕剧情梗概正文归一化（幕标题、默片字幕卡、去杂讯与排版清洗）。"""
     out_lines = []
-    scene_seq = 0
+    para_count = 0
 
     for raw_ln in sliced_text.split("\n"):
         s = raw_ln.strip()
@@ -200,12 +199,8 @@ def _normalize_script_body(sliced_text, bible):
             out_lines.append(f"## {act_cn}：{sub}" if sub else f"## {act_cn}")
             continue
 
-        # 场次头归一化与顺序重排
-        m_slug = _SLUG_RE.match(s)
-        if m_slug:
-            scene_seq += 1
-            norm_body = _normalize_slug_body(m_slug.group(3), bible.medium)
-            out_lines.append(f"### 场{scene_seq} · {norm_body}")
+        # 若模型偶发输出剧本场次头或孤立转场标签，跳过以免破坏梗概叙事流
+        if _SLUG_RE.match(s) or _TRANSITION_RE.match(s):
             continue
 
         # 默片字幕卡归一化
@@ -215,25 +210,17 @@ def _normalize_script_body(sliced_text, bible):
             out_lines.append(f"> 【字幕卡】「{quote}」")
             continue
 
-        # 转场与声画提示归一化
-        m_tr = _TRANSITION_RE.match(s)
-        if m_tr:
-            cue = m_tr.group(1).strip()
-            out_lines.append(f"*【{cue}】*")
-            continue
-
-        # 台词块归一化
-        norm_ln = _normalize_dialogue_line(s, speakers)
-        out_lines.append(norm_ln)
+        para_count += 1
+        out_lines.append(s)
 
     body = "\n".join(out_lines)
-    # 压缩多余空行，确保块间留单空行
+    # 压缩多余空行，确保段落间留单空行
     body = re.sub(r"\n{3,}", "\n\n", body).strip()
     try:
         body = journal.clean_number_spaces(body)
     except Exception:
         pass
-    return body, scene_seq
+    return body, para_count
 
 
 def _assemble_header_and_cast(title, logline, bible):
@@ -274,17 +261,17 @@ def _assemble_header_and_cast(title, logline, bible):
 
 
 def parse_and_assemble_script(raw_text, bible):
-    """执行完整 7 步后处理、拼装最终 Markdown 并通过质量门禁校验。"""
+    """执行剧情梗概后处理、拼装最终 Markdown 并通过质量门禁校验。"""
     title, logline = _extract_title_and_logline(raw_text, bible)
     sliced = _slice_from_first_act(raw_text)
-    body, scene_count = _normalize_script_body(sliced, bible)
+    body, para_count = _normalize_script_body(sliced, bible)
 
     header_block = _assemble_header_and_cast(title, logline, bible)
     markdown = (
         f"{header_block}\n\n"
         f"{body}\n\n"
         "---\n\n"
-        "*— 全剧终 —*"
+        "*— 剧情梗概完 —*"
     )
 
     cjk_chars = len(re.findall(r"[\u4e00-\u9fff]", body))
@@ -292,17 +279,17 @@ def parse_and_assemble_script(raw_text, bible):
     for act in ("## 第一幕", "## 第二幕", "## 第三幕"):
         if act not in body:
             issues.append(f"缺少{act}")
-    if scene_count < 4:
-        issues.append(f"场次数不足 ({scene_count}<4)")
-    if cjk_chars < 1800:
-        issues.append(f"正文中文字数不足 ({cjk_chars}<1800)")
+    if para_count < 3:
+        issues.append(f"叙事段落数不足 ({para_count}<3)")
+    if cjk_chars < 1200:
+        issues.append(f"正文中文字数不足 ({cjk_chars}<1200)")
 
     return ScriptResult(
         title=title,
         logline=logline,
         body=body,
         markdown=markdown,
-        scene_count=scene_count,
+        scene_count=para_count,
         char_count=cjk_chars,
         passed_gate=(len(issues) == 0),
         issues=issues,
@@ -399,7 +386,7 @@ def generate_movie(data, cfg, force=True, mag_data=None):
 
         _check_cast_mentions(bible, result.body)
         header = (
-            f"<!-- 数据来源: 维多利亚3 报纸Mod 电影剧本 | 媒介: {bible.medium} "
+            f"<!-- 数据来源: 维多利亚3 电影梗概 | 体裁: synopsis | 媒介: {bible.medium} "
             f"| 冲突轴: {bible.conflict_axis} | 报告日期: {data.get('date', '未知')} "
             f"| 生成时间: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M')} -->\n\n"
         )
@@ -408,8 +395,8 @@ def generate_movie(data, cfg, force=True, mag_data=None):
 
         MB.save_movie_history(data_dir, MB.history_entry_from_bible(bible, result.title))
         journal.log(
-            f"[{year}年] {bible.medium_label}《{result.title}》已生成 "
-            f"({result.scene_count} 场 / {result.char_count} 字): {path}"
+            f"[{year}年] {bible.medium_label}剧情梗概《{result.title}》已生成 "
+            f"({result.char_count} 字): {path}"
         )
         try:
             import htmlview
@@ -629,7 +616,7 @@ def generate_custom_movie(folder, year, recipe, cfg=None, overwrite_id=None):
 
     now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     header = (
-        f"<!-- 数据来源: 维多利亚3 剧本工坊 | 媒介: {bible.medium} "
+        f"<!-- 数据来源: 维多利亚3 电影梗概工坊 | 体裁: synopsis | 媒介: {bible.medium} "
         f"| 剧本ID: {target_id} | 报告日期: {raw.get('date', '未知')} "
         f"| 生成时间: {now_str} -->\n\n"
     )
@@ -645,6 +632,7 @@ def generate_custom_movie(folder, year, recipe, cfg=None, overwrite_id=None):
         "year": year,
         "title": result.title,
         "logline": result.logline,
+        "format": "synopsis",
         "medium": bible.medium,
         "medium_label": bible.medium_label,
         "genre_label": bible.genre_mix_label or f"{bible.primary_genre} / {bible.secondary_genre}",
@@ -661,7 +649,7 @@ def generate_custom_movie(folder, year, recipe, cfg=None, overwrite_id=None):
 
     MB.save_movie_history(data_dir, MB.history_entry_from_bible(bible, result.title))
     journal.log(
-        f"[{folder}/{year}年] 互动工坊生成《{result.title}》({result.scene_count} 场 / {result.char_count} 字): {out_path}"
+        f"[{folder}/{year}年] 互动工坊生成剧情梗概《{result.title}》({result.char_count} 字): {out_path}"
     )
 
     import htmlview as HV
