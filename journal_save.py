@@ -20308,6 +20308,8 @@ ARTICLE_ZH_FALLBACK = {
     "non_piracy_agreement": "禁止海盗协议",
     "abandon_piracy": "放弃海盗行为",
     "enforce_embargo": "强制禁运",
+    "establish_protectorate": "成为受保护国",
+    "establish_tributary": "成为朝贡国",
     "daoyu_treaty_articles": "强制条约",
 }
 
@@ -20347,6 +20349,8 @@ ARTICLE_TEMPLATE_KEYS = {
     "non_piracy_agreement": "non_piracy_agreement_article_short_desc",
     "abandon_piracy": "abandon_piracy_article_short_desc",
     "enforce_embargo": "enforce_embargo_article_short_desc",
+    "establish_protectorate": "establish_protectorate_article_short_desc",
+    "establish_tributary": "establish_tributary_article_short_desc",
 }
 ARTICLE_CONCEPT_MAP = {
     "defensive_pact": "concept_defensive_pact",
@@ -20397,6 +20401,7 @@ _CONCEPT_FALLBACK = {
     "concept_ship": "舰船", "concept_treaty_port": "条约港", "concept_subject": "附庸国",
     "concept_article": "条款", "concept_treaty": "条约", "concept_alliance": "同盟",
     "concept_defensive_pact": "共同防御条约", "host_power_bloc_embassy": "东道国集团使馆",
+    "concept_protectorate": "受保护国", "concept_tributary": "朝贡国",
 }
 
 def _goods_zh(key):
@@ -20648,10 +20653,13 @@ def _concept_zh():
 
 
 def _article_concept_zh(key):
-    """$concept_xxx$ → 中文名; 本地化缺失时用兜底表, 再回退原 key。"""
+    """$concept_xxx$ → 中文名; 本地化缺失时查总本地化表与兜底表, 再回退原 key。"""
     zh = _concept_zh().get(key)
     if zh:
         return zh
+    loc_v = _load_loc_all().get(key)
+    if loc_v and "$" not in loc_v and "[" not in loc_v:
+        return _clean_loc_markup(loc_v)
     return _CONCEPT_FALLBACK.get(key, key)
 
 
@@ -20703,14 +20711,29 @@ def _render_article_template(tmpl, fname, sname):
     return _clean_loc_markup(s)
 
 
+_RAW_ARTICLE_KEY_RE = re.compile(r"^[a-z][a-z0-9_]*_[a-z0-9_]+$")
+
+
 def _article_zh(article_type):
-    """条款类型 → 中文名; 未知类型回退原 key, 不再输出"下文略"。"""
+    """条款类型 → 中文名; 动态回退本地化表并拦截裸 snake_case 键值泄露。"""
+    if not article_type:
+        return "相关外交条款"
     concept = ARTICLE_CONCEPT_MAP.get(article_type)
     if concept:
         zh = _concept_zh().get(concept)
         if zh:
             return zh
-    return ARTICLE_ZH_FALLBACK.get(article_type) or article_type
+    fb = ARTICLE_ZH_FALLBACK.get(article_type)
+    if fb:
+        return fb
+    loc_v = _load_loc_all().get(article_type)
+    if loc_v and "$" not in loc_v and "[" not in loc_v:
+        cleaned = _clean_loc_markup(loc_v)
+        if cleaned:
+            return cleaned
+    if isinstance(article_type, str) and _RAW_ARTICLE_KEY_RE.match(article_type):
+        return "相关外交条款"
+    return article_type
 
 def _iter_treaty_articles(data):
     """迭代 treaty_article_manager.database 的所有条款对象 (限范围)。"""
@@ -20973,6 +20996,11 @@ def _article_natural(article_type, fname, sname, meta, f_tag=None, t_tag=None):
                     f"{currency_unit(tag=f_tag)}")
     tmpl_key = ARTICLE_TEMPLATE_KEYS.get(article_type)
     tmpl = _article_templates().get(tmpl_key) if tmpl_key else None
+    if not tmpl and article_type:
+        # 动态回退: 未来游戏版本或 Mod 新增条款若带 *_article_short_desc 本地化, 自动渲染防键泄露
+        dyn_tmpl = _load_loc_all().get(f"{article_type}_article_short_desc")
+        if dyn_tmpl:
+            tmpl = dyn_tmpl
     if tmpl:
         s = tmpl
         if kind == "goods":
@@ -21000,9 +21028,15 @@ def _article_natural(article_type, fname, sname, meta, f_tag=None, t_tag=None):
             lw = meta.get("law") or "该法律"
             s = s.replace("$concept_law$", f"{lw}法律")
         return _render_article_template(s, fname, sname)
+    if article_type == "establish_protectorate":
+        return f"{fname}成为{sname}的受保护国"
+    if article_type == "establish_tributary":
+        return f"{fname}成为{sname}的朝贡国"
     if kind == "state" and article_type == "state_transfer":
         return f"{fname}将{meta.get('state') or '该州'}转让给{sname}"
-    zh = ARTICLE_ZH_FALLBACK.get(article_type) or article_type
+    zh = _article_zh(article_type)
+    if zh == "相关外交条款":
+        return f"{fname}与{sname}订立外交条款"
     return f"{fname}对{sname}实施{zh}"
 
 

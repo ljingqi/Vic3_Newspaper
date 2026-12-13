@@ -496,6 +496,22 @@ def test_treaty_monopoly_and_extras():
         {"article": "host_power_bloc_embassy"}, "法兰西共和国", "中美洲", {}, {})
     check(t4 == "法兰西共和国准许中美洲在本国设立势力集团领事馆", f"领事馆方向错误: {t4}")
 
+    # establish_protectorate / establish_tributary / offer_embassy 方向与未知条款防键泄露
+    t5 = journal._period_article_text(
+        {"article": "establish_protectorate", "natural": "埃及对法兰西共和国实施establish_protectorate"},
+        "埃及", "法兰西共和国", {}, {})
+    check(t5 == "埃及成为法兰西共和国的受保护国", f"受保护国渲染错误: {t5}")
+    t6 = journal._period_article_text(
+        {"article": "establish_tributary"}, "安南", "大清", {}, {})
+    check(t6 == "安南成为大清的朝贡国", f"朝贡国渲染错误: {t6}")
+    t7 = journal._period_article_text(
+        {"article": "offer_embassy"}, "法兰西共和国", "埃及", {}, {})
+    check(t7 == "埃及在法兰西共和国设立使馆", f"使馆方向反转: {t7}")
+    t8 = journal_save._article_natural("establish_protectorate", "埃及", "法兰西共和国", None)
+    check(t8 == "埃及成为法兰西共和国的受保护国", f"natural 受保护国错误: {t8}")
+    t9 = journal_save._article_natural("future_unknown_article_key", "甲国", "乙国", None)
+    check("future_unknown_article_key" not in t9, f"未知条约键泄露: {t9}")
+
 
 def test_ruler_inspection_and_ownership():
     import journal_save

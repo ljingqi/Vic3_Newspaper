@@ -2611,7 +2611,8 @@ def _period_article_text(a, fname, sname, meta, data, reciprocal=False):
     if typ == "host_power_bloc_embassy":
         return f"{fname}准许{sname}在本国设立势力集团领事馆"
     if typ == "offer_embassy":
-        return f"{fname}在{sname}设立使馆"
+        # 游戏定义: [TARGET]在[SOURCE]设立了一处大使馆 (from=东道国, to=设馆国)
+        return f"{sname}在{fname}设立使馆"
     if typ == "no_tariffs":
         gz = _article_goods(meta)
         return (f"{fname}约定对自{sname}输入的{gz}免征关税" if gz
@@ -2657,12 +2658,21 @@ def _period_article_text(a, fname, sname, meta, data, reciprocal=False):
         return f"{fname}承担{sname}的债务"
     if typ == "join_power_bloc":
         return f"{fname}加入{sname}的势力集团"
+    if typ == "establish_protectorate":
+        return f"{fname}成为{sname}的受保护国"
+    if typ == "establish_tributary":
+        return f"{fname}成为{sname}的朝贡国"
+    if typ == "abandon_piracy":
+        return f"{fname}承诺放弃海盗行为"
+    if typ == "non_piracy_agreement":
+        return f"{fname}约定停止针对{sname}的海盗劫掠"
     nat = a.get("natural")
-    if nat:
+    if nat and not re.search(r"[a-z]{2,}_[a-z0-9_]{2,}", str(nat)):
         return nat
-    if a.get("zh"):
-        return f"{fname}与{sname}就{a['zh']}达成条款"
-    return None
+    zh = a.get("zh")
+    if zh and not re.search(r"[a-z]{2,}_[a-z0-9_]{2,}", str(zh)):
+        return f"{fname}与{sname}就{zh}达成条款"
+    return f"{fname}与{sname}订立外交条款"
 
 
 def _treaty_is_new_this_year(treaty, data):
