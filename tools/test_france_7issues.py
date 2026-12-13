@@ -191,25 +191,29 @@ def test_4_state_decrees():
 
     d_all = {"state_decrees": decs, "primary_cultures": ["法兰西"]}
     pol = journal.render_politics(d_all)
-    check("弘扬国家价值" in pol and "道路养护" in pol and "颁布征兵改革" in pol and "鼓励制造业" in pol,
-          "render_politics 汇总全部州法令")
+    check("各州现行法令" not in pol and "弘扬国家价值" not in pol,
+          "render_politics 不再倾倒全局各州现行法令")
     econ = journal.render_econ(d_all)
-    check("鼓励制造业" in econ and "道路养护" in econ and "颁布征兵改革" not in econ,
-          "render_econ 仅路由经济/基建类州法令")
+    check("经济与基建州法令" not in econ and "鼓励制造业" not in econ,
+          "render_econ 不再倾倒全局州法令")
     soc = journal.render_society(d_all)
-    check("弘扬国家价值" in soc and "鼓励制造业" not in soc,
-          "render_society 仅路由社会/教化类州法令")
+    check("民生与教化州法令" not in soc and "弘扬国家价值" not in soc,
+          "render_society 不再倾倒全局州法令")
     war = journal.render_war({
         "state_decrees": decs,
         "last_year_wars": [{"id": 1, "player_involved": True, "participants": [
             {"id": 100, "definition": "FRA", "name": "法兰西", "side": "initiator"}
         ]}],
     })
-    check("颁布征兵改革" in war and "鼓励制造业" not in war,
-          "render_war 仅路由军事/治安类州法令")
+    check("战时相关州法令" not in war and "颁布征兵改革" not in war,
+          "render_war 不再倾倒全局州法令")
     mdec = magazine._facts_decrees({}, d_all)
-    check("各州现行法令" in mdec and "弘扬国家价值" in mdec,
-          "杂志政令与朝局板块包含各州现行法令")
+    check("各州现行法令" not in mdec and "弘扬国家价值" not in mdec,
+          "杂志政令与朝局板块不再倾倒全局各州现行法令")
+    # 按州精准挂载仍可用: format_state_decrees_line(state_ids={449}) 只出该州法令
+    st_only = journal.format_state_decrees_line(d_all, state_ids={449})
+    check(st_only and "弘扬国家价值" in st_only and "道路养护" not in st_only,
+          f"按 state_ids 仅输出目标州法令: {st_only}")
 
 
 def test_5_pollution_phrases():

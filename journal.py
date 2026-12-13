@@ -2420,10 +2420,6 @@ def render_war(data, history=None):
                 L.append("- 战时财政冲击：本年度我国宣布国家破产，军费与后勤骤紧，前线部队攻防战力遭受重挫（-75%）")
             elif bk.get("in_default"):
                 L.append("- 战时财政警讯：国库违约拖累军需补给，前线部队作战能力明显承压")
-        _war_dec = format_state_decrees_line(
-            data, categories=("military", "order"), label="战时相关州法令")
-        if _war_dec:
-            L.append(_war_dec)
     return "\n".join(L)
 
 def format_state_decrees_line(data, categories=None, label="现行州法令", state_ids=None):
@@ -3491,11 +3487,6 @@ def render_econ(data, history=None):
     if _chg_act:
         L.extend(_law_guide.render_law_group_lines(
             _chg_act, ("economy", "trade", "taxation")))
-    _econ_dec = format_state_decrees_line(
-        data, categories=("industry", "agriculture", "resource", "infra", "relief"),
-        label="经济与基建州法令")
-    if _econ_dec:
-        L.append(_econ_dec)
     return "\n".join(L)
 
 
@@ -4225,9 +4216,6 @@ def render_politics(data, history=None):
         rep_s = f"（原拟替代「{law_zh(rep)}」）" if rep else ""
         L.append(f"- 政府撤回立法：政府{when_s}撤回「{law_nm}」改革法案{rep_s}，原法律维持不变")
     L.extend(amendment_fact_lines(data, only_new=True))
-    _pol_dec = format_state_decrees_line(data, label="各州现行法令")
-    if _pol_dec:
-        L.append(_pol_dec)
     return "\n".join(L)
 
 def _fmt_mig_people(n):
@@ -4401,12 +4389,6 @@ def render_society(data):
     if sfl:
         L.append("- 【全国社会演进】")
         L.extend(sfl)
-    _soc_dec = format_state_decrees_line(
-        data,
-        categories=("education", "migration", "assimilation", "relief", "order", "colony"),
-        label="民生与教化州法令")
-    if _soc_dec:
-        L.append(_soc_dec)
     return "\n".join(L)
 
 

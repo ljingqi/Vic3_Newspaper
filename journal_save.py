@@ -17401,13 +17401,6 @@ def _build_migration_pkg(melted, snap, ctx, rnd, country, cid, data,
     _off_lang_zh = "、".join(x["zh"] for x in _off_langs if x.get("zh"))
     if _off_lang_zh:
         assim_lines.append(f"国家官方语言：{_off_lang_zh}。")
-    _as_decs = [d for d in (snap.get("state_decrees") or [])
-                if d.get("category") in ("assimilation", "education", "colony")]
-    if _as_decs:
-        _as_dl = _journal.format_state_decrees_line(
-            {"state_decrees": _as_decs}, label="相关州法令")
-        if _as_dl:
-            assim_lines.append(_as_dl.lstrip("- ").rstrip("。") + "。")
     yoy_rel = _yoy_religion_shift_line(prev_fp, cur_fp)
     if yoy_rel:
         assim_lines.append(yoy_rel)
