@@ -4177,7 +4177,7 @@ def render_politics(data, history=None):
             _mv_key = mv.get("id") if mv.get("id") is not None else (mv.get("name") or mv.get("type"))
             _mv_sc = (scandal_pack.get("movements") or {}).get(_mv_key)
             if _mv_sc:
-                line += f"；【{_mv_sc['tone_label']}】{_mv_sc['name']}{_mv_sc['text']}"
+                line += f"；【{_mv_sc['tone_label']}】{_mv_sc['name']}{_mv_sc['text'].rstrip('。')}"
             # 口号触发：抗议/武斗 2 条；不满态若命中 P0 立法碰撞或遭当局打压放宽 1 条；新起奴隶起义 1 条
             slogan_cap = 0
             if tier in ("抗议", "武斗"):
@@ -8515,7 +8515,12 @@ def _clean_md_excerpt(block_text, max_chars=170):
             break
     joined = " ".join(lines).strip()
     if len(joined) > max_chars:
-        joined = joined[:max_chars].rstrip("，、；： ") + "…"
+        cut = joined[:max_chars]
+        # 优先在完整句末或分句标点处收口，避免拦腰截断数字或词组
+        m_end = re.search(r"[。！？；，][^。！？；，]{0,24}$", cut)
+        if m_end and m_end.start() >= max_chars // 2:
+            cut = cut[:m_end.start() + 1]
+        joined = cut.rstrip("，、；： ") + ("…" if not cut.endswith(("。", "！", "？")) else "")
     return joined
 
 
@@ -8645,8 +8650,10 @@ def _pick_letter_states(data, count=3):
         if isinstance(iv, dict) and iv.get("state"):
             avoid.add(str(iv["state"]))
     states = [s for s in ((data or {}).get("states") or []) if isinstance(s, dict) and s.get("name")]
+    # 优先本土/无「属」字前缀且避开本期访谈州的常见州域
+    homeland = [s for s in states if str(s["name"]) not in avoid and "属" not in str(s["name"])]
     non_avoid = [s for s in states if str(s["name"]) not in avoid]
-    pool = non_avoid if len(non_avoid) >= count else states
+    pool = homeland if len(homeland) >= count else (non_avoid if len(non_avoid) >= count else states)
     if not pool:
         cap = str((data or {}).get("capital") or "本埠")
         return [{"name": cap}] * count

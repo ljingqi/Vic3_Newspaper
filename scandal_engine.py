@@ -182,7 +182,7 @@ def has_movement_leaders(mv):
 
 
 def is_movement_suppressed(mv):
-    """判定政治运动是否处于被打压状态。"""
+    """判定政治运动当前是否处于被打压状态（不含多年前残留的永久殉道者徽记）。"""
     if not isinstance(mv, dict):
         return False
     if mv.get("managed_status") == "suppressed":
@@ -192,19 +192,18 @@ def is_movement_suppressed(mv):
     cat = _load_pack("traits_catalog")
     sup_evs = set(cat.get("suppression_mv_events") or ())
     for ev in (mv.get("events") or []):
-        if isinstance(ev, dict) and ev.get("key") in sup_evs:
+        if isinstance(ev, dict) and ev.get("key") in sup_evs and ev.get("is_new", True):
             return True
-    sup_cm = set(cat.get("suppression_char_modifiers") or ())
     for ld in (mv.get("leaders") or []):
         if isinstance(ld, dict):
             for mk in (ld.get("timed_modifiers") or []):
-                if mk in sup_cm:
+                if mk == "agitator_exiled_modifier":
                     return True
     return False
 
 
 def is_politician_suppressed(ig, data, suppressed_mv_ids=None, suppressed_leader_ids=None):
-    """判定某利益集团领袖是否处于被打压状态。"""
+    """判定某利益集团领袖当前是否处于被打压状态。"""
     if not isinstance(ig, dict):
         return False
     cat = _load_pack("traits_catalog")
@@ -212,18 +211,13 @@ def is_politician_suppressed(ig, data, suppressed_mv_ids=None, suppressed_leader
     for mk in (ig.get("ig_timed_modifiers") or []):
         if mk in sup_ig:
             return True
-    sup_cm = set(cat.get("suppression_char_modifiers") or ())
     for mk in (ig.get("leader_timed_modifiers") or []):
-        if mk in sup_cm:
+        if mk == "agitator_exiled_modifier":
             return True
     lid = ig.get("leader_id")
     if lid is not None and suppressed_leader_ids and lid in suppressed_leader_ids:
         return True
     if not ig.get("in_government"):
-        if suppressed_mv_ids:
-            inf = set(ig.get("influencing_movements") or [])
-            if inf & set(suppressed_mv_ids):
-                return True
         fs = _effective_free_speech_law(data)
         if fs == "law_outlawed_dissent" and ig.get("approval_state") == "angry":
             return True
@@ -387,6 +381,7 @@ def compose_tabloid_story(
     used_tpls = used.setdefault("templates", set())
     used_motifs = used.setdefault("motifs", set())
     used_s1 = used.setdefault("s1", set())
+    used_s7 = used.setdefault("s7", set())
 
     year = int((data or {}).get("year") or 1836)
     city = str((data or {}).get("capital") or "都城").strip() or "都城"
@@ -460,10 +455,11 @@ def compose_tabloid_story(
 
     used_motifs.add(motif)
 
-    # S7 舆论收束
+    # S7 舆论收束（跨人去重，防止同一年多条花边尾句撞车）
     s7_map = (frames.get("s7_closings") or {}).get(framing) or (frames.get("s7_closings") or {}).get("balanced_critique") or {}
     s7_pool = list(s7_map.get(sphere) or []) + list(s7_map.get("common") or [])
-    s7 = _pick_stepped(s7_pool, f"{seed_base}|s7", year=year) or "一时坊间议论纷纷"
+    s7 = _pick_stepped(s7_pool, f"{seed_base}|s7", year=year, exclude_ids=used_s7, id_fn=lambda x: x) or "一时坊间议论纷纷"
+    used_s7.add(s7)
 
     # 若命中真实美德反差（pious/honorable + 伪善母题）
     virtue_pre = ""
