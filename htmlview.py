@@ -19,6 +19,7 @@ index.html 阅读页:
   output/<国名>/data/               原始数据, 保持不动
 """
 
+import datetime
 import hashlib
 import html
 import json
@@ -224,6 +225,11 @@ def md_to_html(text):
         # 存量 md 的报头抬头行（国名/都城/年份）不在阅读页重复展示
         if len(para) == 1 and re.match(r"^国名\s*[:：].*｜.*[:：].*", chk):
             continue
+        # 记者署名行 (*本报记者 xxx* / *本报特派 xxx*): 右对齐楷体署名条, 不做首行缩进
+        if (len(para) == 1
+                and re.fullmatch(r"\*(?:本报记者|本报访员|本报通讯员|特派记者|本报特派)[^*\n]{1,36}\*", text_p.strip())):
+            out.append(f'<p class="byline">{_inline(text_p)}</p>')
+            continue
         out.append(f"<p>{_inline(text_p)}</p>")
     return "\n".join(out)
 
@@ -242,31 +248,70 @@ TEMPLATE = """<!DOCTYPE html>
 :root{
   --paper:#fbf6e9; --paper-edge:#d9cba8; --ink:#2a2118; --ink-soft:#5a4b32;
   --rule:#b7a67e; --accent:#8a3b22; --bar:#262016; --bar-ink:#f0e6d2; --gold:#c8a24a;
+  --page-bg:#e9e0cb; --card-bg:#f3ecd8; --th-bg:#efe6cd; --mag-accent:#1f3a5f; --mag-sub:#33506e;
+  --body-size:17px;
+}
+body.theme-dark{
+  --paper:#262119; --paper-edge:#443929; --ink:#e7dec9; --ink-soft:#b5a788;
+  --rule:#66573e; --accent:#df8962; --bar:#17130e; --bar-ink:#ede3cc; --gold:#d4ae55;
+  --page-bg:#1a1611; --card-bg:#2f2920; --th-bg:#332c22; --mag-accent:#8ab4e3; --mag-sub:#a7c5e4;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{min-height:100%}
-body{font-family:"Songti SC","Noto Serif CJK SC","Source Han Serif SC","SimSun",serif;background:#e9e0cb;color:var(--ink)}
-#toolbar{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 18px;background:var(--bar);color:var(--bar-ink);box-shadow:0 2px 10px rgba(30,22,8,.35)}
+body{font-family:"Songti SC","Noto Serif CJK SC","Source Han Serif SC","SimSun",serif;background:var(--page-bg);color:var(--ink);transition:background .2s,color .2s}
+/* 顶部极细阅读进度条 & 非正文 UI 均禁用文本选中, 确保全文复制(Ctrl+A/拖选)只复制报纸/杂志正文 */
+#read-progress{position:fixed;top:0;left:0;height:2.5px;width:0;background:linear-gradient(90deg,var(--gold),var(--accent));z-index:45;pointer-events:none;transition:width .08s linear;user-select:none;-webkit-user-select:none}
+#toolbar,#toc,#constitution,#back-top,.map-tip,.candle-tip,.stock-btns,.macro-btns,.chart svg text{user-select:none;-webkit-user-select:none;-moz-user-select:none}
+#toolbar{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 18px;background:var(--bar);color:var(--bar-ink);box-shadow:0 2px 10px rgba(30,22,8,.35)}
 #toolbar .session{font-weight:700;letter-spacing:2px;font-size:17px}
 #tabs{display:flex;gap:6px}
-#tabs button,#toolbar button.nav-btn{font:inherit;padding:5px 16px;border:1px solid #8f7d55;background:#3a3121;color:var(--bar-ink);border-radius:5px;cursor:pointer}
-#tabs button.active{background:var(--gold);border-color:var(--gold);color:#211a0c;font-weight:700}
-#toolbar select{font:inherit;padding:5px 8px;border-radius:5px;background:#f6efdd;color:var(--ink)}
-.years{margin-left:auto;display:flex;gap:6px;align-items:center}
-#stage{max-width:880px;margin:28px auto 8px;padding:0 14px}
-.paper{background:var(--paper);border:1px solid var(--paper-edge);box-shadow:0 6px 22px rgba(60,45,20,.18);padding:38px 46px 46px;border-radius:2px}
+#tabs button,#toolbar button.nav-btn{font:inherit;padding:5px 13px;border:1px solid #8f7d55;background:#3a3121;color:var(--bar-ink);border-radius:5px;cursor:pointer;transition:background .15s,border-color .15s,opacity .15s}
+#tabs button:hover,#toolbar button.nav-btn:hover:not(:disabled){border-color:var(--gold);background:#4a3f2b}
+#toolbar button.nav-btn:disabled{opacity:.42;cursor:not-allowed}
+#tabs button.active,#toolbar button.nav-btn.active{background:var(--gold);border-color:var(--gold);color:#211a0c;font-weight:700}
+#toolbar select{font:inherit;padding:5px 8px;border-radius:5px;background:#f6efdd;color:#2a2118;border:1px solid #8f7d55}
+.years{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.reader-tools{display:inline-flex;gap:4px;align-items:center;margin-left:4px;padding-left:8px;border-left:1px solid rgba(200,162,74,.35)}
+.reader-tools button.nav-btn{padding:4px 9px;font-size:13px}
+#stage{max-width:880px;margin:28px auto 34px;padding:0 14px;transition:max-width .18s}
+.paper{background:var(--paper);background-image:radial-gradient(ellipse at 50% 0%,rgba(255,250,235,.45),transparent 65%);border:1px solid var(--paper-edge);box-shadow:0 6px 24px rgba(60,45,20,.18),inset 0 0 36px rgba(155,130,85,.08);padding:38px 48px 48px;border-radius:2px}
+body.theme-dark .paper{background-image:radial-gradient(ellipse at 50% 0%,rgba(212,174,85,.05),transparent 65%);box-shadow:0 8px 28px rgba(0,0,0,.5),inset 0 0 28px rgba(0,0,0,.2)}
 .empty{color:#8a7a55;text-align:center;padding:60px 0}
-p{line-height:2.05;text-align:justify;margin:0 0 14px;font-size:17px}
+p{line-height:2.05;text-align:justify;margin:0 0 14px;font-size:var(--body-size)}
 strong{font-weight:700}
 em{font-style:italic}
-hr{border:none;border-top:1px solid var(--rule);margin:24px 0}
+hr{border:none;border-top:1px solid var(--rule);margin:26px 0;position:relative;overflow:visible;height:0}
+.view-newspaper hr::after,.view-magazine hr::after{content:"✦";position:absolute;left:50%;top:-10px;transform:translateX(-50%);background:var(--paper);padding:0 10px;color:var(--rule);font-size:12px;line-height:1.6}
 table{border-collapse:collapse;margin:16px auto 18px;font-size:15px;max-width:100%}
 th,td{border:1px solid #b9a883;padding:7px 12px;text-align:center}
-th{background:#efe6cd;font-weight:700}
-ul,ol{margin:0 0 14px;padding-left:2em;line-height:2}
+body.theme-dark th,body.theme-dark td{border-color:#5a4d37}
+th{background:var(--th-bg);font-weight:700}
+ul,ol{margin:0 0 14px;padding-left:2em;line-height:2;font-size:var(--body-size)}
 li{margin-bottom:4px}
-blockquote{margin:0 0 14px;padding:10px 18px;border-left:4px solid var(--gold);background:#f3ecd8;color:var(--ink-soft)}
-code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,monospace;font-size:.9em}
+blockquote{margin:0 0 14px;padding:10px 18px;border-left:4px solid var(--gold);background:var(--card-bg);color:var(--ink-soft)}
+code{background:var(--th-bg);border-radius:3px;padding:1px 5px;font-family:Consolas,monospace;font-size:.9em}
+/* 报头/刊头出版日期与期号眉栏 */
+.pub-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 14px;font-size:13.5px;letter-spacing:1.2px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.pub-banner .pub-issue{font-weight:700;color:var(--ink)}
+.pub-banner .pub-date{text-align:center;flex:1 1 auto}
+.pub-banner .pub-place{text-align:right}
+.view-newspaper .pub-banner{border-bottom:1px solid #3a2c16;padding:6px 4px 8px;margin:-4px 0 18px}
+body.theme-dark .view-newspaper .pub-banner{border-bottom-color:var(--rule)}
+.view-magazine .pub-banner{justify-content:center;gap:8px 18px;border-top:1px solid var(--gold);border-bottom:2px solid var(--mag-accent);padding:7px 10px;margin:8px 0 20px;color:var(--mag-sub)}
+.view-magazine .pub-banner .pub-date{flex:0 1 auto}
+.view-magazine .pub-banner .pub-issue{color:var(--mag-accent)}
+.view-magazine .pub-banner .pub-sep{color:var(--gold);opacity:.85}
+/* 记者署名条 */
+.paper p.byline{text-indent:0;text-align:right;font-family:"STKaiti","KaiTi",serif;font-size:14.5px;color:var(--ink-soft);margin:-6px 0 14px;letter-spacing:1px}
+/* 杂志卷首语精排卡 */
+.view-magazine .mag-editorial{background:var(--card-bg);border-left:4px solid var(--gold);border-top:1px solid var(--paper-edge);border-bottom:1px solid var(--paper-edge);padding:16px 22px 10px;margin:0 0 22px;border-radius:2px}
+.view-magazine .mag-editorial p{font-size:calc(var(--body-size) - 0.5px);line-height:2;color:var(--ink)}
+.view-magazine .mag-editorial p:last-child{margin-bottom:4px}
+/* 读者来信复古信笺框 & 广告古典双线报栏框 */
+.view-newspaper .section-letters-box{background:var(--card-bg);border:1px solid var(--paper-edge);border-left:4px double var(--accent);padding:18px 24px 12px;margin:14px 0 8px;border-radius:2px}
+.view-newspaper .section-letters-box p{text-indent:2em;font-size:calc(var(--body-size) - 0.5px)}
+.view-newspaper .section-ads-box{border:3px double var(--rule);background:rgba(200,162,74,.05);padding:16px 22px 10px;margin:14px 0 8px;border-radius:2px}
+.view-newspaper .section-ads-box p{text-indent:0;font-size:calc(var(--body-size) - 1px);line-height:1.95}
 .chart{margin:18px 0 22px}
 .chart-hint{color:#8a7a55;text-align:center;font-size:14px;padding:18px 0;border:1px dashed #c9b98f;border-radius:4px}
 .chart-title{font-weight:700;color:var(--accent);margin:0 0 4px;font-size:15px}
@@ -346,9 +391,9 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
 .view-newspaper p{text-indent:2em}
 
 /* 杂志版式 */
-.view-magazine .masthead{font-family:"STXingkai","KaiTi","SimSun",serif;text-align:center;font-size:36px;letter-spacing:6px;color:#1f3a5f;margin:0 0 6px;font-weight:700}
-.view-magazine h2{font-size:25px;color:#1f3a5f;margin:32px 0 12px;padding-left:12px;border-left:5px solid var(--gold)}
-.view-magazine h3{font-size:18px;color:#33506e;margin:22px 0 8px}
+.view-magazine .masthead{font-family:"STXingkai","KaiTi","SimSun",serif;text-align:center;font-size:36px;letter-spacing:6px;color:var(--mag-accent);margin:0 0 6px;font-weight:700}
+.view-magazine h2{font-size:25px;color:var(--mag-accent);margin:32px 0 12px;padding-left:12px;border-left:5px solid var(--gold)}
+.view-magazine h3{font-size:18px;color:var(--mag-sub);margin:22px 0 8px}
 .view-magazine p{line-height:2.1}
 
 /* 电影剧本版式 (兼容旧期散文 + 新版标准分场剧本 .script-mode) */
@@ -383,12 +428,29 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
 .view-movie .script-stage-dir{text-align:left;font-size:14px;color:#5a5248;margin:10px 0;padding:4px 10px;border-left:2px dotted rgba(0,0,0,.18);font-style:italic;line-height:1.85}
 .view-movie .script-end{text-align:center;letter-spacing:.2em;color:#6b655c;margin:28px 0 6px;font-style:italic}
 
+/* 左侧可折叠本期目录 (TOC) 浮动导览 + 回到顶部按钮 */
+#toc-btn[hidden]{display:none}
+#toc{position:fixed;top:62px;left:14px;width:214px;max-height:calc(100vh - 86px);overflow:auto;background:var(--paper);border:1px solid var(--paper-edge);border-radius:5px;box-shadow:0 8px 24px rgba(60,45,20,.24);padding:14px 12px 16px;z-index:30;font-size:13px;line-height:1.65}
+#toc.hidden{display:none}
+#toc .t-title{font-family:"STKaiti","KaiTi",serif;font-size:17px;font-weight:700;color:var(--accent);letter-spacing:2px;border-bottom:2px double var(--rule);padding-bottom:5px;margin:0 0 8px;text-align:center}
+#toc .t-close{position:absolute;top:6px;right:8px;border:none;background:none;font-size:14px;color:var(--ink-soft);cursor:pointer;line-height:1;padding:2px 4px}
+#toc .t-close:hover{color:var(--accent)}
+#toc ul{list-style:none;margin:0;padding:0;font-size:13px;line-height:1.55}
+#toc li{margin:2px 0}
+#toc a{display:block;padding:4px 7px;border-radius:3px;color:var(--ink);text-decoration:none;border-left:2px solid transparent;transition:background .12s,color .12s,border-color .12s}
+#toc a:hover{background:var(--card-bg);color:var(--accent)}
+#toc a.active{background:var(--card-bg);color:var(--accent);border-left-color:var(--gold);font-weight:700}
+#toc li.toc-sub a{padding-left:18px;font-size:12px;color:var(--ink-soft)}
+#back-top{position:fixed;right:20px;bottom:22px;z-index:25;width:38px;height:38px;border-radius:50%;border:1px solid var(--gold);background:var(--bar);color:var(--bar-ink);font-size:16px;cursor:pointer;box-shadow:0 3px 12px rgba(20,14,4,.35);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+#back-top.show{opacity:.9;pointer-events:auto}
+#back-top:hover{opacity:1;transform:translateY(-2px);background:var(--gold);color:#211a0c}
+
 /* 宪法悬浮窗 (2026-09): 报纸政界动态不再插《现行宪法要览》附刊, 改在页面右侧
    固定悬浮呈现; 修正案 (法律附则/政治让步) 紧贴其所属法条之下。数据源 =
    会话 data/constitution_<年份>.json (journal.write_constitution_json 落盘)。 */
 #const-btn[hidden]{display:none}
 #const-btn.active{background:var(--gold);border-color:var(--gold);color:#211a0c;font-weight:700}
-#constitution{position:fixed;top:62px;right:14px;width:330px;max-height:calc(100vh - 86px);overflow:auto;background:var(--paper);border:1px solid var(--paper-edge);border-radius:5px;box-shadow:0 10px 28px rgba(60,45,20,.3);padding:16px 16px 20px;z-index:30;font-size:13.5px;line-height:1.8}
+#constitution{position:fixed;top:62px;right:14px;width:320px;max-height:calc(100vh - 86px);overflow:auto;background:var(--paper);border:1px solid var(--paper-edge);border-radius:5px;box-shadow:0 10px 28px rgba(60,45,20,.3);padding:16px 16px 20px;z-index:30;font-size:13.5px;line-height:1.8}
 #constitution.hidden{display:none}
 #constitution .c-title{font-family:"STKaiti","KaiTi",serif;font-size:19px;font-weight:700;color:var(--accent);letter-spacing:2px;border-bottom:2px double #3a2c16;padding-bottom:6px;margin:0 0 4px;text-align:center}
 #constitution .c-sub{text-align:center;color:var(--ink-soft);font-size:12px;margin:0 0 10px}
@@ -396,9 +458,10 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
 #constitution .c-head{font-weight:700;color:var(--ink)}
 #constitution .c-law{font-weight:400;color:var(--accent);font-size:12.5px;margin-left:6px}
 #constitution .c-clause{color:var(--ink-soft);margin:2px 0 0;text-indent:2em;font-size:13px}
-#constitution .c-amend{margin:6px 0 0;padding:6px 9px;background:#f3ecd8;border-left:3px solid var(--gold);font-size:12.5px;line-height:1.75}
+#constitution .c-amend{margin:6px 0 0;padding:6px 9px;background:var(--card-bg);border-left:3px solid var(--gold);font-size:12.5px;line-height:1.75}
 #constitution .c-amend b{color:var(--accent)}
 #constitution .c-amend-note{margin:5px 0 0;padding:4px 8px;background:rgba(243,236,216,.55);border-left:2px solid #b8a57a;font-size:12px;line-height:1.65;color:var(--ink-soft)}
+body.theme-dark #constitution .c-amend-note{background:rgba(60,52,38,.55)}
 #constitution .c-amend-note b{color:var(--ink)}
 #constitution .c-merged{margin:3px 0 0;padding-left:2em;font-size:11.5px;line-height:1.55;color:#8a7a55}
 #constitution .c-merged-tag{cursor:help;border-bottom:1px dotted #b8a57a}
@@ -409,10 +472,11 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
 #constitution .c-count{text-align:center;color:#8a7a55;font-size:12px;margin:0 0 10px}
 #constitution .c-close{position:absolute;top:7px;right:9px;border:none;background:none;font-size:15px;color:var(--ink-soft);cursor:pointer;line-height:1;padding:2px 4px}
 #constitution .c-close:hover{color:var(--accent)}
-/* 正文列保持居中: 悬浮窗打开时按可用宽度收窄正文列 (max(880, 视口-710)),
-   避免出现「只压右边距」导致的整体右偏, 也不与悬浮窗重叠 */
+/* 正文列布局防重叠: 仅开宪法 / 仅开目录 / 双栏同开三种情况均保证居中且不重叠 */
 @media (min-width:1240px){
-  body.const-open #stage{max-width:min(880px, calc(100vw - 710px))}
+  body.const-open:not(.toc-open) #stage{max-width:min(880px, calc(100vw - 700px))}
+  body.toc-open:not(.const-open) #stage{max-width:min(880px, calc(100vw - 490px))}
+  body.toc-open.const-open #stage{max-width:min(860px, calc(100vw - 590px));margin-left:max(244px, calc((100vw - 860px) / 2 - 48px));margin-right:auto}
 }
 
 @media (max-width:640px){
@@ -420,36 +484,51 @@ code{background:#efe7d3;border-radius:3px;padding:1px 5px;font-family:Consolas,m
   .view-newspaper .masthead{font-size:27px;letter-spacing:3px}
   .view-magazine .masthead{font-size:26px;letter-spacing:2px}
   .view-movie .masthead{font-size:26px;letter-spacing:3px}
+  .view-newspaper .pub-banner{justify-content:center;text-align:center}
+  .view-newspaper .pub-banner .pub-place{text-align:center}
   .view-movie .script-dialogue{margin:10px 4px 10px 10px}
   .view-movie .script-intertitle{margin:14px 6px}
   .years{margin-left:0;width:100%}
+  .reader-tools{margin-left:0;padding-left:0;border-left:none}
 }
 @media print{
-  #toolbar{display:none}
-  #constitution{display:none}
-  body{background:#fff}
-  .paper{box-shadow:none;border:none;padding:0}
-  #stage{max-width:none;margin:0}
+  #toolbar,#toc,#constitution,#back-top,#read-progress{display:none!important}
+  body{background:#fff!important;color:#000!important}
+  .paper{box-shadow:none!important;border:none!important;padding:0!important;background:#fff!important}
+  #stage{max-width:none!important;margin:0!important}
 }
 </style>
 <link rel="stylesheet" href="assets/movie_studio.css">
 </head>
 <body>
+<div id="read-progress" aria-hidden="true"></div>
 <div id="toolbar">
   <span class="session">__FOLDER__</span>
   <div id="tabs"></div>
+  <button id="toc-btn" class="nav-btn" type="button" hidden>目录</button>
   <button id="const-btn" class="nav-btn" type="button" hidden>宪法</button>
   <div class="years">
     <select id="year-select"></select>
-    <button class="nav-btn" data-dir="prev" type="button">‹ 上一年</button>
-    <button class="nav-btn" data-dir="next" type="button">下一年 ›</button>
+    <button class="nav-btn" data-dir="prev" type="button" title="上一年 (←)">‹ 上一年</button>
+    <button class="nav-btn" data-dir="next" type="button" title="下一年 (→)">下一年 ›</button>
+    <span class="reader-tools">
+      <button id="font-dec" class="nav-btn" type="button" title="缩小字号">A-</button>
+      <button id="font-inc" class="nav-btn" type="button" title="放大字号">A+</button>
+      <button id="theme-btn" class="nav-btn" type="button" title="切换日间/暗夜煤油灯模式">☽</button>
+    </span>
   </div>
 </div>
+<aside id="toc" class="hidden" aria-label="本期目录">
+  <button id="toc-close" class="t-close" type="button" title="收起">✕</button>
+  <div class="t-title">本期目录</div>
+  <ul id="toc-list"></ul>
+</aside>
 <div id="stage"></div>
 <aside id="constitution" class="hidden" aria-label="现行宪法">
   <button id="const-close" class="c-close" type="button" title="收起">✕</button>
   <div id="const-body"></div>
 </aside>
+<button id="back-top" type="button" title="返回报头">↑</button>
 <!-- 行情图库 (TradingView Lightweight Charts, Apache-2.0): 由 rebuild 复制到
      会话目录的 assets/ 下, 与 index.html 同级, 离线 file:// 亦可加载 -->
 <script src="assets/lightweight-charts.standalone.production.js"></script>
@@ -1134,7 +1213,9 @@ function has(k) {
 }
 function labelOf(k, y) {
   const a = ARTICLES.find(a => a.type === k && a.year === y);
-  return a && a.label ? a.label : y + " 年";
+  if (a && a.label) return a.label;
+  if (a && a.pub && a.pub.issue_short) return `${y} 年（${a.pub.issue_short}）`;
+  return y + " 年";
 }
 
 function buildTabs() {
@@ -1255,6 +1336,7 @@ function renderConstitution() {
 }
 
 function showConstitution(on) {
+  if (on && window.innerWidth < 1380) showToc(false);
   constPanel.classList.toggle("hidden", !on);
   document.body.classList.toggle("const-open", on);
   constBtn.classList.toggle("active", on);
@@ -1267,7 +1349,220 @@ document.getElementById("const-close").addEventListener("click", () => {
   showConstitution(false);
 });
 
+// ---- 左侧本期目录 (TOC) + 报眉出版日期/期号 + 阅读增强 ----
+const tocBtn = document.getElementById("toc-btn");
+const tocPanel = document.getElementById("toc");
+const tocList = document.getElementById("toc-list");
+const readProgress = document.getElementById("read-progress");
+const backTopBtn = document.getElementById("back-top");
+let tocObserver = null;
+
+function showToc(on) {
+  if (on && window.innerWidth < 1380) showConstitution(false);
+  tocPanel.classList.toggle("hidden", !on);
+  document.body.classList.toggle("toc-open", on);
+  tocBtn.classList.toggle("active", on);
+}
+tocBtn.addEventListener("click", () => showToc(tocPanel.classList.contains("hidden")));
+document.getElementById("toc-close").addEventListener("click", () => showToc(false));
+
+function buildPubBannerHtml(art) {
+  const p = art && art.pub;
+  if (!p) return "";
+  if (art.type === "报纸") {
+    const dateStr = p.date + (p.weekday ? ` · ${p.weekday}` : "");
+    const placeStr = p.place ? `${p.place}出版` : "";
+    return `<div class="pub-banner">`
+      + `<span class="pub-issue">${esc(p.issue_no || "")}</span>`
+      + `<span class="pub-date">${esc(dateStr)}</span>`
+      + `<span class="pub-place">${esc(placeStr)}</span>`
+      + `</div>`;
+  }
+  if (art.type === "杂志") {
+    const bits = [];
+    if (p.date) bits.push(`<span class="pub-date">${esc(p.date)}</span>`);
+    if (p.issue_no) bits.push(`<span class="pub-issue">${esc(p.issue_no)}</span>`);
+    if (p.place) bits.push(`<span class="pub-place">${esc(p.place)}</span>`);
+    return `<div class="pub-banner">${bits.join('<span class="pub-sep">｜</span>')}</div>`;
+  }
+  return "";
+}
+
+function enhanceArticleLayout(paperEl, art) {
+  if (!paperEl) return;
+  const mh = paperEl.querySelector("h1.masthead");
+  const bannerHtml = buildPubBannerHtml(art);
+  if (mh && bannerHtml) {
+    mh.insertAdjacentHTML("afterend", bannerHtml);
+  }
+  if (art.type === "杂志") {
+    // 卷首语精排卡: 刊眉与第一条 <hr> 之间的导言段落
+    const anchor = paperEl.querySelector(".pub-banner") || mh;
+    if (anchor) {
+      const introNodes = [];
+      let cur = anchor.nextElementSibling;
+      while (cur && cur.tagName === "P") {
+        introNodes.push(cur);
+        cur = cur.nextElementSibling;
+      }
+      if (introNodes.length && cur && cur.tagName === "HR") {
+        const box = document.createElement("div");
+        box.className = "mag-editorial";
+        introNodes[0].parentNode.insertBefore(box, introNodes[0]);
+        introNodes.forEach(n => box.appendChild(n));
+      }
+    }
+  } else if (art.type === "报纸") {
+    // 读者来信复古信笺框 & 广告古典双线报栏框
+    const h2s = Array.from(paperEl.querySelectorAll("h2"));
+    h2s.forEach(h => {
+      const t = (h.textContent || "").trim();
+      let cls = "";
+      if (/^(?:读者来信|读者来函|来函照登|读者投书|民情投书)/.test(t)) cls = "section-letters-box";
+      else if (/(?:广告|启示|启事|告白)$/.test(t)) cls = "section-ads-box";
+      if (!cls) return;
+      const bodyNodes = [];
+      let cur = h.nextElementSibling;
+      while (cur && cur.tagName !== "HR" && cur.tagName !== "H2") {
+        bodyNodes.push(cur);
+        cur = cur.nextElementSibling;
+      }
+      if (bodyNodes.length) {
+        const box = document.createElement("div");
+        box.className = cls;
+        bodyNodes[0].parentNode.insertBefore(box, bodyNodes[0]);
+        bodyNodes.forEach(n => box.appendChild(n));
+      }
+    });
+  }
+}
+
+function buildToc(paperEl, artType) {
+  if (tocObserver) { tocObserver.disconnect(); tocObserver = null; }
+  tocList.innerHTML = "";
+  if (!paperEl || artType === "电影剧本") {
+    tocBtn.hidden = true;
+    showToc(false);
+    return;
+  }
+  const sel = artType === "杂志" ? "h2, h3" : "h2";
+  const heads = Array.from(paperEl.querySelectorAll(sel)).filter(h => {
+    const txt = (h.textContent || "").trim();
+    // 跳过极短罗马/中文序号小节标题 (如 "一"、"二") 免得目录杂乱
+    return txt && !/^[一二三四五六七八九十]+$/.test(txt);
+  });
+  if (heads.length < 2) {
+    tocBtn.hidden = true;
+    showToc(false);
+    return;
+  }
+  tocBtn.hidden = false;
+  const links = [];
+  heads.forEach((h, idx) => {
+    const id = "sec-" + idx;
+    h.id = id;
+    const li = document.createElement("li");
+    if (h.tagName === "H3") li.className = "toc-sub";
+    const a = document.createElement("a");
+    a.href = "#" + id;
+    a.textContent = (h.textContent || "").trim();
+    a.addEventListener("click", ev => {
+      ev.preventDefault();
+      const top = h.getBoundingClientRect().top + window.scrollY - 64;
+      window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+      links.forEach(x => x.classList.toggle("active", x === a));
+    });
+    li.appendChild(a);
+    tocList.appendChild(li);
+    links.push(a);
+  });
+  if ("IntersectionObserver" in window && heads.length) {
+    tocObserver = new IntersectionObserver(entries => {
+      const vis = entries.filter(e => e.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      if (!vis.length) return;
+      const idx = heads.indexOf(vis[0].target);
+      if (idx >= 0) links.forEach((a, i) => a.classList.toggle("active", i === idx));
+    }, { rootMargin: "-64px 0px -70% 0px", threshold: 0 });
+    heads.forEach(h => tocObserver.observe(h));
+  }
+}
+
+function updateNavButtons() {
+  const years = type == null ? [] : yearsOf(type);
+  const i = years.indexOf(year);
+  const prevBtn = document.querySelector('.years .nav-btn[data-dir="prev"]');
+  const nextBtn = document.querySelector('.years .nav-btn[data-dir="next"]');
+  if (prevBtn) prevBtn.disabled = !(i > 0);
+  if (nextBtn) nextBtn.disabled = !(i >= 0 && i < years.length - 1);
+}
+
+// 字号三档 + 日间/暗夜煤油灯模式 (localStorage 持久化)
+const FONT_STEPS = [15.5, 17, 19];
+let fontIdx = 1;
+try {
+  const savedF = Number(localStorage.getItem("v3j_font_idx"));
+  if (savedF >= 0 && savedF < FONT_STEPS.length) fontIdx = savedF;
+} catch (e) {}
+function applyFont() {
+  document.documentElement.style.setProperty("--body-size", FONT_STEPS[fontIdx] + "px");
+  try { localStorage.setItem("v3j_font_idx", String(fontIdx)); } catch (e) {}
+}
+applyFont();
+document.getElementById("font-dec").addEventListener("click", () => {
+  if (fontIdx > 0) { fontIdx--; applyFont(); }
+});
+document.getElementById("font-inc").addEventListener("click", () => {
+  if (fontIdx < FONT_STEPS.length - 1) { fontIdx++; applyFont(); }
+});
+
+const themeBtn = document.getElementById("theme-btn");
+function applyTheme(dark) {
+  document.body.classList.toggle("theme-dark", !!dark);
+  themeBtn.textContent = dark ? "☀" : "☽";
+  try { localStorage.setItem("v3j_dark", dark ? "1" : "0"); } catch (e) {}
+}
+try { applyTheme(localStorage.getItem("v3j_dark") === "1"); } catch (e) {}
+themeBtn.addEventListener("click", () => applyTheme(!document.body.classList.contains("theme-dark")));
+
+// 顶部金色阅读进度条 + 返回报头按钮
+function updateScrollUi() {
+  const docH = document.documentElement.scrollHeight - window.innerHeight;
+  const pct = docH > 0 ? Math.min(100, Math.max(0, window.scrollY / docH * 100)) : 0;
+  if (readProgress) readProgress.style.width = pct.toFixed(1) + "%";
+  if (backTopBtn) backTopBtn.classList.toggle("show", window.scrollY > 420);
+}
+window.addEventListener("scroll", updateScrollUi, { passive: true });
+backTopBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+
+// 全文复制拦截: Ctrl+A / Cmd+A 时仅选中正文 .paper, 彻底排除顶栏/TOC/宪法窗等 UI
+document.addEventListener("keydown", ev => {
+  const tag = (ev.target && ev.target.tagName) || "";
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (ev.target && ev.target.isContentEditable)) return;
+  if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && ev.key.toLowerCase() === "a") {
+    const paperEl = stage.querySelector(".paper");
+    if (paperEl && type !== "电影剧本") {
+      ev.preventDefault();
+      const range = document.createRange();
+      range.selectNodeContents(paperEl);
+      const sel = window.getSelection();
+      if (sel) { sel.removeAllRanges(); sel.addRange(range); }
+    }
+    return;
+  }
+  if (!ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+    if (ev.key === "ArrowLeft") {
+      const b = document.querySelector('.years .nav-btn[data-dir="prev"]');
+      if (b && !b.disabled) b.click();
+    } else if (ev.key === "ArrowRight") {
+      const b = document.querySelector('.years .nav-btn[data-dir="next"]');
+      if (b && !b.disabled) b.click();
+    }
+  }
+});
+
 let constSavedOpen = null;
+let tocInitDone = false;
 
 function render() {
   const isMovie = type === "电影剧本";
@@ -1279,6 +1574,8 @@ function render() {
     if (!constPanel.classList.contains("hidden")) {
       showConstitution(false);
     }
+    showToc(false);
+    tocBtn.hidden = true;
   } else if (constSavedOpen !== null) {
     if (constSavedOpen && constYears.length) {
       showConstitution(true);
@@ -1286,6 +1583,7 @@ function render() {
     constSavedOpen = null;
   }
   renderConstitution();
+  updateNavButtons();
   if (isMovie && window.MovieStudio && MOVIE_STUDIO && MOVIE_STUDIO.catalog) {
     if (year == null) {
       stage.innerHTML = '<p class="empty">当前战役暂无可用年份数据</p>';
@@ -1297,15 +1595,24 @@ function render() {
   const art = ARTICLES.find(a => a.type === type && a.year === year);
   if (!art) {
     stage.innerHTML = '<p class="empty">本期暂无内容</p>';
+    buildToc(null, type);
     return;
   }
   const theme = type === "报纸" ? "newspaper" : (type === "电影剧本" ? "movie" : "magazine");
   stage.innerHTML = `<article class="paper view-${theme}">${art.html}</article>`;
+  const paperEl = stage.querySelector(".paper");
+  enhanceArticleLayout(paperEl, art);
+  buildToc(paperEl, type);
+  if (!tocInitDone && !tocBtn.hidden) {
+    tocInitDone = true;
+    if (window.innerWidth >= 1460) showToc(true);
+  }
   renderCharts(stage);
   bindMapTips(stage);
+  updateScrollUi();
 }
 
-document.querySelectorAll(".years .nav-btn").forEach(b => b.addEventListener("click", () => {
+document.querySelectorAll(".years .nav-btn[data-dir]").forEach(b => b.addEventListener("click", () => {
   if (type == null) return;
   const years = yearsOf(type);
   const i = years.indexOf(year);
@@ -1314,12 +1621,14 @@ document.querySelectorAll(".years .nav-btn").forEach(b => b.addEventListener("cl
     year = years[n];
     yearSelect.value = year;
     render();
+    window.scrollTo({ top: 0 });
   }
 }));
 
 yearSelect.addEventListener("change", () => {
   year = parseInt(yearSelect.value, 10);
   render();
+  window.scrollTo({ top: 0 });
 });
 
 // 初始化剧本工坊互动引擎
@@ -1504,11 +1813,72 @@ def render_movie_html(md_text):
     return "\n".join(out)
 
 
+_PUB_DATE_RE = re.compile(r"报告日期\s*[:：]\s*(\d{4})\.(\d{1,2})\.(\d{1,2})")
+_PUB_CAP_RE = re.compile(r"都城\s*[:：]\s*([^｜\r\n]+)")
+_WEEKDAYS_ZH = ("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
+
+
+def _extract_pub_meta(kind, year, text, base_dir, raw_cache):
+    """解析报纸/杂志的出版日期、星期、期号与出版地 (不写入旧版页脚 meta 字段)。
+    报纸期号取日历年内周数 `第 <年份>/<周数> 期` (1..53, 避免 ISO 跨年错位);
+    杂志期号取月数 `第 <年份>/<月数> 期` (1..12)。"""
+    if kind not in ("报纸", "杂志"):
+        return None
+    head = (text or "")[:600]
+    m = _PUB_DATE_RE.search(head)
+    raw = raw_cache.get(year)
+    if raw is None:
+        rp = os.path.join(base_dir, "data", f"raw_{year}.json")
+        if os.path.isfile(rp):
+            try:
+                with open(rp, encoding="utf-8") as rf:
+                    raw = json.load(rf)
+            except (OSError, ValueError):
+                raw = {}
+        else:
+            raw = {}
+        raw_cache[year] = raw
+    if not m and isinstance(raw, dict):
+        rd = str(raw.get("date") or "")
+        m = re.match(r"(\d{4})\.(\d{1,2})\.(\d{1,2})", rd)
+    if not m:
+        return None
+    try:
+        y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        dt = datetime.date(y, mo, d)
+    except ValueError:
+        return None
+    place = ""
+    if isinstance(raw, dict) and raw.get("capital"):
+        place = str(raw.get("capital")).strip()
+    if not place:
+        mc = _PUB_CAP_RE.search(head)
+        if mc:
+            place = mc.group(1).strip().strip("*")
+    date_zh = f"{y}年{mo}月{d}日"
+    weekday = _WEEKDAYS_ZH[dt.weekday()]
+    if kind == "报纸":
+        week = ((dt.timetuple().tm_yday - 1) // 7) + 1
+        issue_no = f"第 {y}/{week:02d} 期"
+        issue_short = f"{mo}月·第{week}期"
+    else:
+        issue_no = f"第 {y}/{mo:02d} 期"
+        issue_short = f"{mo}月刊"
+    return {
+        "date": date_zh,
+        "weekday": weekday,
+        "issue_no": issue_no,
+        "issue_short": issue_short,
+        "place": place,
+    }
+
+
 def _collect_entries(base_dir):
     """扫描会话文件夹下的 封档总评/报纸/杂志/电影剧本 子目录, 汇总 (类型, 年份, 渲染HTML)。
 
     封档总评一篇覆盖多年, `year` 取末年, 另带 `label`（起—止年）供年份下拉显示。"""
     entries = []
+    raw_cache = {}
     for kind in KINDS:
         sub = os.path.join(base_dir, kind)
         if not os.path.isdir(sub):
@@ -1540,6 +1910,9 @@ def _collect_entries(base_dir):
             }
             if label:
                 entry["label"] = label
+            pub = _extract_pub_meta(kind, year, text, base_dir, raw_cache)
+            if pub:
+                entry["pub"] = pub
             entries.append(entry)
     entries.sort(key=lambda e: (e["type"], e["year"]))
     return entries
