@@ -108,8 +108,8 @@ def main():
     print("[1] journal.SECTION_DEFS 板块要求")
     for key, _title, req in journal.SECTION_DEFS:
         scan(f"SECTION_DEFS[{key}]", req)
-    check(len(journal.SECTION_DEFS) == 13,
-          f"SECTION_DEFS 条数 {len(journal.SECTION_DEFS)} != 13")
+    check(len(journal.SECTION_DEFS) == 14,
+          f"SECTION_DEFS 条数 {len(journal.SECTION_DEFS)} != 14")
 
     print("[2] journal 提示常量")
     for name in ("FOOD_FLAVOR_HINT", "LIVING_FLAVOR_HINT", "FACT_GUIDE"):

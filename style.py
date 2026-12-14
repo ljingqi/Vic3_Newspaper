@@ -88,6 +88,10 @@ SECTION_MATERIAL_GUIDES = {
         "采写守则：社论纵览近岁国势起伏与物价商情脉络，援引具体年景与数目展开议论，"
         "立论节制有据，显出老成持重的报人眼光。"
     ),
+    "letters": (
+        "采写守则：读者来信栏按真实书信体编排，每封来信写出写信人贴合身份的口吻、日常切身感触与具体观点，"
+        "落款署明地点、身份与姓名；编者简复语调与本刊立场合拍，短小精悍。"
+    ),
     "ads": (
         "采写守则：告白启事栏围绕新近流布的器物、工艺或商号服务拟稿，"
         "用当世报馆招徕主顾的口吻写清功用、货色与取购之法，短小醒目。"
@@ -1096,11 +1100,20 @@ _EPIDEMIC_SECTION_TITLES = {
     4: "疫情专讯",
     5: "疫情观察",
 }
+# 「读者来信」板块标题: 旧系统 4 档 + 新系统 5 档各补缺省标题
+_LETTERS_SECTION_TITLES = {
+    1: "来函照登",
+    2: "读者来信",
+    3: "读者投书",
+    4: "读者来函",
+    5: "读者来信与争鸣",
+}
 for _styles in (NEWSPAPER_STYLES, MODERNITY_TIERS):
     for _k, _s in _styles.items():
         _st = _s.setdefault("section_titles", {})
         _st.setdefault("stock", _STOCK_SECTION_TITLES.get(_k, "股市动态"))
         _st.setdefault("epidemic", _EPIDEMIC_SECTION_TITLES.get(_k, "疫情专电"))
+        _st.setdefault("letters", _LETTERS_SECTION_TITLES.get(_k, "读者来信"))
 
 
 # ---------------------------------------------------------------------------

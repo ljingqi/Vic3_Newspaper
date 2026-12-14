@@ -1654,6 +1654,7 @@ SECTION_DEFS = [
     ("peer", "邻里富户", "以同建筑内生活水平最高的人群为对象，用访谈体写其衣食住行、家计收支与政治倾向，与民生访谈形成对照。"),
     ("unemployed", "失业民生", "报道当地失业情势，以访谈体聚焦失业人数最多的群体，写清失业率、生计窘迫与政治倾向。"),
     ("comment", "本报评论", "以编辑部评论视角，纵览历年走势对照，评述国运兴衰与民生冷暖之变迁。"),
+    ("letters", "读者来信", "刊登二至三封来自不同州域与阶层读者的来信（含对上期报道的回响或对本期时事民生的建言），并附一则简短编者复。"),
     ("ads", "广告与启示", "围绕本期所列已研发科技创作一两则时代感十足的趣味广告，至少一则将科技器物直接化入商号或启事之中。"),
 ]
 
@@ -1674,7 +1675,7 @@ FACT_GUIDE = (
 # 货币规则只注入有金额数据的板块 (广告/政界/社会板块无金额数据, 不注入,
 # 避免模型自拟金额并主动换算主辅币, 如「学费比索60元（即600分）」)。
 _MONEY_SECTIONS = {"headline", "war", "diplo", "econ", "stock",
-                   "family", "peer", "unemployed", "comment"}
+                   "family", "peer", "unemployed", "comment", "letters"}
 
 
 _TERRITORY_CAP = 8
@@ -8487,6 +8488,390 @@ def _section_title(style, key, fallback):
     return st.get("section_titles", {}).get(key, fallback)
 
 
+def _letters_prev_issue_no(v3_date):
+    """由 V3 日期 YYYY.M.D 计算报刊日历周编号，如 '1878年第51期'；失败返回空串。"""
+    m = re.match(r"(\d{4})\.(\d{1,2})\.(\d{1,2})", str(v3_date or "").strip())
+    if not m:
+        return ""
+    try:
+        y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        wk = ((datetime.date(y, mo, d).timetuple().tm_yday - 1) // 7) + 1
+        return f"{y}年第{wk}期（{y}年{mo}月{d}日）"
+    except ValueError:
+        return ""
+
+
+def _clean_md_excerpt(block_text, max_chars=170):
+    """提取 Markdown 板块正文首段纯文本摘录，去除标题与记者署名行。"""
+    lines = []
+    for raw in (block_text or "").splitlines():
+        s = raw.strip()
+        if (not s or s.startswith("#") or s.startswith("<!--")
+                or s.startswith("*本报记者") or s.startswith("**")
+                or re.match(r"^国名\s*[:：]", s)):
+            continue
+        lines.append(re.sub(r"\*+", "", s))
+        if sum(len(x) for x in lines) >= max_chars:
+            break
+    joined = " ".join(lines).strip()
+    if len(joined) > max_chars:
+        joined = joined[:max_chars].rstrip("，、；： ") + "…"
+    return joined
+
+
+def extract_prev_newspaper_digest(data, cfg=None, history=None):
+    """纯确定性提取上一期报纸（报纸_<year-1>.md）轻量摘要与跨年真实对比，零额外 LLM 调用。"""
+    data = data or {}
+    year = data.get("year")
+    if not isinstance(year, int):
+        try:
+            year = int(year)
+        except (TypeError, ValueError):
+            return None
+    prev_year = year - 1
+    cfg = cfg or load_config()
+    folder = data.get("output_dir") or SESSION.get("folder") or ""
+    if not folder:
+        return None
+    prev_md = os.path.join(cfg.get("journal_dir", os.path.join(SCRIPT_DIR, "output")),
+                           folder, "报纸", f"报纸_{prev_year}.md")
+    if not os.path.isfile(prev_md):
+        return None
+    try:
+        with open(prev_md, encoding="utf-8") as f:
+            txt = f.read()
+    except OSError:
+        return None
+
+    m_paper = re.search(r"^#\s*《([^《》\n]+)》", txt, re.M)
+    paper_name = m_paper.group(1).strip() if m_paper else "本报"
+    m_date = re.search(r"报告日期\s*[:：]\s*(\d{4}\.\d{1,2}\.\d{1,2})", txt[:320])
+    issue_str = _letters_prev_issue_no(m_date.group(1)) if m_date else f"{prev_year}年旧期"
+
+    blocks = re.split(r"\n-{3,}\n", txt)
+    lead_excerpt = ""
+    editorial_excerpt = ""
+    for b in blocks[1:]:
+        b_strip = b.strip()
+        if not b_strip:
+            continue
+        m_h = re.match(r"^##\s+([^\n]+)", b_strip)
+        h_title = m_h.group(1).strip() if m_h else ""
+        if not lead_excerpt and h_title:
+            lead_excerpt = _clean_md_excerpt(b_strip, 165)
+        if not editorial_excerpt and any(k in h_title for k in ("评论", "社论", "社评", "评说")):
+            editorial_excerpt = _clean_md_excerpt(b_strip, 145)
+
+    # 对比上一年快照与当年快照的真实跨年转折（最多提炼 2 条高戏剧性对比）
+    contrasts = []
+    prev_raw = None
+    if isinstance(history, list):
+        for h in reversed(history):
+            if isinstance(h, dict) and h.get("year") == prev_year:
+                prev_raw = h
+                break
+    if isinstance(prev_raw, dict):
+        prev_ip = {lp.get("law") for lp in (prev_raw.get("laws_in_progress") or []) if isinstance(lp, dict)}
+        cur_enacted = set(data.get("laws_enacted") or [])
+        cur_withdrawn = {w.get("law") for w in _laws_withdrawn_of(data, history) if isinstance(w, dict)}
+        landed = sorted(prev_ip & cur_enacted)
+        dropped = sorted(prev_ip & cur_withdrawn)
+        if landed:
+            contrasts.append(f"上期尚在审议中的「{law_zh(landed[0])}」法案，本期已正式颁行")
+        elif dropped:
+            contrasts.append(f"上期热议的「{law_zh(dropped[0])}」改革法案，本期已被政府撤回")
+
+        p_sol, c_sol = prev_raw.get("sol"), data.get("sol")
+        if isinstance(p_sol, (int, float)) and isinstance(c_sol, (int, float)):
+            d_sol = round(c_sol - p_sol, 2)
+            if abs(d_sol) >= 0.08:
+                verb = "升至" if d_sol > 0 else "滑落至"
+                contrasts.append(f"全国平均生活水平由上期{p_sol:.2f}{verb}本期{c_sol:.2f}")
+
+        p_wars = prev_raw.get("last_year_wars") or prev_raw.get("wars") or []
+        c_wars = data.get("last_year_wars") or data.get("wars") or []
+        if p_wars and not c_wars:
+            contrasts.append("上期战事硝烟已渐散去，国内进入战后休养与善后议论期")
+        elif (not p_wars) and c_wars:
+            contrasts.append("上期尚称太平，本期骤然卷入战事")
+
+    return {
+        "prev_year": prev_year,
+        "paper_name": paper_name,
+        "issue_str": issue_str,
+        "lead_excerpt": lead_excerpt,
+        "editorial_excerpt": editorial_excerpt,
+        "contrasts": contrasts[:2],
+    }
+
+
+_LETTER_FALLBACK_NAMES = {
+    "west": [("亨利·莫罗", "男"), ("玛丽·勒布朗", "女"), ("保罗·迪布瓦", "男"), ("克莱尔·洛朗", "女")],
+    "sinic": [("周敬之", "男"), ("沈明远", "男"), ("林佩兰", "女"), ("陈子安", "男")],
+    "islam": [("哈桑·艾哈迈德", "男"), ("法蒂玛·拉希德", "女"), ("优素福·凯末尔", "男"), ("奥马尔·萨利赫", "男")],
+    "other": [("卡洛斯·门德斯", "男"), ("安娜·席尔瓦", "女"), ("米格尔·托雷斯", "男"), ("索菲亚·科斯塔", "女")],
+}
+
+_LETTER_SALUTATION_STYLE = {
+    "west": "书信称谓可自然采用「编辑先生鉴／敬启者」与落款「谨上／敬启」",
+    "sinic": "书信称谓可自然采用「主笔先生大鉴／执事先生钧鉴」与落款「谨启／顿首」",
+    "islam": "书信称谓可自然采用「敬致报馆主笔大人」与落款「诚致敬意」",
+    "other": "书信称谓可自然采用「编辑先生鉴／敬启者」与落款「谨上」",
+}
+
+
+def _letter_writer_name(data, slot_key, sphere, used_names):
+    ck = _mainstream_culture_key(data) or _reporter_culture_key(data)
+    nm = _newspaper_person_name(data, f"letter_writer:{slot_key}", ck) if ck else None
+    if nm and nm not in used_names:
+        used_names.add(nm)
+        return nm
+    pool = _LETTER_FALLBACK_NAMES.get(sphere) or _LETTER_FALLBACK_NAMES["other"]
+    year = int((data or {}).get("year") or 1836)
+    rnd = random.Random(f"{year}|{data.get('player')}|letter_fb|{slot_key}")
+    for offset in range(len(pool)):
+        cand = pool[(rnd.randrange(len(pool)) + offset) % len(pool)][0]
+        if cand not in used_names:
+            used_names.add(cand)
+            return cand
+    return pool[0][0]
+
+
+def _pick_letter_states(data, count=3):
+    """挑选写信人所在州，尽量避开本期民生访谈/富户已采访的州域。"""
+    avoid = set()
+    for k in ("family_interview", "top_sol_peer", "unemployed_interview"):
+        iv = (data or {}).get(k)
+        if isinstance(iv, dict) and iv.get("state"):
+            avoid.add(str(iv["state"]))
+    states = [s for s in ((data or {}).get("states") or []) if isinstance(s, dict) and s.get("name")]
+    non_avoid = [s for s in states if str(s["name"]) not in avoid]
+    pool = non_avoid if len(non_avoid) >= count else states
+    if not pool:
+        cap = str((data or {}).get("capital") or "本埠")
+        return [{"name": cap}] * count
+    rnd = random.Random(f"{data.get('year')}|{data.get('player')}|letter_states")
+    pool_copy = list(pool)
+    rnd.shuffle(pool_copy)
+    out = pool_copy[:count]
+    while len(out) < count:
+        out.append(pool_copy[len(out) % len(pool_copy)])
+    return out
+
+
+def _letters_stance_guide(data):
+    """按现行言论自由法律与一党制返回来信筛选与立场配比。"""
+    active = set((data or {}).get("active_laws") or [])
+    fs = (data or {}).get("free_speech_law") or next(
+        (l for l in ((data or {}).get("laws") or []) if l in FREE_SPEECH_LAWS), None)
+    if (data or {}).get("dop_law") == "law_single_party_state" or "law_single_party_state" in active:
+        fs = "law_outlawed_dissent"
+    if fs == "law_outlawed_dissent":
+        return (
+            "严厉审查口径：来信皆经有司核准，基调拥护朝政、称颂新制或痛斥乱党与敌国，涉及地方事务仅作修路排水等平和建言。",
+            ["拥护朝政并呼应官方立场", "平和陈情地方修路或市集琐务", "声讨外敌或批评乱党骚动"],
+            "编者简复语气温和而具官报训导气度，重申当局筹划周全。",
+        )
+    if fs == "law_censorship":
+        return (
+            "出版物审查口径：写信人措辞恭谨委婉，以陈情建言的方式反映物价冷暖与地方公用之困，措辞留有分寸。",
+            ["就上期报道温和追问并恳请有司垂察", "委婉反映市井物价与税负冷暖", "就地方交通或学堂事务上书建言"],
+            "编者简复审慎圆融，表示已将地方民情转呈有司参酌。",
+        )
+    if fs in ("law_protected_speech", "law_free_speech"):
+        return (
+            "高度言论自由口径：来信锋芒犀利、观点多元，读者可直面追问内阁施政、点评政客风闻或公开商榷本报往期论断。",
+            ["直率追问上期报道与本期现实之间的落差", "就政局新法、税负或人物风闻展开尖锐评议", "从亲身行当出发畅谈物价、实业或地方治理之弊"],
+            "编者简复坦诚机锋，就读者指正或质询正面作答、显出大报气度。",
+        )
+    return (
+        "集会权半开放口径：编辑部兼采各方来函，支持与质疑两派观点并列登载，呈现市井与士林之间的真实争鸣。",
+        ["回响上期报道并就当前变局提出切身关切", "从实务立场为新政或市面稳定辩护", "立足地方生计与市井见闻提出坦率质疑"],
+        "编者简复持平公允，兼顾两造看法并欢迎各界继续来函指教。",
+    )
+
+
+def render_letters(data, history=None, cfg=None):
+    """构建「读者来信」板块事实素材：L1 跨期联动 + L2–L5 异质题材 + L6 编者简复。"""
+    data = data or {}
+    cfg = cfg or load_config()
+    year = int(data.get("year") or 1836)
+    sphere = style_sphere_from_data(data)
+    rnd = random.Random(f"{year}|{data.get('player')}|letters_pool")
+
+    used_names = set()
+    for sk in _BYLINE_SECTIONS:
+        rn = reporter_name(data, sk)
+        if rn:
+            used_names.add(rn)
+
+    stance_overall, stance_slots, editor_reply_tone = _letters_stance_guide(data)
+    states_pick = _pick_letter_states(data, 4)
+
+    # 收集候选来信槽（L1 必选其一；其余从 L2/L3/L4/L5 按数据丰富度精选 2 封，共 3 封，保证异质不重复）
+    letters = []
+
+    # ---- L1: 跨期追问·联动上一期报纸（首年回退本期焦点） ----
+    digest = extract_prev_newspaper_digest(data, cfg=cfg, history=history)
+    st0 = states_pick[0]
+    w1_prof = rnd.choice(["中学教员", "杂货商号掌柜", "退休书吏", "本地律师", "城厢老读者"])
+    w1_name = _letter_writer_name(data, "L1", sphere, used_names)
+    if digest:
+        l1_bits = [f"呼应本报上期《{digest['paper_name']}》{digest['issue_str']}"]
+        if digest.get("lead_excerpt"):
+            l1_bits.append(f"上期头版曾载：「{digest['lead_excerpt']}」")
+        if digest.get("editorial_excerpt"):
+            l1_bits.append(f"上期评论曾言：「{digest['editorial_excerpt']}」")
+        if digest.get("contrasts"):
+            l1_bits.append("今昔对照：" + "；".join(digest["contrasts"]))
+        letters.append({
+            "pool": "L1_prev",
+            "writer": f"{st0['name']}{w1_prof} {w1_name}",
+            "stance": stance_slots[0],
+            "topic": "跨期回响与追问",
+            "facts": "；".join(l1_bits),
+        })
+    else:
+        # 首年无上期报纸：自然回应本期开年头等大事
+        en = [law_zh(l) for l in (data.get("laws_enacted") or [])]
+        ip = [law_zh(lp.get("law")) for lp in (data.get("laws_in_progress") or []) if isinstance(lp, dict) and lp.get("law")]
+        anchor = (f"本年新施行「{en[0]}」" if en else
+                  (f"议院正在审议「{ip[0]}」法案" if ip else f"本年全国平均生活水平{data.get('sol', '未知')}、识字率{data.get('literacy', '未知')}"))
+        letters.append({
+            "pool": "L1_first",
+            "writer": f"{st0['name']}{w1_prof} {w1_name}",
+            "stance": stance_slots[0],
+            "topic": "时局初评",
+            "facts": f"围绕本年国内时局（{anchor}）结合本州见闻抒发看法",
+        })
+
+    # 构建 L2/L3/L4/L5 候选池
+    secondary_cands = []
+
+    # ---- L2: 物价、税负与灶台生计 ----
+    fiscal = data.get("fiscal") or {}
+    pi = data.get("price_index") or {}
+    l2_bits = []
+    if isinstance(data.get("sol"), (int, float)):
+        l2_bits.append(f"全国平均生活水平指数{data['sol']:.2f}")
+    if isinstance(pi.get("inflation_pct"), (int, float)):
+        l2_bits.append(f"本年物价通胀率{pi['inflation_pct']:+.1f}%")
+    if isinstance(fiscal.get("balance_pct_gdp"), (int, float)):
+        bp = fiscal["balance_pct_gdp"]
+        l2_bits.append(f"国家财政{'赤字' if bp < 0 else '盈余'}占GDP约{abs(bp):.1f}%")
+    if l2_bits:
+        st_l2 = states_pick[1]
+        prof_l2 = rnd.choice(["绸缎铺掌柜", "面包房主妇", "小学教习", "铁路站务员", "织布作坊主"])
+        secondary_cands.append({
+            "pool": "L2_livelihood",
+            "writer": f"{st_l2['name']}{prof_l2} {_letter_writer_name(data, 'L2', sphere, used_names)}",
+            "topic": "物价、税负与灶台生计",
+            "facts": "；".join(l2_bits) + f"（写信人立足{st_l2['name']}寻常人家的柴米、房租与税单谈切身体感）",
+        })
+
+    # ---- L3: 政局新法与人物花边反响（与方案一联动） ----
+    l3_bits = []
+    try:
+        import scandal_engine as _se_l3
+        sc_pack = _se_l3.build_politics_scandals(data, history=history, cfg=cfg, ig_name_fn=ig_zh)
+        if sc_pack.get("summary_items"):
+            l3_bits.append("本期政坛/运动风闻：" + sc_pack["summary_items"][0])
+    except Exception:
+        pass
+    enacted = [law_zh(l) for l in (data.get("laws_enacted") or [])]
+    repealed = [law_zh(l) for l in (data.get("laws_repealed") or [])]
+    if enacted:
+        l3_bits.append(f"本年新颁「{'、'.join(enacted[:2])}」")
+    if repealed:
+        l3_bits.append(f"废除「{'、'.join(repealed[:2])}」")
+    top_mvs = [mv for mv in (data.get("political_movements") or []) if isinstance(mv, dict)]
+    if top_mvs:
+        mv0 = top_mvs[0]
+        l3_bits.append(f"国内最大民间思潮为{mv0.get('name') or '政治运动'}（支持度约{mv0.get('support_pct', 0):.1f}%）")
+    if l3_bits:
+        st_l3 = states_pick[2]
+        prof_l3 = rnd.choice(["退役军官", "报馆老订户", "商会书记", "教区执事", "厂区老技工"])
+        secondary_cands.append({
+            "pool": "L3_politics_scandal",
+            "writer": f"{st_l3['name']}{prof_l3} {_letter_writer_name(data, 'L3', sphere, used_names)}",
+            "topic": "政局新法与政坛风闻反响",
+            "facts": "；".join(l3_bits),
+        })
+
+    # ---- L4: 地方公用、交通、污染与迁徙抱怨 ----
+    st_l4 = states_pick[3]
+    l4_bits = []
+    if st_l4.get("unemployment_pct") and isinstance(st_l4.get("unemployment_pct"), (int, float)) and st_l4["unemployment_pct"] >= 3:
+        l4_bits.append(f"{st_l4['name']}失业率约{st_l4['unemployment_pct']:.1f}%")
+    if st_l4.get("pollution") and isinstance(st_l4.get("pollution"), (int, float)) and st_l4["pollution"] >= 10:
+        l4_bits.append(f"{st_l4['name']}工业烟尘污染偏重")
+    if st_l4.get("literacy") and isinstance(st_l4.get("literacy"), (int, float)):
+        l4_bits.append(f"{st_l4['name']}识字率约{st_l4['literacy']:.1f}%")
+    migs = data.get("migrations") or []
+    if migs and isinstance(migs[0], dict):
+        m0 = migs[0]
+        if m0.get("origin_state") and m0.get("target_name"):
+            l4_bits.append(f"近期有跨州人口自{m0['origin_state']}流向{m0['target_name']}")
+    if not l4_bits:
+        l4_bits.append(f"反映{st_l4['name']}道路修缮、学堂席位与街市治安等地方公用事务")
+    prof_l4 = rnd.choice(["乡间医生", "地方绅商", "邮局职员", "码头领班", "小学校长"])
+    secondary_cands.append({
+        "pool": "L4_civic",
+        "writer": f"{st_l4['name']}{prof_l4} {_letter_writer_name(data, 'L4', sphere, used_names)}",
+        "topic": "地方公用与民情建言",
+        "facts": "；".join(l4_bits),
+    })
+
+    # ---- L5: 小股东/实业商贾议市况与外贸 ----
+    sm = data.get("stock_market") or {}
+    tr = data.get("trade") or {}
+    l5_bits = []
+    idx_v = sm.get("exchange_index")
+    idx_chg = sm.get("exchange_index_yoy_pct")
+    if isinstance(idx_v, (int, float)):
+        chg_s = f"（较上年{idx_chg:+.1f}%）" if isinstance(idx_chg, (int, float)) else ""
+        l5_bits.append(f"交易所指数收于{idx_v:,.1f}{chg_s}")
+    comps = sm.get("companies") or sm.get("enterprises") or []
+    if comps and isinstance(comps[0], dict) and comps[0].get("name"):
+        c0 = comps[0]
+        l5_bits.append(f"挂牌商号「{c0['name']}」为市面热议标的")
+    if tr.get("status"):
+        l5_bits.append(f"本年对外贸易呈{tr['status']}")
+    if l5_bits:
+        st_l5 = states_pick[1]
+        prof_l5 = rnd.choice(["小股东", "五金行东家", "航运代理", "地方钱庄管事"])
+        secondary_cands.append({
+            "pool": "L5_market",
+            "writer": f"{st_l5['name']}{prof_l5} {_letter_writer_name(data, 'L5', sphere, used_names)}",
+            "topic": "市况商情与小股东议论",
+            "facts": "；".join(l5_bits),
+        })
+
+    # 若 L3 命中了本期人物花边，优先纳入以强化方案一联动；其余确定性轮选补足至共 3 封（2 封次选）
+    rnd.shuffle(secondary_cands)
+    secondary_cands.sort(key=lambda c: 0 if (c["pool"] == "L3_politics_scandal" and "风闻" in c["facts"]) else 1)
+    for idx_s, c in enumerate(secondary_cands[:2]):
+        c["stance"] = stance_slots[min(idx_s + 1, len(stance_slots) - 1)]
+        letters.append(c)
+
+    # ---- L6: 选定 1 封附编者简复（优先第一封跨期来信） ----
+    reply_idx = 0
+
+    lines = [
+        f"- 本期出版日期：{_report_date_zh(data)}",
+        f"- 来信编选基调：{stance_overall}",
+        f"- 书信格式：{_LETTER_SALUTATION_STYLE.get(sphere, _LETTER_SALUTATION_STYLE['other'])}",
+        f"- 本期精选来信（共{len(letters)}封，逐封自然成篇，每封末行署清写信人地点、身份与姓名）：",
+    ]
+    for i, lt in enumerate(letters, 1):
+        reply_tag = f"；【本封附编者简复】{editor_reply_tone}" if i - 1 == reply_idx else ""
+        lines.append(
+            f"  {i}. 来信主题「{lt['topic']}」｜写信人：{lt['writer']}｜立场：{lt['stance']}｜"
+            f"依托实情：{lt['facts']}{reply_tag}"
+        )
+    return "\n".join(lines)
+
+
 def render_section_facts(key, data, history=None, style=None):
     if key == "headline":
         return render_overview(data, history)
@@ -8513,6 +8898,8 @@ def render_section_facts(key, data, history=None, style=None):
     if key == "comment":
         # overview 已含新闻自由风味行，历史表不再重复输出
         return render_overview(data, history) + "\n" + render_history_table(data, history, include_flavor=False)
+    if key == "letters":
+        return render_letters(data, history)
     if key == "ads":
         return render_ads(data, history)
     return render_overview(data, history)
@@ -9216,7 +9603,8 @@ def generate_newspaper(data, cfg, history=None):
                 if not (k == "unemployed" and not data.get("unemployed_interview"))
                 and not (k == "stock" and not data.get("stock_market"))
                 and not (k == "epidemic" and not (data.get("epidemic") or {}).get("active"))
-                and not (k == "war" and not _has_war_report(data, history))]
+                and not (k == "war" and not _has_war_report(data, history))
+                and not (k == "letters" and not bool(cfg.get("letters_section_enabled", True)))]
     # 各板块彼此独立, 并发请求 (DeepSeek 并发充足时大幅提速)
     with ThreadPoolExecutor(max_workers=len(SECTION_DEFS)) as ex:
         futures = [ex.submit(_gen_section, key, title)

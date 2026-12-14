@@ -427,7 +427,7 @@ def free_speech_posture(data):
 
 def newspaper_density_tier(key, facts_chars):
     """按报纸单栏实发素材字数给出温和的详略档位 (不设死字数框)。"""
-    if key in ("headline", "ads"):
+    if key in ("headline", "ads", "letters"):
         return "standard"
     if facts_chars < 220:
         return "lean"
@@ -479,7 +479,7 @@ def extract_newspaper_signals(
     has_trade = bool(trade) or ("对外贸易" in facts)
     trade_status = str(trade.get("status") or "")
 
-    posture = free_speech_posture(data) if key in ("headline", "comment", "politics") else ""
+    posture = free_speech_posture(data) if key in ("headline", "comment", "politics", "letters") else ""
 
     st_dict = st if isinstance(st, dict) else {}
     tier_v = st_dict.get("tier")
@@ -560,6 +560,9 @@ def extract_newspaper_signals(
         "has_politician_scandal": has_politician_scandal,
         "has_agitator_scandal": has_agitator_scandal,
         "scandal_tone": scandal_tone,
+        "letters_has_prev_issue": ("呼应本报上期" in facts),
+        "letters_has_scandal_echo": ("本期政坛/运动风闻" in facts),
+        "letters_has_editor_reply": ("本封附编者简复" in facts),
         "has_ruler_activity": bool(data.get("ruler_activity")) or ("本期统治者活动" in facts),
         "has_migration": "移民动向" in facts,
         "has_state_flavor": any(t in facts for t in ("州情速写", "地方情速写", "全国社会演进")),
@@ -821,6 +824,17 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
             clauses.append("结合物价通胀与实际产出起伏衡量民间体感")
         if s["has_stock"]:
             clauses.append("顺带观照证券市况所折射的工商景气")
+        parts.append("；".join(clauses) + "。")
+    elif key == "letters":
+        clauses = [
+            "依次刊登所列读者来信，每封单独成段并拟定醒目小标题，行文贴合各写信人的地域、行当与口吻，信末落款写明地点、身份与姓名"
+        ]
+        if s.get("letters_has_prev_issue"):
+            clauses.append("首封来信自然援引上期报纸期号与报道内容，写出今昔对照后的切身感慨或追问")
+        if s.get("letters_has_scandal_echo"):
+            clauses.append("涉及政坛或运动风闻的来信写出市井舆论的真切反响")
+        if s.get("letters_has_editor_reply"):
+            clauses.append("在指定来信末尾附一至两句精炼的「编者复」，语气与本刊立场合拍")
         parts.append("；".join(clauses) + "。")
     elif key == "ads":
         parts.append("围绕本期所列已研发科技创作一两则时代感十足的趣味广告，至少一则将科技器物直接化入商号、服务或启事之中。")
