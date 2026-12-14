@@ -1,0 +1,576 @@
+{
+  "version": 1,
+  "traits": {
+    "syphilis": {
+      "tier": "A",
+      "score": 95,
+      "zh": "梅毒",
+      "motifs": ["romance_boudoir", "vice_den"],
+      "allow_tabloid": true,
+      "phrases": {
+        "west": "传其染有花柳恶疾、暗访秘医",
+        "sinic": "风传身染杨梅恶疮、晦疾讳医",
+        "islam": "秘传沾染不洁隐疾、闭门谢客",
+        "other": "传言染有风月恶疾、久治未愈"
+      }
+    },
+    "opium_addiction": {
+      "tier": "A",
+      "score": 92,
+      "zh": "鸦片成瘾",
+      "motifs": ["vice_den", "hypocrisy_double"],
+      "allow_tabloid": true,
+      "phrases": {
+        "west": "沉溺东方鸦片膏剂、日暮神思恍惚",
+        "sinic": "酷嗜阿芙蓉、终日吞云吐雾废弛公务",
+        "islam": "私溺阿片烟膏、神形日渐枯槁",
+        "other": "沉迷鸦片烟膏、屡误要公"
+      }
+    },
+    "cocaine_addiction": {
+      "tier": "A",
+      "score": 90,
+      "zh": "可卡因成瘾",
+      "motifs": ["vice_den", "public_fiasco"],
+      "allow_tabloid": true,
+      "phrases": {
+        "west": "滥服古柯碱药粉、议事亢奋失常",
+        "sinic": "嗜服泰西提神白粉、举止躁妄",
+        "islam": "私用异域烈性药粉、神志飘忽",
+        "other": "沉溺古柯药剂、言行屡见失度"
+      }
+    },
+    "alcoholic": {
+      "tier": "A",
+      "score": 88,
+      "zh": "酗酒",
+      "motifs": ["vice_den", "public_fiasco"],
+      "allow_tabloid": true,
+      "phrases": {
+        "west": "纵酒无度、屡带宿醉赴会",
+        "sinic": "贪杯纵饮、每于醉后失仪误事",
+        "islam": "私下违禁嗜酒、为教界清议所斥",
+        "other": "终日沉湎烈酒、议事屡现醉态"
+      }
+    },
+    "scandalous": {
+      "tier": "B",
+      "score": 85,
+      "zh": "丑闻缠身",
+      "motifs": ["romance_boudoir", "vice_den", "bribery_ledger", "hypocrisy_double", "shady_liaison", "public_fiasco"],
+      "allow_tabloid": true,
+      "force_tabloid": true,
+      "phrases": {
+        "west": "私德素受物议、绯闻与黑料迭出",
+        "sinic": "帷薄不修、秽声久播市井",
+        "islam": "品行颇多瑕玷、坊间非议四起",
+        "other": "私行不检、丑闻接踵而至"
+      }
+    },
+    "grifter": {
+      "tier": "B",
+      "score": 82,
+      "zh": "骗子",
+      "motifs": ["bribery_ledger", "hypocrisy_double"],
+      "allow_tabloid": true,
+      "phrases": {
+        "west": "遭疑设局牟利、账目经手多涉欺诈",
+        "sinic": "素有钻营取巧、欺世敛财之讥",
+        "islam": "被指巧取豪夺、私吞公款",
+        "other": "屡陷空头集资与钱财欺诈风波"
+      }
+    },
+    "bandit": {
+      "tier": "B",
+      "score": 80,
+      "zh": "强盗",
+      "motifs": ["bribery_ledger", "shady_liaison"],
+      "allow_tabloid": true,
+      "phrases": {
+        "west": "被批行事如绿林豪强、巧立名目勒索",
+        "sinic": "坊间讥其如响马盘剥、与黑道瓜葛甚深",
+        "islam": "舆论斥其横征暴敛、形同劫掠",
+        "other": "被指强取豪夺、暗通不法之徒"
+      }
+    },
+    "pillager": {
+      "tier": "B",
+      "score": 78,
+      "zh": "掠夺者",
+      "motifs": ["bribery_ledger"],
+      "allow_tabloid": true,
+      "phrases": {
+        "west": "遭抨击借军政差遣大发横财、中饱私囊",
+        "sinic": "被劾所过搜刮民脂、囊橐累累",
+        "islam": "遭清议指责趁乱掠财、私蓄丰厚",
+        "other": "被指借机聚敛私产、民怨沸腾"
+      }
+    },
+    "war_criminal": {
+      "tier": "B",
+      "score": 92,
+      "zh": "战犯",
+      "motifs": [],
+      "allow_tabloid": false,
+      "phrases": {
+        "west": "因战地暴行与屠戮平民遭舆论严厉声讨",
+        "sinic": "以嗜杀残民、纵兵殃及无辜遭公论切齿",
+        "islam": "因战时滥杀无辜遭教界与民间共愤",
+        "other": "因战地残暴行径沦为众矢之的"
+      }
+    },
+    "hedonist": {
+      "tier": "B",
+      "score": 74,
+      "zh": "享乐主义者",
+      "motifs": ["romance_boudoir", "vice_den", "hypocrisy_double"],
+      "allow_tabloid": true,
+      "phrases": {
+        "west": "耽于声色宴乐、夜夜流连沙龙剧场",
+        "sinic": "沉湎声色犬马、终日宴饮寻欢",
+        "islam": "沉迷私宅奢宴与逸乐、乖离俭朴教风",
+        "other": "终日纵情声色、挥霍无度"
+      }
+    },
+    "expensive_tastes": {
+      "tier": "B",
+      "score": 70,
+      "zh": "昂贵嗜好",
+      "motifs": ["bribery_ledger", "hypocrisy_double"],
+      "allow_tabloid": true,
+      "phrases": {
+        "west": "生活穷奢极侈、豪宅名驹耗费不赀",
+        "sinic": "居室车马极尽奢华、靡费惊人",
+        "islam": "府邸陈设奢靡无度、与民生疾苦迥异",
+        "other": "一掷千金讲求排场、颇遭清流诟病"
+      }
+    },
+    "cruel": {
+      "tier": "C",
+      "score": 60,
+      "zh": "残暴",
+      "motifs": ["public_fiasco"],
+      "allow_tabloid": true,
+      "phrases": {
+        "west": "处事严酷少恩、屡以铁腕压制异己",
+        "sinic": "性情刻薄寡恩、动辄峻法严刑",
+        "islam": "行事酷烈无情、怨声载道",
+        "other": "手段残酷严厉、人皆侧目"
+      }
+    },
+    "ruthless": {
+      "tier": "C",
+      "score": 58,
+      "zh": "不择手段",
+      "motifs": ["shady_liaison", "bribery_ledger"],
+      "allow_tabloid": true,
+      "phrases": {
+        "west": "为达目的不择手段、政坛纵横毫无顾忌",
+        "sinic": "机心深沉、为竞权位不惜倾轧同僚",
+        "islam": "权谋狠辣、为固权势不拘礼法",
+        "other": "行事冷酷功利、屡陷权斗风波"
+      }
+    },
+    "bigoted": {
+      "tier": "C",
+      "score": 56,
+      "zh": "偏执",
+      "motifs": ["public_fiasco", "hypocrisy_double"],
+      "allow_tabloid": true,
+      "phrases": {
+        "west": "言辞狭隘排外、屡发煽动族群隔阂之论",
+        "sinic": "固执门户偏见、动辄党同伐异",
+        "islam": "气量偏狭、屡因排斥异端挑起纷争",
+        "other": "见解狭隘偏激、频引舆论攻讦"
+      }
+    },
+    "arrogant": {
+      "tier": "C",
+      "score": 52,
+      "zh": "傲慢",
+      "motifs": ["public_fiasco"],
+      "allow_tabloid": true,
+      "phrases": {
+        "west": "居功自傲、目无议院同僚",
+        "sinic": "倨傲鲜腆、动辄颐指气使",
+        "islam": "傲慢失礼、轻慢长老与众议",
+        "other": "骄矜自大、屡招同僚怨怼"
+      }
+    },
+    "imperious": {
+      "tier": "C",
+      "score": 52,
+      "zh": "盛气凌人",
+      "motifs": ["public_fiasco"],
+      "allow_tabloid": true,
+      "phrases": {
+        "west": "态度专横霸道、屡在公开场合轻慢各界",
+        "sinic": "盛气凌人、视同僚与舆情如无物",
+        "islam": "专横跋扈、屡失体统",
+        "other": "专断骄横、动辄凌驾众人之上"
+      }
+    },
+    "wrathful": {
+      "tier": "C",
+      "score": 55,
+      "zh": "易怒",
+      "motifs": ["public_fiasco"],
+      "allow_tabloid": true,
+      "phrases": {
+        "west": "性情暴躁易怒、屡在议席与宴席间拍案失态",
+        "sinic": "暴躁乖戾、每因一言不合勃然大怒",
+        "islam": "脾性暴烈难抑、屡在议事厅当众动怒",
+        "other": "性烈易怒、动辄当众叱骂失仪"
+      }
+    },
+    "reckless": {
+      "tier": "C",
+      "score": 54,
+      "zh": "鲁莽",
+      "motifs": ["public_fiasco"],
+      "allow_tabloid": true,
+      "phrases": {
+        "west": "行事轻率冒进、屡因草率决断招致问责",
+        "sinic": "躁进轻率、每不计后果而招物议",
+        "islam": "举止卤莽失计、屡令同僚捏汗",
+        "other": "行事鲁莽轻率、频添无谓风波"
+      }
+    },
+    "inept": {
+      "tier": "C",
+      "score": 57,
+      "zh": "无能",
+      "motifs": ["public_fiasco"],
+      "allow_tabloid": false,
+      "phrases": {
+        "west": "庸碌昏聩、屡误要务，舆论讥其尸位素餐",
+        "sinic": "才疏学浅、屡误公事，朝野讥为尸位素餐",
+        "islam": "昏庸乏能、所理庶务每见纰漏",
+        "other": "履职昏庸无能、屡成报端笑柄"
+      }
+    },
+    "inexperienced": {
+      "tier": "C",
+      "score": 45,
+      "zh": "生疏",
+      "motifs": ["public_fiasco"],
+      "allow_tabloid": false,
+      "phrases": {
+        "west": "资历尚浅、处政生疏，屡遭老成政客讥弹",
+        "sinic": "涉政未深、应付失据，颇受清议轻视",
+        "islam": "历练单薄、处事每见生涩",
+        "other": "涉世未深、处政屡显局促"
+      }
+    },
+    "compliant": {
+      "tier": "C",
+      "score": 46,
+      "zh": "随波逐流",
+      "motifs": ["hypocrisy_double"],
+      "allow_tabloid": false,
+      "phrases": {
+        "west": "唯唯诺诺、毫无主见，报界讥其甘当应声虫",
+        "sinic": "模棱两可、随风转舵，人讥其全无风骨",
+        "islam": "阿附权势、人云亦云",
+        "other": "毫无定见、惟强是从"
+      }
+    },
+    "political_appointee": {
+      "tier": "C",
+      "score": 55,
+      "zh": "政治任命",
+      "motifs": ["bribery_ledger"],
+      "allow_tabloid": true,
+      "phrases": {
+        "west": "非凭实绩、全赖权贵裙带跻身要津",
+        "sinic": "全凭私门干谒、裙带攀附而居高位",
+        "islam": "倚仗门第庇荫入仕、颇遭寒素之士非议",
+        "other": "凭借权贵提携上位、舆论对其才具多有质疑"
+      }
+    },
+    "psychological_affliction": {
+      "tier": "D",
+      "score": 42,
+      "zh": "精神痛苦",
+      "motifs": [],
+      "allow_tabloid": false,
+      "phrases": {
+        "west": "传其心神久耗、夜不能寐，外界暗忧其能否胜任重寄",
+        "sinic": "传言忧思郁结、神思恍惚，朝野私议其难以久任",
+        "islam": "传其心绪不宁、屡闭门静养，外界揣测纷纭",
+        "other": "近传心神俱疲、屡缺席要会，政坛多生忧虑"
+      }
+    },
+    "shellshocked": {
+      "tier": "D",
+      "score": 40,
+      "zh": "炮弹休克",
+      "motifs": [],
+      "allow_tabloid": false,
+      "phrases": {
+        "west": "久受昔日战火惊悸、每闻巨响神色失常，外界忧其身心难支",
+        "sinic": "昔年沙场惊悸未愈、神思每见恍惚，舆论暗忧其精力",
+        "islam": "昔战惊悸成疾、近常闭门静养，外界颇忧其履职",
+        "other": "战地旧悸未消、屡有失神之态，政界私议其健康"
+      }
+    },
+    "senile": {
+      "tier": "D",
+      "score": 48,
+      "zh": "衰老",
+      "motifs": [],
+      "allow_tabloid": false,
+      "phrases": {
+        "west": "年迈昏愦、记忆屡见错漏，朝野私议其精力已难支大局",
+        "sinic": "年事已高、神思渐昏，议论多谓其不堪繁剧",
+        "islam": "老迈力衰、议事每见健忘，外界渐起接班揣测",
+        "other": "年迈体衰、精力大不如前，舆论多劝其早退"
+      }
+    },
+    "cancer": {
+      "tier": "D",
+      "score": 44,
+      "zh": "癌症",
+      "motifs": [],
+      "allow_tabloid": false,
+      "phrases": {
+        "west": "传其沉疴缠身、屡次称恙告假，政坛暗起接班揣测",
+        "sinic": "坊间密传其身染重疾、久病难起，朝局颇生浮动",
+        "islam": "频传沉疴日重、久未露面，朝野私下议论接替人选",
+        "other": "传言痼疾深重、数度缺席要议，政界暗流涌动"
+      }
+    },
+    "tuberculosis": {
+      "tier": "D",
+      "score": 42,
+      "zh": "肺结核",
+      "motifs": [],
+      "allow_tabloid": false,
+      "phrases": {
+        "west": "传其染有痨病、咳疾不止，外界担忧其健康难以久支",
+        "sinic": "传言久患痨瘵、形销骨立，屡请病假引发朝野议论",
+        "islam": "传其染有肺痨、常赴海滨静养，政坛颇生揣测",
+        "other": "传闻痨疾缠身、屡缺要会，外界暗忧其任期前景"
+      }
+    },
+    "hemophilia": {
+      "tier": "D",
+      "score": 38,
+      "zh": "血友病",
+      "motifs": [],
+      "allow_tabloid": false,
+      "phrases": {
+        "west": "素传体弱有血疾之虞、久居府邸静养，外界多所揣测",
+        "sinic": "传其素有宿疾、深居简出，朝野暗议其体弱难任",
+        "islam": "传其宿疾缠身、少赴外事，外界多生揣度",
+        "other": "传言宿疾难愈、常避公开场合，政界私议纷纷"
+      }
+    },
+    "kidney_stones": {
+      "tier": "D",
+      "score": 36,
+      "zh": "肾结石",
+      "motifs": [],
+      "allow_tabloid": false,
+      "phrases": {
+        "west": "近传苦于石淋宿疾、数次中途退席，外界议其健康堪忧",
+        "sinic": "传言久患淋疾剧痛、屡废公事，坊间颇多揣测",
+        "islam": "传其宿疾频发、数度称恙谢客，舆论渐起关注",
+        "other": "近传宿疾发作、频繁请假休养，政坛议论渐起"
+      }
+    },
+    "sickly": {
+      "tier": "D",
+      "score": 35,
+      "zh": "多病",
+      "motifs": [],
+      "allow_tabloid": false,
+      "phrases": {
+        "west": "向来体弱多病、每逢换季便闭门不出，政敌借此质疑其精力",
+        "sinic": "素称体弱多病、屡屡告假，朝野议其难以承当繁剧",
+        "islam": "体弱多恙、屡缺要会，外界颇忧其精力不济",
+        "other": "素来病骨支离、动辄抱恙休养，舆论多有微词"
+      }
+    },
+    "demagogue": {
+      "tier": "E",
+      "score": 50,
+      "zh": "煽动者",
+      "motifs": ["hypocrisy_double", "shady_liaison"],
+      "allow_tabloid": true,
+      "phrases": {
+        "west": "素以巧言鼓动街众、专挑民怨造势著称",
+        "sinic": "素喜鼓唇摇舌、妖言惑众以煽动滋事",
+        "islam": "素以激越之辞煽惑市井、挑动纷争",
+        "other": "惯以煽动之辞蛊惑民众、唯恐天下不乱"
+      }
+    },
+    "firebrand": {
+      "tier": "E",
+      "score": 54,
+      "zh": "煽动大师",
+      "motifs": ["shady_liaison", "public_fiasco"],
+      "allow_tabloid": true,
+      "phrases": {
+        "west": "以激进演说四处点火、频频挑起街头骚动",
+        "sinic": "素称煽乱巨魁、所至之处辄起风波",
+        "islam": "惯于煽风点火、屡在集市聚众生事",
+        "other": "以狂热演说煽动街头风潮、屡令治安吃紧"
+      }
+    },
+    "social_bandit": {
+      "tier": "E",
+      "score": 48,
+      "zh": "抑强扶弱",
+      "motifs": ["shady_liaison", "bribery_ledger"],
+      "allow_tabloid": true,
+      "phrases": {
+        "west": "自诩绿林义侠、实则与法外之徒往来甚密",
+        "sinic": "假托劫富济贫之名、暗结江湖亡命之徒",
+        "islam": "托名侠义、实与城郊悍匪暗通款曲",
+        "other": "自号替天行道、暗中与帮会法外之徒勾连"
+      }
+    }
+  },
+  "char_modifiers": {
+    "embroiled_in_scandal": {
+      "tier": "A+",
+      "score": 100,
+      "force_tabloid": true,
+      "motifs": ["romance_boudoir", "bribery_ledger", "vice_den", "hypocrisy_double"],
+      "phrases": {
+        "west": "近来正深陷政坛丑闻风波、舆论哗然",
+        "sinic": "近来丑闻败露、朝野交相弹劾",
+        "islam": "近日身陷重大丑闻、清议沸腾",
+        "other": "近来深陷丑闻漩涡、各方追问不止"
+      }
+    },
+    "corrupt_connections_exposed": {
+      "tier": "A+",
+      "score": 100,
+      "force_tabloid": true,
+      "motifs": ["bribery_ledger"],
+      "phrases": {
+        "west": "腐败勾结内幕近期曝光、账目疑点重重",
+        "sinic": "贪墨勾结情事新近败露、物议沸腾",
+        "islam": "贪腐暗线近遭揭发、教界与市井同声谴责",
+        "other": "利益输送黑幕近日曝光、公论哗然"
+      }
+    },
+    "corrupt_connections_exposed_minor": {
+      "tier": "A+",
+      "score": 94,
+      "force_tabloid": true,
+      "motifs": ["bribery_ledger"],
+      "phrases": {
+        "west": "暗中利益往来近遭报界揭露、颇受质疑",
+        "sinic": "私下受贿牵连近见风声、物议渐起",
+        "islam": "钱权瓜葛近露端倪、清议多有指摘",
+        "other": "可疑资金往来近日曝光、引发舆论追问"
+      }
+    },
+    "corrupted_by_power": {
+      "tier": "A+",
+      "score": 96,
+      "force_tabloid": true,
+      "motifs": ["bribery_ledger", "hypocrisy_double"],
+      "phrases": {
+        "west": "久居权位渐趋贪腐专横、颇失初衷",
+        "sinic": "权柄在手日益贪墨奢靡、大失人望",
+        "islam": "掌权日久贪欲渐炽、背离公义",
+        "other": "身居要津日益腐化、舆论抨击日烈"
+      }
+    },
+    "bribing_scandal_modifier": {
+      "tier": "A+",
+      "score": 98,
+      "force_tabloid": true,
+      "motifs": ["bribery_ledger"],
+      "phrases": {
+        "west": "卷入行贿受贿丑闻、议会内外追责不断",
+        "sinic": "深陷行贿舞弊案、物议汹汹",
+        "islam": "牵涉行贿丑闻、清议严辞挞伐",
+        "other": "因贿赂丑闻曝光陷入舆论风暴"
+      }
+    },
+    "covered_affair_modifier": {
+      "tier": "A+",
+      "score": 98,
+      "force_tabloid": true,
+      "motifs": ["romance_boudoir"],
+      "phrases": {
+        "west": "被指竭力遮掩婚外绯闻、反令满城风声更炽",
+        "sinic": "私情败露而强加遮掩、愈令市井传为笑谈",
+        "islam": "私密绯闻试图掩盖反致曝光、舆论哗然",
+        "other": "因竭力遮掩婚外私情反成报端热议焦灼"
+      }
+    },
+    "disgraced_technocrat": {
+      "tier": "B",
+      "score": 82,
+      "force_tabloid": true,
+      "motifs": ["public_fiasco", "hypocrisy_double"],
+      "phrases": {
+        "west": "因方案惨败当众出丑、威信扫地",
+        "sinic": "所倡新策沦为笑柄、颜面尽失",
+        "islam": "因政务失算当众蒙羞、颇受讥弹",
+        "other": "因公开失算陷入窘境、威望大跌"
+      }
+    }
+  },
+  "ig_scandal_modifiers": {
+    "dishonest_methods": {
+      "tier": "B",
+      "score": 80,
+      "motifs": ["bribery_ledger", "shady_liaison"],
+      "phrases": {
+        "west": "所属派系近遭揭露惯用不正当手段暗箱操作",
+        "sinic": "所领派系近日被指巧取舞弊、行径龌龊",
+        "islam": "所属团体被指采取不义手段牟利干政",
+        "other": "所领集团近因不正当暗箱手段遭舆论质疑"
+      }
+    },
+    "privacy_concerns_ig_modifier": {
+      "tier": "B",
+      "score": 76,
+      "motifs": ["shady_liaison", "bribery_ledger"],
+      "phrases": {
+        "west": "所属阵营卷入暗中窃信刺探隐私风波",
+        "sinic": "所领派系被指私设耳目刺探隐私、物议沸然",
+        "islam": "所属团体因暗中窥探私事引发清议不满",
+        "other": "所领派系因私下刺探隐私丑闻备受非议"
+      }
+    }
+  },
+  "suppression_char_modifiers": [
+    "modifier_political_martyr",
+    "agitator_exiled_modifier",
+    "foiled_again"
+  ],
+  "suppression_ig_modifiers": [
+    "forced_disappearance_modifier",
+    "forced_disappearance_acknowledge_modifier",
+    "forced_disappearance_coverage_modifier",
+    "suppressed_rally_ig"
+  ],
+  "suppression_mv_events": [
+    "modifier_movement_society_repressed",
+    "suppressed_rally_ig",
+    "modifier_censored_foreign_manifesto",
+    "modifier_movement_arrested_for_brawl_movement"
+  ],
+  "virtue_contrast_traits": {
+    "pious": {
+      "west": "平日素以虔敬教义标榜",
+      "sinic": "平日素以端方守礼自诩",
+      "islam": "平日素以严守清规标榜",
+      "other": "平日素以虔诚守道自居"
+    },
+    "honorable": {
+      "west": "素以体面清廉自诩",
+      "sinic": "素以清流名节标榜",
+      "islam": "素以公正端方闻名",
+      "other": "平日标榜体面操守"
+    }
+  }
+}

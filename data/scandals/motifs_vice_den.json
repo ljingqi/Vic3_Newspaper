@@ -1,0 +1,134 @@
+{
+  "motif": "vice_den",
+  "affinity_traits": ["opium_addiction", "cocaine_addiction", "alcoholic", "hedonist", "scandalous"],
+  "templates": [
+    {
+      "id": "vd_pol_opium_01",
+      "roles": ["politician"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["opium_addiction"],
+      "require_techs": [],
+      "verb_tpl": "与{obj}彻夜卧榻吞云吐雾，临行竟将{evidence}遗落席间",
+      "obj_group": "opium_companions",
+      "evidence_group": "opium_evidence"
+    },
+    {
+      "id": "vd_pol_cocaine_01",
+      "roles": ["politician", "agitator"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["cocaine_addiction"],
+      "require_techs": [],
+      "verb_tpl": "同{obj}私购并滥服烈性提神药粉，神志亢奋失常之际遗下{evidence}",
+      "obj_group": "vice_dealers",
+      "evidence_group": "powder_evidence"
+    },
+    {
+      "id": "vd_pol_gamble_01",
+      "roles": ["politician"],
+      "spheres": ["west", "sinic", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["hedonist", "expensive_tastes", "scandalous"],
+      "require_techs": [],
+      "verb_tpl": "与{obj}通宵掷骰豪赌，输红眼之际竟当场签下{evidence}",
+      "obj_group": "gamble_sharks",
+      "evidence_group": "gamble_ious"
+    },
+    {
+      "id": "vd_pol_drink_01",
+      "roles": ["politician"],
+      "spheres": ["west", "sinic", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["alcoholic"],
+      "require_techs": [],
+      "verb_tpl": "与{obj}痛饮烈酒直至烂醉如泥，次日尚留{evidence}在桌案上",
+      "obj_group": "drinking_buddies",
+      "evidence_group": "tavern_evidence"
+    },
+    {
+      "id": "vd_islam_wine_01",
+      "roles": ["politician", "agitator"],
+      "spheres": ["islam"],
+      "subject_gender": "any",
+      "trait_boost": ["alcoholic", "hedonist"],
+      "require_techs": [],
+      "verb_tpl": "公然违背清规，同{obj}私启外洋烈酒畅饮，被人撞破{evidence}",
+      "obj_group": "islam_smugglers",
+      "evidence_group": "islam_contraband_wine"
+    },
+    {
+      "id": "vd_agi_gamble_01",
+      "roles": ["agitator"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["hedonist", "grifter", "scandalous"],
+      "require_techs": [],
+      "verb_tpl": "被撞见同{obj}聚众押注豪赌，输光之际竟动用{evidence}抵账",
+      "obj_group": "underworld_gamblers",
+      "evidence_group": "movement_fund_evidence"
+    },
+    {
+      "id": "vd_agi_vice_01",
+      "roles": ["agitator"],
+      "spheres": ["west", "sinic", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["alcoholic", "opium_addiction", "hedonist"],
+      "require_techs": [],
+      "verb_tpl": "同{obj}沉湎烟酒通宵作乐，醉后失口炫耀{evidence}",
+      "obj_group": "underworld_gamblers",
+      "evidence_group": "movement_fund_evidence"
+    }
+  ],
+  "objects": {
+    "opium_companions": {
+      "west": ["两名专做烟土暗盘的港口掮客", "几名声名狼藉的没落贵族子弟"],
+      "sinic": ["两名租界洋行买办", "几名专司走私烟土的暗商", "两名常驻烟馆的幕僚清客"],
+      "islam": ["几名往来港埠的烟膏暗商", "数名行踪诡秘的外埠掮客"],
+      "other": ["几名往来港口的烟土掮客", "当地恶名昭彰的暗局庄家"]
+    },
+    "vice_dealers": {
+      "common": ["一名专卖违禁药粉的无照药商", "两名往来港埠的走私药贩"]
+    },
+    "gamble_sharks": {
+      "west": ["两名声名狼藉的地下赌场庄家", "几位债台高筑的投机掮客"],
+      "sinic": ["暗巷押宝局的头家与泼皮", "几名专放印子钱的钱庄暗桩"],
+      "other": ["港埠地下赌局的庄家", "几名专司放债的投机掮客"]
+    },
+    "drinking_buddies": {
+      "west": ["几名声誉欠佳的投机商与食客", "数名烂醉如泥的码头包工头"],
+      "sinic": ["几名惯于逢迎的盐商帮闲", "数名声名狼藉的纨绔酒肉之徒"],
+      "other": ["几名游手好闲的商埠酒客", "数名恶名在外的包工头"]
+    },
+    "islam_smugglers": {
+      "islam": ["几名身份可疑的外埠洋货掮客", "数名私贩违禁烈酒的港埠走私客"]
+    },
+    "underworld_gamblers": {
+      "common": ["城中暗窟的职业赌徒", "几名恶名远扬的街巷泼皮把头"],
+      "sinic": ["暗巷押宝局的头家与码头帮会混混", "几名素行不端的江湖泼皮"],
+      "islam": ["旧城暗巷的无赖赌棍", "港埠走私帮派的中间人"]
+    }
+  },
+  "evidences": {
+    "opium_evidence": {
+      "common": ["一枚刻有私印的鎏金烟盒", "一纸未及销毁的烟馆赊账凭条", "半匣珍藏的上等烟膏"],
+      "sinic": ["一枚刻着私印的象牙烟嘴", "一纸厚厚的烟馆记账折子"],
+      "late_camera": ["一张被好事者用相机暗中摄下的模糊卧榻底片"]
+    },
+    "powder_evidence": {
+      "common": ["几只散落桌底的银质药粉小瓶", "一纸外洋药房的高额密购单据"]
+    },
+    "gamble_ious": {
+      "common": ["数张字迹潦草的巨额亲笔赌债欠条", "一枚被当场抵押的祖传金表与签字借据"]
+    },
+    "tavern_evidence": {
+      "common": ["一摞未结清的高价洋酒赊账单", "一页被酒渍浸湿的机密会议草稿"]
+    },
+    "islam_contraband_wine": {
+      "islam": ["满地未及收走的洋酒空瓶与高价走私单据", "藏于地毯暗格下的违禁酒瓮"]
+    },
+    "movement_fund_evidence": {
+      "common": ["一叠原本筹作传单印刷费的零散募款", "一张写明由社团互助金兑付的欠条"]
+    }
+  }
+}

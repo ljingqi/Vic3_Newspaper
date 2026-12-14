@@ -1,0 +1,77 @@
+{
+  "motif": "shady_liaison",
+  "affinity_traits": ["ruthless", "bandit", "scandalous", "demagogue", "firebrand", "social_bandit", "privacy_concerns_ig_modifier"],
+  "templates": [
+    {
+      "id": "sl_pol_foreign_01",
+      "roles": ["politician"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["ruthless", "scandalous", "privacy_concerns_ig_modifier"],
+      "require_techs": [],
+      "verb_tpl": "避开随从密会{obj}，疑似暗中递交{evidence}",
+      "obj_group": "foreign_agents",
+      "evidence_group": "espionage_docs"
+    },
+    {
+      "id": "sl_pol_underworld_01",
+      "roles": ["politician"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["bandit", "ruthless", "cruel"],
+      "require_techs": [],
+      "verb_tpl": "私下接见{obj}，密谋雇佣打手扰乱政敌集会并付给{evidence}",
+      "obj_group": "gang_bosses",
+      "evidence_group": "underworld_pay"
+    },
+    {
+      "id": "sl_agi_foreign_01",
+      "roles": ["agitator"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["firebrand", "demagogue", "ruthless", "scandalous"],
+      "require_techs": [],
+      "verb_tpl": "秘密接洽{obj}，被指暗中收受{evidence}以煽动地方风潮",
+      "obj_group": "foreign_agents",
+      "evidence_group": "smuggle_goods"
+    },
+    {
+      "id": "sl_agi_gang_01",
+      "roles": ["agitator"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["bandit", "social_bandit", "ruthless"],
+      "require_techs": [],
+      "verb_tpl": "与{obj}歃血密议、互通声气，现场竟流露出{evidence}",
+      "obj_group": "gang_bosses",
+      "evidence_group": "smuggle_goods"
+    }
+  ],
+  "objects": {
+    "foreign_agents": {
+      "west": ["一名身份不明的邻国公使馆武官", "两位行踪诡秘的外邦商行掮客", "一名持假护照入境的异国密使"],
+      "sinic": ["两名自称洋行译员的外邦暗探", "一位身份可疑的异国领事馆随员", "两名私运洋枪的港埠掮客"],
+      "islam": ["两名身份成谜的外邦商行密使", "一位常驻港埠的外籍军火掮客", "数名行踪诡秘的异国游历者"],
+      "other": ["两名身份不明的外邦商行掮客", "一位行踪隐秘的邻国武官随从"]
+    },
+    "gang_bosses": {
+      "west": ["码头帮派的一名恶名头目", "城郊走私团伙的把头"],
+      "sinic": ["漕帮与码头恶霸头目", "城郊私盐枭徒的一名把头"],
+      "islam": ["港埠走私帮会的头目", "城郊商路劫匪的暗中联络人"],
+      "other": ["港区地下帮会的把头", "城郊走私团伙的头目"]
+    }
+  },
+  "evidences": {
+    "espionage_docs": {
+      "common": ["数页抄录有关税底稿与防务要点的密札", "一卷未加火漆的机要备忘录"],
+      "late_telegraph": ["数纸发往境外商埠的暗码电报抄件"],
+      "late_telephone": ["一通被值班总机记下的深夜涉外密话记录"]
+    },
+    "underworld_pay": {
+      "common": ["一袋无记名硬币与写有政敌住址的便条", "一纸由暗账兑付的雇佣酬金凭条"]
+    },
+    "smuggle_goods": {
+      "common": ["数箱来源不明的违禁器械与外币汇票", "一叠印有境外暗记的煽动小册子与银钱"]
+    }
+  }
+}

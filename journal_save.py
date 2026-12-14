@@ -4646,6 +4646,41 @@ def _zh_regnal_number(n):
     return "".join(parts)
 
 
+_CHAR_SCANDAL_MOD_KEYS = frozenset({
+    "embroiled_in_scandal", "corrupt_connections_exposed",
+    "corrupt_connections_exposed_minor", "corrupted_by_power",
+    "bribing_scandal_modifier", "covered_affair_modifier",
+    "disgraced_technocrat", "modifier_political_martyr",
+    "agitator_exiled_modifier", "foiled_again",
+})
+_IG_SCANDAL_MOD_KEYS = frozenset({
+    "forced_disappearance_modifier", "forced_disappearance_acknowledge_modifier",
+    "forced_disappearance_coverage_modifier", "suppressed_rally_ig",
+    "dishonest_methods", "privacy_concerns_ig_modifier",
+})
+
+
+def _extract_whitelisted_modifiers(obj, whitelist):
+    """从存档对象的 timed_modifiers 中提取命中白名单的 modifier key 列表（去重保序）。"""
+    tm = (obj or {}).get("timed_modifiers")
+    if isinstance(tm, dict):
+        items = tm.get("modifiers") or []
+    elif isinstance(tm, list):
+        items = tm
+    else:
+        return []
+    out = []
+    seen = set()
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        mk = it.get("modifier")
+        if isinstance(mk, str) and mk in whitelist and mk not in seen:
+            seen.add(mk)
+            out.append(mk)
+    return out
+
+
 def _player_characters(data, country_id):
     """character_manager.database 该国角色 → {id: {"name"(中文), "ideology", "template",
     "culture"(中文), "religion"(中文), "home_region"(中文), 及对应原始 key/id}}。"""
@@ -4684,13 +4719,18 @@ def _player_characters(data, country_id):
             religion = obj.get("religion")
             home_region = obj.get("home_region")
             raw_traits = obj.get("traits") or []
+            trait_keys = []
             traits_zh = []
             for tk in raw_traits:
                 if not isinstance(tk, str) or tk == "trait_child":
                     continue
+                if tk not in trait_keys:
+                    trait_keys.append(tk)
                 tz = _clean_loc_name(loc.get(tk, ""), loc) if loc.get(tk) else ""
                 if tz and any("\u4e00" <= ch <= "\u9fff" for ch in tz) and tz not in traits_zh:
                     traits_zh.append(tz)
+            tpl_name = obj.get("template")
+            is_female = bool(tpl_name and tpl_name in _load_female_templates())
             chars[int(m.group(1))] = {
                 "name": nm or None,
                 "first_name": str(obj.get("first_name") or "") or None,
@@ -4698,7 +4738,8 @@ def _player_characters(data, country_id):
                 # 1.15 将世次写入 add_liberty_desire (rakaly token 名未随版本更新)
                 "regnal_number": _character_regnal_number(obj),
                 "ideology": obj.get("ideology"),
-                "template": obj.get("template"),
+                "template": tpl_name,
+                "is_female": is_female,
                 "culture_id": culture,
                 "culture": culture_id_to_name(culture) if isinstance(culture, int) else None,
                 "religion_key": religion,
@@ -4706,6 +4747,8 @@ def _player_characters(data, country_id):
                 "home_region_key": home_region,
                 "home_region": _clean_loc_name(loc.get(home_region, home_region), loc) if home_region else None,
                 "traits": traits_zh,
+                "trait_keys": trait_keys,
+                "timed_modifiers": _extract_whitelisted_modifiers(obj, _CHAR_SCANDAL_MOD_KEYS),
                 "roles": list(obj.get("character_roles") or []),
                 "birth_date": obj.get("birth_date"),
             }
@@ -4873,6 +4916,7 @@ def _ruler_info(data, country_id, ruler_id, gov_key, chars=None):
             display_name = f"{first_zh}{_zh_regnal_number(regnal)}世"
             regnal_applied = True
     return {
+        "id": ruler_id,
         "name": name,
         "display_name": display_name,
         "regnal_number": regnal,
@@ -4884,6 +4928,9 @@ def _ruler_info(data, country_id, ruler_id, gov_key, chars=None):
         "culture": ch.get("culture"),
         "religion": ch.get("religion"),
         "home_region": ch.get("home_region"),
+        "traits": list(ch.get("traits") or []),
+        "trait_keys": list(ch.get("trait_keys") or []),
+        "timed_modifiers": list(ch.get("timed_modifiers") or []),
     }
 
 def _iter_pops_in_states(data, state_ids):
@@ -5000,7 +5047,10 @@ def _extract_movement_leaders(obj, chars, loc):
             "id": ci,
             "name": ch["name"],
             "ideology": ideo_zh,
-            "traits": list(ch.get("traits") or [])[:2],
+            "traits": list(ch.get("traits") or [])[:4],
+            "trait_keys": list(ch.get("trait_keys") or []),
+            "timed_modifiers": list(ch.get("timed_modifiers") or []),
+            "is_female": bool(ch.get("is_female")),
             "home_region": ch.get("home_region"),
             "roles": list(ch.get("roles") or []),
         })
@@ -19822,6 +19872,11 @@ def build_journal_data(snap):
     data["ruler_religion"] = ri.get("religion")
     data["ruler_home_region"] = ri.get("home_region")
     data["ruler_company"] = ri.get("company")
+    data["ruler_id"] = ri.get("id")
+    data["ruler_is_female"] = bool(ri.get("is_female"))
+    data["ruler_traits"] = list(ri.get("traits") or [])
+    data["ruler_trait_keys"] = list(ri.get("trait_keys") or [])
+    data["ruler_timed_modifiers"] = list(ri.get("timed_modifiers") or [])
     # 主流文化(国族)与国家官方语言: 来自国家对象的 primary cultures 列表
     prim = []
     for c in (snap.get("cultures") or []):
@@ -22277,6 +22332,7 @@ def _extract_interest_groups(data, player_id, chars=None):
                 # 党派: 存档 ig.party 字段 → parties 结构块内索引 → 模板中文名
                 "party_id": obj.get("party"),
                 "party_zh": _party_name_zh(obj.get("party"), data, loc),
+                "leader_id": obj.get("leader"),
                 "leader_name": (leader or {}).get("name"),
                 "leader_last_name": (leader or {}).get("last_name"),
                 "leader_ideology": (_clean_loc_name(loc.get(lideo, lideo), loc)
@@ -22287,6 +22343,12 @@ def _extract_interest_groups(data, player_id, chars=None):
                     if (leader or {}).get("culture_id") is not None else None),
                 "leader_religion": (leader or {}).get("religion"),
                 "leader_home_region": (leader or {}).get("home_region"),
+                "leader_traits": list((leader or {}).get("traits") or []),
+                "leader_trait_keys": list((leader or {}).get("trait_keys") or []),
+                "leader_is_female": bool((leader or {}).get("is_female")),
+                "leader_timed_modifiers": list((leader or {}).get("timed_modifiers") or []),
+                "ig_timed_modifiers": _extract_whitelisted_modifiers(obj, _IG_SCANDAL_MOD_KEYS),
+                "influencing_movements": list(obj.get("influencing_movements") or []),
             })
         j = end
     groups.sort(key=lambda g: -(g.get("clout_pct") or 0))

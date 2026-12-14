@@ -509,6 +509,15 @@ def extract_newspaper_signals(
     has_power_bankruptcy = ("国际财政异动" in facts) or ("本年宣布国家破产" in facts)
     has_power_movements = "国内政潮：" in facts
     has_power_rank_change = "列强位次变动" in facts
+    has_politician_scandal = ("政坛风闻与人物批评" in facts)
+    has_agitator_scandal = any(
+        t in facts for t in ("花边传闻", "官报痛斥", "人物风闻与追问", "街巷传闻与非议", "小报花边与热议")
+    )
+    try:
+        import scandal_engine as _se_pe
+        scandal_tone = _se_pe.detect_scandal_tone(data)
+    except Exception:
+        scandal_tone = "balanced"
 
     return {
         "key": key,
@@ -548,6 +557,9 @@ def extract_newspaper_signals(
         "has_mv_surge_or_new": any(
             k in facts for k in ("本年新萌发", "支持度较上年", "升格为", "骤降")
         ),
+        "has_politician_scandal": has_politician_scandal,
+        "has_agitator_scandal": has_agitator_scandal,
+        "scandal_tone": scandal_tone,
         "has_ruler_activity": bool(data.get("ruler_activity")) or ("本期统治者活动" in facts),
         "has_migration": "移民动向" in facts,
         "has_state_flavor": any(t in facts for t in ("州情速写", "地方情速写", "全国社会演进")),
@@ -684,6 +696,17 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
             clauses.append("报道本年度新颁、废止、推进中及政府撤回的法律变化，交代改革搁置后的朝野反响")
         elif s["has_law_activity"]:
             clauses.append("报道本年度新颁、废止或推进中的法律变化")
+        if s.get("has_politician_scandal"):
+            _pol_sc_map = {
+                "smear": "将材料给出的政坛人物风闻按官报严辞口径写成具象批评，烘托当局整肃纲纪的姿态",
+                "veiled": "将材料中的政坛私议与人物批评化入委婉曲笔之中，以坊间流言与侧面记述带出隐忧",
+                "balanced": "如实纳入材料中的政坛人物批评与花边风闻，兼写各方辩解与朝野议论",
+                "sharp": "紧扣材料给出的人物失德与风闻实据展开犀利评议，直指公职操守与问责呼声",
+                "tabloid": "将材料中的政坛丑闻与小报花边绘声绘色地织入报道，放手展现尖锐讽刺与舆论沸腾之景",
+            }
+            clauses.append(_pol_sc_map.get(s.get("scandal_tone"), _pol_sc_map["balanced"]))
+        if s.get("has_agitator_scandal"):
+            clauses.append("围绕运动代表人物的风闻与花边细节顺笔成章，写出官府舆论攻势、街巷传言与运动声势之间的戏剧反差")
         if s["has_ruler_activity"]:
             clauses.append("围绕本期统治者活动展开具体细节")
         else:

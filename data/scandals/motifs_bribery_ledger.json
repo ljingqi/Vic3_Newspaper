@@ -1,0 +1,86 @@
+{
+  "motif": "bribery_ledger",
+  "affinity_traits": ["grifter", "bandit", "pillager", "expensive_tastes", "political_appointee", "corrupt_connections_exposed", "bribing_scandal_modifier", "dishonest_methods"],
+  "templates": [
+    {
+      "id": "bl_pol_kickback_01",
+      "roles": ["politician"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["grifter", "bandit", "pillager", "corrupt_connections_exposed", "bribing_scandal_modifier"],
+      "require_techs": [],
+      "verb_tpl": "密晤{obj}，当场点收{evidence}以交换招标与税则照拂",
+      "obj_group": "bribe_contractors",
+      "evidence_group": "bribe_ledgers"
+    },
+    {
+      "id": "bl_pol_nepotism_01",
+      "roles": ["politician"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["political_appointee", "grifter", "expensive_tastes"],
+      "require_techs": [],
+      "verb_tpl": "私下接见{obj}，公然以实缺差事与特许执照换取{evidence}",
+      "obj_group": "office_buyers",
+      "evidence_group": "bribe_ledgers"
+    },
+    {
+      "id": "bl_agi_embezzle_01",
+      "roles": ["agitator"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["grifter", "bandit", "expensive_tastes", "scandalous"],
+      "require_techs": [],
+      "verb_tpl": "同{obj}秘密核对阴阳账簿，被指将运动筹集的善款转为{evidence}",
+      "obj_group": "agi_money_handlers",
+      "evidence_group": "agi_embezzle_proof"
+    },
+    {
+      "id": "bl_agi_secret_patron_01",
+      "roles": ["agitator"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["grifter", "ruthless", "scandalous"],
+      "require_techs": [],
+      "verb_tpl": "暗中拜会{obj}，私下收受{evidence}却对基层同道秘而不宣",
+      "obj_group": "shady_patrons",
+      "evidence_group": "agi_embezzle_proof"
+    }
+  ],
+  "objects": {
+    "bribe_contractors": {
+      "west": ["两名专承铁路与军需物料的暗盘包工头", "一位涉足殖民矿产的银行掮客", "两家炼钢厂的幕后代理"],
+      "sinic": ["两名承揽河工与军械采买的皇商买办", "一家票号的幕后东家", "几名专司包税的盐商代表"],
+      "islam": ["两名承揽港务与关税包征的豪商", "一位外侨银行的放贷掮客", "几名包揽军需粮秣的商头"],
+      "other": ["两名承包港口与修路工程的包工头", "一位专营矿产特许的外商掮客"]
+    },
+    "office_buyers": {
+      "west": ["几名急欲谋求税关肥缺的富商子弟", "一位暗中兜售爵位与公职的政界说客"],
+      "sinic": ["几名携重金进京活动实缺的候补官僚", "一名专替权贵牵线卖官的师爷"],
+      "islam": ["几名企图以重金买通省署肥缺的富绅", "一位专跑宫廷门路的暗中说客"],
+      "other": ["几名携厚礼谋求肥缺的地方富商", "一位奔走权门的暗盘说客"]
+    },
+    "agi_money_handlers": {
+      "west": ["一名专管秘密募捐箱的贴身会计", "城郊一家私营典当行的掌柜"],
+      "sinic": ["一名经手会党筹款的亲信账房", "暗巷钱庄的一名挂名掌柜"],
+      "islam": ["一名代管救济捐款的亲信商贩", "旧城一家暗中兑汇的钱商"],
+      "other": ["一名经手社团互助金的亲信账房", "商埠一家钱庄的掌柜"]
+    },
+    "shady_patrons": {
+      "west": ["一名匿名投机财团的幕后代理人", "某位意图借乱压低股价的交易所大户"],
+      "sinic": ["一名来历不明的租界豪商代表", "某位暗中囤积粮米的富绅管事"],
+      "islam": ["一名外埠商行的匿名代理人", "某位意图搅乱市集的包税豪强"],
+      "other": ["一名匿名财团的代理人", "某位暗中操控货价的港埠大商"]
+    }
+  },
+  "evidences": {
+    "bribe_ledgers": {
+      "common": ["一叠未入公账的无记名汇票", "一本记满暗扣分成比例的双面账册", "几箱充作礼金的暗股凭证"],
+      "sinic": ["一叠不记名的银号庄票", "一本密记各处孝敬数目的私账底簿"],
+      "late_camera": ["数页被人用相机暗中翻拍的暗盘回扣账单底片"]
+    },
+    "agi_embezzle_proof": {
+      "common": ["一纸登记在亲属名下的私宅地契与暗账欠条", "一袋本应用于救济同道的募捐银钱", "几张高档商行开具的奢华置装收据"]
+    }
+  }
+}

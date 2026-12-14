@@ -91,5 +91,10 @@
   "constitution_annex_enabled": false,
   "constitution_annex_policy": "annual",
   "constitution_json_enabled": true,
-  "newspaper_source_cap": 1
+  "newspaper_source_cap": 1,
+  "scandal_news_enabled": true,
+  "scandal_max_politicians": 2,
+  "scandal_max_movements": 2,
+  "scandal_prob_scale": 1.0,
+  "letters_section_enabled": true
 }

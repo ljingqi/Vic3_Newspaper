@@ -1,0 +1,79 @@
+{
+  "motif": "hypocrisy_double",
+  "affinity_traits": ["expensive_tastes", "hedonist", "bigoted", "compliant", "opium_addiction", "scandalous"],
+  "templates": [
+    {
+      "id": "hd_pol_luxury_01",
+      "roles": ["politician"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["expensive_tastes", "hedonist", "scandalous"],
+      "require_techs": [],
+      "verb_tpl": "台前高呼节俭恤民，背后却同{obj}大摆奢宴，被人抄出{evidence}",
+      "obj_group": "luxury_guests",
+      "evidence_group": "luxury_bills"
+    },
+    {
+      "id": "hd_pol_virtue_01",
+      "roles": ["politician"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["bigoted", "compliant", "scandalous"],
+      "require_techs": [],
+      "verb_tpl": "人前极力鼓吹清规排外，暗中却向{obj}低声折节、私签{evidence}",
+      "obj_group": "ironic_partners",
+      "evidence_group": "secret_deals"
+    },
+    {
+      "id": "hd_agi_salon_01",
+      "roles": ["agitator"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["expensive_tastes", "hedonist", "scandalous"],
+      "require_techs": [],
+      "verb_tpl": "日间高呼痛斥权贵奢靡，夜里却换装同{obj}挥霍享乐，被侍者拾得{evidence}",
+      "obj_group": "luxury_guests",
+      "evidence_group": "luxury_bills"
+    },
+    {
+      "id": "hd_agi_exploit_01",
+      "roles": ["agitator"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["ruthless", "grifter", "bigoted"],
+      "require_techs": [],
+      "verb_tpl": "口口声声为苦力伸张公道，背地却苛扣{obj}工钱并留有{evidence}",
+      "obj_group": "exploited_helpers",
+      "evidence_group": "exploit_evidence"
+    }
+  ],
+  "objects": {
+    "luxury_guests": {
+      "west": ["数名衣着奢华的证券投机客与名媛", "几家豪门公馆的座上常客"],
+      "sinic": ["几名挥金如土的盐商公子与清客", "数位洋行买办与名角"],
+      "islam": ["数名购置舶来珍玩的富绅子弟", "几名以奢靡闻名的港埠豪商"],
+      "other": ["数名挥霍无度的庄园主与富商", "几名专营奢侈品的洋商"]
+    },
+    "ironic_partners": {
+      "west": ["其平日公开痛骂的外资银行大班", "一名与其政纲截然相反的政敌幕僚"],
+      "sinic": ["其平日痛斥的洋行大班", "一名与其素来势同水火的政敌心腹"],
+      "islam": ["其平日严辞斥责的外邦商行管事", "一名与其教派立场相悖的豪强"],
+      "other": ["其公开抨击的外商财团代表", "一名政敌阵营的秘密说客"]
+    },
+    "exploited_helpers": {
+      "common": ["几名替其通宵赶印传单的年轻印刷学徒", "数名奔走送信却遭拖欠津贴的底层干事"]
+    }
+  },
+  "evidences": {
+    "luxury_bills": {
+      "common": ["一纸高达寻常工人数年薪俸的奢宴账单", "几份定制丝绒华服与名贵洋货的签收单据"],
+      "sinic": ["一纸耗银数百两的燕翅奢席菜单", "数份租界洋行开具的珍玩采买凭单"]
+    },
+    "secret_deals": {
+      "common": ["一份措辞谦卑的私下妥协备忘录", "一纸与公开宣言大相径庭的暗盘协议"]
+    },
+    "exploit_evidence": {
+      "common": ["一纸被学徒愤然寄给报馆的克扣工钱清单", "数封追讨垫付印刷费的联名抱怨信"]
+    }
+  }
+}

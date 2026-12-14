@@ -1,0 +1,92 @@
+{
+  "motif": "public_fiasco",
+  "affinity_traits": ["wrathful", "reckless", "arrogant", "imperious", "cruel", "inept", "inexperienced", "alcoholic", "cocaine_addiction", "disgraced_technocrat"],
+  "templates": [
+    {
+      "id": "pf_pol_brawl_01",
+      "roles": ["politician"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["wrathful", "reckless", "alcoholic", "arrogant"],
+      "require_techs": [],
+      "verb_tpl": "因一言不合与{obj}当众激烈争吵并掀翻席案，乃至惊动{evidence}",
+      "obj_group": "fiasco_rivals",
+      "evidence_group": "fiasco_witnesses"
+    },
+    {
+      "id": "pf_pol_debt_01",
+      "roles": ["politician"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["expensive_tastes", "reckless", "scandalous"],
+      "require_techs": [],
+      "verb_tpl": "遭{obj}一路追至门前高声讨债，情急失态之下当众留有{evidence}",
+      "obj_group": "angry_creditors",
+      "evidence_group": "debt_evidence"
+    },
+    {
+      "id": "pf_pol_arrogant_01",
+      "roles": ["politician"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["arrogant", "imperious", "cruel", "inept"],
+      "require_techs": [],
+      "verb_tpl": "当众厉声叱辱{obj}、口出轻慢狂言，被在场之人录下{evidence}",
+      "obj_group": "insulted_victims",
+      "evidence_group": "quote_evidence"
+    },
+    {
+      "id": "pf_agi_fight_01",
+      "roles": ["agitator"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["wrathful", "reckless", "firebrand", "alcoholic"],
+      "require_techs": [],
+      "verb_tpl": "因款项与话语权之争与{obj}当街推搡互殴，狼狈收场并惊动{evidence}",
+      "obj_group": "agi_rivals",
+      "evidence_group": "fiasco_witnesses"
+    },
+    {
+      "id": "pf_agi_debt_01",
+      "roles": ["agitator"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["reckless", "grifter", "scandalous"],
+      "require_techs": [],
+      "verb_tpl": "遭{obj}当众拦路索要拖欠款项，言语窘迫之际竟被翻出{evidence}",
+      "obj_group": "agi_creditors",
+      "evidence_group": "debt_evidence"
+    }
+  ],
+  "objects": {
+    "fiasco_rivals": {
+      "west": ["一名拒不让步的实业家代表", "一位冷言相讥的反对派议员", "一名当场发难的报馆访员"],
+      "sinic": ["一位当面顶撞的清流御史", "一名不肯买账的商行东家", "一位素有宿怨的同僚幕僚"],
+      "islam": ["一名直言进谏的教界长老", "一位据理力争的巴扎商头"],
+      "other": ["一名针锋相对的政敌代表", "一位当众质询的报界记者"]
+    },
+    "angry_creditors": {
+      "common": ["三名手执借据的绸缎庄与车行债主", "一位怒气冲冲的酒庄与首饰铺东家"]
+    },
+    "insulted_victims": {
+      "common": ["一名递交陈情书的基层请愿代表", "几名在场记录言论的报馆访员与侍役"]
+    },
+    "agi_rivals": {
+      "common": ["两名同派系却意见相左的骨干同伙", "一名指责其独断专行的地方联络人"]
+    },
+    "agi_creditors": {
+      "common": ["一名被拖欠数月工钱的印书房老板", "一位追讨房租多时的旅栈房东"]
+    }
+  },
+  "evidences": {
+    "fiasco_witnesses": {
+      "common": ["巡街警员到场抄录口供", "满座宾客围观并次日传遍全城"]
+    },
+    "debt_evidence": {
+      "common": ["一叠盖满逾期催缴戳记的赊账欠条", "数纸拒付票据与当众争执的证词"]
+    },
+    "quote_evidence": {
+      "common": ["字字刺耳的失态原话记录", "一纸由多名目击者联署的坊间传抄单"]
+    }
+  }
+}

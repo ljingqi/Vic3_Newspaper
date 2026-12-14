@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "venues": [
+    {"id": "v_west_opium_cellar", "motifs": ["vice_den", "shady_liaison"], "spheres": ["west", "other"], "roles": ["politician", "agitator"], "require_techs": [], "taboo_tags": [], "text": "在{city}港区码头一处隐秘地窖烟馆内"},
+    {"id": "v_west_opera_box", "motifs": ["romance_boudoir", "bribery_ledger", "hypocrisy_double"], "spheres": ["west"], "roles": ["politician"], "require_techs": [], "taboo_tags": ["western_opera"], "text": "在{city}大歌剧院二层拉紧丝绒帷幕的私密包厢内"},
+    {"id": "v_west_canal_tavern", "motifs": ["vice_den", "public_fiasco", "shady_liaison"], "spheres": ["west"], "roles": ["politician", "agitator"], "require_techs": [], "taboo_tags": ["alcohol_open"], "text": "在{city}运河码头暗巷一间深夜不熄灯的地下酒馆里"},
+    {"id": "v_west_private_club", "motifs": ["bribery_ledger", "hypocrisy_double", "vice_den", "public_fiasco"], "spheres": ["west"], "roles": ["politician"], "require_techs": [], "taboo_tags": ["alcohol_open"], "text": "在{city}富人区一所仅凭暗记入内的私人绅士俱乐部后厅"},
+    {"id": "v_west_gamble_cellar", "motifs": ["vice_den", "bribery_ledger", "public_fiasco"], "spheres": ["west", "other"], "roles": ["politician", "agitator"], "require_techs": [], "taboo_tags": [], "text": "在{city}城郊废弃酿酒厂改建的地下黑赌坊内"},
+    {"id": "v_west_brothel_lane", "motifs": ["romance_boudoir", "hypocrisy_double"], "spheres": ["west"], "roles": ["politician", "agitator"], "require_techs": [], "taboo_tags": [], "text": "在{city}旧城区一处挂着红绒帘幕的私密风月沙龙后门"},
+    {"id": "v_west_suburb_villa", "motifs": ["romance_boudoir", "shady_liaison", "bribery_ledger"], "spheres": ["west", "other"], "roles": ["politician"], "require_techs": [], "taboo_tags": [], "text": "在{city}城郊林荫深处一幢闭门谢客的私密别业偏厅"},
+    {"id": "v_west_print_basement", "motifs": ["shady_liaison", "bribery_ledger", "public_fiasco"], "spheres": ["west", "other"], "roles": ["agitator"], "require_techs": [], "taboo_tags": [], "text": "在{city}工人街区一间堆满铅字与废报的地下印刷密室里"},
+    {"id": "v_west_cafe_backroom", "motifs": ["shady_liaison", "bribery_ledger", "hypocrisy_double"], "spheres": ["west"], "roles": ["politician", "agitator"], "require_techs": [], "taboo_tags": [], "text": "在{city}林荫道旁一家咖啡馆仅供熟客出入的里间密室中"},
+    {"id": "v_west_train_compartment", "motifs": ["romance_boudoir", "shady_liaison", "bribery_ledger"], "spheres": ["west", "sinic", "other"], "roles": ["politician", "agitator"], "require_techs": ["railways"], "taboo_tags": [], "text": "在驶离{city}车站的夜班蒸汽列车头等包厢内"},
+    {"id": "v_late_nightclub_car", "motifs": ["romance_boudoir", "vice_den", "public_fiasco"], "spheres": ["west", "sinic", "other"], "roles": ["politician"], "require_techs": ["combustion_engine", "electrical_generation"], "taboo_tags": ["alcohol_open"], "text": "在{city}霓虹通明的夜总会后巷一辆熄灯久候的私家汽车内"},
+    {"id": "v_late_grand_hotel", "motifs": ["romance_boudoir", "bribery_ledger", "hypocrisy_double"], "spheres": ["west", "sinic", "other"], "roles": ["politician", "agitator"], "require_techs": ["electrical_generation"], "taboo_tags": [], "text": "在{city}新式大饭店顶层拉严百叶窗的豪华套房中"},
+
+    {"id": "v_sinic_opium_den", "motifs": ["vice_den", "hypocrisy_double", "shady_liaison"], "spheres": ["sinic"], "roles": ["politician", "agitator"], "require_techs": [], "taboo_tags": [], "text": "在{city}城南暗巷一处只迎熟客的暗门烟馆内"},
+    {"id": "v_sinic_huafang", "motifs": ["romance_boudoir", "vice_den", "bribery_ledger", "hypocrisy_double"], "spheres": ["sinic"], "roles": ["politician", "agitator"], "require_techs": [], "taboo_tags": ["alcohol_open"], "text": "在{city}城郊河畔一艘挂着暗灯的私家画舫暗舱中"},
+    {"id": "v_sinic_gamble_alley", "motifs": ["vice_den", "public_fiasco", "bribery_ledger"], "spheres": ["sinic"], "roles": ["politician", "agitator"], "require_techs": [], "taboo_tags": [], "text": "在{city}市集后巷一间暗设暗哨的地下押宝局内"},
+    {"id": "v_sinic_concession_mansion", "motifs": ["shady_liaison", "bribery_ledger", "hypocrisy_double"], "spheres": ["sinic"], "roles": ["politician", "agitator"], "require_techs": [], "taboo_tags": [], "text": "在{city}通商口岸一处洋行买办的偏僻私宅花厅内"},
+    {"id": "v_sinic_teahouse_upper", "motifs": ["shady_liaison", "bribery_ledger", "public_fiasco"], "spheres": ["sinic"], "roles": ["politician", "agitator"], "require_techs": [], "taboo_tags": [], "text": "在{city}城中一家老字号茶楼二层闭门雅间内"},
+    {"id": "v_sinic_courtyard_retreat", "motifs": ["romance_boudoir", "hypocrisy_double"], "spheres": ["sinic"], "roles": ["politician"], "require_techs": [], "taboo_tags": [], "text": "在{city}深巷一处新置的隐秘外宅小院内"},
+    {"id": "v_sinic_pawnshop_back", "motifs": ["bribery_ledger", "shady_liaison"], "spheres": ["sinic"], "roles": ["politician", "agitator"], "require_techs": [], "taboo_tags": [], "text": "在{city}城西一家暗中放印子钱的当铺后账房里"},
+    {"id": "v_sinic_winehouse", "motifs": ["public_fiasco", "vice_den", "romance_boudoir"], "spheres": ["sinic"], "roles": ["politician", "agitator"], "require_techs": [], "taboo_tags": ["alcohol_open"], "text": "在{city}繁华坊市一间彻夜笙歌的酒楼包厢内"},
+
+    {"id": "v_islam_hookah_vault", "motifs": ["vice_den", "shady_liaison", "bribery_ledger"], "spheres": ["islam"], "roles": ["politician", "agitator"], "require_techs": [], "taboo_tags": [], "text": "在{city}旧城集市深处一间仅凭暗语放行的地窖水烟密室里"},
+    {"id": "v_islam_caravanserai", "motifs": ["bribery_ledger", "shady_liaison", "public_fiasco"], "spheres": ["islam"], "roles": ["politician", "agitator"], "require_techs": [], "taboo_tags": [], "text": "在{city}城门外一座商队驿栈的后院密房内"},
+    {"id": "v_islam_port_mansion", "motifs": ["shady_liaison", "bribery_ledger", "vice_den", "hypocrisy_double"], "spheres": ["islam"], "roles": ["politician", "agitator"], "require_techs": [], "taboo_tags": [], "text": "在{city}港埠外侨区一幢紧闭木格窗的商行私邸内"},
+    {"id": "v_islam_garden_pavilion", "motifs": ["romance_boudoir", "hypocrisy_double", "vice_den"], "spheres": ["islam"], "roles": ["politician"], "require_techs": [], "taboo_tags": [], "text": "在{city}城郊高墙环绕的一处私家果园水榭密室中"},
+    {"id": "v_islam_bazaar_cellar", "motifs": ["vice_den", "public_fiasco"], "spheres": ["islam"], "roles": ["politician", "agitator"], "require_techs": [], "taboo_tags": [], "text": "在{city}旧巴扎香料库房底下一处隐蔽暗窖中"},
+    {"id": "v_islam_coffee_backroom", "motifs": ["shady_liaison", "public_fiasco", "hypocrisy_double"], "spheres": ["islam"], "roles": ["politician", "agitator"], "require_techs": [], "taboo_tags": [], "text": "在{city}老街一家深夜未歇的咖啡馆后厢房内"},
+
+    {"id": "v_other_harbor_den", "motifs": ["vice_den", "shady_liaison", "public_fiasco"], "spheres": ["other"], "roles": ["politician", "agitator"], "require_techs": [], "taboo_tags": [], "text": "在{city}港区仓库后巷一处地下酒寮与赌棚内"},
+    {"id": "v_other_estate_parlor", "motifs": ["romance_boudoir", "bribery_ledger", "hypocrisy_double"], "spheres": ["other"], "roles": ["politician"], "require_techs": [], "taboo_tags": [], "text": "在{city}城郊一幢隐蔽私人庄园的偏厅内"},
+    {"id": "v_other_foreign_club", "motifs": ["shady_liaison", "bribery_ledger", "hypocrisy_double"], "spheres": ["other"], "roles": ["politician", "agitator"], "require_techs": [], "taboo_tags": [], "text": "在{city}商埠一间外商云集的隐秘会所密室里"},
+    {"id": "v_other_market_inn", "motifs": ["romance_boudoir", "public_fiasco", "bribery_ledger"], "spheres": ["other"], "roles": ["politician", "agitator"], "require_techs": [], "taboo_tags": [], "text": "在{city}老城集市旁一间旅栈的二层闭门厢房内"}
+  ]
+}

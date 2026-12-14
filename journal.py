@@ -3977,6 +3977,13 @@ def _wants_constitution_annex(data, cfg=None, history=None):
 
 def render_politics(data, history=None):
     L = []
+    try:
+        import scandal_engine as _se
+        scandal_pack = _se.build_politics_scandals(
+            data, history=history, cfg=load_config(), ig_name_fn=ig_zh)
+    except Exception:
+        _se = None
+        scandal_pack = {"politicians": [], "movements": {}, "tone": "balanced"}
     L.append(f"- 政体：{GOVT_NAMES.get(data.get('govt', ''), data.get('govt', '未知'))}")
     ruler = _leader_bg_phrase(data.get("ruler_home_region"), data.get("ruler_religion"),
                               data.get("ruler_culture"), data) + _ruler_name_title(data)
@@ -4055,6 +4062,10 @@ def render_politics(data, history=None):
         if lower_seats and party_seats:
             L.append(f"- 执政各党在{names['lower']}共"
                      f"{_ruling_party_seats(data, party_seats)}席")
+    if scandal_pack.get("politicians"):
+        L.append("- 政坛风闻与人物批评（依现行言论法口径）：")
+        for sc in scandal_pack["politicians"]:
+            L.append(f"  - 【{sc['tone_label']}】{sc['name']}{sc['text']}")
     mvs = data.get("political_movements") or []
     if mvs:
         try:
@@ -4076,6 +4087,14 @@ def render_politics(data, history=None):
         extra.sort(key=lambda mv: -(mv.get("radicalism") or 0))
         shown = list(work_mvs[:3]) + extra
         shown_ids = {mv.get("id") for mv in shown if isinstance(mv, dict) and mv.get("id") is not None}
+        # 被打压且有具名鼓动者的运动强制并入展示，确保其花边新闻必落地
+        if _se:
+            for mv in work_mvs:
+                if (isinstance(mv, dict) and mv.get("id") not in shown_ids
+                        and _se.is_movement_suppressed(mv) and _se.has_movement_leaders(mv)):
+                    shown.append(mv)
+                    if mv.get("id") is not None:
+                        shown_ids.add(mv.get("id"))
         # 最多增补 1 条本年新萌发的高剧变/一定规模运动（如奴隶起义），防止重要新潮被排名埋没
         if _ms:
             new_cands = [
@@ -4153,6 +4172,11 @@ def render_politics(data, history=None):
                     extra_clauses.append(f"近期动态：{evs[0]}")
             for cl in extra_clauses[:3]:
                 line += f"；{cl}"
+            # 鼓动者/运动花边与负面新闻独立挂载，位于 extra_clauses 之后以免被截断
+            _mv_key = mv.get("id") if mv.get("id") is not None else (mv.get("name") or mv.get("type"))
+            _mv_sc = (scandal_pack.get("movements") or {}).get(_mv_key)
+            if _mv_sc:
+                line += f"；【{_mv_sc['tone_label']}】{_mv_sc['name']}{_mv_sc['text']}"
             # 口号触发：抗议/武斗 2 条；不满态若命中 P0 立法碰撞或遭当局打压放宽 1 条；新起奴隶起义 1 条
             slogan_cap = 0
             if tier in ("抗议", "武斗"):

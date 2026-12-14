@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "default_law": "law_right_of_assembly",
+  "laws": {
+    "law_outlawed_dissent": {
+      "tone": "smear",
+      "framing": "official_smear",
+      "tone_labels": {
+        "politician": "官报抨击",
+        "agitator": "官报痛斥"
+      },
+      "permissions": {
+        "ruler": "protect",
+        "ruling_ig": "protect",
+        "opp_ig": "priority",
+        "promoted_agi": "protect",
+        "suppressed_agi": "mandatory",
+        "normal_agi": "allow_radical"
+      },
+      "traitless_prob": {
+        "opp_ig": 0.45,
+        "normal_agi": 0.35
+      },
+      "trait_prob_delta": 0.05,
+      "allow_e_tier": true
+    },
+    "law_censorship": {
+      "tone": "veiled",
+      "framing": "veiled_hint",
+      "tone_labels": {
+        "politician": "坊间曲笔私议",
+        "politician_opp": "报端抨击",
+        "agitator": "官署放风·花边传闻"
+      },
+      "permissions": {
+        "ruler": "protect",
+        "ruling_ig": "veiled_high",
+        "opp_ig": "priority",
+        "promoted_agi": "protect",
+        "suppressed_agi": "mandatory",
+        "normal_agi": "allow_trait_or_high_rad"
+      },
+      "traitless_prob": {
+        "opp_ig": 0.30,
+        "normal_agi": 0.28
+      },
+      "trait_prob_delta": -0.10,
+      "allow_e_tier": true
+    },
+    "law_right_of_assembly": {
+      "tone": "balanced",
+      "framing": "balanced_critique",
+      "tone_labels": {
+        "politician": "政坛风闻·两造并陈",
+        "agitator": "街巷传闻与非议",
+        "agitator_suppressed": "官署放风·花边传闻"
+      },
+      "permissions": {
+        "ruler": "veiled_high",
+        "ruling_ig": "allow",
+        "opp_ig": "allow",
+        "promoted_agi": "allow_ab",
+        "suppressed_agi": "mandatory",
+        "normal_agi": "allow_ab_or_high_rad"
+      },
+      "traitless_prob": {
+        "ruling_ig": 0.14,
+        "opp_ig": 0.18,
+        "normal_agi": 0.10
+      },
+      "trait_prob_delta": 0.0,
+      "allow_e_tier": false
+    },
+    "law_protected_speech": {
+      "tone": "sharp",
+      "framing": "sharp_expose",
+      "tone_labels": {
+        "politician": "报界揭黑与问责",
+        "agitator": "人物风闻与追问",
+        "agitator_suppressed": "官署放风与坊间传闻"
+      },
+      "permissions": {
+        "ruler": "allow",
+        "ruling_ig": "priority",
+        "opp_ig": "allow",
+        "promoted_agi": "priority",
+        "suppressed_agi": "mandatory",
+        "normal_agi": "allow"
+      },
+      "traitless_prob": {
+        "ruler": 0.10,
+        "ruling_ig": 0.22,
+        "opp_ig": 0.18,
+        "promoted_agi": 0.22,
+        "normal_agi": 0.14
+      },
+      "trait_prob_delta": 0.05,
+      "allow_e_tier": false
+    },
+    "law_free_speech": {
+      "tone": "tabloid",
+      "framing": "tabloid_expose",
+      "tone_labels": {
+        "politician": "小报深挖与政坛绯闻",
+        "agitator": "小报花边与热议",
+        "agitator_suppressed": "官报小报齐炒·花边传闻"
+      },
+      "permissions": {
+        "ruler": "priority",
+        "ruling_ig": "priority",
+        "opp_ig": "priority",
+        "promoted_agi": "priority",
+        "suppressed_agi": "mandatory",
+        "normal_agi": "priority"
+      },
+      "traitless_prob": {
+        "ruler": 0.26,
+        "ruling_ig": 0.38,
+        "opp_ig": 0.35,
+        "promoted_agi": 0.32,
+        "normal_agi": 0.30
+      },
+      "trait_prob_delta": 0.15,
+      "allow_e_tier": false
+    }
+  },
+  "tier_base_prob": {
+    "A+": 1.0,
+    "A": 0.85,
+    "B": 0.68,
+    "C": 0.38,
+    "D": 0.32,
+    "E": 0.50
+  }
+}

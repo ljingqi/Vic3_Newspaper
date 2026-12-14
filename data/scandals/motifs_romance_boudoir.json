@@ -1,0 +1,117 @@
+{
+  "motif": "romance_boudoir",
+  "affinity_traits": ["syphilis", "hedonist", "scandalous", "covered_affair_modifier"],
+  "templates": [
+    {
+      "id": "rb_pol_male_01",
+      "roles": ["politician"],
+      "spheres": ["west", "sinic", "other"],
+      "subject_gender": "male",
+      "trait_boost": ["hedonist", "scandalous", "covered_affair_modifier"],
+      "require_techs": [],
+      "verb_tpl": "秘会{obj}直至凌晨，临别竟不慎遗落{evidence}",
+      "obj_group": "pol_paramour_f",
+      "evidence_group": "romance_tokens"
+    },
+    {
+      "id": "rb_pol_female_01",
+      "roles": ["politician"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "female",
+      "trait_boost": ["hedonist", "scandalous", "covered_affair_modifier"],
+      "require_techs": [],
+      "verb_tpl": "与{obj}私密幽会至更深，离开时被仆役拾获{evidence}",
+      "obj_group": "pol_paramour_m",
+      "evidence_group": "romance_tokens"
+    },
+    {
+      "id": "rb_pol_syph_01",
+      "roles": ["politician", "agitator"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "any",
+      "trait_boost": ["syphilis"],
+      "require_techs": [],
+      "verb_tpl": "乔装改扮私访{obj}，暗中重金购取{evidence}",
+      "obj_group": "secret_doctors",
+      "evidence_group": "mercury_remedies"
+    },
+    {
+      "id": "rb_pol_islam_01",
+      "roles": ["politician"],
+      "spheres": ["islam"],
+      "subject_gender": "male",
+      "trait_boost": ["hedonist", "scandalous"],
+      "require_techs": [],
+      "verb_tpl": "背着家眷私宴{obj}，席间被近侍撞见赠予{evidence}",
+      "obj_group": "islam_courtesans",
+      "evidence_group": "romance_tokens"
+    },
+    {
+      "id": "rb_agi_male_01",
+      "roles": ["agitator"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "male",
+      "trait_boost": ["scandalous", "hedonist"],
+      "require_techs": [],
+      "verb_tpl": "抛下同道与家室，同{obj}私相幽会并留下{evidence}",
+      "obj_group": "agi_paramour_f",
+      "evidence_group": "romance_tokens"
+    },
+    {
+      "id": "rb_agi_female_01",
+      "roles": ["agitator"],
+      "spheres": ["west", "sinic", "islam", "other"],
+      "subject_gender": "female",
+      "trait_boost": ["scandalous", "hedonist"],
+      "require_techs": [],
+      "verb_tpl": "避开同道耳目，与{obj}密会良久并暗递{evidence}",
+      "obj_group": "agi_paramour_m",
+      "evidence_group": "romance_tokens"
+    }
+  ],
+  "objects": {
+    "pol_paramour_f": {
+      "west": ["一名已婚歌剧女伶", "某位银行家新寡的夫人", "城中颇负盛名的交际花", "一名同僚的年轻表亲"],
+      "sinic": ["一名城中当红花旦", "一名秦淮出身的知名歌妓", "某位盐商的年轻外室", "一名颇具姿色的堂子清倌"],
+      "other": ["一名当地剧院的已婚女伶", "某位庄园主的年轻女眷", "城中闻名的舞厅歌女"]
+    },
+    "pol_paramour_m": {
+      "west": ["一名年轻的骑兵副官", "一名声名颇盛的风流钢琴师", "某位外籍画师"],
+      "sinic": ["一名颇受追捧的戏班名角", "一名年轻的洋行翻译", "某位门第显赫的纨绔公子"],
+      "islam": ["一名外埠来的年轻乐师", "某位显贵家族的年轻近侍"],
+      "other": ["一名年轻的驻军军官", "一名风流倜傥的外籍乐师"]
+    },
+    "islam_courtesans": {
+      "islam": ["一名港埠外籍舞姬", "某位豪商私养的歌女", "一名身份成谜的外埠美貌女客"]
+    },
+    "agi_paramour_f": {
+      "west": ["一名富商遗孀", "一名暗巷酒馆的老板娘", "某位旧贵族家的年轻女伴"],
+      "sinic": ["一名暗巷花街的女子", "某位富户寡妇", "一家茶楼的年轻女掌柜"],
+      "islam": ["一名身份不明的外埠女客", "某位富商的年轻女眷"],
+      "other": ["一名商埠酒馆的女东家", "一名富商遗孀"]
+    },
+    "agi_paramour_m": {
+      "west": ["一名豪门纨绔子弟", "一名风评欠佳的外籍画师"],
+      "sinic": ["一名挥霍无度的富家公子", "一名戏班俊俏武生"],
+      "islam": ["一名富商家的年轻少东", "一名外埠来的年轻商客"],
+      "other": ["一名豪绅之子", "一名行踪诡秘的外籍商客"]
+    },
+    "secret_doctors": {
+      "west": ["一名专治隐疾的无照游医", "一位港埠外籍秘医"],
+      "sinic": ["一名暗巷专治花柳恶疮的江湖郎中", "一位租界私诊洋医"],
+      "islam": ["一名旧城暗巷里的无名游医", "一位港埠外籍大夫"],
+      "other": ["一名专治风月隐疾的偏僻诊所医师", "一位无照江湖大夫"]
+    }
+  },
+  "evidences": {
+    "romance_tokens": {
+      "common": ["一封未及焚毁的署密名情笺", "一枚刻有家徽的鎏金袖扣", "一纸由珠宝铺开具的高价赊账单"],
+      "sinic": ["一柄题有肉麻小诗的折扇", "一枚刻着私印的翡翠佩饰", "一纸首饰楼开具的高价赊账单"],
+      "late_camera": ["一张被好事者用相机暗中摄下的模糊合影底片"],
+      "late_telephone": ["一通被总机接线员无意听到的深夜私语密电"]
+    },
+    "mercury_remedies": {
+      "common": ["几瓶秘制水银药膏与未署名的病历处方", "一大包避人耳目的昂贵烈性药剂"]
+    }
+  }
+}
