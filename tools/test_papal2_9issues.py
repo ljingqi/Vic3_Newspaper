@@ -40,14 +40,6 @@ def check(cond, msg):
     return cond
 
 
-def _load_papal_raw(year):
-    p = os.path.join(ROOT, "output", "教宗国2", "data", f"raw_{year}.json")
-    if not os.path.isfile(p):
-        return None
-    with open(p, encoding="utf-8") as f:
-        return json.load(f)
-
-
 def test_1_to_6_epilogue_on_papal2():
     print("[1-6] 封档总评六项修复（教宗国2实测）")
     d_papal = os.path.join(ROOT, "output", "教宗国2")
