@@ -155,8 +155,11 @@ def test_3_language_traits():
 
     # 宪法悬浮窗载荷
     cp = constitution.build_constitution_payload({
-        "year": 1863, "player": "法兰西共和国", "govt": "gov_parliamentary_republic",
-        "primary_cultures": ["法兰西"], "active_laws": ["law_parliamentary_republic"],
+        "year": 1863, "player": "法兰西共和国", "govt": "议会制共和国",
+        "govt_law": "law_parliamentary_republic", "dop_law": "law_landed_voting",
+        "women_law": "law_no_womens_rights",
+        "official_languages": [{"key": "language_francophone", "zh": "法语"}],
+        "active_laws": ["law_parliamentary_republic"],
     })
     check(cp.get("official_languages") == ["法语"], f"宪法悬浮窗载荷含官方语言: {cp.get('official_languages')}")
 

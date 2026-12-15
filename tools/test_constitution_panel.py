@@ -4,7 +4,7 @@
 =======================================
 覆盖:
   · constitution_sections / constitution_payload: 章节结构、修正案按 law_key 精确
-    挂钩、law_key 缺失时按中文法名挂钩、挂不上的进 other_amendments;
+    挂钩、挂不上的进 other_amendments;
   · write_constitution_json 落盘 data/constitution_<年份>.json;
   · constitution_annex_text 仍可按开关渲染 (旧路径不破);
   · htmlview: 存量 md 里的《现行宪法要览》附刊块被确定性剔除,
@@ -33,16 +33,20 @@ DATA = {
     "year": 1842,
     "player": "奥斯曼帝国",
     "govt": "苏丹国",
+    "govt_law": "law_monarchy",
+    "dop_law": "law_autocracy",
+    "women_law": "law_no_womens_rights",
+    "ruler_title": "苏丹",
     "active_laws": ["law_monarchy", "law_autocracy", "law_censorship"],
     "active_amendments": [
         {"type": "a1", "name": "审查附则", "kind": "amendment",
          "law_key": "law_censorship", "law_zh": "出版物审查",
          "desc": "增设书报检查之常设官署", "added_date": "1842.3.1"},
         {"type": "a2", "name": "政治让步", "kind": "concession",
-         "law_key": None, "law_zh": "遗留奴隶制",
+         "law_key": "law_legacy_slavery", "law_zh": "遗留奴隶制",
          "desc": "以国家行政权威为代价让渡政治权力", "added_date": None},
         {"type": "a3", "name": "王位继承附则", "kind": "amendment",
-         "law_key": None, "law_zh": "君主制",
+         "law_key": "law_monarchy", "law_zh": "君主制",
          "desc": "继承顺位以长幼为序", "added_date": "1840.1.1"},
     ],
 }
@@ -66,7 +70,7 @@ def main():
     check("修正案中文日期格式化", chapters[2]["amendments"][0]["added_date_zh"], "1842年3月1日")
     check("章号连续重编", [c["no"] for c in chapters], [1, 2, 3])
     check("law_key 精确挂钩", chapters[2]["amendments"][0]["name"], "审查附则")
-    check("law_zh 兜底挂钩", chapters[0]["amendments"][0]["name"], "王位继承附则")
+    check("同法条附则按 law_key 精确挂钩", chapters[0]["amendments"][0]["name"], "王位继承附则")
     check("选举章无附则", chapters[1]["amendments"], [])
     check("挂不上的进 other", [a["name"] for a in others], ["政治让步"])
     check("other 保留被修正法名", others[0]["law_zh"], "遗留奴隶制")
@@ -193,7 +197,9 @@ def main():
     fra_1836 = {
         "year": 1836, "player": "法兰西", "player_tag": "FRA",
         "govt": "立宪君主国", "govt_key": "gov_fra_constitutional_monarchy_orleanist",
-        "govt_law": "law_monarchy", "ruler_title": "国王", "state_religion": "天主教",
+        "govt_law": "law_monarchy", "dop_law": "law_wealth_voting",
+        "women_law": "law_women_own_property",
+        "ruler_title": "国王", "state_religion": "天主教",
         "tech_keys": ["rationalism", "democracy", "mass_communication", "egalitarianism"],
         "active_laws": ["law_monarchy", "law_wealth_voting", "law_cultural_exclusion",
                         "law_freedom_of_conscience", "law_censorship", "law_women_own_property"],
@@ -227,6 +233,7 @@ def main():
     fra_1847_ws["govt"] = "立宪帝国"
     fra_1847_ws["govt_key"] = "gov_constitutional_empire"
     fra_1847_ws["ruler_title"] = "皇帝"
+    fra_1847_ws["women_law"] = "law_womens_suffrage"
     fra_1847_ws["active_laws"] = [
         "law_monarchy", "law_wealth_voting", "law_cultural_exclusion",
         "law_freedom_of_conscience", "law_censorship", "law_womens_suffrage",
@@ -241,23 +248,28 @@ def main():
     # 其余 6 大文体与动态主体称谓抽验
     for lbl, sample, want_style, want_subj in (
         ("大清", {"year": 1838, "player": "大清", "player_tag": "CHI", "govt": "专制帝国",
-                  "govt_law": "law_monarchy", "ruler_title": "皇帝",
+                  "govt_law": "law_monarchy", "dop_law": "law_autocracy",
+                  "women_law": "law_no_womens_rights", "ruler_title": "皇帝",
                   "active_laws": ["law_monarchy", "law_autocracy", "law_subjecthood"]},
          "classical_imperial", "臣民"),
         ("教宗国", {"year": 1839, "player": "教宗国", "player_tag": "PAP", "govt": "教廷",
-                    "govt_law": "law_theocracy", "ruler_title": "教宗", "state_religion": "天主教",
+                    "govt_law": "law_theocracy", "dop_law": "law_oligarchy",
+                    "women_law": "law_no_womens_rights", "ruler_title": "教宗", "state_religion": "天主教",
                     "active_laws": ["law_theocracy", "law_oligarchy", "law_state_religion"]},
          "theocratic_canon", "教民"),
         ("委员会共和", {"year": 1922, "player": "俄罗斯", "player_tag": "RUS", "govt": "苏维埃共和国",
-                        "govt_law": "law_council_republic", "ruler_title": "主席",
+                        "govt_law": "law_council_republic", "dop_law": "law_labour_suffrage",
+                        "women_law": "law_no_womens_rights", "ruler_title": "主席",
                         "active_laws": ["law_council_republic", "law_labour_suffrage", "law_multicultural"]},
          "revolutionary_charter", "人民"),
         ("法团国家", {"year": 1930, "player": "意大利", "player_tag": "ITA", "govt": "法西斯法团国家",
-                      "govt_law": "law_corporate_state", "ruler_title": "领袖",
+                      "govt_law": "law_corporate_state", "dop_law": "law_single_party_state",
+                      "women_law": "law_no_womens_rights", "ruler_title": "领袖",
                       "active_laws": ["law_corporate_state", "law_single_party_state"]},
          "organic_state", "国民"),
         ("酋邦", {"year": 1836, "player": "祖鲁", "player_tag": "ZUL", "govt": "酋邦",
-                  "govt_law": "law_chiefdom", "ruler_title": "大酋长",
+                  "govt_law": "law_chiefdom", "dop_law": "law_elder_council",
+                  "women_law": "law_no_womens_rights", "ruler_title": "大酋长",
                   "active_laws": ["law_chiefdom", "law_elder_council", "law_subjecthood"]},
          "tribal_custom", "部众"),
     ):
@@ -268,7 +280,8 @@ def main():
     # Tier 3 独立增修条款 (美国第二修正案) 保持不合并
     usa_2a = {
         "year": 1840, "player": "美利坚合众国", "player_tag": "USA", "govt": "共和国",
-        "govt_law": "law_presidential_republic", "ruler_title": "总统",
+        "govt_law": "law_presidential_republic", "dop_law": "law_census_voting",
+        "women_law": "law_no_womens_rights", "ruler_title": "总统",
         "active_laws": ["law_presidential_republic", "law_census_voting"],
         "active_amendments": [
             {"type": "amendment_american_second_amendment", "name": "宪法第二修正案",

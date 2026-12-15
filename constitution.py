@@ -21,19 +21,14 @@
      - Tier 1 (rewrite): 槽位覆写或主句重铸 (200法郎选举权、投票年龄、11条一党主导、两级间接选举、法团提名偏向)。
      - Tier 2 (inline): 同文体第二款/但书自然续接进正文 (53条实体修正案)。
      - Tier 3 (standalone): 独立增修专条、政治让步、局势附注及第三方 Mod 未知修正案后置呈现。
-  4. 向后兼容:
-     完整保留 journal.constitution_payload / constitution_sections / write_constitution_json
-     既有字段与签名，同时提供中文日期格式 (1836年1月1日)、动态总题与融合溯源标记。
-
-CLI:
-  python constitution.py rebuild <国家名|--all>   从已有 data/raw_<年>.json 秒级回刷 constitution_<年>.json
+  4. 输出字段:
+     与 journal.constitution_payload / constitution_sections / write_constitution_json
+     对接，含中文日期格式 (1836年1月1日)、动态总题与融合溯源标记。
 """
 
-import glob
 import json
 import os
 import re
-import sys
 
 _ROOT = os.path.dirname(os.path.abspath(__file__))
 _DATA_DIR = os.path.join(_ROOT, "data", "constitution")
@@ -79,13 +74,6 @@ _ACTIVE_SLAVERY_LAWS = frozenset({
     "law_slave_trade",
     "law_legacy_slavery",
     "law_debt_slavery",
-})
-
-_GOVERNANCE_LAWS = frozenset({
-    "law_chiefdom", "law_monarchy", "law_social_monarchy",
-    "law_colonial_administration", "law_presidential_republic",
-    "law_parliamentary_republic", "law_theocracy",
-    "law_council_republic", "law_corporate_state",
 })
 
 _CN_NUM = ("", "一", "二", "三", "四", "五", "六", "七", "八", "九")
@@ -225,51 +213,23 @@ def format_zh_date(date_str):
     return s
 
 
-def _infer_govt_law(data, active_set):
-    gl = data.get("govt_law")
-    if gl:
-        return gl
-    for k in _GOVERNANCE_LAWS:
-        if k in active_set:
-            return k
-    return ""
+def _govt_law_of(data):
+    return str(data.get("govt_law") or "")
 
 
-def _infer_dop_law(data, active_set):
-    try:
-        import style as _st
-        dop = _st.dop_law(data)
-        if dop:
-            return dop
-    except Exception:
-        pass
-    dop = data.get("dop_law")
-    if dop:
-        return dop
-    for k in (_AUTOCRATIC_DOPS | _ELECTORAL_DOPS | {"law_anarchy", "law_single_party_state"}):
-        if k in active_set:
-            return k
-    return ""
+def _dop_law_of(data):
+    return str(data.get("dop_law") or "")
 
 
-def _infer_women_law(data, active_set):
-    wl = data.get("women_law")
-    if wl:
-        return wl
-    for k in ("law_womens_suffrage", "law_women_own_property",
-              "law_women_in_the_workplace", "law_women_in_the_fields",
-              "law_no_womens_rights"):
-        if k in active_set:
-            return k
-    return ""
+def _women_law_of(data):
+    return str(data.get("women_law") or "")
 
 
 def resolve_constitution_style(data):
     """按 (sphere, govt_category, dop_law, tier, 一党意识形态) 确定性路由至 7 大宪政文体。"""
     data = data or {}
-    active_set = set(data.get("active_laws") or ())
-    govt_law = _infer_govt_law(data, active_set)
-    dop = _infer_dop_law(data, active_set)
+    govt_law = _govt_law_of(data)
+    dop = _dop_law_of(data)
     try:
         import style as _st
         sphere = _st.style_sphere_from_data(data)
@@ -366,26 +326,8 @@ def _extract_state_short(country_full, govt_zh, govt_law, style_id):
     return "本国"
 
 
-def _resolve_ruler_title(data, govt_law, style_id):
-    rt = str(data.get("ruler_title") or "").strip()
-    if rt:
-        return rt
-    fallback = {
-        "law_monarchy": "君主",
-        "law_social_monarchy": "君主",
-        "law_presidential_republic": "总统",
-        "law_parliamentary_republic": "国家元首",
-        "law_council_republic": "中央执行委员会",
-        "law_theocracy": "最高教长",
-        "law_chiefdom": "大酋长",
-        "law_corporate_state": "国家领袖",
-        "law_colonial_administration": "总督",
-    }
-    if govt_law in fallback:
-        return fallback[govt_law]
-    if style_id == "tribal_custom":
-        return "部族首领"
-    return "国家元首"
+def _resolve_ruler_title(data):
+    return str(data.get("ruler_title") or "").strip()
 
 
 def _resolve_subject_term(style_id, cat, dop, active_set, govt_law=""):
@@ -447,9 +389,9 @@ def resolve_constitution_lexicon(data, style_id=None, active_amendments=None):
     """派生全套动态宪政词槽与文档标题。"""
     data = data or {}
     active_set = set(data.get("active_laws") or ())
-    govt_law = _infer_govt_law(data, active_set)
-    dop = _infer_dop_law(data, active_set)
-    women_law = _infer_women_law(data, active_set)
+    govt_law = _govt_law_of(data)
+    dop = _dop_law_of(data)
+    women_law = _women_law_of(data)
     if style_id is None:
         style_id = resolve_constitution_style(data)
     try:
@@ -489,9 +431,9 @@ def resolve_constitution_lexicon(data, style_id=None, active_amendments=None):
         pass
 
     state_short = _extract_state_short(country_full, govt_raw, govt_law, style_id)
-    ruler = _resolve_ruler_title(data, govt_law, style_id)
+    ruler = _resolve_ruler_title(data)
     subject = _resolve_subject_term(style_id, cat, dop, active_set, govt_law=govt_law)
-    state_rel = str(data.get("state_religion") or data.get("religion") or "").strip() or "国教"
+    state_rel = str(data.get("state_religion") or "").strip() or "国教"
 
     # 行政中枢 {GOVERNMENT}
     if style_id == "classical_imperial":
@@ -830,21 +772,19 @@ def build_constitution_groups(data):
     ch_title_map = (cfg.get("chapter_titles") or {}).get(style_id) or {}
     ch_title_default = (cfg.get("chapter_titles") or {}).get("default") or {}
 
-    def take_amendments(law_key, law_name):
+    def take_amendments(law_key):
         mine = []
         for i, am in enumerate(ams):
             if i in used:
                 continue
-            k = am.get("law_key")
-            hit = (k == law_key) if k else (str(am.get("law_zh") or "") == law_name)
-            if hit:
+            if am.get("law_key") == law_key:
                 mine.append(_j._constitution_amendment_item(am))
                 used.add(i)
         return mine
 
     def law_item(key):
         name = names.get(key) or _j.law_zh(key)
-        mine = take_amendments(key, name)
+        mine = take_amendments(key)
         clause, processed_ams = render_law_clause(
             key, data, amendments=mine, style_id=style_id, lex=lex,
             fallback_desc=descs.get(key) or "",
@@ -942,8 +882,7 @@ def build_constitution_payload(data):
                 "clause": law["clause"],
                 "amendments": law["amendments"],
             })
-    off_langs = data.get("official_languages") or _j.official_languages_from_cultures(
-        data.get("primary_cultures") or [])
+    off_langs = data.get("official_languages") or []
     off_lang_zh = [x["zh"] for x in off_langs if isinstance(x, dict) and x.get("zh")]
     return {
         "year": data.get("year"),
@@ -962,58 +901,3 @@ def build_constitution_payload(data):
     }
 
 
-def rebuild_session_constitutions(session_dir):
-    """从已有 data/raw_<年>.json 批量重建 data/constitution_<年>.json (秒级离线)。"""
-    import journal as _j
-
-    data_dir = os.path.join(session_dir, "data")
-    if not os.path.isdir(data_dir):
-        return 0
-    raws = sorted(glob.glob(os.path.join(data_dir, "raw_*.json")))
-    count = 0
-    for rp in raws:
-        try:
-            with open(rp, "r", encoding="utf-8") as fp:
-                d = json.load(fp) or {}
-            if not d.get("active_laws"):
-                continue
-            out = _j.write_constitution_json(d, data_dir)
-            if out:
-                count += 1
-        except Exception as e:
-            print(f"[WARN] rebuild {rp} failed: {e}", file=sys.stderr)
-    return count
-
-
-def main(argv=None):
-    args = list(sys.argv[1:] if argv is None else argv)
-    if not args or args[0] != "rebuild":
-        print("用法: python constitution.py rebuild <国家名|--all>")
-        return 1
-    out_root = os.path.join(_ROOT, "output")
-    targets = []
-    if len(args) >= 2 and args[1] == "--all":
-        targets = sorted(
-            d for d in glob.glob(os.path.join(out_root, "*"))
-            if os.path.isdir(os.path.join(d, "data"))
-        )
-    elif len(args) >= 2:
-        for nm in args[1:]:
-            p = nm if os.path.isdir(nm) else os.path.join(out_root, nm)
-            if os.path.isdir(p):
-                targets.append(p)
-    else:
-        print("请指定国家名或 --all")
-        return 1
-
-    total = 0
-    for sd in targets:
-        n = rebuild_session_constitutions(sd)
-        total += n
-        print(f"  {os.path.basename(sd)}: 重建 {n} 年宪法数据")
-    print(f"完成，共重建 {total} 份 constitution_<年>.json")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
