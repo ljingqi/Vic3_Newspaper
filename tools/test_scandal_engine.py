@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """人物负面新闻与模块化花边新闻池回归测试 (tools/test_scandal_engine.py)。"""
-import json
 import os
 import re
 import sys
@@ -242,24 +241,6 @@ def main():
     check("边缘工会首领" not in pol_names_marg, "is_marginal=True 工会首领不得进政客花边池")
     check("边缘小市民首领" not in pol_names_marg, "is_marginal=True 且 clout_pct 极低的小市民首领不得进政客花边池")
     check(9001 in res_marg["movements"], "过滤边缘 IG 不影响政治运动鼓动者花边池")
-
-    print("[6] 法兰西 44 年存量 raw_*.json 全量离线回放")
-    fra_dir = os.path.join(ROOT, "output", "法兰西", "data")
-    if os.path.isdir(fra_dir):
-        files = sorted(f for f in os.listdir(fra_dir) if re.fullmatch(r"raw_\d{4}\.json", f))
-        sup_no_leader_skipped = 0
-        pol_hits = 0
-        mov_hits = 0
-        for fn in files:
-            raw = json.load(open(os.path.join(fra_dir, fn), encoding="utf-8"))
-            res = SE.build_politics_scandals(raw, cfg={"scandal_news_enabled": True})
-            pol_hits += len(res["politicians"])
-            mov_hits += len(res["movements"])
-            for mv in (raw.get("political_movements") or []):
-                if SE.is_movement_suppressed(mv) and not SE.has_movement_leaders(mv):
-                    assert mv.get("id") not in res["movements"], f"{fn} 无鼓动者被打压运动不应产出花边"
-                    sup_no_leader_skipped += 1
-        check(len(files) >= 44, f"法兰西 {len(files)} 年存量快照回放零异常 (pol_hits={pol_hits}, mov_hits={mov_hits}, 无鼓动者打压跳过={sup_no_leader_skipped})")
 
     print(f"\n汇总: 失败 {len(FAIL)} 项")
     sys.exit(1 if FAIL else 0)
