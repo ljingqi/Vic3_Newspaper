@@ -278,6 +278,47 @@ def format_money(value, currency=DEFAULT_CURRENCY, rate=None):
     return prefix + "".join(out)
 
 
+def format_wan_number(value, suffix=""):
+    """宏观指标大数 → 精确到万位的中文量级表述 (供历年发展对照表使用)。
+
+    分档口径 (兼顾小国保真与大国可读性):
+      |v| < 1万        → 精确整数 (如 "8,420人")
+      1万 <= |v| < 10万 → 保留1位小数万 (如 "4.6万人")
+      10万 <= |v| < 1亿 → 四舍五入至万位整数 (如 "8,071万人")
+      |v| >= 1亿        → 亿万分段精确到万位 (如 "1,027亿4,292万法郎" / "1亿181万人")
+    """
+    if value == 0:
+        return f"0{suffix}"
+    neg = value < 0
+    v = abs(float(value))
+    prefix = "-" if neg else ""
+    if v < 10_000:
+        return f"{prefix}{int(round(v)):,}{suffix}"
+    if v < 100_000:
+        w1 = round(v / 10_000, 1)
+        if w1 < 10.0:
+            s = f"{w1:.1f}".rstrip("0").rstrip(".")
+            return f"{prefix}{s}万{suffix}"
+    wan_total = int(round(v / 10_000))
+    if wan_total < 10_000:
+        return f"{prefix}{wan_total:,}万{suffix}"
+    yi = wan_total // 10_000
+    rem_wan = wan_total % 10_000
+    if rem_wan == 0:
+        return f"{prefix}{yi:,}亿{suffix}"
+    return f"{prefix}{yi:,}亿{rem_wan:,}万{suffix}"
+
+
+def format_money_wan(value, currency=DEFAULT_CURRENCY, rate=None):
+    """游戏镑宏观金额 → 按汇率换算后精确到万位的亿万分段表述 (供历年发展对照表使用)。"""
+    main = currency or DEFAULT_CURRENCY
+    main_name = _MAIN_SHORT.get(main, main)
+    if value == 0:
+        return f"0{main_name}"
+    converted = value * (rate if isinstance(rate, (int, float)) and rate > 0 else 1.0)
+    return format_wan_number(converted, main_name)
+
+
 # ---------------------------------------------------------------------------
 # 汇率体系 (2026-08-23 增加): 1 英镑 = X 主币 的历史铸币平价锚。
 # 数值取 19 世纪常见铸币平价 (金本位/拉丁同盟等), 标「约」者为按银本位

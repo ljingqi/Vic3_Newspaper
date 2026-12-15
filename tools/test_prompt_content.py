@@ -78,15 +78,32 @@ def test_full_name_dedup():
 
 
 def test_history_table():
+    import currency
     d = _base_data()
     d["pop_cultures"] = [{"name": "南意大利", "pct": 68.9}]
     d["pop_religions"] = [{"name": "catholic", "pct": 99.8}]
-    hist = [dict(d, year=1838)]
+    d["currency"] = "法郎"
+    d["exchange_rates"] = {"法郎": 1.0}
+    d["gdp"] = 102_742_917_946
+    d["pop"] = 101_812_615
+    d["price_index"] = {"index": 100.0, "real_gdp": 122_458_781_818, "inflation": -0.4}
+    hist = [dict(d, year=1838, gdp=60_090_475_189, pop=80_711_776,
+                 price_index={"index": 100.0, "real_gdp": 69_710_528_060, "inflation": -0.5})]
     lines = journal.render_history_table(d, hist).splitlines()
     check(lines[1].startswith("| 年份 |"), "历史表首行不是表头")
     check(lines[2].startswith("| --- |"), "历史表缺少 Markdown 分隔行")
     for ln in lines[3:]:
         check(bool(ln.strip()), "历史表存在空数据行")
+    joined = "\n".join(lines)
+    check("1,027亿4,292万法郎" in joined, f"历史表 GDP 未精确到万位亿万分段: {joined}")
+    check("1亿181万人" in joined, f"历史表亿级人口未精确到万位: {joined}")
+    check("8,071万人" in joined, f"历史表千万级人口未精确到万位: {joined}")
+    check("1,224亿5,878万法郎" in joined, f"历史表实际GDP未精确到万位: {joined}")
+    # 小国边界验证
+    check(currency.format_wan_number(8_420, "人") == "8,420人", "万以下应保留整数")
+    check(currency.format_wan_number(45_678, "人") == "4.6万人", "1万~10万应保留1位小数万")
+    check(currency.format_wan_number(99_960, "人") == "10万人", "9.996万进位应归10万")
+    check(currency.format_wan_number(99_996_000, "人") == "1亿人", "进位整亿不带0万")
 
 
 def test_ownership_skip():

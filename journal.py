@@ -54,7 +54,8 @@ from style import (DEFAULT_STYLE, FREE_SPEECH_FLAVOR, NEWSPAPER_STYLES,
                    govt_category, dop_law as style_dop_law,
                    GOVT_LAWS as STYLE_GOVT_LAWS)
 import prompt_engine
-from currency import (currency_unit, format_money, currency_system_text,
+from currency import (currency_unit, format_money, format_money_wan,
+                      format_wan_number, currency_system_text,
                       DEFAULT_CURRENCY)
 
 # 周 → 月折算 (与 crime 板块罚金基准线同口径: 52周/12月)
@@ -8318,19 +8319,24 @@ def render_history_table(data, history=None, include_flavor=True):
         loy_s = f"{loy}%" if isinstance(loy, (int, float)) else '—'
         gdp_v = h.get('gdp')
         if isinstance(gdp_v, (int, float)):
-            # 各行按该年自己的汇率换算 (旧数据无汇率时用本年汇率保持量级一致)
+            # 各行按该年自己的汇率换算 (旧数据无汇率时用本年汇率保持量级一致), 精确到万位
             row_rate = _fx_rate(h, unit) if h.get("exchange_rates") else cur_rate
-            gdp_s = format_money(gdp_v, unit, row_rate)
+            gdp_s = format_money_wan(gdp_v, unit, row_rate)
         else:
             gdp_s = str(gdp_v) if gdp_v is not None else '?'
+        pop_v = h.get('pop')
+        if isinstance(pop_v, (int, float)):
+            pop_s = format_wan_number(pop_v, "人")
+        else:
+            pop_s = str(pop_v) if pop_v is not None else '?'
         cells = [str(h.get('year', '?')), gdp_s,
-                 str(h.get('pop', '?')), str(h.get('sol', '?')),
+                 pop_s, str(h.get('sol', '?')),
                  str(h.get('literacy', '?')), rad_s, loy_s, topc, top_r]
         if has_pi:
             pi = h.get("price_index") or {}
             if isinstance(pi.get("real_gdp"), (int, float)):
                 row_rate = _fx_rate(h, unit) if h.get("exchange_rates") else cur_rate
-                cells.append(format_money(pi["real_gdp"], unit, row_rate))
+                cells.append(format_money_wan(pi["real_gdp"], unit, row_rate))
             else:
                 cells.append("—")
             inf = pi.get("inflation")
