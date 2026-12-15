@@ -7,7 +7,7 @@
 - snapshot_from_country / build_journal_data 落盘 playthrough_id
 - _prev_year_candidates / _load_prev_year_snapshot / _load_prev_year_interview
   按 pid 跨 TAG/国名接续, 不同 pid 即便同 TAG 也排除
-- _latest_session_folder_by_tag 先按 pid 取最新年份文件夹, 再回退 TAG/姓名
+- _latest_session_folder_by_tag 只按 pid 取最新年份文件夹
 
 不读真实存档、不调 API, 秒级。
 """
@@ -84,56 +84,36 @@ def main():
              "player": "天国", "player_tag": "ITA", "govt": "monarchy"})
         check("raw 落盘 playthrough_id", jdata.get("playthrough_id"), PID_A)
 
-        # 2) 上一年快照: pid 优先, 跨 TAG/国名接续
-        cands = js._prev_year_candidates(
-            tmp, 1858, player="天国", tag="ITA", playthrough_id=PID_A)
+        # 2) 上一年快照: 只按 playthrough_id 接续 (跨 TAG/国名)
+        cands = js._prev_year_candidates(tmp, 1858, playthrough_id=PID_A)
         check("pid 跨 TAG 接续上年快照", [f for f, _s in cands], ["教宗国2"])
-        check("无 pid 时按 TAG 不接续",
-              js._prev_year_candidates(tmp, 1858, player="天国", tag="ITA"), [])
-        check("不同 pid 同 TAG 排除",
-              js._prev_year_candidates(
-                  tmp, 1858, player="墨西哥", tag="MEX",
-                  playthrough_id="pid-new"), [])
-        prev = js._load_prev_year_snapshot(
-            tmp, 1858, "天国", tag="ITA", playthrough_id=PID_A)
+        check("无 pid 不接续",
+              js._prev_year_candidates(tmp, 1858), [])
+        check("不同 pid 排除",
+              js._prev_year_candidates(tmp, 1858, playthrough_id="pid-new"), [])
+        prev = js._load_prev_year_snapshot(tmp, 1858, playthrough_id=PID_A)
         check("上年快照取到 1857 版", (prev or {}).get("year"), 1857)
-        iv = js._load_prev_year_interview(
-            tmp, 1858, "天国", tag="ITA", playthrough_id=PID_A)
+        iv = js._load_prev_year_interview(tmp, 1858, playthrough_id=PID_A)
         check("上年访谈样本接续", (iv or {}).get("workplace_id"), 7)
 
-        # 3) 最新会话: pid 命中按年份取最新 (天国 1858 > 教宗国2 1857)
+        # 3) 最新会话: 只按 pid 命中 (天国 1858 > 教宗国2 1857)
         check("pid 找最新文件夹",
-              js._latest_session_folder_by_tag(
-                  tmp, tag="ITA", player="天国", playthrough_id=PID_A),
-              "天国")
-        check("pid-only 找最新文件夹",
               js._latest_session_folder_by_tag(tmp, playthrough_id=PID_A),
               "天国")
-        check("无 pid 回退 TAG",
-              js._latest_session_folder_by_tag(tmp, tag="ITA", player="天国"),
-              "天国")
 
-        # 4) 回归: 新开一局 (新 pid) + 存在无 pid/无 tag 的旧版目录 (如里奥格兰德共和国),
-        #    只传 playthrough_id 绝不能错绑到旧版目录
+        # 4) 回归: 新开一局 (新 pid) + 存在无 pid 的目录, 只传 pid 绝不能错绑
         _write_snap(tmp, "里奥格兰德共和国", 1837, "里奥格兰德共和国", None, None)
         _write_snap(tmp, "大清", 1837, "大清", "CHI", None)
-        check("新 pid-only 不误落无 pid 旧目录",
+        check("新 pid-only 不误落无 pid 目录",
               js._latest_session_folder_by_tag(tmp, playthrough_id="pid-brand-new-usa"),
               None)
         check("全空参数不匹配任何目录",
               js._latest_session_folder_by_tag(tmp),
               None)
-        check("tag-only 不误匹配 player_tag 为空的旧目录",
-              js._latest_session_folder_by_tag(tmp, tag="USA"),
-              None)
-        check("tag-only 精确命中旧目录",
-              js._latest_session_folder_by_tag(tmp, tag="CHI"),
-              "大清")
-        check("上年候选全空条件不误返回旧目录",
+        check("上年候选无 pid 不返回目录",
+              js._prev_year_candidates(tmp, 1838), [])
+        check("上年候选新 pid 不误返回旧目录",
               js._prev_year_candidates(tmp, 1838, playthrough_id="pid-brand-new-usa"),
-              [])
-        check("上年候选 tag-only 不误返回 player_tag 为空旧目录",
-              js._prev_year_candidates(tmp, 1838, tag="USA"),
               [])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

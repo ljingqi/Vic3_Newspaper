@@ -3051,37 +3051,29 @@ def _state_region_mapi_bonus():
     return out
 
 
-def _state_price_map(snap_or_state_prices, sid, fallback=None):
+def _state_price_map(snap_or_state_prices, sid):
     """取单个州 sid 的 MAPI 本地商品价映射 {gid_str_and_int: price};
-    缺失州或缺失商品回退全国市场价 fallback (兼容旧快照)。"""
-    merged = {}
-    if isinstance(fallback, dict):
-        for k, v in fallback.items():
-            if isinstance(v, (int, float)):
-                merged[str(k)] = float(v)
-                try:
-                    merged[int(k)] = float(v)
-                except (TypeError, ValueError):
-                    pass
+    缺失州返回空表。"""
+    out = {}
     if sid is None or not snap_or_state_prices:
-        return merged
+        return out
     sp_root = snap_or_state_prices
     if isinstance(sp_root, dict) and "state_goods_prices" in sp_root:
         sp_root = sp_root.get("state_goods_prices") or {}
     if not isinstance(sp_root, dict):
-        return merged
+        return out
     st_map = sp_root.get(str(sid))
     if st_map is None:
         st_map = sp_root.get(sid)
     if isinstance(st_map, dict):
         for k, v in st_map.items():
             if isinstance(v, (int, float)) and v > 0:
-                merged[str(k)] = float(v)
+                out[str(k)] = float(v)
                 try:
-                    merged[int(k)] = float(v)
+                    out[int(k)] = float(v)
                 except (TypeError, ValueError):
                     pass
-    return merged
+    return out
 
 
 def _build_state_local_prices(ctx, state_ids, market_prices,
@@ -5422,12 +5414,6 @@ def _family_from_pop(pop, region_name, region_key=None, ig_slots=None,
                             "pct_of_workforce": round(n / wf_i * 100, 1) if wf_i else None})
     ig_aligned = sum(round(v * 100000) for _, v in ig_items)
     unaff = max(0, wf_i - ig_aligned) if wf_i else None
-    # 兼容旧字段: interest_group 仍为吸引力最高者 (share_pct 为其占全部 IG 支持的比例)
-    top_ig = None
-    if top_igs:
-        top_ig = {"name": top_igs[0]["name"],
-                  "share_pct": round(top_igs[0]["supporters"] / ig_aligned * 100, 1)
-                  if ig_aligned else None}
     # 工作建筑：POP 有 workplace 时按建筑id查类型并本地化；无 workplace 视为失业
     wp_id = pop.get("workplace")
     btype = (building_map or {}).get(wp_id)
@@ -5496,7 +5482,6 @@ def _family_from_pop(pop, region_name, region_key=None, ig_slots=None,
         "wealth": pop.get("wealth"),
         "literacy_pct": literacy,
         "acceptance_status": acc.get("acceptance_status"),
-        "interest_group": top_ig,
         "interest_groups": top_igs,
         "politically_unaffiliated": unaff,
         "unaffiliated_pct": round(unaff / wf_i * 100, 1) if wf_i and unaff is not None else None,
@@ -6617,7 +6602,7 @@ def _apply_interview_prev_filter(pool, prev_interview, state_ids):
     return filtered if filtered else pool
 
 
-def _pick_interview_set(data, state_ids, ig_slots=None, building_map=None, price_map=None,
+def _pick_interview_set(data, state_ids, ig_slots=None, building_map=None,
                         cid=None, player_tag=None,
                         preferred_state=None, ruler_visited=False,
                         pops_index=None, buildings_index=None,
@@ -6741,7 +6726,7 @@ def _pick_interview_set(data, state_ids, ig_slots=None, building_map=None, price
             local_label=_local_division_label(division or ""))
         if holders:
             own_block = {"summary": summary, "holders": holders}
-    st_price_map = _state_price_map(state_prices, sid, fallback=price_map)
+    st_price_map = _state_price_map(state_prices, sid)
     common = dict(region_name=region_name, region_key=region_key, ig_slots=ig_slots,
                   building_map=building_map, incorporation=incorporation,
                   division=division,
@@ -9652,7 +9637,7 @@ def _pool_consumption_basket_lines(snap, ctx, pop_obj, unit, seed_key,
     每显示单位市价 (「主要消费商品月消费：谷物每月约X千克…」), 供涉及日常生活的
     文章池 (餐桌上的账本/疫区人物样本/货架/服务/铁道/海外来信) 复用。
     数据不足 (无 pop_needs / 无消费画像) 返回 []。prices 为市价表 {gid: 价格},
-    缺省从快照 stock_market.goods_prices 取 (与 price 池同源); seed_key 保证
+    缺省取该州 MAPI 本地价; seed_key 保证
     同年同人群子女数可复现。flavor=True 时在篮子行后附「舌尖上的风味」素材行
     (灶火/饭食, 确定性种子, 与报纸采访同口径)。"""
     try:
@@ -9671,9 +9656,7 @@ def _pool_consumption_basket_lines(snap, ctx, pop_obj, unit, seed_key,
             return []
         gm = gm or build_goods_map()
         if prices is None:
-            nat_prices = ((snap.get("stock_market") or {}).get("goods_prices")
-                          or {})
-            prices = _state_price_map(snap, sid, fallback=nat_prices)
+            prices = _state_price_map(snap, sid)
         basket = {
             "budget_rates": _pop_budget_rates(
                 pop_obj.get("weekly_budget") or [], pop_obj.get("workforce"),
@@ -9698,6 +9681,9 @@ def _pool_consumption_basket_lines(snap, ctx, pop_obj, unit, seed_key,
                 _g["dev_pct"] = round((_p0 - _b0) / _b0 * 100, 1)
             else:
                 _g["dev_pct"] = None
+        _sf = ((snap.get("state_facts") or {}).get(str(sid))
+               if sid is not None else None)
+        _facts = _sf or None
         _life_on = bool(flavor) and _journal._life_flavor_on()
         _gq = {}
         lines = _journal._consumption_breakdown_lines(
@@ -9705,34 +9691,15 @@ def _pool_consumption_basket_lines(snap, ctx, pop_obj, unit, seed_key,
             regroup=_life_on, grouped_out=(_gq if _life_on else None))
         if _life_on:
             try:
-                # 民系键: 常规为数字 culture id; 已是中文名/键时走反查 (旧样本兼容),
-                # 反查失败也不影响素材行 (民系表缺该键时回落 zone 生态池)。
+                # 民系键: 常规为数字 culture id (culture_key_override 可显式指定)
                 _ck = culture_key_override
                 if not _ck:
                     try:
                         _ck = culture_id_to_key(pop_obj.get("culture"))
                     except Exception:
                         _ck = None
-                if not _ck:
-                    try:
-                        _ck = culture_key_from_zh(
-                            str(pop_obj.get("culture") or ""))
-                    except Exception:
-                        _ck = None
                 _rel = (religion_override if religion_override is not None
                         else pop_obj.get("religion"))
-                _facts = None
-                _sf = ((snap.get("state_facts") or {}).get(str(sid))
-                       if sid is not None else None)
-                if _sf:
-                    _facts = _sf
-                else:
-                    for _k2 in ("family_interview", "top_sol_peer",
-                                "unemployed_interview"):
-                        _sm = snap.get(_k2) or {}
-                        if _sm.get("location") == sid:
-                            _facts = (_sm.get("state_flavor") or {}).get("facts")
-                            break
                 lines.extend(_journal._living_flavor_lines(
                     basket["consumption_goods"], year=snap.get("year"),
                     religion=_rel,
@@ -11195,7 +11162,7 @@ def _pop_ig_party_info(pop, ig_slots, igs):
         return {
             "ig_name": nm_zh,
             "pct": pct,
-            "party_zh": g.get("party_zh") or g.get("party_name"),
+            "party_zh": g.get("party_zh"),
             "in_government": bool(g.get("in_government")),
             "leader_name": g.get("leader_name"),
         }
@@ -11299,15 +11266,15 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
     """神圣庄严的权利: 宪制选战格局 + 样本州选民门槛 + 双人投票日对照 + 选潮与立法前瞻。"""
     loc = _load_loc_all()
     unit = currency_unit(country_obj=country)
-    laws = snap.get("active_laws") or query_laws(melted, cid)
+    laws = snap.get("active_laws") or []
     dop = next((l for l in _POOL_DOP_LAWS if l in laws), None)
     # 硬守卫: 无选举制度的权力分配法绝不生成《神圣庄严的权利》
     if dop not in _POOL_VOTE_LAWS:
         return None
     citizenship = next((l for l in _POOL_CITIZENSHIP_LAWS if l in laws), None)
     church = next((l for l in _POOL_CHURCH_LAWS if l in laws), None)
-    women_law = snap.get("women_law") or next((l for l in WOMEN_LAW_ORDER if l in laws), None)
-    speech_law = snap.get("free_speech_law") or next((l for l in FREE_SPEECH_LAWS if l in laws), None)
+    women_law = snap.get("women_law")
+    speech_law = snap.get("free_speech_law")
     sec_law = next((l for l in _POOL_SECURITY_LAWS if l in laws), None)
     state_ids = _pool_state_ids(snap)
     states = snap.get("states") or []
@@ -11908,7 +11875,7 @@ def _pool_price_data(melted, snap, ctx, rnd, country, cid, data):
         # 每显示单位市价 (谷物每月约X千克、每千克约X分…), 使餐桌账本与
         # 人群采访完全一致。
         if prof and prof.get("goods"):
-            _hh_prices = _state_price_map(snap, o.get("location"), fallback=prices)
+            _hh_prices = _state_price_map(snap, o.get("location"))
             household.extend(_pool_consumption_basket_lines(
                 snap, ctx, o, unit,
                 f"{snap.get('year')}|{cid}|price|household",
@@ -12015,7 +11982,7 @@ def _pool_letters_data(melted, snap, ctx, rnd, country, cid, data):
         lead.append(f"当地首府：{local_cap}。")
     if st.get("top_culture"):
         lead.append(f"当地主要文化：{st.get('top_culture')}。")
-    _letters_laws = snap.get("active_laws") or query_laws(melted, cid)
+    _letters_laws = snap.get("active_laws") or []
     _letters_insts = _country_institution_levels(melted, cid) or {}
     _col_law = _law_guide.find_active_law(_letters_laws, "institution_colonial_affairs")
     lead.append(_law_guide.render_institution_card(
@@ -16214,8 +16181,7 @@ def compute_price_index(raw, base_raw=None, prev_index=None, gdp=None):
 
 def _load_price_base_raw(journal_dir, player, year):
     """读取会话最早的 raw (基准年价格) 与 上年 raw (上年指数)。
-    返回 (base_raw, prev_index)。会话文件夹按玩家名前缀匹配 (同
-    _prev_year_candidates 策略, 取最新会话)。"""
+    返回 (base_raw, prev_index)。会话文件夹按玩家名前缀匹配, 取最新会话。"""
     base_raw = None
     prev_index = None
     if not journal_dir:
@@ -17369,12 +17335,9 @@ def _state_arrival_and_employer(melted, ctx, cid, sid, sobj, by_state, bmap, bob
 
 
 def _fp_unpack(rec):
-    """兼容 pops_<year>.json 紧凑列表 [type, state, culture, religion, workforce] 与 dict 格式。"""
+    """pops_<year>.json 紧凑列表 [type, state, culture, religion, workforce]。"""
     if isinstance(rec, (list, tuple)) and len(rec) >= 5:
         return rec[0], rec[1], rec[2], rec[3], rec[4]
-    if isinstance(rec, dict):
-        return (rec.get("type"), rec.get("state"), rec.get("culture"),
-                rec.get("religion"), rec.get("workforce"))
     return None, None, None, None, 0
 
 
@@ -17455,7 +17418,7 @@ def _build_migration_pkg(melted, snap, ctx, rnd, country, cid, data,
     """构建《迁徙与蜕变》4 节高风味结构化素材包 (data["migration_pkg"])。"""
     loc = _load_loc_all()
     unit = currency_unit(country_obj=country)
-    laws = snap.get("active_laws") or query_laws(melted, cid)
+    laws = snap.get("active_laws") or []
     insts = ctx.institution_levels(cid) or {}
     by_state, bmap, bobjs = ctx.buildings_index(state_ids)
     gm = build_goods_map()
@@ -17995,15 +17958,7 @@ def build_magazine_data(melted, snap, folder, year, ctx=None,
         not w.get("ended") for w in player_wars)
 
     # 战争目的 (主战+次生, 自然语言, 不含地区 ID)
-    # 优先复用快照中已解析的一次性结果 (extract_full_snapshot 已解析),
-    # 旧快照/直接传入的 snap 无该字段时才各自补解析
-    if snap.get("war_goals") is not None:
-        data["war_goals"] = snap["war_goals"]
-    else:
-        data["war_goals"] = parse_war_goals(
-            melted, wars=snap.get("wars"), player_id=snap.get("country_id"),
-            zh=zh, gp_ids=gp_ids0, dp_index=dp_index0, index=index0,
-            tag_names=load_current_country_names(melted, index0))
+    data["war_goals"] = snap.get("war_goals") or []
 
     # 军团 / 营 / 舰船 (含攻守双方参战军团的动员选项与兵种构成, 单遍扫描)
     cid = snap.get("country_id") or snap.get("player_country_id")
@@ -18068,7 +18023,7 @@ def build_magazine_data(melted, snap, folder, year, ctx=None,
     try:
         _c_obj = _find_country_by_id(melted, cid) if cid is not None else None
         ctx.enrich_pops_acceptance(
-            pops, _c_obj, snap.get("active_laws") or query_laws(melted, cid),
+            pops, _c_obj, snap.get("active_laws") or [],
             state_ids=state_ids)
     except Exception:
         pass
@@ -18427,7 +18382,6 @@ def _merge_prev_year_wars(snap, journal_dir, folder):
 
     prev_wars = []
     prev_cn, prev_tn = {}, {}
-    prev_raw_path = None
     for rd in prev_dirs:
         p = os.path.join(rd, f"raw_{year - 1}.json")
         if not os.path.exists(p):
@@ -18440,22 +18394,18 @@ def _merge_prev_year_wars(snap, journal_dir, folder):
         prev_wars = prev.get("wars") or []
         prev_cn = _norm_country_names(prev.get("country_names"))
         prev_tn = prev.get("tag_names") or {}
-        prev_raw_path = p
         if prev_wars:
             break
     if not prev_wars:
         return
-    if not prev_cn and not prev_tn:
-        print(f"[警告] {prev_raw_path} 未携带国家名解析表(name_table_version), "
-              f"跨年战争将沿用烘焙名; 建议用 tools/regen_data.py 重新生成上一年数据")
     cur_cn = _norm_country_names(snap.get("country_names"))
     cur_tn = snap.get("tag_names") or {}
 
     def _resolve_name(p):
         """跨年合并时按 cid/tag 重新解析参与者中文名: 优先当年名字表,
-        再上一年名字表, 避免 raw 中烘焙的旧名(如动态国家 D00)泄漏。"""
+        再上一年名字表。"""
         if not isinstance(p, dict):
-            return p.get("name") if isinstance(p, dict) else None
+            return None
         cid = p.get("id")
         tag = p.get("definition")
         nm = None
@@ -18469,12 +18419,7 @@ def _merge_prev_year_wars(snap, journal_dir, folder):
                 nm = prev_tn.get(tag)
         if nm:
             return nm
-        old = p.get("name")
-        if old and old != tag:
-            return old
-        if tag and re.fullmatch(r"D\d{2}", str(tag)):
-            return "未名革命政权"
-        return old
+        return p.get("name")
 
     # 本年仍在进行的战争 (war_manager 只保留进行中战争)
     ongoing_ids = {w.get("id") for w in (snap.get("wars") or [])
@@ -19262,7 +19207,7 @@ def _assemble_ruler_activity(melted, snap, country_id, buildings_index=None,
     inc_states = _incorporated_states(snap)
     capital = snap.get("capital") or ""
     igs = [g for g in (snap.get("interest_groups") or []) if not _is_marginal_ig(g)]
-    active_laws = set(snap.get("active_laws") or snap.get("laws") or [])
+    active_laws = set(snap.get("active_laws") or [])
     div = _pool_division_label(snap)
     loc = _load_loc_all()
 
@@ -19827,7 +19772,7 @@ def build_journal_data(snap):
     data = {}
     data["date"] = snap.get("date", "")
     # 真实存档日期 (出版日期随机化后 date 为随机出版日, 供诊断/口径对照)
-    data["save_date"] = snap.get("save_date") or snap.get("date", "")
+    data["save_date"] = snap.get("save_date", "")
     data["report_month"] = snap.get("report_month")
     data["report_date_rolled"] = snap.get("report_date_rolled")
     data["report_date_salt"] = snap.get("report_date_salt")
@@ -19963,8 +19908,7 @@ def build_journal_data(snap):
     data["stock_market"] = snap.get("stock_market")
     # 价格指数/实际GDP/通胀率 (问题3, v4 2026): 游戏镑口径, 随 raw 持久化
     data["price_index"] = snap.get("price_index")
-    # 国家财政块 (岁入/岁出/税收与支出结构): 报纸经济要闻与杂志导言共用;
-    # 旧快照没有该字段时为 None, 相关板块自动省略财政行
+    # 国家财政块 (岁入/岁出/税收与支出结构): 报纸经济要闻与杂志导言共用
     data["fiscal"] = snap.get("fiscal")
     data["bankruptcy"] = snap.get("bankruptcy")
     data["partner_bankruptcies"] = snap.get("partner_bankruptcies") or []
@@ -19976,9 +19920,8 @@ def build_journal_data(snap):
     data["tag_names"] = snap.get("tag_names") or {}
     data["country_names"] = snap.get("country_names") or {}
     data["name_table_version"] = NAME_TABLE_VERSION
-    # 疆域图数据 (报纸社论板块); None 时不落盘, htmlview 侧显示提示
-    if snap.get("map") is not None:
-        data["map"] = snap["map"]
+    # 疆域图数据 (报纸社论板块); 几何缓存缺失或解析失败时为 None, htmlview 侧显示提示
+    data["map"] = snap.get("map")
     return data
 
 def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
@@ -20017,7 +19960,7 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     snap["capital_region"] = _load_loc_all().get(cap_rk) if cap_rk else None
     # 法律: 只保留本年度内发生变化的法律 (新施行 + 废除), 不再输出全部现行法
     enacted, repealed = query_laws_changed(
-        melted, cid, snap.get("save_date") or snap.get("date"))
+        melted, cid, snap.get("save_date"))
     snap["laws_enacted"] = enacted
     snap["laws_repealed"] = repealed
     snap["laws"] = list(dict.fromkeys(enacted + repealed))
@@ -20068,7 +20011,7 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     _report_year = _journal._report_year_of(snap)
     snap["active_amendments"] = _amendments_snapshot_items(
         melted, cid, report_year=_report_year,
-        save_date=snap.get("save_date") or snap.get("date"))
+        save_date=snap.get("save_date"))
     snap["new_amendments"] = [a for a in snap["active_amendments"]
                               if a.get("is_new")]
     snap["player_country_id"] = cid
@@ -20091,11 +20034,11 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     prev_snap = None
     if journal_dir and snap.get("year") and snap.get("year") > 1:
         prev_snap = _load_prev_year_snapshot(
-            journal_dir, snap.get("year"), snap.get("player"), tag=player_tag,
+            journal_dir, snap.get("year"),
             playthrough_id=snap.get("playthrough_id"))
     ctx.prev_state_map = ((prev_snap or {}).get("state_id_map") or {})
     snap["laws_withdrawn"] = query_laws_withdrawn(
-        melted, cid, snap.get("save_date") or snap.get("date"),
+        melted, cid, snap.get("save_date"),
         prev_snap=prev_snap, active_laws=active_laws,
         laws_in_progress=laws_ip, laws_enacted=enacted)
     ctx.ensure_culture_map()
@@ -20171,7 +20114,7 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     snap["professions"] = pops["professions"]
     snap["wars"] = parse_wars(melted, names, cid, index=index, gp_ids=gp_ids,
                               dp_index=dp_index,
-                              save_date=snap.get("save_date") or snap.get("date"))
+                              save_date=snap.get("save_date"))
     # 前一年玩家国家发生的战争及结果
     snap["prev_year_wars"] = _prev_year_player_wars(snap.get("wars") or [], snap.get("year"))
     # 去年发生的战争(玩家/列强参战, 仅主要参加者), 供战事专电
@@ -20197,7 +20140,7 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
         _st_prices = {}
     snap["state_goods_prices"] = _st_prices
     id_names = snap.get("country_names") or build_country_id_names(melted, index)
-    _save_date = snap.get("save_date") or snap.get("date")
+    _save_date = snap.get("save_date")
     snap["bankruptcy"] = _extract_country_bankruptcy(country, save_date=_save_date)
     snap["interest_groups"] = _extract_interest_groups(melted, cid, chars=chars)
     snap["election"] = _extract_election(melted, cid, snap["interest_groups"])
@@ -20280,12 +20223,11 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     # 上一年访谈样本 (防连年重复): 未显式传入时按玩家 TAG 内部补算 (改名兼容)。
     if prev_interview is None and journal_dir:
         prev_interview = _load_prev_year_interview(
-            journal_dir, snap.get("year") or 0, snap.get("player"),
-            tag=snap.get("player_tag"),
+            journal_dir, snap.get("year") or 0,
             playthrough_id=snap.get("playthrough_id"))
     forced_family = visit_pop_obj if (act_kind == "visit_pop" and visit_pop_obj is not None) else None
     interview_rnd = random.Random(snap.get("year") or 0)
-    interview = _pick_interview_set(melted, state_ids, ig_slots, building_map, price_map,
+    interview = _pick_interview_set(melted, state_ids, ig_slots, building_map,
                                     cid=cid, player_tag=player_tag,
                                     state_prices=snap.get("state_goods_prices"),
                                     preferred_state=(forced_family.get("location")
@@ -20320,7 +20262,7 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     except Exception as e:
         print(f"[snapshot-extras] 州情/股市附加层失败, 跳过: {e}")
     # 疆域图 (报纸社论板块): 几何缓存缺失或解析失败时 snap["map"] 为 None,
-    # build_journal_data 不落盘, htmlview 侧对旧数据/无缓存显示提示。
+    # build_journal_data 原样落盘 None, 由 htmlview 侧显示提示。
     try:
         snap["map"] = _extract_map_data(melted, snap, ctx, cid, state_ids,
                                         names=names, index=index)
@@ -20974,24 +20916,6 @@ def _qty_period_sentence(s, qs):
     return s
 
 
-_GOODS_KEY_BY_ZH = None
-
-
-def _goods_key_by_zh(zh):
-    """商品中文名 → key (反查, 旧数据 meta 只存中文名时用; 惰性构建)。"""
-    global _GOODS_KEY_BY_ZH
-    if _GOODS_KEY_BY_ZH is None:
-        m = {}
-        for k, v in ARTICLE_GOODS.items():
-            m.setdefault(v, k)
-        try:
-            for k, v in (build_goods_map().get("zh") or {}).items():
-                m.setdefault(v, k)
-        except Exception:
-            pass
-        _GOODS_KEY_BY_ZH = m
-    return _GOODS_KEY_BY_ZH.get(zh)
-
 def _concept_zh():
     """加载本地化 concept_* 中文名 (游戏+已启用 mod)。"""
     global _CONCEPT_ZH
@@ -21372,9 +21296,9 @@ def _article_natural(article_type, fname, sname, meta, f_tag=None, t_tag=None):
             if article_type == "goods_transfer":
                 qty = meta.get("quantity")
                 if qty is not None:
-                    # 动态量词: 48单位发动机 → 48台发动机 (key 优先, 旧数据按中文名反查)
-                    gk = meta.get("key") or _goods_key_by_zh(gz)
-                    qs = _goods_qty_text(gk or gz, qty)
+                    # 动态量词: 48单位发动机 → 48台发动机
+                    gk = meta.get("key")
+                    qs = _goods_qty_text(gk, qty)
                     s = s.replace("$concept_goods$", f"{qs}{gz}")
                     # 每周数量 <1 已按月/年聚合 (如「约每年26辆」), 同步改写固定句式
                     s = _qty_period_sentence(s, qs)
@@ -22291,19 +22215,12 @@ def _extract_election(melted, cid, igs):
 
 
 def _is_marginal_ig(g):
-    """判定利益集团是否为边缘集团: 优先读存档权威 is_marginal / influence_type,
-    兼容无该字段的旧快照时按 Victoria 3 边缘化门槛 clout_pct < 5.0 兜底。"""
+    """判定利益集团是否为边缘集团: 读取存档 is_marginal。"""
     if not isinstance(g, dict):
         return True
     if g.get("in_government"):
         return False
-    if "is_marginal" in g:
-        return bool(g["is_marginal"])
-    it = g.get("influence_type")
-    if it is not None:
-        return it == "marginal"
-    clout = g.get("clout_pct")
-    return isinstance(clout, (int, float)) and clout < 5.0
+    return bool(g.get("is_marginal"))
 
 
 def _extract_interest_groups(data, player_id, chars=None):
@@ -22626,10 +22543,8 @@ def _state_pop_avg_sol(pops, sid):
     return (ws / w) if w > 0 else None
 
 
-def _state_social_prev(snap, prev_snap=None):
+def _state_social_prev(snap):
     """同比用上年州级社会指标 (attach 时缓存到 snap["_prev_state_social"])。"""
-    if prev_snap is not None:
-        return (prev_snap.get("state_social") or {})
     return (snap.get("_prev_state_social") or {})
 
 
@@ -22691,7 +22606,7 @@ def _state_infra_facts(sobj, sid, by_state, bmap, objs):
 
 
 def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
-                       country=None, price_map=None, prev_snap=None):
+                       country=None, price_map=None):
     """单个州 → 州情档案 dict (含 lines 自然语言速写)。
 
     路网: state.infrastructure / infrastructure_usage + 铁路建筑;
@@ -22747,7 +22662,7 @@ def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
     # ---- 社会演进 ----
     lit_pct, unemp_pct = _crime_state_stats(pops, sid)
     band_n, rad_pct = _crime_turmoil_band(sobj)
-    prev_soc = _state_social_prev(snap, prev_snap)
+    prev_soc = _state_social_prev(snap)
     pv = prev_soc.get(str(sid)) or {}
     if lit_pct is not None:
         lit_txt = f"{div}识字率约{lit_pct:.0f}%（{_state_literacy_band(lit_pct)}）"
@@ -22876,7 +22791,7 @@ def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
         ]
         lines.append(f"- {div}情·法令：当地现正施行{'；'.join(_dbits)}。")
     # 结构化州情档位 (2026-09): 供「衣食住行」素材层作州级信号门 (路网/铁路/
-    # 城邑/公共马车), 不必从自然语言行反解。旧快照无此字段时该层自动不开槽。
+    # 城邑/公共马车), 不必从自然语言行反解。
     facts = {k: infra_f[k] for k in ("road_key", "sat_key", "rail_key",
                                      "urban_lv", "tram")}
     return {"state": state_zh, "sid": sid, "lines": lines, "facts": facts}
@@ -22971,17 +22886,12 @@ def _same_session_folder(player, folder):
     return bool(base) and str(player).startswith(base)
 
 
-def _prev_year_candidates(journal_dir, year, player=None, tag=None,
-                          playthrough_id=None):
+def _prev_year_candidates(journal_dir, year, playthrough_id=None):
     """列出上一年快照候选 [(folder, snap)], 按会话新旧降序。
 
-    匹配规则 (玩家改名不断链):
-      1) 双方 playthrough_id 都非空时以它为准 (同一局改名的稳定键);
-      2) 快照无 pid (旧版本) 时按 player_tag 匹配 (TAG 跨改名稳定);
-      3) 玩家名前缀兼容双保险 (比利时 ↔ 比利时合众国)。
-    不校验 mtime: 只按年份 + 会话归属匹配 (供股市指数/州情同比/访谈防重复续算)。
-    """
-    if not year or year <= 1:
+    只按年份 + playthrough_id (同一局改名的稳定键) 匹配, 不校验 mtime
+    (供股市指数/州情同比/访谈防重复续算)。"""
+    if not year or year <= 1 or not playthrough_id:
         return []
     prev_year = year - 1
     try:
@@ -23000,31 +22910,11 @@ def _prev_year_candidates(journal_dir, year, player=None, tag=None,
             continue
         if not isinstance(snap, dict):
             continue
-        meta = snap.get("_meta") or {}
-        if not isinstance(meta, dict):
+        meta = snap.get("_meta")
+        if not isinstance(meta, dict) or meta.get("year") != prev_year:
             continue
-        if meta.get("year") not in (None, prev_year):
+        if snap.get("playthrough_id") != playthrough_id:
             continue
-        snap_pid = snap.get("playthrough_id")
-        if playthrough_id and snap_pid:
-            if snap_pid != playthrough_id:
-                continue
-        else:
-            if not tag and not player:
-                continue
-            snap_tag = snap.get("player_tag")
-            if tag:
-                if snap_tag and snap_tag != tag:
-                    continue
-                if not snap_tag and not player:
-                    continue
-            if player and not _same_session_folder(player, folder):
-                continue
-            mp = meta.get("player")
-            if player and mp and mp != player \
-                    and not str(player).startswith(mp) \
-                    and not mp.startswith(str(player)):
-                continue
         m = re.match(r"^(.*?)(\d+)$", str(folder))
         key = (m.group(1), int(m.group(2))) if m else (str(folder), 0)
         out.append((folder, snap, key))
@@ -23032,99 +22922,63 @@ def _prev_year_candidates(journal_dir, year, player=None, tag=None,
     return [(f, s) for f, s, _k in out]
 
 
-def _load_prev_year_snapshot(journal_dir, year, player=None, tag=None,
-                             playthrough_id=None):
+def _load_prev_year_snapshot(journal_dir, year, playthrough_id=None):
     """尽力读取上一年整份快照 (供股市指数/州情同比续算)。
 
-    与 _load_prev_year_interview 同策略: 不校验 mtime, 只按年份 + 会话归属匹配。
-    playthrough_id 优先 (同一局改名), 缺失时回退玩家国家 TAG。
+    只按年份 + playthrough_id 匹配, 不校验 mtime。
     """
     if not year or year <= 1:
         return None
-    cands = _prev_year_candidates(journal_dir, year, player, tag,
+    cands = _prev_year_candidates(journal_dir, year,
                                   playthrough_id=playthrough_id)
     return cands[0][1] if cands else None
 
 
-def _latest_session_folder_by_tag(journal_dir, tag=None, player=None,
-                                  playthrough_id=None):
-    """按玩家身份找该会话最新文件夹 (玩家改名兼容, 供 continue/续传沿用)。
+def _latest_session_folder_by_tag(journal_dir, playthrough_id=None):
+    """按 playthrough_id 找该局最新会话文件夹 (玩家改名兼容, 供 continue/续传沿用)。
 
-    先按 playthrough_id 匹配各文件夹的最新年份快照 (同一局改名的稳定键,
-    按快照年份 + 文件夹数字后缀取最新); 没有 pid 命中再按 player_tag
-    (或玩家名前缀) 回退。找不到返回 None。
+    按各文件夹最新快照的年份 + 文件夹数字后缀取最新; 找不到返回 None。
     """
-    if not journal_dir:
+    if not journal_dir or not playthrough_id:
         return None
     try:
         entries = sorted(os.listdir(journal_dir))
     except OSError:
         return None
-
-    def _collect(pid_pass):
-        best = None
-        best_key = None
-        for folder in entries:
-            data_dir = os.path.join(journal_dir, folder, "data")
-            if not os.path.isdir(data_dir):
-                continue
-            try:
-                fns = [fn for fn in os.listdir(data_dir)
-                       if re.fullmatch(r"snapshot_\d{4}\.json", fn)]
-            except OSError:
-                continue
-            if not fns:
-                continue
-            years = sorted(int(re.match(r"snapshot_(\d{4})\.json", fn).group(1))
-                           for fn in fns)
-            latest = years[-1]
-            path = _snapshot_cache_path(journal_dir, folder, latest)
-            try:
-                with open(path, "r", encoding="utf-8") as fp:
-                    snap = json.load(fp)
-            except Exception:
-                continue
-            if not isinstance(snap, dict):
-                continue
-            snap_pid = snap.get("playthrough_id")
-            if snap_pid and playthrough_id:
-                if snap_pid != playthrough_id:
-                    continue
-            else:
-                if pid_pass:
-                    continue
-                if not tag and not player:
-                    continue
-                snap_tag = snap.get("player_tag")
-                if tag:
-                    if snap_tag and snap_tag != tag:
-                        continue
-                    if not snap_tag and not player:
-                        continue
-                if player and not _same_session_folder(player, folder):
-                    continue
-            m = re.match(r"^(.*?)(\d+)$", str(folder))
-            num = int(m.group(2)) if m else 0
-            if snap_pid and playthrough_id:
-                # 同一局可跨文件夹名 (教宗国2 → 天国): 年份优先, 同年比编号
-                key = (latest, num)
-            else:
-                key = ((m.group(1), num, latest) if m
-                       else (str(folder), 0, latest))
-            if best_key is None or key > best_key:
-                best_key = key
-                best = folder
-        return best
-
-    if playthrough_id:
-        hit = _collect(pid_pass=True)
-        if hit:
-            return hit
-        if not tag and not player:
-            return None
-    if not tag and not player:
-        return None
-    return _collect(pid_pass=False)
+    best = None
+    best_key = None
+    for folder in entries:
+        data_dir = os.path.join(journal_dir, folder, "data")
+        if not os.path.isdir(data_dir):
+            continue
+        try:
+            fns = [fn for fn in os.listdir(data_dir)
+                   if re.fullmatch(r"snapshot_\d{4}\.json", fn)]
+        except OSError:
+            continue
+        if not fns:
+            continue
+        years = sorted(int(re.match(r"snapshot_(\d{4})\.json", fn).group(1))
+                       for fn in fns)
+        latest = years[-1]
+        path = _snapshot_cache_path(journal_dir, folder, latest)
+        try:
+            with open(path, "r", encoding="utf-8") as fp:
+                snap = json.load(fp)
+        except Exception:
+            continue
+        if not isinstance(snap, dict):
+            continue
+        if snap.get("playthrough_id") != playthrough_id:
+            continue
+        m = re.match(r"^(.*?)(\d+)$", str(folder))
+        num = int(m.group(2)) if m else 0
+        # 同一局可跨文件夹名 (教宗国2 → 天国): 年份优先, 同年比编号
+        key = (latest, num)
+        if best_key is None or key > best_key:
+            best_key = key
+            best = folder
+    return best
 
 
 # ---------------------------------------------------------------------------
@@ -23173,8 +23027,7 @@ _STOCK_YOY_CLAMP = 0.45
 #     west_company 字号体: 西式字号 + 行业公司 (如 联合谷物公司 / 皇家煤炭公司)
 #     state   州名体: 同东亚 (如 路易斯安那农垦集团)
 #   group 集团体: 兼并/扩张后升级 (东亚: 恒昌粮行 → 恒昌实业; 西方: 史密斯商行 → 史密斯联合公司)
-# 风格判定依据玩家国名, 见 _country_enterprise_style; 东亚风格沿用旧种子格式,
-# 保证已生成的东亚国家企业名跨版本不变。
+# 风格判定依据玩家国名, 见 _country_enterprise_style。
 # ---------------------------------------------------------------------------
 # 东亚国家名单 (简体中文本地化国名, 子串命中任一即用东亚风格; 可扩充)
 _EAST_ASIAN_NAME_HINTS = ("大清", "日本", "德川", "朝鲜", "韩国", "大韩", "越南",
@@ -23319,13 +23172,9 @@ def _west_style_surname(state_surnames, state_zh, good_key, founded_year,
 
 
 def _enterprise_tpl(style, state_zh, good_key, founded_year):
-    """确定性挑选命名模板 (创始年确定后不变, 跨年稳定)。
-    东亚风格沿用旧种子格式 (ent-tpl|州|商品|年), 保证旧会话企业名不变。"""
-    if style == "east":
-        rnd = random.Random(f"ent-tpl|{state_zh}|{good_key}|{founded_year}")
-        return rnd.choice(_ENT_TPL_EAST)
-    rnd = random.Random(f"ent-tpl|west|{state_zh}|{good_key}|{founded_year}")
-    return rnd.choice(_ENT_TPL_WEST)
+    """确定性挑选命名模板 (创始年确定后不变, 跨年稳定)。"""
+    rnd = random.Random(f"ent-tpl|{style}|{state_zh}|{good_key}|{founded_year}")
+    return rnd.choice(_ENT_TPL_EAST if style == "east" else _ENT_TPL_WEST)
 
 
 def _enterprise_style_name(style, state_zh, good_key, founded_year, group=False,
@@ -23333,7 +23182,7 @@ def _enterprise_style_name(style, state_zh, good_key, founded_year, group=False,
     """按模板生成企业名; group=True 时用集团体尾缀 (兼并扩张后升级)。
     salt 用于同名冲突时的确定性换名重试。
     tpl 显式指定模板 (同名冲突重试用); 缺省按 _enterprise_tpl 确定性派生,
-    保证创始年确定后名称不变 (旧会话兼容)。
+    保证创始年确定后名称不变。
     state_surnames 供西方姓氏体: 从所在州本土文化姓池抽取姓氏。"""
     if tpl is None:
         tpl = _enterprise_tpl(style, state_zh, good_key, founded_year)
@@ -23394,25 +23243,6 @@ def _unique_enterprise_name(style, state_zh, good_key, founded_year, used_names,
     return "%s%s" % (state_zh, _LOCAL_ENTERPRISE_SUFFIX.get(good_key, "公司"))
 
 
-def _registry_home_asset(c):
-    """地方企业登记簿无 assets 字段时, 以家乡 (州×商品) 补默认资产 (旧会话兼容)。"""
-    return {"state": c.get("state") or "?", "gid": c.get("gid"),
-            "good": c.get("good") or "?", "zh": c.get("goods_basket")
-            or c.get("good") or "?"}
-
-
-def _coerce_local_registry(c, fallback_year=None):
-    """补齐地方企业登记簿字段 (兼容旧格式快照: 无 enterprise_id/founded_year 时补)。"""
-    if not c.get("enterprise_id"):
-        c["enterprise_id"] = "local|%s|%s" % (c.get("state") or "?", c.get("good") or "?")
-    if not c.get("founded_year"):
-        c["founded_year"] = fallback_year
-    c.setdefault("name_history", [])
-    c.setdefault("merges", [])
-    c.setdefault("assets", [_registry_home_asset(c)])
-    return c
-
-
 def _ev_local_delisting(c, year, country_name):
     """退市事件文案 (确定性原因)。"""
     rnd = random.Random(f"ent-delist|{year}|{c.get('name')}")
@@ -23440,7 +23270,7 @@ def _apply_local_merger(acquirer, target, year, country_name, events,
     merges.append({"year": year, "role": "acquirer", "other": target.get("name"),
                    "state": target.get("state"), "good": target.get("good")})
     # 资产并入: 被并方名下 (州×商品) 生产资产归收购方
-    t_assets = target.get("assets") or [_registry_home_asset(target)]
+    t_assets = target.get("assets") or []
     a_assets = acquirer.setdefault("assets", [])
     new_merged = acquirer.setdefault("_merged_assets", [])
     seen = {(a.get("state"), a.get("good"))
@@ -23508,54 +23338,6 @@ def _ipo_params(name, sid, state_scale, cfg, min_scale=50000.0):
     return price, shares, market_cap
 
 
-def _local_names_history(journal_dir, year, player, tag=None):
-    """历史上用过的本地企业名 (含已退市/被并购者), 供新设/改名避让。
-
-    仅当快照 stock_market 尚未持久化 used_names 时作扫描回退 (旧会话升级):
-    名称来源 = 历年 raw_*.json 中 kind=local 的 companies.name
-             + 年度事件 (新设上市/退市/并购) 里出现的名称。
-    返回 set[str]。"""
-    names = set()
-    if not journal_dir or not year:
-        return names
-    base = None
-    try:
-        for folder in sorted(os.listdir(journal_dir)):
-            if player and not _same_session_folder(player, folder):
-                continue
-            cand = os.path.join(journal_dir, folder, "data")
-            if os.path.isdir(cand):
-                base = cand
-                break
-    except OSError:
-        return names
-    if not base:
-        return names
-    try:
-        fns = os.listdir(base)
-    except OSError:
-        return names
-    for fn in fns:
-        m = re.fullmatch(r"raw_(\d{4})\.json", fn)
-        if not m or int(m.group(1)) >= year:
-            continue
-        try:
-            with open(os.path.join(base, fn), encoding="utf-8") as f:
-                raw = json.load(f)
-        except (OSError, ValueError):
-            continue
-        sm = raw.get("stock_market") or {}
-        for c in sm.get("companies") or []:
-            if c.get("kind") == "local" and c.get("name"):
-                names.add(c["name"])
-        for ev in sm.get("events") or []:
-            for k in ("name", "acquirer", "target"):
-                v = ev.get(k)
-                if isinstance(v, str) and v:
-                    names.add(v)
-    return names
-
-
 def _evolve_local_market(cands, prev_locals, target, year, country_name, cfg,
                          price_delta=None, prices=None, prev_goods=None, gm=None,
                          style="east", state_scale=None,
@@ -23563,7 +23345,7 @@ def _evolve_local_market(cands, prev_locals, target, year, country_name, cfg,
     """地方企业年度演化 (确定性): 退市 → 并购 → 新设补足 → 行情续算。
 
     cands      本年 (州×商品) 产量候选行 (按产量降序, 含 value/profit);
-    prev_locals 上年地方企业 (已 _coerce_local_registry);
+    prev_locals 上年地方企业 (企业登记簿);
     style      命名风格 ("east"/"west");
     state_scale 州产出规模 {sid: 值}, 供新设上市发行定价;
     state_surnames 州本土文化姓氏池 (西方姓氏体用), 见 _state_homeland_surnames;
@@ -23577,8 +23359,6 @@ def _evolve_local_market(cands, prev_locals, target, year, country_name, cfg,
     商品价格只作短期情绪 (权重见 config)。
     返回 (companies, events)。"""
     events = []
-    for c in prev_locals:
-        _coerce_local_registry(c)
     cand_keys = {(r["state"], r["good"]) for r in cands}
     active = []
     for c in prev_locals:
@@ -23684,7 +23464,7 @@ def _evolve_local_market(cands, prev_locals, target, year, country_name, cfg,
         gid = c.get("gid")
         key = (c.get("state"), c.get("good"))
         # ---- 价值模型基本面: 名下资产 (家乡 + 历次兼并的 (州×商品)) 的营收与利润 ----
-        assets = c.get("assets") or [_registry_home_asset(c)]
+        assets = c.get("assets") or []
         merged_now = c.get("_merged_assets") or []
         merged_keys = {(a.get("state"), a.get("good"))
                        for a in merged_now if a.get("state") and a.get("good")}
@@ -23748,8 +23528,7 @@ def _local_company_dict(c, year, ohlc, monthly=None, price=None, change_pct=None
         "founded_year": c.get("founded_year"),
         "name_history": c.get("name_history"),
         "merges": c.get("merges"),
-        "assets": assets if assets is not None
-                  else (c.get("assets") or [_registry_home_asset(c)]),
+        "assets": assets if assets is not None else (c.get("assets") or []),
         "asset_gdp": asset_gdp if asset_gdp is not None else c.get("asset_gdp"),
         "asset_profit": asset_profit if asset_profit is not None
                         else c.get("asset_profit"),
@@ -24349,10 +24128,10 @@ def _exchange_index_ohlc(comps, prev_stock, year, cfg=None):
     年K高/低由 12 根月K聚合 (与个股同口径), 另附 monthly 月K序列。
     返回 {"open","high","low","close","change_pct","monthly"}。"""
     prev_comps = (prev_stock or {}).get("companies") or []
-    prev_price = {c.get("name"): (c.get("price") or c.get("close"))
+    prev_price = {c.get("name"): c.get("price")
                   for c in prev_comps if c.get("name")}
     prev_ex = (prev_stock or {}).get("exchange_index") or {}
-    prev_close = prev_ex.get("close") if isinstance(prev_ex, dict) else None
+    prev_close = prev_ex.get("close")
     num = den = 0.0
     for c in comps:
         nm = c.get("name")
@@ -24381,8 +24160,7 @@ def _exchange_index_ohlc(comps, prev_stock, year, cfg=None):
     }
 
 
-def _stock_market_data(melted, snap, ctx, country, cid, prev_snap=None,
-                       journal_dir=None):
+def _stock_market_data(melted, snap, ctx, country, cid, prev_snap=None):
     """股市动态数据 (国家级公司 + 地方企业), 无科技/无公司时返回 None。
 
     国家级公司: companies.database 中属于本国的公司 (玩家创建/特许公司);
@@ -24395,7 +24173,6 @@ def _stock_market_data(melted, snap, ctx, country, cid, prev_snap=None,
     每股为真实股价: 新设上市按家乡州产出规模定价
     (发行价 = 州产出规模×系数 ÷ 发行股数), 现价按年涨跌续算;
     交易所指数为市值加权链式 (开市年 100, 自开市年起逐年连续)。
-    journal_dir 提供时, 新设/改名避让历史上用过的本地企业名 (防同名个股);
     结果携带 used_names (全部用过的本地企业名), 随快照/raw 跨年持久化。
     """
     try:
@@ -24417,10 +24194,8 @@ def _stock_market_data(melted, snap, ctx, country, cid, prev_snap=None,
     macro_ret = _stock_macro_return(snap, prev_snap, prices, prev_goods)
     prev_quote = {}
     for c in prev_stock.get("companies") or []:
-        if c.get("name"):
-            prev_quote[c["name"]] = c
         if c.get("cid") is not None:
-            prev_quote.setdefault(str(c["cid"]), c)
+            prev_quote[str(c["cid"])] = c
     country_name = (country or {}).get("name") or snap.get("player") or "未知"
     style = _country_enterprise_style(country_name)
     # 地方企业候选 + 州产出规模 (先算, 供国家级公司新设上市定价共用)
@@ -24464,10 +24239,7 @@ def _stock_market_data(melted, snap, ctx, country, cid, prev_snap=None,
         else:
             biz = biz / 100.0
         rnd = random.Random(f"{year}|stock|{cid2}")
-        prev_q = (prev_quote.get(str(cid2))
-                  or prev_quote.get(name)
-                  or prev_quote.get(loc.get(ctype, ctype) if ctype else None)
-                  or {})
+        prev_q = prev_quote.get(str(cid2)) or {}
         home_sid = None
         st_region = cobj.get("state_region")
         if st_region is not None and str(st_region).strip().isdigit():
@@ -24482,6 +24254,7 @@ def _stock_market_data(melted, snap, ctx, country, cid, prev_snap=None,
             home_sid = snap.get("capital_id")
         prev_price = prev_q.get("price")
         if isinstance(prev_price, (int, float)) and prev_price > 0:
+            open_ = prev_price
             # ---- 价值模型: 基本面 (旗下资产产出+利润) 决定 fair, 价格均值回归 ----
             asset_gdp, asset_profit = _company_asset_financials(melted, cobj)
             if asset_gdp is not None and asset_gdp > 0:
@@ -24495,8 +24268,6 @@ def _stock_market_data(melted, snap, ctx, country, cid, prev_snap=None,
                                                      0.5 * biz + 0.3 * basket_delta))
                 margin = None
             fair_prev = prev_q.get("fair_value")
-            if not isinstance(fair_prev, (int, float)) or fair_prev <= 0:
-                fair_prev = prev_price
             fair, fair_target = _stock_fair_value(fair_prev, g_fund, margin, _cfg)
             raw = _stock_value_return(
                 fair_target, prev_price, macro_ret, basket_delta,
@@ -24512,6 +24283,7 @@ def _stock_market_data(melted, snap, ctx, country, cid, prev_snap=None,
             issue_price, shares, mcap = _ipo_params(name, home_sid, state_scale,
                                                     _cfg)
             price = issue_price
+            open_ = issue_price
             change = None
             note = "新设上市"
             asset_gdp, asset_profit = _company_asset_financials(melted, cobj)
@@ -24522,8 +24294,6 @@ def _stock_market_data(melted, snap, ctx, country, cid, prev_snap=None,
         gids = sorted((weights or {}).keys())
         basket_zh = "、".join(zh.get(order[g], g) for g in gids[:4]) if gids else None
         note2 = _prosperity_band(cobj.get("prosperity"))
-        open_ = prev_price if isinstance(prev_price, (int, float)) and prev_price > 0 \
-            else issue_price
         ohlc, monthly = _stock_monthly_ohlc(name, year, open_, price, _cfg)
         comps.append({
             "kind": "national", "name": name, "state": st_zh,
@@ -24549,9 +24319,6 @@ def _stock_market_data(melted, snap, ctx, country, cid, prev_snap=None,
     prev_locals = [c for c in prev_stock.get("companies") or []
                    if c.get("kind") == "local" and c.get("name")]
     hist_names = set(prev_stock.get("used_names") or [])
-    if journal_dir:
-        hist_names |= _local_names_history(journal_dir, year, snap.get("player"),
-                                           tag=snap.get("player_tag"))
     local_comps, events = _evolve_local_market(
         cands, prev_locals, target, year, country_name, _cfg,
         price_delta=(lambda gid: _price_delta(gid, prices, prev_goods, gm)),
@@ -24592,7 +24359,7 @@ def _stock_market_data(melted, snap, ctx, country, cid, prev_snap=None,
 
 def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None,
                             prev_snap=None):
-    """快照附加层 (幂等): 州级社会指标 + 采访州情速写 + 全国演进 + 股市动态。"""
+    """快照附加层: 州级社会指标 + 采访州情速写 + 全国演进 + 股市动态。"""
     try:
         _cfg = _journal.load_config()
     except Exception:
@@ -24602,32 +24369,18 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None,
             and not _cfg.get("exchange_rate_enabled", True):
         return snap
     year = snap.get("year") or 0
-    if journal_dir and snap.get("_extras_year") == year:
-        return snap
     state_ids = _pool_state_ids(snap)
     ctx.set_social_hierarchy(snap.get("player_tag"))
     pops = ctx.player_pops(state_ids)
     buildings = ctx.buildings_index(state_ids)
     price_map = _market_price_map(melted, country)
-    if "state_goods_prices" not in snap:
-        try:
-            _b_idx, _b_map, _b_objs = buildings
-            snap["state_goods_prices"] = _build_state_local_prices(
-                ctx, state_ids, price_map,
-                buildings_index=_b_idx, building_objs=_b_objs,
-                pops_index=ctx.pops_by_state(state_ids),
-                laws=snap.get("active_laws") or snap.get("laws"),
-                techs=snap.get("tech_keys"))
-        except Exception:
-            snap["state_goods_prices"] = {}
     try:
         snap["trade"] = _extract_trade_summary(ctx, state_ids, price_map)
     except Exception:
         snap["trade"] = None
     if prev_snap is None and journal_dir and year and year > 1:
         prev_snap = _load_prev_year_snapshot(
-            journal_dir, year, snap.get("player"), tag=snap.get("player_tag"),
-            playthrough_id=snap.get("playthrough_id"))
+            journal_dir, year, playthrough_id=snap.get("playthrough_id"))
     if _cfg.get("state_flavor_enabled", True):
         snap["state_social"] = _build_state_social(melted, ctx, snap, state_ids,
                                                    pops=pops)
@@ -24638,8 +24391,7 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None,
             if isinstance(iv, dict) and iv.get("location") is not None:
                 iv["state_flavor"] = build_state_flavor(
                     melted, ctx, snap, iv["location"], pops=pops,
-                    buildings=buildings, country=country, price_map=price_map,
-                    prev_snap=prev_snap)
+                    buildings=buildings, country=country, price_map=price_map)
         snap["society_flavor_lines"] = _society_flavor_lines(snap, prev_snap)
         # 州级基础设施档位 (2026-09): 与州情速写同源同 helper, 供杂志人群样本池
         # 的「衣食住行」素材层取州级信号 (驿车/火车/电车/公寓楼需本地设施背书)。
@@ -24663,7 +24415,7 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None,
             (prev_snap.get("stock_market") or {}).get("goods_prices") or {})
     if _cfg.get("stock_market_enabled", True):
         sm = _stock_market_data(melted, snap, ctx, country, cid,
-                                prev_snap=prev_snap, journal_dir=journal_dir)
+                                prev_snap=prev_snap)
         if sm:
             snap["stock_market"] = sm
     if _cfg.get("exchange_rate_enabled", True):
@@ -24681,8 +24433,6 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None,
                 gdp=snap.get("gdp"))
         except Exception as e:
             print(f"[price-index] 计算失败, 跳过: {e}")
-    if journal_dir:
-        snap["_extras_year"] = year
     return snap
 
 
@@ -24999,20 +24749,17 @@ def _load_snapshot_cache(journal_dir, year):
     return matches[0][0], matches[0][1]
 
 
-def _load_prev_year_interview(journal_dir, year, player=None, tag=None,
-                              playthrough_id=None):
+def _load_prev_year_interview(journal_dir, year, playthrough_id=None):
     """尽力读取上一年快照中的家庭采访样本 (供防连年重复)。
 
-    快照缓存带「当前存档 mtime」校验, 跨年会因存档更新而失效, 因此这里不校验
-    mtime: 只按年份 + 会话归属匹配 (玻利维亚 / 玻利维亚2...), 取最新会话。
-    playthrough_id 优先 (同一局改名), 缺失时回退玩家国家 TAG。
-    找不到、年份无效或玩家不匹配时返回 None。"""
+    不校验 mtime: 只按年份 + playthrough_id 匹配, 取最新会话。
+    找不到或年份无效时返回 None。"""
     if not year or year <= 1:
         return None
     for _folder, snap in _prev_year_candidates(
-            journal_dir, year, player, tag, playthrough_id=playthrough_id):
-        fi = snap.get("family_interview") or {}
-        if not isinstance(fi, dict) or fi.get("workplace_id") is None:
+            journal_dir, year, playthrough_id=playthrough_id):
+        fi = snap.get("family_interview")
+        if not isinstance(fi, dict) or not fi:
             continue
         return fi
     return None
@@ -25750,8 +25497,8 @@ def make_newspaper(year=None, force=True, melted=None, snap=None, ctx=None,
         else:
             if ctx is None:
                 ctx = SaveContext(melted)
-            # 上一年访谈样本 (防连年重复) 由 extract_full_snapshot 按玩家 TAG
-            # 内部补算 (改名兼容), 这里不再预取。
+            # 上一年访谈样本 (防连年重复) 由 extract_full_snapshot 按
+            # playthrough_id 内部补算 (改名兼容), 这里不再预取。
             snap = extract_full_snapshot(melted, ctx=ctx,
                                          journal_dir=cfg["journal_dir"])
     if year and snap.get("year") != year:
@@ -25768,10 +25515,9 @@ def make_newspaper(year=None, force=True, melted=None, snap=None, ctx=None,
                     if snap_from_cache and cache_folder:
                         journal.SESSION["folder"] = cache_folder
                     else:
-                        pid = snap.get("playthrough_id")
-                        pid_folder = (_latest_session_folder_by_tag(
-                            cfg["journal_dir"], playthrough_id=pid)
-                            if pid else None)
+                        pid_folder = _latest_session_folder_by_tag(
+                            cfg["journal_dir"],
+                            playthrough_id=snap.get("playthrough_id"))
                         journal.SESSION["folder"] = pid_folder or \
                             journal.determine_folder(
                                 snap.get("player") or "未知名国家",
@@ -25785,8 +25531,8 @@ def make_newspaper(year=None, force=True, melted=None, snap=None, ctx=None,
     session_dir = os.path.join(cfg["journal_dir"], folder)
     if cfg.get("epidemic_enabled", True):
         _attach_epidemic(snap, melted, ctx, session_dir)
-    # 出版日期随机化: 缓存命中时旧快照可能未抽签 (无 save_date/report_date_rolled),
-    # 在此补抽并回写缓存; 已抽过的年份 (salt 未变) 保持不变。
+    # 出版日期随机化: 已抽过的年份 (salt 未变) 保持不变; 配置开关或
+    # salt 变更时重新抽签并回写缓存。
     rolled = journal.roll_report_date(snap, cfg)
     # 快照落盘缓存: 只缓存纯提取结果, 跨年战争由 _merge_prev_year_wars 每次重算
     if not snap_from_cache or rolled:
@@ -25836,7 +25582,7 @@ def make_magazine(year=None, force=True, melted=None, snap=None, cfg=None,
             if ctx is None:
                 ctx = SaveContext(melted)
             # 上一年访谈样本 (防连年重复) 由 extract_full_snapshot 按
-            # playthrough_id/TAG 内部补算 (改名兼容), 这里不再预取。
+            # playthrough_id 内部补算 (改名兼容), 这里不再预取。
             snap = extract_full_snapshot(melted, ctx=ctx,
                                         journal_dir=cfg["journal_dir"])
     if year and snap.get("year") != year:
@@ -25852,10 +25598,9 @@ def make_magazine(year=None, force=True, melted=None, snap=None, cfg=None,
                     if snap_from_cache and cache_folder:
                         journal.SESSION["folder"] = cache_folder
                     else:
-                        pid = snap.get("playthrough_id")
-                        pid_folder = (_latest_session_folder_by_tag(
-                            cfg["journal_dir"], playthrough_id=pid)
-                            if pid else None)
+                        pid_folder = _latest_session_folder_by_tag(
+                            cfg["journal_dir"],
+                            playthrough_id=snap.get("playthrough_id"))
                         journal.SESSION["folder"] = pid_folder or \
                             journal.determine_folder(
                                 snap.get("player") or "未知名国家",
@@ -25869,7 +25614,7 @@ def make_magazine(year=None, force=True, melted=None, snap=None, cfg=None,
     session_dir = os.path.join(cfg["journal_dir"], folder)
     if (cfg.get("epidemic_enabled", True) and snap.get("epidemic") is None
             and melted is None):
-        # 旧快照未带疫情: 必须先读熔件补算 (P3 缓存命中路径通常不需要)
+        # 快照缓存未带疫情 (如生成时疫情开关关闭): 先读熔件补算
         melted, err = load_melted()
         if err:
             melted, err = ensure_fresh_melt()
@@ -25880,7 +25625,8 @@ def make_magazine(year=None, force=True, melted=None, snap=None, cfg=None,
             ctx = SaveContext(melted)
     if cfg.get("epidemic_enabled", True):
         _attach_epidemic(snap, melted, ctx, session_dir)
-    # 出版日期随机化: 缓存命中时旧快照可能未抽签, 在此补抽并回写缓存
+    # 出版日期随机化: 已抽过的年份 (salt 未变) 保持不变; 配置开关或
+    # salt 变更时重新抽签并回写缓存。
     rolled = journal.roll_report_date(snap, cfg)
     if not snap_from_cache or rolled:
         _save_snapshot_cache(snap, cfg["journal_dir"], folder, snap.get("year"))
@@ -25940,9 +25686,9 @@ def _generate_async(year, snap, melted=None):
     if not folder:
         with journal._FOLDER_LOCK:
             if not journal.SESSION["folder"]:
-                pid = snap.get("playthrough_id")
-                pid_folder = (_latest_session_folder_by_tag(
-                    cfg["journal_dir"], playthrough_id=pid) if pid else None)
+                pid_folder = _latest_session_folder_by_tag(
+                    cfg["journal_dir"],
+                    playthrough_id=snap.get("playthrough_id"))
                 journal.SESSION["folder"] = pid_folder or \
                     journal.determine_folder(
                         snap.get("player") or "未知名国家", cfg["journal_dir"])
@@ -26049,28 +25795,20 @@ def _rebind_session_folder(cfg, player, player_tag, continue_mode,
                            playthrough_id=None):
     """玩家变化/换国时重定输出文件夹 (SESSION 全局在锁内更新)。
 
-    continue 模式: 沿用同一 playthrough 的最新会话文件夹 (pid 优先,
-    TAG/姓名回退); 没有历史会话时新建编号文件夹。
+    continue 模式: 沿用同一 playthrough 的最新会话文件夹;
+    没有历史会话时新建编号文件夹。
     watch 模式: 先按 playthrough_id 找回同一局已有文件夹 (程序重启/
     存档晚于改名时接回原会话), 找不到才新建 (determine_folder)。
     """
     import journal
     with journal._FOLDER_LOCK:
-        if continue_mode:
-            folder = _latest_session_folder_by_tag(
-                cfg["journal_dir"], player_tag, player,
-                playthrough_id=playthrough_id)
-            if folder:
-                journal.SESSION["folder"] = folder
-                print(f"  输出文件夹: [{folder}] (沿用该国历史会话)")
-                return
-        if playthrough_id:
-            folder = _latest_session_folder_by_tag(
-                cfg["journal_dir"], playthrough_id=playthrough_id)
-            if folder:
-                journal.SESSION["folder"] = folder
-                print(f"  输出文件夹: [{folder}] (沿用同一局会话)")
-                return
+        folder = _latest_session_folder_by_tag(
+            cfg["journal_dir"], playthrough_id=playthrough_id)
+        if folder:
+            journal.SESSION["folder"] = folder
+            label = "沿用该国历史会话" if continue_mode else "沿用同一局会话"
+            print(f"  输出文件夹: [{folder}] ({label})")
+            return
         journal.SESSION["folder"] = journal.determine_folder(
             player or "未知名国家", cfg["journal_dir"])
         print(f"  输出文件夹: [{journal.SESSION['folder']}] (新会话)")
@@ -26118,8 +25856,7 @@ def cmd_watch(continue_mode=False):
             return 1
         player = snap.get("player") or "未知名国家"
         folder = _latest_session_folder_by_tag(
-            cfg["journal_dir"], snap.get("player_tag"), player,
-            playthrough_id=snap.get("playthrough_id"))
+            cfg["journal_dir"], playthrough_id=snap.get("playthrough_id"))
         if folder:
             journal.SESSION["folder"] = folder
             print(f"续传模式: 沿用最新文件夹 [{folder}]")
