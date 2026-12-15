@@ -65,7 +65,8 @@ def _fact(y, govt="专制君主国", gkey="gov_absolute_kingdom", gdp=None, **kw
         "laws": {"law_monarchy", "law_autocracy", "law_state_religion", "law_subjecthood"},
         "enacted": [], "repealed": [],
         "wars": [], "subjects": [], "rivals": [], "powers": [("大不列颠", 800), ("法兰西", 500)],
-        "states": ["甲州", "乙州"], "emigration": [],
+        "states": ["甲州", "乙州"], "state_map": {"STATE_A": "甲州", "STATE_B": "乙州"},
+        "subject_map": {}, "emigration": [],
         "epidemic": {"active": False, "outbreaks": []},
         "techs": ["圈地", "制造厂"],
         "professions": [("peasants", 50.0), ("laborers", 30.0)],
@@ -108,10 +109,7 @@ def _fact(y, govt="专制君主国", gkey="gov_absolute_kingdom", gdp=None, **kw
                                "investment_pool": 0.0,
                                "diplomatic_pacts": 0.0, "treaty": 25.0,
                                "other": 0.0},
-            "tax_shares": {"tariff": 28.57, "poll": 64.29,
-                           "income": 7.14, "dividend": 0.0,
-                           "consumption": 0.0},
-            "spending_shares": {"army": 13.64, "navy": 9.09,
+                "spending_shares": {"army": 13.64, "navy": 9.09,
                                 "bureaucracy": 22.73, "university": 13.64,
                                 "arts": 2.27, "construction": 22.73,
                                 "subsidies": 4.55, "interest": 4.55,
@@ -119,6 +117,7 @@ def _fact(y, govt="专制君主国", gkey="gov_absolute_kingdom", gdp=None, **kw
             "tax_to_revenue": 35.0,
         },
         "family": {"region_name": "甲州", "hub_name": "甲城", "pop_type": "laborers",
+                   "culture_key": "south_italian",
                    "children_count": 3, "literacy_pct": 20.0, "sol": 8,
                    "income": 100.0, "expense": 90.0, "death_rate_pct": 3.0,
                    "birth_rate_pct": 5.0, "hazard_excess_pct": 5.0,
@@ -473,11 +472,6 @@ def test_titles():
           f"子目标题未规范化: {body}")
     check("### 附记" in body, "非子目标题被误改")
 
-    body = E._normalize_subsections(
-        "### 一、政治与制度\n甲。\n\n### 本卷之变\n\n乙丙两句。", ["政治与制度"])
-    check("### 本卷之变" not in body, "卷末小节未并回正文")
-    check("**本卷之变**：乙丙两句。" in body, f"卷末小节合并失败: {body}")
-
 
 def test_assemble():
     print("[7] 成稿结构")
@@ -653,7 +647,7 @@ def test_civil_war_and_name_timeline():
             {"id": 999, "definition": "CUB", "name": "古巴", "side": "target", "primary": False},
         ],
     }
-    wf = E._war_facts(w108, "USA", player_id=33554653, player_name="美利坚联合工团")
+    wf = E._war_facts(w108, "USA", player_id=33554653)
     check(wf["civil_war"] is True, f"同 TAG 内战应标 civil_war=True: {wf}")
     check(wf["opponents"] == ["美利坚白军"], f"内战对手应为美利坚白军: {wf['opponents']}")
     check(wf["allies"] == ["古巴"], f"内战盟友应排除己方只留古巴: {wf['allies']}")

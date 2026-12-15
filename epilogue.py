@@ -218,8 +218,8 @@ def _emigration(states):
     return out
 
 
-def _war_facts(w, player_tag, player_id=None, player_name=""):
-    """一条战争记录 → 程序可用的精简事实（优先按 country_id / 国名锚定玩家阵营，兼容内战同 TAG 双方）。"""
+def _war_facts(w, player_tag, player_id=None):
+    """一条战争记录 → 程序可用的精简事实（按 country_id 锚定玩家阵营，兼容内战同 TAG 双方）。"""
     start_y, _m, _d = _date_parts(w.get("start_date"))
     peace_y, _pm, _pd = _date_parts(w.get("peace_date"))
     if peace_y == 1:
@@ -228,13 +228,6 @@ def _war_facts(w, player_tag, player_id=None, player_name=""):
     me = None
     if player_id is not None:
         me = next((p for p in parts if p.get("id") == player_id), None)
-    if me is None and player_name:
-        me = next((p for p in parts if p.get("name") == player_name), None)
-    if me is None and player_tag:
-        tag_hits = [p for p in parts if p.get("definition") == player_tag]
-        hit_sides = {p.get("side") for p in tag_hits if p.get("side")}
-        if len(tag_hits) == 1 or len(hit_sides) == 1:
-            me = tag_hits[0]
     side = me.get("side") if me else None
     by_side = w.get("casualties_by_side") or {}
     dead = (w.get("casualties_total") or 0) * 100000
@@ -243,11 +236,8 @@ def _war_facts(w, player_tag, player_id=None, player_name=""):
     targ = [p.get("name") for p in parts if p.get("side") == "target"]
 
     def _is_me(p):
-        if me is not None:
-            if me.get("id") is not None and p.get("id") is not None:
-                return p.get("id") == me.get("id")
-            return p is me
-        return bool(player_tag and p.get("definition") == player_tag)
+        return bool(me is not None and p.get("id") is not None
+                    and p.get("id") == me.get("id"))
 
     civil_war = False
     if side == "initiator":
@@ -284,53 +274,28 @@ def _war_facts(w, player_tag, player_id=None, player_name=""):
     }
 
 
-def _ruler_ig_of(data):
-    """元首所属利益集团中文名: 优先读 raw 的 ruler_ig, 旧存档按 IG 领袖姓名现算。"""
-    ig = data.get("ruler_ig")
-    if ig:
-        return ig
-    ruler = data.get("ruler")
-    if not ruler:
-        return ""
-    groups = [g for g in (data.get("interest_groups") or []) if isinstance(g, dict)]
-    for only_govt in (True, False):
-        for g in groups:
-            if only_govt and not g.get("in_government"):
-                continue
-            if g.get("leader_name") == ruler:
-                return J.ig_zh(g.get("name"), g.get("definition"))
-    return ""
-
-
 def _state_map_of(fact):
-    sm = fact.get("state_map")
-    if isinstance(sm, dict):
-        return sm
-    return {name: name for name in (fact.get("states") or []) if name}
+    return fact.get("state_map") or {}
 
 
 def _subject_map_of(fact):
-    sm = fact.get("subject_map")
-    if isinstance(sm, dict):
-        return sm
-    return {name: name for name in (fact.get("subjects") or []) if name}
+    return fact.get("subject_map") or {}
 
 
 def _year_facts(data):
     """单年 raw_*.json → 精简事实 (丢弃原始大字典, 长会话也省内存)。"""
-    player_tag = data.get("player_tag") or data.get("tag")
+    player_tag = data.get("player_tag") or ""
     player_id = data.get("player_country_id")
     raw_player = data.get("player") or ""
     wars = {}
-    for key in ("wars", "prev_year_wars", "last_year_wars"):
-        for w in data.get(key) or []:
-            if not isinstance(w, dict):
-                continue
-            wf = _war_facts(w, player_tag, player_id=player_id, player_name=raw_player)
-            old = wars.get(wf["id"])
-            if old is None or wf["dead"] >= old["dead"]:
-                wars[wf["id"]] = wf
-    laws = set(data.get("active_laws") or data.get("laws") or [])
+    for w in data.get("wars") or []:
+        if not isinstance(w, dict):
+            continue
+        wf = _war_facts(w, player_tag, player_id=player_id)
+        old = wars.get(wf["id"])
+        if old is None or wf["dead"] >= old["dead"]:
+            wars[wf["id"]] = wf
+    laws = set(data.get("active_laws") or [])
     states = []
     state_map = {}
     for s in (data.get("states") or []):
@@ -364,7 +329,7 @@ def _year_facts(data):
     for o in epr.get("outbreaks") or []:
         total = o.get("totals") or {}
         outbreaks.append({
-            "disease": o.get("disease") or o.get("disease_key") or "疫病",
+            "disease": o.get("disease") or "疫病",
             "since": o.get("since"),
             "states": [s.get("name") for s in o.get("states") or [] if s.get("name")],
             "deaths": total.get("deaths") or 0,
@@ -382,7 +347,7 @@ def _year_facts(data):
     return {
         "year": data.get("year"),
         "date": data.get("date") or "",
-        "report_date": data.get("date") or data.get("save_date") or "",
+        "report_date": data.get("date") or "",
         "player": raw_player,
         "govt": govt,
         "govt_key": govt_key,
@@ -400,7 +365,7 @@ def _year_facts(data):
         "ruler": data.get("ruler") or "",
         "ruler_title": data.get("ruler_title") or "",
         "ruler_ideology": data.get("ruler_ideology") or "",
-        "ruler_ig": _ruler_ig_of(data),
+        "ruler_ig": data.get("ruler_ig") or "",
         "laws": laws,
         "enacted": list(data.get("laws_enacted") or []),
         "repealed": list(data.get("laws_repealed") or []),
@@ -678,9 +643,6 @@ def _event_rows(camp):
             rows.append((cur, "外交", f"{'、'.join(sub_lost)}脱离附属", 1))
         new_laws = [J.law_zh(k) for k in fb["enacted"]]
         old_laws = [J.law_zh(k) for k in fb["repealed"]]
-        if not new_laws and not old_laws:
-            new_laws = _law_names(fb["laws"] - fa["laws"])
-            old_laws = _law_names(fa["laws"] - fb["laws"])
         if new_laws or old_laws:
             bits = []
             if new_laws:
@@ -808,9 +770,9 @@ def shared_block(camp, periods):
     gdp1 = _money_units(last, last["gdp"])
     period_line = "｜".join(
         f"第{cn_no(p['no'])}卷 {p['start']}—{p['end']}" for p in periods)
-    ruler = last["ruler"] or first["ruler"]
-    ruler_title = last["ruler_title"] or first["ruler_title"]
-    ruler_ig = last.get("ruler_ig") or first.get("ruler_ig") or ""
+    ruler = last["ruler"]
+    ruler_title = last["ruler_title"]
+    ruler_ig = last.get("ruler_ig") or ""
     name_segs = _name_segments(camp)
     if len(name_segs) <= 1:
         name_text = camp["full_name"]
@@ -828,7 +790,7 @@ def shared_block(camp, periods):
         f"【纪年】{camp['start']}—{camp['end']}年（共{camp['span']}年）\n"
         f"【政体】{polity_text}\n"
         f"【元首】{_ruler_phrase(ruler, ruler_title, ruler_ig)}\n"
-        f"【都城】{last['capital'] or first['capital']}｜【国教】{last['state_religion'] or '—'}"
+        f"【都城】{last['capital']}｜【国教】{last['state_religion'] or '—'}"
         f"｜【主体文化】{'、'.join(first['primary_cultures']) or '—'}\n"
         f"【人口】{_fmt_pop(first['pop'])} → {_fmt_pop(last['pop'])}"
         f"（{_delta_text(first['pop'], last['pop'])}）\n"
@@ -891,17 +853,7 @@ def _fiscal_struct_line(item, laws):
         rate_text = "收支相抵（占GDP0.0%）"
 
     rev_bits = J.revenue_share_bits(fiscal)
-    if rev_bits:
-        rev_str = "岁入构成：" + "、".join(rev_bits)
-    else:
-        tax = fiscal.get("tax_shares") or {}
-        tax_bits = []
-        for key, label in (("tariff", "关税"), ("poll", "人头税"),
-                           ("income", "所得税"), ("dividend", "股息税")):
-            value = tax.get(key)
-            if isinstance(value, (int, float)) and (value > 0 or key in ("tariff", "poll")):
-                tax_bits.append(f"{label}{value:.1f}%")
-        rev_str = ("税项构成：" + "、".join(tax_bits)) if tax_bits else ""
+    rev_str = ("岁入构成：" + "、".join(rev_bits)) if rev_bits else ""
 
     spending = fiscal.get("spending_shares") or {}
     _, welfare_spend_label = J.welfare_labels(laws)
@@ -998,7 +950,7 @@ def _fiscal_lines(camp, period):
 
     rows = [head]
     for it in picked:
-        laws = it["f"].get("laws") or it["f"].get("active_laws")
+        laws = it["f"].get("laws") or set()
         rows.append(_fiscal_struct_line(it, laws))
     return "\n".join(rows)
 
@@ -1479,18 +1431,10 @@ def person_of(camp):
         (first["state_religion"] or "天主教")
     gender = "male" if (seed >> 5) % 2 == 0 else "female"
 
-    try:
-        from journal_save import culture_key_from_zh
-        culture_key = culture_key_from_zh(culture) or fi.get("culture_key") or ""
-    except Exception:
-        culture_key = fi.get("culture_key") or ""
+    culture_key = fi.get("culture_key") or ""
 
     name = _person_name(culture_key, seed, gender, camp)
-    children = fi.get("children_count") or 3
-    try:
-        children = max(1, int(children))
-    except (TypeError, ValueError):
-        children = 3
+    children = max(1, int(fi.get("children_count") or 1))
     rank = seed % children + 1
     birth_year = camp["start"]
     death_pct = fi.get("death_rate_pct")
@@ -1511,9 +1455,9 @@ def person_of(camp):
         "religion_pct": religion_pct,
         "state": fi.get("region_name") or "",
         "region_key": fi.get("region_key") or "",
-        "place": fi.get("hub_name") or first["capital"] or folder,
+        "place": fi.get("hub_name") or "",
         "pop_type": fi.get("pop_type") or "",
-        "father_job": J.POP_TYPE_NAMES.get(fi.get("pop_type") or "", fi.get("pop_type") or "劳工"),
+        "father_job": J.POP_TYPE_NAMES.get(fi.get("pop_type") or "", fi.get("pop_type") or ""),
         "workplace": fi.get("workplace") or "",
         "rank_in_family": rank,
         "children_count": children,
@@ -1534,10 +1478,6 @@ def person_of(camp):
         "seed": seed,
     }
     person.update(_assimilation(camp, person))
-    if not person["workplace"]:
-        person["workplace"] = _pick_workplace_for_pop_type(
-            camp, person, person.get("pop_type") or "laborers",
-            person["birth_year"], seed)
     person.update(_compute_peer_trajectory(camp, person))
     return person
 
@@ -1556,13 +1496,8 @@ def _person_name(culture_key, seed, gender, camp):
 
 
 def _death_age(death_pct, hazard, sol, seed):
-    try:
-        d = float(death_pct) if death_pct is not None else None
-    except (TypeError, ValueError):
-        d = None
-    if d is None:
-        base = 62
-    elif d >= 6:
+    d = float(death_pct)
+    if d >= 6:
         base = 46
     elif d >= 4:
         base = 54
@@ -1846,40 +1781,25 @@ def _job_verb(pop_type):
 
 
 def _snap_state_facts_at(camp, year, region_key, state_name):
-    """惰性读取 snapshot_<year>.json 中目标州的 state_facts（带缓存，缺快照时按科技合成）。"""
+    """惰性读取 snapshot_<year>.json 中目标州的 state_facts（带缓存）。"""
     cache = camp.setdefault("_snap_sf_cache", {})
     ckey = (year, region_key or "", state_name or "")
     if ckey in cache:
         return cache[ckey]
-    sf = None
+    sf = {}
     fdir = camp.get("dir") or camp.get("folder_dir") or ""
     snap_path = os.path.join(fdir, "data", f"snapshot_{year}.json") if fdir else ""
     if snap_path and os.path.isfile(snap_path):
         snap = _load_json(snap_path) or {}
         sf_map = snap.get("state_facts") or {}
         sid_map = snap.get("state_id_map") or {}
-        target_sid = None
         for sid, info in sid_map.items():
             if not isinstance(info, dict):
                 continue
             if (region_key and info.get("region") == region_key) or (
                     state_name and info.get("name") == state_name):
-                target_sid = str(sid)
+                sf = sf_map.get(str(sid)) or {}
                 break
-        if target_sid and target_sid in sf_map:
-            sf = sf_map[target_sid]
-        elif sf_map:
-            # 回退取首都州
-            cap_id = str(snap.get("capital_id") or "")
-            sf = sf_map.get(cap_id)
-    if sf is None:
-        tks = set((camp["facts"].get(year) or {}).get("tech_keys") or [])
-        sf = {
-            "road_key": "road_paved" if "paved_roads" in tks else ("road_turnpike" if year >= 1860 else "road_post"),
-            "rail_key": "rail_modern" if "electric_railway" in tks else ("rail_early" if "railways" in tks else ""),
-            "urban_lv": 6 if year >= 1880 else 2,
-            "tram": bool("electrical_generation" in tks or "urban_planning" in tks and year >= 1875),
-        }
     cache[ckey] = sf
     return sf
 
@@ -1953,16 +1873,8 @@ def _peer_synth_goods(sol, tech_keys):
 def _peer_living_at(camp, person, year):
     """调衣食住行数据库生成该年份的 {衣着/灶火/饭食/居所/出行} 具象词条字典。"""
     sol = (person.get("sol_by_year") or {}).get(year)
-    if sol is None:
-        sol = person.get("sol") or _avg_sol_at(camp, year) or 8.0
     f = camp["facts"].get(year) or {}
     tech_keys = f.get("tech_keys") or []
-    # 如果 raw_<year>.json 缺少 tech_keys，向最近有 tech_keys 的年份回退
-    if not tech_keys:
-        for y0 in reversed(camp.get("years") or []):
-            if y0 <= year and (camp["facts"].get(y0) or {}).get("tech_keys"):
-                tech_keys = camp["facts"][y0]["tech_keys"]
-                break
     rk = person.get("region_key") or ""
     rn = person.get("state") or ""
     sf = _snap_state_facts_at(camp, year, rk, rn)
@@ -2037,21 +1949,11 @@ def _family_tier(pop_type):
 
 
 def _avg_sol_at(camp, year):
-    """取指定年份的全国平均生活水平; 该年缺失时取最近有记录年份。"""
+    """取指定年份的全国平均生活水平。"""
     f = camp["facts"].get(year)
     if f and isinstance(f.get("sol"), (int, float)):
         return float(f["sol"])
-    years = camp.get("years") or []
-    best = None
-    best_dist = 10**9
-    for y in years:
-        v = (camp["facts"].get(y) or {}).get("sol")
-        if isinstance(v, (int, float)):
-            d = abs(y - year)
-            if d < best_dist:
-                best_dist = d
-                best = float(v)
-    return best
+    return None
 
 
 def _compute_peer_trajectory(camp, person):
@@ -2300,10 +2202,9 @@ def life_nodes(camp, person, bio_mode=None):
         return txt
 
     def rate_at(age, field):
-        """节点链接取当年家庭访谈数值, 该年缺失时回退开局年数值。"""
+        """节点链接取当年家庭访谈数值。"""
         key = _FAMILY_RATE_KEYS[field]
-        v = ((camp["facts"].get(fy + age) or {}).get("family") or {}).get(key)
-        return v if v is not None else person.get(field)
+        return ((camp["facts"].get(fy + age) or {}).get("family") or {}).get(key)
 
     fi = camp["first"].get("family") or {}
     pop_type = fi.get("pop_type") or person.get("pop_type") or ""
@@ -2656,7 +2557,6 @@ def _split_volume(text, no):
 
 
 SECTION_RE = re.compile(r"^#{1,4}\s*(?:[一二三四五六]、)?\s*(.+?)\s*$")
-CLOSING_RE = re.compile(r"^#{1,4}\s*(本卷之变|本期之变)\s*[:：]?\s*$")
 _DROP_HEADING_RE = re.compile(r"^#{1,4}\s*(?:卷末总束|卷末收束|本卷总束|结语|小结)\s*[:：]?\s*$")
 _LEAKED_BLOCK_TAG_RE = re.compile(
     r"【(?:逐年国情|财政收支|对外贸易|大事编年|本卷战事|制度与立法|"
@@ -2670,7 +2570,7 @@ def _clean_epilogue_prose(text):
 
 
 def _normalize_subsections(body, subsecs=None):
-    """规范卷内节标题为 ### 级，清理偶发块标签，剥离机械总束小标，兼容旧式「本卷之变」。"""
+    """规范卷内节标题为 ### 级，清理偶发块标签，剥离机械总束小标。"""
     subsecs = list(subsecs or [])
     lines = _clean_epilogue_prose(body).split("\n")
     out = []
@@ -2679,18 +2579,6 @@ def _normalize_subsections(body, subsecs=None):
         s = lines[i].strip()
         if _DROP_HEADING_RE.match(s):
             i += 1
-            continue
-        m_close = CLOSING_RE.match(s)
-        if m_close:
-            j = i + 1
-            while j < len(lines) and not lines[j].strip():
-                j += 1
-            para = []
-            while j < len(lines) and lines[j].strip():
-                para.append(lines[j].strip())
-                j += 1
-            out.append(f"**{m_close.group(1)}**：" + "".join(para))
-            i = j
             continue
         m = SECTION_RE.match(s)
         if m:
@@ -2727,7 +2615,7 @@ def _assemble(camp, periods, intro, parts, outro, bio_text, person):
         f"# 《{camp['full_name']}封档总评（{camp['start']}—{camp['end']}）》",
         "",
         f"> {camp['start']}—{camp['end']}年｜{name_meta}政体：{last['govt']}｜"
-        f"元首：{_ruler_phrase(last['ruler'] or first['ruler'], last.get('ruler_title') or first.get('ruler_title') or '')}｜人口：{_fmt_pop(first['pop'])} → "
+        f"元首：{_ruler_phrase(last['ruler'], last.get('ruler_title') or '')}｜人口：{_fmt_pop(first['pop'])} → "
         f"{_fmt_pop(last['pop'])}｜疆域：{len(last['states'])} 州｜编者：V3 Journal",
         "",
         "## 序论",
@@ -2814,8 +2702,8 @@ def candidates(cfg):
             "start": years[0],
             "end": years[-1],
             "span": years[-1] - years[0] + 1,
-            "govt": last.get("govt") or first.get("govt") or "",
-            "report_date": last.get("date") or last.get("save_date") or "",
+            "govt": last.get("govt") or "",
+            "report_date": last.get("date") or "",
             "epilogue": eps[-1] if eps else "",
             "epilogue_count": len(eps),
             "done": any(f"_{years[0]}_{years[-1]}.md" in fn for fn in eps),
