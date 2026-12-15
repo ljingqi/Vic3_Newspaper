@@ -2254,7 +2254,9 @@ def _normalize_section(text, title, data=None, article_title=None):
         if not s:
             out.append("")
             continue
-        if journal._is_editorial_note_line(s) or journal._is_byline_line(s):
+        if (journal._is_section_meta_echo_line(s)
+                or journal._is_editorial_note_line(s)
+                or journal._is_byline_line(s)):
             continue
         if _META_BLANK_ECHO_RE.match(s):
             continue
@@ -2302,6 +2304,7 @@ def _normalize_section(text, title, data=None, article_title=None):
     body = journal._strip_law_quotes(body, data)
     body = journal._desinicize_text(body, data)
     body = journal.strip_approx(body)
+    body = journal._normalize_chinese_decimals(body)
     body = journal.clean_number_spaces(body)
     # 模型偶尔重复写板块标题并以 --- 分隔 (如 ### 案件卷宗\n\n---\n### 案件卷宗),
     # 折叠为单个标题, 避免正文出现空板块头。
@@ -2492,7 +2495,9 @@ def generate_magazine(data, cfg, force=True):
     intro_cfg["max_tokens"] = min(cfg.get("max_tokens", 8000), 1500)
     intro = journal.call_deepseek(build_intro_messages(data), intro_cfg).strip()
     intro = journal.strip_approx(
-        journal._desinicize_text(journal.clean_number_spaces(intro), data))
+        journal._desinicize_text(
+            journal._normalize_chinese_decimals(
+                journal.clean_number_spaces(intro)), data))
     sec_cfg = dict(cfg)
     sec_cfg["max_tokens"] = min(cfg.get("max_tokens", 8000), 4000)
 

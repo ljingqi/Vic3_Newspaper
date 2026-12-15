@@ -8636,12 +8636,25 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
 
 _MASTHEAD_ECHO_RE = re.compile(r"^#\s*《.+》\s*$")
 # 抬头信息行回显: 年份写「1843」或「1843年」两种写法皆命中 (模型惯写后者);
-# 兼容全角/半角冒号、整行加粗、字段内加粗 (**国名：** ...｜**都城：** ...) 及省略「国名：」前缀。
+# 兼容全角/半角冒号、整行加粗、字段内加粗 (**国名：** ...｜**都城：** ...)、
+# 省略「国名：」前缀、以及尾部干支括号或「｜岁次XX」变体。
 _HEADER_INFO_RE = re.compile(
-    r"^(?:\*{0,2}国名[：:]\*{0,2}\s*)?[^｜|\n]{1,36}\s*[｜|]\s*"
+    r"^\*{0,2}(?:\*{0,2}国名[：:]\*{0,2}\s*)?[^｜|\n]{1,36}\s*[｜|]\s*"
     r"\*{0,2}都城[：:]\*{0,2}\s*[^｜|\n]{1,24}\s*[｜|]\s*"
     r"(?:\*{0,2}政体[：:]\*{0,2}\s*[^｜|\n]{1,24}\s*[｜|]\s*)?"
-    r"\*{0,2}年份[：:]\*{0,2}\s*\d{4}年?\*{0,2}\s*$"
+    r"\*{0,2}年份[：:]\*{0,2}\s*\d{4}年?"
+    r"(?:\s*[（(][^）)\n]{1,16}[）)])?"
+    r"(?:[\s　｜|]+岁次[^\s。！？；，,\n]{2,10})?\*{0,2}\s*$"
+)
+# 无标签三段式抬头回显: 如「德川幕府｜京都｜1836」「**德川幕府｜京都｜1836**」
+# 「德川幕府｜京都｜1838年（戊戌年）」「德川幕府｜京都｜1840（庚子年）　岁次庚子」。
+# 严格限定前两段无句内标点、第三段以四位年份开头, 不误伤正文。
+_HEADER_BARE_RE = re.compile(
+    r"^\*{0,2}[^｜|。！？；，,\n]{1,36}\s*[｜|]\s*"
+    r"[^｜|。！？；，,\n]{1,24}\s*[｜|]\s*"
+    r"(?:\*{0,2}年份[：:]\*{0,2}\s*)?\d{4}年?"
+    r"(?:\s*[（(][^）)\n]{1,16}[）)])?"
+    r"(?:[\s　｜|]+岁次[^\s。！？；，,\n]{2,10})?\*{0,2}\s*$"
 )
 # 程序在板块 user 消息里给出「本期出版日期」, 模型偶尔把它当抬头回显;
 # 日期是程序已知的元信息, 整行剔除, 正文按叙事自然带出时节。
@@ -8662,7 +8675,25 @@ _DATELINE_BAR_RE = re.compile(
 _DATE_META_BAR_RE = re.compile(
     r"^\*{1,2}\d{4}年\d{1,2}月\d{1,2}日\s*[｜|·・，,]\s*[^。！？\n]{1,36}\*{1,2}\s*$"
 )
-_SECTION_META_TAG_RE = re.compile(r"^【(?:本栏要旨|本期采写材料|本篇板块)】")
+# 干支短日期元信息条回显: 如「岁次辛丑（辛丑年）四月十七日｜京都」「**岁次辛丑（1841年）四月十七日｜邦交纪要**」
+# 「岁次辛丑（辛丑年）四月十七日，西历1841年4月17日。」「岁次丁酉（1837年）十二月十三日」
+# 「岁次己亥（己亥年）十二月十一日　京师旧式官报馆刊行」。仅匹配纯日期/地点/刊名短条, 不碰含正文的导语句。
+_GANZHI_DATELINE_RE = re.compile(
+    r"^\*{0,2}岁次[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]年?"
+    r"(?:\s*[（(][^）)\n]{1,14}[）)])?"
+    r"(?:\s*[正冬腊一二三四五六七八九十\d]{1,3}月[初十廿卅一二三四五六七八九\d]{1,3}日)"
+    r"(?:"
+    r"\s*[｜|·・]\s*[^。！？\n]{1,36}"
+    r"|\s*[，,｜|　 ]\s*西历\s*\d{4}年\d{1,2}月\d{1,2}日"
+    r"|\s*[　 ]+[^，。！？\n]{1,20}(?:刊行|出版|印行|发刊|报馆|邸报|官报|公报)"
+    r"){0,3}[。.]?\*{0,2}\s*$"
+)
+# 提示词内部标签回显: 兼容行首 # / ** 以及前置日期 (如「## 【本篇板块】邦交纪要」
+# 「**【本篇板块】风俗与教化**」「岁次丁酉（丁酉年）十二月十三日　【本篇板块】告白与告示」)。
+_SECTION_META_TAG_RE = re.compile(
+    r"^(?:#{1,6}\s*|\*{1,2}|[^。！？\n]{0,36}[\s　｜|])*"
+    r"\*{0,2}【(?:本栏要旨|本期采写材料|本篇板块)】"
+)
 
 
 def _is_section_meta_echo_line(line):
@@ -8673,10 +8704,12 @@ def _is_section_meta_echo_line(line):
     return bool(
         _MASTHEAD_ECHO_RE.match(s)
         or _HEADER_INFO_RE.match(s)
+        or _HEADER_BARE_RE.match(s)
         or _REPORT_DATE_ECHO_RE.match(s)
         or _COLUMN_ECHO_RE.match(s)
         or _DATELINE_BAR_RE.match(s)
         or _DATE_META_BAR_RE.match(s)
+        or _GANZHI_DATELINE_RE.match(s)
         or _SECTION_META_TAG_RE.match(s)
     )
 _HEAD_RE = re.compile(r"^#{1,6}\s+")
@@ -9080,8 +9113,71 @@ def clean_prompt_messages(messages):
         cleaned.append({**m, "content": c})
     return cleaned
 
+# 中文小数点确定性规整: 模型在文言/旧报语境下常自行把阿拉伯小数改写成中文数字,
+# 却残留半角「.」或全角「．」(如「百分之七.〇三」「百分之〇.六三」「百分之一．一」),
+# 排版端统一替换为「点」, 并将小数上下文中的「〇」规整为「零」。
+_ZH_DEC_DOT_RE = re.compile(
+    r"(?<=[零〇一二三四五六七八九十百千万亿])[\.．](?=[零〇一二三四五六七八九十])"
+)
+_ZH_DEC_ZERO_RE = re.compile(
+    r"(?<=[零〇一二三四五六七八九十百千万亿])点[零〇一二三四五六七八九]+|"
+    r"〇+(?=点[零〇一二三四五六七八九])"
+)
+
+
+def _normalize_chinese_decimals(text):
+    """中文数字间小数点「.」「．」→「点」, 并将小数紧邻的「〇」规整为「零」。
+    阿拉伯小数 (7.03%) 与中文序号 (一. 标题) 不受影响。"""
+    if not text:
+        return text
+    text = _ZH_DEC_DOT_RE.sub("点", text)
+    text = _ZH_DEC_ZERO_RE.sub(lambda m: m.group(0).replace("〇", "零"), text)
+    return text
+
+
+def _normalize_masthead(masthead, data):
+    """报头确定性归一化: 保留模型拟定的 `# 《报名》` 首行,
+    第 2 行由程序按规范 `国名：…｜都城：…｜年份：…` 统一拼装,
+    避免模型省略字段标签或附带干支括号后在各板块透传增殖。"""
+    lines = [ln.strip() for ln in (masthead or "").split("\n") if ln.strip()]
+    title_line = next((ln for ln in lines if _MASTHEAD_ECHO_RE.match(ln)), None)
+    if not title_line:
+        m = re.search(r"《([^《》]+)》", masthead or "")
+        if m:
+            title_line = f"# 《{m.group(1).strip()}》"
+        elif lines:
+            first = lines[0].lstrip("#").strip()
+            title_line = f"# {first}" if first else "# 《公报》"
+        else:
+            title_line = "# 《公报》"
+    if not isinstance(data, dict):
+        return masthead
+    govt_zh = GOVT_NAMES.get(data.get("govt", ""), data.get("govt", "未知"))
+    country = data.get("player", "未知")
+    full = full_country_name(country, govt_zh, data.get("govt_law"),
+                             data.get("govt_key"))
+    year = data.get("year", "?")
+    capital = (data.get("capital") or "").strip()
+    if not capital and len(lines) >= 2:
+        raw_meta = lines[1].strip("* ").strip()
+        mc = re.search(r"都城[：:]\s*([^｜|\n]+)", raw_meta)
+        if mc:
+            capital = mc.group(1).strip("* ").strip()
+        else:
+            segs = [seg.strip("* ").strip() for seg in re.split(r"[｜|]", raw_meta) if seg.strip()]
+            if len(segs) >= 3:
+                capital = segs[1]
+    if capital:
+        meta_line = f"国名：{full}｜都城：{capital}｜年份：{year}"
+    elif len(lines) >= 2:
+        meta_line = lines[1]
+    else:
+        meta_line = f"国名：{full}｜年份：{year}"
+    return f"{title_line}\n{meta_line}"
+
+
 def _normalize_section_text(text, title, use_separators=False, paper_name=None,
-                            data=None, source_cap=0):
+                            data=None, source_cap=0, masthead_meta=None):
     """规范化板块正文的标题层级 (排版端确定性完成, 不依赖模型自觉):
     - 剔除模型回显的报名(# 《报名》)与抬头信息行(国名：…｜都城：…｜年份：1843年);
     - 剔除模型自写的编辑体例说明括号行 (见 _is_editorial_note_line);
@@ -9090,11 +9186,14 @@ def _normalize_section_text(text, title, use_separators=False, paper_name=None,
       正文确有板块标题但不在首行时, 上提到首行, 保证标题唯一且在最前;
     - 板块内的一级标题一律降为二级(保证 # 只留给报名);
     - 正文没有标题时补上规范的 ## 板块名。"""
+    meta_norm = (masthead_meta or "").strip("* \t").strip()
     out = []
     for raw in (text or "").split("\n"):
         s = raw.strip()
         if not s:
             out.append("")
+            continue
+        if meta_norm and s.strip("* \t").strip() == meta_norm:
             continue
         if _is_section_meta_echo_line(s):
             continue
@@ -9144,6 +9243,7 @@ def _normalize_section_text(text, title, use_separators=False, paper_name=None,
     body = _strip_law_quotes(body, data)
     body = _desinicize_text(body, data)
     body = strip_approx(body)
+    body = _normalize_chinese_decimals(body)
     body = clean_number_spaces(body)
     if use_separators:
         body = _insert_thousand_separators(body)
@@ -9173,6 +9273,9 @@ def generate_newspaper(data, cfg, history=None):
     use_sep = st.get("number_format") == "arabic"
     masthead = call_deepseek(build_masthead_messages(data, st), cfg).strip()
     masthead = strip_approx(_desinicize_text(masthead, data))
+    masthead = _normalize_masthead(masthead, data)
+    mh_lines = [ln.strip() for ln in masthead.split("\n") if ln.strip()]
+    masthead_meta = mh_lines[1] if len(mh_lines) >= 2 else None
     m = re.search(r"《([^《》]+)》", masthead)
     paper_name = m.group(1) if m else None
     section_cfg = dict(cfg)
@@ -9190,7 +9293,8 @@ def generate_newspaper(data, cfg, history=None):
             text = call_deepseek(msg, section_cfg).strip()
             body = _normalize_section_text(text, title, use_separators=use_sep,
                                            paper_name=paper_name, data=data,
-                                           source_cap=source_cap)
+                                           source_cap=source_cap,
+                                           masthead_meta=masthead_meta)
             body = _insert_byline(body, byline_line(data, key))
             ph = _SECTION_CHART_PLACEHOLDERS.get(key)
             if ph:
