@@ -132,52 +132,6 @@ def _known_speakers(bible):
     return sorted(names, key=len, reverse=True)
 
 
-def _normalize_dialogue_line(line, speakers):
-    """步骤 4: 将台词行统一规范为 `**角色**（神态）：台词` 或 `**角色**：台词`。"""
-    s = line.strip()
-    m = _BOLD_DIALOGUE_RE.match(s)
-    if m:
-        who = m.group(1).strip()
-        paren = (m.group(2) or "").strip()
-        speech = m.group(3).strip()
-        # 处理角色名内部已附带半角括号的情况: **阿瑟(画外音)**
-        who = who.replace("(", "（").replace(")", "）")
-        if paren:
-            return f"**{who}**（{paren}）：{speech}"
-        return f"**{who}**：{speech}"
-
-    for sp in speakers:
-        if not s.startswith(sp):
-            continue
-        rest = s[len(sp):]
-        # 允许 `角色（画外音）（低声）：台词` 或 `角色（低声）：台词` 或 `角色：台词`
-        m2 = re.match(
-            r"^\s*(?:[（(](画外音|旁白|电话音|广播声)[）)])?\s*"
-            r"(?:[（(]([^）)]+)[）)])?\s*[：:]\s*(.+)$",
-            rest,
-        )
-        if m2:
-            tag = (m2.group(1) or "").strip()
-            paren = (m2.group(2) or "").strip()
-            speech = m2.group(3).strip()
-            who = f"{sp}（{tag}）" if tag else sp
-            if paren:
-                return f"**{who}**（{paren}）：{speech}"
-            return f"**{who}**：{speech}"
-    return s
-
-
-def _normalize_slug_body(body_text, medium):
-    """规整场次头分隔符为 `·`，保持景别/地点/时段清爽统一。"""
-    parts = [p.strip() for p in re.split(r"\s*[·•—\-/／]+\s*", body_text.strip()) if p.strip()]
-    if medium == "stage":
-        joined = " · ".join(parts)
-        if not joined.startswith("舞台布景"):
-            joined = "舞台布景：" + joined
-        return joined
-    return " · ".join(parts) if parts else body_text.strip()
-
-
 def _normalize_script_body(sliced_text, bible):
     """步骤 3–6: 三幕剧情梗概正文归一化（幕标题、默片字幕卡、去杂讯与排版清洗）。"""
     out_lines = []

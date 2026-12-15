@@ -121,19 +121,17 @@ def _load_pack(name):
 
 def reload_slogan_packs():
     """清空语料缓存并重新加载（供热更新/单测使用）。"""
-    global SPECIAL_LAW_SLOGANS, _MOVEMENT_FLAVOR_DECLARATIONS, _GOVT_LAW_FALLBACK_NAME, _IDEAL_POLITY_SLOGANS
+    global SPECIAL_LAW_SLOGANS, _MOVEMENT_FLAVOR_DECLARATIONS, _GOVT_LAW_FALLBACK_NAME
     _PACK_CACHE.clear()
     SPECIAL_LAW_SLOGANS = _load_pack("special_laws").get("laws") or {}
     _MOVEMENT_FLAVOR_DECLARATIONS = _load_pack("movement_identities").get("declarations") or {}
     _GOVT_LAW_FALLBACK_NAME = _load_pack("polity_and_crisis").get("govt_fallback_names") or {}
-    _IDEAL_POLITY_SLOGANS = _load_pack("polity_and_crisis").get("ideal_polity") or {}
 
 
-# 模块级导出（向后兼容既有单测与外部引用）
+# 模块级导出（供单测与外部引用）
 SPECIAL_LAW_SLOGANS = _load_pack("special_laws").get("laws") or {}
 _MOVEMENT_FLAVOR_DECLARATIONS = _load_pack("movement_identities").get("declarations") or {}
 _GOVT_LAW_FALLBACK_NAME = _load_pack("polity_and_crisis").get("govt_fallback_names") or {}
-_IDEAL_POLITY_SLOGANS = _load_pack("polity_and_crisis").get("ideal_polity") or {}
 
 # 18 条精选 timed_modifiers 动态事件叙事短语（屏蔽开局默认/纯数值噪音）
 MOVEMENT_EVENT_IGNORE = {

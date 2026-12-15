@@ -10290,7 +10290,7 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
             + _pool_pop_text(rep_pid, rep, ctx, loc, unit=unit, snap=snap)
         )
     rep_ck = culture_id_to_key(rep.get("culture")) if rep is not None and rep.get("culture") is not None else None
-    _tm_off = snap.get("official_languages") or _journal.official_languages_from_cultures(snap.get("cultures") or [])
+    _tm_off = _journal.official_languages_from_cultures(snap.get("cultures") or [])
     _tm_lang = _journal.language_relation_text(rep_ck, _tm_off, show_same=False)
     if _tm_lang:
         movement_lines.append(f"当地运动群体语言：{_tm_lang}。")
@@ -10835,7 +10835,7 @@ def _pool_service_data(melted, snap, ctx, rnd, country, cid, data):
         incorporated=st_incorp, compact=True, loc=loc) + "。")
     if wf_tot > 0:
         classroom.append(f"该州识字率约{min(100, int(round(lit_tot / wf_tot * 100)))}%。")
-    _srv_off = snap.get("official_languages") or _journal.official_languages_from_cultures(snap.get("cultures") or [])
+    _srv_off = _journal.official_languages_from_cultures(snap.get("cultures") or [])
     _srv_off_zh = "、".join(x["zh"] for x in _srv_off if x.get("zh"))
     if _srv_off_zh:
         classroom.append(f"学堂与公署通行官方语言：{_srv_off_zh}。")
@@ -11383,11 +11383,9 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
         if ch_names and (ch_names.get("lower") or ch_names.get("upper")):
             ch_bits = []
             if ch_names.get("upper"):
-                us = snap.get("upper_house_seats")
-                ch_bits.append(f"{ch_names['upper']}" + (f"（约{us}席）" if us else ""))
+                ch_bits.append(ch_names["upper"])
             if ch_names.get("lower") and _journal.has_elections(snap):
-                ls = snap.get("legislature_seats")
-                ch_bits.append(f"{ch_names['lower']}" + (f"（约{ls}席）" if ls else ""))
+                ch_bits.append(ch_names["lower"])
             if ch_bits:
                 lead.append("代议机构：" + "与".join(ch_bits) + "。")
     except Exception:
@@ -11465,7 +11463,7 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
 
     # ---------- 2. gate: 选民门槛与族群政力卡 ----------
     gate = [f"记者本次探访{st_zh}。"]
-    _vt_off = snap.get("official_languages") or _journal.official_languages_from_cultures(snap.get("cultures") or [])
+    _vt_off = _journal.official_languages_from_cultures(snap.get("cultures") or [])
     _vt_off_zh = "、".join(x["zh"] for x in _vt_off if x.get("zh"))
     if _vt_off_zh:
         gate.append(f"选票、名册与选举公告通行官方语言：{_vt_off_zh}。")
@@ -12043,7 +12041,7 @@ def _pool_letters_data(melted, snap, ctx, rnd, country, cid, data):
     sps = state_pops.get(sid) or []
     isl_ck = None
     if sps:
-        _lt_off = snap.get("official_languages") or _journal.official_languages_from_cultures(snap.get("cultures") or [])
+        _lt_off = _journal.official_languages_from_cultures(snap.get("cultures") or [])
         sampled = rnd.sample(sps, min(2, len(sps)))
         for pid, o in sampled:
             island.append("- " + _pool_pop_text(pid, o, ctx, loc,
@@ -17629,7 +17627,7 @@ def _build_migration_pkg(melted, snap, ctx, rnd, country, cid, data,
                 focus_cul_key = culture_id_to_key(focus_cul_id)
                 focus_cul_zh = culture_id_to_name(focus_cul_id)
             mig_lines.append("【移民代表切片】" + _pool_pop_text(mpid, mpo, ctx, loc, unit=unit, snap=snap))
-            _off_langs = snap.get("official_languages") or _journal.official_languages_from_cultures(snap.get("cultures") or [])
+            _off_langs = _journal.official_languages_from_cultures(snap.get("cultures") or [])
             _mp_ck = culture_id_to_key(mpo.get("culture")) if mpo.get("culture") is not None else focus_cul_key
             _mp_lang = _journal.language_relation_text(_mp_ck, _off_langs, show_same=False)
             if _mp_lang:
@@ -17757,7 +17755,7 @@ def _build_migration_pkg(melted, snap, ctx, rnd, country, cid, data,
         law_bits.append("移民控制：" + _law_guide.render_law_note(mig_l, loc=loc))
     if law_bits:
         assim_lines.append("【现行制度背景】" + "；".join(law_bits) + "。")
-    _off_langs = snap.get("official_languages") or _journal.official_languages_from_cultures(snap.get("cultures") or [])
+    _off_langs = _journal.official_languages_from_cultures(snap.get("cultures") or [])
     _off_lang_zh = "、".join(x["zh"] for x in _off_langs if x.get("zh"))
     if _off_lang_zh:
         assim_lines.append(f"国家官方语言：{_off_lang_zh}。")
@@ -19896,10 +19894,8 @@ def build_journal_data(snap):
         if isinstance(c, dict) and c.get("name"):
             prim.append(c["name"])
     data["primary_cultures"] = prim or None
-    data["official_languages"] = (
-        snap.get("official_languages")
-        or _journal.official_languages_from_cultures(snap.get("cultures") or prim)
-    )
+    data["official_languages"] = _journal.official_languages_from_cultures(
+        snap.get("cultures") or prim)
     # 存档直读: laws 只含本年度变化的法律 (新施行 + 废除), 另附 enacted/repealed 明细
     data["laws"] = snap.get("laws") or []
     data["laws_enacted"] = snap.get("laws_enacted") or []
@@ -24159,7 +24155,6 @@ def _local_enterprise_name(state_zh, good_key):
     return f"{state_zh}{suffix}"
 
 
-_STOCK_OHLC_SPREAD = 0.10  # 兼容旧口径: 年K线影线最大随机幅度 (±10%, 仅旧路径回退用)
 _STOCK_NOISE_SPREAD = 0.05   # 价值模型年度确定性扰动 (±5%)
 _STOCK_MARGIN_REF = 0.10     # 盈利水平加成基准利润率 (10%)
 _STOCK_FUND_CLAMP = 0.45     # 基本面年增长钳制 (与年涨跌同宽 ±45%)
@@ -24267,12 +24262,6 @@ def _attach_turnover(name, year, monthly, cfg=None):
         if c is not None:
             prev = c
     return monthly
-
-
-def _stock_ohlc(name, year, open_, close_):
-    """兼容旧接口: 仅返回年K四值 (由月K聚合而来, 与 _stock_monthly_ohlc 一致)。"""
-    annual, _monthly = _stock_monthly_ohlc(name, year, open_, close_)
-    return annual
 
 
 def _safe_growth(cur, prev, fallback=0.0):
