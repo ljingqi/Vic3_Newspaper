@@ -219,14 +219,11 @@ def _load_sphere_map():
 def resolve_sphere(ctx_data):
     """解析国家文化圈（west / sinic / islam / other），缺省返回 None。
 
-    优先级：ctx['sphere'] / ctx['culture_sphere'] → ctx['player_tag'] 查 country_sphere.json。
+    按 ctx['player_tag'] 查 country_sphere.json。
     """
     if not isinstance(ctx_data, dict):
         return None
-    sp = (ctx_data.get("sphere") or ctx_data.get("culture_sphere") or "").strip().lower()
-    if sp in ("west", "sinic", "islam", "other"):
-        return sp
-    tag = (ctx_data.get("player_tag") or ctx_data.get("tag") or "").strip().upper()
+    tag = (ctx_data.get("player_tag") or "").strip().upper()
     if tag:
         found = _load_sphere_map().get(tag)
         if found in ("west", "sinic", "islam", "other"):
@@ -303,33 +300,12 @@ def _clean_polity_name(govt_zh, govt_law):
 
 
 def resolve_ideology_key(mv):
-    """三级回查运动的 ideology_key，兼容不含 ideology_key 的旧快照。"""
+    """返回运动存档中的 ideology_key（立场表 ideologies 内的有效键）。"""
     if not isinstance(mv, dict):
         return None
-    db = _load_stances()
-    ideologies = db.get("ideologies") or {}
     ikey = mv.get("ideology_key")
-    if ikey and ikey in ideologies:
+    if ikey and ikey in (_load_stances().get("ideologies") or {}):
         return ikey
-    mtype = mv.get("type") or ""
-    ideo_zh = (mv.get("ideology") or "").strip()
-    if ideo_zh:
-        cands = (db.get("ideology_zh_to_keys") or {}).get(ideo_zh) or []
-        if len(cands) == 1:
-            return cands[0]
-        if cands:
-            stem = mtype.replace("movement_", "")
-            for c in cands:
-                if stem and stem in c:
-                    return c
-            for c in cands:
-                if "_movement" in c:
-                    return c
-            return cands[0]
-    minfo = (db.get("movements") or {}).get(mtype) or {}
-    default_key = minfo.get("ideology")
-    if default_key and default_key in ideologies:
-        return default_key
     return None
 
 
@@ -570,28 +546,11 @@ def _oppose_law_slogan(law_key, *, mode="repeal_active", ideal_law=None,
 
 
 def _infer_culture_zh(mv):
-    if mv.get("culture_zh"):
-        return mv["culture_zh"]
-    nm = (mv.get("name") or "").strip()
-    for suf in ("民族主义运动", "分离主义运动", "自治运动", "维权运动", "运动"):
-        if nm.endswith(suf) and len(nm) > len(suf):
-            return nm[:-len(suf)].strip()
-    return ""
+    return (mv.get("culture_zh") or "").strip()
 
 
-def _infer_religion_zh(mv, ctx):
-    if mv.get("religion_zh"):
-        return mv["religion_zh"]
-    mtype = mv.get("type") or ""
-    if mtype == "movement_hindu_nationalist":
-        return "印度教"
-    if mtype == "movement_muslim_nationalist":
-        return "伊斯兰教"
-    nm = (mv.get("name") or "").strip()
-    for suf in ("传统主义运动", "民族主义运动", "复兴运动", "运动"):
-        if nm.endswith(suf) and len(nm) > len(suf):
-            return nm[:-len(suf)].strip()
-    return ctx.get("state_religion") or ""
+def _infer_religion_zh(mv):
+    return (mv.get("religion_zh") or "").strip()
 
 
 def _primary_cultures_of(ctx):
@@ -864,7 +823,7 @@ def _p1_candidates(mv, lg_map, ikey, ctx, rnd, *, year=0, base_seed=0, sphere=No
             out.append(("p1_rel_keep", _pick_variant(pool, year, base_seed, "p1_rel_keep")))
 
     elif mtype in ("movement_religious_minority", "movement_hindu_nationalist", "movement_muslim_nationalist"):
-        rel = _infer_religion_zh(mv, ctx) or "本教"
+        rel = _infer_religion_zh(mv) or "本教"
         rmin_pack = ident_pack.get("religious_minority") or {}
         if mtype == "movement_hindu_nationalist":
             out.append(("p1_hindu", _pick_variant(rmin_pack.get("hindu"), year, base_seed, "p1_hindu")))
@@ -1060,12 +1019,6 @@ def _p3_label_and_limit(mv, ctx, *, aligned_with_regime=False, max_count=None):
     rad = float(mv.get("radicalism") or 0.0)
     managed = mv.get("managed_status")  # "promoted" | "suppressed" | None
     speech = ctx.get("free_speech_law") or ""
-    if not speech:
-        al = set(ctx.get("active_laws") or [])
-        if "law_outlawed_dissent" in al:
-            speech = "law_outlawed_dissent"
-        elif "law_censorship" in al:
-            speech = "law_censorship"
     speech_suppressed = speech in ("law_outlawed_dissent", "law_censorship")
 
     if activism == "武斗" or (cw and rad >= 0.5):
@@ -1116,7 +1069,7 @@ def movement_slogans(mv, ctx_data, *, max_count=None, seed_tag=""):
     """计算单个政治运动的 (标签, 口号列表)。
 
     确定性输出：同一 (year, country_id, mv.id, seed_tag) 始终产生完全一致结果。
-    支持通过 ctx_data['sphere'] 或 ctx_data['player_tag'] 自动叠加文化圈风味。
+    支持通过 ctx_data['player_tag'] 自动叠加文化圈风味。
     """
     if not isinstance(mv, dict):
         return "", []
@@ -1279,31 +1232,20 @@ def _parse_start_year_month(date_str):
 
 
 def compute_movement_yoy_fields(moves, prev_moves, report_year=None):
-    """基于上一年政治运动列表，为本年每条运动原地补充跨年对比与新萌发字段。
-
-    兼容老快照（prev_moves 可为空或不含 managed_status）。
-    """
+    """基于上一年政治运动列表，为本年每条运动原地补充跨年对比与新萌发字段。"""
     if not isinstance(moves, list):
         return
     has_prev = isinstance(prev_moves, list) and len(prev_moves) > 0
     prev_by_id = {}
-    prev_by_sig = {}
     for pm in (prev_moves or []):
-        if not isinstance(pm, dict):
-            continue
-        if pm.get("id") is not None:
+        if isinstance(pm, dict) and pm.get("id") is not None:
             prev_by_id[pm["id"]] = pm
-        sig = (pm.get("type"), pm.get("culture"), pm.get("religion"))
-        if sig not in prev_by_sig:
-            prev_by_sig[sig] = pm
 
     for mv in moves:
         if not isinstance(mv, dict):
             continue
         cur_ms = mv.get("managed_status")
         pm = prev_by_id.get(mv.get("id"))
-        if pm is None:
-            pm = prev_by_sig.get((mv.get("type"), mv.get("culture"), mv.get("religion")))
 
         if has_prev and pm is not None:
             prev_ms = pm.get("managed_status")
@@ -1394,7 +1336,7 @@ def describe_govt_stance(mv, active_laws=None, *, include_means=True):
         "suppressed": "正遭当局打压",
         "promoted": "正获当局扶持",
     }
-    head = head_map.get(sc) or head_map.get(ms) or ""
+    head = head_map.get(sc) or ""
     if not head:
         return ""
     if include_means and ms in ("suppressed", "promoted") and sc not in ("suppression_lifted", "promotion_ended"):
@@ -1501,7 +1443,7 @@ def format_movement_events(mv, limit=2):
     for e in ordered:
         if not isinstance(e, dict):
             continue
-        ph = (e.get("phrase") or e.get("zh") or "").strip()
+        ph = (e.get("phrase") or "").strip()
         if not ph or ph in seen:
             continue
         seen.add(ph)

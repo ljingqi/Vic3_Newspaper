@@ -75,7 +75,7 @@ def test_t1_p0_five_tenses():
     # 特殊高危法律在审阻击：绝不出现「废除/破除/重开/恢复」
     mv_lab = {
         "id": 2, "type": "movement_labor", "name": "劳工运动",
-        "ideology": "无产阶级主义者", "ideology_key": "ideology_proletarian_movement",
+        "ideology": "无产阶级主义者", "ideology_key": "ideology_labor_movement",
         "activism": "抗议", "radicalism": 0.65,
     }
     for bad_law in ("law_outlawed_dissent", "law_combination_acts", "law_anti_strike_laws"):
@@ -196,7 +196,8 @@ def test_t4_managed_status_linkage():
     # ② suppressed + law_secret_police + 抗议 -> 事实含密探，标签含查禁/地下，口号含反压迫槽位
     mv_sup_sp = {
         "id": 2, "type": "movement_labor", "name": "劳工运动",
-        "ideology": "无产阶级主义者", "activism": "抗议", "radicalism": 0.65,
+        "ideology": "无产阶级主义者", "ideology_key": "ideology_labor_movement",
+        "activism": "抗议", "radicalism": 0.65,
         "managed_status": "suppressed", "status_change": "newly_suppressed",
     }
     ctx_sp = {"year": 1850, "country_id": 1, "active_laws": ["law_secret_police", "law_combination_acts"]}
@@ -380,14 +381,6 @@ def test_t6_consumers_and_prompt_gating():
     brief_np = PE.compose_newspaper_brief("politics", sig_np)
     check(sig_np["has_mv_govt_action"] and "扶持或查禁" in brief_np["brief"],
           f"报纸 politics 有打压事实时应挂载正向张力引导: {brief_np['brief']}")
-
-    # 7) 兼容老快照（教宗国2 1864，无 managed_status/leaders/events）
-    papal_path = os.path.join(ROOT, "output", "教宗国2", "data", "raw_1864.json")
-    if os.path.isfile(papal_path):
-        with open(papal_path, encoding="utf-8") as f:
-            p64 = json.load(f)
-        p_txt = J.render_politics(p64)
-        check("打倒教廷！" in p_txt, f"老快照 1864 教宗国2 兼容回归失败:\n{p_txt}")
 
 
 def main():

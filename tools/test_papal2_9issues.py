@@ -158,7 +158,7 @@ def test_7_movement_slogans():
 
     # P0-F1: 支持的法律被政府撤回 -> 重提<法律>
     mv_lab = {"id": 2, "type": "movement_labor", "name": "劳工运动",
-              "ideology": "无产阶级主义者", "ideology_key": "ideology_proletarian_movement",
+              "ideology": "无产阶级主义者", "ideology_key": "ideology_labor_movement",
               "activism": "不满", "radicalism": 0.35}
     ctx_f = {
         "year": 1875, "country_id": 61, "player": "意大利", "govt_zh": "共和国",
@@ -186,7 +186,8 @@ def test_7_movement_slogans():
 
     # P1-A: 反对当前政体 -> 打倒<政体>！；中立政体不误喊打倒
     mv_rad = {"id": 4, "type": "movement_radical", "name": "激进主义运动",
-              "ideology": "激进主义者", "activism": "抗议", "radicalism": 0.55}
+              "ideology": "激进主义者", "ideology_key": "ideology_radical_movement",
+              "activism": "抗议", "radicalism": 0.55}
     ctx_theo = {
         "year": 1864, "country_id": 61, "player": "天国", "govt_zh": "教廷",
         "govt_law": "law_theocracy", "active_laws": ["law_theocracy", "law_censorship"],
@@ -195,7 +196,8 @@ def test_7_movement_slogans():
     check("打倒教廷！" in sl_rad, f"激进派在教廷下应喊「打倒教廷！」: {sl_rad}")
 
     mv_reac = {"id": 5, "type": "movement_reactionary", "name": "反动主义运动",
-               "ideology": "反动主义者", "activism": "抗议", "radicalism": 0.55}
+               "ideology": "反动主义者", "ideology_key": "ideology_reactionary_movement",
+               "activism": "抗议", "radicalism": 0.55}
     _, sl_reac = MS.movement_slogans(mv_reac, ctx_sup)
     check(all("打倒法西斯国家" not in s for s in sl_reac),
           f"反动派对法团国家为中立，不应喊打倒法西斯国家: {sl_reac}")
@@ -213,20 +215,11 @@ def test_7_movement_slogans():
     mtypes = sorted((db.get("movements") or {}).keys())
     check(len(mtypes) == 41, f"期望 41 种政治运动，实得 {len(mtypes)}")
     for i, mt in enumerate(mtypes):
-        mv = {"id": 100 + i, "type": mt, "name": f"测试{mt}", "activism": "抗议", "radicalism": 0.6}
+        ideo_key = ((db.get("movements") or {}).get(mt) or {}).get("ideology")
+        mv = {"id": 100 + i, "type": mt, "name": f"测试{mt}",
+              "ideology_key": ideo_key, "activism": "抗议", "radicalism": 0.6}
         _, sls = MS.movement_slogans(mv, ctx_theo)
         check(bool(sls), f"运动 {mt} 未生成口号")
-
-    # 报纸政界动态接入（教宗国2 1864 / 1926）
-    d64 = _load_papal_raw(1864)
-    if d64:
-        pol64 = J.render_politics(d64)
-        check("打倒教廷！" in pol64, f"1864 报纸政界动态应为抗议激进运动注入「打倒教廷！」:\n{pol64}")
-    d26 = _load_papal_raw(1926)
-    if d26:
-        pol26 = J.render_politics(d26)
-        check("脱离意大利，法兰西人独立自由！" in pol26,
-              f"1926 报纸政界动态应为武斗法兰西分离运动注入口号:\n{pol26}")
 
 
 def test_8_law_withdrawn():
