@@ -728,6 +728,116 @@ def test_mapi_state_local_prices():
     check(bool(t_old) and "衣物每件" in t_old, f"旧快照 dev_pct 回退失败: {t_old}")
 
 
+def test_macro_wan_formatting():
+    import prompt_engine as pe
+    d = _base_data()
+    d["currency"] = "法郎"
+    d["exchange_rates"] = {"法郎": 1.0, "英镑": 1.0}
+    d["gdp"] = 433_612_261
+    d["pop"] = 1_999_541
+    d["price_index"] = {"index": 102.0, "real_gdp": 425_110_000, "inflation": 2.0, "base_year": 1836}
+    d["fiscal"] = {
+        "annual": {"revenue": 158_766_073, "expense": 144_380_437, "balance": 14_385_636},
+        "balance_pct_gdp": 3.3,
+    }
+    d["trade"] = {"status": "出超", "balance_value": 1_047_453}
+    ov = journal.render_overview(d)
+    check("4亿3,361万法郎" in ov, f"头版 GDP 应走万位: {ov}")
+    check("200万人" in ov, f"头版人口应走万位: {ov}")
+    check("216法郎86生丁" in ov, f"头版人均 GDP 应保留主辅币: {ov}")
+    ec = journal.render_econ(d)
+    check("4亿3,361万法郎" in ec and "200万人" in ec, f"经济栏 GDP/人口应走万位: {ec}")
+    check("4亿2,511万法郎" in ec, f"经济栏实际 GDP 应走万位: {ec}")
+    check("岁入1亿5,877万法郎" in ec and "岁出1亿4,438万法郎" in ec and "盈余1,439万法郎" in ec,
+          f"经济栏国家财政应走万位: {ec}")
+    check("顺差额105万法郎" in ec, f"经济栏外贸差额应走万位: {ec}")
+    # 战事死伤与耗资万位
+    d["last_year_wars"] = [{
+        "id": 1, "start_date": "1837.2.12", "ended": False, "player_involved": True,
+        "participants": [
+            {"id": 1, "name": "大不列颠", "definition": "GBR", "side": "initiator", "primary": True, "rank": "great_power"},
+            {"id": 2, "name": "大清", "definition": "CHI", "side": "target", "primary": True, "rank": "unrecognized_major_power"},
+        ],
+        "casualties_by_side": {"initiator": 0.32374, "target": 1.81609},
+        "costs_by_side": {"initiator": 2_442_756, "target": 37_257_578},
+    }]
+    wa = journal.render_war(d)
+    check("3.2万人" in wa and "18万人" in wa, f"战事死伤应走万位: {wa}")
+    check("244万" in wa and "3,726万" in wa, f"战事耗资应走万位: {wa}")
+    # 无金额板块示例剥离应适配新万位模板
+    stripped = pe._MONEY_NUM_EXAMPLE_RE.sub("", "（如2亿9,804万{CURRENCY}、196万人、8.65%）")
+    check("{CURRENCY}" not in stripped and "196万人" in stripped, f"无金额示例剥离失败: {stripped}")
+    check(journal._insert_thousand_separators("1027亿4292万法郎") == "1,027亿4,292万法郎",
+          "千分位兜底应同时支持万与亿")
+
+
+def test_marginal_ig_and_pop_fuzzy_quantifiers():
+    d = _base_data()
+    d["pop"] = 2_000_000
+    d["interest_groups"] = [
+        {"id": 1, "name": "ig_landowners", "definition": "ig_landowners",
+         "clout_pct": 68.5, "in_government": True, "influence_type": "influential",
+         "is_marginal": False, "leader_name": "地主首领", "leader_ideology": "传统主义者"},
+        {"id": 2, "name": "ig_armed_forces", "definition": "ig_armed_forces",
+         "clout_pct": 16.3, "in_government": False, "influence_type": "neutral",
+         "is_marginal": False, "leader_name": "军队首领", "leader_ideology": "威权主义者"},
+        {"id": 3, "name": "ig_rural_folk", "definition": "ig_rural_folk",
+         "clout_pct": 2.2, "in_government": False, "influence_type": "marginal",
+         "is_marginal": True, "leader_name": "乡村首领", "leader_ideology": "温和主义者"},
+        {"id": 4, "name": "ig_trade_unions", "definition": "ig_trade_unions",
+         "clout_pct": 0.4, "in_government": False,
+         "leader_name": "工会首领", "leader_ideology": "温和主义者"},
+    ]
+    pol = journal.render_politics(d)
+    check("地主" in pol and "军队" in pol, f"政界应保留非边缘 IG: {pol}")
+    check("乡村民众" not in pol and "工会" not in pol, f"政界不应纳入边缘 IG: {pol}")
+    # 采样人群政治阵营保留边缘 IG，但百分比改为自然模糊量词
+    pop_obj = {
+        "sol": 8.1,
+        "interest_groups": [
+            {"name": "ig_rural_folk", "pct_of_workforce": 6.0},
+            {"name": "ig_trade_unions", "pct_of_workforce": 55.0},
+            {"name": "ig_armed_forces", "pct_of_workforce": 15.0},
+        ],
+        "unaffiliated_pct": 24.0,
+    }
+    pop_lines = "\n".join(journal._render_pop_igs(pop_obj, d))
+    check("乡村民众" in pop_lines and "工会" in pop_lines, f"采样人群应保留边缘 IG: {pop_lines}")
+    check("%" not in pop_lines, f"采样人群政治阵营应使用模糊量词而非百分比: {pop_lines}")
+    check("少数" in pop_lines and "过半" in pop_lines and "一些" in pop_lines,
+          f"模糊量词分档应生效: {pop_lines}")
+    # 极高无政治阵营与低占比分档
+    pop_obj2 = {
+        "sol": 8.0,
+        "interest_groups": [{"name": "ig_rural_folk", "pct_of_workforce": 2.0}],
+        "unaffiliated_pct": 90.0,
+    }
+    pop_lines2 = "\n".join(journal._render_pop_igs(pop_obj2, d))
+    check("极少数" in pop_lines2 and "绝大多数" in pop_lines2 and "%" not in pop_lines2,
+          f"低占比与高无阵营模糊量词异常: {pop_lines2}")
+    # 存档角色 flags 女性识别验证 (含无模板随机女性与大写模板历史女性)
+    import json
+    import journal_save as js
+    blob = json.dumps({
+        "character_manager": {
+            "database": {
+                "101": {"first_name": "Ranavalona", "last_name": "Hova", "country": 472,
+                        "flags": ["female", "historical"], "template": "MAD_ranavalona_hova"},
+                "102": {"first_name": "Galina", "last_name": "Khan", "country": 472,
+                        "flags": ["female", "noble"]},
+                "103": {"first_name": "Andriamanely", "last_name": "Hova", "country": 472,
+                        "flags": ["noble"]},
+            }
+        }
+    }, separators=(",", ":")).encode("utf-8")
+    chars = js._player_characters(blob, 472)
+    check(chars[101]["is_female"] is True, "带 flags=['female'] 的历史女王应判为女性")
+    check(chars[102]["is_female"] is True, "无模板但带 flags=['female'] 的随机角色应判为女性")
+    check(chars[103]["is_female"] is False, "无 female 标记的男性角色应判为男性")
+    ri = js._ruler_info(blob, 472, 101, "gov_absolute_kingdom", chars=chars)
+    check(ri["is_female"] is True and ri["title"] == "女王", f"梅里纳女王头衔应为女王: {ri}")
+
+
 def main():
     for fn in (test_empty_diplo, test_section_header_once, test_full_name_dedup,
                test_history_table, test_ownership_skip, test_migration_lines,
@@ -745,7 +855,9 @@ def main():
                test_ruler_inspection_and_ownership,
                test_dynamic_section_system_prompt,
                test_labour_suffrage_civil_war_and_regen,
-               test_mapi_state_local_prices):
+               test_mapi_state_local_prices,
+               test_macro_wan_formatting,
+               test_marginal_ig_and_pop_fuzzy_quantifiers):
         print(f"[{fn.__name__}]")
         fn()
     if FAIL:

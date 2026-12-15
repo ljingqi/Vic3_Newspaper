@@ -1340,7 +1340,7 @@ def _facts_minister(m, data):
     ruler = m.get("ruler") or {}
     names = journal.chamber_names(data)
     total = journal.upper_house_seats((data or {}).get("pop"))
-    seats = journal.ig_seat_map((data or {}).get("interest_groups") or [], total)
+    seats = journal.ig_seat_map(journal.active_interest_groups((data or {}).get("interest_groups")), total)
     lines = []
     if ruler and ruler.get("name"):
         line = (f"统治者{ruler['name']}，头衔{ruler.get('title') or '未知'}，"
@@ -1382,7 +1382,7 @@ def _facts_decrees(m, data):
     ruler = m.get("ruler") or {}
     if ruler.get("activity"):
         lines.append(f"统治者活动：{journal._normalize_ruler_activity(ruler['activity'])}")
-    igs = data.get("interest_groups") or []
+    igs = journal.active_interest_groups(data.get("interest_groups"))
     if igs:
         names = journal.chamber_names(data)
         total = journal.upper_house_seats(data.get("pop"))

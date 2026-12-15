@@ -1991,6 +1991,28 @@ def has_elections(data):
     return bool((data.get("election") or {}).get("parties"))
 
 
+def is_marginal_ig(g):
+    """判定利益集团是否为边缘集团。
+    优先读存档权威字段 is_marginal / influence_type;
+    兼容无该字段的旧快照时按 Victoria 3 边缘化门槛 clout_pct < 5.0 兜底。"""
+    if not isinstance(g, dict):
+        return True
+    if g.get("in_government"):
+        return False
+    if "is_marginal" in g:
+        return bool(g["is_marginal"])
+    it = g.get("influence_type")
+    if it is not None:
+        return it == "marginal"
+    clout = g.get("clout_pct")
+    return isinstance(clout, (int, float)) and clout < 5.0
+
+
+def active_interest_groups(igs):
+    """过滤掉边缘利益集团，返回具备政治影响力的非边缘利益集团列表。"""
+    return [g for g in (igs or []) if not is_marginal_ig(g)]
+
+
 def ig_seat_map(igs, total):
     """Seats per interest group, keyed by IG name, largest-remainder method."""
     return _remainder_seats(igs, total, "clout_pct")
@@ -2071,8 +2093,9 @@ def render_overview(data, history=None):
     L.append(f"【国家】{full}  【都城】{capital}  【政体】{govt_zh}  【日期】{fmt_cn_date(data.get('date'))}")
     unit = data.get("currency") or "英镑"
     gdp_v = data.get('gdp', '未知')
-    gdp_s = _fm(data, gdp_v) if isinstance(gdp_v, (int, float)) else str(gdp_v)
-    L.append(f"- GDP：{gdp_s}；人口：{data.get('pop', '未知')}；生活水平：{data.get('sol', '未知')};识字率：{data.get('literacy', '未知')}")
+    gdp_s = _fm_wan(data, gdp_v) if isinstance(gdp_v, (int, float)) else str(gdp_v)
+    pop_s = _fpop_wan(data.get('pop', '未知'))
+    L.append(f"- GDP：{gdp_s}；人口：{pop_s}；生活水平：{data.get('sol', '未知')};识字率：{data.get('literacy', '未知')}")
     if isinstance(gdp_v, (int, float)) and isinstance(data.get('pop'), (int, float)) \
             and data['pop'] > 0:
         L.append(f"- 人均GDP：约{_fm(data, gdp_v / data['pop'])}/年")
@@ -2374,17 +2397,17 @@ def render_war(data, history=None):
                 label = f"{side_label}（{'、'.join(sns)}）"
             bits = []
             if cas is not None:
-                # 存档伤亡为小数，按十万人口口径还原为实际人数
+                # 存档伤亡为小数，按十万人口口径还原为实际人数，万以上走万位格式
                 people = int(round(cas * 100000))
-                bits.append(f"死伤约{people}人")
+                bits.append(f"死伤约{format_wan_number(people, '人')}")
             if cost is not None:
                 tag = _side_tag(side_key)
                 side_cur = currency_unit(tag=tag) if tag else unit
                 if side_cur != unit:
-                    bits.append(f"耗资约{_fm(data, cost, side_cur)}"
-                                f"（折合约{_fm(data, cost)}）")
+                    bits.append(f"耗资约{_fm_wan(data, cost, side_cur)}"
+                                f"（折合约{_fm_wan(data, cost)}）")
                 else:
-                    bits.append(f"耗资约{_fm(data, cost)}")
+                    bits.append(f"耗资约{_fm_wan(data, cost)}")
             if bits:
                 side_parts.append(label + "，".join(bits))
         if side_parts:
@@ -2395,9 +2418,9 @@ def render_war(data, history=None):
             bits = []
             if cas is not None:
                 people = int(round(cas * 100000))
-                bits.append(f"双方死伤约{people}人")
+                bits.append(f"双方死伤约{format_wan_number(people, '人')}")
             if cost:
-                bits.append(f"耗资约{_fm(data, cost)}")
+                bits.append(f"耗资约{_fm_wan(data, cost)}")
             if bits:
                 tail.append("，".join(bits))
         support = _war_support_lines(w, _save_version_at_least(data, 1, 15))
@@ -2954,12 +2977,33 @@ def _fm(data, v, currency=None):
     return format_money(v, unit, _fx_rate(data, unit))
 
 
+def _fm_wan(data, v, currency=None):
+    """游戏镑宏观大额 → 按汇率换算后精确到万位的亿万分段表述 (format_money_wan)。"""
+    unit = currency or data.get("currency") or DEFAULT_CURRENCY
+    return format_money_wan(v, unit, _fx_rate(data, unit))
+
+
 def _gbp_text(data, v):
     """游戏镑数值 → 「…英镑」文本; format_money 的短名「镑」补全为「英镑」。"""
     txt = _fm(data, v, "英镑")
     if "英镑" not in txt and "镑" in txt:
         txt = txt.replace("镑", "英镑", 1)
     return txt
+
+
+def _gbp_wan_text(data, v):
+    """游戏镑宏观大额 → 万位「…英镑」文本; 短名「镑」补全为「英镑」。"""
+    txt = _fm_wan(data, v, "英镑")
+    if "英镑" not in txt and "镑" in txt:
+        txt = txt.replace("镑", "英镑", 1)
+    return txt
+
+
+def _fpop_wan(v):
+    """宏观人口大数 → 万位中文量级表述 (如 200万人 / 4.6万人 / 8,420人)。"""
+    if isinstance(v, (int, float)):
+        return format_wan_number(v, "人")
+    return str(v) if v is not None else "未知"
 
 
 def _yoy_delta(prev, cur):
@@ -3285,10 +3329,10 @@ def _fiscal_lines(data):
     pct = abs(fiscal.get("balance_pct_gdp") or 0)
     if balance:
         word = "盈余" if balance > 0 else "赤字"
-        head = (f"- 国家财政：岁入{_fm(data, revenue)}，岁出{_fm(data, expense)}，"
-                f"{word}{_fm(data, abs(balance))}，占GDP{pct:.1f}%")
+        head = (f"- 国家财政：岁入{_fm_wan(data, revenue)}，岁出{_fm_wan(data, expense)}，"
+                f"{word}{_fm_wan(data, abs(balance))}，占GDP{pct:.1f}%")
     else:
-        head = (f"- 国家财政：岁入{_fm(data, revenue)}，岁出{_fm(data, expense)}，"
+        head = (f"- 国家财政：岁入{_fm_wan(data, revenue)}，岁出{_fm_wan(data, expense)}，"
                 "收支相抵")
     lines = [head]
     revenue_bits = revenue_share_bits(fiscal)
@@ -3350,11 +3394,11 @@ def _trade_lines(data):
     head = f"- 对外贸易：{status}"
     if isinstance(balance, (int, float)):
         kind = "顺差额" if status == "出超" else "逆差额"
-        local = _fm(data, balance)
+        local = _fm_wan(data, balance)
         if (data.get("currency") or "英镑") == "英镑":
             head += f"，{kind}{local}。"
         else:
-            head += f"，{kind}{local}（折合{_gbp_text(data, balance)}）。"
+            head += f"，{kind}{local}（折合{_gbp_wan_text(data, balance)}）。"
     lines = [head]
 
     def _top(items, direction):
@@ -3377,7 +3421,7 @@ def render_econ(data, history=None):
     prev = (history[-1] or {}) if history else {}
     gdp = data.get('gdp', '未知')
     unit = data.get("currency") or "英镑"
-    gdp_line = f"- GDP：{_fm(data, gdp) if isinstance(gdp, (int, float)) else gdp}"
+    gdp_line = f"- GDP：{_fm_wan(data, gdp) if isinstance(gdp, (int, float)) else gdp}"
     # 同比按「主币金额」口径: 两年各自按当年汇率换算后相比 (与正文列出的
     # 两个 GDP 数值同源), 汇率年际漂移计入增幅
     gdp_pct = None
@@ -3390,7 +3434,7 @@ def render_econ(data, history=None):
         gdp_line += f"（比去年同期{'增长' if gdp_pct >= 0 else '减少'}{abs(gdp_pct):.1f}%）"
     L.append(gdp_line)
     pop = data.get('pop', '未知')
-    pop_line = f"- 人口：{pop}"
+    pop_line = f"- 人口：{_fpop_wan(pop)}"
     pop_pct = _yoy_pct(prev.get("pop"), pop if isinstance(pop, (int, float)) else None)
     if pop_pct is not None:
         pop_line += f"（比去年同期{'增长' if pop_pct >= 0 else '减少'}{abs(pop_pct):.1f}%）"
@@ -3463,7 +3507,7 @@ def render_econ(data, history=None):
             show = True
         if show:
             if isinstance(gdp, (int, float)) and isinstance(pi.get("real_gdp"), (int, float)):
-                rg = f"- 实际GDP（按{_price_index_base_note(data)}价格）：约{_fm(data, pi['real_gdp'])}"
+                rg = f"- 实际GDP（按{_price_index_base_note(data)}价格）：约{_fm_wan(data, pi['real_gdp'])}"
                 if isinstance(gdp, (int, float)) and gdp > 0 and pi["real_gdp"] > 0:
                     gap = (gdp / pi["real_gdp"] - 1.0) * 100.0
                     if abs(gap) < 0.05:
@@ -4013,7 +4057,7 @@ def render_politics(data, history=None):
                  "国有建筑强制私有化引发朝野激烈博弈，且政府行政机构扩编近乎停滞（-95%）")
     elif bk.get("in_default"):
         L.append("- 财政违约与政局压力：国库陷入违约危机，朝野围绕减支加税与债务处置展开激烈争论")
-    igs = data.get("interest_groups") or []
+    igs = active_interest_groups(data.get("interest_groups"))
     names = chamber_names(data)
     upper_seats = upper_house_seats(data.get("pop"))
     upper_map = ig_seat_map(igs, upper_seats) if upper_seats else {}
@@ -4697,8 +4741,27 @@ def _render_pop_politics(obj, data=None):
     return L
 
 
+def _pct_fuzzy_label(pct):
+    """占比百分比 → 自然模糊量词（不含「约」，供采样人群政治阵营表述）。"""
+    if pct >= 80:
+        return "绝大多数"
+    if pct >= 60:
+        return "大部分"
+    if pct >= 52:
+        return "过半"
+    if pct >= 43:
+        return "半数左右"
+    if pct >= 28:
+        return "不少"
+    if pct >= 12:
+        return "一些"
+    if pct >= 4:
+        return "少数"
+    return "极少数"
+
+
 def _render_pop_igs(obj, data=None):
-    """该 POP 的政治阵营: 吸引力前三的利益集团 (占劳动力比例) + 无政治阵营。
+    """该 POP 的政治阵营: 吸引力前三的利益集团 (模糊量词，保留边缘 IG) + 无政治阵营。
     兼容旧存档数据 (仅单一 interest_group 字段)。
     data 提供时附各集团所属党派 (数据来自存档 parties 结构解析, 见 journal_save)。"""
     L = []
@@ -4716,16 +4779,21 @@ def _render_pop_igs(obj, data=None):
             pct = g.get("pct_of_workforce") if isinstance(g, dict) else None
             party = ig_map.get(key)
             party_s = f"，隶属{party}" if party else ""
-            segs.append(f"{nm}（{pct:.0f}%{party_s}）"
-                        if isinstance(pct, (int, float)) else nm)
+            if isinstance(pct, (int, float)):
+                segs.append(f"{nm}（{_pct_fuzzy_label(pct)}{party_s}）")
+            elif party:
+                segs.append(f"{nm}（隶属{party}）")
+            else:
+                segs.append(nm)
         line = "- 政治阵营：该人群前三利益集团为" + "、".join(segs)
         una = obj.get("unaffiliated_pct")
         if isinstance(una, (int, float)) and una >= 0.5:
+            una_lbl = _pct_fuzzy_label(una)
             sol_v = obj.get("sol")
             if una >= 55 and isinstance(sol_v, (int, float)) and sol_v < 13:
-                line += f"，其余约{una:.0f}%为无政治阵营（多数人为生计奔忙而未入党派）"
+                line += f"，其余{una_lbl}为无政治阵营（多数人为生计奔忙而未入党派）"
             else:
-                line += f"，其余约{una:.0f}%为无政治阵营"
+                line += f"，其余{una_lbl}为无政治阵营"
         L.append(line)
     elif obj.get("interest_group"):
         ig = obj.get("interest_group")
@@ -4733,7 +4801,7 @@ def _render_pop_igs(obj, data=None):
         ig_line = f"- 利益集团（政治倾向占比最高）：{ig_nm}"
         share_pct = ig.get("share_pct") if isinstance(ig, dict) else None
         if isinstance(share_pct, (int, float)):
-            ig_line += f"（占该群体政治倾向约{share_pct:.1f}%）"
+            ig_line += f"（在该群体政治倾向中占{_pct_fuzzy_label(share_pct)}）"
         L.append(ig_line)
     return L
 
@@ -9619,11 +9687,11 @@ def _normalize_section_text(text, title, use_separators=False, paper_name=None,
     return body
 
 def _insert_thousand_separators(text):
-    """给阿拉伯数字串补千分位分隔符(提示词的兜底): 46077267 -> 46,077,267; 2186万 -> 2,186万。
+    """给阿拉伯数字串补千分位分隔符(提示词的兜底): 46077267 -> 46,077,267; 2186万 -> 2,186万; 1027亿 -> 1,027亿。
     只处理纯整数串, 不碰小数/百分比/4位年份(如 1861), 已带分隔符的也不重复处理。"""
     text = re.sub(r"(?<![\d,])(\d{5,})(?![\d,])",
                   lambda m: format(int(m.group(1)), ","), text)
-    text = re.sub(r"(?<![\d,])(\d{4})(?=万)",
+    text = re.sub(r"(?<![\d,])(\d{4})(?=[万亿])",
                   lambda m: format(int(m.group(1)), ","), text)
     return text
 

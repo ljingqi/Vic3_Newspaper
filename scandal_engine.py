@@ -628,6 +628,21 @@ def _build_single_item(
     }
 
 
+def _is_marginal_ig(g):
+    """判定利益集团是否为边缘集团（边缘 IG 影响力过低，不进入政客花边池）。"""
+    if not isinstance(g, dict):
+        return True
+    if g.get("in_government"):
+        return False
+    if "is_marginal" in g:
+        return bool(g["is_marginal"])
+    it = g.get("influence_type")
+    if it is not None:
+        return it == "marginal"
+    clout = g.get("clout_pct")
+    return isinstance(clout, (int, float)) and clout < 5.0
+
+
 def _prev_year_scandal_entities(history, data, cfg):
     """粗略识别上一年若带同类静态高危特质的领袖，供跨年冷静期使用（纯只读）。"""
     if not history or not isinstance(history, list):
@@ -635,9 +650,11 @@ def _prev_year_scandal_entities(history, data, cfg):
     prev = history[-1]
     if not isinstance(prev, dict):
         return set()
-    # 只记录上一年高优先级带 A/B 特质的政客 id/姓名，避免无限递归
+    # 只记录上一年高优先级带 A/B 特质的非边缘政客 id/姓名，避免无限递归
     out = set()
     for g in (prev.get("interest_groups") or []):
+        if _is_marginal_ig(g):
+            continue
         if isinstance(g, dict) and (g.get("leader_trait_keys") or g.get("leader_traits")):
             tks = _normalize_trait_keys(g.get("leader_trait_keys"), g.get("leader_traits"))
             hits = _evaluate_signals(tks, g.get("leader_timed_modifiers"), g.get("ig_timed_modifiers"))
@@ -730,7 +747,7 @@ def build_politics_scandals(data, history=None, cfg=None, *, ig_name_fn=None):
             pol_cands.append(r_item)
 
     for g in (data.get("interest_groups") or [])[:8]:
-        if not isinstance(g, dict):
+        if _is_marginal_ig(g):
             continue
         lname = str(g.get("leader_name") or "").strip()
         if not lname or lname in seen_pol_names:

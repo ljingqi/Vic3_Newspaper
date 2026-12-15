@@ -74,8 +74,8 @@ def main():
     # ---- 3. 贸易差额: 本币 + 英镑, 不写倍数 ----
     trade_line = journal._trade_lines(DATA)[0]
     check("贸易差额为逆差额", "逆差额" in trade_line, True)
-    check("贸易差额本币", "383,562,151法郎" in trade_line, True)
-    check("贸易差额英镑", "19,970,096英镑" in trade_line, True)
+    check("贸易差额本币", "3亿8,356万法郎" in trade_line, True)
+    check("贸易差额英镑", "1,997万英镑" in trade_line, True)
     check("贸易不写倍数", "倍" in trade_line, False)
     fallback = journal._trade_lines({"trade": {"status": "出超"}})[0]
     check("无金额只写状态", fallback, "- 对外贸易：出超")

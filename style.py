@@ -132,7 +132,7 @@ NEWSPAPER_STYLES = {
         ),
         "number_format": "chinese",
         "number_guide": (
-            "大数一律用汉字数字（如「四千六百零七万七千二百六十七」），"
+            "大数一律用汉字数字，按资料所记量级书写（如「四千六百零八万」），"
             "百分比等现代度量可用阿拉伯数字（如 69.45%）。"
         ),
         "section_titles": {
@@ -168,7 +168,7 @@ NEWSPAPER_STYLES = {
             "使用简体中文与 Markdown。行文中以「本报」指代本报刊名。"
         ),
         "econ_guide": (
-            "经济栏由国家统计局年度统计公报起笔，开门点出国民生产总值（如46,077,267{CURRENCY}）、"
+            "经济栏由国家统计局年度统计公报起笔，开门点出国民生产总值（如4,608万{CURRENCY}）、"
             "财政收支与总体物价走势。其后接续工业生产、农业收成、职工收入与日用百货供销，"
             "以平实笔触讲清宏观账目与民生冷暖。"
         ),
@@ -178,7 +178,7 @@ NEWSPAPER_STYLES = {
         ),
         "number_format": "arabic",
         "number_guide": (
-            "一律使用阿拉伯数字并加千分位分隔符（如 46,077,267 {CURRENCY}、21,862,816 人、69.45%）。"
+            "一律采用阿拉伯数字，按资料所记量级与分节单位书写并保留千分位分隔符（如2亿9,804万{CURRENCY}、196万人、69.45%）。"
         ),
         "section_titles": {
             "headline": "今日要闻",
@@ -223,7 +223,7 @@ NEWSPAPER_STYLES = {
         ),
         "number_format": "arabic",
         "number_guide": (
-            "一律使用阿拉伯数字并加千分位分隔符（如 46,077,267 {CURRENCY}、21,862,816 人、69.45%）。"
+            "一律采用阿拉伯数字，按资料所记量级与分节单位书写并保留千分位分隔符（如2亿9,804万{CURRENCY}、196万人、69.45%）。"
         ),
         "section_titles": {
             "headline": "要闻",
@@ -269,7 +269,7 @@ NEWSPAPER_STYLES = {
         ),
         "number_format": "chinese",
         "number_guide": (
-            "大数一律用汉字数字（如「四千六百零七万七千二百六十七」），"
+            "大数一律用汉字数字，按资料所记量级书写（如「四千六百零八万」），"
             "百分比等现代度量可用阿拉伯数字（如 69.45%）。"
         ),
         "section_titles": {
@@ -882,7 +882,7 @@ MODERNITY_TIERS = {
         ),
         "number_format": "chinese",
         "number_guide": (
-            "大数一律用汉字数字（如「四千六百零七万七千二百六十七」），"
+            "大数一律用汉字数字，按资料所记量级书写（如「四千六百零八万」），"
             "百分比等现代度量可用阿拉伯数字（如 69.45%）。"
         ),
         "section_titles": {
@@ -928,7 +928,7 @@ MODERNITY_TIERS = {
         ),
         "number_format": "chinese",
         "number_guide": (
-            "大数一律用汉字数字（如「四千六百零七万七千二百六十七」），"
+            "大数一律用汉字数字，按资料所记量级书写（如「四千六百零八万」），"
             "百分比等现代度量可用阿拉伯数字（如69.45%）。"
         ),
         "section_titles": {
@@ -974,7 +974,7 @@ MODERNITY_TIERS = {
         ),
         "number_format": "arabic",
         "number_guide": (
-            "一律使用阿拉伯数字并加千分位分隔符（如46,077,267{CURRENCY}、21,862,816人、69.45%）。"
+            "一律采用阿拉伯数字，按资料所记量级与分节单位书写并保留千分位分隔符（如2亿9,804万{CURRENCY}、196万人、69.45%）。"
         ),
         "section_titles": {
             "headline": "今日要闻",
@@ -1019,7 +1019,7 @@ MODERNITY_TIERS = {
         ),
         "number_format": "arabic",
         "number_guide": (
-            "一律使用阿拉伯数字并加千分位分隔符（如46,077,267{CURRENCY}、21,862,816人、69.45%）。"
+            "一律采用阿拉伯数字，按资料所记量级与分节单位书写并保留千分位分隔符（如2亿9,804万{CURRENCY}、196万人、69.45%）。"
         ),
         "section_titles": {
             "headline": "要闻",
@@ -1064,7 +1064,7 @@ MODERNITY_TIERS = {
         ),
         "number_format": "arabic",
         "number_guide": (
-            "一律使用阿拉伯数字并加千分位分隔符（如46,077,267{CURRENCY}、21,862,816人、69.45%）。"
+            "一律采用阿拉伯数字，按资料所记量级与分节单位书写并保留千分位分隔符（如2亿9,804万{CURRENCY}、196万人、69.45%）。"
         ),
         "section_titles": {
             "headline": "本期焦点",
@@ -1178,8 +1178,8 @@ def ganzhi_calendar_rule(year=None):
     return "纪年以干支岁次书写，可并注西历年份，日期依本期所记书写。"
 
 _ARABIC_NUMBER_GUIDE = (
-    "一律使用阿拉伯数字并加千分位分隔符"
-    "（如27,515,352{CURRENCY}、621,211人、8.65%）。"
+    "一律采用阿拉伯数字，按资料所记量级与分节单位书写并保留千分位分隔符"
+    "（如2亿9,804万{CURRENCY}、196万人、8.65%）。"
 )
 
 # 政体称谓句: 共和政体用总统/内阁/法令, 君主政体用君主/王室/敕令,
@@ -1202,7 +1202,7 @@ _SPHERE_TITLES = {
                      "政令称「法令」「公告」「御前会议决议」，"),
     },
     SPHERE_OTHER: {
-        "monarchy": ("称君主与首领为「国王」「苏丹」「酋长」「可汗」「长老」，并以敬辞，"
+        "monarchy": ("依资料所记头衔称呼君主与首领（如国王、女王、苏丹、酋长、可汗、长老等），并以敬辞，"
                      "政令称「敕令」「公告」「议事会决议」，"),
         "republic": ("称政府为「内阁」「各部」，"
                      "政令称「法令」「公告」「议事会决议」，"),
@@ -1568,8 +1568,8 @@ def resolve_newspaper_style(data, cfg=None):
         tmpl["masthead"] = tot["masthead"]
         tmpl["number_format"] = "arabic"
         tmpl["number_guide"] = (
-            "一律使用阿拉伯数字并加千分位分隔符（如46,077,267{CURRENCY}、"
-            "21,862,816人、69.45%）。"
+            "一律采用阿拉伯数字，按资料所记量级与分节单位书写并保留千分位分隔符"
+            "（如2亿9,804万{CURRENCY}、196万人、69.45%）。"
         )
         stance = tot["stance"]
     vote = DOP_NOTES.get(dop, "")

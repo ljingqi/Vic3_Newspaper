@@ -207,6 +207,41 @@ def main():
     check(sigs["has_politician_scandal"] and sigs["has_agitator_scandal"], "prompt_engine 准确识别双落点信号")
     check(not forbid.search(brief), f"politics 写作要旨零负向词: {brief}")
 
+    print("[5b] 边缘利益集团不进政客花边池（政治运动不受影响）")
+    d_marg = _base_data(
+        interest_groups=[
+            {
+                "id": 10, "name": "ig_landowners", "definition": "ig_landowners",
+                "clout_pct": 68.5, "in_government": True, "influence_type": "influential",
+                "is_marginal": False, "leader_id": 2010, "leader_name": "地主首领",
+                "leader_trait_keys": [], "leader_traits": [],
+                "leader_timed_modifiers": [], "ig_timed_modifiers": [],
+                "leader_is_female": False, "influencing_movements": [],
+            },
+            {
+                "id": 11, "name": "ig_trade_unions", "definition": "ig_trade_unions",
+                "clout_pct": 0.4, "in_government": False, "influence_type": "marginal",
+                "is_marginal": True, "leader_id": 2011, "leader_name": "边缘工会首领",
+                "leader_trait_keys": ["scandalous", "hedonist"], "leader_traits": ["丑闻缠身", "享乐主义者"],
+                "leader_timed_modifiers": ["embroiled_in_scandal"], "ig_timed_modifiers": ["forced_disappearance_modifier"],
+                "leader_is_female": False, "influencing_movements": [9001],
+            },
+            {
+                "id": 12, "name": "ig_petty_bourgeoisie", "definition": "ig_petty_bourgeoisie",
+                "clout_pct": 0.7, "in_government": False,
+                "leader_id": 2012, "leader_name": "旧快照边缘小市民首领",
+                "leader_trait_keys": ["scandalous", "cruel"], "leader_traits": ["丑闻缠身", "残暴"],
+                "leader_timed_modifiers": ["embroiled_in_scandal"], "ig_timed_modifiers": [],
+                "leader_is_female": False, "influencing_movements": [],
+            },
+        ],
+    )
+    res_marg = SE.build_politics_scandals(d_marg, cfg={"scandal_news_enabled": True})
+    pol_names_marg = {x["name"] for x in res_marg["politicians"]}
+    check("边缘工会首领" not in pol_names_marg, "is_marginal=True 工会首领不得进政客花边池")
+    check("旧快照边缘小市民首领" not in pol_names_marg, "旧快照 clout_pct<5% 边缘首领不得进政客花边池")
+    check(9001 in res_marg["movements"], "过滤边缘 IG 不影响政治运动鼓动者花边池")
+
     print("[6] 法兰西 44 年存量 raw_*.json 全量离线回放")
     fra_dir = os.path.join(ROOT, "output", "法兰西", "data")
     if os.path.isdir(fra_dir):
@@ -223,7 +258,7 @@ def main():
                 if SE.is_movement_suppressed(mv) and not SE.has_movement_leaders(mv):
                     assert mv.get("id") not in res["movements"], f"{fn} 无鼓动者被打压运动不应产出花边"
                     sup_no_leader_skipped += 1
-        check(len(files) == 44, f"法兰西 44 年存量快照回放零异常 (pol_hits={pol_hits}, mov_hits={mov_hits}, 无鼓动者打压跳过={sup_no_leader_skipped})")
+        check(len(files) >= 44, f"法兰西 {len(files)} 年存量快照回放零异常 (pol_hits={pol_hits}, mov_hits={mov_hits}, 无鼓动者打压跳过={sup_no_leader_skipped})")
 
     print(f"\n汇总: 失败 {len(FAIL)} 项")
     sys.exit(1 if FAIL else 0)

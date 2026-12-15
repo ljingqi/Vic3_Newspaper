@@ -1014,8 +1014,8 @@ def extract_year_studio_context(raw, mag=None):
 
     # 3. 当年真实人物 / 微史背景客串池
     figures = []
-    for idx, g in enumerate(_safe_list(raw.get("interest_groups"))[:6]):
-        if not isinstance(g, dict) or not g.get("leader_name"):
+    for idx, g in enumerate(_safe_list(raw.get("interest_groups"))[:8]):
+        if not isinstance(g, dict) or J.is_marginal_ig(g) or not g.get("leader_name"):
             continue
         ig_zh = J.ig_zh(g.get("name"), g.get("definition"))
         status = "执政集团" if g.get("in_government") else "在野集团"

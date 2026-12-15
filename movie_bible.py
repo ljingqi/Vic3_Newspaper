@@ -740,7 +740,7 @@ def _pick_conflict_axis(rnd, raw, mag, history, year):
         scores["constitutional_crisis"] += 2.5
     if _safe_dict(raw.get("election")).get("parties"):
         scores["constitutional_crisis"] += 1.8
-    if any(isinstance(g, dict) and not g.get("in_government")
+    if any(isinstance(g, dict) and not J.is_marginal_ig(g) and not g.get("in_government")
            and g.get("approval_state") in ("angry", "unhappy")
            for g in _safe_list(raw.get("interest_groups"))):
         scores["constitutional_crisis"] += 1.2
@@ -1300,7 +1300,8 @@ def _build_cast_and_relations(rnd, axis, raw, mag, anchor_state, anchor_hub, his
     # 宪政/谍战/言论轴可吸收真实利益集团领袖（保持同国政坛真实感）
     if axis in ("constitutional_crisis", "censor_and_press") and _safe_list(raw.get("interest_groups")):
         igs = [g for g in _safe_list(raw.get("interest_groups"))
-               if isinstance(g, dict) and g.get("leader_name") and g["leader_name"] not in banned_names]
+               if isinstance(g, dict) and not J.is_marginal_ig(g)
+               and g.get("leader_name") and g["leader_name"] not in banned_names]
         if igs:
             g0 = rnd.choice(igs[:4])
             antag_name = _clean_text(g0["leader_name"])

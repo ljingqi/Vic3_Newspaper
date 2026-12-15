@@ -1476,7 +1476,7 @@ _INTERVIEW_SECTIONS = frozenset(("family", "peer", "unemployed"))
 _PERSON_FACT_GUIDE_SECTIONS = frozenset((
     "politics", "war", "society", "epidemic", "family", "peer", "unemployed",
 ))
-_MONEY_NUM_EXAMPLE_RE = re.compile(r"46,077,267\s*\{CURRENCY\}、")
+_MONEY_NUM_EXAMPLE_RE = re.compile(r"[0-9,亿万]+\s*\{CURRENCY\}、")
 _GENERIC_MONEY_RE = re.compile(
     r"[\d一二三四五六七八九十百千万亿]+(?:\.\d+)?(?:万|亿)?"
     r"(?:英镑|镑|法郎|马克|比索|美元|卢布|里拉|盾|克朗|日元|银元|银圆|两|元|分|便士|先令|生丁|戈比)"

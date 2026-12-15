@@ -4729,8 +4729,12 @@ def _player_characters(data, country_id):
                 tz = _clean_loc_name(loc.get(tk, ""), loc) if loc.get(tk) else ""
                 if tz and any("\u4e00" <= ch <= "\u9fff" for ch in tz) and tz not in traits_zh:
                     traits_zh.append(tz)
+            flags = obj.get("flags") or ()
             tpl_name = obj.get("template")
-            is_female = bool(tpl_name and tpl_name in _load_female_templates())
+            is_female = (
+                (isinstance(flags, list) and "female" in flags)
+                or bool(tpl_name and tpl_name in _load_female_templates())
+            )
             chars[int(m.group(1))] = {
                 "name": nm or None,
                 "first_name": str(obj.get("first_name") or "") or None,
@@ -4848,23 +4852,32 @@ def _load_female_templates():
             with open(os.path.join(CHARACTER_TEMPLATES_DIR, fn), encoding="utf-8",
                       errors="replace") as fp:
                 txt = fp.read()
-            for m in re.finditer(r"\b([a-z0-9_]+)\s*=\s*\{", txt):
+            clean = re.sub(r"#[^\n]*", "", txt)
+            n = len(clean)
+            pos = 0
+            top_re = re.compile(r"\b([A-Za-z0-9_]+)\s*=\s*\{")
+            while pos < n:
+                m = top_re.search(clean, pos)
+                if not m:
+                    break
                 key = m.group(1)
-                i = txt.find("{", m.start())
+                i = m.end() - 1
                 depth = 0
                 j = i
-                while j < len(txt):
-                    c = txt[j]
+                while j < n:
+                    c = clean[j]
                     if c == "{":
                         depth += 1
                     elif c == "}":
                         depth -= 1
                         if depth == 0:
-                            body = txt[i + 1:j]
+                            body = clean[i + 1:j]
                             if re.search(r"\bfemale\s*=\s*yes\b", body):
                                 names.add(key)
+                            j += 1
                             break
                     j += 1
+                pos = j if j > i else i + 1
     except Exception:
         pass
     _FEMALE_TEMPLATES_CACHE = names
@@ -4890,7 +4903,7 @@ def _ruler_title(gov_key, is_female=False):
 def _ruler_info(data, country_id, ruler_id, gov_key, chars=None):
     """用与利益集团首领相同的方式解析统治者: 姓名 / 意识形态 / 在位状态 / 头衔,
     以及文化 / 宗教 / 家乡(均中文, 供政界动态按非主流背景介绍)。
-    头衔由政体键决定; 性别仅对历史角色模板可判 (存档无性别字段, 随机角色默认男性)。"""
+    头衔由政体键与性别决定; 性别优先取存档 flags 的 female 标记, 回退查历史角色模板。"""
     if ruler_id is None:
         return None
     if chars is None:
@@ -4900,7 +4913,7 @@ def _ruler_info(data, country_id, ruler_id, gov_key, chars=None):
         return None
     loc = _load_loc_all()
     lideo = ch.get("ideology")
-    is_female = (ch.get("template") or "") in _load_female_templates()
+    is_female = bool(ch.get("is_female")) or ((ch.get("template") or "") in _load_female_templates())
     title = _ruler_title(gov_key, is_female=is_female)
     name = ch.get("name") or None
     regnal = ch.get("regnal_number")
@@ -11302,7 +11315,7 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
     ctx.enrich_pops_acceptance(pops, country, laws, state_ids=state_ids)
     by_state, bmap, bobjs = ctx.buildings_index(state_ids)
     gm = build_goods_map()
-    igs = snap.get("interest_groups") or []
+    igs = [g for g in (snap.get("interest_groups") or []) if not _is_marginal_ig(g)]
     ig_slots = _country_ig_slots(melted, cid)
     el = snap.get("election") or {}
     const_corpus = _journal._load_constitution_corpus()
@@ -18270,7 +18283,7 @@ def build_magazine_data(melted, snap, folder, year, ctx=None,
     data["war_states"] = war_states
 
     # 大臣 (执政利益集团) 与统治者
-    igs = snap.get("interest_groups") or []
+    igs = [g for g in (snap.get("interest_groups") or []) if not _is_marginal_ig(g)]
     data["cabinet"] = [g for g in igs if g.get("in_government")]
     ri = snap.get("ruler_info") or {}
     data["ruler"] = {
@@ -19250,7 +19263,7 @@ def _assemble_ruler_activity(melted, snap, country_id, buildings_index=None,
     states = snap.get("states") or []
     inc_states = _incorporated_states(snap)
     capital = snap.get("capital") or ""
-    igs = snap.get("interest_groups") or []
+    igs = [g for g in (snap.get("interest_groups") or []) if not _is_marginal_ig(g)]
     active_laws = set(snap.get("active_laws") or snap.get("laws") or [])
     div = _pool_division_label(snap)
     loc = _load_loc_all()
@@ -22280,6 +22293,22 @@ def _extract_election(melted, cid, igs):
     }
 
 
+def _is_marginal_ig(g):
+    """判定利益集团是否为边缘集团: 优先读存档权威 is_marginal / influence_type,
+    兼容无该字段的旧快照时按 Victoria 3 边缘化门槛 clout_pct < 5.0 兜底。"""
+    if not isinstance(g, dict):
+        return True
+    if g.get("in_government"):
+        return False
+    if "is_marginal" in g:
+        return bool(g["is_marginal"])
+    it = g.get("influence_type")
+    if it is not None:
+        return it == "marginal"
+    clout = g.get("clout_pct")
+    return isinstance(clout, (int, float)) and clout < 5.0
+
+
 def _extract_interest_groups(data, player_id, chars=None):
     """从 interest_groups.database 提取玩家全部利益集团。
     返回按 clout 降序的 [{name, definition, clout_pct, in_government, approval_state,
@@ -22318,6 +22347,9 @@ def _extract_interest_groups(data, player_id, chars=None):
         if (isinstance(obj, dict) and obj.get("country") == player_id
                 and obj.get("definition")):
             clout = obj.get("clout")
+            in_gov = bool(obj.get("in_government"))
+            inf_type = obj.get("influence_type") or "marginal"
+            is_marginal = (inf_type == "marginal") and (not in_gov)
             leader = chars.get(obj.get("leader")) if obj.get("leader") is not None else None
             lideo = (leader or {}).get("ideology")
             approval = obj.get("approval")
@@ -22326,7 +22358,9 @@ def _extract_interest_groups(data, player_id, chars=None):
                 "name": obj.get("name") or obj.get("definition"),
                 "definition": obj.get("definition"),
                 "clout_pct": round(clout * 100, 1) if isinstance(clout, (int, float)) else None,
-                "in_government": bool(obj.get("in_government")),
+                "in_government": in_gov,
+                "influence_type": inf_type,
+                "is_marginal": is_marginal,
                 "approval_state": obj.get("approval_state"),
                 "approval_band": _ig_approval_band(approval),
                 # 党派: 存档 ig.party 字段 → parties 结构块内索引 → 模板中文名
