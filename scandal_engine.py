@@ -32,7 +32,6 @@ _MOTIF_NAMES = (
 )
 
 _PACK_CACHE = {}
-_ZH_TO_KEY_CACHE = None
 
 
 def _load_pack(name):
@@ -51,22 +50,7 @@ def _load_pack(name):
 
 def reload_scandal_packs():
     """清空缓存（供单测与热更新）。"""
-    global _ZH_TO_KEY_CACHE
     _PACK_CACHE.clear()
-    _ZH_TO_KEY_CACHE = None
-
-
-def _zh_to_trait_key():
-    """由 traits_catalog 构建 {中文特质名: trait_key} 逆查表，兼容存量旧 raw_*.json。"""
-    global _ZH_TO_KEY_CACHE
-    if _ZH_TO_KEY_CACHE is None:
-        cat = _load_pack("traits_catalog").get("traits") or {}
-        _ZH_TO_KEY_CACHE = {
-            str(meta.get("zh")): k
-            for k, meta in cat.items()
-            if isinstance(meta, dict) and meta.get("zh")
-        }
-    return _ZH_TO_KEY_CACHE
 
 
 def _det_int(seed_str):
@@ -104,16 +88,12 @@ def _resolve_sphere(data):
 def _is_islamic_context(data, sphere):
     if sphere == "islam":
         return True
-    rel = str((data or {}).get("religion") or (data or {}).get("state_religion") or "").lower()
-    return any(w in rel for w in ("sunni", "shiite", "shia", "ibadi", "islam", "逊尼", "什叶", "伊斯兰"))
+    rel = str((data or {}).get("religion") or "").lower()
+    return any(w in rel for w in ("sunni", "shiite", "shia", "ibadi", "islam"))
 
 
 def _has_parliament(data):
     dop = str((data or {}).get("dop_law") or "")
-    if dop in ("law_autocracy", "law_oligarchy", "law_elder_council"):
-        return False
-    if (data or {}).get("election"):
-        return True
     return dop in (
         "law_landed_voting", "law_wealth_voting", "law_census_voting",
         "law_universal_suffrage", "law_single_party_state", "law_technocracy",
@@ -123,18 +103,14 @@ def _has_parliament(data):
 def _effective_free_speech_law(data):
     """返回有效言论自由法律键；一党制按异议非法口径运行。"""
     data = data or {}
-    active = set(data.get("active_laws") or [])
     dop = str(data.get("dop_law") or "")
-    if dop == "law_single_party_state" or "law_single_party_state" in active:
+    if dop == "law_single_party_state":
         return "law_outlawed_dissent"
     fs = data.get("free_speech_law")
     policy = _load_pack("law_policy")
     laws_map = policy.get("laws") or {}
     if fs in laws_map:
         return fs
-    for lk in (data.get("laws") or []):
-        if lk in laws_map:
-            return lk
     return policy.get("default_law") or "law_right_of_assembly"
 
 
@@ -147,27 +123,17 @@ def detect_scandal_tone(data):
 
 def _is_monarchy_or_theocracy(data):
     gl = str((data or {}).get("govt_law") or "")
-    if gl in ("law_monarchy", "law_theocracy"):
-        return True
-    gk = str((data or {}).get("govt_key") or "").lower()
-    return any(w in gk for w in ("monarchy", "empire", "kingdom", "shogunate", "theocracy", "caliphate", "papacy"))
+    return gl in ("law_monarchy", "law_theocracy", "law_social_monarchy")
 
 
-def _normalize_trait_keys(trait_keys=None, traits_zh=None):
-    """合并英文 trait_keys 与中文 traits（旧快照逆查），返回去重后的 trait_key 列表。"""
+def _normalize_trait_keys(trait_keys=None):
+    """返回去重后的 trait_key 列表。"""
     out = []
     seen = set()
     for tk in (trait_keys or []):
         if isinstance(tk, str) and tk and tk not in seen:
             seen.add(tk)
             out.append(tk)
-    rev = _zh_to_trait_key()
-    for tz in (traits_zh or []):
-        if isinstance(tz, str) and tz in rev:
-            tk = rev[tz]
-            if tk not in seen:
-                seen.add(tk)
-                out.append(tk)
     return out
 
 
@@ -187,19 +153,7 @@ def is_movement_suppressed(mv):
         return False
     if mv.get("managed_status") == "suppressed":
         return True
-    if mv.get("status_change") in ("newly_suppressed", "still_suppressed", "flipped_to_suppressed"):
-        return True
-    cat = _load_pack("traits_catalog")
-    sup_evs = set(cat.get("suppression_mv_events") or ())
-    for ev in (mv.get("events") or []):
-        if isinstance(ev, dict) and ev.get("key") in sup_evs and ev.get("is_new", True):
-            return True
-    for ld in (mv.get("leaders") or []):
-        if isinstance(ld, dict):
-            for mk in (ld.get("timed_modifiers") or []):
-                if mk == "agitator_exiled_modifier":
-                    return True
-    return False
+    return mv.get("status_change") in ("newly_suppressed", "still_suppressed", "flipped_to_suppressed")
 
 
 def is_politician_suppressed(ig, data, suppressed_mv_ids=None, suppressed_leader_ids=None):
@@ -215,7 +169,7 @@ def is_politician_suppressed(ig, data, suppressed_mv_ids=None, suppressed_leader
         if mk == "agitator_exiled_modifier":
             return True
     lid = ig.get("leader_id")
-    if lid is not None and suppressed_leader_ids and lid in suppressed_leader_ids:
+    if suppressed_leader_ids and lid is not None and lid in suppressed_leader_ids:
         return True
     if not ig.get("in_government"):
         fs = _effective_free_speech_law(data)
@@ -634,13 +588,7 @@ def _is_marginal_ig(g):
         return True
     if g.get("in_government"):
         return False
-    if "is_marginal" in g:
-        return bool(g["is_marginal"])
-    it = g.get("influence_type")
-    if it is not None:
-        return it == "marginal"
-    clout = g.get("clout_pct")
-    return isinstance(clout, (int, float)) and clout < 5.0
+    return bool(g.get("is_marginal"))
 
 
 def _prev_year_scandal_entities(history, data, cfg):
@@ -653,15 +601,14 @@ def _prev_year_scandal_entities(history, data, cfg):
     # 只记录上一年高优先级带 A/B 特质的非边缘政客 id/姓名，避免无限递归
     out = set()
     for g in (prev.get("interest_groups") or []):
-        if _is_marginal_ig(g):
+        if not isinstance(g, dict) or _is_marginal_ig(g):
             continue
-        if isinstance(g, dict) and (g.get("leader_trait_keys") or g.get("leader_traits")):
-            tks = _normalize_trait_keys(g.get("leader_trait_keys"), g.get("leader_traits"))
-            hits = _evaluate_signals(tks, g.get("leader_timed_modifiers"), g.get("ig_timed_modifiers"))
-            if hits and hits[0].get("tier") in ("A", "B"):
-                ek = str(g.get("leader_id") or g.get("leader_name") or "")
-                if ek:
-                    out.add(ek)
+        tks = _normalize_trait_keys(g.get("leader_trait_keys"))
+        hits = _evaluate_signals(tks, g.get("leader_timed_modifiers"), g.get("ig_timed_modifiers"))
+        if hits and hits[0].get("tier") in ("A", "B"):
+            lid = g.get("leader_id")
+            if lid is not None:
+                out.add(str(lid))
     return out
 
 
@@ -715,10 +662,10 @@ def build_politics_scandals(data, history=None, cfg=None, *, ig_name_fn=None):
     pol_cands = []
     seen_pol_names = set()
 
-    ruler_name = str(data.get("ruler_display") or data.get("ruler") or "").strip()
-    if ruler_name and not ruler_name.startswith("（统治者 id"):
+    ruler_name = str(data.get("ruler_display") or "").strip()
+    if ruler_name:
         r_title = str(data.get("ruler_title") or "元首").strip() or "元首"
-        r_tks = _normalize_trait_keys(data.get("ruler_trait_keys"), data.get("ruler_traits"))
+        r_tks = _normalize_trait_keys(data.get("ruler_trait_keys"))
         r_mods = list(data.get("ruler_timed_modifiers") or [])
         r_item = _build_single_item(
             entity_key=str(data.get("ruler_id") or ruler_name),
@@ -741,8 +688,6 @@ def build_politics_scandals(data, history=None, cfg=None, *, ig_name_fn=None):
             used_state=used_state,
         )
         seen_pol_names.add(ruler_name)
-        if data.get("ruler"):
-            seen_pol_names.add(str(data["ruler"]).strip())
         if r_item:
             pol_cands.append(r_item)
 
@@ -757,7 +702,7 @@ def build_politics_scandals(data, history=None, cfg=None, *, ig_name_fn=None):
         t_kind = "ruling_ig" if in_gov else "opp_ig"
         ig_zh = ig_name_fn(g.get("name"), g.get("definition")) if callable(ig_name_fn) else str(g.get("name") or g.get("definition") or "集团")
         role_desc = f"{ig_zh}{'执政' if in_gov else '在野'}首领"
-        tks = _normalize_trait_keys(g.get("leader_trait_keys"), g.get("leader_traits"))
+        tks = _normalize_trait_keys(g.get("leader_trait_keys"))
         sup = is_politician_suppressed(g, data, suppressed_mv_ids, suppressed_leader_ids)
         item = _build_single_item(
             entity_key=str(g.get("leader_id") or lname),
@@ -809,7 +754,7 @@ def build_politics_scandals(data, history=None, cfg=None, *, ig_name_fn=None):
         best_ld = None
         best_score = -1
         for ld in leaders:
-            tks = _normalize_trait_keys(ld.get("trait_keys"), ld.get("traits"))
+            tks = _normalize_trait_keys(ld.get("trait_keys"))
             hs = _evaluate_signals(tks, ld.get("timed_modifiers"), [], allow_e_tier=bool(policy.get("allow_e_tier")))
             sc = (hs[0]["score"] if hs else 0) + (30 if ld.get("timed_modifiers") else 0)
             if sc > best_score:
@@ -820,7 +765,7 @@ def build_politics_scandals(data, history=None, cfg=None, *, ig_name_fn=None):
 
         ld_name = str(best_ld["name"]).strip()
         mv_name = str(mv.get("name") or mv.get("type") or "政治运动")
-        tks = _normalize_trait_keys(best_ld.get("trait_keys"), best_ld.get("traits"))
+        tks = _normalize_trait_keys(best_ld.get("trait_keys"))
         rad = float(mv.get("radicalism") or 0.0)
         mv_key = mv.get("id") if mv.get("id") is not None else mv_name
 

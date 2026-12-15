@@ -229,7 +229,8 @@ def main():
             {
                 "id": 12, "name": "ig_petty_bourgeoisie", "definition": "ig_petty_bourgeoisie",
                 "clout_pct": 0.7, "in_government": False,
-                "leader_id": 2012, "leader_name": "旧快照边缘小市民首领",
+                "influence_type": "marginal", "is_marginal": True,
+                "leader_id": 2012, "leader_name": "边缘小市民首领",
                 "leader_trait_keys": ["scandalous", "cruel"], "leader_traits": ["丑闻缠身", "残暴"],
                 "leader_timed_modifiers": ["embroiled_in_scandal"], "ig_timed_modifiers": [],
                 "leader_is_female": False, "influencing_movements": [],
@@ -239,7 +240,7 @@ def main():
     res_marg = SE.build_politics_scandals(d_marg, cfg={"scandal_news_enabled": True})
     pol_names_marg = {x["name"] for x in res_marg["politicians"]}
     check("边缘工会首领" not in pol_names_marg, "is_marginal=True 工会首领不得进政客花边池")
-    check("旧快照边缘小市民首领" not in pol_names_marg, "旧快照 clout_pct<5% 边缘首领不得进政客花边池")
+    check("边缘小市民首领" not in pol_names_marg, "is_marginal=True 且 clout_pct 极低的小市民首领不得进政客花边池")
     check(9001 in res_marg["movements"], "过滤边缘 IG 不影响政治运动鼓动者花边池")
 
     print("[6] 法兰西 44 年存量 raw_*.json 全量离线回放")
