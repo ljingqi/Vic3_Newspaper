@@ -7669,7 +7669,8 @@
             "tier": 2,
             "requires": "river",
             "good": "transportation",
-            "note": "罗讷河水上通勤"
+            "note": "罗讷河水上通勤",
+            "tech": "paddle_steamer"
           },
           {
             "d": "乘有轨电车穿行里昂街头",

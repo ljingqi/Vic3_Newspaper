@@ -693,16 +693,13 @@
           ]
         },
         {
-          "d": "乘私家双轮呢子马车出门",
-          "tier": 5,
-          "b": "呢马车",
-          "forbids": [
-            "modern_era"
-          ]
-        },
-        {
           "d": "进口豪华敞篷内燃机汽车与专属司机",
-          "tier": 6
+          "tier": 6,
+          "b": "敞篷车",
+          "w": 3,
+          "tech": "combustion_engine",
+          "good": "automobiles",
+          "note": "内燃机时代豪门敞篷汽车与专属司机"
         },
         {
           "d": "乘城市公共汽车或出租汽车出门",
@@ -734,6 +731,28 @@
           "tech": "combustion_engine",
           "good": "automobiles",
           "note": "现代豪门专职司机轿车出行"
+        },
+        {
+          "d": "乘自家带篷双马轻便马车出门",
+          "b": "轻马车",
+          "w": 3,
+          "tier": 5,
+          "requires": "road",
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "加勒比前现代种植园主与大商私家马车"
+        },
+        {
+          "d": "乘专职车夫驾驭的私家四马华盖马车出行",
+          "b": "四马车",
+          "w": 3,
+          "tier": 6,
+          "requires": "road",
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "加勒比前现代豪门四马华盖马车"
         }
       ],
       "far": [
@@ -798,12 +817,56 @@
           "note": "内陆高地代步 [低-中]"
         },
         {
-          "d": "一等豪华火车软卧包厢与远洋邮轮头等舱",
-          "tier": 5
+          "d": "预订铁路的一等软卧包厢远行",
+          "b": "一等铁",
+          "w": 3,
+          "tier": 5,
+          "tech": "railways",
+          "requires": "rail",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "蒸汽干线铁路一等卧铺包厢"
         },
         {
-          "d": "跨大洋豪华客轮贵宾套房与头等专列包厢",
-          "tier": 6
+          "d": "乘远洋邮轮头等舱跨海远行",
+          "b": "邮轮",
+          "w": 3,
+          "tier": 5,
+          "tech": "paddle_steamer",
+          "requires": "harbor",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "远洋蒸汽邮轮头等舱"
+        },
+        {
+          "d": "包下头等专列的整节软卧包厢远行",
+          "b": "专列",
+          "w": 3,
+          "tier": 6,
+          "tech": "railways",
+          "requires": "rail",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "头等专列软卧包厢"
+        },
+        {
+          "d": "预订跨大洋豪华客轮头等贵宾套房远航",
+          "b": "客轮",
+          "w": 3,
+          "tier": 6,
+          "tech": "paddle_steamer",
+          "requires": "harbor",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "远洋豪华邮轮贵宾套房"
         },
         {
           "d": "乘长途客车沿干线公路前往邻省",
@@ -892,6 +955,26 @@
             "automobiles"
           ],
           "note": "硬式客运飞艇跨洲豪华航线"
+        },
+        {
+          "d": "包雇四马旅行马车或帆船头等客舱远行",
+          "b": "帆舱",
+          "w": 3,
+          "tier": 5,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "加勒比前现代帆船头等舱与四马旅车"
+        },
+        {
+          "d": "乘自备四轮旅车配随从或包下帆船专舱远游",
+          "b": "专舱",
+          "w": 3,
+          "tier": 6,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "加勒比前现代豪门帆船专舱远航"
         }
       ]
     },
@@ -971,11 +1054,33 @@
         },
         {
           "d": "高级呢绒西装与手工订制丝绸礼服",
-          "tier": 5
+          "tier": 5,
+          "requires": "modern_era"
         },
         {
           "d": "巴黎进口定制晚礼服与纯羊毛燕尾服",
-          "tier": 6
+          "tier": 6,
+          "requires": "modern_era"
+        },
+        {
+          "d": "一袭上等织锦绸缎礼服",
+          "b": "织锦",
+          "w": 3,
+          "tier": 5,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "东亚前现代富室织锦绸缎礼服"
+        },
+        {
+          "d": "一身名工刺绣重缎大礼服",
+          "b": "重缎",
+          "w": 3,
+          "tier": 6,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "东亚前现代显贵绣花重缎大礼服"
         }
       ],
       "feet": [
@@ -1051,11 +1156,33 @@
         },
         {
           "d": "精制牛皮正装皮鞋与漆皮绅士鞋",
-          "tier": 5
+          "tier": 5,
+          "requires": "modern_era"
         },
         {
           "d": "伦敦手工定制纯鳄鱼皮贵族皮鞋",
-          "tier": 6
+          "tier": 6,
+          "requires": "modern_era"
+        },
+        {
+          "d": "一双细绸绣面礼履或细漆礼屐",
+          "b": "礼履",
+          "w": 3,
+          "tier": 5,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "东亚前现代富室礼履礼屐"
+        },
+        {
+          "d": "一双定做缎面云头礼履配细绢袜",
+          "b": "云履",
+          "w": 3,
+          "tier": 6,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "东亚前现代显贵定制缎履绢袜"
         }
       ],
       "warm": [
@@ -1194,11 +1321,13 @@
         },
         {
           "d": "近代百叶窗石砌洋房与宽敞花园别墅",
-          "tier": 5
+          "tier": 5,
+          "requires": "modern_era"
         },
         {
           "d": "带亭台花园的青砖西式公馆",
-          "tier": 6
+          "tier": 6,
+          "requires": "modern_era"
         },
         {
           "d": "港口临街拥挤的骑楼二层木隔间租屋",
@@ -1215,6 +1344,26 @@
           "requires": [
             "city"
           ]
+        },
+        {
+          "d": "一座青瓦高墙、带园林水榭的深宅大院",
+          "b": "深宅",
+          "w": 3,
+          "tier": 5,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "东亚前现代富室园林大宅"
+        },
+        {
+          "d": "一座重门叠院、亭台花木齐备的豪门邸宅",
+          "b": "重院",
+          "w": 3,
+          "tier": 6,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "东亚前现代显贵重门邸宅"
         }
       ],
       "heat": [
@@ -1476,11 +1625,33 @@
         },
         {
           "d": "红木雕花沙发椅与进口大理石面茶几",
-          "tier": 5
+          "tier": 5,
+          "requires": "modern_era"
         },
         {
           "d": "全套欧洲进口路易十四风格烫金实木家具组合",
-          "tier": 6
+          "tier": 6,
+          "requires": "modern_era"
+        },
+        {
+          "d": "厅堂摆着紫檀雕花几案与描金漆器屏风",
+          "b": "紫檀",
+          "w": 3,
+          "tier": 5,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "东亚前现代富室紫檀几案与漆屏"
+        },
+        {
+          "d": "堂内陈设全套红木博古架、名家画轴与官窑瓷器",
+          "b": "博古",
+          "w": 3,
+          "tier": 6,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "东亚前现代显贵博古雅设"
         }
       ],
       "near": [
@@ -1562,16 +1733,13 @@
           "note": "富户包车出入"
         },
         {
-          "d": "乘私家双轮呢子马车出门",
-          "tier": 5,
-          "b": "呢马车",
-          "forbids": [
-            "modern_era"
-          ]
-        },
-        {
           "d": "进口豪华敞篷内燃机汽车与专属司机",
-          "tier": 6
+          "tier": 6,
+          "b": "敞篷车",
+          "w": 3,
+          "tech": "combustion_engine",
+          "good": "automobiles",
+          "note": "内燃机时代豪门敞篷汽车与专属司机"
         },
         {
           "d": "乘城市公共汽车或出租汽车出门",
@@ -1603,6 +1771,28 @@
           "tech": "combustion_engine",
           "good": "automobiles",
           "note": "现代豪门专职司机轿车出行"
+        },
+        {
+          "d": "乘自家黑漆大轿或双马轿厢出门",
+          "b": "大轿",
+          "w": 3,
+          "tier": 5,
+          "requires": "road",
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "东亚前现代官绅豪商自备大轿或双马轿厢"
+        },
+        {
+          "d": "乘朱漆垂帘高轩大轿出行，前后家丁随侍",
+          "b": "朱轿",
+          "w": 3,
+          "tier": 6,
+          "requires": "road",
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "东亚前现代显贵高轩大轿与仪从"
         }
       ],
       "far": [
@@ -1687,12 +1877,56 @@
           "note": "富户自备汽车"
         },
         {
-          "d": "一等豪华火车软卧包厢与远洋邮轮头等舱",
-          "tier": 5
+          "d": "预订铁路的一等软卧包厢远行",
+          "b": "一等铁",
+          "w": 3,
+          "tier": 5,
+          "tech": "railways",
+          "requires": "rail",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "蒸汽干线铁路一等卧铺包厢"
         },
         {
-          "d": "跨大洋豪华客轮贵宾套房与头等专列包厢",
-          "tier": 6
+          "d": "乘远洋邮轮头等舱跨海远行",
+          "b": "邮轮",
+          "w": 3,
+          "tier": 5,
+          "tech": "paddle_steamer",
+          "requires": "harbor",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "远洋蒸汽邮轮头等舱"
+        },
+        {
+          "d": "包下头等专列的整节软卧包厢远行",
+          "b": "专列",
+          "w": 3,
+          "tier": 6,
+          "tech": "railways",
+          "requires": "rail",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "头等专列软卧包厢"
+        },
+        {
+          "d": "预订跨大洋豪华客轮头等贵宾套房远航",
+          "b": "客轮",
+          "w": 3,
+          "tier": 6,
+          "tech": "paddle_steamer",
+          "requires": "harbor",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "远洋豪华邮轮贵宾套房"
         },
         {
           "d": "乘长途客车沿干线公路前往邻省",
@@ -1781,6 +2015,26 @@
             "automobiles"
           ],
           "note": "硬式客运飞艇跨洲豪华航线"
+        },
+        {
+          "d": "包雇官驿快马车或专舱官船远行",
+          "b": "官船",
+          "w": 3,
+          "tier": 5,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "东亚前现代富户官驿车马与专舱客船"
+        },
+        {
+          "d": "自备宽敞画舫或包下驿站头等车马带随从远游",
+          "b": "画舫",
+          "w": 3,
+          "tier": 6,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "东亚前现代豪门画舫与头等驿马行旅"
         }
       ]
     },
@@ -4531,11 +4785,33 @@
         },
         {
           "d": "高级呢绒西装与手工订制丝绸礼服",
-          "tier": 5
+          "tier": 5,
+          "requires": "modern_era"
         },
         {
           "d": "巴黎进口定制晚礼服与纯羊毛燕尾服",
-          "tier": 6
+          "tier": 6,
+          "requires": "modern_era"
+        },
+        {
+          "d": "一袭精织丝棉刺绣盛装礼服",
+          "b": "盛装",
+          "w": 3,
+          "tier": 5,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "热带前现代富室精织刺绣盛装"
+        },
+        {
+          "d": "一身金线滚边细丝绸大礼服配珠宝饰件",
+          "b": "金丝",
+          "w": 3,
+          "tier": 6,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "热带前现代显贵金丝绸礼服"
         }
       ],
       "feet": [
@@ -4591,11 +4867,33 @@
         },
         {
           "d": "精制牛皮正装皮鞋与漆皮绅士鞋",
-          "tier": 5
+          "tier": 5,
+          "requires": "modern_era"
         },
         {
           "d": "伦敦手工定制纯鳄鱼皮贵族皮鞋",
-          "tier": 6
+          "tier": 6,
+          "requires": "modern_era"
+        },
+        {
+          "d": "一双精工软皮礼鞋",
+          "b": "软履",
+          "w": 3,
+          "tier": 5,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "热带前现代富户软皮礼鞋"
+        },
+        {
+          "d": "一双手工绣饰细羊皮礼履",
+          "b": "绣履",
+          "w": 3,
+          "tier": 6,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "热带前现代显贵手工绣饰礼履"
         }
       ],
       "warm": [
@@ -4707,11 +5005,13 @@
         },
         {
           "d": "近代百叶窗石砌洋房与宽敞花园别墅",
-          "tier": 5
+          "tier": 5,
+          "requires": "modern_era"
         },
         {
           "d": "高地花园里的宽廊百叶窗石砌公馆",
-          "tier": 6
+          "tier": 6,
+          "requires": "modern_era"
         },
         {
           "d": "港口临街拥挤的骑楼二层木隔间租屋",
@@ -4728,6 +5028,26 @@
           "requires": [
             "city"
           ]
+        },
+        {
+          "d": "一座带高檐凉廊与内院花园的石木大宅",
+          "b": "凉廊",
+          "w": 3,
+          "tier": 5,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "热带前现代富室凉廊石木宅邸"
+        },
+        {
+          "d": "一座高台雕栏、带宽阔中庭花园的显贵府邸",
+          "b": "高邸",
+          "w": 3,
+          "tier": 6,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "热带前现代显贵中庭府邸"
         }
       ],
       "heat": [
@@ -4967,11 +5287,33 @@
         },
         {
           "d": "红木雕花沙发椅与进口大理石面茶几",
-          "tier": 5
+          "tier": 5,
+          "requires": "modern_era"
         },
         {
           "d": "全套欧洲进口路易十四风格烫金实木家具组合",
-          "tier": 6
+          "tier": 6,
+          "requires": "modern_era"
+        },
+        {
+          "d": "厅堂摆着硬木雕花大案、手工织毯与银铜礼器",
+          "b": "硬木",
+          "w": 3,
+          "tier": 5,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "热带前现代富室硬木雕案与银器"
+        },
+        {
+          "d": "堂内陈设整套象牙嵌饰硬木家具与名贵挂毯",
+          "b": "嵌饰",
+          "w": 3,
+          "tier": 6,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "热带前现代显贵硬木家具与挂毯"
         }
       ],
       "near": [
@@ -5054,16 +5396,13 @@
           "note": "人力车 1869 年发明后遍及亚洲热带城市, 20c 初达鼎盛 [低-中]"
         },
         {
-          "d": "乘私家双轮呢子马车出门",
-          "tier": 5,
-          "b": "呢马车",
-          "forbids": [
-            "modern_era"
-          ]
-        },
-        {
           "d": "进口豪华敞篷内燃机汽车与专属司机",
-          "tier": 6
+          "tier": 6,
+          "b": "敞篷车",
+          "w": 3,
+          "tech": "combustion_engine",
+          "good": "automobiles",
+          "note": "内燃机时代豪门敞篷汽车与专属司机"
         },
         {
           "d": "乘城市公共汽车或出租汽车出门",
@@ -5095,6 +5434,26 @@
           "tech": "combustion_engine",
           "good": "automobiles",
           "note": "现代豪门专职司机轿车出行"
+        },
+        {
+          "d": "乘自家华盖双马马车或高轿出门",
+          "b": "华轿",
+          "w": 3,
+          "tier": 5,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "热带前现代显贵华盖马车或仪仗高轿"
+        },
+        {
+          "d": "乘专职轿夫或车夫侍候的华饰私家车轿出行",
+          "b": "仪轿",
+          "w": 3,
+          "tier": 6,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "热带前现代豪门专职车轿仪从"
         }
       ],
       "far": [
@@ -5179,12 +5538,56 @@
           ]
         },
         {
-          "d": "一等豪华火车软卧包厢与远洋邮轮头等舱",
-          "tier": 5
+          "d": "预订铁路的一等软卧包厢远行",
+          "b": "一等铁",
+          "w": 3,
+          "tier": 5,
+          "tech": "railways",
+          "requires": "rail",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "蒸汽干线铁路一等卧铺包厢"
         },
         {
-          "d": "跨大洋豪华客轮贵宾套房与头等专列包厢",
-          "tier": 6
+          "d": "乘远洋邮轮头等舱跨海远行",
+          "b": "邮轮",
+          "w": 3,
+          "tier": 5,
+          "tech": "paddle_steamer",
+          "requires": "harbor",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "远洋蒸汽邮轮头等舱"
+        },
+        {
+          "d": "包下头等专列的整节软卧包厢远行",
+          "b": "专列",
+          "w": 3,
+          "tier": 6,
+          "tech": "railways",
+          "requires": "rail",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "头等专列软卧包厢"
+        },
+        {
+          "d": "预订跨大洋豪华客轮头等贵宾套房远航",
+          "b": "客轮",
+          "w": 3,
+          "tier": 6,
+          "tech": "paddle_steamer",
+          "requires": "harbor",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "远洋豪华邮轮贵宾套房"
         },
         {
           "d": "乘长途客车沿干线公路前往邻省",
@@ -5273,6 +5676,26 @@
             "automobiles"
           ],
           "note": "硬式客运飞艇跨洲豪华航线"
+        },
+        {
+          "d": "包雇官道车马随从或帆船头等客舱远行",
+          "b": "帆旅",
+          "w": 3,
+          "tier": 5,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "热带前现代官道车马与帆船客舱远行"
+        },
+        {
+          "d": "备自用华饰旅车随从或包下帆船专舱远航",
+          "b": "专帆",
+          "w": 3,
+          "tier": 6,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "热带前现代豪门帆船专舱与仪仗旅车"
         }
       ]
     },
@@ -5913,16 +6336,13 @@
           ]
         },
         {
-          "d": "乘私家双轮呢子马车出门",
-          "tier": 5,
-          "b": "呢马车",
-          "forbids": [
-            "modern_era"
-          ]
-        },
-        {
           "d": "进口豪华敞篷内燃机汽车与专属司机",
-          "tier": 6
+          "tier": 6,
+          "b": "敞篷车",
+          "w": 3,
+          "tech": "combustion_engine",
+          "good": "automobiles",
+          "note": "内燃机时代豪门敞篷汽车与专属司机"
         },
         {
           "d": "乘城市公共汽车或出租汽车出门",
@@ -5954,6 +6374,28 @@
           "tech": "combustion_engine",
           "good": "automobiles",
           "note": "现代豪门专职司机轿车出行"
+        },
+        {
+          "d": "乘自家带篷双马马车出门",
+          "b": "双马车",
+          "w": 3,
+          "tier": 5,
+          "requires": "road",
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "中美洲前现代庄园主与大商私家马车"
+        },
+        {
+          "d": "乘专职车夫驾驭的私家四马华盖马车出行",
+          "b": "四马车",
+          "w": 3,
+          "tier": 6,
+          "requires": "road",
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "中美洲前现代豪门四马华盖马车"
         }
       ],
       "far": [
@@ -6041,12 +6483,56 @@
           "note": "省城富户自备车"
         },
         {
-          "d": "一等豪华火车软卧包厢与远洋邮轮头等舱",
-          "tier": 5
+          "d": "预订铁路的一等软卧包厢远行",
+          "b": "一等铁",
+          "w": 3,
+          "tier": 5,
+          "tech": "railways",
+          "requires": "rail",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "蒸汽干线铁路一等卧铺包厢"
         },
         {
-          "d": "跨大洋豪华客轮贵宾套房与头等专列包厢",
-          "tier": 6
+          "d": "乘远洋邮轮头等舱跨海远行",
+          "b": "邮轮",
+          "w": 3,
+          "tier": 5,
+          "tech": "paddle_steamer",
+          "requires": "harbor",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "远洋蒸汽邮轮头等舱"
+        },
+        {
+          "d": "包下头等专列的整节软卧包厢远行",
+          "b": "专列",
+          "w": 3,
+          "tier": 6,
+          "tech": "railways",
+          "requires": "rail",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "头等专列软卧包厢"
+        },
+        {
+          "d": "预订跨大洋豪华客轮头等贵宾套房远航",
+          "b": "客轮",
+          "w": 3,
+          "tier": 6,
+          "tech": "paddle_steamer",
+          "requires": "harbor",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "远洋豪华邮轮贵宾套房"
         },
         {
           "d": "乘长途客车沿干线公路前往邻省",
@@ -6135,6 +6621,26 @@
             "automobiles"
           ],
           "note": "硬式客运飞艇跨洲豪华航线"
+        },
+        {
+          "d": "包雇四马旅行马车沿官道或搭帆船头等舱远行",
+          "b": "旅车",
+          "w": 3,
+          "tier": 5,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "中美洲前现代四马官道旅车与帆船头等舱"
+        },
+        {
+          "d": "乘自备四轮旅车配随从护卫赴外省庄园巡视",
+          "b": "庄旅",
+          "w": 3,
+          "tier": 6,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "中美洲前现代豪门护卫旅车远游"
         }
       ]
     },
@@ -6203,11 +6709,33 @@
         },
         {
           "d": "高级呢绒西装与手工订制丝绸礼服",
-          "tier": 5
+          "tier": 5,
+          "requires": "modern_era"
         },
         {
           "d": "巴黎进口定制晚礼服与纯羊毛燕尾服",
-          "tier": 6
+          "tier": 6,
+          "requires": "modern_era"
+        },
+        {
+          "d": "一袭锦缎刺绣长袍配细羔皮礼帽",
+          "b": "锦袍",
+          "w": 3,
+          "tier": 5,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "中亚前现代富室锦缎刺绣长袍"
+        },
+        {
+          "d": "一身金线织锦礼袍配名贵貂皮大氅",
+          "b": "金袍",
+          "w": 3,
+          "tier": 6,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "中亚前现代显贵织锦貂裘大礼服"
         }
       ],
       "feet": [
@@ -6272,11 +6800,33 @@
         },
         {
           "d": "精制牛皮正装皮鞋与漆皮绅士鞋",
-          "tier": 5
+          "tier": 5,
+          "requires": "modern_era"
         },
         {
           "d": "伦敦手工定制纯鳄鱼皮贵族皮鞋",
-          "tier": 6
+          "tier": 6,
+          "requires": "modern_era"
+        },
+        {
+          "d": "一双压花软牛皮定制高筒礼靴",
+          "b": "礼靴",
+          "w": 3,
+          "tier": 5,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "中亚前现代富户定制高筒礼靴"
+        },
+        {
+          "d": "一双镶银扣的细羊皮手工定制长靴",
+          "b": "银靴",
+          "w": 3,
+          "tier": 6,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "中亚前现代显贵银扣手工长靴"
         }
       ],
       "warm": [
@@ -6412,7 +6962,8 @@
         },
         {
           "d": "近代百叶窗石砌洋房与宽敞花园别墅",
-          "tier": 5
+          "tier": 5,
+          "requires": "modern_era"
         },
         {
           "d": "城中带花园高墙的砖石公馆",
@@ -6433,6 +6984,26 @@
           "requires": [
             "city"
           ]
+        },
+        {
+          "d": "一座带雕花木廊与内院果园的砖石大宅",
+          "b": "木廊",
+          "w": 3,
+          "tier": 5,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "中亚前现代富商雕花木廊砖石宅邸"
+        },
+        {
+          "d": "一座高墙穹门、设凉亭喷池与客堂的显贵府邸",
+          "b": "穹邸",
+          "w": 3,
+          "tier": 6,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "中亚前现代显贵穹门府邸"
         }
       ],
       "heat": [
@@ -6684,11 +7255,33 @@
         },
         {
           "d": "红木雕花沙发椅与进口大理石面茶几",
-          "tier": 5
+          "tier": 5,
+          "requires": "modern_era"
         },
         {
           "d": "全套欧洲进口路易十四风格烫金实木家具组合",
-          "tier": 6
+          "tier": 6,
+          "requires": "modern_era"
+        },
+        {
+          "d": "客堂铺满布哈拉手工丝毯，摆着雕花核桃木矮案与银茶具",
+          "b": "丝毯",
+          "w": 3,
+          "tier": 5,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "中亚前现代富室丝毯银具陈设"
+        },
+        {
+          "d": "厅内遍悬织金挂毯、陈设全套嵌螺钿木柜与细密画",
+          "b": "金毯",
+          "w": 3,
+          "tier": 6,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "中亚前现代显贵织金挂毯与木柜"
         }
       ],
       "near": [
@@ -6765,16 +7358,13 @@
           ]
         },
         {
-          "d": "乘私家双轮呢子马车出门",
-          "tier": 5,
-          "b": "呢马车",
-          "forbids": [
-            "modern_era"
-          ]
-        },
-        {
           "d": "进口豪华敞篷内燃机汽车与专属司机",
-          "tier": 6
+          "tier": 6,
+          "b": "敞篷车",
+          "w": 3,
+          "tech": "combustion_engine",
+          "good": "automobiles",
+          "note": "内燃机时代豪门敞篷汽车与专属司机"
         },
         {
           "d": "乘城市公共汽车或出租汽车出门",
@@ -6806,6 +7396,26 @@
           "tech": "combustion_engine",
           "good": "automobiles",
           "note": "现代豪门专职司机轿车出行"
+        },
+        {
+          "d": "乘自家精工蓬车或骑配银鞍的良驹出门",
+          "b": "银鞍",
+          "w": 3,
+          "tier": 5,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "中亚草原前现代富户银鞍良驹与蓬车"
+        },
+        {
+          "d": "乘专职车夫驾驭的雕饰双马四轮蓬车出行",
+          "b": "华蓬",
+          "w": 3,
+          "tier": 6,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "中亚草原前现代显贵双马华盖蓬车"
         }
       ],
       "far": [
@@ -6890,12 +7500,56 @@
           "note": "20 世纪初极少数的自备汽车 [低-中]"
         },
         {
-          "d": "一等豪华火车软卧包厢与远洋邮轮头等舱",
-          "tier": 5
+          "d": "预订铁路的一等软卧包厢远行",
+          "b": "一等铁",
+          "w": 3,
+          "tier": 5,
+          "tech": "railways",
+          "requires": "rail",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "蒸汽干线铁路一等卧铺包厢"
         },
         {
-          "d": "跨大洋豪华客轮贵宾套房与头等专列包厢",
-          "tier": 6
+          "d": "乘远洋邮轮头等舱跨海远行",
+          "b": "邮轮",
+          "w": 3,
+          "tier": 5,
+          "tech": "paddle_steamer",
+          "requires": "harbor",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "远洋蒸汽邮轮头等舱"
+        },
+        {
+          "d": "包下头等专列的整节软卧包厢远行",
+          "b": "专列",
+          "w": 3,
+          "tier": 6,
+          "tech": "railways",
+          "requires": "rail",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "头等专列软卧包厢"
+        },
+        {
+          "d": "预订跨大洋豪华客轮头等贵宾套房远航",
+          "b": "客轮",
+          "w": 3,
+          "tier": 6,
+          "tech": "paddle_steamer",
+          "requires": "harbor",
+          "good_any": [
+            "transportation",
+            "automobiles"
+          ],
+          "note": "远洋豪华邮轮贵宾套房"
         },
         {
           "d": "乘长途客车沿干线公路前往邻省",
@@ -6984,6 +7638,26 @@
             "automobiles"
           ],
           "note": "硬式客运飞艇跨洲豪华航线"
+        },
+        {
+          "d": "备自用良驹与随从驼队沿官商大道远行",
+          "b": "商队",
+          "w": 3,
+          "tier": 5,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "中亚草原前现代富商驼队鞍马远行"
+        },
+        {
+          "d": "率整队护卫鞍马与华饰旅车巡行各绿洲重镇",
+          "b": "旅队",
+          "w": 3,
+          "tier": 6,
+          "forbids": [
+            "modern_era"
+          ],
+          "note": "中亚前现代豪门护卫旅队巡行"
         }
       ]
     },
@@ -18689,7 +19363,8 @@
             "tier": 2,
             "requires": "river",
             "good": "transportation",
-            "note": "罗讷河水上通勤"
+            "note": "罗讷河水上通勤",
+            "tech": "paddle_steamer"
           },
           {
             "d": "乘有轨电车穿行里昂街头",
@@ -22594,7 +23269,8 @@
             "w": 2,
             "tier": 3,
             "good": "clothes",
-            "note": "鹿鸣馆后官厅与都市中产 [低-中]"
+            "note": "鹿鸣馆后官厅与都市中产 [低-中]",
+            "requires": "modern_era"
           },
           {
             "d": "一袭绢质振袖配宽带 obi（腰带）",
@@ -22611,7 +23287,8 @@
             "w": 2,
             "tier": 5,
             "good": "luxury_clothes",
-            "note": "近代绅商与华族礼服"
+            "note": "近代绅商与华族礼服",
+            "requires": "modern_era"
           },
           {
             "d": "一件定制燕尾服或金线刺绣绢质礼服",
@@ -22619,7 +23296,36 @@
             "w": 2,
             "tier": 6,
             "good": "luxury_clothes",
-            "note": "财阀与显贵大礼服"
+            "note": "财阀与显贵大礼服",
+            "requires": "modern_era"
+          },
+          {
+            "d": "一袭家纹织锦羽织配本绢和服盛装",
+            "b": "羽织",
+            "w": 3,
+            "tier": 5,
+            "forbids": [
+              "modern_era"
+            ],
+            "good_any": [
+              "clothes",
+              "luxury_clothes"
+            ],
+            "note": "幕藩与传统豪商正式纹付羽织袴"
+          },
+          {
+            "d": "一身西阵织金线刺绣礼装和服配羽织袴",
+            "b": "西阵",
+            "w": 3,
+            "tier": 6,
+            "forbids": [
+              "modern_era"
+            ],
+            "good_any": [
+              "clothes",
+              "luxury_clothes"
+            ],
+            "note": "传统显贵与大名家格西阵织礼装"
           }
         ],
         "feet": [
@@ -22662,7 +23368,28 @@
             "w": 2,
             "tier": 5,
             "good": "luxury_clothes",
-            "note": "洋装正式皮鞋"
+            "note": "洋装正式皮鞋",
+            "requires": "modern_era"
+          },
+          {
+            "d": "一双精工黑漆叠表草履配雪白绢足袋",
+            "b": "叠履",
+            "w": 3,
+            "tier": 5,
+            "forbids": [
+              "modern_era"
+            ],
+            "note": "传统富户正式叠表草履配白足袋"
+          },
+          {
+            "d": "一双定做莳绘漆履配细绢白足袋",
+            "b": "莳履",
+            "w": 3,
+            "tier": 6,
+            "forbids": [
+              "modern_era"
+            ],
+            "note": "传统显贵莳绘漆履"
           }
         ],
         "dwelling": [
@@ -22744,6 +23471,26 @@
               "elec_grid"
             ],
             "note": "财阀与高层官僚豪宅公馆"
+          },
+          {
+            "d": "一座黑瓦白墙、带枯山水庭园的书院造大宅",
+            "b": "书院大",
+            "w": 3,
+            "tier": 5,
+            "forbids": [
+              "modern_era"
+            ],
+            "note": "传统武家与豪商书院造大宅"
+          },
+          {
+            "d": "一座重檐黑瓦、设回游池泉庭园与茶室的显贵邸宅",
+            "b": "池邸",
+            "w": 3,
+            "tier": 6,
+            "forbids": [
+              "modern_era"
+            ],
+            "note": "传统大名与豪门池泉庭园邸宅"
           }
         ],
         "heat": [
@@ -22854,6 +23601,28 @@
             ],
             "good": "automobiles",
             "note": "财阀专车接送"
+          },
+          {
+            "d": "乘自家黑漆纹章驾笼，由两名轿夫稳步抬行",
+            "b": "纹驾",
+            "w": 3,
+            "tier": 5,
+            "requires": "road",
+            "forbids": [
+              "modern_era"
+            ],
+            "note": "幕藩时期武家与豪商自备纹章驾笼"
+          },
+          {
+            "d": "乘雕漆垂帘的大轿出行，前后自有家丁侍从护持",
+            "b": "漆轿",
+            "w": 3,
+            "tier": 6,
+            "requires": "road",
+            "forbids": [
+              "modern_era"
+            ],
+            "note": "传统显贵仪仗大轿出行"
           }
         ],
         "far": [
@@ -22926,6 +23695,26 @@
               "transportation",
               "automobiles"
             ]
+          },
+          {
+            "d": "包下驿道宿场头等本阵与专雇乘马驾笼远行",
+            "b": "本阵",
+            "w": 3,
+            "tier": 5,
+            "forbids": [
+              "modern_era"
+            ],
+            "note": "五街道宿场本阵与专雇驾笼传马远行"
+          },
+          {
+            "d": "自备锦幔乘舆配随从行伍，沿官道宿本阵远游",
+            "b": "乘舆",
+            "w": 3,
+            "tier": 6,
+            "forbids": [
+              "modern_era"
+            ],
+            "note": "传统显贵随从行伍宿本阵远游"
           }
         ],
         "light": [
@@ -22968,7 +23757,8 @@
             "w": 2,
             "tier": 5,
             "good": "luxury_furniture",
-            "note": "洋馆应接室家具"
+            "note": "洋馆应接室家具",
+            "requires": "modern_era"
           },
           {
             "d": "洋馆客厅陈设西洋座钟、挂毯与家用电话",
@@ -22981,6 +23771,26 @@
               "telephones"
             ],
             "note": "财阀邸宅电话与陈设"
+          },
+          {
+            "d": "座敷内立着金箔山水屏风，摆着黑漆莳绘几案与青瓷茶器",
+            "b": "莳绘",
+            "w": 3,
+            "tier": 5,
+            "forbids": [
+              "modern_era"
+            ],
+            "note": "传统豪商与武家座敷陈设"
+          },
+          {
+            "d": "床之间挂着名家轴画，陈设全套莳绘漆器与古陶名碗",
+            "b": "轴画",
+            "w": 3,
+            "tier": 6,
+            "forbids": [
+              "modern_era"
+            ],
+            "note": "传统显贵书院座敷雅设"
           }
         ]
       }

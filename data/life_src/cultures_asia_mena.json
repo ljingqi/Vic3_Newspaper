@@ -2739,7 +2739,8 @@
             "w": 2,
             "tier": 3,
             "good": "clothes",
-            "note": "鹿鸣馆后官厅与都市中产 [低-中]"
+            "note": "鹿鸣馆后官厅与都市中产 [低-中]",
+            "requires": "modern_era"
           },
           {
             "d": "一袭绢质振袖配宽带 obi（腰带）",
@@ -2756,7 +2757,8 @@
             "w": 2,
             "tier": 5,
             "good": "luxury_clothes",
-            "note": "近代绅商与华族礼服"
+            "note": "近代绅商与华族礼服",
+            "requires": "modern_era"
           },
           {
             "d": "一件定制燕尾服或金线刺绣绢质礼服",
@@ -2764,7 +2766,36 @@
             "w": 2,
             "tier": 6,
             "good": "luxury_clothes",
-            "note": "财阀与显贵大礼服"
+            "note": "财阀与显贵大礼服",
+            "requires": "modern_era"
+          },
+          {
+            "d": "一袭家纹织锦羽织配本绢和服盛装",
+            "b": "羽织",
+            "w": 3,
+            "tier": 5,
+            "forbids": [
+              "modern_era"
+            ],
+            "good_any": [
+              "clothes",
+              "luxury_clothes"
+            ],
+            "note": "幕藩与传统豪商正式纹付羽织袴"
+          },
+          {
+            "d": "一身西阵织金线刺绣礼装和服配羽织袴",
+            "b": "西阵",
+            "w": 3,
+            "tier": 6,
+            "forbids": [
+              "modern_era"
+            ],
+            "good_any": [
+              "clothes",
+              "luxury_clothes"
+            ],
+            "note": "传统显贵与大名家格西阵织礼装"
           }
         ],
         "feet": [
@@ -2807,7 +2838,28 @@
             "w": 2,
             "tier": 5,
             "good": "luxury_clothes",
-            "note": "洋装正式皮鞋"
+            "note": "洋装正式皮鞋",
+            "requires": "modern_era"
+          },
+          {
+            "d": "一双精工黑漆叠表草履配雪白绢足袋",
+            "b": "叠履",
+            "w": 3,
+            "tier": 5,
+            "forbids": [
+              "modern_era"
+            ],
+            "note": "传统富户正式叠表草履配白足袋"
+          },
+          {
+            "d": "一双定做莳绘漆履配细绢白足袋",
+            "b": "莳履",
+            "w": 3,
+            "tier": 6,
+            "forbids": [
+              "modern_era"
+            ],
+            "note": "传统显贵莳绘漆履"
           }
         ],
         "dwelling": [
@@ -2889,6 +2941,26 @@
               "elec_grid"
             ],
             "note": "财阀与高层官僚豪宅公馆"
+          },
+          {
+            "d": "一座黑瓦白墙、带枯山水庭园的书院造大宅",
+            "b": "书院大",
+            "w": 3,
+            "tier": 5,
+            "forbids": [
+              "modern_era"
+            ],
+            "note": "传统武家与豪商书院造大宅"
+          },
+          {
+            "d": "一座重檐黑瓦、设回游池泉庭园与茶室的显贵邸宅",
+            "b": "池邸",
+            "w": 3,
+            "tier": 6,
+            "forbids": [
+              "modern_era"
+            ],
+            "note": "传统大名与豪门池泉庭园邸宅"
           }
         ],
         "heat": [
@@ -2999,6 +3071,28 @@
             ],
             "good": "automobiles",
             "note": "财阀专车接送"
+          },
+          {
+            "d": "乘自家黑漆纹章驾笼，由两名轿夫稳步抬行",
+            "b": "纹驾",
+            "w": 3,
+            "tier": 5,
+            "requires": "road",
+            "forbids": [
+              "modern_era"
+            ],
+            "note": "幕藩时期武家与豪商自备纹章驾笼"
+          },
+          {
+            "d": "乘雕漆垂帘的大轿出行，前后自有家丁侍从护持",
+            "b": "漆轿",
+            "w": 3,
+            "tier": 6,
+            "requires": "road",
+            "forbids": [
+              "modern_era"
+            ],
+            "note": "传统显贵仪仗大轿出行"
           }
         ],
         "far": [
@@ -3071,6 +3165,26 @@
               "transportation",
               "automobiles"
             ]
+          },
+          {
+            "d": "包下驿道宿场头等本阵与专雇乘马驾笼远行",
+            "b": "本阵",
+            "w": 3,
+            "tier": 5,
+            "forbids": [
+              "modern_era"
+            ],
+            "note": "五街道宿场本阵与专雇驾笼传马远行"
+          },
+          {
+            "d": "自备锦幔乘舆配随从行伍，沿官道宿本阵远游",
+            "b": "乘舆",
+            "w": 3,
+            "tier": 6,
+            "forbids": [
+              "modern_era"
+            ],
+            "note": "传统显贵随从行伍宿本阵远游"
           }
         ],
         "light": [
@@ -3113,7 +3227,8 @@
             "w": 2,
             "tier": 5,
             "good": "luxury_furniture",
-            "note": "洋馆应接室家具"
+            "note": "洋馆应接室家具",
+            "requires": "modern_era"
           },
           {
             "d": "洋馆客厅陈设西洋座钟、挂毯与家用电话",
@@ -3126,6 +3241,26 @@
               "telephones"
             ],
             "note": "财阀邸宅电话与陈设"
+          },
+          {
+            "d": "座敷内立着金箔山水屏风，摆着黑漆莳绘几案与青瓷茶器",
+            "b": "莳绘",
+            "w": 3,
+            "tier": 5,
+            "forbids": [
+              "modern_era"
+            ],
+            "note": "传统豪商与武家座敷陈设"
+          },
+          {
+            "d": "床之间挂着名家轴画，陈设全套莳绘漆器与古陶名碗",
+            "b": "轴画",
+            "w": 3,
+            "tier": 6,
+            "forbids": [
+              "modern_era"
+            ],
+            "note": "传统显贵书院座敷雅设"
           }
         ]
       }
