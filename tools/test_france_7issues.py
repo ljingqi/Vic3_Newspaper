@@ -141,14 +141,16 @@ def test_3_language_traits():
     })
     check("- 语言：" not in fam_fr, "法兰西同语受访者不输出冗余语言行")
 
-    # 杂志同化板块回退路径
+    # 杂志同化板块直出 migration_pkg.assimilation.lines
     asim_txt = magazine._facts_assimilation(
-        {"conversions": [{
-            "culture": "布列塔尼", "culture_key": "breton", "religion": "天主教",
-            "type": "laborers", "state_name": "布列塔尼", "workforce": 500,
-            "assimilating_to_culture": "法兰西",
-        }]},
-        {"primary_cultures": ["法兰西"], "active_laws": ["law_cultural_exclusion"]},
+        {"migration_pkg": {"assimilation": {
+            "state_ids": [], "culture_key": "breton",
+            "lines": [
+                "国家官方语言：法语。",
+                "- 布列塔尼布列塔尼语天主教劳工人群，母语布列塔尼语，与官方语言分属不同语系，正同化为法兰西人（改习法语）。",
+            ],
+        }}},
+        {"primary_cultures": ["法兰西"]},
     )
     check("国家官方语言：法语" in asim_txt and "布列塔尼语" in asim_txt and "改习法语" in asim_txt,
           f"同化板块带官方语言与改习目标语: {asim_txt}")

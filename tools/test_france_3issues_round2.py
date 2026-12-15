@@ -6,7 +6,7 @@
    - 兵力换算 ×100,000 + 解析 battle_data.<side>.statistics 阵亡/负伤/士气崩溃撤退;
    - 彻底消灭陆战「全军覆没」、海战「全数沉没」与进行中战役误报;
    - 全时代军事 PM (19 兵种 + 19 动员选项含化学武器/空中侦察/机枪/喷火器/铁路/战地医院 + 25 战场态势) 锚点注入;
-   - _facts_soldier 优先参战军团与满编营; 旧缓存平稳降级; prompt_engine 正向引导;
+   - _facts_soldier 优先参战军团与满编营; prompt_engine 正向引导;
 3. 列强排名前 8（排除未受认可与非独立附庸国，向下顺延）实测核验。
 """
 import glob
@@ -120,9 +120,6 @@ def test_2_magazine_war_retreat_and_pms():
     )
     check("全军覆没" not in s_ret and "有序撤出阵地" in s_ret and "阵亡" in s_ret and "负伤" in s_ret,
           f"有序撤退战损口径异常: {s_ret}")
-
-    s_legacy = M._battalion_change(135, 0)
-    check("全军覆没" not in s_legacy and "撤出" in s_legacy, f"旧缓存兼容口径异常: {s_legacy}")
 
     # 2b. 后期化学战 + 空中侦察 + 机枪 + 火焰喷射器 + 坦克 + 战地医院 全量注入 _fmt_battle / _facts_front / _facts_soldier / _facts_aftermath
     late_battle = {
@@ -258,24 +255,11 @@ def test_2_magazine_war_retreat_and_pms():
             for ln in M._fmt_battle(bs[0]).splitlines()[:6]:
                 print("     ", ln)
 
-    # 2e. 实测 1855 旧缓存 magazine_data_1855.json 兼容渲染
-    m55_path = os.path.join(ROOT, "output", "法兰西", "data", "magazine_data_1855.json")
-    if os.path.exists(m55_path):
-        raw55 = json.load(open(m55_path, encoding="utf-8"))
-        m55 = raw55.get("data", raw55)
-        d55 = {"player": "法兰西奥尔良派起义", "year": 1855, "player_at_war": True, "magazine": m55}
-        f55 = M._facts_front(m55, d55)
-        s55 = M._facts_soldier(m55, d55)
-        check("全军覆没" not in f55, f"1855 旧缓存 _facts_front 仍含「全军覆没」:\n{f55}")
-        check("铁路运输" in f55 and "急救" in f55, f"1855 旧缓存 _facts_front 未补齐我军战时保障:\n{f55}")
-        check("铁路运输" in s55 and "散兵" in s55, f"1855 旧缓存 _facts_soldier 未呈现兵种与战时保障:\n{s55}")
-        print("    1855 旧缓存兼容渲染 PASS (零全军覆没, 铁路运输/急救/散兵锚点齐全)")
-
 
 def main():
     test_1_modular_slogans_and_spheres()
     test_2_magazine_war_retreat_and_pms()
-    print("\n全部通过 (模块化口号与文化圈 / 杂志战争撤退战损与军事PM / 实测存档与旧缓存兼容)")
+    print("\n全部通过 (模块化口号与文化圈 / 杂志战争撤退战损与军事PM / 实测存档)")
     return 0
 
 

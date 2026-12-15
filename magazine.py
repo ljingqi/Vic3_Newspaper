@@ -355,38 +355,10 @@ POOL["crime_small_b"] = {
 }
 
 
-def _dominant_acceptance(pops, weight_key=None):
-    """样本POP → 出现次数最多(可加权)的接受度状态; 无样本返回 None。"""
-    try:
-        from journal_save import dominant_acceptance_status
-    except Exception:
-        dominant_acceptance_status = None
-    if dominant_acceptance_status is not None:
-        return dominant_acceptance_status(pops, weight_key=weight_key)
-    cnt = {}
-    for p in pops or []:
-        s = p.get("acceptance_status")
-        if s:
-            w = 1
-            if weight_key is not None:
-                v = p.get(weight_key)
-                if isinstance(v, (int, float)) and v > 0:
-                    w = v
-            cnt[s] = cnt.get(s, 0) + w
-    if not cnt:
-        return None
-    return max(cnt.items(), key=lambda kv: kv[1])[0]
-
-
 def _garrison_tone(m):
-    """驻地军民关系基调: 优先数据层算好的 garrison_tone_status
-    (逐驻军州按游戏文件 add_homeland 本土文化的接受度加权众数后取最差档);
-    旧缓存数据回退为平民加权众数。"""
-    st = (m or {}).get("garrison_tone_status")
-    if st:
-        return st
-    return _dominant_acceptance((m or {}).get("civilians"),
-                                weight_key="workforce")
+    """驻地军民关系基调: 数据层算好的 garrison_tone_status
+    (逐驻军州按游戏文件 add_homeland 本土文化的接受度加权众数后取最差档)。"""
+    return (m or {}).get("garrison_tone_status")
 
 
 def _acceptance_zh(status):
@@ -628,16 +600,7 @@ def _battalion_change(start, end, *, status=None, is_winner=None,
             parts.append(cas_s)
         return "，".join(parts)
 
-    # 兼容旧缓存（无 statistics 字段）
-    if e is None or e == s:
-        if lost_field:
-            return f"参战{s}营，{_retreat_phrase(condition)}"
-        return f"参战{s}营"
-    if e == 0:
-        return f"参战{s}营，{_retreat_phrase(condition)}"
-    if e < s:
-        return f"参战{s}营，战后尚余{e}营坚守阵线"
-    return f"参战{s}营，战后增至{e}营"
+    return None
 
 
 def _manpower_phrase(men, battalions):
@@ -933,7 +896,7 @@ def _fmt_pop(p):
 
 def _facts_front(m, data):
     battles = m.get("battles") or []
-    wars = m.get("_player_wars") or []
+    wars = m.get("player_wars") or []
     goals = m.get("war_goals") or []
     if not battles and not wars:
         return "本年我国无战事记录。"
@@ -978,35 +941,8 @@ def _facts_front(m, data):
         sup = journal._war_support_lines(w, modern_ws)
         if sup:
             lines.append("- 战争支持：" + "；".join(sup) + "。")
-    # 兼容旧缓存或战役内未附带装备/动员选项时，从我方已动员/特色军团补齐兵种与战时保障
-    joined = "\n".join(lines)
-    if "战时保障与作战方式" not in joined:
-        fms = _rank_formations_for_war(m.get("formations") or [], battles, peacetime=False)
-        all_mob = []
-        for f in fms[:4]:
-            all_mob.extend(f.get("active_mobilization_options") or [])
-        m_ancs = _format_mob_option_anchors(all_mob, mode="front", limit=5)
-        if m_ancs:
-            lines.append("我军战时保障与作战方式：" + "；".join(m_ancs) + "。")
-    if "兵种构成：" not in joined:
-        units = m.get("units") or []
-        if units:
-            cnt = {}
-            zh_map = {}
-            for u in units:
-                tk = u.get("type")
-                if tk:
-                    cnt[tk] = cnt.get(tk, 0) + 1
-                    if u.get("type_zh"):
-                        zh_map[tk] = u["type_zh"]
-            comp = [{"type": k, "type_zh": zh_map.get(k, k), "count": v}
-                    for k, v in sorted(cnt.items(), key=lambda kv: -kv[1])]
-            u_str = _format_unit_composition(comp, with_anchor=True, limit=3)
-            if u_str:
-                lines.append(f"我军主力兵种构成：{u_str}。")
-    if data.get("active_laws"):
-        lines.extend(_law_guide.render_law_group_lines(
-            data["active_laws"], ("army", "navy"), prefix=""))
+    lines.extend(_law_guide.render_law_group_lines(
+        data["active_laws"], ("army", "navy"), prefix=""))
     return "\n".join(lines)
 
 
@@ -1079,17 +1015,6 @@ def _facts_soldier(m, data, peacetime=False):
             if f.get("unit_composition") and not featured_comp:
                 featured_comp = f["unit_composition"]
         # 兵种装备与战时保障具象锚点（让早期到后期所有军事PM落入营地与阵地描写）
-        if not featured_comp and units:
-            cnt = {}
-            zh_map = {}
-            for u in units:
-                tk = u.get("type")
-                if tk:
-                    cnt[tk] = cnt.get(tk, 0) + 1
-                    if u.get("type_zh"):
-                        zh_map[tk] = u["type_zh"]
-            featured_comp = [{"type": k, "type_zh": zh_map.get(k, k), "count": v}
-                             for k, v in sorted(cnt.items(), key=lambda kv: -kv[1])]
         u_str = _format_unit_composition(featured_comp, with_anchor=True, limit=3)
         if u_str:
             lines.append(f"主力兵种与器械：{u_str}。")
@@ -1122,7 +1047,7 @@ def _facts_soldier(m, data, peacetime=False):
                 f"在{b.get('place') or '未知地点'}交战，"
                 f"战期自{_fmt_date(b.get('start_date'))}至{_fmt_date(b.get('end_date'))}。")
     elif not peacetime and not battles:
-        wars = m.get("_player_wars") or []
+        wars = m.get("player_wars") or []
         if wars:
             w = wars[0]
             player = data.get("player")
@@ -1259,7 +1184,7 @@ def _facts_aftermath(m, data):
             lines.append("- " + "，".join(bits) + "。")
     else:
         lines.append("（本年度无已记录战事的州份）")
-    wars = m.get("_player_wars") or []
+    wars = m.get("player_wars") or []
     if wars:
         for w in wars[:2]:
             parts = list(dict.fromkeys(
@@ -1445,7 +1370,7 @@ def _facts_household(m, data):
 
 def _facts_regime(m, data):
     lines = [
-        f"政体为{data.get('govt_zh') or data.get('govt') or '未知'}。",
+        f"政体为{data.get('govt') or '未知'}。",
     ]
     rp = data.get("radicals_pct")
     lp = data.get("loyalists_pct")
@@ -1462,7 +1387,7 @@ def _facts_regime(m, data):
             import movement_slogans as _ms
         except Exception:
             _ms = None
-        active_laws = data.get("active_laws") or []
+        active_laws = data["active_laws"]
         shown = list(movs[:3])
         shown_ids = {mv.get("id") for mv in shown if isinstance(mv, dict) and mv.get("id") is not None}
         if _ms:
@@ -1539,50 +1464,7 @@ def _facts_migrants(m, data):
             lines.append("【州情速写】")
             lines.extend(_fl)
         return "\n".join(lines)
-    migs = m.get("migrations") or []
-    if not migs:
-        return "本年无本国州份迁出记录。"
-    lines = ["本国各州迁出记录："]
-    for r in migs[:3]:
-        origin = r.get("origin_state")
-        target = r.get("target_name") or r.get("target_state")
-        n = r.get("num_people")
-        if not origin or not target or not isinstance(n, (int, float)) or n < 1:
-            continue
-        cul = r.get("culture_zh")
-        rel = r.get("religion_zh")
-        if rel and cul:
-            who = f"的{rel}{cul}人"
-        elif cul:
-            who = f"的{cul}人"
-        elif rel:
-            who = f"的{rel}信徒"
-        else:
-            who = ""
-        n_txt = f"约{_fmt_int(n)}人"
-        acc = _acceptance_zh(r.get("target_acceptance_status"))
-        acc_txt = f"，在新家园接受度为{acc}" if acc else ""
-        lines.append(f"- 从{origin}迁入{target}{who}，共{n_txt}{acc_txt}。")
-    if len(lines) == 1:
-        return "本年无本国州份迁出记录。"
-    ck = next((r.get("culture_key") for r in migs if r.get("culture_key")), None)
-    blk = _mag_person_names(data, "migration_change", [("移民代表", ck)])
-    if blk:
-        lines.append(blk)
-    _fl = _mag_flavor_block(m, [r.get("target_state") for r in migs[:3]], data)
-    if _fl:
-        lines.append("【州情速写】")
-        lines.extend(_fl)
-    return "\n".join(lines)
-
-
-_POP_STRATA_RANK = {
-    "slaves": 0, "peasants": 0, "laborers": 0,
-    "farmers": 1, "soldiers": 1, "machinists": 1, "clerks": 1,
-    "shopkeepers": 2, "clergymen": 2, "officers": 2,
-    "academics": 2, "bureaucrats": 2, "engineers": 2,
-    "aristocrats": 3, "capitalists": 3,
-}
+    return "本年无本国州份迁出记录。"
 
 
 def _facts_transformed(m, data):
@@ -1600,63 +1482,7 @@ def _facts_transformed(m, data):
             lines.append("【州情速写】")
             lines.extend(_fl)
         return "\n".join(lines)
-    pros = m.get("promotions") or []
-    if not pros:
-        return "本年各地职业构成平稳，暂未见显著跨行当流动。"
-    lines = []
-    for p in pros[:3]:
-        old_k = p.get("old_type")
-        new_k = p.get("new_type")
-        old = journal.POP_TYPE_NAMES.get(old_k, old_k or "未知职业")
-        new = journal.POP_TYPE_NAMES.get(new_k, new_k or "未知职业")
-        state = p.get("state_name") or p.get("state") or "未知州"
-        who = ""
-        if p.get("culture_zh") and p.get("religion_zh"):
-            who = f"{p['religion_zh']}{p['culture_zh']}人群中的"
-        elif p.get("culture_zh"):
-            who = f"{p['culture_zh']}人群中的"
-        wf = p.get("workforce")
-        wf_txt = f"{_fmt_int(wf)}名劳动力" if wf is not None else "部分劳动力"
-        orank = _POP_STRATA_RANK.get(old_k)
-        nrank = _POP_STRATA_RANK.get(new_k)
-        if orank is not None and nrank is not None:
-            if nrank > orank:
-                shift = "（阶层跃升）"
-            elif nrank < orank:
-                shift = "（生计下沉）"
-            else:
-                shift = "（同行当转换）"
-        else:
-            shift = ""
-        lines.append(f"- {state}的{who}{wf_txt}由{old}转为{new}{shift}。")
-    ck = next((p.get("culture_key") for p in pros if p.get("culture_key")), None)
-    blk = _mag_person_names(data, "migration_change", [("职业转变者代表", ck)])
-    if blk:
-        lines.append(blk)
-    _fl = _mag_flavor_block(m, [p.get("state") for p in pros[:3]], data)
-    if _fl:
-        lines.append("【州情速写】")
-        lines.extend(_fl)
-    return "\n".join(lines)
-
-
-# 文化名「人化」修正: 游戏本地化把部分文化翻成国名/地名(如 brazilian→"巴西"),
-# 在「正同化为X」等语境下补「人」字更通顺。按需扩展。
-CULTURE_DEMONYM_OVERRIDES = {
-    "巴西": "巴西人",
-    "英格兰": "英格兰人",
-    "法兰西": "法兰西人",
-    "俄罗斯": "俄罗斯人",
-    "荷兰": "荷兰人",
-    "北德意志": "北德意志人",
-}
-
-
-def _culture_demonym(name):
-    """文化名 → 通顺的「人」称呼; 无修正时原样返回。"""
-    if not name:
-        return name
-    return CULTURE_DEMONYM_OVERRIDES.get(name, name)
+    return "本年各地职业构成平稳，暂未见显著跨行当流动。"
 
 
 def _facts_assimilation(m, data):
@@ -1673,59 +1499,7 @@ def _facts_assimilation(m, data):
             lines.append("【州情速写】")
             lines.extend(_fl)
         return "\n".join(lines)
-    convs = m.get("conversions") or []
-    lines = []
-    off_langs = data.get("official_languages") or journal.official_languages_from_cultures(
-        data.get("primary_cultures") or [])
-    off_zh = "、".join(x["zh"] for x in off_langs if isinstance(x, dict) and x.get("zh"))
-    if off_zh:
-        lines.append(f"国家官方语言：{off_zh}。")
-    if convs:
-        lines.append("正在改信/同化的真实人群：")
-        for c in convs[:3]:
-            extra = []
-            ck_c = c.get("culture_key") or journal.culture_key_from_zh(c.get("culture"))
-            rel_l = journal.language_relation_text(ck_c, off_langs, show_same=True) if ck_c else ""
-            if rel_l:
-                extra.append(rel_l)
-            if c.get("converting_to_religion"):
-                extra.append(f"正改信{c['converting_to_religion']}")
-            if c.get("assimilating_to_culture"):
-                ac_nm = c["assimilating_to_culture"]
-                ac_ck = journal.culture_key_from_zh(ac_nm)
-                ac_li = journal.culture_language_info(ac_ck) if ac_ck else None
-                pop_li = journal.culture_language_info(ck_c) if ck_c else None
-                if ac_li and ac_li.get("zh") and (not pop_li or pop_li.get("zh") != ac_li.get("zh")):
-                    extra.append(f"正同化为{_culture_demonym(ac_nm)}（改习{ac_li['zh']}）")
-                else:
-                    extra.append(f"正同化为{_culture_demonym(ac_nm)}")
-            base = _fmt_pop(c)
-            if extra:
-                base = base.rstrip("。") + "，" + "、".join(extra) + "。"
-            lines.append("- " + base)
-    else:
-        lines.append("（本年暂未见显著改信或同化记录。）")
-    # Bug C 修复: 优先读取 active_laws (现行全部法律), 回退 laws (本年变动)
-    law_src = data.get("active_laws") or data.get("laws") or []
-    corpus = journal._load_constitution_corpus()
-    cult_laws = []
-    for x in law_src:
-        lk = str(x)
-        zh = journal.law_zh(lk)
-        if any(k in zh for k in ("文化", "宗教", "国教", "无神论", "公民", "学校", "移民", "奴隶", "排斥", "分离", "良心")):
-            cl = corpus.get(lk)
-            cult_laws.append(f"{zh}（{cl.rstrip('。')}）" if cl else zh)
-    if cult_laws:
-        lines.append("现行相关法律：" + "；".join(cult_laws[:5]) + "。")
-    ck = next((c.get("culture_key") for c in convs if c.get("culture_key")), None)
-    blk = _mag_person_names(data, "migration_change", [("改信者代表", ck)])
-    if blk:
-        lines.append(blk)
-    _fl = _mag_flavor_block(m, [c.get("state") for c in convs[:3]], data)
-    if _fl:
-        lines.append("【州情速写】")
-        lines.extend(_fl)
-    return "\n".join(lines)
+    return "（本年暂未见显著改信或同化记录。）"
 
 
 def _facts_newhome(m, data):
@@ -1747,44 +1521,19 @@ def _facts_newhome(m, data):
             lines.append("【州情速写】")
             lines.extend(_fl)
         return "\n".join(lines)
-    lines = []
-    pc = data.get("pop_cultures") or []
-    if pc:
-        lines.append("人口文化构成：" + "、".join(
-            f"{c.get('name')}约{c.get('pct')}%" for c in pc[:5]))
-    prof = data.get("professions") or []
-    if prof:
-        lines.append("职业构成：" + "、".join(
-            f"{journal.POP_TYPE_NAMES.get(p.get('name'), p.get('name'))}约{p.get('pct')}%"
-            for p in prof[:5]))
-    migs = m.get("migrations") or []
-    if migs:
-        lines.append(f"本期录得跨州移居记录共{len(migs)}条。")
-    ck = next((r.get("culture_key") for r in migs if r.get("culture_key")), None)
-    blk = _mag_person_names(data, "migration_change", [("移民代表", ck)])
-    if blk:
-        lines.append(blk)
-    _fl = _mag_flavor_block(m, [r.get("target_state") for r in migs[:3]], data)
-    if _fl:
-        lines.append("【州情速写】")
-        lines.extend(_fl)
-    return "\n".join(lines)
+    return "（本年暂未见显著新家园移居记录。）"
 
 
 def _mag_flavor_block(m, sids, data=None):
-    """按州 id 列表取州情速写行 (去重, 兼容 JSON 往返后的 str/int 键), 压成单段。
+    """按州 id 列表取州情速写行 (去重), 压成单段。
     data 提供时按文风档位现代化 (低档保留文言, 高档换现代白话)。"""
     out = []
     seen = set()
-    sf = m.get("state_flavors") or {}
+    sf = {str(k): v for k, v in (m.get("state_flavors") or {}).items()}
     for sid in sids or []:
         if sid is None:
             continue
-        f = sf.get(sid)
-        if f is None:
-            f = sf.get(str(sid))
-        if f is None and isinstance(sid, str) and sid.isdigit():
-            f = sf.get(int(sid))
+        f = sf.get(str(sid))
         if not f:
             continue
         for ln in f.get("lines") or []:
@@ -1842,14 +1591,12 @@ def render_facts(article_key, section_key, data):
             para = journal._state_flavor_paragraph(fl)
             if para:
                 base = base.rstrip("\n") + "\n\n【州情速写】\n" + para
-        return _legacy_fact_labels(base)
-    m["_player_wars"] = m.get("player_wars") or []
-    m["_player_at_war"] = m.get("player_at_war")
+        return base
     fn = {
         "front": lambda: _facts_front(m, data),
         "garrison": lambda: _facts_garrison(m, data),
         "soldier": lambda: _facts_soldier(
-            m, data, peacetime=not bool(m.get("_player_at_war"))),
+            m, data, peacetime=not bool(m.get("player_at_war"))),
         "homefront": lambda: _facts_homefront(m, data),
         "aftermath": lambda: _facts_aftermath(m, data),
         "minister": lambda: _facts_minister(m, data),
@@ -1861,24 +1608,7 @@ def render_facts(article_key, section_key, data):
         "assimilation": lambda: _facts_assimilation(m, data),
         "newhome": lambda: _facts_newhome(m, data),
     }[section_key]
-    return _legacy_fact_labels(fn())
-
-
-def _legacy_fact_labels(text):
-    """旧缓存里固化的账本标签统一为新词，并清理早期残留的工程腔尾句。"""
-    if not text:
-        return text
-    text = text.replace("受抚养收入", "眷属收入").replace(
-        "被抚养者收入", "眷属收入")
-    for junk in (
-        "；行文以给定数据为准",
-        "行文以给定数据为准。",
-        "，行文以给定数字为准",
-        "行文以给定数字为准。",
-        "，冲突的尺度以给定运动与法律数据为限",
-    ):
-        text = text.replace(junk, "")
-    return text
+    return fn()
 
 
 # ---------------------------------------------------------------------------
@@ -1970,8 +1700,7 @@ def _intro_article_preview(data):
     marks = "①②③④⑤"
     parts = []
     for i, a in enumerate(arts, 1):
-        title = (pre.get(a["key"]) or a.get("default_title")
-                 or a.get("title") or a.get("key"))
+        title = pre.get(a["key"]) or a.get("default_title") or a["key"]
         theme = a.get("theme") or ""
         mark = marks[i - 1] if i <= len(marks) else f"{i}."
         parts.append(f"{mark}《{title}》" + (f"（{theme}）" if theme else ""))
@@ -2097,15 +1826,11 @@ def _lead_bridge_digest(lead_text, article, data):
         if len(anchors) >= 4:
             break
         if any(s.startswith(p) for p in (
-            "记者本次探访", "样本州：", "本期焦点州：", "现行权力分配法",
+            "记者本次探访", "现行权力分配法",
             "本篇主角", "疫病", "海外属地", "主角铁路", "跨国公司",
             "枢纽州", "上届大选", "受访人物", "本文涉事人物",
         )):
             piece = s.split("。", 1)[0].strip()
-            if piece.startswith("样本州："):
-                piece = "记者本次探访" + piece[len("样本州："):]
-            elif piece.startswith("本期焦点州："):
-                piece = "记者本次探访" + piece[len("本期焦点州："):]
             if 4 <= len(piece) <= 90 and piece not in seen:
                 anchors.append(piece)
                 seen.add(piece)
@@ -2122,7 +1847,7 @@ def _lead_bridge_digest(lead_text, article, data):
     cap = (data or {}).get("capital") or ""
     yr = (data or {}).get("year") or ""
     player = (data or {}).get("player") or ""
-    govt_zh = (data or {}).get("govt_zh") or (data or {}).get("govt") or ""
+    govt_zh = (data or {}).get("govt") or ""
     full_name = (journal.full_country_name(
         player, govt_zh, (data or {}).get("govt_law"), (data or {}).get("govt_key"))
         if player else "")
@@ -2199,16 +1924,10 @@ def _crime_victim_status_text(crime=None, case_facts=""):
     crime = crime or {}
     ctype = str(crime.get("crime_type") or "")
     sub = str(crime.get("subtype") or "")
-    first_line = (case_facts or "").split("\n", 1)[0]
     if crime.get("fatal") is True:
         return "受害者遇害身亡。"
-    if ctype == "kidnapping" or sub == "political_kidnapping" or "绑架" in first_line:
+    if ctype == "kidnapping" or sub == "political_kidnapping":
         return "受害者获救或放归，安然无恙。"
-    if crime.get("fatal") is False:
-        return "受害者未丧命（涉财物受损或负伤）。"
-    # 兼容旧快照（无 fatal 字段）：按首行案型词推断
-    if any(k in first_line for k in ("凶杀", "私刑", "连环", "投毒", "肢解", "刺杀要员", "炸弹袭击")):
-        return "受害者遇害身亡。"
     return "受害者未丧命（涉财物受损或负伤）。"
 
 
@@ -2319,7 +2038,7 @@ def _extract_crime_lead_facts(lead_text, crime_card, cfg):
 def build_intro_messages(data):
     country = data.get("player", "未知")
     capital = data.get("capital", "未知")
-    govt_zh = data.get("govt_zh") or data.get("govt") or "未知"
+    govt_zh = data.get("govt") or "未知"
     year = data.get("year", "?")
     preview = _intro_article_preview(data)
     n_arts = len(_build_article_list(data))
@@ -2637,7 +2356,7 @@ def _localize_article_titles(articles, data):
 
 def _build_article_list(data):
     """按文章池挑选本期文章 (池数据由 journal_save 提供);
-    不足 3 篇时用兜底文章补位; 旧数据无 pool 时退回原三篇文章的裁剪逻辑。"""
+    不足 3 篇时用兜底文章补位。"""
     m = data.get("magazine") or {}
     pool = m.get("pool") or {}
     keys = list(pool.get("picked") or []) + list(pool.get("fallback") or [])
@@ -2689,8 +2408,7 @@ def _build_article_list(data):
                 if k == "war_family":
                     articles.append(_war_article_variant(data))
                 elif (k == "migration_change"
-                      and not bool(m.get("promotions"))
-                      and not bool((m.get("migration_pkg") or {}).get("transformed"))):
+                      and not (m.get("migration_pkg") or {}).get("transformed")):
                     a2 = copy.deepcopy(fa)
                     a2["sections"] = [s for s in a2["sections"]
                                       if s["key"] != "transformed"]
@@ -2698,20 +2416,6 @@ def _build_article_list(data):
                 else:
                     articles.append(copy.deepcopy(fa))
                 break
-    if not pool:
-        # 旧数据: 原有按数据可用性裁剪逻辑
-        has_promo = (bool(m.get("promotions"))
-                     or bool((m.get("migration_pkg") or {}).get("transformed")))
-        for a in ARTICLES:
-            if a["key"] == "war_family":
-                a2 = _war_article_variant(data)
-            elif a["key"] == "migration_change" and not has_promo:
-                a2 = dict(a)
-                a2["sections"] = [s for s in a["sections"] if s["key"] != "transformed"]
-            else:
-                a2 = a
-            if a2["sections"]:
-                articles.append(a2)
     if not articles:
         articles = [copy.deepcopy(a) for a in ARTICLES[:3]]
     return _localize_article_titles(articles, data)

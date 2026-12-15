@@ -465,12 +465,6 @@ def test_population_journalism_upgrade():
         if ak == "price" and sk == "household":
             check(sm["has_food_flavor"], "杂志 - 灶火： 信号漏检")
 
-    # 5) 杂志旧缓存工程腔清洗
-    cleaned = magazine._legacy_fact_labels(
-        "拉动沿线外运；行文以给定数据为准。物价底色，行文以给定数字为准。"
-    )
-    check("以给定" not in cleaned, f"旧缓存工程腔未清净: {cleaned}")
-
 
 def main():
     test_synthetic_epilogue_matrix()

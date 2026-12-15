@@ -307,7 +307,7 @@ def test_t6_consumers_and_prompt_gating():
     # 1) 报纸 render_politics 兼容新字段 + 曝光新萌发奴隶叛乱
     data_1839 = {
         "year": 1839, "country_id": 10, "player": "美利坚合众国",
-        "govt": "presidential_republic", "govt_zh": "总统共和制",
+        "govt": "总统共和制",
         "govt_law": "law_presidential_republic",
         "active_laws": ["law_presidential_republic", "law_local_police",
                         "law_no_home_affairs", "law_right_of_assembly", "law_slave_trade"],
