@@ -576,13 +576,13 @@ def test_labour_suffrage_civil_war_and_regen():
     import journal_save
     import tempfile
     import shutil
-    # 1. law_labour_suffrage 纳入 DOP_LAWS 且 active_laws 回退生效
+    # 1. law_labour_suffrage 纳入 DOP_LAWS 且作为 dop_law 生效
     check("law_labour_suffrage" in journal_save.DOP_LAWS,
           "journal_save.DOP_LAWS 缺少 law_labour_suffrage")
     us17 = {
         "player": "美利坚联合工团", "player_tag": "USA", "player_country_id": 33554653,
         "govt": "委员会共和国", "govt_law": "law_council_republic", "govt_key": "gov_council_republic",
-        "dop_law": None, "active_laws": ["law_council_republic", "law_labour_suffrage"],
+        "dop_law": "law_labour_suffrage", "active_laws": ["law_council_republic", "law_labour_suffrage"],
         "pop": 95000000,
         "interest_groups": [{"name": "工会", "clout_pct": 70.0, "in_government": True}],
         "election": {"last_election": "1916.3.8", "parties": [
@@ -590,7 +590,7 @@ def test_labour_suffrage_civil_war_and_regen():
             {"name": "进步党", "votes": 2000000, "in_government": False},
         ]},
     }
-    check(journal.has_elections(us17), "委员会+劳工普选（dop_law=None）未判定为有选举")
+    check(journal.has_elections(us17), "委员会+劳工普选（dop_law=law_labour_suffrage）未判定为有选举")
     pol_txt = journal.render_politics(us17)
     check("中央委员会" in pol_txt and "人民代表大会" in pol_txt,
           f"委员会+劳工普选两院缺失: {pol_txt}")

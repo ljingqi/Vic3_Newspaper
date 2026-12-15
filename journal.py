@@ -1669,13 +1669,17 @@ def _state_change_line(verb, state):
     return f"我国失去「{name}」"
 
 def state_region_code(state, data=None):
-    """返回州的标准州域代码 (STATE_*)，缺失时以州 id 或州名占位。"""
+    """返回州的标准州域代码 (STATE_*)；条目缺 region 时按 state_id_map 回查。"""
     if not isinstance(state, dict):
         return ""
     reg = state.get("region")
     if reg:
         return str(reg)
     sid = state.get("id")
+    if isinstance(data, dict) and sid is not None:
+        info = (data.get("state_id_map") or {}).get(str(sid))
+        if isinstance(info, dict) and info.get("region"):
+            return str(info["region"])
     if sid is not None:
         return f"ID_{sid}"
     return str(state.get("name") or "")
