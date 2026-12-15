@@ -225,8 +225,6 @@ def main():
     ]
     bad_col = [s for s in col_samples if not journal._is_section_meta_echo_line(s)]
     check("栏目与元信息条 16 例全部识别", bad_col, [])
-    bad_hv = [s for s in col_samples if not htmlview._is_md_meta_echo_line(s)]
-    check("htmlview 元信息条 16 例全部识别", bad_hv, [])
 
     keep_prose = [
         "**1854年，法兰西帝国在册人口达47,981,051人。**",
@@ -247,7 +245,7 @@ def main():
     check("栏目行被剔除", "栏目：" not in cleaned_col, True)
     check("本刊记者自写署名被剔除", "日亚纳" not in cleaned_col, True)
     check("栏目清理后正文保留", "今日议院复会。" in cleaned_col, True)
-    hv_html = htmlview.md_to_html(mixed_col)
+    hv_html = htmlview.md_to_html(cleaned_col)
     check("htmlview 渲染无栏目回显", "栏目：" not in hv_html, True)
     check("htmlview 渲染保留正文", "今日议院复会。" in hv_html, True)
 

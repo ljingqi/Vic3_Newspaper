@@ -9,7 +9,7 @@
 4. test_anti_repetition_ledger: 8 年连跑冲突轴防连撞、5 年人名防重与单州场地轮换；
 5. test_sparse_and_missing_mag: 极简 raw + mag=None 零异常降级；
 6. test_postprocess_dirty_llm_output: 7 步后处理归一化脏输出并通过质量门禁；
-7. test_htmlview_dual_mode: 新版剧场模式与旧版散文模式双模渲染互不干扰。
+7. test_htmlview_synopsis: 剧情梗概 synopsis-mode 渲染。
 
 用法: python tools/test_movie_script.py
 """
@@ -230,8 +230,8 @@ def test_postprocess_dirty_llm_output():
     check("通过三幕剧情梗概质量门禁", res.passed_gate, str(res.issues))
 
 
-def test_htmlview_dual_mode():
-    print("\n== 7. htmlview.py 电影梗概/剧本三模式渲染 ==")
+def test_htmlview_synopsis():
+    print("\n== 7. htmlview.py 电影剧情梗概渲染 ==")
     synopsis_md = (
         "<!-- 数据来源: 维多利亚3 电影梗概 | 体裁: synopsis | 媒介: silent -->\n\n"
         "# 《铁轨空票》\n\n"
@@ -249,38 +249,11 @@ def test_htmlview_dual_mode():
     syn_html = htmlview.render_movie_html(synopsis_md)
     check("新版剧情梗概命中 synopsis-mode 与 silent 主题",
           'class="script-wrap synopsis-mode" data-medium="silent"' in syn_html)
-    check("新版剧情梗概生成片头卡、人物框、幕标题、叙事段落与字幕卡",
+    check("剧情梗概生成片头卡、人物框、幕标题、叙事段落与字幕卡",
           all(cls in syn_html for cls in (
               "script-header-card", "script-cast-box", "script-act",
               "synopsis-para", "script-intertitle", "script-end",
           )))
-
-    old_script_md = (
-        "<!-- 数据来源: 维多利亚3 报纸Mod 电影剧本 | 媒介: silent | 冲突轴: market_frenzy -->\n\n"
-        "# 《铁轨空票》\n\n"
-        "> **体裁**｜默片影戏（银盐胶片·配乐字幕本）　|　**年份**｜1908 年\n"
-        "> **背景**｜美利坚合众国·纽约　|　**类型**｜金融商战 / 社会悬疑\n"
-        "> **梗概**｜清盘前夜的一场账本攻防。\n\n"
-        "## 登场人物\n\n"
-        "- **阿瑟**（会计）：守住工友养老钱。\n\n"
-        "## 第一幕：煤烟初起\n\n"
-        "### 场 1 · 内景 · 账房 · 夜\n\n"
-        "*【淡入】*\n\n"
-        "煤气灯滋滋作响。\n\n"
-        "**阿瑟**（低声）：账不能封。\n\n"
-        "> 【字幕卡】「门外马车到了。」\n\n"
-        "---\n\n"
-        "*— 全剧终 —*\n"
-    )
-    new_html = htmlview.render_movie_html(old_script_md)
-    check("存量分场剧本保持剧场容器兼容",
-          'class="script-wrap" data-medium="silent"' in new_html
-          and "script-slugline" in new_html and "script-dialogue" in new_html)
-
-    legacy_md = "# 《旧版散文剧》\n\n## 序幕与第一幕\n\n阿肯色河面浮着一层薄雾，查理从长桌后起身。\n"
-    old_html = htmlview.render_movie_html(legacy_md)
-    check("早期纯散文旧稿自动回退 md_to_html",
-          "script-wrap" not in old_html and "阿肯色河面浮着一层薄雾" in old_html)
 
 
 def test_interactive_studio_catalog_and_custom_bible():
@@ -378,7 +351,7 @@ def main():
     test_anti_repetition_ledger()
     test_sparse_and_missing_mag()
     test_postprocess_dirty_llm_output()
-    test_htmlview_dual_mode()
+    test_htmlview_synopsis()
     test_interactive_studio_catalog_and_custom_bible()
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0

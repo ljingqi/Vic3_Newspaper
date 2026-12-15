@@ -60,7 +60,7 @@ def _stock_scope_text(c):
     """企业经营范围描述 (与 journal._company_scope_text 同口径, htmlview 自持以免
     循环依赖): 跨州资产时按州分组输出, 否则回退「家乡州，主营行业」。"""
     home = c.get("state") or "未知州"
-    ind = c.get("industries") or c.get("goods_basket") or "未知行业"
+    ind = c.get("industries") or "未知行业"
     assets = c.get("assets") or []
     by_state = {}
     order = []
@@ -129,57 +129,10 @@ def _is_ol(ln):
     return bool(re.match(r"^\s*\d+[.)]\s+", ln))
 
 
-# 加粗回显板块标题行 (如 **《乡里访谈》** / **头版导语：**) 的渲染兜底:
-# 生成端 (journal.py/magazine.py) 已归一化, 此处处理存量 md (未重生成的年份),
-# 避免「板块名出现在正文」。
-_BOLD_ONLY_RE = re.compile(r"^\*\*(.+?)[:：]?\*\*[:：]?\s*$")
-
-
-def _norm_title(t):
-    t = (t or "").strip().strip("《》「」").strip().rstrip("：:")
-    if t.endswith("导语"):
-        t = t[:-2]
-    return t.strip()
-
-
-# 存量 md 的报头/栏目/日期元信息条回显 (与 journal._is_section_meta_echo_line 同口径)
-_MD_HEADER_INFO_RE = re.compile(
-    r"^(?:\*{0,2}国名[：:]\*{0,2}\s*)?[^｜|\n]{1,36}\s*[｜|]\s*"
-    r"\*{0,2}都城[：:]\*{0,2}\s*[^｜|\n]{1,24}\s*[｜|]\s*"
-    r"(?:\*{0,2}政体[：:]\*{0,2}\s*[^｜|\n]{1,24}\s*[｜|]\s*)?"
-    r"\*{0,2}年份[：:]\*{0,2}\s*\d{4}年?\*{0,2}\s*$"
-)
-_MD_COLUMN_ECHO_RE = re.compile(
-    r"^(?:#{1,6}\s*|\*{1,2}|——\s*|—\s*)?"
-    r"(?:(?:\d{4}年\d{1,2}月\d{1,2}日|[^。！？；，,：:\n]{1,16})\s*[｜|·・，, \t]\s*)?"
-    r"\*{0,2}栏目[：:]\*{0,2}\s*.*$"
-)
-_MD_DATELINE_BAR_RE = re.compile(
-    r"^\*{1,2}(?:本报编辑部|本刊编辑部|本刊|本报)\*{0,2}"
-    r"(?:\s*[｜|·・，,]\s*\*{0,2}[^*。！？\n]{1,28}\*{0,2}){0,3}\*{0,2}\s*$"
-)
-_MD_DATE_META_BAR_RE = re.compile(
-    r"^\*{1,2}\d{4}年\d{1,2}月\d{1,2}日\s*[｜|·・，,]\s*[^。！？\n]{1,36}\*{1,2}\s*$"
-)
-
-
-def _is_md_meta_echo_line(line):
-    s = (line or "").strip()
-    if not s:
-        return False
-    return bool(
-        _MD_COLUMN_ECHO_RE.match(s)
-        or _MD_HEADER_INFO_RE.match(s)
-        or _MD_DATELINE_BAR_RE.match(s)
-        or _MD_DATE_META_BAR_RE.match(s)
-    )
-
-
 def md_to_html(text):
     """整篇 Markdown → HTML 片段 (不含 <html> 外壳)。"""
     lines = text.split("\n")
     out = []
-    seen_headings = set()
     i, n = 0, len(lines)
     while i < n:
         ln = lines[i]
@@ -197,19 +150,11 @@ def md_to_html(text):
             out.append("<hr>")
             i += 1
             continue
-        if _MD_COLUMN_ECHO_RE.match(s):
-            i += 1
-            continue
         m = re.match(r"^(#{1,6})\s+(.*)$", ln)
         if m:
             level = len(m.group(1))
             cls = ' class="masthead"' if level == 1 else ""
             out.append(f"<h{level}{cls}>{_inline(m.group(2))}</h{level}>")
-            seen_headings.add(_norm_title(m.group(2)))
-            i += 1
-            continue
-        m_bold = _BOLD_ONLY_RE.match(s)
-        if m_bold and _norm_title(m_bold.group(1)) in seen_headings:
             i += 1
             continue
         if _is_table_row(ln):
@@ -257,9 +202,6 @@ def md_to_html(text):
             i += 1
             continue
         text_p = " ".join(para)
-        # 存量 md 的报头抬头行 / 栏目回显条 / 日期编辑部元信息条不在阅读页展示
-        if len(para) == 1 and _is_md_meta_echo_line(text_p):
-            continue
         # 记者署名行 (*本报记者 xxx* / *本刊记者 xxx*): 右对齐楷体署名条, 不做首行缩进
         if (len(para) == 1
                 and re.fullmatch(r"\*(?:本[报刊]记者|本[报刊]访员|本[报刊]通讯员|特派记者|本[报刊]特派)[^*\n]{1,36}\*", text_p.strip())):
@@ -370,16 +312,9 @@ body.theme-dark .view-newspaper .pub-banner{border-bottom-color:var(--rule)}
 .map-tip .tip-pie{text-align:center;font-size:11px;color:#cbbf9c}
 .map-tip .tip-pie svg{display:block;margin:0 auto 2px}
 .map-tip .pie-legend{font-size:10.5px;color:#d8cdab;line-height:1.5;margin-top:2px}
-/* 个股年K线: TradingView 风格坐标轴/网格/悬停 */
+/* 个股行情图宿主: TradingView Lightweight Charts 月K */
 .stock-chart{position:relative;margin:0 0 16px}
 .chart svg .grid{stroke:#d8cba7;stroke-width:1}
-.chart svg .grid-v{stroke:#e6dbbd;stroke-width:1}
-.chart svg .axis-line{stroke:#b7a67e;stroke-width:1.2}
-.chart svg .candle{cursor:crosshair}
-.candle-tip{position:absolute;display:none;pointer-events:none;background:rgba(38,32,22,.94);color:#f0e6d2;font-size:12px;line-height:1.7;padding:6px 10px;border-radius:4px;z-index:5;white-space:nowrap;box-shadow:0 2px 8px rgba(30,22,8,.35)}
-.candle-tip b{color:var(--gold)}
-.candle-tip .up{color:var(--up-soft,#7fd4a2)}
-.candle-tip .down{color:var(--down-soft,#f0a49a)}
 
 /* 股市板块: 指数置顶 + 个股按钮切换 + 涨跌图例 (颜色随国家约定翻转) */
 .stock-head{display:flex;align-items:baseline;gap:10px;margin:0 0 6px}
@@ -431,7 +366,7 @@ body.theme-dark .view-newspaper .pub-banner{border-bottom-color:var(--rule)}
 .view-magazine h3{font-size:18px;color:var(--mag-sub);margin:22px 0 8px}
 .view-magazine p{line-height:2.1}
 
-/* 电影剧本版式 (兼容旧期散文 + 新版标准分场剧本 .script-mode) */
+/* 电影梗概版式 (.script-wrap.synopsis-mode) */
 .view-movie .masthead{font-family:"STKaiti","KaiTi","SimSun",serif;text-align:center;font-size:40px;letter-spacing:8px;color:#3c2a1a;margin:0 0 6px;font-weight:700}
 .view-movie h2{font-size:26px;color:#4a3220;margin:34px 0 12px;padding-left:12px;border-left:5px solid #b08d57}
 .view-movie h3{font-size:18px;color:#5c4630;margin:22px 0 8px}
@@ -449,18 +384,8 @@ body.theme-dark .view-newspaper .pub-banner{border-bottom-color:var(--rule)}
 .view-movie .script-cast-box ul{margin:4px 0 0 1.4em}
 .view-movie .script-cast-box li{margin:5px 0;line-height:1.8}
 .view-movie .script-act{text-align:center;font-size:23px;letter-spacing:.14em;border:none;border-top:1px solid rgba(0,0,0,.18);border-bottom:1px solid rgba(0,0,0,.18);padding:9px 0;margin:34px 0 16px;color:var(--script-accent)}
-.view-movie .script-slugline{display:flex;align-items:baseline;gap:10px;background:var(--script-slug-bg);border-left:3px solid var(--script-accent);padding:6px 12px;margin:22px 0 12px;font-size:16px;letter-spacing:.04em;color:#2c241b}
-.view-movie .script-slugline .slug-no{font-weight:700;color:var(--script-accent);white-space:nowrap}
-.view-movie .script-action{margin:10px 0;color:#2b2520}
-.view-movie .script-dialogue{margin:12px 26px 12px 34px;padding-left:14px;border-left:2px solid rgba(0,0,0,.1)}
-.view-movie .script-cue{margin-bottom:2px}
-.view-movie .script-speaker{font-weight:700;color:#111;letter-spacing:.05em}
-.view-movie .script-paren{font-size:.9em;color:#666;font-style:italic;margin-left:3px}
-.view-movie .script-speech{margin:2px 0 0;color:#1a1a1a}
 .view-movie .script-intertitle{margin:18px 34px;padding:14px 20px;background:#1b1917;color:#f4efe6;border:3px double #b9a98b;text-align:center;font-family:"Songti SC","SimSun",serif;letter-spacing:.08em;border-radius:2px}
 .view-movie .script-intertitle blockquote{margin:0;padding:0;border:none;background:none;color:inherit;font-style:normal}
-.view-movie .script-transition{text-align:right;font-size:13.5px;color:#6b655c;letter-spacing:.06em;margin:12px 0;font-style:italic}
-.view-movie .script-stage-dir{text-align:left;font-size:14px;color:#5a5248;margin:10px 0;padding:4px 10px;border-left:2px dotted rgba(0,0,0,.18);font-style:italic;line-height:1.85}
 .view-movie .script-end{text-align:center;letter-spacing:.2em;color:#6b655c;margin:28px 0 6px;font-style:italic}
 
 /* 左侧可折叠本期目录 (TOC) 浮动导览 + 回到顶部按钮 */
@@ -697,96 +622,6 @@ function niceStep(range, target) {
   return n * mag;
 }
 
-function candleGeom(rows) {
-  // 只保留左侧股价轴 (需求: K线图两侧竖轴太丑), 右留白收窄让蜡烛区更宽
-  const W = 470, H = 232, ml = 54, mr = 16, mt = 22, mb = 30;
-  const pw = W - ml - mr, ph = H - mt - mb;
-  const years = [];
-  for (let y = rows[0].year; y <= rows[rows.length - 1].year; y++) years.push(y);
-  let lo = Math.min.apply(null, rows.map(r => r.low));
-  let hi = Math.max.apply(null, rows.map(r => r.high));
-  if (hi === lo) { hi += 1; lo -= 1; }
-  const padY = (hi - lo) * 0.12;
-  lo -= padY; hi += padY;
-  const span = (years.length - 1) || 1;
-  const X = y => ml + pw * (y - years[0]) / span;
-  const Y = v => mt + ph - (v - lo) / (hi - lo) * ph;
-  return { W, H, ml, mr, mt, mb, pw, ph, years, lo, hi, X, Y };
-}
-
-function candleChartSvg(rows, palette) {
-  const g = candleGeom(rows);
-  const { W, H, ml, mr, mt, mb, pw, years, lo, hi, X, Y } = g;
-  const pal = palette || { up: "#1e7d46", down: "#b03a2e" };
-  const fmt = v => Number(v).toFixed(0);
-  const step = niceStep(hi - lo, 4);
-  const t0 = Math.ceil(lo / step) * step;
-  let grid = "", labels = "";
-  for (let v = t0; v <= hi + 1e-9; v += step) {
-    const y = Y(v);
-    grid += `<line class="grid" x1="${ml}" y1="${y}" x2="${W - mr}" y2="${y}"/>`;
-    labels += `<text class="axis" x="${ml - 8}" y="${y + 4}" text-anchor="end">${fmt(v)}</text>`;
-  }
-  const band = pw / years.length;
-  const cw = Math.max(4, Math.min(20, band * 0.55));
-  // 年份标签抽稀: 每点需约 36px (首年/末年必标); 竖网格线仍逐年保留
-  const yearEvery = Math.max(1, Math.ceil(36 / band));
-  years.forEach((y, i) => {
-    const x = X(y);
-    grid += `<line class="grid-v" x1="${x}" y1="${mt}" x2="${x}" y2="${H - mb}"/>`;
-    if (i % yearEvery === 0 || i === years.length - 1)
-      labels += `<text class="axis" x="${x}" y="${H - 10}" text-anchor="middle">${y}</text>`;
-  });
-  grid += `<line class="axis-line" x1="${ml}" y1="${mt}" x2="${ml}" y2="${H - mb}"/>`;
-  grid += `<line class="axis-line" x1="${ml}" y1="${H - mb}" x2="${W - mr}" y2="${H - mb}"/>`;
-  let candles = "";
-  rows.forEach(r => {
-    const x = X(r.year);
-    const col = r.close >= r.open ? pal.up : pal.down;
-    const y1 = Y(Math.max(r.open, r.close));
-    const y2 = Y(Math.min(r.open, r.close));
-    const h = Math.max(2, y2 - y1);
-    candles += `<g class="candle" data-year="${r.year}" data-o="${r.open}" data-h="${r.high}" data-l="${r.low}" data-c="${r.close}">`;
-    candles += `<line x1="${x}" y1="${Y(r.high)}" x2="${x}" y2="${Y(r.low)}" stroke="${col}" stroke-width="1"/>`;
-    candles += `<rect x="${x - cw / 2}" y="${y1}" width="${cw}" height="${h}" fill="${col}" rx="0.5"/>`;
-    candles += `</g>`;
-  });
-  return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" class="candle-svg">${grid}${labels}${candles}</svg>`;
-}
-function attachCandleTip(svg, rows) {
-  const wrap = svg.closest(".stock-chart");
-  if (!wrap) return;
-  let tip = wrap.querySelector(".candle-tip");
-  if (!tip) {
-    tip = document.createElement("div");
-    tip.className = "candle-tip";
-    wrap.appendChild(tip);
-  }
-  const g = candleGeom(rows);
-  const band = g.pw / g.years.length;
-  const cw = Math.max(4, Math.min(20, band * 0.55));
-  svg.addEventListener("mousemove", ev => {
-    const rect = svg.getBoundingClientRect();
-    const sx = g.W / rect.width, sy = g.H / rect.height;
-    const mx = (ev.clientX - rect.left) * sx;
-    const my = (ev.clientY - rect.top) * sy;
-    let best = null, bestD = 1e18;
-    rows.forEach(r => {
-      const d = Math.abs(g.X(r.year) - mx);
-      if (d < bestD) { bestD = d; best = r; }
-    });
-    if (!best || bestD > cw / 2 + 8) { tip.style.display = "none"; return; }
-    const chg = best.change_pct == null
-      ? "<span class='up'>新设上市</span>"
-      : `<span class="${best.change_pct >= 0 ? 'up' : 'down'}">${best.change_pct >= 0 ? "涨" : "跌"} ${Math.abs(best.change_pct).toFixed(1)}%</span>`;
-    tip.innerHTML = `<b>${best.year}年</b> 开 ${best.open} · 收 ${best.close} · 高 ${best.high} · 低 ${best.low}　${chg}`;
-    tip.style.display = "block";
-    tip.style.left = Math.min(mx / sx + 14, wrap.clientWidth - 200) + "px";
-    tip.style.top = Math.max(6, my / sy - 8) + "px";
-  });
-  svg.addEventListener("mouseleave", () => { tip.style.display = "none"; });
-}
-
 const PALETTES = {
   east: { up: "#b03a2e", down: "#1e7d46" },
   west: { up: "#1e7d46", down: "#b03a2e" },
@@ -798,8 +633,7 @@ const PALETTE_SOFT = {
 let curStock = null;   // 当前选中的个股名 (跨年份保持)
 
 function stockSub(s) {
-  return [s.kind === "national" ? "国家级公司" : "地方企业",
-          s.scope || (s.state + (s.industries ? " · 主营" + s.industries : ""))]
+  return [s.kind === "national" ? "国家级公司" : "地方企业", s.scope]
     .filter(Boolean).join(" · ") || s.name;
 }
 
@@ -808,12 +642,10 @@ function stockTitle(s) {
 }
 
 /* ---------------------------------------------------------------------------
- * 股市图 (2026-09): 改用 TradingView Lightweight Charts (本地 assets/ 下的
+ * 股市图: TradingView Lightweight Charts (本地 assets/ 下的
  * lightweight-charts.standalone.production.js, 离线可用), 月K + 均线 +
- * 波幅副图 + 十字光标读数 —— 与真实行情软件同构。
- * 月K 取自 raw JSON 的 stock_market.*.monthly (journal_save 落在快照里);
- * 旧会话无月K时回退下面的手写年K SVG (candleChartSvg / attachCandleTip)。
- * 波幅副图 = 月内高−低 (由给定行情推导, 不引入任何编造数字)。
+ * 成交量副图 + 十字光标读数 —— 与真实行情软件同构。
+ * 月K 取自 raw JSON 的 stock_market.*.monthly (journal_save 落在数据里)。
  * --------------------------------------------------------------------------- */
 const LW = (typeof window !== "undefined" && window.LightweightCharts) || null;
 // 已创建的图表实例 [{chart, host}]: 销毁时按宿主范围定位, 切换个股只销毁个股窗格,
@@ -1032,12 +864,6 @@ function buildMarketChart(host, rows, pal) {
 // 因此必须先插入 HTML 再建图, 不能用 outerHTML 拼字符串)。
 function mountMarket(host, rows, pal) {
   if (!host) return;
-  if (!LW || !monthlySeries(rows).length) {
-    // 旧会话无月K / 库缺失: 回退手写年K SVG + 自带悬停提示
-    host.innerHTML = candleChartSvg(rows, pal);
-    attachCandleTip(host.querySelector(".candle-svg"), rows);
-    return;
-  }
   buildMarketChart(host, rows, pal);
 }
 
@@ -1184,7 +1010,7 @@ function bindMapTips(root) {
     if (!svg) return;
     const data = (MAPS && MAPS[year]) || {};
     // 州 GDP 悬浮提示口径: 存档只提供州间分布代理 (州内建筑利润合计), 绝对量按
-    // 该年国家 GDP × 州占比得出, 与正文/图表同一币种与同一总额 (旧数据同样适用)。
+    // 该年国家 GDP × 州占比得出, 与正文/图表同一币种与同一总额。
     const macroRow = (CHARTS.macro || []).find(r => r.year === year);
     const natGdp = (macroRow && typeof macroRow.gdp === "number") ? macroRow.gdp : null;
     svg.querySelectorAll("[id^='STATE_']").forEach(g => {
@@ -1192,7 +1018,7 @@ function bindMapTips(root) {
       const det = data[rk];
       if (!det) return;
       const stateGdp = (natGdp != null && det.gdp_pct != null)
-        ? natGdp * det.gdp_pct / 100 : det.gdp;
+        ? natGdp * det.gdp_pct / 100 : null;
       g.addEventListener("mouseenter", ev => {
         const cult = (det.culture || []).map(c => c.name + " " + fmtPct(c.pct)).join("、") || "—";
         const rel = (det.religion || []).map(r => r.name + " " + fmtPct(r.pct)).join("、") || "—";
@@ -1287,15 +1113,8 @@ const constPanel = document.getElementById("constitution");
 const constBody = document.getElementById("const-body");
 const constYears = Object.keys(CONSTITUTIONS).sort();
 
-function fmtZhDate(s) {
-  const txt = String(s || "").trim();
-  if (!txt) return "";
-  const m = txt.match(/^(\\d{4})[.\\-/](\\d{1,2})[.\\-/](\\d{1,2})/);
-  return m ? `${Number(m[1])}年${Number(m[2])}月${Number(m[3])}日` : txt;
-}
-
 function amendHtml(a, inChapter) {
-  const isNote = a.kind === "concession" || a.display_kind === "note";
+  const isNote = a.display_kind === "note";
   const cls = isNote ? "c-amend-note" : "c-amend";
   const head = a.kind === "concession"
     ? `<b>${esc(a.name || "政治让步")}</b>`
@@ -1303,7 +1122,7 @@ function amendHtml(a, inChapter) {
   const where = inChapter
     ? (isNote ? "（附注）" : "（增修条款）")
     : (a.law_zh ? `（附于《${esc(a.law_zh)}》）` : "");
-  const zhDate = a.added_date_zh || fmtZhDate(a.added_date);
+  const zhDate = a.added_date_zh;
   const date = zhDate
     ? `<span class="c-date">自${esc(zhDate)}起施行</span>` : "";
   const desc = a.desc ? `：${esc(a.desc)}` : "";
@@ -1313,7 +1132,7 @@ function amendHtml(a, inChapter) {
 function mergedTagsHtml(list) {
   if (!list || !list.length) return "";
   const parts = list.map(a => {
-    const zhDate = a.added_date_zh || fmtZhDate(a.added_date);
+    const zhDate = a.added_date_zh;
     const label = esc(a.name || "法律附则") + (zhDate ? `（${esc(zhDate)}）` : "");
     const tip = a.desc ? ` title="${esc(a.desc)}"` : "";
     return `<span class="c-merged-tag"${tip}>${label}</span>`;
@@ -1340,11 +1159,7 @@ function renderConstitution() {
   }
   if (p.law_count) metaBits.push(`现行法律共 ${esc(p.law_count)} 条`);
   if (metaBits.length) html += `<div class="c-count">${metaBits.join("｜")}</div>`;
-  // 新版数据用 groups (全部现行法条按法律组归集); 旧数据回退到 chapters (仅五章)
-  const groups = p.groups || (p.chapters || []).map(c => ({
-    title: c.title, chapter: c.cn_no,
-    laws: [{zh: c.law_zh, clause: c.clause, amendments: c.amendments}],
-  }));
+  const groups = p.groups;
   groups.forEach(g => {
     html += `<div class="c-chapter"><div class="c-head">`
       + (g.chapter ? `第${esc(g.chapter)}章 ` : "") + `${esc(g.title)}</div>`;
@@ -1361,7 +1176,7 @@ function renderConstitution() {
     });
     html += "</div>";
   });
-  const others = p.other_amendments || [];
+  const others = p.other_amendments;
   if (others.length) {
     html += '<div class="c-chapter"><div class="c-head">其他现行附则</div>';
     others.forEach(a => { html += amendHtml(a, false); });
@@ -1619,7 +1434,7 @@ function render() {
   }
   renderConstitution();
   updateNavButtons();
-  if (isMovie && window.MovieStudio && MOVIE_STUDIO && MOVIE_STUDIO.catalog) {
+  if (isMovie) {
     if (year == null) {
       stage.innerHTML = '<p class="empty">当前战役暂无可用年份数据</p>';
       return;
@@ -1688,29 +1503,8 @@ if (constYears.length) {
 """
 
 
-# 宪法附刊 (2026-09 前): 报纸「政界动态」正文末尾由程序端插入的《现行宪法要览》
-# 块。宪法现已改由阅读页右侧悬浮窗呈现 (data/constitution_<年份>.json), 存量 md
-# 里的该块在生成 HTML 时确定性剔除: 从「附：现行宪法要览」前的 <hr> 起, 摘到
-# 下一个 <hr> (或文章结束) 之前。
-_CONSTITUTION_ANNEX_RE = re.compile(
-    r"<hr>\s*<p><strong>附：现行宪法要览（节选）</strong></p>.*?(?=<hr>|\Z)",
-    re.S)
-
-
-def _strip_constitution_annex(html):
-    """剔除存量报纸 HTML 里的《现行宪法要览》附刊块 (改由悬浮窗呈现)。"""
-    return _CONSTITUTION_ANNEX_RE.sub("", html or "")
-
-
-_SCRIPT_SLUG_DETECT_RE = re.compile(r"^###\s+场\s*\d+\s*·", re.M)
-_SCRIPT_DLG_DETECT_RE = re.compile(r"^\*\*[^*]+\*\*(?:（[^）]+）)?：", re.M)
-_SYNOPSIS_HEAD_DETECT_RE = re.compile(r"^>\s*\*\*体裁\*\*｜", re.M)
-_SYNOPSIS_ACT_DETECT_RE = re.compile(r"^##\s+第一幕", re.M)
 _SCRIPT_META_MEDIUM_RE = re.compile(r"媒介:\s*(stage|silent|sound)")
-_SCRIPT_DLG_LINE_RE = re.compile(r"^\*\*([^*]+)\*\*(?:（([^）]+)）)?：(.+)$")
-_SCRIPT_SLUG_LINE_RE = re.compile(r"^###\s+(场\s*\d+)\s*·\s*(.+)$")
 _SCRIPT_IT_LINE_RE = re.compile(r"^>\s*【字幕卡】(.+)$")
-_SCRIPT_TR_LINE_RE = re.compile(r"^\*【(.+)】\*$")
 
 
 def _inline_md_html(text):
@@ -1722,18 +1516,8 @@ def _inline_md_html(text):
 
 
 def render_movie_html(md_text):
-    """电影梗概/剧本三模式渲染:
-    1) 存量分场剧本 (命中 ### 场N + **角色**：台词) → .script-wrap 剧场模式 (旧期零破坏);
-    2) 新版电影梗概 (命中 > **体裁**｜ + ## 第一幕, 无分场台词) → .script-wrap.synopsis-mode 梗概精排;
-    3) 早期散文旧稿 → 自动回退 md_to_html。"""
+    """电影剧情梗概渲染: .script-wrap.synopsis-mode 梗概精排。"""
     raw = str(md_text or "").replace("\r\n", "\n").replace("\r", "\n")
-    is_script = bool(_SCRIPT_SLUG_DETECT_RE.search(raw) and _SCRIPT_DLG_DETECT_RE.search(raw))
-    is_synopsis = (not is_script) and bool(
-        _SYNOPSIS_HEAD_DETECT_RE.search(raw) and _SYNOPSIS_ACT_DETECT_RE.search(raw)
-    )
-    if not is_script and not is_synopsis:
-        return md_to_html(raw)
-
     medium = "sound"
     m_med = _SCRIPT_META_MEDIUM_RE.search(raw[:400])
     if m_med:
@@ -1746,8 +1530,7 @@ def render_movie_html(md_text):
     # 剥离顶层 HTML 注释
     body = re.sub(r"^<!--.*?-->\s*", "", raw, flags=re.S)
     lines = body.split("\n")
-    wrap_cls = "script-wrap synopsis-mode" if is_synopsis else "script-wrap"
-    out = [f'<div class="{wrap_cls}" data-medium="{medium}">']
+    out = [f'<div class="script-wrap synopsis-mode" data-medium="{medium}">']
     i = 0
     n = len(lines)
     header_done = False
@@ -1770,8 +1553,7 @@ def render_movie_html(md_text):
             inner = "".join(f"<p>{_inline_md_html(cl)}</p>" for cl in card_lines)
             out.append(f'<section class="script-header-card">{inner}</section>')
             continue
-        if s in ("## 登场人物", "## 主要人物"):
-            cast_title = s[3:].strip()
+        if s == "## 登场人物":
             i += 1
             cast_items = []
             while i < n:
@@ -1785,7 +1567,7 @@ def render_movie_html(md_text):
                 else:
                     break
             out.append(
-                f'<section class="script-cast-box"><h2>{html.escape(cast_title)}</h2>'
+                '<section class="script-cast-box"><h2>登场人物</h2>'
                 f'<ul>{"".join(cast_items)}</ul></section>'
             )
             continue
@@ -1793,16 +1575,6 @@ def render_movie_html(md_text):
             out.append(f'<h2 class="script-act">{_inline_md_html(s[3:].strip())}</h2>')
             i += 1
             continue
-        if is_script:
-            m_slug = _SCRIPT_SLUG_LINE_RE.match(s)
-            if m_slug:
-                out.append(
-                    '<h3 class="script-slugline">'
-                    f'<span class="slug-no">{html.escape(m_slug.group(1))}</span>'
-                    f'<span class="slug-meta">{_inline_md_html(m_slug.group(2))}</span></h3>'
-                )
-                i += 1
-                continue
         m_it = _SCRIPT_IT_LINE_RE.match(s)
         if m_it:
             out.append(
@@ -1811,37 +1583,15 @@ def render_movie_html(md_text):
             )
             i += 1
             continue
-        if is_script:
-            m_tr = _SCRIPT_TR_LINE_RE.match(s)
-            if m_tr:
-                cue = m_tr.group(1).strip()
-                cls = "script-transition" if len(cue) <= 24 else "script-stage-dir"
-                out.append(f'<div class="{cls}">【{_inline_md_html(cue)}】</div>')
-                i += 1
-                continue
-            m_dlg = _SCRIPT_DLG_LINE_RE.match(s)
-            if m_dlg:
-                who = html.escape(m_dlg.group(1).strip())
-                paren = (m_dlg.group(2) or "").strip()
-                speech = _inline_md_html(m_dlg.group(3).strip())
-                paren_html = f'<span class="script-paren">（{html.escape(paren)}）</span>' if paren else ""
-                out.append(
-                    '<div class="script-dialogue">'
-                    f'<div class="script-cue"><span class="script-speaker">{who}</span>{paren_html}</div>'
-                    f'<p class="script-speech">{speech}</p></div>'
-                )
-                i += 1
-                continue
         if s == "---":
             out.append("<hr>")
             i += 1
             continue
-        if s in ("*— 全剧终 —*", "— 全剧终 —", "—— 剧终 ——", "*— 剧情梗概完 —*", "— 剧情梗概完 —"):
+        if s in ("*— 剧情梗概完 —*", "— 剧情梗概完 —"):
             out.append(f'<div class="script-end">{html.escape(s.strip("*"))}</div>')
             i += 1
             continue
-        p_cls = "synopsis-para" if is_synopsis else "script-action"
-        out.append(f'<p class="{p_cls}">{_inline_md_html(s)}</p>')
+        out.append(f'<p class="synopsis-para">{_inline_md_html(s)}</p>')
         i += 1
 
     out.append("</div>")
@@ -1873,9 +1623,6 @@ def _extract_pub_meta(kind, year, text, base_dir, raw_cache):
         else:
             raw = {}
         raw_cache[year] = raw
-    if not m and isinstance(raw, dict):
-        rd = str(raw.get("date") or "")
-        m = re.match(r"(\d{4})\.(\d{1,2})\.(\d{1,2})", rd)
     if not m:
         return None
     try:
@@ -1941,7 +1688,7 @@ def _collect_entries(base_dir):
             entry = {
                 "type": kind,
                 "year": year,
-                "html": _strip_constitution_annex(rendered),
+                "html": rendered,
             }
             if label:
                 entry["label"] = label
@@ -2026,7 +1773,7 @@ def _collect_movie_studio_data(base_dir, folder):
 def _collect_constitution_data(base_dir):
     """读取会话 data/constitution_<年份>.json (右侧宪法悬浮窗的数据源)。
 
-    由 journal.write_constitution_json 每年落盘一份; 旧会话无该文件时返回空表,
+    由 journal.write_constitution_json 每年落盘一份; 无该文件的会话返回空表,
     页面不显示悬浮窗。返回 {"1842": {...}, ...}。"""
     out = {}
     data_dir = os.path.join(base_dir, "data")
@@ -2041,7 +1788,7 @@ def _collect_constitution_data(base_dir):
                 payload = json.load(f)
         except (OSError, ValueError):
             continue
-        if isinstance(payload, dict) and payload.get("chapters"):
+        if isinstance(payload, dict) and payload.get("groups"):
             out[m.group(1)] = payload
     return out
 
@@ -2072,39 +1819,41 @@ def _is_east_asian(name):
 
 
 def _clean_monthly(monthly):
-    """月K 序列 → [{m, open, high, low, close, turnover}, …] (只留四值齐全的月份)。
+    """月K 序列 → [{m, open, high, low, close, turnover}, …]。
 
     数据来自 journal_save._stock_monthly_ohlc: 每年 12 根, 开=上月收、收=链式
     价格; turnover 为月换手率 (程序模拟口径, 见 journal_save._attach_turnover),
-    阅读页乘公司股本即成交量。旧快照 (缓存版本 < 11) 无该字段时返回空列表,
-    页面回退年K单蜡烛。"""
+    阅读页乘公司股本即成交量。"""
     out = []
     for mo in monthly or []:
         if not isinstance(mo, dict):
             continue
+        m = mo.get("m")
+        tn = mo.get("turnover")
+        if not isinstance(m, int) or isinstance(m, bool):
+            continue
         if not all(isinstance(mo.get(k), (int, float))
                    for k in ("open", "high", "low", "close")):
             continue
-        tn = mo.get("turnover")
-        out.append({"m": int(mo.get("m") or (len(out) + 1)),
+        if not isinstance(tn, (int, float)):
+            continue
+        out.append({"m": m,
                     "open": mo["open"], "high": mo["high"],
                     "low": mo["low"], "close": mo["close"],
-                    "turnover": tn if isinstance(tn, (int, float)) else None})
+                    "turnover": tn})
     return out
 
 
 def _collect_chart_data(base_dir):
     """读取会话 data/raw_*.json, 汇总图表历史:
     macro: 逐年 GDP/人口/生活水平/识字率;
-    stock: 各标的逐年开收高低 (按 enterprise_id 分组, 兼容旧格式按 name;
-           同名标的合并为一只, 兼容并购/退市后同名重新上市的历史数据);
+    stock: 各标的逐年开收高低 (地方企业按 enterprise_id, 国家级公司按 cid 键控);
     exchange: 交易所指数逐年开收高低 (自开市年连续);
     market: 逐年大盘概况 (涨跌家数/均值/领涨领跌/市场事件)。
     附带 player/capital (交易所指数命名用: 市场中心州首府 hub 名) 与
     palette ("east" 红涨绿跌 / "west" 绿涨红跌, 由玩家国名判定)。
     个股价格与宏观 GDP/实际GDP 均按「当年汇率」换算为主币 (游戏镑 × 1英镑兑
-    X主币, 与报纸正文 format_money 同口径); 旧年份无汇率数据时回退首个有汇率
-    年份的汇率, 保持口径一致; 交易所指数是点数, 不换算。
+    X主币, 与报纸正文 format_money 同口径); 交易所指数是点数, 不换算。
     返回 {"macro": [...], "stock": [...], "exchange": [...], "market": [...],
           "currency": "...", "player": "...", "capital": "...", "palette": "...",
           "unit": "..."}。
@@ -2135,7 +1884,7 @@ def _collect_chart_data(base_dir):
             continue
         year = int(m.group(1))
         currency = currency or (raw.get("currency") or "")
-        # 当年汇率 (1英镑兑主币): 个股价格换算用; 无数据年份留空 (回退策略见下)
+        # 当年汇率 (1英镑兑主币): 个股价格与宏观金额换算用
         _cur = raw.get("currency") or currency or ""
         if _cur:
             _r = (((raw.get("exchange_rates") or {}).get("rates") or {})
@@ -2193,7 +1942,7 @@ def _collect_chart_data(base_dir):
             elif c.get("cid") is not None:
                 key = "cid:%s" % c["cid"]   # 国家级公司按存档 id 键控, 改名不断链
             else:
-                key = name
+                continue
             rec = stock.setdefault(key, {
                 "id": key, "name": name, "orig": None,
                 "kind": c.get("kind"),
@@ -2221,8 +1970,7 @@ def _collect_chart_data(base_dir):
                     "low": c["low"], "close": c["close"],
                     "change_pct": c.get("change_pct"),
                     "band": c.get("band"), "note": c.get("note"),
-                    # 月K (12 根/年, journal_save._stock_monthly_ohlc 产出):
-                    # 供阅读页画真实月线图; 旧快照无该字段时为空, 页面回退年K。
+                    # 月K (12 根/年, journal_save._stock_monthly_ohlc 产出)
                     "monthly": _clean_monthly(c.get("monthly")),
                     # 股本/市值: 成交量与市值副图的口径 (游戏内数值, 同一年内不变)
                     "shares": c.get("shares"),
@@ -2235,18 +1983,16 @@ def _collect_chart_data(base_dir):
         rec["rows"].sort(key=lambda r: r["year"])
     # 金额序列统一按「当年汇率」换算为主币 (游戏镑 × 1英镑兑X主币, 与报纸正文
     # format_money 同口径): 宏观 GDP/实际GDP 与个股价格同源同尺度, 避免正文
-    # 写 34.97亿里拉而图里画 918.2万。旧年份无汇率数据时回退首个有汇率年份,
-    # 保证同一币种口径 (页面不再标注折算说明)。
-    first_rate = next((rates[y] for y in sorted(rates)), None)
+    # 写 34.97亿里拉而图里画 918.2万。
     for r in macro:
-        rate = rates.get(r["year"]) or first_rate
+        rate = rates.get(r["year"])
         if rate and rate != 1.0:
             for k in ("gdp", "gdp_real"):
                 if isinstance(r.get(k), (int, float)):
                     r[k] = round(r[k] * rate, 2)
     for rec in stock.values():
         for r in rec["rows"]:
-            rate = rates.get(r["year"]) or first_rate
+            rate = rates.get(r["year"])
             if rate and rate != 1.0:
                 r["open"] = round(r["open"] * rate, 2)
                 r["high"] = round(r["high"] * rate, 2)
@@ -2256,26 +2002,7 @@ def _collect_chart_data(base_dir):
                     for k in ("open", "high", "low", "close"):
                         mo[k] = round(mo[k] * rate, 2)
     # 交易所指数是点数, 年线与月线都不乘汇率 (与个股/宏观的金额口径不同)
-    # 同名标的合并为一只 (兼容历史数据), 同名同年以较后企业为准 (确定性)
-    merged = {}
-    for rec in sorted(stock.values(),
-                      key=lambda r: (r["rows"][0]["year"] if r["rows"] else 9999,
-                                     r["id"])):
-        nm = rec["name"]
-        base = merged.get(nm)
-        if base is None:
-            merged[nm] = rec
-            continue
-        by_year = {r["year"]: r for r in base["rows"]}
-        for r in rec["rows"]:
-            by_year[r["year"]] = r
-        base["rows"] = [by_year[y] for y in sorted(by_year)]
-        for k in ("kind", "state", "industries", "orig"):
-            if base.get(k) is None:
-                base[k] = rec.get(k)
-        if rec.get("scope"):
-            base["scope"] = rec["scope"]
-    stocks_out = list(merged.values())
+    stocks_out = list(stock.values())
     stocks_out.sort(key=lambda r: (r["rows"][0]["year"] if r["rows"] else 9999,
                                    r["name"]))
     return {"macro": macro, "stock": stocks_out, "exchange": exchange,
@@ -3226,8 +2953,7 @@ def _copy_assets(base):
 
     目前只有 TradingView Lightweight Charts (股市月K图, Apache-2.0):
     页面用相对路径 `<script src="assets/…">` 加载, 离线 file:// 打开同样有效
-    (浏览器允许同目录 script 标签, 不允许 XHR/fetch)。库缺失时返回 False,
-    页面自动回退到手写年K SVG (_collect_chart_data 仍在, 不报错)。"""
+    (浏览器允许同目录 script 标签, 不允许 XHR/fetch)。库缺失时返回 False。"""
     src_dir = os.path.join(SCRIPT_DIR, "assets")
     if not os.path.isdir(src_dir):
         return False
@@ -3310,31 +3036,6 @@ def _replace_with_retry(src, dst):
             time.sleep(_REPLACE_RETRY_DELAY)
 
 
-def migrate_folder(journal_dir, folder):
-    """把散落在会话根目录的 报纸_*.md / 杂志_*.md 移入 报纸/ 杂志/ 子目录。
-    返回移动的文件数。"""
-    base = os.path.join(journal_dir, folder)
-    if not os.path.isdir(base):
-        return 0
-    moved = 0
-    for kind in KINDS:
-        sub = os.path.join(base, kind)
-        targets = [fn for fn in os.listdir(base)
-                   if (m := FILE_RE.match(fn)) and m.group(1) == kind]
-        if not targets:
-            continue
-        try:
-            os.makedirs(sub, exist_ok=True)
-        except OSError:
-            continue
-        for fn in targets:
-            src = os.path.join(base, fn)
-            if os.path.isfile(src):
-                shutil.move(src, os.path.join(sub, fn))
-                moved += 1
-    return moved
-
-
 def cmd_rebuild(args):
     journal_dir = _journal_dir()
     if not os.path.isdir(journal_dir):
@@ -3344,22 +3045,18 @@ def cmd_rebuild(args):
         targets = list(args)
     else:
         targets = sorted(os.listdir(journal_dir))
-    total_moved = total_pages = 0
+    total_pages = 0
     for name in targets:
         base = os.path.join(journal_dir, name)
         if not os.path.isdir(base):
             continue
         if name == "Archive" and not args:
             continue
-        moved = migrate_folder(journal_dir, name)
         path = rebuild_session(journal_dir, name)
-        if moved:
-            print(f"[{name}] 迁移 {moved} 个文件")
         if path:
             print(f"[{name}] 阅读页已生成: {path}")
             total_pages += 1
-        total_moved += moved
-    print(f"完成: 迁移 {total_moved} 个文件, 生成 {total_pages} 个阅读页")
+    print(f"完成: 生成 {total_pages} 个阅读页")
     return 0
 
 

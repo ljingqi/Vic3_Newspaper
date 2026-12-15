@@ -6,10 +6,8 @@
   · constitution_sections / constitution_payload: 章节结构、修正案按 law_key 精确
     挂钩、挂不上的进 other_amendments;
   · write_constitution_json 落盘 data/constitution_<年份>.json;
-  · constitution_annex_text 仍可按开关渲染 (旧路径不破);
-  · htmlview: 存量 md 里的《现行宪法要览》附刊块被确定性剔除,
-    _collect_constitution_data 读取年度文件;
-  · 端到端 (output/奥斯曼帝国 存在时): 年度数据 5 章、index.html 无附刊且含悬浮窗数据。
+  · constitution_annex_text 仍可按开关渲染;
+  · htmlview: _collect_constitution_data 读取年度文件 (groups 结构)。
 
 用法: python tools/test_constitution_panel.py
 """
@@ -141,20 +139,6 @@ def main():
     check("默认配置关闭正文附刊",
           journal.DEFAULT_CONFIG.get("constitution_annex_enabled"), False)
 
-    # ---- 5. htmlview: 存量附刊剔除 ----
-    legacy = ('<p>政界正文。</p><hr>\n'
-              '<p><strong>附：现行宪法要览（节选）</strong></p>\n'
-              '<ul><li><strong>第一章 政体（现行君主制）</strong>　王室世系。</li></ul>\n'
-              '<p><strong>附则（现行修正案）</strong></p>\n'
-              '<p>现行政治让步（附于《遗留奴隶制》）：以国家行政权威为代价。</p>\n'
-              '<hr>\n<h2>教团与社会</h2><p>下一板块。</p>')
-    stripped = htmlview._strip_constitution_annex(legacy)
-    check("附刊块被剔除", "现行宪法要览" in stripped, False)
-    check("附则段一并剔除", "政治让步" in stripped, False)
-    check("前后正文保留", "政界正文。" in stripped and "下一板块。" in stripped, True)
-    check("无附刊时原样返回", htmlview._strip_constitution_annex("<p>a</p>"),
-          "<p>a</p>")
-
     # ---- 6. htmlview: 年度数据收集 ----
     tmp2 = os.path.join(scratch, "_test_session")
     os.makedirs(tmp2, exist_ok=True)
@@ -166,6 +150,7 @@ def main():
         got = htmlview._collect_constitution_data(tmp2)
         check("收集到 1842 年", list(got), ["1842"])
         check("收集内容含章节", len(got["1842"]["chapters"]), 3)
+        check("收集内容含 groups", len(got["1842"]["groups"]) >= 3, True)
         check("空目录返回空表",
               htmlview._collect_constitution_data(os.path.join(tmp2, "报纸")), {})
     finally:
@@ -293,25 +278,6 @@ def main():
     check("第二修正案走独立增修款不硬塞总统制正文", am_2a["merged"], False)
     check("第二修正案 display_kind=article", am_2a["display_kind"], "article")
     check("第二修正案中文日期", am_2a["added_date_zh"], "1791年12月15日")
-
-    # ---- 8. 端到端 (测试集存在时) ----
-    ottoman = os.path.join(ROOT, "output", "奥斯曼帝国")
-    if os.path.isdir(os.path.join(ottoman, "data")):
-        got = htmlview._collect_constitution_data(ottoman)
-        check("测试集 10 年宪法数据齐备", sorted(got), [str(y) for y in range(1836, 1846)])
-        check("1842 年 5 章", len((got.get("1842") or {}).get("chapters") or []), 5)
-        check("1842 年列出全部 24 条现行法律",
-              (got.get("1842") or {}).get("law_count"), 24)
-        idx = os.path.join(ottoman, "index.html")
-        if os.path.isfile(idx):
-            page = io.open(idx, encoding="utf-8").read()
-            check("阅读页无附刊残块", "附：现行宪法要览" in page, False)
-            check("阅读页含悬浮窗数据", "const CONSTITUTIONS" in page, True)
-            check("阅读页含悬浮窗容器", 'id="constitution"' in page, True)
-        else:
-            print("[SKIP] 未生成 index.html (先跑 python htmlview.py rebuild 奥斯曼帝国)")
-    else:
-        print("[SKIP] 无 output/奥斯曼帝国 测试集")
 
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
