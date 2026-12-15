@@ -66,10 +66,12 @@ def test_full_name_dedup():
     check("合并政体后的正式国名" not in msgs[1]["content"],
           "国名与正式国名相同时仍输出括注")
     check("【国名】教宗国" in msgs[1]["content"], "国名行未写正式全名")
-    d2 = _base_data(player="普鲁士", capital="柏林", govt="君主国")
+    d2 = _base_data(player="普鲁士", capital="柏林", govt="专制君主国",
+                    govt_key="gov_absolute_kingdom")
     full = journal.full_country_name(
         "普鲁士", journal.GOVT_NAMES.get(d2["govt"], d2["govt"]),
-        d2.get("govt_law"))
+        d2.get("govt_law"), d2.get("govt_key"))
+    check(full == "普鲁士王国", f"正式国名 {full!r}")
     msgs2 = journal.build_masthead_messages(d2, st)
     check("合并政体后的正式国名" not in msgs2[1]["content"],
           "正式国名与通称不同时仍保留括注")

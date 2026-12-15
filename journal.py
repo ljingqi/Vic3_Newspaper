@@ -1003,24 +1003,12 @@ def _polity_suffix(govt, govt_law=None, govt_key=None):
 
     govt_law: 现行政体法原始键 (如 law_presidential_republic), 用于判断
     军事独裁政府是否基于共和法 (军政府恒为共和法, 见模块注释)。
-    govt_key: 政体原始键 (如 gov_fascist_corporate_state); 传入且游戏数据
-    可查时按头衔/世袭判定, 缺失时沿用中文政体名逻辑。
+    govt_key: 政体原始键 (如 gov_fascist_corporate_state); 按游戏数据
+    的头衔/世袭判定国体后缀。
     """
-    if not govt:
+    if not govt_key or not _gov_facts(govt_key)[0]:
         return None
-    if govt_key and _gov_facts(govt_key)[0]:
-        return _suffix_by_key(govt_key, govt_law)
-    g = govt.strip()
-    if not g or g in _POLITY_NO_SUFFIX:
-        return None
-    if g == "军政府":
-        return "共和国"
-    if g == "军事独裁政府":
-        return "共和国" if govt_law in _JUNTA_REPUBLIC_LAWS else None
-    for tail in _POLITY_TAILS:
-        if g.endswith(tail):
-            return _POLITY_TAIL_STD.get(tail, tail)
-    return None
+    return _suffix_by_key(govt_key, govt_law)
 
 
 # 自身已带完整政体/国家后缀的动态国名（如 美利坚联合工团、法兰西公社、印度自治领）不再叠加「共和国」等后缀
@@ -5491,12 +5479,12 @@ def _consumption_breakdown_lines(profile, unit, rate=None, regroup=False,
     staple_kcal_on = (bool(cfg.get("interview_staple_kcal_enabled", True))
                       and not _basket_table())
     staple_qty = {}
+    sol_v = profile.get("sol")
     if staple_kcal_on:
         n_child = profile.get("children_count")
         n_child = int(n_child) if isinstance(n_child, (int, float)) and n_child >= 0 else 2
         hh_kcal_month = (2 * kcal_adult + n_child * kcal_child) * 30.4
         staple_items = [k for k, _n, _w, _d in items if _is_staple_kcal_good(k)]
-        sol_v = profile.get("sol")
         if hh_kcal_month > 0 and any(_staple_kcal_share(k, sol_v) > 0
                                      for k in staple_items):
             for k in staple_items:

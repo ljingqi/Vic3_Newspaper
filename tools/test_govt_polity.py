@@ -3,12 +3,11 @@
 """正式国名后缀离线单测 (不调 API)。
 
 覆盖:
-  1. 旧口径 (无政体键) 的中文政体名后缀逻辑保持不变;
-  2. 法团国家/法西斯国家等 9 个法团政体键 → 共和国;
-  3. 社会君主制按统治者头衔定级 (公国/王国/帝国/苏丹国/汗国…), 含法西斯化变体;
-  4. 社会君主制变体键沿用文化基型政体名 (土邦/伊儿汗国/苏南国/邦联);
-  5. 449 个政体键全部归类 (无「未归类」漏网), 白名单政体不拼后缀;
-  6. 他国正式全称对照表只收录能补出后缀的国家, 且只列本期材料出现过的国家。
+  1. 法团国家/法西斯国家等 9 个法团政体键 → 共和国;
+  2. 社会君主制按统治者头衔定级 (公国/王国/帝国/苏丹国/汗国…), 含法西斯化变体;
+  3. 社会君主制变体键沿用文化基型政体名 (土邦/伊儿汗国/苏南国/邦联);
+  4. 449 个政体键全部归类 (无「未归类」漏网), 白名单政体不拼后缀;
+  5. 他国正式全称对照表只收录能补出后缀的国家, 且只列本期材料出现过的国家。
 
 用法: python tools/test_govt_polity.py
 """
@@ -29,32 +28,6 @@ def check(cond, msg):
         FAIL.append(msg)
         print(f"  FAIL  {msg}")
     return cond
-
-
-def test_legacy_names():
-    print("[1] 旧口径中文政体名后缀")
-    cases = [
-        (("大清", "专制帝国", None, None), "大清帝国"),
-        (("普鲁士", "君主国", None, None), "普鲁士王国"),
-        (("奥地利", "凯撒国", None, None), "奥地利帝国"),
-        (("法兰西", "第三共和国", None, None), "法兰西第三共和国"),
-        (("墨西哥", "军政府", None, None), "墨西哥共和国"),
-        (("墨西哥", "军事独裁政府", "law_presidential_republic", None), "墨西哥共和国"),
-        (("墨西哥", "军事独裁政府", "law_autocracy", None), "墨西哥"),
-        (("英王陛下政府", "英王陛下政府", None, None), "英王陛下政府"),
-        (("德川", "幕府", None, None), "德川幕府"),
-        (("美利坚合众国", "共和国", None, None), "美利坚合众国"),
-        (("美利坚联合工团", "委员会共和国", "law_council_republic", "gov_council_republic"), "美利坚联合工团"),
-        (("法兰西公社", "委员会共和国", "law_council_republic", "gov_council_republic"), "法兰西公社"),
-        (("苏维埃社会主义共和国联盟", "委员会共和国", "law_council_republic", "gov_soviet_republic"), "苏维埃社会主义共和国联盟"),
-        (("中美洲联邦", "总统制共和国", "law_presidential_republic", None), "中美洲联邦"),
-        (("莱茵邦联", "君主制", "law_monarchy", None), "莱茵邦联"),
-        (("印度自治领", "自治领", None, None), "印度自治领"),
-        (("教宗国", "神权国", None, None), "教宗国"),
-    ]
-    for args, want in cases:
-        got = J.full_country_name(*args)
-        check(got == want, f"full_country_name{args} = {got!r}, 期望 {want!r}")
 
 
 def test_corporate_states():
@@ -178,7 +151,6 @@ def test_foreign_names():
 
 
 def main():
-    test_legacy_names()
     test_corporate_states()
     test_social_monarchy()
     test_social_monarchy_base()
