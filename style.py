@@ -1128,6 +1128,55 @@ _SPHERE_CALENDAR = (
 )
 _CALENDAR_MARK = "纪年一律用公历"
 
+# ---------------------------------------------------------------------------
+# 东亚文化圈保守阶段干支计算器 (2026-12):
+# 替代模型靠记忆猜测年号 (如道光XX年/明治XX年) 的不可靠写法。
+# 仅对中华文化圈 (SPHERE_SINIC) 且处于保守档 (tier <= 2 且非极权一党制) 生效;
+# 社会与法律进步至 3~5 档或极权制后, 以及所有非东亚文化圈, 统一保持西历(公历)。
+# ---------------------------------------------------------------------------
+_HEAVENLY_STEMS = "甲乙丙丁戊己庚辛壬癸"
+_EARTHLY_BRANCHES = "子丑寅卯辰巳午未申酉戌亥"
+_GANZHI_MARK = "纪年以干支"
+
+
+def year_to_ganzhi(year):
+    """公历年份 → 六十甲子干支 (如 1836→'丙申', 1840→'庚子', 1894→'甲午', 1911→'辛亥')。
+    无法解析为整数时返回空串。"""
+    try:
+        y = int(year)
+    except (TypeError, ValueError):
+        return ""
+    return _HEAVENLY_STEMS[(y - 4) % 10] + _EARTHLY_BRANCHES[(y - 4) % 12]
+
+
+def use_ganzhi_calendar(data, st=None):
+    """判定是否启用干支纪年: 东亚文化圈 (sinic) + 保守档 (1~2 档) + 非极权一党制。"""
+    data = data or {}
+    if isinstance(st, dict) and st.get("sphere") is not None and st.get("tier") is not None:
+        sphere = st.get("sphere")
+        tier = st.get("tier")
+        dop = st.get("dop_law") if "dop_law" in st else dop_law(data)
+    else:
+        sphere = style_sphere_from_data(data)
+        dop = dop_law(data)
+        tier = style_tier_from_data(data)
+    if sphere != SPHERE_SINIC:
+        return False
+    if dop in TOTALITARIAN_DOPS:
+        return False
+    return isinstance(tier, (int, float)) and tier <= 2
+
+
+def ganzhi_calendar_rule(year=None):
+    """东亚保守档正向干支纪年指引 (全正向表述, 无禁令词)。"""
+    gz = year_to_ganzhi(year)
+    if gz:
+        return (
+            f"纪年以干支「岁次{gz}（{gz}年）」书写，可并注西历{int(year)}年，"
+            "日期依本期所记书写。"
+        )
+    return "纪年以干支岁次书写，可并注西历年份，日期依本期所记书写。"
+
 _ARABIC_NUMBER_GUIDE = (
     "一律使用阿拉伯数字并加千分位分隔符"
     "（如27,515,352{CURRENCY}、621,211人、8.65%）。"
@@ -1558,6 +1607,16 @@ def resolve_newspaper_style(data, cfg=None):
         st["section_titles"] = titles
     st["sphere"] = sphere
     st["sphere_name"] = SPHERE_NAMES.get(sphere, "")
+    use_gz = (sphere == SPHERE_SINIC and dop not in TOTALITARIAN_DOPS and tier <= 2)
+    gz = year_to_ganzhi(yr) if use_gz else ""
+    st["use_ganzhi"] = use_gz
+    st["ganzhi"] = gz
+    voice_now = str(st.get("voice") or "")
+    if use_gz:
+        if _GANZHI_MARK not in voice_now:
+            st["voice"] = voice_now + ganzhi_calendar_rule(yr)
+    elif "公历" not in voice_now:
+        st["voice"] = voice_now + _SPHERE_CALENDAR
     st["style_system"] = "dynamic"
     return st
 
@@ -1704,7 +1763,10 @@ def resolve_magazine_voice(data, at_war=None):
     if at_war:
         war_lens = GOVT_WAR_LENS.get(cat) or GOVT_WAR_LENS["other"]
         parts.append(war_lens)
-    if sphere != SPHERE_SINIC and "公历" not in base:
+    use_gz = (sphere == SPHERE_SINIC and dop not in TOTALITARIAN_DOPS and tier <= 2)
+    if use_gz:
+        parts.append(ganzhi_calendar_rule(data.get("year")))
+    elif "公历" not in base:
         parts.append(_SPHERE_CALENDAR)
     return "\n".join(parts)
 

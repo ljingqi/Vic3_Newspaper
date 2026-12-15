@@ -105,8 +105,14 @@ def test_sinic_identity():
               f"tier{tier} number_format 被改写")
         check(st["section_titles"] == base["section_titles"],
               f"tier{tier} section_titles 被改写")
-        check(style._CALENDAR_MARK not in st["voice"],
-              f"tier{tier} sinic voice 被追加公历规则")
+        if tier <= 2:
+            check(style._CALENDAR_MARK not in st["voice"],
+                  f"tier{tier} sinic 保守档不应追加公历规则")
+            check(style._GANZHI_MARK in st["voice"] and st.get("use_ganzhi"),
+                  f"tier{tier} sinic 保守档缺少干支纪年规则")
+        else:
+            check(style._CALENDAR_MARK in st["voice"] and not st.get("use_ganzhi"),
+                  f"tier{tier} sinic 现代档应切换回公历纪年规则")
 
 
 def _prompt_fields(st):
@@ -243,28 +249,75 @@ def test_state_flavor():
 
 
 def test_prompt_assembly():
-    print("[7] 抬头/板块/杂志导言提示词注入公历纪年")
+    print("[7] 抬头/板块/杂志导言提示词注入公历与东亚干支纪年")
     import magazine
     magazine._set_style_system("dynamic")
+    # 7a. 干支计算器历史基准年校验
+    gz_anchors = [
+        (1836, "丙申"), (1840, "庚子"), (1860, "庚申"),
+        (1894, "甲午"), (1898, "戊戌"), (1900, "庚子"),
+        (1911, "辛亥"), (1936, "丙子"),
+    ]
+    for yr, want_gz in gz_anchors:
+        got_gz = style.year_to_ganzhi(yr)
+        check(got_gz == want_gz, f"干支计算器 {yr} -> {got_gz}, 期望 {want_gz}")
+    check(style.year_to_ganzhi("?") == "" and style.year_to_ganzhi(None) == "",
+          "非法年份干支应返回空串")
+
+    # 7b. 保守档 (1 档): 西方公历 vs 东亚干支 (丙申)
     tech, dop = _TIER_CASES[1]
-    for tag, rel, want in (("PRU", "protestant", True),
-                           ("CHI", "confucian", False)):
+    for tag, rel, want_greg, want_gz in (
+        ("PRU", "protestant", True, False),
+        ("CHI", "confucian", False, True),
+        ("JAP", "shinto", False, True),
+    ):
         d = mk(tag=tag, religion=rel, cat_law="law_monarchy", dop=dop, tech=tech)
         d.update({"player": "测试国", "capital": "测试城", "year": 1836,
-                  "govt": "君主制", "govt_zh": "君主制", "currency": "卢布"})
+                  "date": "1836.1.1", "govt": "君主制", "govt_zh": "君主制",
+                  "currency": "银两"})
         st = style.resolve_newspaper_style(d)
         blob = "".join(m["content"]
                        for m in journal.build_masthead_messages(d, st))
-        check(("纪年一律用公历" in blob) == want,
-              f"{tag} 抬头提示词公历纪年注入不符 (want={want})")
+        check(("纪年一律用公历" in blob) == want_greg,
+              f"{tag} 抬头提示词公历纪年注入不符 (want={want_greg})")
+        check(("丙申" in blob) == want_gz,
+              f"{tag} 抬头提示词干支注入不符 (want={want_gz})")
         smsg = journal.build_section_messages("headline", d, {}, [], "# 《X》",
                                               style=st)
         sblob = "".join(m["content"] for m in smsg)
-        check(("纪年一律用公历" in sblob) == want,
-              f"{tag} 板块提示词公历纪年注入不符 (want={want})")
+        check(("纪年一律用公历" in sblob) == want_greg,
+              f"{tag} 板块提示词公历纪年注入不符 (want={want_greg})")
+        check(("岁次丙申" in sblob) == want_gz,
+              f"{tag} 板块提示词干支注入不符 (want={want_gz})")
         iblob = "".join(m["content"] for m in magazine.build_intro_messages(d))
-        check(("纪年一律用公历" in iblob) == want,
-              f"{tag} 杂志导言提示词公历纪年注入不符 (want={want})")
+        check(("纪年一律用公历" in iblob) == want_greg,
+              f"{tag} 杂志导言提示词公历纪年注入不符 (want={want_greg})")
+        check(("岁次丙申" in iblob) == want_gz,
+              f"{tag} 杂志导言提示词干支注入不符 (want={want_gz})")
+        # 杂志正文基调也同步携带干支
+        mvoice = style.resolve_magazine_voice(d)
+        check(("岁次丙申" in mvoice) == want_gz,
+              f"{tag} 杂志正文基调干支注入不符 (want={want_gz})")
+
+    # 7c. 东亚现代化 (3 档) 与极权一党制: 自动切回西历 (公历), 不再出干支
+    tech3, dop3 = _TIER_CASES[3]
+    for label, cat_law, dop_k, tech_k in (
+        ("CHI/现代3档", "law_parliamentary_republic", dop3, tech3),
+        ("CHI/极权一党制", "law_monarchy", "law_single_party_state", tech),
+    ):
+        d_mod = mk(tag="CHI", religion="confucian", cat_law=cat_law, dop=dop_k, tech=tech_k)
+        d_mod.update({"player": "中华民国", "capital": "南京", "year": 1912,
+                      "date": "1912.1.1", "govt": "议会共和制", "govt_zh": "议会共和制",
+                      "currency": "银两"})
+        st_mod = style.resolve_newspaper_style(d_mod)
+        check(not st_mod["use_ganzhi"] and style._CALENDAR_MARK in st_mod["voice"],
+              f"{label} 报纸未切回公历: {st_mod['voice']}")
+        mvoice_mod = style.resolve_magazine_voice(d_mod)
+        check(style._CALENDAR_MARK in mvoice_mod and "岁次" not in mvoice_mod,
+              f"{label} 杂志未切回公历: {mvoice_mod}")
+        iblob_mod = "".join(m["content"] for m in magazine.build_intro_messages(d_mod))
+        check("纪年一律用公历" in iblob_mod and "【岁次】" not in iblob_mod,
+              f"{label} 杂志导言未切回公历")
 
 
 def test_desinicize():

@@ -52,7 +52,8 @@ except Exception:
 from style import (DEFAULT_STYLE, FREE_SPEECH_FLAVOR, NEWSPAPER_STYLES,
                    resolve_newspaper_style, style_sphere_from_data,
                    govt_category, dop_law as style_dop_law,
-                   GOVT_LAWS as STYLE_GOVT_LAWS)
+                   GOVT_LAWS as STYLE_GOVT_LAWS,
+                   year_to_ganzhi, use_ganzhi_calendar)
 import prompt_engine
 from currency import (currency_unit, format_money, format_money_wan,
                       format_wan_number, currency_system_text,
@@ -8926,9 +8927,11 @@ def _report_date_zh(data):
 
 
 def _calendar_note(data, year, style=None):
-    """非中华文化圈的年份变量行附公历纪年提示 (中华文化圈保留干支/年号空间)。"""
+    """非干支档 (全部非中华文化圈 + 东亚 3~5 档/极权) 的年份变量行附公历纪年提示。"""
+    if use_ganzhi_calendar(data, style):
+        return ""
     sphere = style.get("sphere") if isinstance(style, dict) else None
-    if sphere and sphere != "sinic":
+    if sphere:
         return f"（纪年一律用公历书写，如{year}年）"
     return ""
 
@@ -9007,12 +9010,18 @@ def build_masthead_messages(data, style=DEFAULT_STYLE):
     _user_cap = ("都城按国名常识选用该国广为人知的都城名"
                  if cap_fallback else "")
     name_var = full
+    gz_line = ""
+    if use_ganzhi_calendar(data, st):
+        gz = year_to_ganzhi(year)
+        if gz:
+            gz_line = f"【岁次】{gz}年\n"
     user_msg = (
         f"本期报纸信息：\n"
         f"【国名】{name_var}\n"
         f"【都城】{cap_note}\n"
         f"【政体】{govt_zh}\n"
-        f"【年份】{year}{_calendar_note(data, year, st)}\n\n"
+        f"【年份】{year}{_calendar_note(data, year, st)}\n"
+        f"{gz_line}\n"
         f"请据此排定报头（正式国名完整保留「{full}」"
         + (f"；{_user_cap}" if _user_cap else "")
         + "）。"
@@ -9063,9 +9072,22 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
     )
 
     # 3. 清爽报社约稿单 (保留「抬头如下」开头兼容既有回归测试)
+    pub_date = _report_date_zh(data)
+    if use_ganzhi_calendar(data, st):
+        gz = year_to_ganzhi(year)
+        if gz:
+            prev_gz = year_to_ganzhi(int(year) - 1) if key == "war" and str(year).isdigit() else ""
+            if prev_gz:
+                pub_date_line = f"本期出版日期：{pub_date}，岁次{gz}，上一历年岁次{prev_gz}。"
+            else:
+                pub_date_line = f"本期出版日期：{pub_date}，岁次{gz}（{gz}年）。"
+        else:
+            pub_date_line = f"本期出版日期：{pub_date}。"
+    else:
+        pub_date_line = f"本期出版日期：{pub_date}。"
     user_msg = (
         f"抬头如下，行文与报头气韵相合：\n{masthead}\n\n"
-        f"本期出版日期：{_report_date_zh(data)}。\n\n"
+        f"{pub_date_line}\n\n"
         f"【本篇板块】{title}\n{brief_pack['brief']}\n\n"
         f"本期采写材料：\n{facts}\n\n"
         f"直切「{title}」正文落笔，以自然段落展开。"

@@ -2341,8 +2341,13 @@ def build_intro_messages(data):
                                      data.get("govt_key"))
     mag_name = style.derive_magazine_name(data)
     cal_note = ""
+    gz_line = ""
     try:
-        if style.style_sphere_from_data(data) != style.SPHERE_SINIC:
+        if style.use_ganzhi_calendar(data):
+            gz = style.year_to_ganzhi(year)
+            if gz:
+                gz_line = f"【岁次】{gz}年\n"
+        else:
             cal_note = f"（纪年一律用公历书写，如{year}年）"
     except Exception:
         cal_note = ""
@@ -2358,7 +2363,8 @@ def build_intro_messages(data):
     user_msg = (
         f"【刊名】《{mag_name}》\n"
         f"【国名】{full}\n"
-        f"【都城】{capital}\n【政体】{govt_zh}\n【年份】{year}{cal_note}\n\n"
+        f"【都城】{capital}\n【政体】{govt_zh}\n【年份】{year}{cal_note}\n"
+        f"{gz_line}\n"
         f"本期{count_txt}：{preview}。\n\n"
         "【本期大势】\n"
         f"{framework}\n\n"

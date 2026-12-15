@@ -615,7 +615,12 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
     parts = []
 
     if key == "headline":
-        core = "以凝练有力的一句话导语概括本年度头等大事，点明正式国名与公历年份"
+        if st.get("use_ganzhi"):
+            gz = st.get("ganzhi") or ""
+            yr_phrase = f"干支岁次（{gz}年）" if gz else "本年干支岁次"
+            core = f"以凝练有力的一句话导语概括本年度头等大事，点明正式国名与{yr_phrase}"
+        else:
+            core = "以凝练有力的一句话导语概括本年度头等大事，点明正式国名与公历年份"
         if s.get("has_bankruptcy_new"):
             core += "，突出本年度国家破产与财政震荡"
         elif s.get("has_default"):
@@ -1511,6 +1516,10 @@ def compose_newspaper_system_prompt(
 
     parts = [voice] if voice else []
     mat_guide = style.SECTION_MATERIAL_GUIDES.get(key) or style.MATERIAL_HEAD
+    if key == "headline" and (st or {}).get("use_ganzhi"):
+        gz = (st or {}).get("ganzhi") or ""
+        yr_tag = f"干支岁次（{gz}年）" if gz else "干支岁次"
+        mat_guide = mat_guide.replace("公历年份", yr_tag)
     if mat_guide:
         parts.append(mat_guide)
 
