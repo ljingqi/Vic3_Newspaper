@@ -129,10 +129,57 @@ def _is_ol(ln):
     return bool(re.match(r"^\s*\d+[.)]\s+", ln))
 
 
+# 报头元信息行与板块回显短条 (与 journal._is_section_meta_echo_line 同口径):
+# 阅读页顶部已由 .pub-banner 统一呈现期号/出版日期/出版地, md 中面向独立阅读
+# 保留的报头第 2 行及模型回显的抬头/干支日期短条不在 HTML 正文重复展示。
+_MD_HEADER_INFO_RE = re.compile(
+    r"^\*{0,2}(?:\*{0,2}国名[：:]\*{0,2}\s*)?[^｜|\n]{1,36}\s*[｜|]\s*"
+    r"\*{0,2}都城[：:]\*{0,2}\s*[^｜|\n]{1,24}\s*[｜|]\s*"
+    r"(?:\*{0,2}政体[：:]\*{0,2}\s*[^｜|\n]{1,24}\s*[｜|]\s*)?"
+    r"\*{0,2}年份[：:]\*{0,2}\s*\d{4}年?"
+    r"(?:\s*[（(][^）)\n]{1,16}[）)])?"
+    r"(?:[\s　｜|]+岁次[^\s。！？；，,\n]{2,10})?\*{0,2}\s*$"
+)
+_MD_HEADER_BARE_RE = re.compile(
+    r"^\*{0,2}[^｜|。！？；，,\n]{1,36}\s*[｜|]\s*"
+    r"[^｜|。！？；，,\n]{1,24}\s*[｜|]\s*"
+    r"(?:\*{0,2}年份[：:]\*{0,2}\s*)?\d{4}年?"
+    r"(?:\s*[（(][^）)\n]{1,16}[）)])?"
+    r"(?:[\s　｜|]+岁次[^\s。！？；，,\n]{2,10})?\*{0,2}\s*$"
+)
+_MD_GANZHI_DATELINE_RE = re.compile(
+    r"^\*{0,2}岁次[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]年?"
+    r"(?:\s*[（(][^）)\n]{1,14}[）)])?"
+    r"(?:\s*[正冬腊一二三四五六七八九十\d]{1,3}月[初十廿卅一二三四五六七八九\d]{1,3}日)"
+    r"(?:"
+    r"\s*[｜|·・]\s*[^。！？\n]{1,36}"
+    r"|\s*[，,｜|　 ]\s*西历\s*\d{4}年\d{1,2}月\d{1,2}日"
+    r"|\s*[　 ]+[^，。！？\n]{1,20}(?:刊行|出版|印行|发刊|报馆|邸报|官报|公报)"
+    r"){0,3}[。.]?\*{0,2}\s*$"
+)
+_MD_SECTION_META_TAG_RE = re.compile(
+    r"^(?:\*{1,2}|[^。！？\n]{0,36}[\s　｜|])*"
+    r"\*{0,2}【(?:本栏要旨|本期采写材料|本篇板块)】"
+)
+
+
+def _is_md_meta_echo_line(line):
+    s = (line or "").strip()
+    if not s:
+        return False
+    return bool(
+        _MD_HEADER_INFO_RE.match(s)
+        or _MD_HEADER_BARE_RE.match(s)
+        or _MD_GANZHI_DATELINE_RE.match(s)
+        or _MD_SECTION_META_TAG_RE.match(s)
+    )
+
+
 def md_to_html(text):
     """整篇 Markdown → HTML 片段 (不含 <html> 外壳)。"""
     lines = text.split("\n")
     out = []
+    last_h2 = ""
     i, n = 0, len(lines)
     while i < n:
         ln = lines[i]
@@ -153,8 +200,18 @@ def md_to_html(text):
         m = re.match(r"^(#{1,6})\s+(.*)$", ln)
         if m:
             level = len(m.group(1))
+            htxt = m.group(2).strip()
+            # 清理「## 【本篇板块】邦交纪要」前缀; 若紧随同名板块标题则去重跳过
+            m_tag = re.match(r"^【(?:本篇板块|本栏要旨|本期采写材料)】\s*(.*)$", htxt)
+            if m_tag:
+                htxt = m_tag.group(1).strip()
+                if not htxt or (level == 2 and htxt == last_h2):
+                    i += 1
+                    continue
             cls = ' class="masthead"' if level == 1 else ""
-            out.append(f"<h{level}{cls}>{_inline(m.group(2))}</h{level}>")
+            out.append(f"<h{level}{cls}>{_inline(htxt)}</h{level}>")
+            if level == 2:
+                last_h2 = htxt
             i += 1
             continue
         if _is_table_row(ln):
@@ -202,6 +259,8 @@ def md_to_html(text):
             i += 1
             continue
         text_p = " ".join(para)
+        if len(para) == 1 and _is_md_meta_echo_line(text_p):
+            continue
         # 记者署名行 (*本报记者 xxx* / *本刊记者 xxx*): 右对齐楷体署名条, 不做首行缩进
         if (len(para) == 1
                 and re.fullmatch(r"\*(?:本[报刊]记者|本[报刊]访员|本[报刊]通讯员|特派记者|本[报刊]特派)[^*\n]{1,36}\*", text_p.strip())):
@@ -226,7 +285,7 @@ TEMPLATE = """<!DOCTYPE html>
   --paper:#fbf6e9; --paper-edge:#d9cba8; --ink:#2a2118; --ink-soft:#5a4b32;
   --rule:#b7a67e; --accent:#8a3b22; --bar:#262016; --bar-ink:#f0e6d2; --gold:#c8a24a;
   --page-bg:#e9e0cb; --card-bg:#f3ecd8; --th-bg:#efe6cd; --mag-accent:#1f3a5f; --mag-sub:#33506e;
-  --body-size:17px;
+  --body-size:19px;
 }
 body.theme-dark{
   --paper:#262119; --paper-edge:#443929; --ink:#e7dec9; --ink-soft:#b5a788;
@@ -1348,15 +1407,20 @@ function updateNavButtons() {
 }
 
 // 字号三档 + 日间/暗夜煤油灯模式 (localStorage 持久化)
-const FONT_STEPS = [15.5, 17, 19];
+// 注: 升级键名 v3j_font_idx_v2 并显式判空, 修复旧版 Number(null)===0 导致首次打开落到最小档的问题
+const FONT_STEPS = [17, 19, 21];
+const FONT_KEY = "v3j_font_idx_v2";
 let fontIdx = 1;
 try {
-  const savedF = Number(localStorage.getItem("v3j_font_idx"));
-  if (savedF >= 0 && savedF < FONT_STEPS.length) fontIdx = savedF;
+  const rawF = localStorage.getItem(FONT_KEY);
+  if (rawF !== null && rawF !== "") {
+    const savedF = Number(rawF);
+    if (Number.isInteger(savedF) && savedF >= 0 && savedF < FONT_STEPS.length) fontIdx = savedF;
+  }
 } catch (e) {}
 function applyFont() {
   document.documentElement.style.setProperty("--body-size", FONT_STEPS[fontIdx] + "px");
-  try { localStorage.setItem("v3j_font_idx", String(fontIdx)); } catch (e) {}
+  try { localStorage.setItem(FONT_KEY, String(fontIdx)); } catch (e) {}
 }
 applyFont();
 document.getElementById("font-dec").addEventListener("click", () => {
