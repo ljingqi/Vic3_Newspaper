@@ -843,8 +843,8 @@ def _pick_conflict_axis(rnd, raw, mag, history, year):
 
 def _pick_anchor_location(rnd, axis, raw, mag, history, year):
     """锁定唯一主舞台州与城市 (anchor_state, anchor_hub, anchor_sid)。"""
-    capital = _clean_text(raw.get("capital")) or "都城"
-    cap_reg = _clean_text(raw.get("capital_region")) or capital
+    capital = _clean_text(raw.get("capital"))
+    cap_reg = _clean_text(raw.get("capital_region"))
     states = [s for s in _safe_list(raw.get("states")) if isinstance(s, dict) and s.get("name")]
     flavors = _safe_dict(mag.get("state_flavors"))
     recent = _recent_window(history, year, max_gap=2)
@@ -856,7 +856,7 @@ def _pick_anchor_location(rnd, axis, raw, mag, history, year):
                 return obj["hub_name"]
         for pool_k in ("civilians", "elites", "families", "soldiers"):
             for p in _safe_list(mag.get(pool_k)):
-                if isinstance(p, dict) and (p.get("state_name") or p.get("state")) == sname and p.get("hub_name"):
+                if isinstance(p, dict) and p.get("state_name") == sname and p.get("hub_name"):
                     return p["hub_name"]
         if sname == cap_reg:
             return capital
@@ -879,7 +879,7 @@ def _pick_anchor_location(rnd, axis, raw, mag, history, year):
         migs = _safe_list(mag.get("migrations")) or _safe_list(raw.get("migrations"))
         for m in migs:
             if isinstance(m, dict):
-                st = _clean_text(m.get("target_name") or m.get("to_state") or m.get("origin_state"))
+                st = _clean_text(m.get("target_name") or m.get("origin_state"))
                 if st:
                     return st, _hub_for_state(st)
 
@@ -888,7 +888,7 @@ def _pick_anchor_location(rnd, axis, raw, mag, history, year):
         outbreaks = _safe_list(_safe_dict(raw.get("epidemic")).get("outbreaks"))
         for ob in outbreaks:
             for st in _safe_list(_safe_dict(ob).get("states")):
-                nm = _clean_text(_safe_dict(st).get("name") if isinstance(st, dict) else st)
+                nm = _clean_text(_safe_dict(st).get("name"))
                 if nm:
                     return nm, _hub_for_state(nm)
         polluted = sorted(
@@ -935,18 +935,12 @@ def _extract_movement_slogan(raw, rnd):
         return None
     moves.sort(key=lambda m: -((m.get("radicalism") or 0) + (m.get("support") or 0)))
     top = moves[0]
-    mname = _clean_text(top.get("name") or top.get("ideology") or "政治运动")
+    mname = _clean_text(top.get("name") or top.get("type") or "政治运动")
     try:
         import movement_slogans as MS
-        res = MS.movement_slogans(top, raw, max_count=1, seed_tag="movie")
-        # movement_slogans 返回 (label, [slogan, ...]) 元组
-        if isinstance(res, tuple) and len(res) == 2 and res[1]:
-            sl_list = res[1]
-            sl = sl_list[0] if isinstance(sl_list, (list, tuple)) else str(sl_list)
-            if sl:
-                return f"街头活跃着「{mname}」，巷尾传单与墙头可见标语：「{sl}」。"
-        elif isinstance(res, list) and res:
-            return f"街头活跃着「{mname}」，巷尾传单与墙头可见标语：「{res[0]}」。"
+        _label, slogans = MS.movement_slogans(top, raw, max_count=1, seed_tag="movie")
+        if slogans:
+            return f"街头活跃着「{mname}」，巷尾传单与墙头可见标语：「{_clean_text(slogans[0])}」。"
     except Exception:
         pass
     return f"坊间正热议「{mname}」，酒馆与工坊里议论纷纷。"
@@ -955,7 +949,7 @@ def _extract_movement_slogan(raw, rnd):
 def _build_world_context(rnd, axis, raw, mag, anchor_state, anchor_hub):
     """提炼 6–8 条去报表化的生活化时代底色。"""
     bullets = []
-    govt = _clean_text(raw.get("govt")) or "现行体制"
+    govt = _clean_text(raw.get("govt"))
     ruler_title = _clean_text(raw.get("ruler_title"))
     ruler = _clean_text(raw.get("ruler"))
     rad = raw.get("radicals_pct") or 0
@@ -1008,7 +1002,7 @@ def _build_world_context(rnd, axis, raw, mag, anchor_state, anchor_hub):
     biz_note = ""
     if sm_events:
         ev = sm_events[0]
-        cname = _clean_text(ev.get("name") or ev.get("company") or ev.get("target"))
+        cname = _clean_text(ev.get("name") or ev.get("target"))
         etype = ev.get("type") or ""
         if cname:
             ev_zh = {"ipo": "挂牌上市", "merger": "并购重组", "delisting": "退市清盘",
@@ -1042,7 +1036,7 @@ def _build_world_context(rnd, axis, raw, mag, anchor_state, anchor_hub):
     else:
         rivals = _safe_list(raw.get("rivals"))
         if rivals:
-            r0 = _clean_text(rivals[0].get("name") if isinstance(rivals[0], dict) else rivals[0])
+            r0 = _clean_text(_safe_dict(rivals[0]).get("name"))
             if r0:
                 bullets.append(f"外交暗流：与邻强{r0}关系绷紧，报端常议边防与关税博弈。")
         else:
@@ -1195,7 +1189,7 @@ def _sample_culture_and_sol(raw, mag, anchor_state, want_tiers):
                 "culture": obj.get("culture"),
                 "culture_key": obj.get("culture_key"),
                 "religion": obj.get("religion"),
-                "sol": obj.get("sol") or obj.get("wealth"),
+                "sol": obj.get("sol"),
                 "literacy": obj.get("literacy_pct"),
                 "workplace": obj.get("workplace"),
             })
@@ -1203,7 +1197,7 @@ def _sample_culture_and_sol(raw, mag, anchor_state, want_tiers):
         for p in _safe_list(mag.get(pk)):
             if isinstance(p, dict):
                 pool.append({
-                    "state": p.get("state_name") or p.get("state"),
+                    "state": p.get("state_name"),
                     "culture": p.get("culture"),
                     "culture_key": p.get("culture_key"),
                     "religion": p.get("religion"),
@@ -1238,7 +1232,7 @@ def _sample_culture_and_sol(raw, mag, anchor_state, want_tiers):
 def _build_cast_and_relations(rnd, axis, raw, mag, anchor_state, anchor_hub, history, year):
     """构建同域/同链 3 人强关联三角人物网，返回 (cast_list, edges_list, prot_tier)。"""
     spec = CONFLICT_AXES[axis]
-    player = _clean_text(raw.get("player_full") or raw.get("player") or "本国")
+    player = _clean_text(raw.get("player_full"))
 
     # 最近 5 年已用全名进入黑名单
     banned_names = set()
@@ -1398,13 +1392,11 @@ def build_story_bible(raw, mag=None, history=None, seed=None):
     """主入口: raw_<年>.json + 可选 magazine_data_<年>.json → StoryBible。"""
     raw = _safe_dict(raw)
     mag = _safe_dict(mag)
-    if "data" in mag and isinstance(mag["data"], dict) and "state_flavors" in mag["data"]:
-        mag = mag["data"]
     history = _safe_list(history)
 
-    year = int(raw.get("year") or 1836)
-    country = _clean_text(raw.get("player_full") or raw.get("player") or "本国")
-    currency = _clean_text(raw.get("currency") or J.DEFAULT_CURRENCY)
+    year = int(raw["year"])
+    country = _clean_text(raw.get("player_full"))
+    currency = _clean_text(raw.get("currency"))
     tech_keys = _safe_list(raw.get("tech_keys"))
 
     rnd = random.Random(f"{seed if seed is not None else year}|{country}|movie_v2")
@@ -1559,8 +1551,6 @@ def build_custom_story_bible(raw, mag=None, recipe=None, history=None, seed=None
 
     raw = _safe_dict(raw)
     mag = _safe_dict(mag)
-    if "data" in mag and isinstance(mag["data"], dict) and "state_flavors" in mag["data"]:
-        mag = mag["data"]
     history = _safe_list(history)
 
     cat = MC.load_catalog()
@@ -1593,8 +1583,8 @@ def build_custom_story_bible(raw, mag=None, recipe=None, history=None, seed=None
     # 2. 主舞台州与城邑
     st_map = {s["name"]: s for s in year_ctx.get("states", [])}
     chosen_st = st_map.get(norm["anchor_state"]) or (year_ctx["states"][0] if year_ctx.get("states") else None)
-    anchor_state = chosen_st["name"] if chosen_st else _clean_text(raw.get("capital_region") or "都城")
-    anchor_hub = chosen_st["hub"] if chosen_st else _clean_text(raw.get("capital") or anchor_state)
+    anchor_state = chosen_st["name"] if chosen_st else _clean_text(raw.get("capital_region"))
+    anchor_hub = chosen_st["hub"] if chosen_st else _clean_text(raw.get("capital"))
 
     # 3. 时代底色：基础政局/世态 + 玩家勾选的当年真实事件（若全未勾选则自动保留前两条当年热点）
     world_ctx = []

@@ -346,7 +346,7 @@ def evaluate_recipe(recipe, year_ctx=None):
     fsl = str((year_ctx or {}).get("free_speech_law") or "")
     censor_level = "none"
     censor_msg = "言论环境宽松，剧作可自由针砭时弊"
-    censor_tag = (year_ctx or {}).get("censorship_tag") or "当季剧场演出本"
+    censor_tag = (year_ctx or {}).get("censorship_tag") or _censorship_tag_local(fsl)
     if fsl in ("law_outlawed_dissent", "law_censorship"):
         law_nm = "禁止异见" if fsl == "law_outlawed_dissent" else "新闻审查"
         thresh_hi = 6 if fsl == "law_outlawed_dissent" else 8
@@ -531,12 +531,9 @@ def _censorship_tag_local(fsl):
 def _extract_slogan(movement_dict, raw):
     try:
         import movement_slogans as MS
-        res = MS.movement_slogans(movement_dict, raw, max_count=1, seed_tag="movie_studio")
-        if isinstance(res, tuple) and len(res) == 2 and res[1]:
-            sl = res[1][0] if isinstance(res[1], (list, tuple)) else str(res[1])
-            return _clean_text(sl)
-        if isinstance(res, list) and res:
-            return _clean_text(res[0])
+        _label, slogans = MS.movement_slogans(movement_dict, raw, max_count=1, seed_tag="movie_studio")
+        if slogans:
+            return _clean_text(slogans[0])
     except Exception:
         pass
     return ""
@@ -739,15 +736,13 @@ def extract_year_studio_context(raw, mag=None):
     """从单年 raw_<年>.json + 可选 magazine_data_<年>.json 抽取供小游戏使用的史料锚点包。"""
     raw = _safe_dict(raw)
     mag = _safe_dict(mag)
-    if "data" in mag and isinstance(mag["data"], dict) and "state_flavors" in mag["data"]:
-        mag = mag["data"]
 
-    year = int(raw.get("year") or 1836)
-    country = _clean_text(raw.get("player_full") or raw.get("player") or "本国")
-    govt = _clean_text(raw.get("govt") or "现行体制")
-    capital = _clean_text(raw.get("capital") or "都城")
-    cap_reg = _clean_text(raw.get("capital_region") or capital)
-    currency = _clean_text(raw.get("currency") or J.DEFAULT_CURRENCY)
+    year = int(raw["year"])
+    country = _clean_text(raw.get("player_full"))
+    govt = _clean_text(raw.get("govt"))
+    capital = _clean_text(raw.get("capital"))
+    cap_reg = _clean_text(raw.get("capital_region"))
+    currency = _clean_text(raw.get("currency"))
     tech_keys = _safe_list(raw.get("tech_keys"))
     fsl = str(raw.get("free_speech_law") or "")
     wlaw = str(raw.get("women_law") or "")
@@ -770,7 +765,7 @@ def extract_year_studio_context(raw, mag=None):
     for pk in ("civilians", "elites", "families", "soldiers"):
         for p in _safe_list(mag.get(pk)):
             if isinstance(p, dict):
-                sn = p.get("state_name") or p.get("state")
+                sn = p.get("state_name")
                 if sn and p.get("hub_name"):
                     hub_by_state.setdefault(sn, p["hub_name"])
 
@@ -875,7 +870,7 @@ def extract_year_studio_context(raw, mag=None):
     sm_events = [e for e in _safe_list(sm.get("events")) if isinstance(e, dict)]
     used_comp = set()
     for idx, ev in enumerate(sm_events[:2]):
-        cname = _clean_text(ev.get("name") or ev.get("company") or ev.get("target"))
+        cname = _clean_text(ev.get("name") or ev.get("target"))
         if not cname or cname in used_comp:
             continue
         used_comp.add(cname)
@@ -897,7 +892,7 @@ def extract_year_studio_context(raw, mag=None):
             continue
         used_comp.add(cname)
         chg = c.get("change_pct")
-        ind = _clean_text(c.get("industries") or c.get("goods_basket") or "实业")
+        ind = _clean_text(c.get("industries") or "实业")
         trend = "行情走俏" if (isinstance(chg, (int, float)) and chg >= 0) else "承压震荡"
         events.append({
             "id": f"yr_comp_{idx}",
@@ -955,7 +950,7 @@ def extract_year_studio_context(raw, mag=None):
 
     rivals = _safe_list(raw.get("rivals"))
     if rivals:
-        r0 = _clean_text(rivals[0].get("name") if isinstance(rivals[0], dict) else rivals[0])
+        r0 = _clean_text(_safe_dict(rivals[0]).get("name"))
         if r0:
             events.append({
                 "id": "yr_rival_0",
@@ -970,7 +965,8 @@ def extract_year_studio_context(raw, mag=None):
     # 2f. 疫情 / 罪案 / 移民
     epi = _safe_dict(raw.get("epidemic"))
     if epi.get("active"):
-        dname = _clean_text(epi.get("name") or epi.get("disease") or "时疫")
+        ob0 = next((o for o in _safe_list(epi.get("outbreaks")) if isinstance(o, dict)), {})
+        dname = _clean_text(ob0.get("disease") or "时疫")
         events.append({
             "id": "yr_epidemic",
             "tag": "epidemic",
@@ -1043,7 +1039,7 @@ def extract_year_studio_context(raw, mag=None):
     import movie_bible as MB
     ctx = {
         "year": year,
-        "date": _clean_text(raw.get("date") or f"{year}"),
+        "date": _clean_text(raw.get("date")),
         "country_name": country,
         "govt": govt,
         "capital": capital,

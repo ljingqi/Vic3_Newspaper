@@ -184,7 +184,11 @@ def test_anti_repetition_ledger():
 
 def test_sparse_and_missing_mag():
     print("\n== 5. 极简稀疏数据与缺失 mag 降级 ==")
-    minimal_raw = {"year": 1836, "player": "小邦", "states": [{"name": "本州"}]}
+    minimal_raw = {
+        "year": 1836, "player": "小邦", "player_full": "小邦公国",
+        "govt": "公国", "capital": "本城", "capital_region": "本州",
+        "currency": "镑", "states": [{"name": "本州"}],
+    }
     bible = MB.build_story_bible(minimal_raw, mag=None)
     sys_m, usr_m = MB.render_movie_prompts(bible)
     check("极简 raw + mag=None 正常构建 StoryBible", bool(bible.cast) and len(bible.beats) == 7)

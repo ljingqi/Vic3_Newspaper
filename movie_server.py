@@ -66,10 +66,8 @@ def _list_campaign_folders(journal_dir):
         if not os.path.isdir(p):
             continue
         idx = os.path.join(p, "index.html")
-        data_dir = os.path.join(p, "data")
-        if os.path.isfile(idx) or os.path.isdir(data_dir):
-            mtime = os.path.getmtime(idx) if os.path.isfile(idx) else os.path.getmtime(p)
-            rows.append((mtime, name))
+        if os.path.isfile(idx):
+            rows.append((os.path.getmtime(idx), name))
     rows.sort(reverse=True)
     return [name for _, name in rows]
 
@@ -198,12 +196,6 @@ def _make_handler(default_folder=None):
             base = os.path.join(jdir, folder)
             if len(parts) == 1 or (len(parts) == 2 and parts[1] == "index.html"):
                 idx_path = os.path.join(base, "index.html")
-                if not os.path.isfile(idx_path):
-                    try:
-                        import htmlview
-                        htmlview.rebuild_session(jdir, folder)
-                    except Exception:
-                        pass
                 if not os.path.isfile(idx_path):
                     self._send_bytes(404, "index.html 未找到".encode("utf-8"), "text/plain; charset=utf-8")
                     return
