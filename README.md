@@ -135,8 +135,7 @@
      `constitution_annex_enabled` / `constitution_annex_policy`（**旧报纸附刊**：是否在政界动态
      正文后程序端附《现行宪法要览》，policy 取 `annual`/`change`/`opening`/`opening_and_change`/
      `interval:N`；宪法现已改由阅读页右侧**悬浮窗**呈现，默认 `false` 不再写入正文）；
-     `constitution_json_enabled`（每年落盘 `data/constitution_<年份>.json` 供悬浮窗读取，默认 `true`，
-     存量会话用 `python tools/backfill_constitution.py` 回填）；
+     `constitution_json_enabled`（每年落盘 `data/constitution_<年份>.json` 供悬浮窗读取，默认 `true`）；
      `newspaper_source_cap`（**段首官源归属句上限**，默认 `1`：1 档官报体每个板块只保留首个
      「据〈机构〉呈报，」，其后段落的归属小句由程序端确定性摘除；`0` = 不限制）。
    - `deepseek_model` 可选 `deepseek-chat`（默认）或 `deepseek-reasoner`（推理模式，更慢）；
@@ -437,8 +436,7 @@ python journal_save.py watch                 :: 持续监控自动存档(建议�
 展开、窄屏默认收起；打印时隐藏）：
 
 - **数据源**：`data/constitution_<年份>.json`，由 `journal.constitution_payload` 从快照
-  `active_laws` / `active_amendments` 生成，生成新年份时随 `save_raw_data` 自动落盘；
-  存量会话用 `python tools/backfill_constitution.py [会话名]` 回填（只读 raw，不调用 LLM）。
+  `active_laws` / `active_amendments` 生成，生成新年份时随 `save_raw_data` 自动落盘。
 - **内容**：列出该国**全部现行法律**（不只是五章），按游戏法律组归集——前五组是宪法性法律组
   （政体 / 选举与权力分配 / 公民身份 / 国教与信仰 / 言论与集会）带「第X章」，其后依次是官僚体制、
   军队类型、经济体制、赋税、教育体制、卫生系统、奴隶制等各组；每条法条给一句条文语料

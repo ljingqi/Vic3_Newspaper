@@ -24207,8 +24207,7 @@ def _attach_turnover(name, year, monthly, cfg=None):
 
     公式: turnover_i = base × (1 + k×|当月涨跌|) × (1 + 噪声), 钳制 0.2%~60%;
     噪声取种子 `{年}|stock|turnover|{名称}` 的同一序列。
-    只依赖月K的收盘路径, 因此**已落盘的月K也能用本函数补算** (见
-    tools/backfill_stock_turnover.py), 与快照抽取期算出的值一致。
+    只依赖月K的收盘路径, 与快照抽取期算出的值一致。
     游戏存档不含成交记录: 成交量 = 本换手率 × 公司股本, 由阅读页换算显示。"""
     if not monthly:
         return monthly
