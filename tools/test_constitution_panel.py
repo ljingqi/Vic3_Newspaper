@@ -132,7 +132,7 @@ def main():
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-    # ---- 4. 旧附刊路径仍可用 ----
+    # ---- 4. 宪法附刊开关（默认关闭，可按配置启用）----
     annex = journal.constitution_annex_text(DATA)
     check("附刊含五章式标题", "附：现行宪法要览（节选）" in annex, True)
     check("附刊含附则段", "附则（现行修正案）" in annex, True)

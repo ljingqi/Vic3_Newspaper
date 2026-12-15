@@ -327,7 +327,7 @@ def main():
                 {"key": "transportation", "name": "运力", "weight": 0.4,
                  "dev_pct": 0.0}]}
     plain = journal._consumption_breakdown_lines(prof, "里拉", 300.0)
-    check("旧口径仍出平铺数量行",
+    check("关闭归段（配置回退）仍出平铺数量行",
           any("主要消费商品月消费" in ln for ln in plain), True)
     gq = {}
     grouped = journal._consumption_breakdown_lines(prof, "里拉", 300.0,
