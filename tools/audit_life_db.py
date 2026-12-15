@@ -42,6 +42,17 @@ PLACEHOLDER_RE = re.compile(
     r"\b(meat|veg|grain|fish|fruit|wear|feet|warm|dwelling|heat|light|furnish|near|far)\b"
     r"|高档佳肴|顶级奢华|宫廷御膳|独立发电机组"
 )
+# 现代交通科技门禁静态审计 (防无铁路/轮船/内燃机/航空科技时跨时代穿越)
+RAIL_KW_RE = re.compile(r"火车|铁路|列车|专列|卧铺车厢")
+STEAMSHIP_KW_RE = re.compile(r"邮轮|客轮|轮船|汽船")
+AUTO_KW_RE = re.compile(r"内燃机汽车|汽车|轿车")
+TRAM_KW_RE = re.compile(r"电车")
+AIR_KW_RE = re.compile(r"飞机|客机|飞艇")
+RAIL_TECHS = {"railways", "steel_railway_cars", "electric_railway"}
+STEAMSHIP_TECHS = {
+    "paddle_steamer", "steam_ships", "ironclads", "screw_frigate",
+    "gantry_cranes", "steam_turbine",
+}
 
 # 存量高频缺失文化 (R5)
 REQUIRED_CULTURES = {
@@ -151,6 +162,24 @@ def audit_shard(path):
                 forbs = set(_items(e.get("forbids")))
                 if "city" not in forbs:
                     errs.append(f"{tag}: 乡村泥草屋必须标 forbids: ['city']: {d}")
+            # 现代交通科技/基建门禁硬检
+            etechs = set(_items(e.get("tech")))
+            ereqs = set(_items(e.get("requires")))
+            egoods = set(_items(e.get("good"))) | set(_items(e.get("good_any")))
+            if RAIL_KW_RE.search(d) and not (etechs & RAIL_TECHS) and not (ereqs & {"rail", "rail_electric"}):
+                errs.append(f"{tag}: 铁路/火车条目缺 tech(railways)/requires(rail) 门禁: {d}")
+            if STEAMSHIP_KW_RE.search(d):
+                ship_ok = bool(etechs & STEAMSHIP_TECHS)
+                if not ship_ok and (RAIL_KW_RE.search(d) or AUTO_KW_RE.search(d)):
+                    ship_ok = bool(etechs & (RAIL_TECHS | {"combustion_engine"}))
+                if not ship_ok:
+                    errs.append(f"{tag}: 轮船/邮轮/汽船条目缺 paddle_steamer 等科技门禁: {d}")
+            if AUTO_KW_RE.search(d) and ("combustion_engine" not in etechs) and ("automobiles" not in egoods):
+                errs.append(f"{tag}: 汽车/轿车条目缺 combustion_engine/automobiles 门禁: {d}")
+            if TRAM_KW_RE.search(d) and ("tram" not in ereqs) and not (etechs & {"electric_railway", "electrical_generation"}):
+                errs.append(f"{tag}: 电车条目缺 tram/electric_railway 门禁: {d}")
+            if AIR_KW_RE.search(d) and not (etechs & {"military_aviation", "zeppelins"}):
+                errs.append(f"{tag}: 航空/飞艇条目缺 military_aviation/zeppelins 门禁: {d}")
         if is_zone:
             missing = [lv for lv in range(1, 7) if lv not in covered]
             if missing:
@@ -315,6 +344,34 @@ def monte_carlo_audit():
     missing_c = sorted(REQUIRED_CULTURES - set(cultures))
     results["R5"] = (len(missing_c) == 0, f"missing={missing_c}", [])
 
+    # R6: 前现代零现代科技高 SoL (20-32, rail_key=None) 跨全 8 区 2,000 次抽样,
+    # 现代交通 (火车/专列/邮轮/客轮/轮船/汽船/汽车/轿车/电车/飞机/飞艇) 0%
+    r6_hits = []
+    r6_bad = re.compile(r"火车|铁路|列车|专列|邮轮|客轮|轮船|汽船|汽车|轿车|电车|飞机|客机|飞艇")
+    pre_goods = [
+        {"key": k, "name": k, "weight": 0.2}
+        for k in ("grain", "meat", "fish", "groceries", "tea", "clothes",
+                  "luxury_clothes", "furniture", "luxury_furniture",
+                  "wood", "transportation", "services")
+    ]
+    pre_techs = {"enclosure", "manufacturies", "steelworking", "navigation", "urbanization"}
+    for i in range(2000):
+        zid = zones[i % len(zones)]
+        cid = cultures[i % len(cultures)]
+        sol = rnd.choice([20.5, 22.0, 26.0, 32.0])
+        sf = {"urban_lv": 2, "road_key": "road_highway", "rail_key": None, "tram": False}
+        lines = journal._living_flavor_lines(
+            pre_goods, year=1839, sol=sol, month=4,
+            seed_key=f"r6|{i}", culture_key=cid,
+            region_key=zone_rep.get(zid, "STATE_TOHOKU"),
+            tech_keys=pre_techs, state_facts=sf, grouped={},
+        )
+        txt = "\n".join(lines)
+        m = r6_bad.search(txt)
+        if m:
+            r6_hits.append((zid, cid, sol, m.group(0), txt))
+    results["R6"] = (len(r6_hits) == 0, f"{len(r6_hits)}/2000 hits", r6_hits[:5])
+
     return results
 
 
@@ -348,8 +405,8 @@ def main():
 
     mc = monte_carlo_audit()
     all_ok = (len(e1) == 0 and len(e2) == 0)
-    print("\nMonte Carlo R1-R5:")
-    for k in ("R1", "R2", "R3", "R4", "R5"):
+    print("\nMonte Carlo R1-R6:")
+    for k in ("R1", "R2", "R3", "R4", "R5", "R6"):
         ok, summary, samples = mc[k]
         if not ok:
             all_ok = False

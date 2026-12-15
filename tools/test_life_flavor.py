@@ -546,6 +546,32 @@ def main():
     check("1860 T4 小康纯木柴使用铸铁炉灶/砖砌大灶而非土灶",
           bool(t4_stove) and ("土灶" not in t4_stove), True)
 
+    print("\n== 13. 前现代高 SoL 防穿越 (1839 德川幕府零火车/邮轮/汽车/西装/沙发) ==")
+    tok_goods = [
+        {"key": "tea", "name": "茶叶", "weight": 2.0},
+        {"key": "transportation", "name": "运力", "weight": 2.0},
+        {"key": "services", "name": "服务", "weight": 1.75},
+        {"key": "grain", "name": "谷物", "weight": 1.0},
+        {"key": "wood", "name": "木材", "weight": 1.0},
+        {"key": "furniture", "name": "家具", "weight": 1.0},
+        {"key": "clothes", "name": "衣物", "weight": 1.0},
+    ]
+    tok_techs = {"enclosure", "manufacturies", "steelworking", "navigation", "urbanization"}
+    tok_sf = {"urban_lv": 1, "road_key": "road_highway", "rail_key": None, "tram": False}
+    anachron_re = re.compile(r"火车|专列|邮轮|客轮|轮船|汽船|汽车|轿车|双轮呢子马车|西装|沙发|路易十四")
+    tok_hits = 0
+    for i in range(60):
+        sol = 22 if i < 30 else 30
+        lines = journal._living_flavor_lines(
+            tok_goods, year=1839, sol=sol, month=12, seed_key=f"tok1839|{i}",
+            grouped={}, religion="mahayana", culture_key="japanese",
+            region_key="STATE_TOHOKU", tech_keys=tok_techs, state_facts=tok_sf,
+        )
+        txt = "\n".join(lines)
+        if anachron_re.search(txt):
+            tok_hits += 1
+    check("1839 德川幕府 T5/T6 60次采样零火车/邮轮/汽车/西装/沙发", tok_hits, 0)
+
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 

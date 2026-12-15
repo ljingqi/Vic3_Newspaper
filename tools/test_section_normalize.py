@@ -249,6 +249,76 @@ def main():
     check("htmlview 渲染无栏目回显", "栏目：" not in hv_html, True)
     check("htmlview 渲染保留正文", "今日议院复会。" in hv_html, True)
 
+    # ---- 德川幕府测试集: 无标签/干支抬头回显 + 报头归一 + 中文小数点 + 阅读页默认字号 ----
+    tok_meta_samples = [
+        "德川幕府｜京都｜1836",
+        "**德川幕府｜京都｜1836**",
+        "德川幕府｜京都｜1838年（戊戌年）",
+        "德川幕府｜京都｜1840（庚子年）",
+        "德川幕府｜京都｜1840（庚子年）　岁次庚子",
+        "国名：德川幕府｜都城：京都｜年份：1840｜岁次庚子",
+        "岁次丁酉（1837年）十二月十三日",
+        "岁次己亥（1839年）十二月十一日｜京都",
+        "岁次己亥（己亥年）十二月十一日，西历1839年12月11日",
+        "岁次己亥（己亥年）十二月十一日　京师旧式官报馆刊行",
+        "岁次己亥（1839年）十二月十一日｜本期出版｜富室纪闻",
+        "岁次辛丑（辛丑年）四月十七日｜京都",
+        "**岁次辛丑（1841年）四月十七日｜邦交纪要**",
+        "岁次辛丑（辛丑年）四月十七日，西历1841年4月17日。",
+        "**岁次辛丑（辛丑年）四月十七日｜西历1841年4月17日**",
+        "**【本篇板块】风俗与教化**",
+        "## 【本篇板块】邦交纪要",
+        "岁次丁酉（丁酉年）十二月十三日　【本篇板块】告白与告示",
+    ]
+    bad_tok = [s for s in tok_meta_samples if not journal._is_section_meta_echo_line(s)]
+    check("德川无标签抬头/干支日期/板块标签 18 例全部识别", bad_tok, [])
+
+    tok_prose_keep = [
+        "岁次丁酉（丁酉年），德川幕府以通商固本、以新政安民。",
+        "岁次丁酉（丁酉年）十二月十三日，本馆据总理衙门咨文，录邦交近事如左。",
+        "岁次己亥，德川幕府重农恤商，新政次第颁行。",
+    ]
+    bad_tok_keep = [s for s in tok_prose_keep if journal._is_section_meta_echo_line(s)]
+    check("干支导语正文不误删", bad_tok_keep, [])
+
+    norm_mh = journal._normalize_masthead(
+        "# 《京都幕府邸报》\n德川幕府｜京都｜1840（庚子年）",
+        {"player": "德川幕府", "govt": "幕府", "govt_law": "law_monarchy",
+         "capital": "京都", "year": 1840},
+    )
+    check("报头第2行确定性归一化",
+          norm_mh, "# 《京都幕府邸报》\n国名：德川幕府｜都城：京都｜年份：1840")
+
+    # 中文小数点规整
+    check("中文小数 七.〇三 → 七点零三",
+          journal._normalize_chinese_decimals(
+              "已至人口百分之七.〇三，其效忠幕府者，仅得百分之〇.六三"),
+          "已至人口百分之七点零三，其效忠幕府者，仅得百分之零点六三")
+    check("中文小数 全角点与生活水平",
+          journal._normalize_chinese_decimals(
+              "生活水平五.五九，占百分之一．一、百分之三十七．零，报一百点〇"),
+          "生活水平五点五九，占百分之一点一、百分之三十七点零，报一百点零")
+    check("阿拉伯小数与序号不受影响",
+          journal._normalize_chinese_decimals(
+              "一. 论政：激进派占7.03%，二〇二六年无异。"),
+          "一. 论政：激进派占7.03%，二〇二六年无异。")
+
+    # htmlview 报头隐藏 + 【本篇板块】标题去重与保留 + 字号默认 19px
+    hv_tok = htmlview.md_to_html(
+        "# 《京都幕府官报》\n国名：德川幕府｜都城：京都｜年份：1841\n\n"
+        "## 邦交纪要\n\n岁次己亥（1839年）十二月十一日｜京都\n\n"
+        "## 【本篇板块】邦交纪要\n\n正文一。\n\n"
+        "## 【本篇板块】告白与告示\n\n招贴一。"
+    )
+    check("htmlview 隐藏报头第2行", "国名：德川幕府" not in hv_tok, True)
+    check("htmlview 隐藏干支日期短条", "十二月十一日｜京都" not in hv_tok, True)
+    check("htmlview 重复【本篇板块】标题去重", hv_tok.count("<h2>邦交纪要</h2>"), 1)
+    check("htmlview 孤立【本篇板块】标题剥签保留", "<h2>告白与告示</h2>" in hv_tok, True)
+    check("htmlview 默认字号升档为19px", "--body-size:19px" in htmlview.TEMPLATE, True)
+    check("htmlview 三档字号[17,19,21]", "FONT_STEPS = [17, 19, 21]" in htmlview.TEMPLATE, True)
+    check("htmlview 修复Number(null)===0判空",
+          "if (rawF !== null && rawF !== \"\")" in htmlview.TEMPLATE, True)
+
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 
