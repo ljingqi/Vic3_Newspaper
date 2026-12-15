@@ -9062,7 +9062,7 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
     user_msg = (
         f"抬头如下，行文与报头气韵相合：\n{masthead}\n\n"
         f"本期出版日期：{_report_date_zh(data)}。\n\n"
-        f"栏目：《{title}》\n{brief_pack['brief']}\n\n"
+        f"【本篇板块】{title}\n{brief_pack['brief']}\n\n"
         f"本期采写材料：\n{facts}\n\n"
         f"直切「{title}」正文落笔，以自然段落展开。"
     )
@@ -9070,13 +9070,49 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
 
 _MASTHEAD_ECHO_RE = re.compile(r"^#\s*《.+》\s*$")
 # 抬头信息行回显: 年份写「1843」或「1843年」两种写法皆命中 (模型惯写后者);
-# 全角/半角冒号皆可; 加粗包裹亦可。模块化抬头(国名/都城/年份)一律整行剔除。
+# 兼容全角/半角冒号、整行加粗、字段内加粗 (**国名：** ...｜**都城：** ...) 及省略「国名：」前缀。
 _HEADER_INFO_RE = re.compile(
-    r"^\*{0,2}国名[：:]\s*.+?｜都城[：:]\s*.+?｜(?:政体[：:]\s*.+?｜)?"
-    r"年份[：:]\s*\d{4}年?\*{0,2}\s*$")
+    r"^(?:\*{0,2}国名[：:]\*{0,2}\s*)?[^｜|\n]{1,36}\s*[｜|]\s*"
+    r"\*{0,2}都城[：:]\*{0,2}\s*[^｜|\n]{1,24}\s*[｜|]\s*"
+    r"(?:\*{0,2}政体[：:]\*{0,2}\s*[^｜|\n]{1,24}\s*[｜|]\s*)?"
+    r"\*{0,2}年份[：:]\*{0,2}\s*\d{4}年?\*{0,2}\s*$"
+)
 # 程序在板块 user 消息里给出「本期出版日期」, 模型偶尔把它当抬头回显;
 # 日期是程序已知的元信息, 整行剔除, 正文按叙事自然带出时节。
 _REPORT_DATE_ECHO_RE = re.compile(r"^\*{0,2}本期出版日期[：:].*$")
+# 栏目元信息条回显: 覆盖「栏目：《本期焦点》 ｜ 本刊 ｜ 1884年1月9日」「本期焦点 栏目：《本期焦点》…」
+# 「## 栏目：《…》」「**栏目：**《…》」「**1836年12月20日｜栏目：《…》**」「——栏目：《…》，日期」。
+_COLUMN_ECHO_RE = re.compile(
+    r"^(?:#{1,6}\s*|\*{1,2}|——\s*|—\s*)?"
+    r"(?:(?:\d{4}年\d{1,2}月\d{1,2}日|[^。！？；，,：:\n]{1,16})\s*[｜|·・，, \t]\s*)?"
+    r"\*{0,2}栏目[：:]\*{0,2}\s*.*$"
+)
+# 孤立编辑部/日期元信息条: 如「**本报编辑部｜1846年3月28日｜巴黎**」「**1840年8月17日｜法兰西王国｜巴黎**」
+# 严格限定为短元信息条 (不含句末标点), 不碰正常导语句。
+_DATELINE_BAR_RE = re.compile(
+    r"^\*{1,2}(?:本报编辑部|本刊编辑部|本刊|本报)\*{0,2}"
+    r"(?:\s*[｜|·・，,]\s*\*{0,2}[^*。！？\n]{1,28}\*{0,2}){0,3}\*{0,2}\s*$"
+)
+_DATE_META_BAR_RE = re.compile(
+    r"^\*{1,2}\d{4}年\d{1,2}月\d{1,2}日\s*[｜|·・，,]\s*[^。！？\n]{1,36}\*{1,2}\s*$"
+)
+_SECTION_META_TAG_RE = re.compile(r"^【(?:本栏要旨|本期采写材料|本篇板块)】")
+
+
+def _is_section_meta_echo_line(line):
+    """整行是否为模型回显的报头/栏目/日期/编辑部元信息条 (排版端整行剔除)。"""
+    s = (line or "").strip()
+    if not s:
+        return False
+    return bool(
+        _MASTHEAD_ECHO_RE.match(s)
+        or _HEADER_INFO_RE.match(s)
+        or _REPORT_DATE_ECHO_RE.match(s)
+        or _COLUMN_ECHO_RE.match(s)
+        or _DATELINE_BAR_RE.match(s)
+        or _DATE_META_BAR_RE.match(s)
+        or _SECTION_META_TAG_RE.match(s)
+    )
 _HEAD_RE = re.compile(r"^#{1,6}\s+")
 # 模型偶尔把板块标题写成加粗行 (**邦交纪要** / **头版导语：** / **《乡里访谈》**),
 # 而非 ## 标题, 导致板块名以正文段落形式出现在 HTML 里。此正则把这类行归一化为标题。
@@ -9124,11 +9160,14 @@ def _is_editorial_note_line(line):
 # 记者署名行 (2026-09): 署名由程序端统一给出 (见 byline_line), 模型自写的
 # 匿名署名行 (「（本报记者 ×省×地 采访呈报）」「**据本报驻×省通讯员呈报**」)
 # 整行剔除, 避免同一板块出现两个互相打架的署名。仅命中「整行即署名」的短行。
-_BYLINE_MARKERS = ("本报记者", "本报访员", "本报通讯员", "本报驻", "特派记者",
-                   "特派访员", "本报道员", "本报编辑部特派")
+_BYLINE_MARKERS = (
+    "本报记者", "本报访员", "本报通讯员", "本报驻", "特派记者",
+    "特派访员", "本报道员", "本报编辑部特派",
+    "本刊记者", "本刊访员", "本刊通讯员", "本刊驻", "本刊特派",
+)
 _BOLD_LINE_RE = re.compile(r"^\*{1,2}(.+?)\*{1,2}[:：]?\s*$")
 _PLAIN_BYLINE_RE = re.compile(
-    r"^本报记者(?:[ \t　]+|[：:][ \t　]*)[^\s，。；：]{1,12}$")
+    r"^本[报刊]记者(?:[ \t　]+|[：:][ \t　]*)[^\s，。；：]{1,12}$")
 _BYLINE_MAX_LEN = 40
 
 
@@ -9491,9 +9530,7 @@ def _normalize_section_text(text, title, use_separators=False, paper_name=None,
         if not s:
             out.append("")
             continue
-        if (_MASTHEAD_ECHO_RE.match(s) or _HEADER_INFO_RE.match(s)
-                or _REPORT_DATE_ECHO_RE.match(s)
-                or re.match(r"^【(?:本栏要旨|本期采写材料)】", s)):
+        if _is_section_meta_echo_line(s):
             continue
         if _is_editorial_note_line(s) or _is_byline_line(s):
             continue

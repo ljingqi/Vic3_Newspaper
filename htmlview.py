@@ -142,6 +142,39 @@ def _norm_title(t):
     return t.strip()
 
 
+# 存量 md 的报头/栏目/日期元信息条回显 (与 journal._is_section_meta_echo_line 同口径)
+_MD_HEADER_INFO_RE = re.compile(
+    r"^(?:\*{0,2}国名[：:]\*{0,2}\s*)?[^｜|\n]{1,36}\s*[｜|]\s*"
+    r"\*{0,2}都城[：:]\*{0,2}\s*[^｜|\n]{1,24}\s*[｜|]\s*"
+    r"(?:\*{0,2}政体[：:]\*{0,2}\s*[^｜|\n]{1,24}\s*[｜|]\s*)?"
+    r"\*{0,2}年份[：:]\*{0,2}\s*\d{4}年?\*{0,2}\s*$"
+)
+_MD_COLUMN_ECHO_RE = re.compile(
+    r"^(?:#{1,6}\s*|\*{1,2}|——\s*|—\s*)?"
+    r"(?:(?:\d{4}年\d{1,2}月\d{1,2}日|[^。！？；，,：:\n]{1,16})\s*[｜|·・，, \t]\s*)?"
+    r"\*{0,2}栏目[：:]\*{0,2}\s*.*$"
+)
+_MD_DATELINE_BAR_RE = re.compile(
+    r"^\*{1,2}(?:本报编辑部|本刊编辑部|本刊|本报)\*{0,2}"
+    r"(?:\s*[｜|·・，,]\s*\*{0,2}[^*。！？\n]{1,28}\*{0,2}){0,3}\*{0,2}\s*$"
+)
+_MD_DATE_META_BAR_RE = re.compile(
+    r"^\*{1,2}\d{4}年\d{1,2}月\d{1,2}日\s*[｜|·・，,]\s*[^。！？\n]{1,36}\*{1,2}\s*$"
+)
+
+
+def _is_md_meta_echo_line(line):
+    s = (line or "").strip()
+    if not s:
+        return False
+    return bool(
+        _MD_COLUMN_ECHO_RE.match(s)
+        or _MD_HEADER_INFO_RE.match(s)
+        or _MD_DATELINE_BAR_RE.match(s)
+        or _MD_DATE_META_BAR_RE.match(s)
+    )
+
+
 def md_to_html(text):
     """整篇 Markdown → HTML 片段 (不含 <html> 外壳)。"""
     lines = text.split("\n")
@@ -162,6 +195,9 @@ def md_to_html(text):
             continue
         if re.fullmatch(r"-{3,}", s):
             out.append("<hr>")
+            i += 1
+            continue
+        if _MD_COLUMN_ECHO_RE.match(s):
             i += 1
             continue
         m = re.match(r"^(#{1,6})\s+(.*)$", ln)
@@ -221,13 +257,12 @@ def md_to_html(text):
             i += 1
             continue
         text_p = " ".join(para)
-        chk = text_p.strip().strip("*")
-        # 存量 md 的报头抬头行（国名/都城/年份）不在阅读页重复展示
-        if len(para) == 1 and re.match(r"^国名\s*[:：].*｜.*[:：].*", chk):
+        # 存量 md 的报头抬头行 / 栏目回显条 / 日期编辑部元信息条不在阅读页展示
+        if len(para) == 1 and _is_md_meta_echo_line(text_p):
             continue
-        # 记者署名行 (*本报记者 xxx* / *本报特派 xxx*): 右对齐楷体署名条, 不做首行缩进
+        # 记者署名行 (*本报记者 xxx* / *本刊记者 xxx*): 右对齐楷体署名条, 不做首行缩进
         if (len(para) == 1
-                and re.fullmatch(r"\*(?:本报记者|本报访员|本报通讯员|特派记者|本报特派)[^*\n]{1,36}\*", text_p.strip())):
+                and re.fullmatch(r"\*(?:本[报刊]记者|本[报刊]访员|本[报刊]通讯员|特派记者|本[报刊]特派)[^*\n]{1,36}\*", text_p.strip())):
             out.append(f'<p class="byline">{_inline(text_p)}</p>')
             continue
         out.append(f"<p>{_inline(text_p)}</p>")

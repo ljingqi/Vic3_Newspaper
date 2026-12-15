@@ -203,6 +203,54 @@ def main():
     check("编注括号被剔除", "编注" not in blank_clean, True)
     check("后半有效导语与加粗保留", blank_clean, "**国民经济稳健运行，民众生活水平持续跃升。**")
 
+    # ---- 栏目/抬头/日期编辑部元信息条清洗 (法兰西测试集问题1) ----
+    import htmlview
+    col_samples = [
+        "栏目：《本期焦点》 ｜ 本刊 ｜ 1884年1月9日",
+        "本期焦点 栏目：《本期焦点》 ｜ 本刊 ｜ 1884年1月9日",
+        "栏目：《经济建设》",
+        "## 栏目：《读者来信与争鸣》",
+        "## 栏目：就业民生",
+        "**栏目：《社论》**",
+        "**栏目：**《经济纵深》",
+        "**栏目：** 《资本观察》",
+        "**1836年12月20日｜栏目：《人民生活》**",
+        "——栏目：《本期焦点》，1872年10月13日",
+        "**国名：** 法兰西共和国｜**都城：** 巴黎｜**年份：** 1884年",
+        "法兰西共和国｜都城：巴黎｜年份：1882年",
+        "**本报编辑部｜1846年3月28日｜巴黎**",
+        "**本报编辑部**｜1847年7月7日，巴黎",
+        "**1840年8月17日｜法兰西王国｜巴黎**",
+        "**1855年8月16日 · 第7版 · 富室访问**",
+    ]
+    bad_col = [s for s in col_samples if not journal._is_section_meta_echo_line(s)]
+    check("栏目与元信息条 16 例全部识别", bad_col, [])
+    bad_hv = [s for s in col_samples if not htmlview._is_md_meta_echo_line(s)]
+    check("htmlview 元信息条 16 例全部识别", bad_hv, [])
+
+    keep_prose = [
+        "**1854年，法兰西帝国在册人口达47,981,051人。**",
+        "据本报《社会新闻》栏目报道，近日城中粮价平稳。",
+        "本刊巴黎1月9日电：今日议院复会。",
+    ]
+    bad_keep = [s for s in keep_prose if journal._is_section_meta_echo_line(s)]
+    check("正常正文与加粗导语不误删", bad_keep, [])
+
+    mixed_col = (
+        "## 本期焦点\n\n"
+        "栏目：《本期焦点》 ｜ 本刊 ｜ 1884年1月9日\n\n"
+        "**本刊记者 日亚纳·屈尔特纳**\n\n"
+        "## 栏目：《本期焦点》\n\n"
+        "本刊巴黎1月9日电：今日议院复会。"
+    )
+    cleaned_col = norm(mixed_col, "本期焦点")
+    check("栏目行被剔除", "栏目：" not in cleaned_col, True)
+    check("本刊记者自写署名被剔除", "日亚纳" not in cleaned_col, True)
+    check("栏目清理后正文保留", "今日议院复会。" in cleaned_col, True)
+    hv_html = htmlview.md_to_html(mixed_col)
+    check("htmlview 渲染无栏目回显", "栏目：" not in hv_html, True)
+    check("htmlview 渲染保留正文", "今日议院复会。" in hv_html, True)
+
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 
