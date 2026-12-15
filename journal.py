@@ -811,18 +811,12 @@ _PACT_ACTION_PHRASES = {
 
 
 def _pact_player_side(p, data):
-    """pact 中玩家处于 first 还是 second; 旧数据无 id 时按国名兜底。"""
+    """pact 中玩家处于 first 还是 second; 无法按国家 id 判定时返回 None。"""
     pid = data.get("player_country_id")
     if pid is not None:
         if p.get("first") == pid:
             return "first"
         if p.get("second") == pid:
-            return "second"
-    player = data.get("player")
-    if player:
-        if p.get("first_name") == player:
-            return "first"
-        if p.get("second_name") == player:
             return "second"
     return None
 
@@ -858,41 +852,6 @@ GOVT_NAMES = {
 #   - 国名已含后缀 (德川幕府+幕府) 不重复拼接;
 #   - 传入政体键时改按游戏数据判定: 社会君主制/法西斯化的君主制按统治者头衔定级
 #     (苏丹→苏丹国, 可汗→汗国, 摩诃罗阇→摩诃罗阇国…), 法团国家等非世袭政体拼「共和国」。
-
-# 旧存档/旧数据遗留的英文政体键 → 中文政体名 (与游戏本地化同口径的兜底)
-_LEGACY_GOVT_ZH = {
-    "monarchy": "君主国",
-    "presidential_republic": "共和国",
-    "parliamentary_republic": "共和国",
-    "council_republic": "委员会共和国",
-    "social_monarchy": "社会君主国",
-    "theocracy": "神权国",
-    "chiefdom": "酋邦",
-    "gov_presidential_democracy": "共和国",
-    "gov_parliamentary_democracy": "共和国",
-    "gov_autocracy": "独裁国",
-    "french_2nd_republic_parliamentary": "第二共和国",
-    "french_3rd_republic_parliamentary": "第三共和国",
-    "french_4th_republic_parliamentary": "第四共和国",
-    "gov_junta": "军政府",
-    "junta": "军政府",
-    "gov_military_dictatorship": "军事独裁政府",
-    "military_dictatorship": "军事独裁政府",
-    # 寡头共和国: 总统制/议会制寡头国家均要求对应共和法
-    # (02_presidential_republics.txt / 03_parliamentary_republics.txt),
-    # 法律上仍是共和国 → 拼「共和国」 (墨西哥+总统制寡头国家→墨西哥共和国)。
-    "gov_presidential_oligarchy": "共和国",
-    "gov_parliamentary_oligarchy": "共和国",
-}
-
-# journal.py 旧口径的政体中文名 (带「制」等) → 规范政体名, 便于取后缀
-_GOVT_ZH_ALIAS = {
-    "君主制": "君主国",
-    "神权制": "神权国",
-    "酋邦制": "酋邦",
-    "社会君主立宪制": "社会君主国",
-    "其他政体": "",
-}
 
 # 国体后缀候选, 按长度降序匹配 (取最长命中, 避免「共和国」吃掉「第三共和国」)
 _POLITY_TAILS = (
@@ -1051,8 +1010,7 @@ def _polity_suffix(govt, govt_law=None, govt_key=None):
         return None
     if govt_key and _gov_facts(govt_key)[0]:
         return _suffix_by_key(govt_key, govt_law)
-    g = _LEGACY_GOVT_ZH.get(govt) or _GOVT_ZH_ALIAS.get(govt, govt)
-    g = g.strip()
+    g = govt.strip()
     if not g or g in _POLITY_NO_SUFFIX:
         return None
     if g == "军政府":
@@ -1452,8 +1410,6 @@ def _press_freedom_line(data):
     """返回当前言论自由法律的风味提示行；法律缺失时返回空串。"""
     fs_law = data.get("free_speech_law")
     if not fs_law:
-        fs_law = next((l for l in (data.get("laws") or []) if l in FREE_SPEECH_LAWS), None)
-    if not fs_law:
         return ""
     flavor = FREE_SPEECH_FLAVOR.get(fs_law)
     if flavor:
@@ -1713,25 +1669,13 @@ def _state_change_line(verb, state):
     return f"我国失去「{name}」"
 
 def state_region_code(state, data=None):
-    """返回州的标准州域代码 (STATE_*)，兼容不含 region 字段的旧 raw/snapshot。"""
+    """返回州的标准州域代码 (STATE_*)，缺失时以州 id 或州名占位。"""
     if not isinstance(state, dict):
         return ""
     reg = state.get("region")
     if reg:
         return str(reg)
     sid = state.get("id")
-    if isinstance(data, dict):
-        if sid is not None:
-            info = (data.get("state_id_map") or {}).get(str(sid))
-            if isinstance(info, dict) and info.get("region"):
-                return str(info["region"])
-        name = state.get("name")
-        if name:
-            map_states = (data.get("map") or {}).get("states") or {}
-            if isinstance(map_states, dict):
-                for rk, info in map_states.items():
-                    if isinstance(info, dict) and info.get("name") == name:
-                        return str(rk)
     if sid is not None:
         return f"ID_{sid}"
     return str(state.get("name") or "")
@@ -1927,15 +1871,8 @@ def _chamber_rule_matches(rule, tag, cat, govt, govt_law="", dop=""):
 
 
 def _resolve_govt_law(data):
-    """当前治理原则法律 key: 优先 govt_law, 缺省时依次回退 active_laws / laws。"""
-    law = (data or {}).get("govt_law")
-    if law:
-        return law
-    for key in ("active_laws", "laws"):
-        hit = next((l for l in ((data or {}).get(key) or []) if l in STYLE_GOVT_LAWS), None)
-        if hit:
-            return hit
-    return ""
+    """当前治理原则法律 key。"""
+    return str((data or {}).get("govt_law") or "")
 
 
 def chamber_names(data):
@@ -1943,8 +1880,8 @@ def chamber_names(data):
     data = data or {}
     cat = govt_category(data)
     sphere = style_sphere_from_data(data) or "other"
-    tag = str(data.get("player_tag") or data.get("tag") or "").upper()
-    govt = str(data.get("govt_key") or data.get("govt") or "")
+    tag = str(data.get("player_tag") or "").upper()
+    govt = str(data.get("govt_key") or "")
     govt_law = _resolve_govt_law(data)
     dop = style_dop_law(data) or ""
     table = load_chamber_names()
@@ -1992,20 +1929,12 @@ def has_elections(data):
 
 
 def is_marginal_ig(g):
-    """判定利益集团是否为边缘集团。
-    优先读存档权威字段 is_marginal / influence_type;
-    兼容无该字段的旧快照时按 Victoria 3 边缘化门槛 clout_pct < 5.0 兜底。"""
+    """判定利益集团是否为边缘集团 (读存档权威字段 is_marginal)。"""
     if not isinstance(g, dict):
         return True
     if g.get("in_government"):
         return False
-    if "is_marginal" in g:
-        return bool(g["is_marginal"])
-    it = g.get("influence_type")
-    if it is not None:
-        return it == "marginal"
-    clout = g.get("clout_pct")
-    return isinstance(clout, (int, float)) and clout < 5.0
+    return bool(g.get("is_marginal"))
 
 
 def active_interest_groups(igs):
@@ -2126,8 +2055,7 @@ def render_overview(data, history=None):
     # 本国战事: 只读取前一年(上一历年)玩家参战的战争(含开战日期),
     # 已过去两年及更早的战争不传递给模型
     player_id = data.get("player_country_id")
-    player_tag = data.get("player_tag") or data.get("tag")
-    player_name = data.get("player", "")
+    player_tag = data.get("player_tag")
     player_wars = sorted(_merged_prev_year_player_wars(data, history),
                          key=lambda x: str(x.get("start_date") or ""))
     for w in player_wars:
@@ -2135,13 +2063,6 @@ def render_overview(data, history=None):
         me_part = None
         if player_id is not None:
             me_part = next((p for p in parts if p.get("id") == player_id), None)
-        if me_part is None and player_name:
-            me_part = next((p for p in parts if p.get("name") == player_name), None)
-        if me_part is None and player_tag:
-            tag_hits = [p for p in parts if p.get("definition") == player_tag]
-            hit_sides = {p.get("side") for p in tag_hits if p.get("side")}
-            if len(tag_hits) == 1 or len(hit_sides) == 1:
-                me_part = tag_hits[0]
         player_side = me_part.get("side") if me_part else None
         opps = []
         is_civil_war = False
@@ -2158,10 +2079,6 @@ def render_overview(data, history=None):
                     continue
                 if player_id is not None and p.get("id") == player_id:
                     continue
-                if player_name and p.get("name") == player_name:
-                    continue
-                if player_id is None and not player_name and player_tag and p.get("definition") == player_tag:
-                    continue
                 opps.append(country_display_name(p.get("name"), p.get("definition")))
         start = _v3_date_zh(w.get("start_date"))
         suffix = ""
@@ -2173,16 +2090,12 @@ def render_overview(data, history=None):
             L.append(f"- 我国于{start}与{'、'.join(opps)}{verb}{suffix}")
         elif start:
             L.append(f"- 我国于{start}参战{suffix}")
-    # 日志解析路径回退: war_opponents 无开战日期, 只给对手
-    opponents = data.get("war_opponents") or []
-    if opponents and not player_wars:
-        L.append(f"- 我国与{'、'.join(opponents)}交战")
     ended = [e for e in (data.get("events") or []) if e.get("kind") == "war_end"]
     if ended:
         L.append("- 结束战事：" + "；".join(f"{e.get('actor', '?')}对{e.get('target', '?')}" for e in ended))
     # 和平且无疆域变动年份: 补入精简内政要务 (新法/废法/撤回立法/元首动向), 供头版导语有据可落;
     # 议会审议中的法案留给政界动态板块, 不在头版展开。
-    if not player_wars and not opponents and not terr_lines:
+    if not player_wars and not terr_lines:
         enacted = data.get("laws_enacted") or []
         repealed = data.get("laws_repealed") or []
         if enacted:
@@ -2412,17 +2325,6 @@ def render_war(data, history=None):
                 side_parts.append(label + "，".join(bits))
         if side_parts:
             tail.append("；".join(side_parts))
-        else:
-            cas = w.get('casualties_total')
-            cost = w.get('total_cost')
-            bits = []
-            if cas is not None:
-                people = int(round(cas * 100000))
-                bits.append(f"双方死伤约{format_wan_number(people, '人')}")
-            if cost:
-                bits.append(f"耗资约{_fm_wan(data, cost)}")
-            if bits:
-                tail.append("，".join(bits))
         support = _war_support_lines(w, _save_version_at_least(data, 1, 15))
         if support:
             tail.append("；".join(support))
@@ -2788,9 +2690,7 @@ def render_diplo(data, history=None):
             if isinstance(s, dict):
                 nm = strip_loc_formatting(s.get('name', '?'))
                 typ = s.get('type')
-            else:
-                nm, typ = str(s), None
-            grouped.setdefault(typ, []).append(nm)
+                grouped.setdefault(typ, []).append(nm)
         lines = []
         for typ in SUBJECT_DISPLAY_ORDER:
             if typ in grouped:
@@ -2823,9 +2723,9 @@ def render_diplo(data, history=None):
     bk_alerts = []
     if powers:
         L.append(f"- 世界列强格局与动向（共{len(powers)}国）：")
-        # 同比上年列强升降 (仅当上年 powers 同样带 rank 标记时对比, 避免拿旧无口径缓存错比)
+        # 同比上年列强升降
         prev_pws = (history[-1].get("powers") or []) if (history and isinstance(history[-1], dict)) else []
-        if prev_pws and all(bool(x.get("rank")) for x in prev_pws):
+        if prev_pws:
             cur_tags = {p.get("definition"): strip_loc_formatting(p.get("name") or "") for p in powers if p.get("definition")}
             prev_tags = {p.get("definition"): strip_loc_formatting(p.get("name") or "") for p in prev_pws if p.get("definition")}
             entered = [cur_tags[t] for t in cur_tags if t not in prev_tags]
@@ -3032,9 +2932,9 @@ def _pct_value(v):
 def _company_scope_text(c):
     """企业经营范围描述: 企业名下资产 (家乡 + 历次兼并的 (州×商品)) 跨州时,
     按州分组输出「在X州主营…产销；在Y州主营…产销」, 家乡州排最前;
-    资产缺失或仅涉及一州时回退「家乡州，主营行业」旧格式。"""
+    资产缺失或仅涉及一州时输出「家乡州，主营行业」。"""
     home = c.get("state") or "未知州"
-    ind = c.get("industries") or c.get("goods_basket") or "未知行业"
+    ind = c.get("industries") or "未知行业"
     assets = c.get("assets") or []
     by_state = {}
     order = []
@@ -3316,8 +3216,7 @@ def _fiscal_lines(data):
     """Render the national fiscal block for the yearly economy section.
 
     Amounts and shares come from the save-extracted ``fiscal`` block, so the
-    model only copies them into prose. Old snapshots without the block simply
-    omit these lines.
+    model only copies them into prose.
     """
     fiscal = data.get("fiscal") or {}
     annual = fiscal.get("annual") or {}
@@ -3338,16 +3237,6 @@ def _fiscal_lines(data):
     revenue_bits = revenue_share_bits(fiscal)
     if revenue_bits:
         lines.append("- 岁入构成：" + "、".join(revenue_bits))
-    else:
-        # 旧快照没有岁入分项时回退到「税项占税收」, 保证 1836–1850 不空白
-        tax_bits = []
-        for key, label in (("tariff", "关税"), ("poll", "人头税"),
-                           ("income", "所得税"), ("dividend", "股息税")):
-            value = (fiscal.get("tax_shares") or {}).get(key)
-            if isinstance(value, (int, float)) and value > 0:
-                tax_bits.append(f"{label}{value:.1f}%")
-        if tax_bits:
-            lines.append("- 税项占税收：" + "、".join(tax_bits))
     _, welfare_spend_label = welfare_labels(data.get("active_laws"))
     spend_bits = []
     for key, label in (("army", "陆军支出"), ("navy", "海军支出"),
@@ -3384,7 +3273,7 @@ def _trade_lines(data):
     """经济要闻的对外贸易行: 出超/入超 + 顺差/逆差额 (本币, 折合英镑) + 前三商品占比。
 
     数据来自快照 ``trade`` (州对象 trade.goods 按当年市价折算, 每周额 ×52 年化),
-    与封档总评贸易段同源; 旧快照无金额时只写出超/入超。
+    与封档总评贸易段同源。
     """
     trade = data.get("trade") or {}
     status = trade.get("status")
@@ -3548,41 +3437,17 @@ def _changed_laws_this_year(data, history=None):
     当年无修改时返回空集合, 保持报纸精简不重复铺陈旧法。"""
     if not isinstance(data, dict):
         return set()
-    if "laws_enacted" in data or "laws_repealed" in data:
-        return set(data.get("laws_enacted") or ()) | set(data.get("laws_repealed") or ())
-    laws = set(data.get("laws") or ())
-    if history and laws:
-        old = set((history[-1] or {}).get("laws") or ())
-        return laws ^ old
-    return set()
+    return set(data.get("laws_enacted") or ()) | set(data.get("laws_repealed") or ())
 
 
 def _laws_withdrawn_of(data, history=None):
-    """提取本年度被政府撤回/流产的法律改革（兼容快照直写与旧 raw 跨年差分）。"""
+    """提取本年度被政府撤回/流产的法律改革。"""
     out = []
     seen = set()
     for wd in (data.get("laws_withdrawn") or []):
         if isinstance(wd, dict) and wd.get("law") and wd["law"] not in seen:
             seen.add(wd["law"])
             out.append(wd)
-    if history:
-        prev = history[-1] if isinstance(history[-1], dict) else {}
-        cur_ip = {lp.get("law") for lp in (data.get("laws_in_progress") or [])
-                  if isinstance(lp, dict) and lp.get("law")}
-        cur_enacted = set(data.get("laws_enacted") or [])
-        cur_active = set(data.get("active_laws") or [])
-        for lp in (prev.get("laws_in_progress") or []):
-            if not isinstance(lp, dict):
-                continue
-            lk = lp.get("law")
-            if lk and lk not in cur_ip and lk not in cur_enacted and lk not in cur_active and lk not in seen:
-                seen.add(lk)
-                out.append({
-                    "law": lk,
-                    "replace_law": lp.get("replace_law"),
-                    "start_date": lp.get("start_date"),
-                    "stop_date": None,
-                })
     return out
 
 
@@ -3641,9 +3506,9 @@ def amendment_fact_lines(data, only_new=False):
         if not isinstance(am, dict):
             continue
         typ = str(am.get("type") or "")
-        name = _clean_loc_prose(am.get("name") or "")
+        name = str(am.get("name") or "").strip()
         law_zh = str(am.get("law_zh") or "").strip()
-        desc = _clean_loc_prose(am.get("desc") or "")
+        desc = str(am.get("desc") or "").strip()
         if _const is not None:
             desc = _const.clean_amendment_prose(desc, state_term="我国")
         if am.get("kind") == "concession":
@@ -3734,27 +3599,15 @@ def _load_constitution_corpus():
     return _CONSTITUTION_CORPUS
 
 
-def _clean_loc_prose(text):
-    """消费端兜底展开残留的 $KEY$/[Get...]/[concept_...] 模板 (兼容既有快照)。"""
-    s = str(text or "").strip()
-    if not s or ("$" not in s and "[" not in s and "@" not in s and "#" not in s):
-        return s
-    try:
-        from journal_save import _resolve_loc_prose
-        return _resolve_loc_prose(s)
-    except Exception:
-        return s
-
-
 def _constitution_amendment_item(am):
     """快照修正案条目 → 宪法数据条目 (只留出文需要的字段)。"""
     return {
         "type": am.get("type"),
         "kind": am.get("kind") or "amendment",
-        "name": _clean_loc_prose(am.get("name") or ""),
+        "name": str(am.get("name") or "").strip(),
         "law_key": am.get("law_key"),
         "law_zh": am.get("law_zh") or "",
-        "desc": _clean_loc_prose(am.get("desc") or ""),
+        "desc": str(am.get("desc") or "").strip(),
         "added_date": am.get("added_date"),
         "is_new": bool(am.get("is_new")),
     }
@@ -3794,7 +3647,7 @@ def _constitution_law_groups(data):
     """(法律组列表, 未挂钩修正案列表)。
 
     委托 constitution.build_constitution_groups 执行多文体法典渲染、动态词槽替换、
-    跨法条联动与三层修正案正文融合; 仅当 constitution 模块不可用时退回旧扁平语料。"""
+    跨法条联动与三层修正案正文融合; constitution 不可用时退回扁平语料。"""
     try:
         import constitution as _const
         groups, others, _meta = _const.build_constitution_groups(data)
@@ -3817,8 +3670,7 @@ def _constitution_law_groups(data):
             if i in used:
                 continue
             k = am.get("law_key")
-            hit = (k == law_key) if k else (str(am.get("law_zh") or "") == law_name)
-            if hit:
+            if k == law_key:
                 mine.append(_constitution_amendment_item(am))
                 used.add(i)
         return mine
@@ -4118,24 +3970,14 @@ def render_politics(data, history=None):
             import movement_slogans as _ms
         except Exception:
             _ms = None
-        # 老快照无 status_change/support_delta 时，按 history[-1] 现场补算（不改原对象）
-        work_mvs = [dict(mv) if isinstance(mv, dict) else mv for mv in mvs]
-        if _ms and history and isinstance(history, list):
-            _prev_mvs = None
-            for _h in reversed(history):
-                if isinstance(_h, dict) and _h.get("political_movements"):
-                    _prev_mvs = _h.get("political_movements")
-                    break
-            if _prev_mvs and any(isinstance(mv, dict) and "support_delta" not in mv for mv in work_mvs):
-                _ms.compute_movement_yoy_fields(work_mvs, _prev_mvs, report_year=data.get("year"))
-        extra = [mv for mv in work_mvs[3:]
+        extra = [mv for mv in mvs[3:]
                  if isinstance(mv, dict) and (mv.get("radicalism") or 0) >= 0.5]
         extra.sort(key=lambda mv: -(mv.get("radicalism") or 0))
-        shown = list(work_mvs[:3]) + extra
+        shown = list(mvs[:3]) + extra
         shown_ids = {mv.get("id") for mv in shown if isinstance(mv, dict) and mv.get("id") is not None}
         # 被打压且有具名鼓动者的运动强制并入展示，确保其花边新闻必落地
         if _se:
-            for mv in work_mvs:
+            for mv in mvs:
                 if (isinstance(mv, dict) and mv.get("id") not in shown_ids
                         and _se.is_movement_suppressed(mv) and _se.has_movement_leaders(mv)):
                     shown.append(mv)
@@ -4144,7 +3986,7 @@ def render_politics(data, history=None):
         # 最多增补 1 条本年新萌发的高剧变/一定规模运动（如奴隶起义），防止重要新潮被排名埋没
         if _ms:
             new_cands = [
-                mv for mv in work_mvs[3:]
+                mv for mv in mvs[3:]
                 if isinstance(mv, dict)
                 and mv.get("is_new_this_year")
                 and mv.get("id") not in shown_ids
@@ -4243,27 +4085,13 @@ def render_politics(data, history=None):
                 except Exception:
                     pass
             L.append(line)
-    if "laws_enacted" in data or "laws_repealed" in data:
-        # 存档直读: laws 已只含本年度变化的法律, 直接展示新施行/废除并附运作实态;
-        # 本年度无法律变化时不输出任何占位行
-        enacted = data.get("laws_enacted") or []
-        repealed = data.get("laws_repealed") or []
-        if enacted:
-            L.append("- 本年度新施行法律：" + "；".join(_law_guide.render_law_note(l) for l in enacted))
-        if repealed:
-            L.append("- 本年度废除法律：" + "；".join(_law_guide.render_law_note(l) for l in repealed))
-    else:
-        laws = data.get("laws") or []
-        if laws:
-            L.append("- 现行关键法律：" + "、".join(law_zh(l) for l in laws))
-        if history:
-            old = set((history[-1] or {}).get("laws") or [])
-            cur = set(laws)
-            added, removed = sorted(cur - old), sorted(old - cur)
-            if added:
-                L.append("- 本年度新施行法律：" + "；".join(_law_guide.render_law_note(l) for l in added))
-            if removed:
-                L.append("- 本年度废除法律：" + "；".join(_law_guide.render_law_note(l) for l in removed))
+    # 本年度新施行/废除并附运作实态; 无法律变化时不输出占位行
+    enacted = data.get("laws_enacted") or []
+    repealed = data.get("laws_repealed") or []
+    if enacted:
+        L.append("- 本年度新施行法律：" + "；".join(_law_guide.render_law_note(l) for l in enacted))
+    if repealed:
+        L.append("- 本年度废除法律：" + "；".join(_law_guide.render_law_note(l) for l in repealed))
     for lp in (data.get("laws_in_progress") or []):
         lk = lp.get("law")
         law_nm = law_zh(lk)
@@ -4298,8 +4126,7 @@ def _fmt_mig_people(n):
 
 
 def _migration_fact_lines(data):
-    """移民动向: 优先输出大规模移民潮与年化全国/热门州真实流向;
-    旧快照无新字段时平滑回退原 migrations 汇总。"""
+    """移民动向: 输出大规模移民潮与年化全国/热门州真实流向。"""
     mass = data.get("mass_migrations") or []
     msum = data.get("migration_summary") or {}
     ann_in = msum.get("total_annual_in") or 0
@@ -4368,20 +4195,7 @@ def _migration_fact_lines(data):
                     lines.append(f"- 主要迁出州：{sname}全年迁出约{_fmt_mig_people(n_out)}人。")
         if lines:
             return lines
-    agg = {}
-    for r in (data.get("migrations") or []):
-        if not isinstance(r, dict):
-            continue
-        origin = strip_loc_formatting(r.get("origin_state") or "")
-        target = strip_loc_formatting(
-            r.get("target_name") or r.get("target_state") or "")
-        n = r.get("num_people")
-        if not origin or not target or not isinstance(n, (int, float)) or n < 1:
-            continue
-        key = (origin, target)
-        agg[key] = agg.get(key, 0) + int(n)
-    flows = sorted(agg.items(), key=lambda kv: -kv[1])[:5]
-    return [f"- 移民动向：{o}有{n:,}人移居{t}。" for (o, t), n in flows]
+    return []
 
 
 def render_society(data):
@@ -4404,55 +4218,38 @@ def render_society(data):
     if religion:
         L.append(f"- 国家官方宗教：{RELIGION_NAMES.get(religion, religion)}")
     prim = data.get("primary_cultures") or []
-    prim_names = [p if isinstance(p, str) else (p.get("name") if isinstance(p, dict) else "")
-                  for p in prim]
-    prim_names = [n for n in prim_names if n]
+    prim_names = [p for p in prim if isinstance(p, str) and p]
     if prim_names:
         L.append("- 主体文化：" + "、".join(f"{n}人" for n in prim_names))
-    off_langs = data.get("official_languages") or official_languages_from_cultures(prim)
+    off_langs = data.get("official_languages") or []
     off_zh_list = [x.get("zh") for x in off_langs if isinstance(x, dict) and x.get("zh")]
     off_keys = {x.get("key") for x in off_langs if isinstance(x, dict) and x.get("key")}
     if off_zh_list:
         L.append("- 国家官方语言：" + "、".join(off_zh_list))
-    cultures = [c for c in (data.get("pop_cultures") or data.get("cultures") or [])
-                if isinstance(c, dict)]
-    weight = {"majority": 3, "large": 2, "notable": 1, "minor": 0}
+    cultures = [c for c in (data.get("pop_cultures") or []) if isinstance(c, dict)]
     if cultures:
         L.append("- 主要民族(按人口占比取前三)：")
-        for c in sorted(cultures, key=lambda x: -(x.get('count') or 0) if x.get('count') else int(str(x.get('rank', 9))))[:3]:
+        for c in sorted(cultures, key=lambda x: -(x.get('count') or 0))[:3]:
             raw_nm = c.get('name', '') or f"（第{c.get('rank','?')}大族，请据国名常识补填）"
             nm = f"{raw_nm}人" if c.get('name') else raw_nm
-            if c.get('pct') is not None:
-                sh = f"占人口{c['pct']:.1f}%"
-            else:
-                sh = SHARE_NAMES.get(c.get('share'), c.get('share')) if c.get('share') else '(占比数据缺)'
-            ck = c.get('key') or culture_key_from_zh(c.get('name'))
+            sh = f"占人口{c['pct']:.1f}%" if c.get('pct') is not None else '(占比数据缺)'
+            ck = c.get('key')
             li = culture_language_info(ck) if ck else None
             if li and li.get("zh") and (li.get("key") not in off_keys or li.get("zh") not in off_zh_list):
                 L.append(f"  - {nm}（母语{li['zh']}，{sh}）")
             else:
                 L.append(f"  - {nm}（{sh}）")
-    religions = data.get("pop_religions") or data.get("religions") or []
+    religions = data.get("pop_religions") or []
     if religions:
         L.append("- 主要宗教(按占比取前三)：")
-        for r in sorted(religions,
-                        key=lambda x: (x.get('count') or 0) if x.get('count')
-                        else weight.get(x.get('share'), 0), reverse=True)[:3]:
-            if r.get('pct') is not None:
-                sh = f"占人口{r['pct']:.1f}%"
-            else:
-                sh = SHARE_NAMES.get(r.get('share'), r.get('share')) if r.get('share') else '(占比数据缺)'
+        for r in sorted(religions, key=lambda x: -(x.get('count') or 0))[:3]:
+            sh = f"占人口{r['pct']:.1f}%" if r.get('pct') is not None else '(占比数据缺)'
             L.append(f"  - {RELIGION_NAMES.get(r.get('name'), r.get('name'))}（{sh}）")
     profs = data.get("professions") or []
     if profs:
         L.append("- 主要职业(按占比取前三)：")
-        for p in sorted(profs,
-                        key=lambda x: (x.get('count') or 0) if x.get('count')
-                        else weight.get(x.get('share'), 0), reverse=True)[:3]:
-            if p.get('pct') is not None:
-                sh = f"占人口{p['pct']:.1f}%"
-            else:
-                sh = SHARE_NAMES.get(p.get('share'), p.get('share')) if p.get('share') else '(占比数据缺)'
+        for p in sorted(profs, key=lambda x: -(x.get('count') or 0))[:3]:
+            sh = f"占人口{p['pct']:.1f}%" if p.get('pct') is not None else '(占比数据缺)'
             L.append(f"  - {POP_TYPE_NAMES.get(p.get('name'), p.get('name'))}（{sh}）")
     L.extend(_migration_fact_lines(data))
     sfl = data.get("society_flavor_lines") or []
@@ -4762,7 +4559,6 @@ def _pct_fuzzy_label(pct):
 
 def _render_pop_igs(obj, data=None):
     """该 POP 的政治阵营: 吸引力前三的利益集团 (模糊量词，保留边缘 IG) + 无政治阵营。
-    兼容旧存档数据 (仅单一 interest_group 字段)。
     data 提供时附各集团所属党派 (数据来自存档 parties 结构解析, 见 journal_save)。"""
     L = []
     ig_map = {}
@@ -4774,9 +4570,11 @@ def _render_pop_igs(obj, data=None):
     if igs:
         segs = []
         for g in igs[:3]:
-            key = g.get("name") if isinstance(g, dict) else str(g)
-            nm = ig_zh(key) if isinstance(g, dict) else str(g)
-            pct = g.get("pct_of_workforce") if isinstance(g, dict) else None
+            if not isinstance(g, dict):
+                continue
+            key = g.get("name")
+            nm = ig_zh(key)
+            pct = g.get("pct_of_workforce")
             party = ig_map.get(key)
             party_s = f"，隶属{party}" if party else ""
             if isinstance(pct, (int, float)):
@@ -4785,24 +4583,17 @@ def _render_pop_igs(obj, data=None):
                 segs.append(f"{nm}（隶属{party}）")
             else:
                 segs.append(nm)
-        line = "- 政治阵营：该人群前三利益集团为" + "、".join(segs)
-        una = obj.get("unaffiliated_pct")
-        if isinstance(una, (int, float)) and una >= 0.5:
-            una_lbl = _pct_fuzzy_label(una)
-            sol_v = obj.get("sol")
-            if una >= 55 and isinstance(sol_v, (int, float)) and sol_v < 13:
-                line += f"，其余{una_lbl}为无政治阵营（多数人为生计奔忙而未入党派）"
-            else:
-                line += f"，其余{una_lbl}为无政治阵营"
-        L.append(line)
-    elif obj.get("interest_group"):
-        ig = obj.get("interest_group")
-        ig_nm = ig_zh(ig.get("name")) if isinstance(ig, dict) else str(ig)
-        ig_line = f"- 利益集团（政治倾向占比最高）：{ig_nm}"
-        share_pct = ig.get("share_pct") if isinstance(ig, dict) else None
-        if isinstance(share_pct, (int, float)):
-            ig_line += f"（在该群体政治倾向中占{_pct_fuzzy_label(share_pct)}）"
-        L.append(ig_line)
+        if segs:
+            line = "- 政治阵营：该人群前三利益集团为" + "、".join(segs)
+            una = obj.get("unaffiliated_pct")
+            if isinstance(una, (int, float)) and una >= 0.5:
+                una_lbl = _pct_fuzzy_label(una)
+                sol_v = obj.get("sol")
+                if una >= 55 and isinstance(sol_v, (int, float)) and sol_v < 13:
+                    line += f"，其余{una_lbl}为无政治阵营（多数人为生计奔忙而未入党派）"
+                else:
+                    line += f"，其余{una_lbl}为无政治阵营"
+            L.append(line)
     return L
 
 
@@ -5044,21 +4835,13 @@ def _family_budget_lines(fi, unit, rate=None, laws=None):
         inc_items.append(f"眷属收入约{_m(dep_inc)}")
     welf = _amt("welfare", workers)
     if welf > 1e-9:
-        welf_label, _ = welfare_labels(fi.get("welfare_law") or laws)
+        welf_label, _ = welfare_labels(fi.get("welfare_law"))
         inc_items.append(f"{welf_label}约{_m(welf)}")
-    # 方案D2 (2026-08-27): 下层阶级无论游戏数据如何一律不显示分红/投资收入
-    # (穷 pop 没有钱投资), 金额同时从收入总额中扣除, 明细与合计保持一致;
-    # 中上阶级保留真实或合成的分红 (无科技门槛)。旧快照缓存在此兜底,
-    # social_class 可能为 strata_* 原始值, 经 _pool_pop_class 归一化判定。
+    # 下层阶级一律不显示分红/投资收入 (穷 pop 没有钱投资),
+    # 金额同时从收入总额中扣除, 明细与合计保持一致。
     inv = _amt("dividends", workers)
     if inv > 1e-9:
-        try:
-            from journal_save import _pool_pop_class
-        except Exception:
-            _pool_pop_class = None
-        sc = (_pool_pop_class({"social_class": fi.get("social_class")})
-              if _pool_pop_class is not None else fi.get("social_class"))
-        if sc == "lower_class":
+        if fi.get("social_class") == "lower_class":
             inv = 0.0
     if inv > 1e-9:
         inc_items.append(f"分红/投资约{_m(inv)}")
@@ -5148,15 +4931,8 @@ def _household_tension_lines(fi, unit, rate=None):
             return format_money(v, unit, rate)
 
         inv = _amt("dividends", workers)
-        if inv > 1e-9:
-            try:
-                from journal_save import _pool_pop_class
-            except Exception:
-                _pool_pop_class = None
-            sc = (_pool_pop_class({"social_class": fi.get("social_class")})
-                  if _pool_pop_class is not None else fi.get("social_class"))
-            if sc == "lower_class":
-                inv = 0.0
+        if inv > 1e-9 and fi.get("social_class") == "lower_class":
+            inv = 0.0
         total_inc = (_amt("wage", workers) + _amt("dependent", deps)
                      + _amt("welfare", workers) + inv
                      + _amt("subsistence", workers) + _amt("other", workers)
@@ -5563,26 +5339,17 @@ def _fmt_month_qty(name, q, unit):
 
 
 def _goods_unit_price_text(data, g, unit=None):
-    """主要消费商品每单位市价文本: 优先使用州级 MAPI 本地游戏镑价 g['price'] ÷ ppu,
-    旧快照无 price 时回退 基准价×(1+dev/100)÷ppu → 主辅币。
+    """主要消费商品每单位市价文本: 州级 MAPI 本地游戏镑价 g['price'] ÷ ppu → 主辅币。
     量词走家庭消费口径 (_home_measure: 煤炭等大单位商品在家庭账本按千克);
     数据不足或抽象单位 (如「单位」) 返回 None。"""
     key = g.get("key")
     raw_p = g.get("price")
-    d = g.get("dev_pct")
-    if not key:
-        return None
-    if not isinstance(raw_p, (int, float)) and not isinstance(d, (int, float)):
+    if not key or not isinstance(raw_p, (int, float)) or raw_p <= 0:
         return None
     unit_, _per, _dec, base, ppu, _prod, _mm = _home_measure(key)
     if unit_ is None or unit_ == "单位" or not isinstance(ppu, (int, float)) or ppu <= 0:
         return None
-    if isinstance(raw_p, (int, float)) and raw_p > 0:
-        price = float(raw_p) / ppu
-    else:
-        if not isinstance(base, (int, float)) or base <= 0:
-            return None
-        price = base * (1 + d / 100.0) / ppu
+    price = float(raw_p) / ppu
     unit = unit or data.get("currency") or DEFAULT_CURRENCY
     return (f"{_consumption_goods_name(g.get('name'))}每{unit_}约"
             f"{format_money(price, unit, _fx_rate(data, unit))}")
@@ -5640,38 +5407,6 @@ def _consumption_breakdown_lines(profile, unit, rate=None, regroup=False,
     wsum = sum((w or 0) for _k, _n, w, _d in items)
     if wsum <= 0:
         return []
-    # 问题7 (2026-08-27): 渲染侧同样按 SoL 分档裁剪条目 (与 journal_save
-    # _consumption_profile 同表), 使旧快照数据也生效: 低 SoL 只列主食+生活必需。
-    # 规则: 主食(热量锚定, 数量已现实)全部保留, 非主食按权重降序填满 cap;
-    # 权重低于该档下限的零星商品剔除。
-    sol_v = profile.get("sol")
-    if isinstance(sol_v, (int, float)):
-        try:
-            from journal_save import _BASKET_CAP_BY_SOL, _BASKET_MINW_BY_SOL
-        except Exception:
-            _BASKET_CAP_BY_SOL = _BASKET_MINW_BY_SOL = ()
-        cap = 10
-        for sol_th, n in _BASKET_CAP_BY_SOL:
-            if sol_v < sol_th:
-                cap = n
-                break
-        minw = 0.05
-        for sol_th, w in _BASKET_MINW_BY_SOL:
-            if sol_v < sol_th:
-                minw = w
-                break
-        staples = [it for it in items if _is_staple_kcal_good(it[0])]
-        non_staples = [it for it in items if not _is_staple_kcal_good(it[0])]
-        non_staples = [it for it in sorted(non_staples,
-                                           key=lambda x: -(x[2] or 0))
-                       if (it[2] or 0) >= minw]
-        if len(staples) >= cap:
-            items = sorted(staples, key=lambda x: -(x[2] or 0))[:cap]
-        else:
-            items = staples + non_staples[:cap - len(staples)]
-        wsum = sum((w or 0) for _k, _n, w, _d in items)
-        if wsum <= 0:
-            return []
     # 富户判定与重排参数 (游戏镑/月): 人均月商品支出超阈值视为富户;
     # 富户家庭月商品金额封顶 (含奢侈), 基础商品另有普通家庭上限。
     # 有基准篮子时跳过本重排: 实物量已由生活水平决定, 与金额脱钩, 不再需要
@@ -5975,122 +5710,17 @@ def _replace_flavor_phrases(line, repl):
     return line
 
 
-def _legacy_budget_lines(fi, unit, rate=None):
-    """旧快照兜底: 群体合计口径 (无 budget_rates 字段时使用)。"""
-    income = fi.get("income")
-    expense = fi.get("expense")
-    if income is None or expense is None:
-        return []
-    workforce = fi.get("workforce")
-    dependents = fi.get("dependents")
-    pop_total = (workforce or 0) + (dependents or 0)
-    fmt = (lambda v: format_money(v, unit, rate)) if rate else None
-    parts = _monthly_parts(fi.get("income_parts") or [], fmt=fmt)
-    inc_line = f"- 每月收入（该人群合计）：约{format_money(_monthly(income), unit, rate)}"
-    if parts:
-        inc_line += "（" + "、".join(parts) + "）"
-    L = [inc_line]
-    exp_parts = _monthly_parts(fi.get("expense_parts") or [], fmt=fmt)
-    if exp_parts:
-        L.append(f"- 每月支出（该人群合计）：约{format_money(_monthly(expense), unit, rate)}"
-                 "（" + "、".join(exp_parts) + "）")
-    else:
-        L.append(f"- 每月支出（该人群合计）：约{format_money(_monthly(expense), unit, rate)}")
-    bal = _monthly(income) - _monthly(expense)
-    if pop_total:
-        L.append(f"- 月度结余：约{format_money(bal, unit, rate)}/月"
-                 f"（人均约{format_money(_monthly(income) / pop_total, unit, rate)}收入 / "
-                 f"{format_money(_monthly(expense) / pop_total, unit, rate)}支出，按月计）")
-    else:
-        L.append(f"- 月度结余：约{format_money(bal, unit, rate)}/月")
-    return L
-
-
 _RULER_REDUNDANT_OWN_RE = re.compile(
     r"（该建筑物(?:完全|主要)由(?:本楼从业者|本处从业者)(?:所有|持有)(?:（[^（）]*）)?）")
 # 金融区/庄园的自持份额天然属于本楼从业者, 不向模型追加同义反复的所有权说明
 _REDUNDANT_OWNERSHIP_WORKPLACES = ("金融区", "庄园宅邸")
-_RULER_LEGACY_SINGLE_RE = re.compile(
-    r"^(?P<ruler>.+?)视察了位于(?P<where>[^的]+)的(?P<bld>[^（]+)"
-    r"（该建筑物完全由(?P<kind>私人|公司|外国公司|国家|本楼从业者|本处从业者|当地农户|当地劳动力|外国)(?:所有|持有)"
-    r"(?:（(?:持有者|业主)为(?P<owner>[^（）]+)）|(?:（[^（）]*）))?）$"
-)
-_RULER_LEGACY_MAJOR_RE = re.compile(
-    r"^(?P<ruler>.+?)视察了位于(?P<where>[^的]+)的(?P<bld>[^（]+)"
-    r"（该建筑物主要由(?P<kind>[^（）]+?)(?:所有|持有)"
-    r"(?:（(?:持有者|业主)为(?P<owner>[^（）]+)）|(?:（[^（）]*）))?）$"
-)
-_RULER_LEGACY_MIXED_RE = re.compile(
-    r"^(?P<ruler>.+?)视察了位于(?P<where>[^的]+)的(?P<bld>[^（]+)"
-    r"（该建筑物所有权构成：(?P<parts>[^（）]+)）$"
-)
-
-
-def _local_div_label(where):
-    s = (where or "").strip()
-    if s.endswith("州"):
-        return "本州"
-    if s.endswith("省"):
-        return "本省"
-    return "本地"
-
-
-def _localize_owner_label(owner, where):
-    """把「圣萨尔瓦多的庄园宅邸」在「圣萨尔瓦多州」下改写为「本州庄园宅邸」(省→本省, 其余→本地)。"""
-    if not owner or not where:
-        return owner
-    base = re.sub(r"(?:州|省|殖民地)$", "", where.strip())
-    if base and owner.startswith(base + "的"):
-        return _local_div_label(where) + owner[len(base) + 1:]
-    return owner
-
-
 def _normalize_ruler_activity(text):
-    """统治者视察句式规范化 (兼容存量 raw_*.json / magazine_*.json):
-    1. 视察金融区/庄园时去掉冗余自持括注;
-    2. 单一持有改为前置定语「位于{where}，由{X}完全持有的{bld}」(当地自适应本州/本省/本地);
-    3. 共有产权改为单层括注「（该建筑物由{X}、{Y}共同持有）」。"""
+    """统治者视察句式规范化:
+    视察金融区/庄园时去掉冗余自持括注。"""
     if not text:
         return text
     if "金融区" in text or "庄园" in text:
         text = _RULER_REDUNDANT_OWN_RE.sub("", text)
-    m = _RULER_LEGACY_SINGLE_RE.match(text)
-    if m:
-        ruler, where, bld = m.group("ruler"), m.group("where"), m.group("bld")
-        owner = m.group("owner")
-        kind = m.group("kind")
-        if owner:
-            holder = _localize_owner_label(owner, where)
-        elif kind == "本楼从业者":
-            holder = "当地农户" if bld.startswith("自给") else "本处从业者"
-        else:
-            holder = kind
-        return f"{ruler}视察了位于{where}，由{holder}完全持有的{bld}"
-    m = _RULER_LEGACY_MAJOR_RE.match(text)
-    if m:
-        ruler, where, bld = m.group("ruler"), m.group("where"), m.group("bld")
-        owner = m.group("owner")
-        kind = m.group("kind")
-        if owner:
-            holder = _localize_owner_label(owner, where)
-        elif kind == "本楼从业者":
-            holder = "当地农户" if bld.startswith("自给") else "本处从业者"
-        else:
-            holder = kind
-        return f"{ruler}视察了位于{where}的{bld}（该建筑物由{holder}等共同持有）"
-    m = _RULER_LEGACY_MIXED_RE.match(text)
-    if m:
-        ruler, where, bld, parts = (
-            m.group("ruler"), m.group("where"), m.group("bld"), m.group("parts"))
-        items = []
-        for p in parts.split("、"):
-            p = re.sub(r"约\d+(?:\.\d+)?%", "", p).strip()
-            if p == "本楼从业者":
-                p = "当地农户" if bld.startswith("自给") else "本处从业者"
-            if p and p not in items:
-                items.append(p)
-        if items:
-            return f"{ruler}视察了位于{where}的{bld}（该建筑物由{'、'.join(items[:3])}共同持有）"
     return text
 
 
@@ -6105,16 +5735,14 @@ def _ownership_lines_for_workplace(own, workplace):
 
 
 def _ownership_lines(own):
-    """workplace_ownership (旧字符串或新结构化 dict) → 提示行。
+    """workplace_ownership 结构化 dict → 提示行。
 
-    新格式: {"summary": 一句话, "holders": [持有人明细]}。
+    格式: {"summary": 一句话, "holders": [持有人明细]}。
     摘要已覆盖全部持有人时 (单一持有人100%, 或构成式摘要已列全≤3个持有人),
     只输出「工作场所所有权」一行, 不再重复「所有权明细」。
     """
     if not own:
         return []
-    if isinstance(own, str):
-        return [f"- {own}"]
     L = []
     summary = own.get("summary")
     holders = list(own.get("holders") or [])
@@ -6504,9 +6132,8 @@ def _report_month_of(date_val):
 def _report_year_of(data):
     """报告年度: 年初(1月)存档报道上一历年, 其余报道本年度至今。
 
-    日期优先取 save_date (真实存档日期); 缺省回退 date (旧 raw/快照无
-    save_date 时的兼容路径)。无法解析时原样返回 year。"""
-    save_date = str((data or {}).get("save_date") or (data or {}).get("date") or "")
+    日期取 save_date (真实存档日期)。无法解析时原样返回 year。"""
+    save_date = str((data or {}).get("save_date") or "")
     year = (data or {}).get("year")
     m = re.match(r"(\d{4})\.(\d{1,2})", save_date)
     if not m or not isinstance(year, int):
@@ -6532,7 +6159,7 @@ def roll_report_date(data, cfg=None, force=False):
         cfg = load_config()
     if not bool(cfg.get("report_date_random_enabled", True)):
         return False
-    save_date = str((data or {}).get("save_date") or (data or {}).get("date") or "")
+    save_date = str((data or {}).get("save_date") or "")
     m = re.match(r"(\d{4})\.(\d{1,2})\.(\d{1,2})", save_date)
     if not m:
         return False
@@ -6554,30 +6181,11 @@ def roll_report_date(data, cfg=None, force=False):
     return True
 
 
-_LOC_ALL_REV = None
-
-
-def _loc_rev():
-    """本地化 {中文州名: STATE_键} 反查表 (惰性缓存; 失败返回空表)。"""
-    global _LOC_ALL_REV
-    if _LOC_ALL_REV is None:
-        try:
-            from journal_save import _load_loc_all
-            _LOC_ALL_REV = {v: k for k, v in _load_loc_all().items()}
-        except Exception:
-            _LOC_ALL_REV = {}
-    return _LOC_ALL_REV
-
-
 def _normalize_region_key(region_key=None, region_name=None):
-    """样本州键规整为 STATE_*: 已有键原样返回; 旧快照只有中文州名时反查本地化表。
-    返回 None 表示无法定位 (风味层按无区域数据兜底)。"""
-    if isinstance(region_key, str) and region_key.startswith("STATE_"):
+    """样本州键规整为 STATE_*: 已有键原样返回, 否则返回 None。"""
+    if isinstance(region_key, str) and region_key:
         return region_key
-    if region_name:
-        return _loc_rev().get(region_name)
-    return region_key if region_key else None
-
+    return None
 
 
 def _food_flavor_lines_legacy(goods, year=None, religion=None, seed_key="",
@@ -6710,35 +6318,17 @@ def culture_language_info(culture_key):
     }
 
 
-def culture_key_from_zh(name):
-    """中文文化名 → 文化键 (用于旧 raw JSON 回退推导官方语言); 精确匹配。"""
-    if not name:
-        return None
-    target = str(name).strip()
-    if target.endswith("人") and len(target) > 1:
-        target_no_ren = target[:-1]
-    else:
-        target_no_ren = target
-    ct = _load_culture_traits_json().get("cultures") or {}
-    if target in ct:
-        return target
-    for ck, rec in ct.items():
-        zh = (rec or {}).get("zh")
-        if zh and (zh == target or zh == target_no_ren):
-            return ck
-    return None
-
-
 def official_languages_from_cultures(primary_cultures):
-    """主体文化列表 (键/中文名/dict) → 去重后的国家官方语言列表。"""
+    """主体文化列表 (文化键 / 带 key 的 dict) → 去重后的国家官方语言列表。"""
     out = []
     seen = set()
     for item in (primary_cultures or []):
-        ck = None
         if isinstance(item, dict):
-            ck = item.get("key") or culture_key_from_zh(item.get("name"))
+            ck = item.get("key")
         elif isinstance(item, str):
-            ck = culture_key_from_zh(item)
+            ck = item
+        else:
+            ck = None
         info = culture_language_info(ck) if ck else None
         if not info:
             continue
@@ -7269,7 +6859,7 @@ def _life_state_signals(facts, state_facts=None, tech_keys=None, have_goods=None
     """州级信号集合 (requires/forbids 取值域): 烘焙的州级地貌/农产/生计 + 州情档位 + 现代公用事业。
 
     州情档位来自 build_state_flavor 落盘的结构化 facts (road_key/rail_key/
-    urban_lv/tram); 旧快照缺该字段时, 路网/铁路/城邑一类条目自动不开槽 (宁平勿奇)。"""
+    urban_lv/tram); 缺该字段时路网/铁路/城邑一类条目自动不开槽 (宁平勿奇)。"""
     sig = set()
     st = (facts or {}).get("state") or {}
     traits = " ".join(str(t) for t in (st.get("traits") or []))
@@ -7740,11 +7330,10 @@ def _living_flavor_lines(goods, year=None, religion=None, seed_key="",
 
 def _interview_language_line(obj, data):
     """受访者母语不同于国家官方语言时返回语言注解行; 同语返回 None (零冗余)。"""
-    ck = obj.get("culture_key") or culture_key_from_zh(obj.get("culture"))
+    ck = obj.get("culture_key")
     if not ck:
         return None
-    off_langs = data.get("official_languages") or official_languages_from_cultures(
-        data.get("primary_cultures") or [])
+    off_langs = data.get("official_languages") or []
     rel = language_relation_text(ck, off_langs, show_same=False)
     return f"- 语言：{rel}" if rel else None
 
@@ -7769,12 +7358,8 @@ def render_family(data, style=None):
         L.append(f"- 采访对象：{loc}的一户失业的{culture}人{rel_zh}{pop_zh}家庭")
     else:
         L.append(f"- 采访对象：{loc}的一户{culture}人{rel_zh}{pop_zh}家庭")
-    roster = None
-    if fi.get("budget_rates"):
-        roster = _family_roster(data, fi, "family")
-        nm = roster["interviewee"]["name"] if roster else None
-    else:
-        nm = _newspaper_person_name(data, "family", fi.get("culture_key"))
+    roster = _family_roster(data, fi, "family")
+    nm = roster["interviewee"]["name"] if roster else None
     if nm:
         L.append(f"- 受访人姓名：{nm}")
     if roster:
@@ -7806,17 +7391,13 @@ def render_family(data, style=None):
             L.append("- 本土归属：该人群并非本地世居，系外来/迁徙定居")
     # 行政地位: 合并州 = 本土, 未合并 = 殖民地/边疆 (存档 incorporation 进度 0~1)
     incorp = fi.get("incorporation")
-    if incorp is not None:
-        if isinstance(incorp, (int, float)):
-            if incorp >= 1:
-                L.append("- 行政地位：本土")
-            elif incorp > 0:
-                L.append(f"- 行政地位：合并中（进度约{incorp * 100:.0f}%，尚未完全并入本土）")
-            else:
-                L.append("- 行政地位：殖民地/边疆")
+    if isinstance(incorp, (int, float)):
+        if incorp >= 1:
+            L.append("- 行政地位：本土")
+        elif incorp > 0:
+            L.append(f"- 行政地位：合并中（进度约{incorp * 100:.0f}%，尚未完全并入本土）")
         else:
-            L.append("- 行政地位：本土" if incorp
-                     else "- 行政地位：殖民地/边疆")
+            L.append("- 行政地位：殖民地/边疆")
     # 收成状况: 存档 harvest_condition_manager 匹配该州域; 无活跃条件 = 正常
     if "harvest_conditions" in fi:
         hv = fi.get("harvest_conditions") or []
@@ -7835,11 +7416,6 @@ def render_family(data, style=None):
             grouped_out=(gq if life_on else None))
         if bl:
             L.extend(bl)
-        else:
-            names = [_consumption_goods_name(g.get("name"))
-                     for g in cgoods if g.get("name")]
-            if names:
-                L.append("- 主要消费商品：" + "、".join(names))
         if life_on:
             L.extend(_living_flavor_lines(
                 cgoods, year=data.get("year"), religion=fi.get("religion"),
@@ -7911,19 +7487,8 @@ def render_family(data, style=None):
         if band:
             L.append(f"- 职业满意度：{band}")
     L.extend(_render_vital_stats(fi, changed_laws=_chg_laws))
-    dr = fi.get("dependent_ratio")
-    workforce = fi.get("workforce")
-    dependents = fi.get("dependents")
-    pop_total = (workforce or 0) + (dependents or 0)
-    if fi.get("budget_rates"):
-        L.extend(_family_scale_lines(fi))
-        L.extend(_family_budget_lines(fi, unit, rate, laws=data.get("active_laws")))
-    else:
-        if dr is not None:
-            L.append(f"- 该人群人口构成：共约{pop_total}人（劳动力{workforce}人，"
-                     f"受抚养人口{dependents}人，受抚养比例约{dr * 100:.1f}%）"
-                     f"——以下收支为该人群全体居民合计，采访家庭为其代表")
-        L.extend(_legacy_budget_lines(fi, unit, rate))
+    L.extend(_family_scale_lines(fi))
+    L.extend(_family_budget_lines(fi, unit, rate, laws=data.get("active_laws")))
     L.extend(_household_tension_lines(fi, unit, rate))
     L.extend(investment_outcome_lines(
         data.get("tech_keys"), data.get("stock_market"), region,
@@ -7966,12 +7531,8 @@ def render_peer(data, style=None):
         band = sol_band(sol)
         if band:
             L.append(f"- 生活水平{band}")
-    roster = None
-    if peer.get("budget_rates"):
-        roster = _family_roster(data, peer, "peer")
-        nm = roster["interviewee"]["name"] if roster else None
-    else:
-        nm = _newspaper_person_name(data, "peer", peer.get("culture_key"))
+    roster = _family_roster(data, peer, "peer")
+    nm = roster["interviewee"]["name"] if roster else None
     if nm:
         L.append(f"- 受访人姓名：{nm}")
     if roster:
@@ -8007,16 +7568,13 @@ def render_peer(data, style=None):
         else:
             L.append("- 本土归属：该人群并非本地世居，系外来/迁徙定居")
     incorp = peer.get("incorporation")
-    if incorp is not None:
-        if isinstance(incorp, (int, float)):
-            if incorp >= 1:
-                L.append("- 行政地位：本土")
-            elif incorp > 0:
-                L.append(f"- 行政地位：合并中（进度约{incorp * 100:.0f}%，尚未完全并入本土）")
-            else:
-                L.append("- 行政地位：殖民地/边疆")
+    if isinstance(incorp, (int, float)):
+        if incorp >= 1:
+            L.append("- 行政地位：本土")
+        elif incorp > 0:
+            L.append(f"- 行政地位：合并中（进度约{incorp * 100:.0f}%，尚未完全并入本土）")
         else:
-            L.append("- 行政地位：本土" if incorp else "- 行政地位：殖民地/边疆")
+            L.append("- 行政地位：殖民地/边疆")
     if "harvest_conditions" in peer:
         hv = peer.get("harvest_conditions") or []
         if hv:
@@ -8034,11 +7592,6 @@ def render_peer(data, style=None):
             grouped_out=(gq if life_on else None))
         if bl:
             L.extend(bl)
-        else:
-            names = [_consumption_goods_name(g.get("name"))
-                     for g in cgoods if g.get("name")]
-            if names:
-                L.append("- 主要消费商品：" + "、".join(names))
         if life_on:
             L.extend(_living_flavor_lines(
                 cgoods, year=data.get("year"), religion=peer.get("religion"),
@@ -8087,19 +7640,8 @@ def render_peer(data, style=None):
         if band:
             L.append(f"- 职业满意度：{band}")
     L.extend(_render_vital_stats(peer, changed_laws=_changed_laws_this_year(data)))
-    dr = peer.get("dependent_ratio")
-    workforce = peer.get("workforce")
-    dependents = peer.get("dependents")
-    pop_total = (workforce or 0) + (dependents or 0)
-    if peer.get("budget_rates"):
-        L.extend(_family_scale_lines(peer))
-        L.extend(_family_budget_lines(peer, unit, rate, laws=data.get("active_laws")))
-    else:
-        if dr is not None:
-            L.append(f"- 该人群人口构成：共约{pop_total}人（劳动力{workforce}人，"
-                     f"受抚养人口{dependents}人，受抚养比例约{dr * 100:.1f}%）"
-                     f"——以下收支为该人群全体居民合计，采访家庭为其代表")
-        L.extend(_legacy_budget_lines(peer, unit, rate))
+    L.extend(_family_scale_lines(peer))
+    L.extend(_family_budget_lines(peer, unit, rate, laws=data.get("active_laws")))
     L.extend(_household_tension_lines(peer, unit, rate))
     L.extend(investment_outcome_lines(
         data.get("tech_keys"), data.get("stock_market"), region,
@@ -8135,12 +7677,8 @@ def render_unemployed(data, style=None):
     rate = uni.get("unemployment_rate_pct")
     rate_s = f"约{rate:.1f}%" if isinstance(rate, (int, float)) else "（数据缺）"
     L.append(f"- 追踪对象：{loc}的一群失业的{culture}人{rel_zh}{pop_zh}")
-    roster = None
-    if uni.get("budget_rates"):
-        roster = _family_roster(data, uni, "unemployed")
-        nm = roster["interviewee"]["name"] if roster else None
-    else:
-        nm = _newspaper_person_name(data, "unemployed", uni.get("culture_key"))
+    roster = _family_roster(data, uni, "unemployed")
+    nm = roster["interviewee"]["name"] if roster else None
     if nm:
         L.append(f"- 受访人姓名：{nm}")
     if roster:
@@ -8164,16 +7702,13 @@ def render_unemployed(data, style=None):
         else:
             L.append("- 本土归属：该人群并非本地世居，系外来/迁徙定居")
     incorp = uni.get("incorporation")
-    if incorp is not None:
-        if isinstance(incorp, (int, float)):
-            if incorp >= 1:
-                L.append("- 行政地位：本土")
-            elif incorp > 0:
-                L.append(f"- 行政地位：合并中（进度约{incorp * 100:.0f}%，尚未完全并入本土）")
-            else:
-                L.append("- 行政地位：殖民地/边疆")
+    if isinstance(incorp, (int, float)):
+        if incorp >= 1:
+            L.append("- 行政地位：本土")
+        elif incorp > 0:
+            L.append(f"- 行政地位：合并中（进度约{incorp * 100:.0f}%，尚未完全并入本土）")
         else:
-            L.append("- 行政地位：本土" if incorp else "- 行政地位：殖民地/边疆")
+            L.append("- 行政地位：殖民地/边疆")
     if "harvest_conditions" in uni:
         hv = uni.get("harvest_conditions") or []
         if hv:
@@ -8191,11 +7726,6 @@ def render_unemployed(data, style=None):
             grouped_out=(gq if life_on else None))
         if bl:
             L.extend(bl)
-        else:
-            names = [_consumption_goods_name(g.get("name"))
-                     for g in cgoods if g.get("name")]
-            if names:
-                L.append("- 主要消费商品：" + "、".join(names))
         if life_on:
             L.extend(_living_flavor_lines(
                 cgoods, year=data.get("year"), religion=uni.get("religion"),
@@ -8257,19 +7787,8 @@ def render_unemployed(data, style=None):
         if band:
             L.append(f"- 职业满意度：{band}")
     L.extend(_render_vital_stats(uni, changed_laws=_u_chg))
-    dr = uni.get("dependent_ratio")
-    workforce = uni.get("workforce")
-    dependents = uni.get("dependents")
-    pop_total = (workforce or 0) + (dependents or 0)
-    if uni.get("budget_rates"):
-        L.extend(_family_scale_lines(uni))
-        L.extend(_family_budget_lines(uni, unit, rate, laws=data.get("active_laws")))
-    else:
-        if dr is not None:
-            L.append(f"- 该人群人口构成：共约{pop_total}人（劳动力{workforce}人，"
-                     f"受抚养人口{dependents}人，受抚养比例约{dr * 100:.1f}%）"
-                     f"——以下收支为该人群全体居民合计，采访家庭为其代表")
-        L.extend(_legacy_budget_lines(uni, unit, rate))
+    L.extend(_family_scale_lines(uni))
+    L.extend(_family_budget_lines(uni, unit, rate, laws=data.get("active_laws")))
     L.extend(_household_tension_lines(uni, unit, rate))
     L.extend(investment_outcome_lines(
         data.get("tech_keys"), data.get("stock_market"), region,
@@ -8289,12 +7808,9 @@ def render_unemployed(data, style=None):
 
 
 def _clean_pop_name(name):
-    """清理旧存档里的本地化格式/tooltip 残留, 返回可用的显示名。"""
+    """清理人群名称首尾标点, 返回可用的显示名。"""
     if not isinstance(name, str):
         return ""
-    name = strip_loc_formatting(name)
-    name = re.sub(r"\x15.*?\x15", "", name)
-    name = re.sub(r"tooltip:[^\s\x15]+", "", name)
     name = name.strip(" \t\r\n!?。，,、")
     if not re.search(r"[A-Za-z0-9_\u4e00-\u9fff]", name):
         return ""
@@ -8302,7 +7818,7 @@ def _clean_pop_name(name):
 
 
 def _top_culture_name(cs):
-    """取第一大族：优先按 count 降序, 其次按 rank（兼容 str/int 与旧存档杂数据）。"""
+    """取第一大族：按 count 降序, 其次按族名。"""
     items = []
     for c in cs or []:
         if not isinstance(c, dict):
@@ -8312,24 +7828,11 @@ def _top_culture_name(cs):
             items.append((nm, c))
     if not items:
         return "—"
-
-    def key(pair):
-        nm, c = pair
-        cnt = c.get("count")
-        if isinstance(cnt, (int, float)):
-            return (0, -cnt, nm)
-        rank = c.get("rank")
-        try:
-            r = int(str(rank)) if rank not in (None, "") else 99
-        except (TypeError, ValueError):
-            r = 99
-        return (1, r, nm)
-
-    return sorted(items, key=key)[0][0] + "人"
+    return sorted(items, key=lambda p: (-(p[1].get("count") or 0), p[0]))[0][0] + "人"
 
 
 def _top_religion_name(rs):
-    """取第一大教：优先按 count 降序, 其次按 share 权重(majority>large>notable>minor)。"""
+    """取第一大教：按 count 降序, 其次按教名。"""
     items = []
     for r in rs or []:
         if not isinstance(r, dict):
@@ -8339,16 +7842,7 @@ def _top_religion_name(rs):
             items.append((nm, r))
     if not items:
         return "—"
-    weight = {"majority": 3, "large": 2, "notable": 1, "minor": 0}
-
-    def key(pair):
-        nm, r = pair
-        cnt = r.get("count")
-        if isinstance(cnt, (int, float)):
-            return (0, -cnt, nm)
-        return (1, -weight.get(r.get("share"), -1), nm)
-
-    top = sorted(items, key=key)[0][0]
+    top = sorted(items, key=lambda p: (-(p[1].get("count") or 0), p[0]))[0][0]
     return RELIGION_NAMES.get(top, top)
 
 
@@ -8374,10 +7868,9 @@ def render_history_table(data, history=None, include_flavor=True):
     rows = [h for h in ((history or [])[-10:]) + [data]
             if isinstance(h, dict) and h.get("year")]
     unit = data.get("currency") or DEFAULT_CURRENCY
-    cur_rate = _fx_rate(data, unit)
     for h in rows:
-        cs = h.get("pop_cultures") or h.get("cultures") or []
-        rs = h.get("pop_religions") or h.get("religions") or []
+        cs = h.get("pop_cultures") or []
+        rs = h.get("pop_religions") or []
         topc = _top_culture_name(cs)
         top_r = _top_religion_name(rs)
         rad = h.get("radicals_pct")
@@ -8386,9 +7879,8 @@ def render_history_table(data, history=None, include_flavor=True):
         loy_s = f"{loy}%" if isinstance(loy, (int, float)) else '—'
         gdp_v = h.get('gdp')
         if isinstance(gdp_v, (int, float)):
-            # 各行按该年自己的汇率换算 (旧数据无汇率时用本年汇率保持量级一致), 精确到万位
-            row_rate = _fx_rate(h, unit) if h.get("exchange_rates") else cur_rate
-            gdp_s = format_money_wan(gdp_v, unit, row_rate)
+            # 各行按该年自己的汇率换算, 精确到万位
+            gdp_s = format_money_wan(gdp_v, unit, _fx_rate(h, unit))
         else:
             gdp_s = str(gdp_v) if gdp_v is not None else '?'
         pop_v = h.get('pop')
@@ -8402,8 +7894,7 @@ def render_history_table(data, history=None, include_flavor=True):
         if has_pi:
             pi = h.get("price_index") or {}
             if isinstance(pi.get("real_gdp"), (int, float)):
-                row_rate = _fx_rate(h, unit) if h.get("exchange_rates") else cur_rate
-                cells.append(format_money_wan(pi["real_gdp"], unit, row_rate))
+                cells.append(format_money_wan(pi["real_gdp"], unit, _fx_rate(h, unit)))
             else:
                 cells.append("—")
             inf = pi.get("inflation")
@@ -8516,21 +8007,12 @@ def render_ads(data, history=None):
     if not techs:
         return (f"- 本期出版日期：{_report_date_zh(data)}\n"
                 "(无需数据，纯趣味创作)")
-    if tech_keys:
-        pairs_all = list(zip(tech_keys, techs))
-    else:
-        # 旧数据无 tech_keys: 按中文名成对, 类别缺省归生产
-        pairs_all = [(None, nm) for nm in techs]
+    pairs_all = list(zip(tech_keys, techs))
     new_pairs = []
     if history:
         prev = max(history, key=lambda h: h.get("year") or 0)
-        prev_keys = prev.get("tech_keys") or []
-        if prev_keys:
-            prev_set = set(prev_keys)
-            new_pairs = [(k, nm) for k, nm in pairs_all if k not in prev_set]
-        else:
-            prev_names = set(prev.get("techs") or [])
-            new_pairs = [(k, nm) for k, nm in pairs_all if nm not in prev_names]
+        prev_set = set(prev.get("tech_keys") or [])
+        new_pairs = [(k, nm) for k, nm in pairs_all if k not in prev_set]
     pairs = new_pairs or pairs_all
     note = "本年新研发" if new_pairs else "取自本国已研发科技"
     picked = random.sample(pairs, min(3, len(pairs)))
@@ -8624,7 +8106,7 @@ def extract_prev_newspaper_digest(data, cfg=None, history=None):
     m_paper = re.search(r"^#\s*《([^《》\n]+)》", txt, re.M)
     paper_name = m_paper.group(1).strip() if m_paper else "本报"
     m_date = re.search(r"报告日期\s*[:：]\s*(\d{4}\.\d{1,2}\.\d{1,2})", txt[:320])
-    issue_str = _letters_prev_issue_no(m_date.group(1)) if m_date else f"{prev_year}年旧期"
+    issue_str = _letters_prev_issue_no(m_date.group(1)) if m_date else ""
 
     blocks = re.split(r"\n-{3,}\n", txt)
     lead_excerpt = ""
@@ -8666,8 +8148,8 @@ def extract_prev_newspaper_digest(data, cfg=None, history=None):
                 verb = "升至" if d_sol > 0 else "滑落至"
                 contrasts.append(f"全国平均生活水平由上期{p_sol:.2f}{verb}本期{c_sol:.2f}")
 
-        p_wars = prev_raw.get("last_year_wars") or prev_raw.get("wars") or []
-        c_wars = data.get("last_year_wars") or data.get("wars") or []
+        p_wars = prev_raw.get("last_year_wars") or []
+        c_wars = data.get("last_year_wars") or []
         if p_wars and not c_wars:
             contrasts.append("上期战事硝烟已渐散去，国内进入战后休养与善后议论期")
         elif (not p_wars) and c_wars:
@@ -8741,10 +8223,8 @@ def _pick_letter_states(data, count=3):
 
 def _letters_stance_guide(data):
     """按现行言论自由法律与一党制返回来信筛选与立场配比。"""
-    active = set((data or {}).get("active_laws") or [])
-    fs = (data or {}).get("free_speech_law") or next(
-        (l for l in ((data or {}).get("laws") or []) if l in FREE_SPEECH_LAWS), None)
-    if (data or {}).get("dop_law") == "law_single_party_state" or "law_single_party_state" in active:
+    fs = (data or {}).get("free_speech_law")
+    if (data or {}).get("dop_law") == "law_single_party_state":
         fs = "law_outlawed_dissent"
     if fs == "law_outlawed_dissent":
         return (
@@ -8911,7 +8391,7 @@ def render_letters(data, history=None, cfg=None):
     if isinstance(idx_v, (int, float)):
         chg_s = f"（较上年{idx_chg:+.1f}%）" if isinstance(idx_chg, (int, float)) else ""
         l5_bits.append(f"交易所指数收于{idx_v:,.1f}{chg_s}")
-    comps = sm.get("companies") or sm.get("enterprises") or []
+    comps = sm.get("companies") or []
     if comps and isinstance(comps[0], dict) and comps[0].get("name"):
         c0 = comps[0]
         l5_bits.append(f"挂牌商号「{c0['name']}」为市面热议标的")
@@ -8986,12 +8466,12 @@ def render_section_facts(key, data, history=None, style=None):
 
 
 def _report_date_zh(data):
-    """本期出版日期: 存档日期 1851.10.12 → 1851年10月12日; 旧数据回退年份。"""
+    """本期出版日期: 存档日期 1851.10.12 → 1851年10月12日。"""
     raw = str((data or {}).get("date") or "").strip()
     m = re.match(r"(\d{4})\.(\d{1,2})\.(\d{1,2})", raw)
     if m:
         return f"{int(m.group(1))}年{int(m.group(2))}月{int(m.group(3))}日"
-    return f"{(data or {}).get('year', '?')}年"
+    return ""
 
 
 def _calendar_note(data, year, style=None):
@@ -9900,9 +9380,6 @@ def on_block_complete(data, cfg, force=False):
         log("跳过: 无法从数据块解析年份。")
         return
 
-    # 出版日期随机化 (时令风味): 旧 raw 无 save_date/未抽签时在此补抽,
-    # 随 save_raw_data 一并持久化; 已抽过的年份 (salt 未变) 保持不变。
-    roll_report_date(data, cfg)
     raw_path = save_raw_data(data, cfg)
     if not raw_path:
         return
@@ -10055,12 +9532,7 @@ def cmd_regen(cfg, year, player=None, folder=None, regen_all=False):
         selected = [e for e in entries if e[1] == folder]
         target_desc = f"--folder {folder}"
     elif player:
-        exact = [e for e in entries if e[1] == player or e[2].get("player") == player]
-        if exact:
-            selected = exact
-        else:
-            # 兼容旧数据「玩家名缺失或为未知」的回填场景
-            selected = [e for e in entries if not e[2].get("player") or e[2].get("player") == "未知"]
+        selected = [e for e in entries if e[1] == player or e[2].get("player") == player]
         target_desc = f"--player {player}"
     elif regen_all or len(entries) == 1:
         selected = entries
@@ -10079,9 +9551,6 @@ def cmd_regen(cfg, year, player=None, folder=None, regen_all=False):
         # 每次迭代独立绑定会话目录，防止多会话循环时互相串目录
         SESSION["folder"] = sess_folder
         data["output_dir"] = sess_folder
-        # 仅在旧数据缺国名或为「未知」时回填 --player，保留动态国名（如 美利坚联合工团）
-        if player and (not data.get("player") or data.get("player") == "未知"):
-            data["player"] = player
         on_block_complete(data, cfg, force=True)
     return 0
 
@@ -10157,7 +9626,7 @@ def main():
                                  "epilogue"])
     parser.add_argument("arg", nargs="?", help="once 的日志路径, regen 的年份, 或 epilogue 的国名")
     parser.add_argument("--force", action="store_true", help="发现新数据时强制重新生成已存在的报纸")
-    parser.add_argument("--player", default=None, help="regen 时按会话目录或当年国名筛选(也可用于补填旧数据的未知国名)")
+    parser.add_argument("--player", default=None, help="regen 时按会话目录或当年国名筛选")
     parser.add_argument("--folder", default=None, help="regen 时指定会话目录名(如 美利坚合众国)")
     parser.add_argument("--all", action="store_true", dest="regen_all", help="regen 时重生成该年份全部匹配会话")
     parser.add_argument("--no-bio", action="store_true", help="封档总评跳过《同龄人》一章")

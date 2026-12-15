@@ -161,17 +161,17 @@ def test_foreign_names():
     print("[6] 他国正式全称对照")
     snap = {
         "country_names": {"1": "普鲁士", "2": "法兰西", "3": "英王陛下政府"},
-        "country_govts": {"1": "gov_social_monarchy_kingdom",
-                          "2": "gov_presidential_republic",
-                          "3": "gov_his_majestys_government"},
+        "country_govts": {"1": "gov_absolute_kingdom",
+                          "2": "gov_french_3rd_republic_presidential",
+                          "3": "gov_hm_gov"},
     }
     table = S._country_full_names(snap)
     check(table.get("普鲁士") == "普鲁士王国", f"普鲁士 → {table.get('普鲁士')!r}")
-    check(table.get("法兰西") == "法兰西共和国", f"法兰西 → {table.get('法兰西')!r}")
+    check(table.get("法兰西") == "法兰西第三共和国", f"法兰西 → {table.get('法兰西')!r}")
     check("英王陛下政府" not in table, "白名单政体不应入表")
     line = J.foreign_full_names_line({"country_full_names": table},
                                      "普鲁士与法兰西缔约")
-    check("普鲁士=普鲁士王国" in line and "法兰西=法兰西共和国" in line,
+    check("普鲁士=普鲁士王国" in line and "法兰西=法兰西第三共和国" in line,
           f"对照行 {line!r}")
     check(J.foreign_full_names_line({"country_full_names": table}, "无相关国家") == "",
           "材料未涉他国时应返回空串")

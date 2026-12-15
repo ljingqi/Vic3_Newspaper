@@ -243,22 +243,14 @@ def test_8_law_withdrawn():
           f"原生 stop_date 应仅命中 1909 窗口内的 law_public_schools: {wd}")
     check(wd[0].get("stop_date") == "1909.11.24", f"应保留精确撤回日期: {wd}")
 
-    # 2) 跨年差分检测（真实教宗国2 1847->1848 与 1900->1901）
-    r47, r48 = _load_papal_raw(1847), _load_papal_raw(1848)
-    if r47 and r48:
-        w48 = J._laws_withdrawn_of(r48, [r47])
-        check(any(x["law"] == "law_national_supremacy" for x in w48),
-              f"1848 跨年差分应检出撤回 law_national_supremacy: {w48}")
-        pol48 = J.render_politics(r48, [r47])
-        check("政府撤回立法：政府撤回「民族至上」改革法案" in pol48,
-              f"1848 报纸政界动态缺撤回报道:\n{pol48}")
-        check(J._has_law_activity(r48, [r47]), "撤回法律应判定 _has_law_activity=True")
-
-    r00, r01 = _load_papal_raw(1900), _load_papal_raw(1901)
-    if r00 and r01:
-        w01 = J._laws_withdrawn_of(r01, [r00])
-        check(any(x["law"] == "law_laissez_faire" for x in w01),
-              f"1901 跨年差分应检出撤回 law_laissez_faire: {w01}")
+    # 2) 快照直写 laws_withdrawn 检测
+    r48 = {"laws_withdrawn": [{"law": "law_national_supremacy",
+                               "replace_law": None, "stop_date": None}]}
+    w48 = J._laws_withdrawn_of(r48, [])
+    check(any(x["law"] == "law_national_supremacy" for x in w48),
+          f"直写 laws_withdrawn 应检出 law_national_supremacy: {w48}")
+    check(J._laws_withdrawn_of({"laws_in_progress": []}, []) == [],
+          "无 laws_withdrawn 时不应再跨年差分推导")
 
     # 3) prompt_engine 识别撤回信号
     fake_data = {

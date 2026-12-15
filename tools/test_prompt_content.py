@@ -66,7 +66,7 @@ def test_full_name_dedup():
     check("合并政体后的正式国名" not in msgs[1]["content"],
           "国名与正式国名相同时仍输出括注")
     check("【国名】教宗国" in msgs[1]["content"], "国名行未写正式全名")
-    d2 = _base_data(player="普鲁士", capital="柏林", govt="monarchy")
+    d2 = _base_data(player="普鲁士", capital="柏林", govt="君主国")
     full = journal.full_country_name(
         "普鲁士", journal.GOVT_NAMES.get(d2["govt"], d2["govt"]),
         d2.get("govt_law"))
@@ -117,24 +117,24 @@ def test_ownership_skip():
 
 def test_migration_lines():
     txt = "\n".join(journal._migration_fact_lines({
-        "migrations": [
-            {"origin_state": "苏州", "target_name": "阿拉善",
-             "num_people": 72},
-            {"origin_state": "苏州", "target_name": "阿拉善",
-             "num_people": 28},
-            {"origin_state": "绍兴", "target_name": "江西", "num_people": 5},
-        ]}))
-    check("苏州有100人移居阿拉善" in txt, "迁出记录未按流向汇总")
-    check("绍兴有5人移居江西" in txt, "迁出记录未逐条输出")
-    check("外流多于迁入" not in txt and "多流向" not in txt,
-          "移民动向仍输出总量判断")
+        "mass_migrations": [{
+            "direction": "inbound", "culture_zh": "德意志", "target_state": "阿拉善",
+            "origin_country": "普鲁士", "annual_in_people": 600,
+        }],
+        "migration_summary": {
+            "total_annual_in": 600, "total_annual_out": 0, "net_annual": 600,
+            "top_inbound_states": [{"state": "宁夏", "annual_in": 1200,
+                                    "foreign_countries": ["普鲁士"], "domestic_count": 2}],
+        },
+    }))
+    check("涌入阿拉善" in txt and "600人" in txt, f"大规模移民未输出迁入潮: {txt}")
+    check("全国人口流动" in txt and "各州全年合计迁入约600人" in txt, f"全国流动汇总异常: {txt}")
+    check("热门迁入州：宁夏" in txt, f"热门迁入州缺失: {txt}")
     check("\n".join(journal._migration_fact_lines({})) == "",
           "无迁移数据时仍输出移民行动")
-    many = {"migrations": [
-        {"origin_state": f"州{i}", "target_name": "某州", "num_people": 10 - i}
-        for i in range(8)]}
-    check(len(journal._migration_fact_lines(many)) == 5,
-          "移民动向条数未限制为前五")
+    check(journal._migration_fact_lines({"migrations": [
+        {"origin_state": "苏州", "target_name": "阿拉善", "num_people": 100}]}) == [],
+        "旧 migrations 字段不应再产出移民行")
 
 
 def test_treaty_period_text():
@@ -532,32 +532,6 @@ def test_treaty_monopoly_and_extras():
 
 def test_ruler_inspection_and_ownership():
     import journal_save
-    # 存量快照改写: 州 → 本州, 省 → 本省, 殖民地 → 本地, 外地 → 保留州名
-    s_state = "总统莫里·莫雷尔视察了位于圣萨尔瓦多州的自给农场（该建筑物完全由私人所有（持有者为圣萨尔瓦多的庄园宅邸））"
-    out_state = journal._normalize_ruler_activity(s_state)
-    check(out_state == "总统莫里·莫雷尔视察了位于圣萨尔瓦多州，由本州庄园宅邸完全持有的自给农场",
-          f"州自适应失败: {out_state}")
-
-    s_prov = "苏丹视察了位于东特拉基亚省的自给农场（该建筑物完全由私人所有（持有者为东特拉基亚的庄园宅邸））"
-    out_prov = journal._normalize_ruler_activity(s_prov)
-    check(out_prov == "苏丹视察了位于东特拉基亚省，由本省庄园宅邸完全持有的自给农场",
-          f"省自适应失败: {out_prov}")
-
-    s_col = "总督视察了位于贝宁殖民地的自给农场（该建筑物完全由私人所有（持有者为贝宁的庄园宅邸））"
-    out_col = journal._normalize_ruler_activity(s_col)
-    check(out_col == "总督视察了位于贝宁殖民地，由本地庄园宅邸完全持有的自给农场",
-          f"殖民地自适应失败: {out_col}")
-
-    s_other = "总统视察了位于圣萨尔瓦多州的自给农场（该建筑物完全由私人所有（持有者为危地马拉的庄园宅邸））"
-    out_other = journal._normalize_ruler_activity(s_other)
-    check(out_other == "总统视察了位于圣萨尔瓦多州，由危地马拉的庄园宅邸完全持有的自给农场",
-          f"外地州名保留失败: {out_other}")
-
-    s_mix = "国王视察了位于瓦隆尼亚省的自给农场（该建筑物所有权构成：私人约50%、本楼从业者约50%）"
-    out_mix = journal._normalize_ruler_activity(s_mix)
-    check(out_mix == "国王视察了位于瓦隆尼亚省的自给农场（该建筑物由私人、当地农户共同持有）",
-          f"共有产权改写失败: {out_mix}")
-
     # 结构化多持有者 (同为 private 桶内的两栋不同建筑)
     holders = [{
         "kind": "private", "zh": "私人", "levels": 5, "pct": 100.0,
@@ -723,9 +697,9 @@ def test_mapi_state_local_prices():
     t2 = journal._goods_unit_price_text(snap, {"key": "clothes", "name": "衣物", "price": p2}, "法郎")
     t3 = journal._goods_unit_price_text(snap, {"key": "clothes", "name": "衣物", "price": p3}, "法郎")
     check(len({t1, t2, t3}) == 3, f"不同州衣物单价应分化: {t1} | {t2} | {t3}")
-    # 旧快照兼容: 无 price 字段时回退 dev_pct
+    # 无 price 字段不再回退 dev_pct
     t_old = journal._goods_unit_price_text(snap, {"key": "clothes", "name": "衣物", "dev_pct": -18}, "法郎")
-    check(bool(t_old) and "衣物每件" in t_old, f"旧快照 dev_pct 回退失败: {t_old}")
+    check(t_old is None, f"无 price 不应产出价格行: {t_old}")
 
 
 def test_macro_wan_formatting():
@@ -786,6 +760,7 @@ def test_marginal_ig_and_pop_fuzzy_quantifiers():
          "is_marginal": True, "leader_name": "乡村首领", "leader_ideology": "温和主义者"},
         {"id": 4, "name": "ig_trade_unions", "definition": "ig_trade_unions",
          "clout_pct": 0.4, "in_government": False,
+         "influence_type": "marginal", "is_marginal": True,
          "leader_name": "工会首领", "leader_ideology": "温和主义者"},
     ]
     pol = journal.render_politics(d)

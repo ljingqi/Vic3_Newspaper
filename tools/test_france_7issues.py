@@ -88,7 +88,7 @@ def test_1_2_heritage_food_pools():
 
 def test_3_language_traits():
     print("\n== 3. 文化语言特质与国家官方语言全板块接入 ==")
-    fr_off = journal.official_languages_from_cultures(["法兰西"])
+    fr_off = journal.official_languages_from_cultures(["french"])
     check([x["zh"] for x in fr_off] == ["法语"], f"法兰西官方语言=法语 (got {fr_off})")
 
     be_off = journal.official_languages_from_cultures(["flemish", "wallonian"])
@@ -112,6 +112,7 @@ def test_3_language_traits():
     # 报纸社会民生板块
     soc_txt = journal.render_society({
         "primary_cultures": ["法兰西"],
+        "official_languages": [{"key": "language_francophone", "zh": "法语", "group": "language_group_romance", "group_zh": "罗曼语族"}],
         "pop_cultures": [
             {"key": "french", "name": "法兰西", "pct": 43.8, "count": 438},
             {"key": "occitan", "name": "奥克", "pct": 21.1, "count": 211},
@@ -126,6 +127,7 @@ def test_3_language_traits():
     # 报纸民生访谈: 非官方语言输出语言行, 同语不输出
     fam_bre = journal.render_family({
         "primary_cultures": ["法兰西"],
+        "official_languages": [{"key": "language_francophone", "zh": "法语", "group": "language_group_romance", "group_zh": "罗曼语族"}],
         "family_interview": {
             "region_name": "布列塔尼", "pop_type": "laborers",
             "culture": "布列塔尼", "culture_key": "breton", "religion": "catholic",
@@ -134,6 +136,7 @@ def test_3_language_traits():
     check("- 语言：母语为布列塔尼语" in fam_bre, f"布列塔尼受访者输出语言行")
     fam_fr = journal.render_family({
         "primary_cultures": ["法兰西"],
+        "official_languages": [{"key": "language_francophone", "zh": "法语", "group": "language_group_romance", "group_zh": "罗曼语族"}],
         "family_interview": {
             "region_name": "法兰西岛", "pop_type": "laborers",
             "culture": "法兰西", "culture_key": "french", "religion": "catholic",

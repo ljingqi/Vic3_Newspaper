@@ -20163,7 +20163,8 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
         else:
             name = "（据国名常识补填）"
         mapped.append({"rank": str(i + 1), "name": name,
-                       "count": c.get("count"), "pct": c.get("pct")})
+                       "count": c.get("count"), "pct": c.get("pct"),
+                       "key": culture_id_to_key(c["name"])})
     snap["pop_total"] = pops.get("total")
     snap["pop_cultures"] = mapped
     snap["pop_religions"] = pops["religions"]
