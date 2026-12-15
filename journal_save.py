@@ -23557,18 +23557,14 @@ def _local_names_history(journal_dir, year, player, tag=None):
 
 def _evolve_local_market(cands, prev_locals, target, year, country_name, cfg,
                          price_delta=None, prices=None, prev_goods=None, gm=None,
-                         keep_quotes=False, style="east", state_scale=None,
-                         raw_override=None, state_surnames=None,
-                         used_extra=None, macro_ret=None):
+                         style="east", state_scale=None,
+                         state_surnames=None, used_extra=None, macro_ret=None):
     """地方企业年度演化 (确定性): 退市 → 并购 → 新设补足 → 行情续算。
 
     cands      本年 (州×商品) 产量候选行 (按产量降序, 含 value/profit);
     prev_locals 上年地方企业 (已 _coerce_local_registry);
-    keep_quotes=True 时保留上年行情数值 (历史数据回填用), 仅重组名称/登记簿/事件;
     style      命名风格 ("east"/"west");
     state_scale 州产出规模 {sid: 值}, 供新设上市发行定价;
-    raw_override {(state, good): 年涨跌小数} 时, 该企业本年 raw 直接取给定值
-                (历史回填用, 保证与旧行情口径一致), 否则按价值模型计算;
     state_surnames 州本土文化姓氏池 (西方姓氏体用), 见 _state_homeland_surnames;
     used_extra 历史上用过的企业名集合 (含已退市/被并购者), 新设与并购改名均避让,
                 防止同名个股跨年重现;
@@ -23681,22 +23677,6 @@ def _evolve_local_market(cands, prev_locals, target, year, country_name, cfg,
         }
 
     comps = []
-    if keep_quotes:
-        for c in active:
-            c.pop("_merged_assets", None)
-            if all(c.get(k) is not None for k in ("open", "high", "low", "close")):
-                ohlc = {k: c.get(k) for k in ("open", "high", "low", "close")}
-                # 历史回填: 月K由 (年, 名称, 开, 收) 确定性重算
-                _m_ohlc, monthly = _stock_monthly_ohlc(
-                    c.get("name"), year, ohlc.get("open"), ohlc.get("close"), cfg)
-            else:
-                prev_price = float(c.get("price") or c.get("issue_price") or 100.0)
-                ohlc, monthly = _stock_monthly_ohlc(
-                    c.get("name"), year, prev_price, prev_price, cfg)
-            comps.append(_local_company_dict(c, year, ohlc, monthly=monthly))
-        for r in new_rows:
-            comps.append(_new_listing_dict(r))
-        return comps, events
     cand_sales = {(r["state"], r["good"]): r.get("sales", 0.0) for r in cands}
     cand_profit = {(r["state"], r["good"]): r.get("profit", 0.0) for r in cands}
     for c in active:
@@ -23733,16 +23713,8 @@ def _evolve_local_market(cands, prev_locals, target, year, country_name, cfg,
         d = price_delta(gid) if price_delta else 0.0
         rnd = random.Random("%s|stock|local|%s" % (year, c.get("name")))
         noise = rnd.uniform(-_STOCK_NOISE_SPREAD, _STOCK_NOISE_SPREAD)
-        if raw_override and key in raw_override:
-            raw = max(-_STOCK_YOY_CLAMP, min(_STOCK_YOY_CLAMP,
-                                             float(raw_override[key])))
-            # 回填年 (无基本面数据): fair 跟随市价, 避免次年价值模型对陈旧
-            # fair 产生虚假均值回归
-            fair = prev_price * (1.0 + raw)
-            fair_target = fair
-        else:
-            raw = _stock_value_return(fair_target, prev_price, macro_ret, d,
-                                      noise, cfg)
+        raw = _stock_value_return(fair_target, prev_price, macro_ret, d,
+                                  noise, cfg)
         price = prev_price * (1.0 + raw)
         ohlc, monthly = _stock_monthly_ohlc(c.get("name"), year,
                                             prev_price, price, cfg)

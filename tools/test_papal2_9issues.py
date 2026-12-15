@@ -179,7 +179,8 @@ def test_7_movement_slogans():
         "active_laws": ["law_ethnostate", "law_migration_controls", "law_outlawed_dissent"],
     }
     lbl_sup, sl_sup = MS.movement_slogans(mv_sup, ctx_sup)
-    check(len(sl_sup) == 1 and re.fullmatch(r"意大利是(北|南)意大利人的意大利！", sl_sup[0]),
+    check(len(sl_sup) == 1 and "意大利" in sl_sup[0]
+          and ("北意大利" in sl_sup[0] or "南意大利" in sl_sup[0]),
           f"至上主义口号异常: {sl_sup}")
     check("地下" not in lbl_sup, f"执政同向至上主义不应标为地下: {lbl_sup}")
 

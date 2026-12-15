@@ -387,21 +387,13 @@ def _support_law_slogan(law_key, *, mode="cheer_enacted", mtype="",
                         activism="抗议", phase=None, checkpoint_result=None,
                         year=0, base_seed=0, sphere=None):
     """把支持某条法律渲染为自然 19 世纪中文口号（10 正交 mode + 70 专属法 + 10 风味族 + 文化圈）。"""
-    alias = {
-        "cheer": "cheer_enacted",
-        "urge": "urge_active",
-        "defend": "defend_old",
-        "restore": "restore_repealed",
-        "repropose": "repropose_withdrawn",
-    }
-    norm_mode = alias.get(mode, mode)
     fam = MOVEMENT_TO_FAMILY.get(mtype or "", "")
-    salt = f"sup|{law_key}|{norm_mode}|{phase}|{activism}|{fam}|{sphere or ''}"
+    salt = f"sup|{law_key}|{mode}|{phase}|{activism}|{fam}|{sphere or ''}"
 
     name = _law_zh(law_key)
     spec = SPECIAL_LAW_SLOGANS.get(law_key)
     # 兼容精简测试输入: 非陷阱法律在 cheer_draft 且 phase=None 时沿用经典「<法律>万岁！」
-    if norm_mode == "cheer_draft" and phase is None and law_key not in _TRAP_SPECIAL_LAWS:
+    if mode == "cheer_draft" and phase is None and law_key not in _TRAP_SPECIAL_LAWS:
         if name:
             return f"{name}万岁！"
 
@@ -412,16 +404,16 @@ def _support_law_slogan(law_key, *, mode="cheer_enacted", mtype="",
             "defend_old": "defend",
             "restore_repealed": "restore",
             "repropose_withdrawn": "repropose",
-        }.get(norm_mode, "default")
+        }.get(mode, "default")
         pool = _eval_spec_pool(sup_map.get(slot_key))
         if not pool:
             pool = _eval_spec_pool(sup_map.get("default"))
         # 对非陷阱高频法律在 urge_active / defend_old 时融入风味族与文化圈变体，提高跨年多样性
-        if law_key not in _TRAP_SPECIAL_LAWS and name and norm_mode in ("urge_active", "defend_old"):
+        if law_key not in _TRAP_SPECIAL_LAWS and name and mode in ("urge_active", "defend_old"):
             tpls = _load_pack("law_templates")
-            ft = ((tpls.get("family_templates") or {}).get(fam) or {}).get(norm_mode) or []
+            ft = ((tpls.get("family_templates") or {}).get(fam) or {}).get(mode) or []
             pool = list(pool) + _fmt_templates(ft, name=name)
-            if norm_mode == "urge_active" and sphere and fam:
+            if mode == "urge_active" and sphere and fam:
                 st = (_sphere_pack(sphere).get("family_urge") or {}).get(fam) or []
                 pool = pool + _fmt_templates(st, name=name)
         if pool:
@@ -434,7 +426,7 @@ def _support_law_slogan(law_key, *, mode="cheer_enacted", mtype="",
     sup_tpl = tpls.get("support") or {}
     fam_tpl = ((tpls.get("family_templates") or {}).get(fam) or {}) if fam else {}
 
-    if norm_mode == "cheer_draft":
+    if mode == "cheer_draft":
         cd = sup_tpl.get("cheer_draft") or {}
         if phase == 0:
             p0 = cd.get("phase_0") or {}
@@ -449,21 +441,21 @@ def _support_law_slogan(law_key, *, mode="cheer_enacted", mtype="",
             raw = cd.get("unphased") or [f"{name}万岁！"]
         return _pick_variant(_fmt_templates(raw, name=name), year, base_seed, salt)
 
-    if norm_mode == "cheer_enacted":
+    if mode == "cheer_enacted":
         raw = sup_tpl.get("cheer_enacted") or [f"{name}万岁！"]
         return _pick_variant(_fmt_templates(raw, name=name), year, base_seed, salt)
 
-    if norm_mode == "defend_old":
+    if mode == "defend_old":
         do = sup_tpl.get("defend_old") or {}
         raw = list(do.get(activism) or do.get("抗议") or [f"保卫{name}！"])
         raw.extend(fam_tpl.get("defend_old") or [])
         return _pick_variant(_fmt_templates(raw, name=name), year, base_seed, salt)
 
-    if norm_mode == "restore_repealed":
+    if mode == "restore_repealed":
         raw = sup_tpl.get("restore_repealed") or [f"还我{name}！"]
         return _pick_variant(_fmt_templates(raw, name=name), year, base_seed, salt)
 
-    if norm_mode == "repropose_withdrawn":
+    if mode == "repropose_withdrawn":
         raw = sup_tpl.get("repropose_withdrawn") or [f"重提{name}，绝不容许搁置！"]
         return _pick_variant(_fmt_templates(raw, name=name), year, base_seed, salt)
 
@@ -481,20 +473,14 @@ def _oppose_law_slogan(law_key, *, mode="repeal_active", ideal_law=None,
                        mtype="", activism="抗议", phase=None, checkpoint_result=None,
                        year=0, base_seed=0, sphere=None):
     """把反对某条法律渲染为自然 19 世纪中文口号（严格区分在审提案阻击与已生效废除）。"""
-    alias = {
-        "repeal": "repeal_active",
-        "block": "block_draft",
-        "withdrawn_win": "victory_withdrawn",
-    }
-    norm_mode = alias.get(mode, mode)
     fam = MOVEMENT_TO_FAMILY.get(mtype or "", "")
-    salt = f"opp|{law_key}|{norm_mode}|{ideal_law}|{phase}|{activism}|{fam}|{sphere or ''}"
+    salt = f"opp|{law_key}|{mode}|{ideal_law}|{phase}|{activism}|{fam}|{sphere or ''}"
 
     name = _law_zh(law_key)
     spec = SPECIAL_LAW_SLOGANS.get(law_key)
     if spec is not None:
         opp_map = spec.get("opp") or {}
-        if norm_mode == "block_draft":
+        if mode == "block_draft":
             # 对非陷阱法律在显式指定 phase 时优先走分阶段阻击池以体现倡议/审议/表决三阶段演进
             pool = _eval_spec_pool(opp_map.get("draft"), ideal_law)
             if pool and (law_key in _TRAP_SPECIAL_LAWS or phase is None):
@@ -504,18 +490,18 @@ def _oppose_law_slogan(law_key, *, mode="repeal_active", ideal_law=None,
                 if noun:
                     return _pick_variant([f"撤回{noun}提案！", f"否决{noun}草案！"], year, base_seed, salt)
             # 非陷阱法律且带显式 phase：下方走分阶段模板（并可在 phase==0 时合并特表 draft）
-        elif norm_mode == "victory_withdrawn":
+        elif mode == "victory_withdrawn":
             pool = _eval_spec_pool(opp_map.get("withdrawn"), ideal_law)
             if pool:
                 return _pick_variant(pool, year, base_seed, salt)
             noun = spec.get("noun") or name
             if noun:
                 return _pick_variant([f"{noun}法案破产了，绝不许卷土重来！"], year, base_seed, salt)
-        elif norm_mode in ("repeal_active", "repeal_enacted"):
+        elif mode in ("repeal_active", "repeal_enacted"):
             raw_def = opp_map.get("default")
             pool = _eval_spec_pool(raw_def, ideal_law)
             is_dir_spec = isinstance(raw_def, dict) and "by_ideal" in raw_def
-            if (not is_dir_spec) and law_key not in _TRAP_SPECIAL_LAWS and name and norm_mode == "repeal_active":
+            if (not is_dir_spec) and law_key not in _TRAP_SPECIAL_LAWS and name and mode == "repeal_active":
                 tpls = _load_pack("law_templates")
                 ft = ((tpls.get("family_templates") or {}).get(fam) or {}).get("repeal_active") or []
                 pool = list(pool) + _fmt_templates(ft, name=name)
@@ -536,7 +522,7 @@ def _oppose_law_slogan(law_key, *, mode="repeal_active", ideal_law=None,
     opp_tpl = tpls.get("oppose") or {}
     fam_tpl = ((tpls.get("family_templates") or {}).get(fam) or {}) if fam else {}
 
-    if norm_mode == "block_draft":
+    if mode == "block_draft":
         bd = opp_tpl.get("block_draft") or {}
         if phase == 0:
             p0 = bd.get("phase_0") or {}
@@ -557,19 +543,19 @@ def _oppose_law_slogan(law_key, *, mode="repeal_active", ideal_law=None,
             raw.extend(fam_tpl.get("block_draft") or [])
         return _pick_variant(_fmt_templates(raw, name=name), year, base_seed, salt)
 
-    if norm_mode == "end_old_draft":
+    if mode == "end_old_draft":
         raw = opp_tpl.get("end_old_draft") or [f"趁早废除{name}！"]
         return _pick_variant(_fmt_templates(raw, name=name), year, base_seed, salt)
 
-    if norm_mode == "repeal_enacted":
+    if mode == "repeal_enacted":
         raw = opp_tpl.get("repeal_enacted") or [f"废除新颁的{name}恶法！"]
         return _pick_variant(_fmt_templates(raw, name=name), year, base_seed, salt)
 
-    if norm_mode == "celebrate_repealed":
+    if mode == "celebrate_repealed":
         raw = opp_tpl.get("celebrate_repealed") or [f"旧的{name}完蛋了！"]
         return _pick_variant(_fmt_templates(raw, name=name), year, base_seed, salt)
 
-    if norm_mode == "victory_withdrawn":
+    if mode == "victory_withdrawn":
         raw = opp_tpl.get("victory_withdrawn") or [f"{name}法案破产了！"]
         return _pick_variant(_fmt_templates(raw, name=name), year, base_seed, salt)
 
@@ -816,7 +802,7 @@ def _p1_candidates(mv, lg_map, ikey, ctx, rnd, *, year=0, base_seed=0, sphere=No
                 sp_sup = _sphere_pack(sphere).get("supremacist") if sphere else None
                 base_sup = sp_sup or ident_pack.get("supremacist") or ["{player}是{chosen}的{player}！"]
                 sup_pool = _fmt_templates(base_sup, player=player, chosen=chosen)
-                if len(pcs) >= 2 and ((base_seed + int(year or 0)) % 3 == 0 or year == 1926):
+                if len(pcs) >= 2 and (base_seed + int(year or 0)) % 3 == 0:
                     s_sup = f"{player}是{chosen}的{player}！"
                 else:
                     s_sup = _pick_variant(sup_pool, year, base_seed, "p1_sup")
@@ -851,13 +837,9 @@ def _p1_candidates(mv, lg_map, ikey, ctx, rnd, *, year=0, base_seed=0, sphere=No
         if c_zh:
             if cw and cw.get("type") == "secession":
                 if player:
-                    # 保留经典首句以便兼容既有测试，同时多变体轮换
-                    if year == 1926:
-                        out.append(("p1_secession", f"脱离{player}，{c_zh}独立自由！"))
-                    else:
-                        pool = _fmt_templates(min_pack.get("secession_with_player") or [f"脱离{player}，{c_zh}独立自由！"],
-                                              player=player, c_zh=c_zh)
-                        out.append(("p1_secession", _pick_variant(pool, year, base_seed, "p1_sec")))
+                    pool = _fmt_templates(min_pack.get("secession_with_player") or [f"脱离{player}，{c_zh}独立自由！"],
+                                          player=player, c_zh=c_zh)
+                    out.append(("p1_secession", _pick_variant(pool, year, base_seed, "p1_sec")))
                 else:
                     pool = _fmt_templates(min_pack.get("secession_no_player") or [f"{c_zh}独立万岁！"], c_zh=c_zh)
                     out.append(("p1_secession", _pick_variant(pool, year, base_seed, "p1_sec_np")))

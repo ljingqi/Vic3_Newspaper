@@ -355,10 +355,6 @@ POOL["crime_small_b"] = {
 }
 
 
-# 兼容保留常量引用 (实际动态短语由 prompt_engine.MAGAZINE_GARRISON_TONES 统一装配)
-ACCEPTANCE_GARRISON_TONES = prompt_engine.MAGAZINE_GARRISON_TONES
-
-
 def _dominant_acceptance(pops, weight_key=None):
     """样本POP → 出现次数最多(可加权)的接受度状态; 无样本返回 None。"""
     try:
@@ -1053,7 +1049,7 @@ def _facts_soldier(m, data, peacetime=False):
     if peacetime:
         lines.append("当前我国无战事记录。")
         dom = _garrison_tone(m)
-        tone_name, _tone_req = ACCEPTANCE_GARRISON_TONES.get(dom, (None, None))
+        tone_name, _tone_req = prompt_engine.MAGAZINE_GARRISON_TONES.get(dom, (None, None))
         acc_dom = _acceptance_zh(dom)
         if dom and tone_name and acc_dom:
             lines.append(f"驻地军民关系基调：{tone_name}（当地接受度为{acc_dom}）。")
@@ -2290,10 +2286,6 @@ def _build_crime_card(data, key="crime"):
     # 5. 判决
     lines.append("判决：" + _crime_card_verdict_text(oc))
     return "\n".join(lines[:5])
-
-
-# 兼容旧测试脚本别名
-_crime_card_fallback = _build_crime_card
 
 
 def _extract_crime_lead_facts(lead_text, crime_card, cfg):
