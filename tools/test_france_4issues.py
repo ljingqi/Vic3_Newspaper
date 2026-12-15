@@ -261,9 +261,19 @@ def test_great_powers_and_diplo_expansion():
     check("塞尔维亚民族运动引发街头抗议" in txt and "劳工运动遭当局严厉镇压" in txt, f"列强政治运动缺失:\n{txt}")
     check("列强奥地利于1846年11月3日宣布国家破产" in txt, f"列强当年破产通报缺失:\n{txt}")
     check("我国条约缔约国西班牙于1846年9月5日宣布国家破产" in txt, f"条约国当年破产简讯缺失:\n{txt}")
+    check("国内政潮：" not in txt, f"列强行仍含冗余前缀「国内政潮：」:\n{txt}")
+    check("按国际位次排序" not in txt, f"列强抬头仍含排序元注:\n{txt}")
     sig = pe.extract_newspaper_signals("diplo", d, {}, txt)
     check(sig["has_power_bankruptcy"] and sig["has_power_movements"] and sig["has_power_rank_change"],
           f"外交栏信号抽取不完整: {sig}")
+    check(sig["has_new_treaty"], f"本年新订条约信号未检出: {sig}")
+    brief_new = pe.compose_newspaper_brief("diplo", sig, {})["brief"]
+    check("突出本年新订条约" not in brief_new and "重点报道本年新订条约" in brief_new,
+          f"外交栏新约约稿异常: {brief_new}")
+    sig_old = pe.extract_newspaper_signals("diplo", dict(d, treaties=[]), {}, "- 条约：旧约")
+    check(not sig_old["has_new_treaty"], f"无新约时误报 has_new_treaty: {sig_old}")
+    brief_old = pe.compose_newspaper_brief("diplo", sig_old, {})["brief"]
+    check("本年新订条约" not in brief_old, f"无新约时仍索取新订条约: {brief_old}")
 
 
 def test_ruler_activity_fixes_and_expansion():

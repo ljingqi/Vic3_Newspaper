@@ -507,7 +507,14 @@ def extract_newspaper_signals(
     has_bankruptcy_new = bool(bk.get("declared_this_year")) or ("宣布国家破产" in facts) or ("- 国家破产：" in facts)
     has_default = bool(bk.get("in_default")) or ("国库违约" in facts) or ("进入违约状态" in facts)
     has_power_bankruptcy = ("国际财政异动" in facts) or ("本年宣布国家破产" in facts)
-    has_power_movements = "国内政潮：" in facts
+    has_power_movements = (
+        any(isinstance(p, dict) and not p.get("is_player") and (p.get("movements") or [])
+            for p in (data.get("powers") or []))
+        or any(k in facts for k in (
+            "引发街头抗议", "爆发街头暴力冲突", "遭当局严厉镇压",
+            "逼近内战危机", "逼近分离危机", "本年新起",
+        ))
+    )
     has_power_rank_change = "列强位次变动" in facts
     has_politician_scandal = ("政坛风闻与人物批评" in facts)
     has_agitator_scandal = any(
@@ -528,6 +535,7 @@ def extract_newspaper_signals(
         "has_stalemate": ("拉锯" in facts) or ("僵持" in facts),
         "has_ended_war": ("结束战事" in facts) or ("停战" in facts) or ("已结束" in facts),
         "has_treaties": bool(data.get("treaties")) or ("条约" in facts),
+        "has_new_treaty": ("【本年新订】" in facts),
         "has_rivals": bool(data.get("rivals")) or ("宿敌" in facts),
         "has_subjects": bool(data.get("subjects")) or ("附庸" in facts),
         "has_pacts": bool(data.get("pacts")) or ("外交行动" in facts),
@@ -631,7 +639,7 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
     elif key == "diplo":
         items = []
         if s["has_treaties"]:
-            items.append("同盟、商约与各项条约往来（突出本年新订条约）")
+            items.append("同盟、商约与各项条约往来")
         if s["has_rivals"]:
             items.append("敌对与宿敌动向")
         if s["has_subjects"]:
@@ -644,6 +652,8 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
             items.append("世界列强格局")
         focus = "、".join(items) if items else "本国对外往来与国际局势"
         clauses = [f"围绕{focus}展开报道，勾勒本国在国际格局中的处境"]
+        if s.get("has_new_treaty"):
+            clauses.append("重点报道本年新订条约")
         if s.get("has_power_rank_change"):
             clauses.append("交代列强位次的新晋与升降变化")
         if s.get("has_power_movements"):
@@ -811,7 +821,7 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
             clauses.append("带出同乡邻里互相搭手或受排挤的冷暖")
         clauses.append(
             "刻画失业群体在隐忍体面、心灰意冷与街头政治风潮"
-            + ("（含所参与的主要政治运动）" if s["iv_has_movements"] else "")
+            + ("及所参与的主要政治运动" if s["iv_has_movements"] else "")
             + "感召之间的真实分化"
         )
         clauses.extend(_interview_flavor_clauses(s))

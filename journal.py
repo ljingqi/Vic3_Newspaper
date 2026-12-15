@@ -2314,8 +2314,7 @@ def _war_support_lines(w, modern):
 def render_war(data, history=None):
     L = []
     # 只传去年发生的战争: 玩家参战或列强参战, 仅主要参加者; 不含当前交战状态
-    L.append("- 以下战事为去年（上一历年）发生的战争记录（本国参战或列强参战，"
-             "仅列主要参加者）；今年战况按战报所载书写。")
+    L.append("- 以下为去年发生的战事记录；今年战况按战报所载书写。")
     wars = _merged_last_year_wars(data, history)
     if not wars:
         L.append("  (去年无相关战事记录)")
@@ -2714,7 +2713,7 @@ def render_diplo(data, history=None):
     L = []
     rivals = data.get("rivals") or []
     if rivals:
-        L.append("- 宿敌（互相敌对的国家）：" + "、".join(strip_loc_formatting(r.get('name', '?')) for r in rivals))
+        L.append("- 宿敌：" + "、".join(strip_loc_formatting(r.get('name', '?')) for r in rivals))
     treaties = data.get("treaties") or []
     if treaties:
         L.append("- 本国条约：")
@@ -2799,7 +2798,7 @@ def render_diplo(data, history=None):
     powers = data.get("powers") or []
     bk_alerts = []
     if powers:
-        L.append(f"- 世界列强格局与动向（共{len(powers)}国，按国际位次排序）：")
+        L.append(f"- 世界列强格局与动向（共{len(powers)}国）：")
         # 同比上年列强升降 (仅当上年 powers 同样带 rank 标记时对比, 避免拿旧无口径缓存错比)
         prev_pws = (history[-1].get("powers") or []) if (history and isinstance(history[-1], dict)) else []
         if prev_pws and all(bool(x.get("rank")) for x in prev_pws):
@@ -2839,7 +2838,7 @@ def render_diplo(data, history=None):
             if mvs and not p.get("is_player"):
                 mv_texts = [_format_gp_movement_phrase(mv) for mv in mvs if isinstance(mv, dict)]
                 if mv_texts:
-                    extras.append("国内政潮：" + "；".join(mv_texts))
+                    extras.extend(mv_texts)
             line = f"  - {nm}：{status_s}"
             if extras:
                 line += "；" + "；".join(extras)
@@ -4065,7 +4064,7 @@ def render_politics(data, history=None):
             L.append(f"- 执政各党在{names['lower']}共"
                      f"{_ruling_party_seats(data, party_seats)}席")
     if scandal_pack.get("politicians"):
-        L.append("- 政坛风闻与人物批评（依现行言论法口径）：")
+        L.append("- 政坛风闻与人物批评：")
         for sc in scandal_pack["politicians"]:
             L.append(f"  - 【{sc['tone_label']}】{sc['name']}{sc['text']}")
     mvs = data.get("political_movements") or []
@@ -7725,8 +7724,7 @@ def render_family(data, style=None):
     if fi.get("ruler_visited"):
         who = _ruler_name_title(data)
         if who:
-            L.append(f"- 统治者走访：{who}近日曾走访该家庭（详见政界动态「本期统治者活动」），"
-                     f"受访者对此记忆犹新，可在访谈中自然提及")
+            L.append(f"- 统治者走访：{who}近日曾走访该家庭，受访者对此记忆犹新")
     # 本土归属: 存档直读时按“该州域是否是该族本土(add_homeland)”判定
     _lang_ln = _interview_language_line(fi, data)
     if _lang_ln:
@@ -8084,7 +8082,7 @@ def render_unemployed(data, style=None):
                 f"{c['label']} {c['name']}" for c in roster["children"]))
         else:
             L.append("- 子女：膝下无子")
-    L.append(f"- 该州失业率（失业人口/该州总人口）：{rate_s}")
+    L.append(f"- 该州失业率：{rate_s}")
     L.extend(_ownership_lines_for_workplace(
         uni.get("workplace_ownership"), uni.get("workplace")))
     _lang_ln = _interview_language_line(uni, data)

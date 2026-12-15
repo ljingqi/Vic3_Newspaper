@@ -1547,7 +1547,7 @@ def _facts_migrants(m, data):
         return "\n".join(lines)
     migs = m.get("migrations") or []
     if not migs:
-        return "本年无本国州份迁出记录（可据人口与文化构成写平静的一年）。"
+        return "本年无本国州份迁出记录。"
     lines = ["本国各州迁出记录："]
     for r in migs[:3]:
         origin = r.get("origin_state")
@@ -1570,7 +1570,7 @@ def _facts_migrants(m, data):
         acc_txt = f"，在新家园接受度为{acc}" if acc else ""
         lines.append(f"- 从{origin}迁入{target}{who}，共{n_txt}{acc_txt}。")
     if len(lines) == 1:
-        return "本年无本国州份迁出记录（可据人口与文化构成写平静的一年）。"
+        return "本年无本国州份迁出记录。"
     ck = next((r.get("culture_key") for r in migs if r.get("culture_key")), None)
     blk = _mag_person_names(data, "migration_change", [("移民代表", ck)])
     if blk:
@@ -1954,10 +1954,10 @@ def _intro_framework(data):
     pool_keys |= set((m.get("pool") or {}).get("fallback") or [])
     migs = m.get("migrations") or []
     if migs and "migration_change" in pool_keys:
-        lines.append(f"本年度本国各州有{len(migs)}条人口迁移记录（见《迁徙与蜕变》）。")
+        lines.append(f"本年度本国各州有{len(migs)}条人口迁移记录。")
     convs = m.get("conversions") or []
     if convs and "migration_change" in pool_keys:
-        lines.append(f"境内有{len(convs)}处群体正经历改信或文化同化（见《迁徙与蜕变》）。")
+        lines.append(f"境内有{len(convs)}处群体正经历改信或文化同化。")
     fiscal = data.get("fiscal") or {}
     pct = fiscal.get("balance_pct_gdp")
     if isinstance(pct, (int, float)):
