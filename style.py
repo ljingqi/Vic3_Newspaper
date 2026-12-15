@@ -655,7 +655,7 @@ TOTALITARIAN_DOPS = ("law_single_party_state",)
 def totalitarian_flavor(data):
     """一党制政权的文风色彩: communist / corporatist / generic。
     主信号 = 存档政体键 (govt_key); 政党模板解析落地后可按唯一合法党模板作辅信号。"""
-    gk = str(data.get("govt_key") or data.get("govt") or "").lower()
+    gk = str(data.get("govt_key") or "").lower()
     if any(k in gk for k in ("soviet", "council", "commune", "cybernetic",
                              "anarchist")):
         return "communist"
@@ -760,47 +760,18 @@ GOVT_LAW_TO_CAT = {
 
 GOVT_LAWS = tuple(GOVT_LAW_TO_CAT)
 
-# 兜底: 政体键子串匹配 (仅当 govt_law 缺失时使用, 如旧 raw JSON)
-GOVT_KEY_HINTS = {
-    "council_republic": ("council", "commune", "soviet", "anarch", "phalanstere"),
-    "parliamentary_republic": ("parliament",),
-    "presidential_republic": ("president", "republic", "democracy", "technate",
-                              "junta", "free_city", "dominion"),
-    "theocracy": ("theocra", "papal", "caliph", "imam", "priest", "patriarch",
-                  "dalai", "lama", "bishopric", "massina", "sunanate",
-                  "imamate", "papacy"),
-    "chiefdom": ("chief", "tribe", "clan", "khan", "horde", "emir", "sheikh",
-                 "sharif", "captaincy", "hakimate"),
-    "social_monarchy": ("social", "welfare", "liberal"),
-    "monarchy": ("monarch", "empire", "kingdom", "duchy", "principality",
-                 "regency", "shah", "bakufu", "shogun", "crown", "tsar",
-                 "kaiser", "khedive", "sultan", "maharaja", "raja", "nawab",
-                 "rajya", "wilayah", "guberniya", "bey", "ethiopia", "prince"),
-}
-
 
 def govt_category(data):
-    """政体类别: 优先存档现行治理法 (govt_law), 缺失时按政体键子串兜底。"""
+    """政体类别: 按存档现行治理法 (govt_law) 归类。"""
     law = data.get("govt_law")
     if law in GOVT_LAW_TO_CAT:
         return GOVT_LAW_TO_CAT[law]
-    key = str(data.get("govt_key") or data.get("govt") or "").lower()
-    for cat, hints in GOVT_KEY_HINTS.items():
-        if any(h in key for h in hints):
-            return cat
     return "other"
 
 
 def dop_law(data):
     """当前 Distribution of Power 法律 key; 缺省返回 None。"""
-    law = data.get("dop_law")
-    if law:
-        return law
-    for key in ("active_laws", "laws"):
-        hit = next((l for l in (data.get(key) or []) if l in DOP_LAWS), None)
-        if hit:
-            return hit
-    return None
+    return data.get("dop_law") or None
 
 
 def modernity_score(tech_keys):
@@ -1757,9 +1728,7 @@ def resolve_magazine_voice(data, at_war=None):
         parts.append(note)
     parts.append(build_era_profile(tech_keys, _tier_from_score(score)))
     if at_war is None:
-        at_war = data.get("player_at_war")
-        if at_war is None:
-            at_war = (data.get("magazine") or {}).get("player_at_war")
+        at_war = (data.get("magazine") or {}).get("player_at_war")
     if at_war:
         war_lens = GOVT_WAR_LENS.get(cat) or GOVT_WAR_LENS["other"]
         parts.append(war_lens)

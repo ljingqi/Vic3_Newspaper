@@ -103,9 +103,7 @@ def group_law_keys(group_name):
 
 
 def find_active_law(active_laws, target):
-    """从现行法律集合中找到指定机构 (institution_*) 或法律组 (economy/trade/...) 命中的法律 key。
-    若为机构且未命中, 回退该机构的 0 级默认法 (如 law_no_health_system)。"""
-    law_set = set(active_laws or ())
+    """从现行法律集合中找到指定机构 (institution_*) 或法律组 (economy/trade/...) 命中的法律 key。"""
     g = load_guide()
     if target in (g.get("institution_meta") or {}):
         ilaws = g.get("institution_laws") or {}
@@ -113,7 +111,7 @@ def find_active_law(active_laws, target):
             info = ilaws.get(lk)
             if info and info.get("institution") == target:
                 return lk
-        return (g["institution_meta"][target] or {}).get("default_zero_law")
+        return None
     glaws = g.get("general_laws") or {}
     for lk in active_laws or ():
         info = glaws.get(lk)
