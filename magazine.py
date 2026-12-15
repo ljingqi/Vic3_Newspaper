@@ -401,9 +401,7 @@ def _war_article_variant(data):
     战争年 → 战地报道/士兵与营/后方家书/战火余烬;
     和平年 → 驻地与训练/士兵与营/后方家书/(营区与驻地民生, 仅玩家州有荒废时保留)。"""
     m = data.get("magazine") or {}
-    at_war = data.get("player_at_war")
-    if at_war is None:
-        at_war = m.get("player_at_war")
+    at_war = m.get("player_at_war")
     if at_war:
         a = copy.deepcopy(ARTICLES[0])
         return a
@@ -1845,8 +1843,8 @@ def render_facts(article_key, section_key, data):
             if para:
                 base = base.rstrip("\n") + "\n\n【州情速写】\n" + para
         return _legacy_fact_labels(base)
-    m["_player_wars"] = m.get("player_wars") or data.get("player_wars") or []
-    m["_player_at_war"] = m.get("player_at_war") if m.get("player_at_war") is not None else data.get("player_at_war")
+    m["_player_wars"] = m.get("player_wars") or []
+    m["_player_at_war"] = m.get("player_at_war")
     fn = {
         "front": lambda: _facts_front(m, data),
         "garrison": lambda: _facts_garrison(m, data),
@@ -1890,9 +1888,7 @@ def _legacy_fact_labels(text):
 def _voice(data):
     """政体 → 杂志基调 (战时视角已解耦至 style.GOVT_WAR_LENS，告别和平年标点硬切)。"""
     m = data.get("magazine") or {}
-    at_war = data.get("player_at_war")
-    if at_war is None:
-        at_war = m.get("player_at_war")
+    at_war = m.get("player_at_war")
     if _STYLE_SYSTEM == "dynamic":
         return style.resolve_magazine_voice(data, at_war=bool(at_war))
     cat = style.govt_category(data)
@@ -1912,7 +1908,7 @@ def _intro_framework(data):
     """导言用「本期大势提要」: 把杂志数据里的大势事实压缩成几行。"""
     m = data.get("magazine") or {}
     battles = m.get("battles") or []
-    wars = m.get("player_wars") or data.get("player_wars") or []
+    wars = m.get("player_wars") or []
     lines = []
     if battles:
         b = battles[0]
@@ -2055,7 +2051,7 @@ def _lead_bridge_digest(lead_text, article, data):
         if mpkg.get("focus_culture_zh"):
             anchors.append(f"聚焦族群：{mpkg['focus_culture_zh']}")
     elif akey == "war_family":
-        at_war = data.get("player_at_war") if data.get("player_at_war") is not None else m.get("player_at_war")
+        at_war = m.get("player_at_war")
         if at_war:
             bts = m.get("battles") or []
             if bts and isinstance(bts[0], dict):
@@ -2739,13 +2735,6 @@ def _assemble(intro, leads, sections, data, articles=None, titles=None):
 
 def generate_magazine(data, cfg, force=True):
     _set_style_system(cfg.get("style_system", "legacy"))
-    # 兼容两种调用形态: player_at_war / player_wars 可能直接挂在 data 上,
-    # 也可能在 build_magazine_data 返回的 data["magazine"] 里, 统一提升到 data。
-    m = data.get("magazine") or {}
-    if data.get("player_at_war") is None and m.get("player_at_war") is not None:
-        data["player_at_war"] = m.get("player_at_war")
-    if not data.get("player_wars") and m.get("player_wars"):
-        data["player_wars"] = m.get("player_wars")
     year = data.get("year")
     folder = data.get("output_dir") or journal.SESSION.get("folder") or ""
     base_dir = os.path.join(cfg["journal_dir"], folder)

@@ -286,7 +286,7 @@ def test_newspaper_matrix():
 def test_magazine_matrix():
     print("[4] 杂志 14 题材与全分支动态装配")
     # 1) 罪案分流: 非暴力盗窃绝不出现绑架/恐怖/死刑/诡计
-    d_theft = {"magazine": {"crime": {"type": "盗窃", "outcome": {"solved": True, "sentence": "罚金十镑"}}}}
+    d_theft = {"magazine": {"crime": {"crime_type": "theft", "outcome": {"solve_tier": "convicted", "sentence": "罚金十镑"}}}}
     for sk in ("case", "victim", "perpetrator", "justice", "impact"):
         s = PE.extract_magazine_signals("crime", sk, d_theft, "普通盗窃案事实。", is_lead=(sk == "case"))
         b = PE.compose_magazine_brief("crime", sk, s)
@@ -296,7 +296,7 @@ def test_magazine_matrix():
                   f"盗窃案 {sk} 混入无关词「{bad}」")
 
     # 2) 罪案大案: 双重生活 + 死刑 + 诡计 + 第一目击者
-    d_big = {"magazine": {"crime_big": {"type": "双重生活", "outcome": {"solved": True, "sentence": "判处死刑"}}}}
+    d_big = {"magazine": {"crime_big": {"crime_type": "double_life", "outcome": {"solve_tier": "convicted", "sentence": "判处死刑"}}}}
     big_facts = "嫌疑人使计伪造不在场证明；第一目击者死里逃生；判处死刑。" * 20
     s_j = PE.extract_magazine_signals("crime_big", "justice", d_big, big_facts)
     b_j = PE.compose_magazine_brief("crime_big", "justice", s_j)
@@ -320,7 +320,7 @@ def test_magazine_matrix():
 
     # 4) 战地/和平驻军 + 疫情进行/尾声 + 导言有/无财政
     for at_war in (True, False):
-        d_w = {"player_at_war": at_war, "magazine": {"battles": [{"id": 1}] if at_war else []}}
+        d_w = {"magazine": {"player_at_war": at_war, "battles": [{"id": 1}] if at_war else []}}
         sk = "front" if at_war else "garrison"
         sw = PE.extract_magazine_signals("war_family", sk, d_w, "驻军与前线事实。", is_lead=True, garrison_tone="violent_hostility")
         bw = PE.compose_magazine_brief("war_family", sk, sw)
@@ -331,11 +331,11 @@ def test_magazine_matrix():
         audit_text(f"mag.disease.{want}", bd["dynamic_brief"])
         check(want in bd["dynamic_brief"], f"疫情 {end_txt} 收束不对: {bd['dynamic_brief']}")
 
-    ib_no = PE.compose_magazine_intro_brief({"fiscal": None, "player_at_war": False}, 3)
+    ib_no = PE.compose_magazine_intro_brief({"fiscal": None, "magazine": {"player_at_war": False}}, 3)
     audit_text("mag.intro.no_fiscal", ib_no["dynamic_brief"] + "\n" + ib_no["length_guide"])
     check("国家财政" not in ib_no["dynamic_brief"], "无财政导言误提国家财政")
-    ib_yes = PE.compose_magazine_intro_brief({"fiscal": {"balance_pct_gdp": -4.5}, "player_at_war": True,
-                                              "magazine": {"pool": {"special": True, "picked": ["disease"]}}}, 4)
+    ib_yes = PE.compose_magazine_intro_brief({"fiscal": {"balance_pct_gdp": -4.5},
+                                              "magazine": {"player_at_war": True, "pool": {"special": True, "picked": ["disease"]}}}, 4)
     audit_text("mag.intro.with_fiscal", ib_yes["dynamic_brief"])
     check("国家财政" in ib_yes["dynamic_brief"] and "社会与法" in ib_yes["dynamic_brief"],
           f"导言财政/专版缺失: {ib_yes['dynamic_brief']}")
@@ -456,7 +456,9 @@ def test_population_journalism_upgrade():
         ("migration_change", "transformed", "- 乙州由技工转为劳工（生计下沉）。", "体面收缩"),
         ("service", "classroom", "当地学堂与教员。", "识字与文书门槛"),
     ):
-        sm = PE.extract_magazine_signals(ak, sk, {}, ftxt)
+        d_sig = ({"magazine": {"service": {"has_health": True, "has_schools": True}}}
+                 if ak == "service" else {})
+        sm = PE.extract_magazine_signals(ak, sk, d_sig, ftxt)
         bm = PE.compose_magazine_brief(ak, sk, sm, base_focus="基础导引")
         audit_text(f"pop.mag.{ak}.{sk}", bm["voice_guide"] + "\n" + bm["dynamic_brief"])
         check(want in bm["dynamic_brief"], f"杂志 {ak}.{sk} 缺「{want}」: {bm['dynamic_brief']}")

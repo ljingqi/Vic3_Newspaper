@@ -368,7 +368,7 @@ def test_t6_consumers_and_prompt_gating():
 
     # 5) 罪案恐怖主义无领袖时不再空索「运动领袖」
     sig_cr_no = PE.extract_magazine_signals(
-        "crime", "perpetrator", {"magazine": {"crime": {"crime_type": "恐怖主义袭击"}}},
+        "crime", "perpetrator", {"magazine": {"crime": {"crime_type": "terrorism"}}},
         "犯罪嫌疑人参与的抗议政治运动：废奴主义者领导的废奴运动。",
     )
     brief_cr_no = PE.compose_magazine_brief("crime", "perpetrator", sig_cr_no)

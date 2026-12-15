@@ -397,14 +397,6 @@ def compose_epilogue_bio_brief(*, bio_mode, person, start, end, nodes):
 # 二、报纸专栏：13 板块信号抽取与动态约稿装配
 # ---------------------------------------------------------------------------
 
-_FREE_SPEECH_KEYS = (
-    "law_outlawed_dissent",
-    "law_censorship",
-    "law_right_of_assembly",
-    "law_protected_speech",
-    "law_free_speech",
-)
-
 _NEWSPAPER_PACING_GUIDES = {
     "lean": "本栏实料精悍，笔墨洗练紧致，写足既有筋骨即可自然收束。",
     "standard": "",
@@ -417,9 +409,6 @@ def free_speech_posture(data):
     if not isinstance(data, dict):
         return ""
     fs_law = data.get("free_speech_law")
-    if not fs_law:
-        laws = data.get("laws") or []
-        fs_law = next((l for l in laws if l in _FREE_SPEECH_KEYS), None)
     if not fs_law:
         return ""
     return style.FREE_SPEECH_FLAVOR.get(fs_law, "")
@@ -531,7 +520,7 @@ def extract_newspaper_signals(
         "facts_chars": len(facts),
         "density_tier": newspaper_density_tier(key, len(facts)),
         "press_posture": posture,
-        "has_war": bool(data.get("player_wars") or data.get("war_opponents") or ("交战" in facts)),
+        "has_war": bool(data.get("player_wars") or ("交战" in facts)),
         "has_stalemate": ("拉锯" in facts) or ("僵持" in facts),
         "has_ended_war": ("结束战事" in facts) or ("停战" in facts) or ("已结束" in facts),
         "has_treaties": bool(data.get("treaties")) or ("条约" in facts),
@@ -961,20 +950,16 @@ _CRIME_TYPE_ZH = {
 }
 
 
-def _crime_type_zh(raw_type, raw_ctype=""):
+def _crime_type_zh(raw_type):
     """罪案类型英文键 → 中文案型名; 未知英文键返回空串, 避免英文原键渗入提示词。"""
-    for cand in (raw_type, raw_ctype):
-        s = str(cand or "").strip()
-        if not s:
-            continue
-        if s in _CRIME_TYPE_ZH:
-            return _CRIME_TYPE_ZH[s]
-        if not re.fullmatch(r"[A-Za-z0-9_ -]+", s):
-            return s
+    s = str(raw_type or "").strip()
+    if not s:
+        return ""
+    if s in _CRIME_TYPE_ZH:
+        return _CRIME_TYPE_ZH[s]
+    if not re.fullmatch(r"[A-Za-z0-9_ -]+", s):
+        return s
     return ""
-
-
-_TERROR_CRIME_HINTS = ("恐怖", "刺杀", "炸弹", "冲击政府", "政治绑架", "街头骚乱")
 
 
 def magazine_density_tier(facts_chars):
@@ -1001,13 +986,9 @@ def extract_magazine_signals(
     art_data = m.get(article_key) or {}
     facts = facts or ""
 
-    at_war = data.get("player_at_war")
-    if at_war is None:
-        at_war = m.get("player_at_war")
+    at_war = m.get("player_at_war")
     battles = m.get("battles") or []
-    wars = m.get("player_wars")
-    if wars is None:
-        wars = data.get("player_wars") or []
+    wars = m.get("player_wars") or []
 
     has_law_change = bool(
         data.get("laws_enacted")
@@ -1017,25 +998,20 @@ def extract_magazine_signals(
         or data.get("new_amendments")
     )
 
-    # 罪案专项信号: 优先读取结构化 crime_type / subtype, 旧缓存仅扫案头首行避免误触发
+    # 罪案专项信号: 读取结构化 crime_type / subtype
     raw_ctype = str(art_data.get("crime_type") or "").strip()
     raw_sub = str(art_data.get("subtype") or "").strip()
-    crime_type = _crime_type_zh(art_data.get("type"), raw_ctype)
+    crime_type = _crime_type_zh(raw_ctype)
     oc = art_data.get("outcome") or {}
     sentence = str(oc.get("sentence") or "")
-    first_line = (facts.split("\n", 1)[0] if facts else "")
-    crime_head_blob = f"{crime_type}\n{sentence}\n{first_line}"
+    crime_head_blob = f"{crime_type}\n{sentence}"
     crime_blob = f"{crime_type}\n{sentence}\n{facts}"
 
     is_crime = article_key in _CRIME_ARTICLE_KEYS
-    if raw_ctype:
-        is_terrorism = is_crime and (raw_ctype == "terrorism")
-        is_kidnap = is_crime and (
-            raw_ctype == "kidnapping" or raw_sub == "political_kidnapping"
-        )
-    else:
-        is_terrorism = is_crime and any(k in crime_head_blob for k in _TERROR_CRIME_HINTS)
-        is_kidnap = is_crime and ("绑架" in crime_head_blob)
+    is_terrorism = is_crime and (raw_ctype == "terrorism")
+    is_kidnap = is_crime and (
+        raw_ctype == "kidnapping" or raw_sub == "political_kidnapping"
+    )
     is_nonviolent = is_crime and any(k in crime_head_blob for k in _NONVIOLENT_CRIME_HINTS) and not is_terrorism
     is_serial = is_crime and ("连环" in crime_head_blob)
     is_grave_rob = is_crime and (("盗尸" in crime_head_blob) or ("盗掘" in crime_head_blob))
@@ -1045,7 +1021,7 @@ def extract_magazine_signals(
     has_first_witness = is_crime and ("第一目击者" in facts)
     is_death_penalty = is_crime and (("判处死刑" in crime_blob) or ("死刑" in sentence))
     is_solved = is_crime and not (
-        oc.get("solved") is False or ("悬案" in sentence) or ("尚未破获" in facts) or ("悬而未决" in facts)
+        oc.get("solve_tier") == "unsolved" or ("悬案" in sentence) or ("尚未破获" in facts) or ("悬而未决" in facts)
     )
 
     # 跨国货运分流信号
@@ -1064,15 +1040,6 @@ def extract_magazine_signals(
     mpkg = m.get("migration_pkg") or {}
     vpkg = m.get("voting") or {}
     v_mode = vpkg.get("contrast_mode") or ""
-    if not v_mode and article_key == "voting":
-        if "门槛内外对照" in facts:
-            v_mode = "gate_split"
-        elif "性别门槛对照" in facts:
-            v_mode = "gender_gap"
-        elif "一党制投票日" in facts or "一党制" in facts:
-            v_mode = "single_party"
-        elif "两党阵营对垒" in facts:
-            v_mode = "party_clash"
 
     return {
         "article_key": article_key,
@@ -1132,18 +1099,8 @@ def extract_magazine_signals(
         "cargo_mode": cargo_mode,
         "is_single_batch": is_single_batch,
         "disease_ongoing": disease_ongoing,
-        "service_has_health": (
-            art_data.get("has_health")
-            if art_data.get("has_health") is not None
-            else ("law_no_health_system" not in set(data.get("active_laws") or ())
-                  and "无卫生系统" not in facts)
-        ),
-        "service_has_schools": (
-            art_data.get("has_schools")
-            if art_data.get("has_schools") is not None
-            else ("law_no_schools" not in set(data.get("active_laws") or ())
-                  and "无学校" not in facts)
-        ),
+        "service_has_health": bool(art_data.get("has_health")),
+        "service_has_schools": bool(art_data.get("has_schools")),
         "harbor_sail_only": (
             article_key == "letters"
             and section_key == "harbor"
@@ -1456,9 +1413,7 @@ def compose_magazine_intro_brief(data, n_arts):
     pct = (data.get("fiscal") or {}).get("balance_pct_gdp")
     if isinstance(pct, (int, float)):
         clauses.append("提及国家财政盈余或赤字占GDP比例时，依本期所记数字自然嵌入")
-    at_war = data.get("player_at_war")
-    if at_war is None:
-        at_war = m.get("player_at_war")
+    at_war = m.get("player_at_war")
     if not at_war:
         clauses.append("全篇立足和平年代的日常与社会变迁展开")
     return {
