@@ -218,17 +218,32 @@ def _emigration(states):
     return out
 
 
-def _war_facts(w, player_tag, player_id=None):
-    """一条战争记录 → 程序可用的精简事实（按 country_id 锚定玩家阵营，兼容内战同 TAG 双方）。"""
+def _war_facts(w, player_tag, player_id=None, war_name_map=None):
+    """一条战争记录 → 程序可用的精简事实（按 country_id 锚定玩家阵营，兼容内战同 TAG 双方与战时国名缓存）。"""
     start_y, _m, _d = _date_parts(w.get("start_date"))
     peace_y, _pm, _pd = _date_parts(w.get("peace_date"))
     if peace_y == 1:
         peace_y = None
-    parts = w.get("participants") or []
+    wid = str(w.get("id"))
+    cached_parts = ((war_name_map or {}).get(wid) or {}).get("participants") or {}
+    raw_parts = []
+    for p in (w.get("participants") or []):
+        if not isinstance(p, dict):
+            continue
+        cid = p.get("id")
+        cinfo = cached_parts.get(str(cid)) if cid is not None else None
+        if isinstance(cinfo, dict) and cinfo.get("name"):
+            raw_parts.append(dict(p, name=cinfo["name"]))
+        else:
+            raw_parts.append(p)
+    parts = J.disambiguate_war_participants(
+        raw_parts, dp_initiator=w.get("dp_initiator"), dp_target=w.get("dp_target")
+    )
     me = None
     if player_id is not None:
         me = next((p for p in parts if p.get("id") == player_id), None)
     side = me.get("side") if me else None
+    self_name = (me.get("name") or "") if me else ""
     by_side = w.get("casualties_by_side") or {}
     dead = (w.get("casualties_total") or 0) * 100000
     player_dead = (by_side.get(side) or 0) * 100000 if side else 0
@@ -256,13 +271,16 @@ def _war_facts(w, player_tag, player_id=None):
         others = init
         allies = targ
     return {
-        "id": str(w.get("id")),
+        "id": wid,
         "start": w.get("start_date") or "",
         "start_year": start_y,
         "peace": w.get("peace_date") or "",
         "peace_year": peace_y,
+        "ended": bool(w.get("ended")),
         "player": bool(w.get("player_involved")),
         "civil_war": civil_war,
+        "self_name": self_name,
+        "self_side": side or "",
         "dead": dead,
         "player_dead": player_dead,
         "enemy_dead": max(0.0, dead - player_dead) if player_dead else dead,
@@ -282,19 +300,27 @@ def _subject_map_of(fact):
     return fact.get("subject_map") or {}
 
 
-def _year_facts(data):
+def _year_facts(data, war_name_map=None):
     """单年 raw_*.json → 精简事实 (丢弃原始大字典, 长会话也省内存)。"""
     player_tag = data.get("player_tag") or ""
     player_id = data.get("player_country_id")
     raw_player = data.get("player") or ""
     wars = {}
-    for w in data.get("wars") or []:
+    for w in (data.get("wars") or []):
         if not isinstance(w, dict):
             continue
-        wf = _war_facts(w, player_tag, player_id=player_id)
+        wf = _war_facts(w, player_tag, player_id=player_id, war_name_map=war_name_map)
         old = wars.get(wf["id"])
         if old is None or wf["dead"] >= old["dead"]:
             wars[wf["id"]] = wf
+    for w in (data.get("prev_year_wars") or []):
+        if not isinstance(w, dict):
+            continue
+        wid = str(w.get("id"))
+        if wid in wars:
+            continue
+        wf = _war_facts(w, player_tag, player_id=player_id, war_name_map=war_name_map)
+        wars[wid] = wf
     laws = set(data.get("active_laws") or [])
     states = []
     state_map = {}
@@ -421,12 +447,20 @@ def load_campaign(folder_dir, end_year=None):
         years = [y for y in years if y <= int(end_year)]
     if not years:
         raise ValueError(f"没有逐年数据: {folder_dir}")
+    # 离线加载/回建战时国名缓存，确保跨年合并的已结束内战保留进行中时的真实国名
+    war_name_map = {}
+    try:
+        from journal_save import rebuild_war_names_cache_from_dir
+        cache = rebuild_war_names_cache_from_dir(os.path.join(folder_dir, "data"), persist=True)
+        war_name_map = (cache or {}).get("wars") or {}
+    except Exception:
+        war_name_map = {}
     facts = {}
     for y in years:
         data = _load_json(os.path.join(folder_dir, "data", f"raw_{y}.json"))
         if not isinstance(data, dict):
             continue
-        facts[y] = _year_facts(data)
+        facts[y] = _year_facts(data, war_name_map=war_name_map)
     years = sorted(facts)
     first, last = facts[years[0]], facts[years[-1]]
     folder = os.path.basename(os.path.normpath(folder_dir))
@@ -557,17 +591,35 @@ def periodize(camp):
 # ---------------------------------------------------------------------------
 
 def all_wars(camp):
-    """会话内出现过的全部战争, 同一战事取伤亡最完整的一条, 并记录实际活跃末年 last_year。"""
+    """会话内出现过的全部战争, 同一战事取伤亡最完整的一条, 并记录实际活跃末年 last_year。
+    内战战时名优先保留进行中 (ended=False) 年份记录的 self_name 与 opponents,
+    不被战后改名年份的 merged 记录覆盖。"""
     seen = {}
     last_seen = {}
     for y in camp["years"]:
         for w in camp["facts"][y]["wars"]:
             wid = w["id"]
-            if y > last_seen.get(wid, 0):
+            if not w.get("ended") and y > last_seen.get(wid, 0):
                 last_seen[wid] = y
+            elif wid not in last_seen:
+                last_seen[wid] = w.get("peace_year") or w.get("start_year") or y
             old = seen.get(wid)
-            if old is None or w["dead"] >= old["dead"]:
+            if old is None:
                 seen[wid] = dict(w)
+            else:
+                # 优先保留进行中记录的战时双方名称；更新伤亡/花费/和约年
+                keep_names = (not old.get("ended")) and bool(w.get("ended"))
+                if w["dead"] >= old["dead"] or (old.get("ended") and not w.get("ended")):
+                    merged = dict(w)
+                    if keep_names:
+                        merged["self_name"] = old.get("self_name") or merged.get("self_name")
+                        merged["opponents"] = old.get("opponents") or merged.get("opponents")
+                        merged["allies"] = old.get("allies") or merged.get("allies")
+                        merged["civil_war"] = old.get("civil_war") or merged.get("civil_war")
+                    if old.get("peace_year") and not merged.get("peace_year"):
+                        merged["peace_year"] = old["peace_year"]
+                        merged["peace"] = old.get("peace") or ""
+                    seen[wid] = merged
     out = []
     for wid, w in seen.items():
         if w.get("peace_year"):
@@ -659,15 +711,23 @@ def _event_rows(camp):
             if _date_parts(date)[0] == cur and (a in my_names or b in my_names):
                 other = b if a in my_names else a
                 rows.append((cur, "外交", f"与{other}签订《{name}》", 1))
+    def _war_event_phrase(w, y, is_peace=False):
+        opp = _join(w["opponents"], 3)
+        if not w.get("civil_war"):
+            return f"与{opp}{'停战' if is_peace else '开战'}"
+        verb = "结束内战" if is_peace else "爆发内战"
+        self_nm = w.get("self_name") or ""
+        fy = facts.get(y) or {}
+        year_names = {n for n in (fy.get("player"), fy.get("full_name"), camp.get("full_name")) if n}
+        if self_nm and (self_nm not in year_names or any(o in year_names for o in (w.get("opponents") or []))):
+            return f"{self_nm}与{opp}{verb}"
+        return f"与{opp}{verb}"
+
     for w in wars:
         if w["player"] and w["start_year"]:
-            opp = _join(w["opponents"], 3)
-            verb = "爆发内战" if w.get("civil_war") else "开战"
-            rows.append((w["start_year"], "战争", f"与{opp}{verb}", 0))
+            rows.append((w["start_year"], "战争", _war_event_phrase(w, w["start_year"], is_peace=False), 0))
         if w["player"] and w["peace_year"]:
-            opp = _join(w["opponents"], 3)
-            verb = "结束内战" if w.get("civil_war") else "停战"
-            rows.append((w["peace_year"], "战争", f"与{opp}{verb}", 0))
+            rows.append((w["peace_year"], "战争", _war_event_phrase(w, w["peace_year"], is_peace=True), 0))
     for y in years:
         for o in facts[y]["epidemic"]["outbreaks"]:
             if o["since"] == y:
@@ -1071,9 +1131,17 @@ def _war_lines(camp, period):
         else:
             span = f"{s} 年起"
         tag_txt = "（内战）" if w.get("civil_war") else ""
+        self_nm = w.get("self_name") or ""
+        fs = camp["facts"].get(s) or camp["first"]
+        ref_names = {n for n in (fs.get("player"), fs.get("full_name"), camp.get("full_name")) if n}
+        if w.get("civil_war") and self_nm and (
+                self_nm not in ref_names or any(o in ref_names for o in (w.get("opponents") or []))):
+            party_col = f"我方（{self_nm}）对 {_join(w['opponents'], 4)}"
+        else:
+            party_col = f"对手：{_join(w['opponents'], 4)}"
         lines.append(
-            f"{span}{tag_txt}｜对手：{_join(w['opponents'], 4)}｜我国阵亡 {_fmt_people(w['player_dead'])}，"
-            f"对方 {_fmt_people(w['enemy_dead'])}｜耗资 {_fmt_money(camp['facts'].get(s) or camp['first'], cost)}"
+            f"{span}{tag_txt}｜{party_col}｜我国阵亡 {_fmt_people(w['player_dead'])}，"
+            f"对方 {_fmt_people(w['enemy_dead'])}｜耗资 {_fmt_money(fs, cost)}"
             f"｜参战方 {w['participant_count']} 国")
     return "\n".join(lines)
 
@@ -2314,10 +2382,15 @@ def life_nodes(camp, person, bio_mode=None):
             role = "军人" if person["father_job"] in ("军人", "军官") else "战时民众"
             ev = ("随征兵名册入伍" if role == "军人"
                   else f"战事起后，{person['place']}的{wp_at(age)}与市集随之紧绷，亲历征发与物价波动")
+            if w.get("civil_war") and w.get("self_name"):
+                war_link = (f"{w['start_year']} 年{w['self_name']}与{_join(w['opponents'], 2)}爆发内战，"
+                            f"我国阵亡 {_fmt_people(w['player_dead'])}")
+            else:
+                war_link = (f"{w['start_year']} 年与{_join(w['opponents'], 2)}开战，"
+                            f"我国阵亡 {_fmt_people(w['player_dead'])}")
             add(age, person["place"], role,
                 ev,
-                f"{w['start_year']} 年与{_join(w['opponents'], 2)}开战，我国阵亡 "
-                f"{_fmt_people(w['player_dead'])}",
+                war_link,
                 "wars", "压时代")
             break
     for y in camp["years"]:

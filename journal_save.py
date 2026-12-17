@@ -545,6 +545,23 @@ def _company_display_names_map(melted, loc=None):
     return out
 
 
+_REVOLT_DYN_KEY_KW = (
+    "revolt", "uprising", "secession", "civil_war", "rebellion", "revolutionary",
+)
+_REVOLT_NAME_KW = ("起义", "叛乱", "革命军", "反叛")
+
+
+def _is_revolt_dyn_name(dyn_key, resolved_name=None):
+    """判定动态国名是否属于内战/叛乱/分离派专有名称（不得污染共享 tag_names）。"""
+    dk = (dyn_key or "").lower()
+    if any(k in dk for k in _REVOLT_DYN_KEY_KW):
+        return True
+    rn = resolved_name or ""
+    if any(k in rn for k in _REVOLT_NAME_KW):
+        return True
+    return False
+
+
 def load_current_country_names(data, index=None):
     """加载 {TAG: 当前中文名}: 默认本地化名 + 存档中 dynamic_name 覆盖。
     存档国家对象带 dynamic_name.dynamic_country_name (如 dyn_c_great_qing),
@@ -558,13 +575,26 @@ def load_current_country_names(data, index=None):
     if index is None:
         index, _, _ = _build_indexes(data)
     loc = _load_loc_all()
-    for entry in index.values():
+    # 统计同 TAG 活跃国家数: 内战分裂时同 TAG 会并存母国与叛军,
+    # 叛乱动态名只应作用于自身 cid, 不得覆写共享 names[tag] 污染母国名。
+    tag_cids = {}
+    for cid, entry in index.items():
+        tag = entry.get("definition")
+        if tag:
+            tag_cids.setdefault(tag, []).append(cid)
+    for cid, entry in sorted(index.items(), key=lambda kv: kv[0] if isinstance(kv[0], int) else 0):
         tag = entry.get("definition")
         dyn_key = entry.get("dyn_name")
         if not entry.get("is_main_tag"):
             continue
         if tag and dyn_key and loc.get(dyn_key):
-            names[tag] = _resolve_country_dyn_name(tag, dyn_key, loc) or names[tag]
+            resolved = _resolve_country_dyn_name(tag, dyn_key, loc)
+            if not resolved or _is_revolt_dyn_name(dyn_key, resolved):
+                continue
+            same_cids = [c for c in (tag_cids.get(tag) or []) if isinstance(c, int)]
+            if len(same_cids) > 1 and cid != min(same_cids):
+                continue
+            names[tag] = resolved
     # 特许公司附庸国: 公司名覆盖 (须在 D00 兜底之前, 且仅对有有效 founding_company 者;
     # V3 存档中非公司国写入无符号 32 位哨兵 4294967295, 必须过滤)
     fc_ids = {entry.get("founding_company")
@@ -8027,7 +8057,7 @@ def parse_battles(data, player_id=None, wars=None, zh=None, gp_ids=None, ctx=Non
 
     chars = _character_index(data, commander_ids, ctx=ctx)
 
-    def _side(d, prefix):
+    def _side(d, prefix, war_cid_names=None):
         if not d:
             return None
         ch = chars.get(d.get("commander"))
@@ -8065,10 +8095,11 @@ def parse_battles(data, player_id=None, wars=None, zh=None, gp_ids=None, ctx=Non
         dead, wounded, demoralized = _sum_stats(d.get("statistics"))
         cond = d.get("battle_condition")
         cond_zh = loc.get(cond) if isinstance(cond, str) and cond else None
+        cname = ((war_cid_names or {}).get(cid) or zh.get(cid)) if cid is not None else None
 
         return {
             "country_id": cid,
-            "country": zh.get(cid) if cid is not None else None,
+            "country": cname,
             "commander": (ch or {}).get("name"),
             "commander_home": (ch or {}).get("home_region"),
             "formation": d.get("formation"),
@@ -8090,6 +8121,11 @@ def parse_battles(data, player_id=None, wars=None, zh=None, gp_ids=None, ctx=Non
         }
 
     for bid, obj, atk, dfd, occ, place, place_key, war, pi, hgp, _pids in pending:
+        war_cid_names = {
+            p.get("id"): p.get("name")
+            for p in ((war or {}).get("participants") or [])
+            if isinstance(p, dict) and p.get("id") is not None and p.get("name")
+        }
         entry = {
             "id": bid,
             "type": obj.get("type"),
@@ -8100,8 +8136,8 @@ def parse_battles(data, player_id=None, wars=None, zh=None, gp_ids=None, ctx=Non
             "start_date": obj.get("start_date"),
             "end_date": obj.get("end_date"),
             "status": obj.get("status"),
-            "attacker": _side(atk, "attacker"),
-            "defender": _side(dfd, "defender"),
+            "attacker": _side(atk, "attacker", war_cid_names),
+            "defender": _side(dfd, "defender", war_cid_names),
             "occupation": occ,
             "captured_provinces": obj.get("num_captured_provinces"),
             "player_involved": bool(pi),
@@ -8200,7 +8236,7 @@ def parse_naval_battles(data, player_id=None, wars=None, zh=None, gp_ids=None, c
                     total += n
         return total if total else None
 
-    def _side(d, rec_side, condition):
+    def _side(d, rec_side, condition, war_cid_names=None):
         if not d:
             return None
         ch = chars.get(d.get("commander"))
@@ -8208,9 +8244,10 @@ def parse_naval_battles(data, player_id=None, wars=None, zh=None, gp_ids=None, c
         init_size = (d.get("initial_battle_size") or {}).get("script_value_data_result")
         cond_key = condition.get("type") if isinstance(condition, dict) else (condition if isinstance(condition, str) else None)
         cond_zh = loc.get(cond_key) if cond_key else None
+        cname = ((war_cid_names or {}).get(cid) or zh.get(cid)) if cid is not None else None
         return {
             "country_id": cid,
-            "country": zh.get(cid) if cid is not None else None,
+            "country": cname,
             "commander": (ch or {}).get("name"),
             "commander_home": (ch or {}).get("home_region"),
             "formation": d.get("formation"),
@@ -8233,6 +8270,11 @@ def parse_naval_battles(data, player_id=None, wars=None, zh=None, gp_ids=None, c
     for bid, obj, atk, dfd, place, place_key, war, rec, pi, hgp, _pids in pending:
         ra = (rec.get("attacker") or {}) if isinstance(rec, dict) else {}
         rd = (rec.get("defender") or {}) if isinstance(rec, dict) else {}
+        war_cid_names = {
+            p.get("id"): p.get("name")
+            for p in ((war or {}).get("participants") or [])
+            if isinstance(p, dict) and p.get("id") is not None and p.get("name")
+        }
         entry = {
             "id": bid,
             "type": obj.get("type"),
@@ -8243,8 +8285,8 @@ def parse_naval_battles(data, player_id=None, wars=None, zh=None, gp_ids=None, c
             "start_date": rec.get("start_date") if isinstance(rec, dict) else None,
             "end_date": rec.get("end_date") if isinstance(rec, dict) else None,
             "status": obj.get("status"),
-            "attacker": _side(atk, ra, obj.get("battle_condition")),
-            "defender": _side(dfd, rd, obj.get("battle_condition")),
+            "attacker": _side(atk, ra, obj.get("battle_condition"), war_cid_names),
+            "defender": _side(dfd, rd, obj.get("battle_condition"), war_cid_names),
             "occupation": [],
             "captured_provinces": obj.get("num_captured_provinces"),
             "player_involved": bool(pi),
@@ -18403,19 +18445,149 @@ def build_magazine_data(melted, snap, folder, year, ctx=None,
     return data
 
 
+_WAR_NAMES_CACHE_FILE = "war_names_cache.json"
+_PLACEHOLDER_COUNTRY_NAMES = {"地方起义军", "无名国家", "未知国家", "未知", ""}
+
+
+def _is_placeholder_country_name(nm):
+    """判定国名是否为缺失/兜底占位名（裸 TAG 或通用占位词）。"""
+    if not isinstance(nm, str):
+        return True
+    s = nm.strip()
+    if s in _PLACEHOLDER_COUNTRY_NAMES:
+        return True
+    if re.fullmatch(r"D\d{2}", s) or re.fullmatch(r"[A-Z][A-Z0-9]{1,3}", s):
+        return True
+    return False
+
+
+def _war_names_cache_path(data_dir):
+    return os.path.join(data_dir, _WAR_NAMES_CACHE_FILE)
+
+
+def load_war_names_cache(data_dir):
+    """读取会话级战时国名缓存 {wars: {wid: {start_date, civil_war, participants: {cid: {...}}}}}。"""
+    if not data_dir:
+        return {"wars": {}}
+    p = _war_names_cache_path(data_dir)
+    if os.path.exists(p):
+        try:
+            with open(p, "r", encoding="utf-8") as fp:
+                obj = json.load(fp)
+            if isinstance(obj, dict) and isinstance(obj.get("wars"), dict):
+                return obj
+        except Exception:
+            pass
+    return {"wars": {}}
+
+
+def save_war_names_cache(data_dir, cache):
+    if not data_dir or not isinstance(cache, dict):
+        return
+    try:
+        os.makedirs(data_dir, exist_ok=True)
+        with open(_war_names_cache_path(data_dir), "w", encoding="utf-8") as fp:
+            json.dump(cache, fp, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+
+def update_war_names_cache(cache, wars, only_ongoing=True):
+    """把进行中战争的真实参与方战时国名冻结写入缓存（首次锁定真名，战后改名永不覆写）。"""
+    if not isinstance(cache, dict):
+        cache = {"wars": {}}
+    wmap = cache.setdefault("wars", {})
+    changed = False
+    for w in (wars or []):
+        if not isinstance(w, dict):
+            continue
+        if only_ongoing and w.get("ended"):
+            continue
+        wid = w.get("id")
+        if wid is None:
+            continue
+        wkey = str(wid)
+        parts = w.get("participants") or []
+        tags_init = {p.get("definition") for p in parts if isinstance(p, dict)
+                     and p.get("side") == "initiator" and p.get("definition")}
+        tags_targ = {p.get("definition") for p in parts if isinstance(p, dict)
+                     and p.get("side") == "target" and p.get("definition")}
+        is_cw = bool(tags_init & tags_targ)
+        rec = wmap.get(wkey)
+        if not isinstance(rec, dict):
+            rec = {
+                "start_date": w.get("start_date") or "",
+                "civil_war": is_cw,
+                "dp_initiator": w.get("dp_initiator"),
+                "dp_target": w.get("dp_target"),
+                "participants": {},
+            }
+            wmap[wkey] = rec
+            changed = True
+        elif is_cw and not rec.get("civil_war"):
+            rec["civil_war"] = True
+            changed = True
+        pmap = rec.setdefault("participants", {})
+        for p in parts:
+            if not isinstance(p, dict):
+                continue
+            cid = p.get("id")
+            nm = p.get("name")
+            if cid is None or _is_placeholder_country_name(nm):
+                continue
+            ckey = str(cid)
+            old = pmap.get(ckey)
+            if not old or _is_placeholder_country_name(old.get("name")):
+                pmap[ckey] = {
+                    "name": nm,
+                    "definition": p.get("definition") or "",
+                    "side": p.get("side") or "",
+                }
+                changed = True
+    return changed
+
+
+def rebuild_war_names_cache_from_dir(data_dir, persist=True):
+    """离线从既有 raw_*.json 回建战时国名缓存（按年份升序冻结进行中战争真名，零重熔存档）。"""
+    cache = load_war_names_cache(data_dir)
+    if not data_dir or not os.path.isdir(data_dir):
+        return cache
+    raw_files = []
+    for fn in os.listdir(data_dir):
+        m = re.fullmatch(r"raw_(\d{4})\.json", fn)
+        if m:
+            raw_files.append((int(m.group(1)), os.path.join(data_dir, fn)))
+    raw_files.sort()
+    changed = False
+    for _y, path in raw_files:
+        try:
+            with open(path, "r", encoding="utf-8") as fp:
+                d = json.load(fp)
+        except Exception:
+            continue
+        if isinstance(d, dict):
+            if update_war_names_cache(cache, d.get("wars") or [], only_ongoing=True):
+                changed = True
+    if persist and changed and cache.get("wars"):
+        save_war_names_cache(data_dir, cache)
+    return cache
+
+
 def _merge_prev_year_wars(snap, journal_dir, folder):
     """存档层落盘: 生成本年快照时, 把上一年存档中仍在进行的战争并入
     last_year_wars / prev_year_wars, 补回 V3 war_manager 只保留进行中战争
     而丢失的「去年战争」。仅并入报告字段, 不改 wars, 避免影响基于进行中
     战争的列强交战状态等判定。
     上一年存档中仍在进行的战争若已不在本年 war_manager, 说明在本年初已结束,
-    并入时标记 ended=True (和约日期未知), 避免战事专电误报「仍在进行」。"""
+    并入时标记 ended=True (和约日期未知), 避免战事专电误报「仍在进行」。
+    参与者国名优先采用战时国名缓存 (war_names_cache.json) 与上一年战时名,
+    防止内战胜出改回母国名后被次年 cur_cn 覆写为「我打我自己」。"""
     year = snap.get("year")
     if not year:
         return
-    prev_dirs = []
-    if folder:
-        prev_dirs.append(os.path.join(journal_dir, folder, "data"))
+    data_dir = os.path.join(journal_dir, folder, "data") if folder else ""
+    prev_dirs = [data_dir] if data_dir else []
+
     def _norm_country_names(tbl):
         """JSON 往返后 cid 键会变成字符串, 归一化为 int 以便按参与者 cid 查找。"""
         out = {}
@@ -18425,6 +18597,15 @@ def _merge_prev_year_wars(snap, journal_dir, folder):
             except (TypeError, ValueError):
                 out[_k] = _v
         return out
+
+    cache = load_war_names_cache(data_dir) if data_dir else {"wars": {}}
+    cache_dirty = False
+    if data_dir and not cache.get("wars") and os.path.isdir(data_dir):
+        cache = rebuild_war_names_cache_from_dir(data_dir, persist=False)
+        cache_dirty = bool(cache.get("wars"))
+
+    if update_war_names_cache(cache, snap.get("wars") or [], only_ongoing=True):
+        cache_dirty = True
 
     prev_wars = []
     prev_cn, prev_tn = {}, {}
@@ -18442,34 +18623,48 @@ def _merge_prev_year_wars(snap, journal_dir, folder):
         prev_tn = prev.get("tag_names") or {}
         if prev_wars:
             break
+    if prev_wars and update_war_names_cache(cache, prev_wars, only_ongoing=True):
+        cache_dirty = True
+    if cache_dirty and data_dir:
+        save_war_names_cache(data_dir, cache)
     if not prev_wars:
         return
     cur_cn = _norm_country_names(snap.get("country_names"))
     cur_tn = snap.get("tag_names") or {}
+    war_cache_map = cache.get("wars") or {}
 
-    def _resolve_name(p):
-        """跨年合并时按 cid/tag 重新解析参与者中文名: 优先当年名字表,
-        再上一年名字表。"""
+    def _resolve_name(p, wid=None):
+        """跨年合并时按战时名优先解析参与者中文名:
+        1) 战时缓存锁定的真名 → 2) 原战时记录非占位名 → 3) 去年名字表 prev_cn
+        → 4) 当年名字表 cur_cn → 5) 去年/当年 TAG 表。"""
         if not isinstance(p, dict):
             return None
         cid = p.get("id")
         tag = p.get("definition")
+        if wid is not None and cid is not None:
+            cached = ((war_cache_map.get(str(wid)) or {}).get("participants") or {}).get(str(cid))
+            if isinstance(cached, dict) and not _is_placeholder_country_name(cached.get("name")):
+                return cached["name"]
+        orig_nm = p.get("name")
+        if not _is_placeholder_country_name(orig_nm):
+            return orig_nm
         nm = None
         if isinstance(cid, int):
-            nm = cur_cn.get(cid)
-            if not nm:
-                nm = prev_cn.get(cid)
-        if not nm and tag:
-            nm = cur_tn.get(tag)
-            if not nm:
-                nm = prev_tn.get(tag)
-        if nm:
+            nm = prev_cn.get(cid)
+            if _is_placeholder_country_name(nm):
+                nm = cur_cn.get(cid)
+        if _is_placeholder_country_name(nm) and tag:
+            nm = prev_tn.get(tag)
+            if _is_placeholder_country_name(nm):
+                nm = cur_tn.get(tag)
+        if not _is_placeholder_country_name(nm):
             return nm
-        return p.get("name")
+        return orig_nm
 
     # 本年仍在进行的战争 (war_manager 只保留进行中战争)
     ongoing_ids = {w.get("id") for w in (snap.get("wars") or [])
                    if w.get("id") is not None and not w.get("ended")}
+
     def _as_merged(w):
         w2 = dict(w)
         wid = w2.get("id")
@@ -18478,6 +18673,7 @@ def _merge_prev_year_wars(snap, journal_dir, folder):
             w2["ended"] = True
             w2["peace_date"] = None
         return w2
+
     lyw = list(snap.get("last_year_wars") or [])
     lyw_seen = {w.get("id") for w in lyw if w.get("id") is not None}
     for w in prev_wars:
@@ -18489,7 +18685,7 @@ def _merge_prev_year_wars(snap, journal_dir, folder):
             continue
         w2 = _as_merged(w)
         w2["participants"] = [
-            dict(p, name=_resolve_name(p)) if isinstance(p, dict) else p
+            dict(p, name=_resolve_name(p, wid=wid)) if isinstance(p, dict) else p
             for p in ps
         ]
         lyw.append(w2)
@@ -18508,7 +18704,7 @@ def _merge_prev_year_wars(snap, journal_dir, folder):
         ps2 = w2.get("participants") or []
         if ps2:
             w2["participants"] = [
-                dict(p, name=_resolve_name(p)) if isinstance(p, dict) else p
+                dict(p, name=_resolve_name(p, wid=wid)) if isinstance(p, dict) else p
                 for p in ps2
             ]
         pyw.append(w2)

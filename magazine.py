@@ -920,9 +920,13 @@ def _facts_front(m, data):
     if not battles and wars:
         lines.append("本期依战争记录报道我方战事：")
         for w in wars[:2]:
-            ps = [p.get("name") for p in (w.get("participants") or []) if p.get("name")]
+            parties_txt = journal._war_parties_line(w.get("participants") or [])
             status = "已结束" if w.get("ended") else "仍在进行"
-            line = f"- 我国参与的战争：{'、'.join(str(x) for x in ps[:8])}，{status}"
+            if parties_txt:
+                line = f"- 我国参与的战争（{parties_txt}），{status}"
+            else:
+                ps = [p.get("name") for p in (w.get("participants") or []) if p.get("name")]
+                line = f"- 我国参与的战争：{'、'.join(str(x) for x in ps[:8])}，{status}"
             _sd = _fmt_date(w.get("start_date"))
             if _sd and _sd != "未知":
                 line += f"，自{_sd}起"
@@ -1121,19 +1125,45 @@ def _facts_soldier(m, data, peacetime=False):
         wars = m.get("player_wars") or []
         if wars:
             w = wars[0]
-            player = data.get("player")
+            player = data.get("player") or ""
             pid = data.get("player_country_id")
+            ptag = data.get("player_tag") or ""
+            parts = journal.disambiguate_war_participants(
+                w.get("participants") or [],
+                dp_initiator=w.get("dp_initiator"),
+                dp_target=w.get("dp_target"),
+            )
+            me = next((p for p in parts if pid is not None and p.get("id") == pid), None)
+            my_side = me.get("side") if me else None
+            me_name = (me.get("name") or "") if me else ""
             others = []
-            for p in (w.get("participants") or []):
-                nm = p.get("name")
-                if not nm or nm == player:
-                    continue
-                if pid is not None and p.get("id") == pid:
-                    continue
-                others.append(nm)
+            is_cw = False
+            if my_side in ("initiator", "target"):
+                opp_side = "target" if my_side == "initiator" else "initiator"
+                opp_parts = [p for p in parts if p.get("side") == opp_side]
+                is_cw = bool(ptag and any(p.get("definition") == ptag for p in opp_parts))
+                for p in opp_parts:
+                    nm = p.get("name")
+                    if nm:
+                        others.append(nm)
+            else:
+                for p in parts:
+                    if pid is not None and p.get("id") == pid:
+                        continue
+                    nm = p.get("name")
+                    if not nm:
+                        continue
+                    if pid is None and nm == player:
+                        continue
+                    others.append(nm)
             if others:
-                lines.append("我方战争对象：" + "、".join(
-                    dict.fromkeys(str(x) for x in others)) + "。")
+                opp_str = "、".join(dict.fromkeys(str(x) for x in others))
+                if is_cw and me_name and (me_name != player or player in others):
+                    lines.append(f"我方（战时称{me_name}）内战对象：{opp_str}。")
+                elif is_cw:
+                    lines.append(f"我方内战对象：{opp_str}。")
+                else:
+                    lines.append(f"我方战争对象：{opp_str}。")
     ships = m.get("ships") or []
     if (not peacetime and battles
             and battles[0].get("naval") and ships):
@@ -1258,8 +1288,13 @@ def _facts_aftermath(m, data):
     wars = m.get("player_wars") or []
     if wars:
         for w in wars[:2]:
-            parts = list(dict.fromkeys(
-                p.get("name") for p in (w.get("participants") or []) if p.get("name")))
+            w_parts = journal.disambiguate_war_participants(
+                w.get("participants") or [],
+                dp_initiator=w.get("dp_initiator"),
+                dp_target=w.get("dp_target"),
+            )
+            w_eff = dict(w, participants=w_parts)
+            parties_txt = journal._war_parties_line(w_parts)
             bits = []
             cas = w.get("casualties_total")
             wnd = w.get("wounded_total")
@@ -1268,10 +1303,15 @@ def _facts_aftermath(m, data):
             if isinstance(wnd, (int, float)):
                 bits.append(f"负伤约{_fmt_int(wnd * 100000)}人")
             if bits:
-                lines.append(f"- 参战方{'、'.join(str(x) for x in parts[:6])}的战争累计"
-                             + "，".join(bits) + "。")
+                if parties_txt:
+                    lines.append(f"- {parties_txt}一役累计" + "，".join(bits) + "。")
+                else:
+                    parts = list(dict.fromkeys(
+                        p.get("name") for p in w_parts if p.get("name")))
+                    lines.append(f"- 参战方{'、'.join(str(x) for x in parts[:6])}的战争累计"
+                                 + "，".join(bits) + "。")
             sup = journal._war_support_lines(
-                w, journal._save_version_at_least(data, 1, 15))
+                w_eff, journal._save_version_at_least(data, 1, 15))
             if sup:
                 lines.append("- 战争支持：" + "；".join(sup) + "。")
     battles = m.get("battles") or []
@@ -1721,11 +1761,19 @@ def _intro_framework(data):
             f"{BATTLE_STATUS_ZH.get(b.get('status'), '胜负未分')}）。")
     ongoing = [w for w in wars if not w.get("ended")]
     if ongoing:
-        names = list(dict.fromkeys(
-            str(p.get("name")) for w in ongoing
-            for p in (w.get("participants") or []) if p.get("name")))
-        if names:
-            lines.append("我国参与进行中的战争，参战方：" + "、".join(names[:8]) + "。")
+        war_descs = []
+        for w in ongoing[:2]:
+            ptxt = journal._war_parties_line(w.get("participants") or [])
+            if ptxt:
+                war_descs.append(ptxt)
+        if war_descs:
+            lines.append("我国当前正处于战事之中：" + "；".join(war_descs) + "。")
+        else:
+            names = list(dict.fromkeys(
+                str(p.get("name")) for w in ongoing
+                for p in (w.get("participants") or []) if p.get("name")))
+            if names:
+                lines.append("我国参与进行中的战争，参战方：" + "、".join(names[:8]) + "。")
     elif not battles:
         lines.append("本年度国内太平无战事。")
     if data.get("laws_enacted"):

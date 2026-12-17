@@ -1703,6 +1703,78 @@ def _render_territory_change(data, history=None):
         lines.append(f"  - 失去地区共 {len(lost)} 个，其余从略")
     return lines
 
+def _restore_war_names_from_history(wars, history):
+    """用历史年份中该战争仍在进行时的战时参与方名, 纠偏已被旧版 _merge_prev_year_wars
+    覆写为战后国名的存量 raw_*.json 战争记录。"""
+    if not wars or not history:
+        return wars
+    hist_names = {}
+    for h in history:
+        if not isinstance(h, dict):
+            continue
+        for w in (h.get("wars") or []):
+            if not isinstance(w, dict) or w.get("ended"):
+                continue
+            wid = str(w.get("id")) if w.get("id") is not None else None
+            if not wid:
+                continue
+            pmap = hist_names.setdefault(wid, {})
+            for p in (w.get("participants") or []):
+                if not isinstance(p, dict):
+                    continue
+                cid = p.get("id")
+                nm = p.get("name")
+                if cid is not None and nm and cid not in pmap:
+                    pmap[cid] = nm
+    if not hist_names:
+        return wars
+    out = []
+    for w in wars:
+        wid = str(w.get("id")) if isinstance(w, dict) and w.get("id") is not None else None
+        pmap = hist_names.get(wid) if wid else None
+        if not pmap:
+            out.append(w)
+            continue
+        w2 = dict(w)
+        w2["participants"] = [
+            dict(p, name=pmap[p["id"]]) if isinstance(p, dict) and p.get("id") in pmap else p
+            for p in (w.get("participants") or [])
+        ]
+        out.append(w2)
+    return out
+
+
+def disambiguate_war_participants(participants, dp_initiator=None, dp_target=None):
+    """内战同名兜底消歧: 若发起方与应战方出现完全相同的国名, 按阵营标注
+    「（革命派）」与「（旧政府）」, 杜绝「X与X开战 / X与X爆发内战」。"""
+    if not participants:
+        return []
+    init_names = {
+        country_display_name(p.get("name"), p.get("definition"))
+        for p in participants if isinstance(p, dict) and p.get("side") == "initiator"
+    }
+    targ_names = {
+        country_display_name(p.get("name"), p.get("definition"))
+        for p in participants if isinstance(p, dict) and p.get("side") == "target"
+    }
+    collide = {n for n in (init_names & targ_names) if n}
+    if not collide:
+        return list(participants)
+    out = []
+    for p in participants:
+        if not isinstance(p, dict):
+            out.append(p)
+            continue
+        nm = country_display_name(p.get("name"), p.get("definition"))
+        side = p.get("side")
+        if nm in collide and side in ("initiator", "target"):
+            tag_suf = "（革命派）" if side == "initiator" else "（旧政府）"
+            out.append(dict(p, name=f"{nm}{tag_suf}"))
+        else:
+            out.append(p)
+    return out
+
+
 def _merged_last_year_wars(data, history):
     """去年战争: 当前存档记录 + 上一年存档中仍在进行的战争(按 id 去重)。
     V3 存档的 war_manager 只保留仍在进行的战争, 去年开打但在今年存档前已
@@ -1723,6 +1795,7 @@ def _merged_last_year_wars(data, history):
             wars.append(w2)
             if wid is not None:
                 seen.add(wid)
+    wars = _restore_war_names_from_history(wars, history)
     # 本年仍在进行的战争 = data["wars"] (war_manager 只保留进行中战争)
     if data.get("wars") is not None:
         ongoing = {w.get("id") for w in data["wars"] if w.get("id") is not None}
@@ -1745,6 +1818,7 @@ def _merged_prev_year_player_wars(data, history):
             wars.append(w)
             if wid is not None:
                 seen.add(wid)
+    wars = _restore_war_names_from_history(wars, history)
     if data.get("wars") is not None:
         ongoing = {w.get("id") for w in data["wars"] if w.get("id") is not None}
         wars = [_mark_merged_ended(w, ongoing) for w in wars]
@@ -1766,6 +1840,7 @@ def _war_parties_line(participants):
     """把一场战争的参战方拼成直接句式：发起方与应战方之间用「与」连接, 同侧用顿号。
     例如「布拉克纳与大不列颠开战」；有无法判定阵营的参战方时附加「（另有…参战）」；
     无 side 数据时退化为顿号名单 + 「交战」。"""
+    participants = disambiguate_war_participants(participants)
     named = []
     for p in (participants or []):
         if not isinstance(p, dict):
@@ -2050,11 +2125,18 @@ def render_overview(data, history=None):
     player_tag = data.get("player_tag")
     player_wars = sorted(_merged_prev_year_player_wars(data, history),
                          key=lambda x: str(x.get("start_date") or ""))
+    cur_player_names = {n for n in (data.get("player"), full) if n}
     for w in player_wars:
-        parts = w.get("participants") or []
+        parts = disambiguate_war_participants(
+            w.get("participants") or [],
+            dp_initiator=w.get("dp_initiator"),
+            dp_target=w.get("dp_target"),
+        )
         me_part = None
         if player_id is not None:
             me_part = next((p for p in parts if p.get("id") == player_id), None)
+        me_name = (country_display_name(me_part.get("name"), me_part.get("definition"))
+                   if me_part else "")
         player_side = me_part.get("side") if me_part else None
         opps = []
         is_civil_war = False
@@ -2079,7 +2161,13 @@ def render_overview(data, history=None):
             suffix = f"，已于{pz}结束" if pz else "，已结束"
         if opps:
             verb = "爆发内战" if is_civil_war else "交战"
-            L.append(f"- 我国于{start}与{'、'.join(opps)}{verb}{suffix}")
+            if is_civil_war and me_name and (
+                    me_name not in cur_player_names
+                    or any(o in cur_player_names for o in opps)):
+                subj = f"我国（战时称{me_name}）"
+            else:
+                subj = "我国"
+            L.append(f"- {subj}于{start}与{'、'.join(opps)}{verb}{suffix}")
         elif start:
             L.append(f"- 我国于{start}参战{suffix}")
     ended = [e for e in (data.get("events") or []) if e.get("kind") == "war_end"]
@@ -2175,10 +2263,18 @@ def war_goal_lines(goals, limit=10):
                     used.add(j)
                     a = g.get("holder_zh") or "一方"
                     b = g.get("target_zh") or "另一方"
-                    lines.append(_with_status(g, f"{a}与{b}互求吞并"))
+                    if a == b and g.get("holder") != g.get("target"):
+                        lines.append(_with_status(g, f"{a}（两派）互求吞并"))
+                    else:
+                        lines.append(_with_status(g, f"{a}与{b}互求吞并"))
                     break
             else:
-                lines.append(_with_status(g, g.get("nl") or "未知"))
+                nl_txt = g.get("nl") or "未知"
+                a = g.get("holder_zh") or ""
+                b = g.get("target_zh") or ""
+                if a and a == b and g.get("holder") != g.get("target"):
+                    nl_txt = f"{a}（一方）要求吞并{b}（另一方）"
+                lines.append(_with_status(g, nl_txt))
         else:
             key = (g.get("war"), g.get("type"), g.get("holder"),
                    g.get("target"), g.get("status"))
@@ -2253,7 +2349,13 @@ def render_war(data, history=None):
     for g in (data.get("war_goals") or []):
         by_war.setdefault(str(g.get("war")), []).append(g)
     for w in wars:
-        parties = _war_parties_line(w.get('participants') or [])
+        w_parts = disambiguate_war_participants(
+            w.get("participants") or [],
+            dp_initiator=w.get("dp_initiator"),
+            dp_target=w.get("dp_target"),
+        )
+        w = dict(w, participants=w_parts)
+        parties = _war_parties_line(w_parts)
         if w.get('ended'):
             pz = w.get('peace_date')
             pz_cn = fmt_cn_date(pz) if pz and pz != "1.1.1" else None

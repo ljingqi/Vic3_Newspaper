@@ -815,6 +815,93 @@ def test_marginal_ig_and_pop_fuzzy_quantifiers():
     check(ri["is_female"] is True and ri["title"] == "女王", f"梅里纳女王头衔应为女王: {ri}")
 
 
+def test_civil_war_wartime_name_cache():
+    import json
+    import shutil
+    import tempfile
+    import epilogue as E
+    import journal_save as js
+    import magazine as M
+
+    # 1. _merge_prev_year_wars 冻结战时名，不被战后改回母国名的 cur_cn 覆写
+    tmp = tempfile.mkdtemp(prefix="v3j_cwcache_")
+    try:
+        ddir = os.path.join(tmp, "德川幕府", "data")
+        os.makedirs(ddir, exist_ok=True)
+        w_cw = {
+            "id": "33554445", "start_date": "1858.6.14", "peace_date": "1.1.1",
+            "ended": False, "player_involved": True,
+            "casualties_total": 1.211,
+            "casualties_by_side": {"initiator": 0.451, "target": 0.760},
+            "costs_by_side": {"initiator": 191807.73, "target": 148240.9},
+            "total_cost": 340048.63,
+            "dp_initiator": 33554496, "dp_target": 18,
+            "participants": [
+                {"id": 33554496, "definition": "JAP", "name": "萨长同盟", "side": "initiator", "primary": True, "rank": "minor_power"},
+                {"id": 18, "definition": "JAP", "name": "日本帝国", "side": "target", "primary": True, "rank": "great_power"},
+                {"id": 160, "definition": "KOR", "name": "朝鲜", "side": "target", "primary": False, "rank": "minor_power"},
+            ],
+        }
+        with open(os.path.join(ddir, "raw_1859.json"), "w", encoding="utf-8") as f:
+            json.dump({
+                "year": 1859, "player": "萨长同盟", "player_country_id": 33554496, "player_tag": "JAP",
+                "wars": [w_cw], "country_names": {"33554496": "萨长同盟", "18": "日本帝国", "160": "朝鲜"},
+                "tag_names": {"JAP": "日本帝国", "KOR": "朝鲜"},
+            }, f, ensure_ascii=False)
+        snap60 = {
+            "year": 1860, "player": "日本帝国", "player_country_id": 33554496, "player_tag": "JAP",
+            "wars": [], "last_year_wars": [], "prev_year_wars": [],
+            "country_names": {"33554496": "日本帝国", "160": "朝鲜"},
+            "tag_names": {"JAP": "日本帝国", "KOR": "朝鲜"},
+        }
+        js._merge_prev_year_wars(snap60, tmp, "德川幕府")
+        pyw = snap60["prev_year_wars"]
+        check(len(pyw) == 1, f"1860 应合并回内战: {pyw}")
+        pnames = {p["id"]: p["name"] for p in pyw[0]["participants"]}
+        check(pnames.get(33554496) == "萨长同盟" and pnames.get(18) == "日本帝国",
+              f"战时名应保持萨长同盟 vs 日本帝国, 实得: {pnames}")
+        cache = js.load_war_names_cache(ddir)
+        check(cache["wars"]["33554445"]["participants"]["33554496"]["name"] == "萨长同盟",
+              f"war_names_cache.json 未锁定战时名: {cache}")
+
+        # 2. 报纸头版 & 战事专电不再出现「我打我自己」
+        d60 = {
+            "year": 1860, "date": "1860.6.1", "player": "日本帝国", "player_full": "日本帝国",
+            "player_country_id": 33554496, "player_tag": "JAP", "govt": "帝国", "govt_key": "gov_empire",
+            "capital": "东京", "gdp": 50000000, "pop": 41000000, "sol": 10.0, "literacy": "65%",
+            "currency": "两", "wars": [], "prev_year_wars": pyw, "last_year_wars": snap60["last_year_wars"],
+        }
+        ov = journal.render_overview(d60, [])
+        check("我国（战时称萨长同盟）于1858年6月14日与日本帝国爆发内战" in ov, f"报纸头版未注明战时国名: {ov}")
+        wr = journal.render_war(d60, [])
+        check("萨长同盟与日本帝国开战" in wr and "日本帝国与日本帝国" not in wr, f"报纸战事专电异常: {wr}")
+
+        # 3. 杂志不再误删同名对手，且按阵营呈现双方
+        md = {"player_wars": pyw, "battles": [], "soldiers": [], "civilians": [], "formations": [], "war_states": []}
+        sol_txt = M._facts_soldier(md, d60, peacetime=False)
+        check("我方（战时称萨长同盟）内战对象：日本帝国、朝鲜" in sol_txt, f"杂志士兵板块异常: {sol_txt}")
+        aft_txt = M._facts_aftermath(md, d60)
+        check("萨长同盟与日本帝国、朝鲜开战" in aft_txt, f"杂志战后板块异常: {aft_txt}")
+
+        # 4. 封档总评内战事件与战事块写明双方战时国号
+        wf = E._war_facts(pyw[0], "JAP", player_id=33554496)
+        check(wf["civil_war"] is True and wf["self_name"] == "萨长同盟", f"epilogue _war_facts 缺 self_name: {wf}")
+
+        # 5. 同名闪击内战兜底消歧 & 叛乱名判定
+        dis = journal.disambiguate_war_participants([
+            {"id": 2, "definition": "JAP", "name": "日本帝国", "side": "initiator"},
+            {"id": 1, "definition": "JAP", "name": "日本帝国", "side": "target"},
+        ])
+        check(dis[0]["name"] == "日本帝国（革命派）" and dis[1]["name"] == "日本帝国（旧政府）",
+              f"同名兜底消歧失败: {dis}")
+        check(js._is_revolt_dyn_name("generic_revolt_peasants", "农民起义") is True,
+              "叛乱动态名判定应为 True")
+        check(js._is_revolt_dyn_name("dyn_c_great_qing", "大清") is False,
+              "正常动态国名不应误判为叛乱")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main():
     for fn in (test_empty_diplo, test_section_header_once, test_full_name_dedup,
                test_history_table, test_ownership_skip, test_migration_lines,
@@ -834,7 +921,8 @@ def main():
                test_labour_suffrage_civil_war_and_regen,
                test_mapi_state_local_prices,
                test_macro_wan_formatting,
-               test_marginal_ig_and_pop_fuzzy_quantifiers):
+               test_marginal_ig_and_pop_fuzzy_quantifiers,
+               test_civil_war_wartime_name_cache):
         print(f"[{fn.__name__}]")
         fn()
     if FAIL:
