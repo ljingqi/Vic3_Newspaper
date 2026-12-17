@@ -698,6 +698,29 @@ def test_civil_war_and_name_timeline():
           f"尾声约稿未锚定起止国号: {outro_m[1]['content']}")
 
 
+def test_derived_history_blocks():
+    print("[12] 史书衍生史料块（政局/破产/股指/外交/城市化/结构转折）")
+    tok_dir = os.path.join(ROOT, "output", "德川幕府")
+    if os.path.isdir(tok_dir):
+        camp = E.load_campaign(tok_dir)
+        ps = E.periodize(camp)
+        _sh, vols = E.build_materials(camp, ps)
+        v3_sec = vols[ps[-1]["no"]]["sections_block"]
+        for needle in ("【结构转折提要】", "【政局与权力变迁】", "【金融、物价与实业】",
+                       "【外交格局】", "【地方、城市化与治理】",
+                       "宣布破产", "全国大选", "1540.37万票", "尊王攘夷运动",
+                       "萨长同盟与日本帝国、朝鲜爆发内战", "第3列强", "战争目的："):
+            check(needle in v3_sec, f"德川第三卷缺关键衍生史料「{needle}」")
+        check("1858｜战争｜与日本帝国" not in v3_sec, "内战编年不应再出现我打我自己")
+        # 联盟集合去重检查（第二卷 1841/1842/1845 同为大名+武士+寺社）
+        v2_sec = vols[ps[1]["no"]]["sections_block"]
+        check("1842年大名、寺社、武士" not in v2_sec, f"同执政联盟不应因顺位微调重复列出: {v2_sec[:400]}")
+        app = "\n".join(E._appendix(camp))
+        check("列强位次" in app and "股指" in app and "通胀" in app, "附二国情统计应自动扩充通胀/股指/列强位次列")
+    else:
+        print("      跳过: output/德川幕府 不存在")
+
+
 def main():
     test_periodize()
     test_ticks()
@@ -716,6 +739,7 @@ def main():
     test_real_session()
     test_territory_code_diff()
     test_civil_war_and_name_timeline()
+    test_derived_history_blocks()
     print()
     if FAIL:
         print(f"共 {len(FAIL)} 项失败")

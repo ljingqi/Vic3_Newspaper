@@ -23,7 +23,7 @@ import prompt_engine as PE
 import style
 
 KIND_DIR = "封档总评"
-EVENT_CAP = 15            # 单卷事件账本上限
+EVENT_CAP = 22            # 单卷事件账本上限
 TIMELINE_CAP = 40         # 同龄人国史时间线行数上限
 BIO_MIN_SPAN = 25         # 达到此年数写完整一生
 BIO_SHORT_SPAN = 10       # 低于此年数只写童年片段
@@ -300,6 +300,46 @@ def _subject_map_of(fact):
     return fact.get("subject_map") or {}
 
 
+_MAJOR_PACT_ZH = {
+    "alliance": "同盟",
+    "defensive_pact": "防御协定",
+    "customs_union": "关税同盟",
+    "trade_agreement": "通商协定",
+    "rivalry": "宿敌",
+    "embargo": "贸易禁运",
+    "foreign_investment_rights": "投资权协定",
+}
+_INSTITUTION_ZH = {
+    "institution_police": "警察机构",
+    "institution_schools": "教育机构",
+    "institution_health_system": "公共卫生",
+    "institution_social_security": "社会保障",
+    "institution_workplace_safety": "劳工安全",
+    "institution_colonial_affairs": "殖民事务",
+    "institution_home_affairs": "内务治安",
+}
+
+
+def _ig_zh(g):
+    """利益集团对象 → 中文显示名（优先 IG_NAMES，兜底原名）。"""
+    if not isinstance(g, dict):
+        return ""
+    nm = g.get("name") or ""
+    defn = g.get("definition") or ""
+    return J.IG_NAMES.get(nm) or J.IG_NAMES.get(defn) or nm
+
+
+def _float_or_none(v):
+    if isinstance(v, (int, float)):
+        return float(v)
+    if isinstance(v, str):
+        try:
+            return float(v.strip().rstrip("%"))
+        except ValueError:
+            return None
+    return None
+
+
 def _year_facts(data, war_name_map=None):
     """单年 raw_*.json → 精简事实 (丢弃原始大字典, 长会话也省内存)。"""
     player_tag = data.get("player_tag") or ""
@@ -324,6 +364,7 @@ def _year_facts(data, war_name_map=None):
     laws = set(data.get("active_laws") or [])
     states = []
     state_map = {}
+    state_details = []
     for s in (data.get("states") or []):
         if not isinstance(s, dict):
             continue
@@ -333,6 +374,21 @@ def _year_facts(data, war_name_map=None):
         states.append(sname)
         code = J.state_region_code(s, data) or sname
         state_map[code] = sname
+        inc_raw = s.get("incorporation")
+        if isinstance(inc_raw, bool):
+            inc_val = 1.0 if inc_raw else 0.0
+        elif isinstance(inc_raw, (int, float)):
+            inc_val = float(inc_raw)
+        else:
+            inc_val = 1.0
+        state_details.append({
+            "name": sname,
+            "code": code,
+            "incorporation": inc_val,
+            "pollution": float(s.get("pollution") or 0.0),
+            "devastation": float(s.get("devastation") or 0.0),
+            "top_culture": s.get("top_culture") or "",
+        })
     subjects = []
     subject_map = {}
     for s in (data.get("subjects") or []):
@@ -370,6 +426,176 @@ def _year_facts(data, war_name_map=None):
         full_name = computed_full
     else:
         full_name = data.get("player_full") or computed_full or raw_player
+
+    # 利益集团与执政联盟
+    igs = []
+    for g in (data.get("interest_groups") or []):
+        if not isinstance(g, dict):
+            continue
+        gname = _ig_zh(g)
+        if not gname:
+            continue
+        igs.append({
+            "name": gname,
+            "definition": g.get("definition") or "",
+            "clout": round(float(g.get("clout_pct") or 0.0), 1),
+            "in_gov": bool(g.get("in_government")),
+            "marginal": bool(g.get("is_marginal")),
+            "leader": g.get("leader_name") or "",
+            "ideology": g.get("leader_ideology") or "",
+            "party": g.get("party_zh") or "",
+        })
+    igs.sort(key=lambda x: -x["clout"])
+
+    # 全国大选
+    el_raw = data.get("election") or {}
+    election = None
+    if isinstance(el_raw, dict) and el_raw.get("parties"):
+        eparties = []
+        for ep in el_raw.get("parties") or []:
+            if isinstance(ep, dict) and ep.get("name"):
+                eparties.append((ep["name"], float(ep.get("votes") or 0.0)))
+        eparties.sort(key=lambda x: -x[1])
+        if eparties:
+            election = {
+                "date": el_raw.get("last_election") or "",
+                "total_votes": float(el_raw.get("total_votes") or sum(v for _, v in eparties)),
+                "parties": eparties,
+            }
+
+    # 政治运动（保留高能或酝酿内战的运动）
+    movements = []
+    for mv in (data.get("political_movements") or []):
+        if not isinstance(mv, dict) or not mv.get("name"):
+            continue
+        cw = mv.get("civil_war") if isinstance(mv.get("civil_war"), dict) else None
+        rad = _float_or_none(mv.get("radicalism")) or 0.0
+        act = _float_or_none(mv.get("activism")) or 0.0
+        cw_prog = _float_or_none(cw.get("progress")) if cw else None
+        if cw or rad >= 0.35 or act >= 0.25 or act >= 25:
+            movements.append({
+                "name": mv.get("name"),
+                "type": mv.get("type") or "",
+                "ideology": mv.get("ideology") or "",
+                "radicalism": rad,
+                "activism": act,
+                "cw_type": (cw.get("type") or "") if cw else "",
+                "cw_progress": cw_prog,
+            })
+
+    # 国家破产
+    bk_raw = data.get("bankruptcy")
+    bankruptcy = None
+    if isinstance(bk_raw, dict) and (bk_raw.get("active") or bk_raw.get("declared_this_year") or bk_raw.get("in_default")):
+        bankruptcy = {
+            "active": bool(bk_raw.get("active")),
+            "declared_this_year": bool(bk_raw.get("declared_this_year")),
+            "start_date": bk_raw.get("start_date") or "",
+            "in_default": bool(bk_raw.get("in_default")),
+        }
+
+    # 股市与物价指数
+    sm_raw = data.get("stock_market") or {}
+    stock_market = None
+    if isinstance(sm_raw, dict) and sm_raw.get("open"):
+        ex = sm_raw.get("exchange_index") or {}
+        comps = [c.get("name") for c in (sm_raw.get("companies") or [])
+                 if isinstance(c, dict) and c.get("name")]
+        sm_events = []
+        for ev in (sm_raw.get("events") or []):
+            if isinstance(ev, dict) and (ev.get("desc") or ev.get("title")):
+                sm_events.append({
+                    "type": ev.get("type") or "",
+                    "desc": ev.get("desc") or ev.get("title") or "",
+                })
+        stock_market = {
+            "open": True,
+            "idx": _float_or_none(ex.get("close")),
+            "chg": _float_or_none(ex.get("change_pct")),
+            "companies": comps[:6],
+            "events": sm_events[:4],
+        }
+    pi_raw = data.get("price_index") or {}
+    price_index = {}
+    if isinstance(pi_raw, dict) and any(pi_raw.get(k) is not None for k in ("index", "inflation", "real_gdp")):
+        price_index = {
+            "index": _float_or_none(pi_raw.get("index")),
+            "inflation": _float_or_none(pi_raw.get("inflation")),
+            "real_gdp": _float_or_none(pi_raw.get("real_gdp")),
+        }
+
+    # 玩家战争目的（按战争 id 精简归并）
+    player_wids = {str(wid) for wid, wf in wars.items() if wf.get("player")}
+    war_goals = []
+    wg_seen = set()
+    for g in (data.get("war_goals") or []):
+        if not isinstance(g, dict):
+            continue
+        gwid = str(g.get("war"))
+        if gwid not in player_wids:
+            continue
+        nl = g.get("nl") or ""
+        st = g.get("status") or ""
+        if not nl:
+            continue
+        key = (gwid, nl, st)
+        if key in wg_seen:
+            continue
+        wg_seen.add(key)
+        war_goals.append({"war": gwid, "nl": nl, "status": st})
+
+    # 玩家列强位次
+    gp_rank = None
+    my_name_set = {n for n in (raw_player, full_name) if n}
+    for rank_i, pw in enumerate(data.get("powers") or [], 1):
+        if not isinstance(pw, dict):
+            continue
+        if (player_id is not None and pw.get("id") == player_id) or (pw.get("name") in my_name_set):
+            gp_rank = {
+                "pos": rank_i,
+                "rank": pw.get("rank") or "",
+                "prestige": pw.get("prestige"),
+            }
+            break
+
+    # 重大外交协定/宿敌/禁运
+    pacts = []
+    pact_seen = set()
+    for pk in (data.get("pacts") or []):
+        if not isinstance(pk, dict):
+            continue
+        act = pk.get("action") or ""
+        if act not in _MAJOR_PACT_ZH:
+            continue
+        a, b = pk.get("first_name") or "", pk.get("second_name") or ""
+        if not (a and b):
+            continue
+        other = b if a in my_name_set else (a if b in my_name_set else "")
+        if not other:
+            continue
+        key = (act, other)
+        if key not in pact_seen:
+            pact_seen.add(key)
+            pacts.append((act, other))
+
+    # 州法令与机构
+    state_decrees = [
+        (d.get("state") or "", d.get("name") or "")
+        for d in (data.get("state_decrees") or [])
+        if isinstance(d, dict) and d.get("state") and d.get("name")
+    ]
+    inst_levels = {
+        k: v for k, v in (data.get("institution_levels") or {}).items()
+        if isinstance(v, (int, float)) and v > 0
+    }
+    laws_in_prog = [
+        x.get("law") for x in (data.get("laws_in_progress") or [])
+        if isinstance(x, dict) and x.get("law")
+    ]
+    laws_withdrawn = [
+        x.get("law") for x in (data.get("laws_withdrawn") or [])
+        if isinstance(x, dict) and x.get("law")
+    ]
     return {
         "year": data.get("year"),
         "date": data.get("date") or "",
@@ -395,15 +621,35 @@ def _year_facts(data, war_name_map=None):
         "laws": laws,
         "enacted": list(data.get("laws_enacted") or []),
         "repealed": list(data.get("laws_repealed") or []),
+        "laws_in_progress": laws_in_prog,
+        "laws_withdrawn": laws_withdrawn,
+        "women_law": data.get("women_law") or "",
+        "free_speech_law": data.get("free_speech_law") or "",
+        "dop_law": data.get("dop_law") or "",
         "wars": list(wars.values()),
+        "war_goals": war_goals,
         "subjects": subjects,
         "subject_map": subject_map,
         "rivals": [s.get("name") for s in (data.get("rivals") or []) if s.get("name")],
+        "pacts": pacts,
+        "gp_rank": gp_rank,
         "powers": [(p.get("name") or "?", p.get("prestige") or 0)
                    for p in (data.get("powers") or [])],
         "states": states,
         "state_map": state_map,
+        "state_details": state_details,
+        "max_urban_lv": data.get("max_urban_lv"),
+        "state_decrees": state_decrees,
+        "institution_levels": inst_levels,
+        "interest_groups": igs,
+        "election": election,
+        "movements": movements,
+        "bankruptcy": bankruptcy,
+        "stock_market": stock_market,
+        "price_index": price_index,
         "emigration": _emigration(data.get("states")),
+        "migrations_count": len(data.get("migrations") or []),
+        "harvest_conditions": list(fi.get("harvest_conditions") or []) if isinstance(fi, dict) else [],
         "epidemic": {"active": bool(epr.get("active")), "outbreaks": outbreaks},
         "techs": list(data.get("techs") or []),
         "tech_keys": list(data.get("tech_keys") or []),
@@ -711,6 +957,40 @@ def _event_rows(camp):
             if _date_parts(date)[0] == cur and (a in my_names or b in my_names):
                 other = b if a in my_names else a
                 rows.append((cur, "外交", f"与{other}签订《{name}》", 1))
+        # 列强位次跃迁（首晋列强或跃居世界前三）
+        gpa, gpb = fa.get("gp_rank"), fb.get("gp_rank")
+        if gpb and gpb.get("rank") == "great_power":
+            pos_b = gpb.get("pos")
+            if not gpa or gpa.get("rank") != "great_power":
+                rows.append((cur, "外交", f"晋身世界第 {pos_b} 列强", 1))
+            elif isinstance(pos_b, int) and pos_b <= 3 and (gpa.get("pos") or 99) > 3:
+                rows.append((cur, "外交", f"跃居世界第 {pos_b} 列强", 1))
+    # 国家破产、全国大选与高危革命运动
+    seen_bk = set()
+    seen_el = set()
+    for y in years:
+        fy = facts[y]
+        bk = fy.get("bankruptcy") or {}
+        if bk.get("declared_this_year") or (bk.get("active") and bk.get("start_date") not in seen_bk):
+            sd = bk.get("start_date") or str(y)
+            if sd not in seen_bk:
+                seen_bk.add(sd)
+                by, bm, _bd = _date_parts(sd)
+                ev_y = by if (by and camp["start"] <= by <= camp["end"]) else y
+                when_s = f"{by}年{bm}月" if (by and bm and ev_y != by) else ""
+                rows.append((ev_y, "财政", f"{when_s}宣布国家破产，国债清零", 0))
+        el = fy.get("election") or {}
+        if el.get("date") and el["date"] not in seen_el and el.get("parties"):
+            seen_el.add(el["date"])
+            ey, em, _ed = _date_parts(el["date"])
+            ev_y = ey if (ey and camp["start"] <= ey <= camp["end"]) else y
+            tv = el.get("total_votes") or 1.0
+            top_p = "、".join(f"{nm} {v / tv * 100:.1f}%" for nm, v in el["parties"][:3] if tv > 0)
+            rows.append((ev_y, "政治", f"举行全国大选（{top_p}）", 1))
+        for mv in (fy.get("movements") or []):
+            prog = mv.get("cw_progress")
+            if isinstance(prog, (int, float)) and prog >= 0.50:
+                rows.append((y, "政局", f"{mv['name']}革命酝酿升至 {prog * 100:.0f}%", 1))
     def _war_event_phrase(w, y, is_peace=False):
         opp = _join(w["opponents"], 3)
         if not w.get("civil_war"):
@@ -1118,8 +1398,492 @@ def _period_wars(camp, period):
     return out
 
 
+def _camp_urban_facts(camp, year):
+    """惰性读取 snapshot_<year>.json 中各州城市化、铁路与电车信息（带缓存）。"""
+    cache = camp.setdefault("_urban_cache", {})
+    if year in cache:
+        return cache[year]
+    out = []
+    fdir = camp.get("dir") or camp.get("folder_dir") or ""
+    p = os.path.join(fdir, "data", f"snapshot_{year}.json") if fdir else ""
+    if p and os.path.isfile(p):
+        sn = _load_json(p) or {}
+        sf_map = sn.get("state_facts") or {}
+        sid_map = sn.get("state_id_map") or {}
+        for sid, info in sid_map.items():
+            if not isinstance(info, dict) or not info.get("name"):
+                continue
+            sf = sf_map.get(str(sid)) or {}
+            out.append({
+                "name": info["name"],
+                "region": info.get("region") or "",
+                "urban_lv": int(sf.get("urban_lv") or 0),
+                "rail_key": sf.get("rail_key") or "",
+                "tram": bool(sf.get("tram")),
+            })
+    cache[year] = out
+    return out
+
+
+def _camp_minor_laws(camp, year):
+    """惰性读取 constitution_<year>.json 中的社会演进单行小法律列表 [(领域, 标题)]。"""
+    cache = camp.setdefault("_minor_laws_cache", {})
+    if year in cache:
+        return cache[year]
+    out = []
+    fdir = camp.get("dir") or camp.get("folder_dir") or ""
+    p = os.path.join(fdir, "data", f"constitution_{year}.json") if fdir else ""
+    if p and os.path.isfile(p):
+        c = _load_json(p) or {}
+        for grp in (c.get("minor_law_groups") or []):
+            if not isinstance(grp, dict):
+                continue
+            gtitle = grp.get("title") or ""
+            for law in (grp.get("laws") or []):
+                if isinstance(law, dict) and law.get("title"):
+                    out.append((gtitle, law["title"]))
+    cache[year] = out
+    return out
+
+
+def _camp_battles(camp, year):
+    """惰性读取 magazine_data_<year>.json 中的玩家参战战役摘要。"""
+    cache = camp.setdefault("_battles_cache", {})
+    if year in cache:
+        return cache[year]
+    out = []
+    fdir = camp.get("dir") or camp.get("folder_dir") or ""
+    p = os.path.join(fdir, "data", f"magazine_data_{year}.json") if fdir else ""
+    if p and os.path.isfile(p):
+        md = _load_json(p) or {}
+        for b in (md.get("battles") or []):
+            if not isinstance(b, dict) or not b.get("place"):
+                continue
+            atk = b.get("attacker") or {}
+            dfd = b.get("defender") or {}
+            out.append({
+                "war": str(b.get("war")) if b.get("war") is not None else "",
+                "place": b.get("place") or "",
+                "start_date": b.get("start_date") or "",
+                "status": b.get("status") or "",
+                "naval": bool(b.get("naval")),
+                "atk": atk.get("country") or "",
+                "atk_cmd": atk.get("commander") or "",
+                "dfd": dfd.get("country") or "",
+                "dfd_cmd": dfd.get("commander") or "",
+                "dead": (atk.get("dead") or 0) + (dfd.get("dead") or 0),
+            })
+    cache[year] = out
+    return out
+
+
+def _politics_lines(camp, period):
+    """【政局与权力变迁】：执政联盟沿革、利益集团势力消长、全国大选、激进运动与搁浅法案。"""
+    ys = [y for y in camp["years"] if period["start"] <= y <= period["end"]]
+    if not ys:
+        return "", False, False
+    lines = []
+    # 1. 执政联盟历次变动（按集团集合比对，忽略同联盟内顺位微调）
+    coalitions = []
+    for y in ys:
+        igs = camp["facts"][y].get("interest_groups") or []
+        gov = [g["name"] for g in igs if g.get("in_gov")]
+        if gov and (not coalitions or set(coalitions[-1][1]) != set(gov)):
+            coalitions.append((y, gov))
+    if coalitions:
+        if len(coalitions) == 1:
+            lines.append(f"执政联盟：全程由{'、'.join(coalitions[0][1])}联合执政。")
+        else:
+            chain = " → ".join(f"{y}年{'、'.join(gs)}" for y, gs in coalitions[:6])
+            lines.append(f"执政联盟沿革：{chain}。")
+
+    # 2. 利益集团势力起止对照（突出起止格局与显著消长）
+    f0 = camp["facts"].get(period["start"] - 1) or camp["facts"][ys[0]]
+    f1 = camp["facts"][ys[-1]]
+    igs0 = {g["name"]: g for g in (f0.get("interest_groups") or [])}
+    igs1 = {g["name"]: g for g in (f1.get("interest_groups") or [])}
+    if igs1:
+        top_end = [
+            f"{g['name']} {g['clout']:.1f}%" + ("（执政）" if g["in_gov"] else "")
+            for g in (f1.get("interest_groups") or [])[:4] if g["clout"] > 0
+        ]
+        if top_end:
+            lines.append(f"期末势力格局（{ys[-1]}年）：" + "、".join(top_end) + "。")
+        shifts = []
+        for nm in set(igs0) | set(igs1):
+            c0 = igs0[nm]["clout"] if nm in igs0 else 0.0
+            c1 = igs1[nm]["clout"] if nm in igs1 else 0.0
+            if abs(c1 - c0) >= 6.0:
+                shifts.append((abs(c1 - c0), f"{nm} {c0:.1f}% → {c1:.1f}%"))
+        shifts.sort(reverse=True)
+        if shifts:
+            lines.append("主要集团势力消长：" + "；".join(txt for _, txt in shifts[:4]) + "。")
+
+    # 3. 本卷大选
+    has_election = False
+    seen_el = set()
+    for y in ys:
+        el = camp["facts"][y].get("election") or {}
+        edate = el.get("date")
+        if not edate or edate in seen_el or not el.get("parties"):
+            continue
+        ey, em, _ = _date_parts(edate)
+        if ey and not (period["start"] - 1 <= ey <= period["end"]):
+            continue
+        seen_el.add(edate)
+        has_election = True
+        tv = el.get("total_votes") or 1.0
+        tv_txt = f"{tv / 1e4:.2f}万票" if tv >= 1e4 else f"{tv:,.0f}票"
+        p_txt = "、".join(f"{nm} {v / tv * 100:.1f}%" for nm, v in el["parties"][:4] if tv > 0)
+        lines.append(f"全国大选（{_date_cn(edate)}，总票数 {tv_txt}）：{p_txt}。")
+
+    # 4. 重大政治运动与革命暗流
+    has_movement_crisis = False
+    mv_peaks = {}
+    for y in ys:
+        for mv in (camp["facts"][y].get("movements") or []):
+            prog = mv.get("cw_progress")
+            rad = mv.get("radicalism") or 0.0
+            if (isinstance(prog, (int, float)) and prog >= 0.15) or rad >= 0.65:
+                key = mv["name"]
+                score = (prog or 0.0) * 10 + rad
+                old = mv_peaks.get(key)
+                if old is None or score > old[0]:
+                    mv_peaks[key] = (score, y, mv)
+    if mv_peaks:
+        mv_bits = []
+        for _sc, my, mv in sorted(mv_peaks.values(), key=lambda x: -x[0])[:3]:
+            prog = mv.get("cw_progress")
+            if isinstance(prog, (int, float)) and prog >= 0.15:
+                has_movement_crisis = True
+                mv_bits.append(f"{my}年{mv['name']}（{mv['ideology'] or '政治运动'}，革命进程 {prog * 100:.0f}%）")
+            else:
+                mv_bits.append(f"{my}年{mv['name']}（激进度 {mv['radicalism'] * 100:.0f}%）")
+        lines.append("政治运动与激进暗流：" + "；".join(mv_bits) + "。")
+
+    # 5. 撤回或受阻法案
+    withdrawn = []
+    for y in ys:
+        for lk in (camp["facts"][y].get("laws_withdrawn") or []):
+            zh = J.law_zh(lk)
+            if zh and zh not in withdrawn:
+                withdrawn.append(zh)
+    if withdrawn:
+        lines.append("撤回改革法案：" + "、".join(_law_text(x) for x in withdrawn[:4]) + "。")
+    return "\n".join(lines), has_election, has_movement_crisis
+
+
+def _finance_lines(camp, period):
+    """【金融、物价与实业】：国家破产、股市牛熊、通胀与实际 GDP、龙头企业演进。"""
+    ys = [y for y in camp["years"] if period["start"] <= y <= period["end"]]
+    if not ys:
+        return "", False
+    lines = []
+    has_bk = False
+    # 1. 国家破产
+    bk_seen = set()
+    for y in ys:
+        bk = camp["facts"][y].get("bankruptcy") or {}
+        if bk.get("declared_this_year") or (bk.get("active") and bk.get("start_date")):
+            sd = bk.get("start_date") or str(y)
+            by, _bm, _bd = _date_parts(sd)
+            if sd not in bk_seen and (not by or period["start"] <= by <= period["end"] or bk.get("declared_this_year")):
+                bk_seen.add(sd)
+                has_bk = True
+                pre_y = y - 1
+                p0 = (camp["facts"].get(pre_y) or {}).get("prestige")
+                p1 = camp["facts"][y].get("prestige")
+                p_note = (f"，国家威望由 {p0} 跌至 {p1}" if p0 and p1 and p1 < p0 else "")
+                lines.append(f"国家破产：{_date_cn(sd)}宣布破产，国债清零{p_note}。")
+
+    # 2. 股市行情
+    sm_pts = [(y, camp["facts"][y]["stock_market"]) for y in ys
+              if (camp["facts"][y].get("stock_market") or {}).get("idx") is not None]
+    if sm_pts:
+        y0, s0 = sm_pts[0]
+        y1, s1 = sm_pts[-1]
+        if len(sm_pts) == 1:
+            line = f"证券市场：{y1}年股指收报 {s1['idx']:.1f}"
+        else:
+            d = _dir_pct(s0["idx"], s1["idx"])
+            line = f"证券市场：股指由{y0}年 {s0['idx']:.1f} 变至{y1}年 {s1['idx']:.1f}" + (f"（{d}）" if d else "")
+        extremes = []
+        crashes = [(y, s["chg"]) for y, s in sm_pts if isinstance(s.get("chg"), (int, float)) and s["chg"] <= -10.0]
+        booms = [(y, s["chg"]) for y, s in sm_pts if isinstance(s.get("chg"), (int, float)) and s["chg"] >= 18.0]
+        if crashes:
+            cy, cc = min(crashes, key=lambda x: x[1])
+            extremes.append(f"{cy}年大跌 {cc:+.1f}%")
+        if booms:
+            by2, bc = max(booms, key=lambda x: x[1])
+            extremes.append(f"{by2}年大涨 {bc:+.1f}%")
+        if extremes:
+            line += "；其间" + "、".join(extremes)
+        lines.append(line + "。")
+
+        # 龙头企业与兼并
+        c_end = s1.get("companies") or []
+        c_start = s0.get("companies") or []
+        if c_end:
+            if c_start and set(c_start[:3]) != set(c_end[:3]):
+                lines.append(f"龙头实业更迭：{y0}年代表企业为{'、'.join(c_start[:3])}；{y1}年为{'、'.join(c_end[:4])}。")
+            else:
+                lines.append(f"代表上市企业：{'、'.join(c_end[:4])}。")
+        mergers = [ev["desc"] for _y, s in sm_pts for ev in (s.get("events") or [])
+                   if ev.get("type") == "merger" and ev.get("desc")]
+        if mergers:
+            lines.append("企业并购：" + " ".join(mergers[:2]))
+
+    # 3. 通胀与实际 GDP
+    pi_pts = [(y, camp["facts"][y]["price_index"]) for y in ys
+              if (camp["facts"][y].get("price_index") or {}).get("real_gdp") is not None]
+    if len(pi_pts) >= 2:
+        ry0, p0 = pi_pts[0]
+        ry1, p1 = pi_pts[-1]
+        rg0 = _money_units(camp["facts"][ry0], p0["real_gdp"])
+        rg1 = _money_units(camp["facts"][ry1], p1["real_gdp"])
+        rd = _dir_pct(p0["real_gdp"], p1["real_gdp"])
+        infls = [(y, p["inflation"]) for y, p in pi_pts if isinstance(p.get("inflation"), (int, float))]
+        hi_in = [x for x in infls if x[1] >= 6.0]
+        lo_in = [x for x in infls if x[1] <= -6.0]
+        in_bits = []
+        if hi_in:
+            iy, iv = max(hi_in, key=lambda x: x[1])
+            in_bits.append(f"{iy}年通胀峰值 {iv:+.1f}%")
+        if lo_in:
+            dy, dv = min(lo_in, key=lambda x: x[1])
+            in_bits.append(f"{dy}年通缩 {dv:+.1f}%")
+        tail = ("；物价脉冲：" + "、".join(in_bits)) if in_bits else ""
+        lines.append(
+            f"扣除通胀实际产出（{ry0} → {ry1}年）：实际GDP由{_fmt_money(camp['facts'][ry0], rg0)}"
+            f"增至{_fmt_money(camp['facts'][ry1], rg1)}" + (f"（{rd}）" if rd else "") + tail + "。"
+        )
+    return "\n".join(lines), has_bk
+
+
+def _diplomacy_lines(camp, period):
+    """【外交格局】：列强位次变化、重要盟约/宿敌/禁运与附属国动态。"""
+    ys = [y for y in camp["years"] if period["start"] <= y <= period["end"]]
+    if not ys:
+        return ""
+    lines = []
+    # 列强位次
+    gp_pts = [(y, camp["facts"][y]["gp_rank"]) for y in ys if camp["facts"][y].get("gp_rank")]
+    if gp_pts:
+        chain = []
+        for y, g in gp_pts:
+            lbl = f"第{g['pos']}列强" if g.get("rank") == "great_power" else f"位次{g['pos']}"
+            if not chain or chain[-1][1] != lbl:
+                chain.append((y, lbl))
+        if chain:
+            lines.append("国际位次：" + " → ".join(f"{y}年{lbl}" for y, lbl in chain[:4]) + "。")
+    # 重要外交阵线（按类型汇总本卷出现过的对象）
+    by_act = {}
+    for y in ys:
+        for act, other in (camp["facts"][y].get("pacts") or []):
+            by_act.setdefault(act, [])
+            if other not in by_act[act]:
+                by_act[act].append(other)
+    pact_bits = []
+    for act in ("alliance", "defensive_pact", "customs_union", "trade_agreement", "rivalry", "embargo"):
+        if by_act.get(act):
+            pact_bits.append(f"{_MAJOR_PACT_ZH[act]}：{'、'.join(by_act[act][:4])}")
+    if pact_bits:
+        lines.append("外交阵线：" + "；".join(pact_bits) + "。")
+    # 期末附属国
+    f1 = camp["facts"][ys[-1]]
+    if f1.get("subjects"):
+        lines.append(f"期末附属国（{ys[-1]}年）：{'、'.join(f1['subjects'][:5])}。")
+    return "\n".join(lines)
+
+
+def _region_lines(camp, period):
+    """【地方、城市化与治理】：城镇等级、铁路电车、工业污染、未整合疆域、重点州令与单行法规。"""
+    ys = [y for y in camp["years"] if period["start"] <= y <= period["end"]]
+    if not ys:
+        return "", False
+    lines = []
+    y0_ref = (period["start"] - 1) if (period["start"] - 1) in camp["facts"] else ys[0]
+    y1 = ys[-1]
+
+    # 1. 城镇化与铁路/电车（来自 snapshot state_facts）
+    u0 = {x["name"]: x for x in _camp_urban_facts(camp, y0_ref)}
+    u1 = _camp_urban_facts(camp, y1)
+    if u1:
+        top_u = sorted(u1, key=lambda x: -x["urban_lv"])[:3]
+        if top_u and top_u[0]["urban_lv"] >= 3:
+            u_bits = []
+            for st in top_u:
+                if st["urban_lv"] < 2:
+                    continue
+                prev_lv = u0.get(st["name"], {}).get("urban_lv")
+                if prev_lv is not None and prev_lv != st["urban_lv"]:
+                    u_bits.append(f"{st['name']}（城镇规模 {prev_lv} → {st['urban_lv']}）")
+                else:
+                    u_bits.append(f"{st['name']}（城镇规模 {st['urban_lv']}）")
+            if u_bits:
+                lines.append("核心城市带：" + "、".join(u_bits) + "。")
+        rail_sts = [st["name"] for st in u1 if st.get("rail_key")]
+        tram_sts = [st["name"] for st in u1 if st.get("tram")]
+        infra_bits = []
+        if rail_sts:
+            infra_bits.append(f"铁路通达 {len(rail_sts)} 州（如{'、'.join(rail_sts[:3])}）")
+        if tram_sts:
+            infra_bits.append(f"有轨电车覆盖 {len(tram_sts)} 州")
+        if infra_bits:
+            lines.append("交通市政：" + "，".join(infra_bits) + "。")
+
+    # 2. 工业烟尘污染、战后荒废与未整合边疆/殖民地
+    f1 = camp["facts"][y1]
+    sdet = f1.get("state_details") or []
+    hi_pol = sorted([(s["pollution"], s["name"]) for s in sdet if s["pollution"] >= 10.0], reverse=True)
+    if hi_pol:
+        lines.append("工业烟尘重镇：" + "、".join(f"{nm}（污染度 {val:.1f}）" for val, nm in hi_pol[:3]) + "。")
+    hi_dev = []
+    for y in ys:
+        for s in (camp["facts"][y].get("state_details") or []):
+            if s["devastation"] >= 15.0:
+                hi_dev.append((s["devastation"], y, s["name"]))
+    if hi_dev:
+        hi_dev.sort(reverse=True)
+        seen_d = []
+        for val, dy, nm in hi_dev:
+            if nm not in {x[0] for x in seen_d}:
+                seen_d.append((nm, dy, val))
+            if len(seen_d) >= 3:
+                break
+        lines.append("战乱荒废州份：" + "、".join(f"{dy}年{nm}（荒废 {val:.0f}%）" for nm, dy, val in seen_d) + "。")
+    uninc = [s["name"] for s in sdet if s["incorporation"] < 0.99]
+    if uninc:
+        lines.append(f"未整合疆域/边疆：{'、'.join(uninc[:4])}。")
+
+    # 3. 重点州令与国家机构
+    dec_counts = {}
+    for y in ys:
+        for st_nm, d_nm in (camp["facts"][y].get("state_decrees") or []):
+            dec_counts[(st_nm, d_nm)] = dec_counts.get((st_nm, d_nm), 0) + 1
+    if dec_counts:
+        top_dec = sorted(dec_counts.items(), key=lambda kv: -kv[1])[:4]
+        lines.append("地方重点政令：" + "、".join(f"{st}「{dn}」" for (st, dn), _c in top_dec) + "。")
+    inst = f1.get("institution_levels") or {}
+    if inst:
+        inst_bits = [f"{_INSTITUTION_ZH.get(k, k)} {int(v)} 级" for k, v in sorted(inst.items())]
+        lines.append("国家治理机构：" + "、".join(inst_bits[:5]) + "。")
+
+    # 4. 本卷新增单行社会法规（diff constitution_<start-1> vs constitution_<end>）
+    ml0 = {t for _, t in _camp_minor_laws(camp, y0_ref)} if y0_ref != ys[0] else set()
+    ml1 = _camp_minor_laws(camp, y1)
+    new_ml = [t for _, t in ml1 if t not in ml0]
+    has_minor = False
+    if new_ml:
+        has_minor = True
+        picked = new_ml[:5]
+        label = "本卷新增社会单行法规" if ml0 else "现行代表性社会单行法规"
+        lines.append(f"{label}（共 {len(new_ml)} 部，择要）：" + "、".join(f"《{t}》" for t in picked) + "。")
+    return "\n".join(lines), has_minor
+
+
+def _turning_point_lines(camp, period):
+    """【结构转折提要】：程序跨字段交叉提炼 2—4 条客观结构因果锚点。"""
+    ys = [y for y in camp["years"] if period["start"] <= y <= period["end"]]
+    if len(ys) < 2:
+        return ""
+    f0 = camp["facts"].get(period["start"] - 1) or camp["facts"][ys[0]]
+    f1 = camp["facts"][ys[-1]]
+    pts = []
+
+    # 1. 赤字/利息峰值 → 破产链
+    bk_year = None
+    for y in ys:
+        bk = camp["facts"][y].get("bankruptcy") or {}
+        if bk.get("declared_this_year"):
+            by, _, _ = _date_parts(bk.get("start_date") or "")
+            bk_year = by or y
+            break
+    if bk_year:
+        pre_ys = [y for y in ys if y <= bk_year]
+        peak_int = 0.0
+        peak_def = 0.0
+        for y in pre_ys:
+            fis = camp["facts"][y].get("fiscal") or {}
+            iv = float((fis.get("spending_shares") or {}).get("interest") or 0.0)
+            dv = float(fis.get("balance_pct_gdp") or 0.0)
+            if iv > peak_int:
+                peak_int = iv
+            if dv < peak_def:
+                peak_def = dv
+        if peak_int >= 15.0 or peak_def <= -10.0:
+            pts.append(
+                f"财政破产因果：破产前赤字率最高达 GDP {abs(peak_def):.1f}%、国债利息吞噬岁出 {peak_int:.1f}%，"
+                f"终致 {bk_year} 年宣布破产、债务归零而威望重挫。"
+            )
+
+    # 2. 工业化/职业结构拐点（自给农骤降 vs 劳工/技工跃升）
+    p0 = dict(f0.get("professions") or [])
+    p1 = dict(f1.get("professions") or [])
+    peas0, peas1 = p0.get("peasants", 0.0), p1.get("peasants", 0.0)
+    lab0, lab1 = p0.get("laborers", 0.0), p1.get("laborers", 0.0)
+    if peas0 - peas1 >= 12.0 or lab1 - lab0 >= 12.0:
+        pts.append(
+            f"产业与职业转型：自给农占比由 {peas0:.1f}% 降至 {peas1:.1f}%，劳工由 {lab0:.1f}% 升至 {lab1:.1f}%，"
+            "农村自给格局加速向雇佣劳动转型。"
+        )
+
+    # 3. 内战与危机叠加年（内战 + 股灾/高通胀/疆域剧变）
+    for s, _e, w in _period_wars(camp, period):
+        if w.get("civil_war"):
+            cw_mvs = []
+            for cy in range(max(period["start"], s - 1), s + 1):
+                for mv in (camp["facts"].get(cy, {}).get("movements") or []):
+                    if (mv.get("cw_progress") or 0) >= 0.40:
+                        cw_mvs.append(f"{cy}年{mv['name']}（{mv['cw_progress'] * 100:.0f}%）")
+            mv_note = f"战前{'、'.join(cw_mvs[:2])}酝酿已深；" if cw_mvs else ""
+            shock_bits = []
+            for cy in (s, s + 1):
+                fc = camp["facts"].get(cy) or {}
+                sm = fc.get("stock_market") or {}
+                pi = fc.get("price_index") or {}
+                if isinstance(sm.get("chg"), (int, float)) and sm["chg"] <= -10.0:
+                    shock_bits.append(f"{cy}年股市暴跌 {sm['chg']:+.1f}%")
+                if isinstance(pi.get("inflation"), (int, float)) and pi["inflation"] >= 8.0:
+                    shock_bits.append(f"{cy}年战时通胀 {pi['inflation']:+.1f}%")
+            sh_note = ("期间叠加" + "、".join(shock_bits)) if shock_bits else ""
+            pts.append(
+                f"内战冲击链：{mv_note}{s}年{w.get('self_name') or '内战方'}与{_join(w['opponents'], 2)}爆发内战"
+                + (f"，{sh_note}" if sh_note else "") + "。"
+            )
+            break
+
+    # 4. 总量扩张与民生改善落差
+    g0, g1 = _money_units(f0, f0.get("gdp")), _money_units(f1, f1.get("gdp"))
+    if g0 and g1 and f0.get("sol") and f1.get("sol"):
+        gdp_pct = (g1 - g0) / abs(g0) * 100.0
+        sol_diff = f1["sol"] - f0["sol"]
+        if gdp_pct >= 50.0 and sol_diff <= 0.5:
+            pts.append(
+                f"增长与民生剪刀差：本卷GDP大增 {gdp_pct:.1f}%，但生活水平由 {f0['sol']} 变至 {f1['sol']}，"
+                "产出扩张尚未同步兑现为普遍民生红利。"
+            )
+    return "\n".join(f"- {x}" for x in pts[:4])
+
+
 def _war_lines(camp, period):
     lines = []
+    # 汇总本卷内所有战争目的与战役，按 war_id 索引
+    goals_by_war = {}
+    battles_by_war = {}
+    for y in camp["years"]:
+        if not (period["start"] <= y <= period["end"]):
+            continue
+        for g in (camp["facts"][y].get("war_goals") or []):
+            wid = str(g.get("war"))
+            rec = goals_by_war.setdefault(wid, {})
+            # 已实现覆盖进行中
+            nl = g.get("nl") or ""
+            if nl and (nl not in rec or g.get("status") == "executed"):
+                rec[nl] = g.get("status") or ""
+        for b in _camp_battles(camp, y):
+            if b.get("war"):
+                battles_by_war.setdefault(b["war"], []).append(b)
     for s, e, w in _period_wars(camp, period):
         cost = _money_units(camp["facts"].get(s) or camp["first"], w["cost"])
         if w["peace_year"]:
@@ -1143,6 +1907,22 @@ def _war_lines(camp, period):
             f"{span}{tag_txt}｜{party_col}｜我国阵亡 {_fmt_people(w['player_dead'])}，"
             f"对方 {_fmt_people(w['enemy_dead'])}｜耗资 {_fmt_money(fs, cost)}"
             f"｜参战方 {w['participant_count']} 国")
+        gmap = goals_by_war.get(str(w["id"])) or {}
+        if gmap:
+            g_bits = [
+                f"{nl}{'（已实现）' if st == 'executed' else ''}"
+                for nl, st in list(gmap.items())[:4]
+            ]
+            lines.append("  战争目的：" + "；".join(g_bits))
+        bs = battles_by_war.get(str(w["id"])) or []
+        if bs:
+            top_b = sorted(bs, key=lambda x: -x["dead"])[:2]
+            b_bits = []
+            for b in top_b:
+                kind = "海战" if b["naval"] else "陆战"
+                cmds = "/".join(x for x in (b["atk_cmd"], b["dfd_cmd"]) if x)
+                b_bits.append(f"{_date_cn(b['start_date'])}{b['place']}{kind}" + (f"（将领：{cmds}）" if cmds else ""))
+            lines.append("  代表战役：" + "；".join(b_bits))
     return "\n".join(lines)
 
 
@@ -1388,37 +2168,56 @@ def subsections(camp, period):
 def volume_sections_block(camp, period):
     """按「无则不发」原则组装本卷全部实有史料块，返回 (sections_txt, parts_dict)。"""
     indicators = _indicator_lines(camp, period)
+    politics, has_election, has_movement_crisis = _politics_lines(camp, period)
     fiscal = _fiscal_lines(camp, period)
+    finance, has_bankruptcy = _finance_lines(camp, period)
     trade = _trade_lines(camp, period)
     ledger_list = ledger_rows(camp, period["start"], period["end"], EVENT_CAP)
     ledger = "\n".join(ledger_list)
     wars = _war_lines(camp, period)
+    diplomacy = _diplomacy_lines(camp, period)
     laws = _law_lines(camp, period)
     society = _society_lines(camp, period)
+    regions, has_minor_laws = _region_lines(camp, period)
     tech = _tech_lines(camp, period)
     world = _world_lines(camp, period)
+    turning = _turning_point_lines(camp, period)
 
     blocks = [f"【逐年国情】\n{indicators}"]
+    if turning:
+        blocks.append(f"【结构转折提要】\n{turning}")
+    if politics:
+        blocks.append(f"【政局与权力变迁】\n{politics}")
     if fiscal:
         blocks.append(f"【财政收支】\n{fiscal}")
+    if finance:
+        blocks.append(f"【金融、物价与实业】\n{finance}")
     if trade:
         blocks.append(f"【对外贸易】\n{trade}")
     if ledger:
         blocks.append(f"【大事编年】\n{ledger}")
     if wars:
         blocks.append(f"【本卷战事】\n{wars}")
+    if diplomacy:
+        blocks.append(f"【外交格局】\n{diplomacy}")
     if laws:
         blocks.append(f"【制度与立法】\n{laws}")
     if society:
         blocks.append(f"【人口与社会】\n{society}")
+    if regions:
+        blocks.append(f"【地方、城市化与治理】\n{regions}")
     if tech:
         blocks.append(f"【技术演进】\n{tech}")
     if world:
         blocks.append(f"【同期世界】\n{world}")
     parts = {
-        "indicators": indicators, "fiscal": fiscal, "trade": trade,
-        "ledger": ledger, "ledger_count": len(ledger_list),
-        "wars": wars, "laws": laws, "society": society,
+        "indicators": indicators, "turning": turning,
+        "politics": politics, "has_election": has_election,
+        "has_movement_crisis": has_movement_crisis,
+        "fiscal": fiscal, "finance": finance, "has_bankruptcy": has_bankruptcy,
+        "trade": trade, "ledger": ledger, "ledger_count": len(ledger_list),
+        "wars": wars, "diplomacy": diplomacy, "laws": laws,
+        "society": society, "regions": regions, "has_minor_laws": has_minor_laws,
         "tech": tech, "world": world,
     }
     return "\n\n".join(blocks), parts
@@ -2632,8 +3431,9 @@ def _split_volume(text, no):
 SECTION_RE = re.compile(r"^#{1,4}\s*(?:[一二三四五六]、)?\s*(.+?)\s*$")
 _DROP_HEADING_RE = re.compile(r"^#{1,4}\s*(?:卷末总束|卷末收束|本卷总束|结语|小结)\s*[:：]?\s*$")
 _LEAKED_BLOCK_TAG_RE = re.compile(
-    r"【(?:逐年国情|财政收支|对外贸易|大事编年|本卷战事|制度与立法|"
-    r"人口与社会|技术演进|同期世界|天下大势|大事记|本卷概览|撰稿说明|序论|尾声|导言|结语)】"
+    r"【(?:逐年国情|结构转折提要|政局与权力变迁|财政收支|金融、物价与实业|对外贸易|"
+    r"大事编年|本卷战事|外交格局|制度与立法|人口与社会|地方、城市化与治理|"
+    r"技术演进|同期世界|天下大势|大事记|本卷概览|撰稿说明|序论|尾声|导言|结语)】"
 )
 
 
@@ -2718,16 +3518,39 @@ def _appendix(camp):
     out = ["---", "", "## 附一　大事年表", "", "| 年份 | 事件 |", "| --- | --- |"]
     for y in sorted(by_year):
         out.append(f"| {y} | {'；'.join(by_year[y][:4])} |")
-    out += ["", "## 附二　国情统计", "",
-            "| 年份 | GDP | 人口 | 生活水平 | 识字率 | 激进派 | 我国参战 |",
-            "| --- | --- | --- | --- | --- | --- | --- |"]
     period = {"start": camp["start"], "end": camp["end"], "years": camp["span"], "no": 1}
-    for y in _tick_years(camp, period):
+    ticks = _tick_years(camp, period)
+    has_sm_col = any((camp["facts"][y].get("stock_market") or {}).get("idx") is not None for y in ticks)
+    has_pi_col = any((camp["facts"][y].get("price_index") or {}).get("inflation") is not None for y in ticks)
+    has_gp_col = any(camp["facts"][y].get("gp_rank") for y in ticks)
+    hdr = ["年份", "GDP", "人口", "生活水平", "识字率", "激进派", "我国参战"]
+    if has_pi_col:
+        hdr.append("通胀")
+    if has_sm_col:
+        hdr.append("股指")
+    if has_gp_col:
+        hdr.append("列强位次")
+    out += ["", "## 附二　国情统计", "",
+            "| " + " | ".join(hdr) + " |",
+            "| " + " | ".join("---" for _ in hdr) + " |"]
+    for y in ticks:
         f = camp["facts"][y]
         wars = sum(1 for w in f["wars"] if w["player"])
-        out.append(f"| {y} | {_fmt_money(f, _money_units(f, f['gdp']))} | {_fmt_pop(f['pop'])} | "
-                   f"{f['sol']} | {_pct_text(f['literacy'], 2)} | {_pct_text(f['radicals'], 1)} | "
-                   f"{wars} |")
+        cells = [
+            str(y), _fmt_money(f, _money_units(f, f["gdp"])), _fmt_pop(f["pop"]),
+            str(f["sol"]), _pct_text(f["literacy"], 2), _pct_text(f["radicals"], 1),
+            str(wars),
+        ]
+        if has_pi_col:
+            infl = (f.get("price_index") or {}).get("inflation")
+            cells.append(f"{infl:+.1f}%" if isinstance(infl, (int, float)) else "—")
+        if has_sm_col:
+            idx = (f.get("stock_market") or {}).get("idx")
+            cells.append(f"{idx:.1f}" if isinstance(idx, (int, float)) else "—")
+        if has_gp_col:
+            gp = f.get("gp_rank") or {}
+            cells.append(f"第{gp['pos']}列强" if gp.get("rank") == "great_power" else "—")
+        out.append("| " + " | ".join(cells) + " |")
     gaps = []
     if not any(camp["facts"][y]["epidemic"]["outbreaks"] for y in camp["years"]):
         gaps.append("本志所载年间，未有疫病大流行")
@@ -2741,7 +3564,7 @@ def _appendix(camp):
             "- 国情数字取自每年岁末的户口、工价与海关册，币值按当年汇价折为主币。",
             "- 人物志为一代人的样本：姓名依本乡姓氏拟就，情节依当年户口、工价与物价推演，"
             "用以见普通人的处境。",
-            "- 战争只记伤亡、耗资与参战方；和约条款与战事编号不同源，胜负以可核者为准。"]
+            "- 战争记伤亡、耗资、参战方与战事目的，胜负与终局条款以可核者为准。"]
     for g in gaps:
         out.append(f"- 修史补记：{g}。")
     out.append(f"- 本志所记止于 {camp['end']} 年，此后之事留待续修。")
@@ -2874,6 +3697,14 @@ def build_materials(camp, periods):
             facts_chars=len(sections_txt),
             start_name=start_name,
             end_name=end_name,
+            has_politics=bool(parts.get("politics")),
+            has_election=bool(parts.get("has_election")),
+            has_movement_crisis=bool(parts.get("has_movement_crisis")),
+            has_bankruptcy=bool(parts.get("has_bankruptcy")),
+            has_finance=bool(parts.get("finance")),
+            has_diplomacy=bool(parts.get("diplomacy")),
+            has_regions=bool(parts.get("regions")),
+            has_minor_laws=bool(parts.get("has_minor_laws")),
         )
         brief = PE.compose_epilogue_volume_brief(sig)
         vols[p["no"]] = {

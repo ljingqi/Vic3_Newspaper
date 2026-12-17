@@ -112,6 +112,14 @@ def extract_epilogue_volume_signals(
     facts_chars,
     start_name="",
     end_name="",
+    has_politics=False,
+    has_election=False,
+    has_movement_crisis=False,
+    has_bankruptcy=False,
+    has_finance=False,
+    has_diplomacy=False,
+    has_regions=False,
+    has_minor_laws=False,
 ):
     """汇总单卷确定性历史信号 (纯函数，供 compose_epilogue_volume_brief 使用)。"""
     if n_volumes <= 1:
@@ -150,6 +158,14 @@ def extract_epilogue_volume_signals(
         "has_territory_change": bool(has_territory_change),
         "has_tech": bool(has_tech),
         "has_world_wars": bool(has_world_wars),
+        "has_politics": bool(has_politics),
+        "has_election": bool(has_election),
+        "has_movement_crisis": bool(has_movement_crisis),
+        "has_bankruptcy": bool(has_bankruptcy),
+        "has_finance": bool(has_finance),
+        "has_diplomacy": bool(has_diplomacy),
+        "has_regions": bool(has_regions),
+        "has_minor_laws": bool(has_minor_laws),
         "n_events": int(n_events or 0),
         "facts_chars": int(facts_chars or 0),
         "density_tier": tier,
@@ -161,27 +177,43 @@ def compose_epilogue_volume_brief(signals):
     s = signals
     clauses = []
 
-    # 1. 政体与中枢主线
+    # 1. 政体、派系与中枢主线
+    pol_bits = []
     if s["govt_changed"]:
-        clauses.append(
+        pol_bits.append(
             f"交代国家由「{s['start_govt']}」转入「{s['end_govt']}」的制度变迁，"
             "讲清转型前后的法理更迭、执政核心改组以及议会、官僚与军权格局的实务重组"
         )
     elif s["end_govt"]:
         if s["rulers_changed"]:
-            clauses.append(
+            pol_bits.append(
                 f"立足本卷{s['end_govt']}的政治架构，交代元首更迭与执政力量的消长"
             )
         else:
-            clauses.append(
+            pol_bits.append(
                 f"立足本卷{s['end_govt']}的统治秩序，写清中枢运转与权力格局"
             )
+    if s.get("has_politics") or s.get("has_election") or s.get("has_movement_crisis"):
+        sub_pol = []
+        if s.get("has_politics"):
+            sub_pol.append("各利益集团的势力消长与执政联盟重组")
+        if s.get("has_election"):
+            sub_pol.append("全国大选与政党票势")
+        if s.get("has_movement_crisis"):
+            sub_pol.append("激进政治运动对政局的牵动")
+        pol_bits.append("写明" + "、".join(sub_pol))
+    if pol_bits:
+        clauses.append("，".join(pol_bits))
 
-    # 2. 立法改废
-    if s["has_law"]:
+    # 2. 立法改废与单行法规
+    if s["has_law"] and s.get("has_minor_laws"):
+        clauses.append("剖析新颁废止的基本法与随经济技术演进的单行法规背后的社会诉求及国家职能变迁")
+    elif s["has_law"]:
         clauses.append("剖析新颁与废止法律背后的社会诉求及国家职能变迁")
+    elif s.get("has_minor_laws"):
+        clauses.append("交代随经济与技术发展相继落地的单行法规如何重塑国家治理")
 
-    # 3. 经济、财政与贸易
+    # 3. 经济、财政、金融与贸易
     econ_bits = ["经济体量与产业脉动"]
     if s["has_fiscal"]:
         if s["fiscal_dominant"] == "deficit":
@@ -190,6 +222,10 @@ def compose_epilogue_volume_brief(signals):
             econ_bits.append("国库盈余与公共开支取向")
         else:
             econ_bits.append("国库收支消长与财政结构")
+    if s.get("has_bankruptcy"):
+        econ_bits.append("国家破产冲击下的债务清零、威望下挫与财政善后")
+    if s.get("has_finance"):
+        econ_bits.append("股市起落、物价通胀、实际产出增速与龙头实业的更迭")
     if s["has_trade"]:
         if s["trade_status"]:
             econ_bits.append(f"对外贸易{s['trade_status']}格局及大宗进出口流向")
@@ -202,19 +238,21 @@ def compose_epilogue_volume_brief(signals):
         war_phrase = "多场战事" if s["war_count"] >= 2 else "战事"
         if s["has_territory_change"]:
             clauses.append(
-                f"写透本卷{war_phrase}的缘起、伤亡耗资与疆域进退，交代对外位次的变化"
+                f"写透本卷{war_phrase}的缘起、战争目的、伤亡耗资与疆域进退，交代对外位次与盟敌格局的变化"
             )
         else:
             clauses.append(
-                f"写透本卷{war_phrase}的缘起、伤亡耗资与外交后果，交代战火对内政与国库的牵动"
+                f"写透本卷{war_phrase}的缘起、战争目的、伤亡耗资与外交后果，交代战火对内政与国库的牵动"
             )
-    elif s["has_territory_change"]:
-        clauses.append("交代本卷疆域变动、属国关系与对外威望消长")
+    elif s["has_territory_change"] or s.get("has_diplomacy"):
+        clauses.append("交代本卷疆域变动、列强位次沉浮、属国关系与外交阵线演变")
     elif s["has_world_wars"]:
         clauses.append("交代本国在列强竞逐与外部战火中的处境与对外姿态")
 
-    # 5. 人口、社会、疫病与技术
+    # 5. 人口、地方城市化、疫病与技术
     soc_bits = ["人口增减、职业与族群分布、识字率及生活水平的实际冷暖"]
+    if s.get("has_regions"):
+        soc_bits.append("核心州城镇化崛起、铁路电车普及、地方政令与工业烟尘的地域分化")
     if s["has_epidemic"]:
         soc_bits.append("疫病爆发对地方人口与社会秩序的冲击")
     if s["has_tech"]:
