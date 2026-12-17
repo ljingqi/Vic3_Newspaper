@@ -1143,7 +1143,7 @@ def ganzhi_calendar_rule(year=None):
     gz = year_to_ganzhi(year)
     if gz:
         return (
-            f"纪年以干支「岁次{gz}（{gz}年）」书写，可并注西历{int(year)}年，"
+            f"纪年以干支「{gz}年」书写，可并注西历{int(year)}年，"
             "日期依本期所记书写。"
         )
     return "纪年以干支岁次书写，可并注西历年份，日期依本期所记书写。"

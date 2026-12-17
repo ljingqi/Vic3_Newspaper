@@ -8703,7 +8703,7 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
             if prev_gz:
                 pub_date_line = f"本期出版日期：{pub_date}，岁次{gz}，上一历年岁次{prev_gz}。"
             else:
-                pub_date_line = f"本期出版日期：{pub_date}，岁次{gz}（{gz}年）。"
+                pub_date_line = f"本期出版日期：{pub_date}，岁次{gz}。"
         else:
             pub_date_line = f"本期出版日期：{pub_date}。"
     else:

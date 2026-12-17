@@ -287,16 +287,16 @@ def test_prompt_assembly():
         sblob = "".join(m["content"] for m in smsg)
         check(("纪年一律用公历" in sblob) == want_greg,
               f"{tag} 板块提示词公历纪年注入不符 (want={want_greg})")
-        check(("岁次丙申" in sblob) == want_gz,
+        check(("「丙申年」" in sblob and "岁次丙申（丙申年）" not in sblob) == want_gz,
               f"{tag} 板块提示词干支注入不符 (want={want_gz})")
         iblob = "".join(m["content"] for m in magazine.build_intro_messages(d))
         check(("纪年一律用公历" in iblob) == want_greg,
               f"{tag} 杂志导言提示词公历纪年注入不符 (want={want_greg})")
-        check(("岁次丙申" in iblob) == want_gz,
+        check(("「丙申年」" in iblob and "岁次丙申（丙申年）" not in iblob) == want_gz,
               f"{tag} 杂志导言提示词干支注入不符 (want={want_gz})")
         # 杂志正文基调也同步携带干支
         mvoice = style.resolve_magazine_voice(d)
-        check(("岁次丙申" in mvoice) == want_gz,
+        check(("「丙申年」" in mvoice and "岁次丙申（丙申年）" not in mvoice) == want_gz,
               f"{tag} 杂志正文基调干支注入不符 (want={want_gz})")
 
     # 7c. 东亚现代化 (3 档) 与极权一党制: 自动切回西历 (公历), 不再出干支
