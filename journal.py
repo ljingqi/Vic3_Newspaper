@@ -8389,8 +8389,8 @@ def render_letters(data, history=None, cfg=None):
     l2_bits = []
     if isinstance(data.get("sol"), (int, float)):
         l2_bits.append(f"全国平均生活水平指数{data['sol']:.2f}")
-    if isinstance(pi.get("inflation_pct"), (int, float)):
-        l2_bits.append(f"本年物价通胀率{pi['inflation_pct']:+.1f}%")
+    if isinstance(pi.get("inflation"), (int, float)):
+        l2_bits.append(f"本年物价通胀率{pi['inflation']:+.1f}%")
     if isinstance(fiscal.get("balance_pct_gdp"), (int, float)):
         bp = fiscal["balance_pct_gdp"]
         l2_bits.append(f"国家财政{'赤字' if bp < 0 else '盈余'}占GDP约{abs(bp):.1f}%")

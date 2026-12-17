@@ -16213,52 +16213,63 @@ def compute_price_index(raw, base_raw=None, prev_index=None, gdp=None):
     return out
 
 
-def _load_price_base_raw(journal_dir, player, year):
-    """读取会话最早的 raw (基准年价格) 与 上年 raw (上年指数)。
-    返回 (base_raw, prev_index)。会话文件夹按玩家名前缀匹配, 取最新会话。"""
+def _load_price_base_raw(journal_dir, year, playthrough_id=None, prev_snap=None):
+    """按 playthrough_id 定位本局会话目录，读取最早含有效物价的 raw/snapshot (基准年价格) 与上年指数。
+    返回 (base_raw, prev_index)。"""
     base_raw = None
     prev_index = None
-    if not journal_dir:
+    if isinstance(prev_snap, dict):
+        pi_prev = prev_snap.get("price_index") or {}
+        if isinstance(pi_prev.get("index"), (int, float)):
+            prev_index = pi_prev["index"]
+    if not journal_dir or not playthrough_id:
         return base_raw, prev_index
+    folder = _latest_session_folder_by_tag(journal_dir, playthrough_id=playthrough_id)
+    if not folder:
+        return base_raw, prev_index
+    rd = os.path.join(journal_dir, folder, "data")
+    if not os.path.isdir(rd):
+        return base_raw, prev_index
+    by_year = {}
     try:
-        entries = sorted(os.listdir(journal_dir))
+        for fn in os.listdir(rd):
+            m = re.fullmatch(r"(raw|snapshot)_(\d{4})\.json", fn)
+            if not m:
+                continue
+            kind, y = m.group(1), int(m.group(2))
+            if year and y >= year:
+                continue
+            # 同年优先 raw_<年>.json, 缺省退而读 snapshot_<年>.json
+            if y not in by_year or kind == "raw":
+                by_year[y] = os.path.join(rd, fn)
     except OSError:
         return base_raw, prev_index
-    best = None
-    best_key = None
-    for folder in entries:
-        if not _same_session_folder(str(player), folder):
-            continue
-        rd = os.path.join(journal_dir, folder, "data")
-        if not os.path.isdir(rd):
-            continue
-        files = []
-        for fn in os.listdir(rd):
-            m = re.fullmatch(r"raw_(\d{4})\.json", fn)
-            if m:
-                files.append((int(m.group(1)), os.path.join(rd, fn)))
-        if not files:
-            continue
-        files.sort()
-        m2 = re.match(r"^(.*?)(\d+)$", str(folder))
-        key = (m2.group(1), int(m2.group(2))) if m2 else (str(folder), 0)
-        if best_key is None or key > best_key:
-            best_key = key
-            best = files
-    if not best:
-        return base_raw, prev_index
-    for y, p in best:
+    gm = build_goods_map()
+    has_gm_order = bool(gm.get("order"))
+    min_goods = max(3, len(_PRICE_INDEX_BASKET) // 2)
+    prev_raw = None
+    for y in sorted(by_year):
         try:
-            with open(p, encoding="utf-8") as f:
+            with open(by_year[y], encoding="utf-8") as f:
                 r = json.load(f)
         except (OSError, ValueError):
             continue
         if base_raw is None:
-            base_raw = r
-        if y == year - 1:
-            pi = r.get("price_index") or {}
-            if isinstance(pi.get("index"), (int, float)):
-                prev_index = pi["index"]
+            if has_gm_order:
+                if len(_goods_prices_by_key(r, gm)) >= min_goods:
+                    base_raw = r
+            elif len(((r.get("stock_market") or {}).get("goods_prices") or {})) >= min_goods:
+                base_raw = r
+        if year and y == year - 1:
+            prev_raw = r
+            if prev_index is None:
+                pi = r.get("price_index") or {}
+                if isinstance(pi.get("index"), (int, float)):
+                    prev_index = pi["index"]
+    if prev_index is None and prev_raw is not None and base_raw is not None:
+        prev_pi = compute_price_index(prev_raw, base_raw=base_raw)
+        if prev_pi and isinstance(prev_pi.get("index"), (int, float)):
+            prev_index = prev_pi["index"]
     return base_raw, prev_index
 
 
@@ -22906,26 +22917,6 @@ def _society_flavor_lines(snap, prev_snap=None):
     return lines
 
 
-def _folder_base(folder):
-    """会话文件夹基底名 (去掉尾部数字): 比利时2 → 比利时。"""
-    return re.sub(r"\d+$", "", str(folder))
-
-
-def _same_session_folder(player, folder):
-    """folder 是否属于 player 的同一会话 (玩家改名兼容)。
-
-    原名场景: folder 以玩家名开头 (比利时/比利时2 ⊂ 玩家「比利时」);
-    改名场景: 玩家名以 folder 基底开头 (玩家「比利时合众国」⊃ 基底「比利时」,
-    即该国从「比利时」改名为「比利时合众国」后仍能续接同一会话)。
-    """
-    if not player:
-        return True
-    if str(folder).startswith(str(player)):
-        return True
-    base = _folder_base(folder)
-    return bool(base) and str(player).startswith(base)
-
-
 def _prev_year_candidates(journal_dir, year, playthrough_id=None):
     """列出上一年快照候选 [(folder, snap)], 按会话新旧降序。
 
@@ -24463,13 +24454,16 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None,
             melted, snap, ctx, country, cid, prev_snap=prev_snap,
             journal_dir=journal_dir)
     # 价格指数/实际GDP/通胀率 (问题3, v4 2026): 依赖 stock_market.goods_prices,
-    # 在股市层之后计算; 基准年=会话最早 raw, 上年指数取前一年 raw 的落盘值。
+    # 在股市层之后计算; 基准年=本局最早含有效物价的年份 (首年即以当年为基准=100.0),
+    # 上年指数取 prev_snap 或前一年落盘值, 全程按 playthrough_id 绑定(玩家改名不断链)。
     if _cfg.get("price_index_enabled", True) and snap.get("stock_market"):
         try:
             base_raw, prev_index = _load_price_base_raw(
-                journal_dir, snap.get("player"), year)
+                journal_dir, year,
+                playthrough_id=snap.get("playthrough_id"),
+                prev_snap=prev_snap)
             snap["price_index"] = compute_price_index(
-                snap, base_raw=base_raw, prev_index=prev_index,
+                snap, base_raw=(base_raw or snap), prev_index=prev_index,
                 gdp=snap.get("gdp"))
         except Exception as e:
             print(f"[price-index] 计算失败, 跳过: {e}")
