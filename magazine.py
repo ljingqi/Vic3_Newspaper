@@ -869,7 +869,7 @@ def _fmt_battle(b):
 
 
 def _fmt_pop(p):
-    """POP 样本 → 自然语言: 身份/州/人数/生活水平档位 (不输出财富)。"""
+    """POP 样本 → 自然语言: 身份/州/生活水平档位/接受度 (省略抽象 POP 桶人数与财富)。"""
     if not p:
         return None
     t = journal.POP_TYPE_NAMES.get(p.get("type"), p.get("type") or "未知职业")
@@ -883,8 +883,6 @@ def _fmt_pop(p):
     else:
         who = t
     bits = [f"{who}居住于{state}"]
-    if p.get("workforce") is not None:
-        bits.append(f"劳动力约{_fmt_int(p['workforce'])}人")
     band = journal.sol_band(p.get("sol"))
     if band:
         bits.append(f"生活水平{band}")

@@ -9584,8 +9584,11 @@ def _pool_pop_identity(culture, rel, pop_type, compact=False):
 
 
 def _pool_pop_text(pid, obj, ctx, loc, unit=None, literacy_band=False,
-                   snap=None, compact_identity=False):
-    """一个 POP → 自然语言: 身份/州/人数/生活水平/识字/接受度/月收支。
+                   snap=None, compact_identity=False, scale_mode="role"):
+    """一个 POP → 自然语言: 身份/州/现实规模定位/生活水平/识字/接受度/月收支。
+    scale_mode="role" (默认, 个体/家庭切片) 省略抽象 POP 桶人数, 防止模型把全州桶人数
+    误写成单户或单厂人数; scale_mode="community" (族群同化/改信专题) 明确标注为全省同族
+    同行社群规模。
     unit 为货币单位字样 (如「比索」), 缺省不显示。
     snap 提供时金额按汇率换算为主辅币格式 (format_money)。
     literacy_band=True 时识字率显示为区间+档名 (罪案人物用),
@@ -9602,8 +9605,12 @@ def _pool_pop_text(pid, obj, ctx, loc, unit=None, literacy_band=False,
     who = _pool_pop_identity(culture, rel, t, compact=compact_identity)
     bits = [f"{who}，居住在{state}"]
     wf = obj.get("workforce")
-    if isinstance(wf, (int, float)) and wf > 0:
-        bits.append(f"劳动力约{format(int(round(wf)), ',')}人")
+    if scale_mode == "community" and isinstance(wf, (int, float)) and wf > 0:
+        wf_i = int(round(wf))
+        if wf_i >= 10000:
+            bits.append(f"全省该族裔同行从业社群约{wf_i / 10000:.1f}万人")
+        else:
+            bits.append(f"全省该族裔同行从业社群约{format(wf_i, ',')}人")
     sol = obj.get("previous_quality_of_life")
     if isinstance(sol, (int, float)) and sol_band:
         band = sol_band(sol)
@@ -17792,7 +17799,8 @@ def _build_migration_pkg(melted, snap, ctx, rnd, country, cid, data,
             wp = o.get("workplace")
             wp_zh = _building_type_zh(bmap.get(wp)) if (wp is not None and bmap.get(wp)) else None
             wp_s = f"，供职于{wp_zh}" if wp_zh else ""
-            base = _pool_pop_text(pid, o, ctx, loc, unit=unit, snap=snap).rstrip("。")
+            base = _pool_pop_text(pid, o, ctx, loc, unit=unit, snap=snap,
+                                  scale_mode="community").rstrip("。")
             assim_lines.append(f"- {base}{hl_tag}{lang_s}{wp_s}，{'、'.join(dirs)}。")
         # 附首个改信州的教派/族群政力背景
         if assim_sids:

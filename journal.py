@@ -4991,22 +4991,91 @@ def _household_tension_lines(fi, unit, rate=None):
     return L
 
 
+def _fmt_people_zh(n):
+    """人数 → 便于模型直观理解的中文量级 (万级保留1位小数, 千级千分位)。"""
+    n = int(round(n or 0))
+    if n >= 10000:
+        v = n / 10000.0
+        return f"{v:.0f}万人" if abs(v - round(v)) < 0.05 else f"{v:.1f}万人"
+    return f"{n:,}人"
+
+
 def _family_scale_lines(fi):
-    """群体规模背景 + 受访家庭构成 (劳动力/受抚养人数只在此说明一次)。"""
-    workforce = fi.get("workforce")
+    """同业现实规模背景 + 群体抚养比 + 受访家庭构成 (替代抽象的 POP 桶规模)。"""
+    workforce = fi.get("workforce") or 0
     dependents = fi.get("dependents")
-    pop_total = (workforce or 0) + (dependents or 0)
+    workplace = fi.get("workplace")
+    region = fi.get("region_name") or "当地"
+    pop_zh = POP_TYPE_NAMES.get(fi.get("pop_type"), fi.get("pop_type") or "从业者")
+    is_homeland = fi.get("is_homeland")
+    unemployed = bool(fi.get("unemployed"))
+
+    lines = []
+    # 1. 同业/群体现实定位 (由建筑总级数 levels 与全省同业从业人数转译为现实体量)
+    wo = fi.get("workplace_ownership") or {}
+    holders = wo.get("holders") if isinstance(wo, dict) else None
+    levels = sum((h.get("levels") or 0) for h in (holders or []) if isinstance(h, dict))
+    if unemployed:
+        lines.append(f"- 群体处境：此类{pop_zh}是{region}当地失业务工群体中的代表阶层")
+    elif workplace and workforce > 0:
+        if is_homeland is False and workforce < 2000:
+            lines.append(
+                f"- 同业与社群背景：{region}{workplace}中同属该族裔的{pop_zh}"
+                f"约{_fmt_people_zh(workforce)}，系当地外来小众从业社群"
+            )
+        elif levels >= 2:
+            per_site = max(1, int(round(workforce / levels)))
+            lines.append(
+                f"- 同业背景：{region}全境共设约{levels}处成规模{workplace}，"
+                f"全省同类{pop_zh}合计在业约{_fmt_people_zh(workforce)}"
+                f"（单处场区平均约{_fmt_people_zh(per_site)}）"
+            )
+        elif workforce >= 5000:
+            lines.append(
+                f"- 同业背景：{region}全境{workplace}行业同类{pop_zh}"
+                f"合计在业约{_fmt_people_zh(workforce)}，属当地大宗从业群体"
+            )
+        elif workforce >= 500:
+            lines.append(
+                f"- 同业背景：{region}{workplace}行业同类{pop_zh}"
+                f"合计在业约{_fmt_people_zh(workforce)}，属当地常见从业阶层"
+            )
+        else:
+            lines.append(
+                f"- 同业背景：{region}{workplace}行业同类{pop_zh}"
+                f"在业仅约{_fmt_people_zh(workforce)}，属本地小众从业阶层"
+            )
+    elif workforce > 0:
+        tier = "大宗" if workforce >= 5000 else ("常见" if workforce >= 500 else "小众")
+        lines.append(f"- 群体背景：{region}同类{pop_zh}属当地{tier}阶层")
+
+    # 2. 社会抚养比 (替代抽象的「受抚养人口67502人」)
+    if workforce > 0 and isinstance(dependents, (int, float)) and dependents >= 0:
+        dep_ratio = dependents / workforce
+        if dep_ratio >= 2.7:
+            lines.append(
+                f"- 群体家口负担：该阶层平均每名在业者须独力抚养约{int(round(dep_ratio))}名家眷，家口负担偏重"
+            )
+        elif dep_ratio >= 1.7:
+            lines.append(
+                f"- 群体家口负担：该阶层平均每名在业者约抚养{dep_ratio:.1f}名家眷，家口负担中等"
+            )
+        else:
+            lines.append(
+                f"- 群体家口负担：该阶层平均每名在业者抚养约{dep_ratio:.1f}名家眷，家口负担较轻"
+            )
+
+    # 3. 具体受访家庭构成 (真实一户家庭口数)
     n = int(fi.get("children_count") or 0)
     wife_works = bool(fi.get("wife_works"))
     workers = 1 + (1 if wife_works else 0)
     deps = n + (0 if wife_works else 1)
     kids = f"＋子女{n}人" if n else ""
-    return [
-        f"- 该群体规模约{pop_total}人（劳动力{workforce}人、"
-        f"受抚养人口{dependents}人）",
+    lines.append(
         f"- 受访家庭：户主夫妇{kids}（劳动力{workers}人、受抚养{deps}人），"
-        "以下为其月账本：",
-    ]
+        "以下为其月账本："
+    )
+    return lines
 
 
 # ---------------------------------------------------------------------------
