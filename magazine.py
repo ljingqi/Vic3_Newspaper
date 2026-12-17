@@ -618,12 +618,17 @@ def _manpower_phrase(men, battalions):
 
 
 def _unit_manpower(mp):
-    """营/舰船兵员 → 括号说明; 空编不输出人数。"""
+    """营/舰船兵员 → 缺编括号说明; 满编(>=1,000)不输出人数，空编标「（空编）」。"""
     if mp is None:
         return ""
     if mp <= 0:
         return "（空编）"
-    return f"（兵员{_fmt_int(mp)}人）"
+    if mp >= 1000:
+        return ""
+    deficit = int(round((1000 - mp) / 1000.0 * 100))
+    if deficit <= 0:
+        return ""
+    return f"（缺编{deficit}%）"
 
 
 # 动员选项: 补给类只保留已启用中的最高档 (基础 < 额外 < 奢侈)。
@@ -944,8 +949,10 @@ def _facts_front(m, data):
     return "\n".join(lines)
 
 
-def _rank_formations_for_war(formations, battles, peacetime=False):
-    """军团优先级排序：战时优先实际参战军团 → 已动员且具特色动员选项的陆军 → 其余陆军 → 舰队。"""
+def _rank_formations_for_war(formations, battles, peacetime=False,
+                             local_state_ids=None, units=None):
+    """军团优先级排序：战时优先参战军团 → 本地总部/驻地陆军 → 其余陆军 → 舰队；
+    和平年优先本地总部/驻地陆军 → 其余陆军 → 舰队。"""
     battle_fids = set()
     if not peacetime:
         for b in (battles or []):
@@ -953,6 +960,15 @@ def _rank_formations_for_war(formations, battles, peacetime=False):
                 sfid = (b.get(side) or {}).get("formation")
                 if sfid is not None and sfid != 4294967295:
                     battle_fids.add(str(sfid))
+
+    local_states = set(local_state_ids or ())
+    unit_states_by_fid = {}
+    if local_states and units:
+        for u in units:
+            fid_u = u.get("formation")
+            bs = u.get("building_state")
+            if fid_u is not None and bs is not None:
+                unit_states_by_fid.setdefault(str(fid_u), set()).add(bs)
 
     def _score(f):
         fid_s = str(f.get("id"))
@@ -962,15 +978,69 @@ def _rank_formations_for_war(formations, battles, peacetime=False):
         is_mob = ("is_mobilized" in flags)
         n_notable = len(_notable_mob_option_keys(f.get("active_mobilization_options")))
         has_name = bool(f.get("name"))
+        loc = f.get("current_location") or {}
+        cur_state = (loc.get("identity")
+                     if isinstance(loc, dict) and loc.get("type") == "state" else None)
+        in_local_hq = bool(local_states and (
+            cur_state in local_states or f.get("supply_hub") in local_states))
+        has_local_unit = bool(local_states and (
+            unit_states_by_fid.get(fid_s, set()) & local_states))
+        local_rank = 0 if in_local_hq else (1 if has_local_unit else 2)
+        if peacetime:
+            return (
+                0 if is_army else 1,
+                local_rank,
+                -n_notable,
+                0 if has_name else 1,
+                fid_s,
+            )
         return (
             0 if in_battle else 1,
             0 if (is_army and is_mob) else (1 if is_army else 2),
+            local_rank,
             -n_notable,
             0 if has_name else 1,
             fid_s,
         )
 
     return sorted(list(formations or []), key=_score)
+
+
+def _pick_representative_units(uu, limit=2):
+    """从单个军团下挑选至多 limit 个代表营：实编优先、缺编优先、尽量覆盖不同兵种。"""
+    if not uu:
+        return []
+
+    def _unit_key(u):
+        mp = u.get("manpower")
+        if mp is None:
+            return (1, 0, str(u.get("name") or ""))
+        if mp <= 0:
+            return (2, 0, str(u.get("name") or ""))
+        # 实编中优先展示有缺编的营（0 < mp < 1000），便于呈现缺编比例
+        is_under = 0 if mp < 1000 else 1
+        return (0, is_under, mp, str(u.get("name") or ""))
+
+    ordered = sorted(uu, key=_unit_key)
+    picked = []
+    seen_types = set()
+    for u in ordered:
+        ut = u.get("type") or u.get("type_zh") or ""
+        if ut and ut in seen_types:
+            continue
+        picked.append(u)
+        if ut:
+            seen_types.add(ut)
+        if len(picked) >= limit:
+            return picked
+    if len(picked) < limit:
+        picked_ids = {id(x) for x in picked}
+        for u in ordered:
+            if id(u) not in picked_ids:
+                picked.append(u)
+                if len(picked) >= limit:
+                    break
+    return picked
 
 
 def _facts_soldier(m, data, peacetime=False):
@@ -985,29 +1055,32 @@ def _facts_soldier(m, data, peacetime=False):
         acc_dom = _acceptance_zh(dom)
         if dom and tone_name and acc_dom:
             lines.append(f"驻地军民关系基调：{tone_name}（当地接受度为{acc_dom}）。")
-    formations = _rank_formations_for_war(m.get("formations") or [], battles, peacetime=peacetime)
+    local_state_ids = {
+        p.get("state") for p in (soldiers[:3] + civilians[:2])
+        if isinstance(p, dict) and p.get("state") is not None
+    }
     units = m.get("units") or []
+    formations = _rank_formations_for_war(
+        m.get("formations") or [], battles, peacetime=peacetime,
+        local_state_ids=local_state_ids, units=units,
+    )
     if formations or units:
         lines.append("我方军团与营：")
         featured_mobs = []
         featured_comp = []
-        for f in formations[:3]:
+        for f in formations[:1]:
             fname = (f.get("name")
                      or f"第{f.get('ordinal_number')}{'军' if f.get('type') == 'army' else '舰队'}")
             uu = [u for u in units if str(u.get("formation")) == str(f.get("id"))]
-            # 优先展示实编满员营 (manpower > 0), 避免全列空编营
-            uu.sort(key=lambda u: (0 if (u.get("manpower") or 0) > 0 else 1,
-                                   -(u.get("manpower") or 0)))
-            if uu:
+            picked = _pick_representative_units(uu, limit=2)
+            if picked:
                 unames = "、".join(
                     f"{u.get('name')}{_unit_manpower(u.get('manpower'))}"
-                    for u in uu[:4])
-                line = f"- {fname}：{unames}" + ("等" if len(uu) > 4 else "")
+                    for u in picked)
+                tail = f"等共{len(uu)}营" if len(uu) > len(picked) else ""
+                line = f"- {fname}：{unames}{tail}"
             else:
                 line = f"- {fname}"
-            sbits = _formation_status_bits(f)
-            if sbits:
-                line += "（" + "；".join(sbits) + "）"
             lines.append(line)
             featured_mobs.extend(f.get("active_mobilization_options") or [])
             if f.get("unit_composition") and not featured_comp:

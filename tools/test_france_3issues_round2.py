@@ -204,9 +204,14 @@ def test_2_magazine_war_retreat_and_pms():
     }
     d_obj = {"player": "法兰西", "year": 1916, "player_at_war": True, "magazine": m_obj}
     sol_txt = M._facts_soldier(m_obj, d_obj, peacetime=False)
-    check(sol_txt.find("东线集团军") < sol_txt.find("第一舰队"), f"_facts_soldier 未将参战军团排第一:\n{sol_txt}")
+    check("东线集团军" in sol_txt and "第一舰队" not in sol_txt and "殖民守备军" not in sol_txt,
+          f"_facts_soldier 应仅选当地/参战的 1 支部队:\n{sol_txt}")
     check(sol_txt.find("第2法兰西堑壕步兵营") < sol_txt.find("第1法兰西堑壕步兵营"),
-          f"_facts_soldier 未将实编满员营排在空编营前面:\n{sol_txt}")
+          f"_facts_soldier 未将实编营排在空编营前面:\n{sol_txt}")
+    check("兵员1,000人" not in sol_txt and "动员选项：" not in sol_txt and "未动员" not in sol_txt,
+          f"_facts_soldier 仍含满编人数或动员选项噪音:\n{sol_txt}")
+    check(M._unit_manpower(1000) == "" and M._unit_manpower(400) == "（缺编60%）" and M._unit_manpower(0) == "（空编）",
+          f"_unit_manpower 缺编口径异常: 1000->{M._unit_manpower(1000)!r}, 400->{M._unit_manpower(400)!r}")
     check("化学武器" in sol_txt and "空中侦察" in sol_txt, f"_facts_soldier 缺军事PM锚点:\n{sol_txt}")
 
     af_txt = M._facts_aftermath(m_obj, d_obj)
