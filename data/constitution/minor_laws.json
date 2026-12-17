@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "categories": [
     {
       "key": "finance_commerce",
@@ -30,6 +30,21 @@
       "key": "civil_labor_society",
       "title": "民商契约、劳工与社会法",
       "order": 6
+    },
+    {
+      "key": "military_defense",
+      "title": "军事、兵役与国防法",
+      "order": 7
+    },
+    {
+      "key": "colonial_frontier",
+      "title": "殖民、边疆与属地治理法",
+      "order": 8
+    },
+    {
+      "key": "fiscal_justice_religion",
+      "title": "财税专卖、司法刑狱与宗教风纪法",
+      "order": 9
     }
   ],
   "chains": [
@@ -347,7 +362,8 @@
             "any_laws": [],
             "exclude_laws": [
               "law_isolationism",
-              "law_sakoku"
+              "law_sakoku",
+              "law_canton_system"
             ],
             "min_inst": {}
           },
@@ -363,7 +379,8 @@
             "classical": "凡出入{COUNTRY}钦定通商港埠之内外商船与陆路客货，均须投报海关{AUTHORITY}验明货色斤两，按定例税则完纳正税方准起卸；其偷越禁港、匿报漏税及夹带违禁货物者，货船一并入官并依走私律治罪。",
             "solemn": "凡驶入或离出{COUNTRY}指定通商口岸之海陆商旅货船，悉须向关防{AUTHORITY}具实呈报货目并依定章纳税；任何匿报价值、偷渡私港或夹带违禁器物者，一律罚没货产并依法追究，以维国课与通商公道。",
             "mobilized": "{COUNTRY}牢牢掌握独立自主之海关主权，一切进出口物资须于指定口岸接受{AUTHORITY}统一查验、核税与登记；严厉打击走私漏税、倒卖战略物资与不法洋行欺诈行为，确保对外贸易服从国家建设大局。"
-          }
+          },
+          "priority": 10
         },
         {
           "stage": 2,
@@ -381,7 +398,8 @@
             "any_laws": [],
             "exclude_laws": [
               "law_isolationism",
-              "law_sakoku"
+              "law_sakoku",
+              "law_canton_system"
             ],
             "min_inst": {}
           },
@@ -397,7 +415,8 @@
             "classical": "{GOVERNMENT}择要埠置立保税关栈，准各国转运商货暂存缓征，其栈单提单得依例押借流转；凡内外商贾因货款汇票、海损保单涉讼者，均依本法由{AUTHORITY}会同商事公断处秉公讯结，毋许私力扣船。",
             "solemn": "{GOVERNMENT}于要害商港辟设保税仓栈，许转口商货依法暂存缓税，并承认合法提单之质押效力；凡跨国商约、货运保险与货款清算之争端，悉依{COUNTRY}法典交由专门商事法庭与{AUTHORITY}公允裁断。",
             "mobilized": "为促进对外物资高效周转，{GOVERNMENT}于重点港埠统一建设国营保税仓栈并规范提单核算制度；凡涉外贸易履约、货损索赔与金融结算争议，均由{COUNTRY}法定仲裁机关秉公审断，坚决捍卫本国商贸权益。"
-          }
+          },
+          "priority": 10
         },
         {
           "stage": 3,
@@ -410,10 +429,16 @@
             "min_gdp_pc": 1.4,
             "min_literacy": null,
             "min_urban_lv": null,
-            "any_laws": [],
+            "any_laws": [
+              "law_mercantilism",
+              "law_protectionism",
+              "law_command_economy"
+            ],
             "exclude_laws": [
               "law_isolationism",
-              "law_sakoku"
+              "law_sakoku",
+              "law_canton_system",
+              "law_free_trade"
             ],
             "min_inst": {}
           },
@@ -429,7 +454,77 @@
             "classical": "凡与{COUNTRY}缔结互惠商约之邦，其商货须具原产地实证方蒙定约税率；倘有外货蓄意贱价倾销、倾轧本境农工生计，经{AUTHORITY}核查属实者，{GOVERNMENT}即行加征平衡专税或限额节制，以保国货。",
             "solemn": "{COUNTRY}本平等待遇原则施行互惠关约，凡适用协定税率之进口商货须呈验原产地凭据；若查有他邦商货以倾销贱卖危及本境百业根基者，{GOVERNMENT}经{AUTHORITY}核查得依法征收抵销关税，护持{SUBJECT}生业。",
             "mobilized": "{COUNTRY}坚持平等互利原则开展多边贸易，严格执行原产地审核与战略物资进出口许可；凡他国资本以低价倾销或不正当补贴冲击本国支柱产业者，{GOVERNMENT}果断采取反倾销关税与配额反制，保卫民族工业。"
-          }
+          },
+          "priority": 15,
+          "branch": "protectionist_trade",
+          "branch_zh": "保护关税路线"
+        },
+        {
+          "stage": 1,
+          "priority": 20,
+          "when": {
+            "all_techs": [],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_canton_system"
+            ]
+          },
+          "trigger_zh": "在十三行/一口通商基本法下，限定指定口岸由特许行商专办洋务贸易",
+          "titles": {
+            "modern": "特许口岸行商专办与洋货稽征章程",
+            "classical": "指定口岸公行专商暨洋税则例",
+            "solemn": "特许通商口岸与行商承保敕令",
+            "mobilized": "指定口岸外贸专营与行商管理条例"
+          },
+          "clauses": {
+            "modern": "一切外洋商船仅准驶泊{GOVERNMENT}指定通商口岸，洋货进出口与关税代缴悉由{AUTHORITY}核准之特许行商总行承保专办；外商不得擅入内地设栈置产，私下绕越口岸交易者货船入官并革除行商承保资格。",
+            "classical": "各外洋夷船来境贸易，概限驶赴钦定一口停泊，所有丝茶土货发卖与洋货纳税悉归官选公行承保经理；洋商仅准按季寓居指定馆舍、不许擅入内地，凡私相交易走漏税饷者货船充公治罪。",
+            "solemn": "奉{GOVERNMENT}定例，远洋商舶统一归口指定商埠验卸，进出口货价与关饷由特许行商连环担保；严禁外商越界深入腹地或民间私自接济违禁物资，由驻口{AUTHORITY}严密稽查。",
+            "mobilized": "为牢牢把控对外贸易阀门、防止外资无序渗透，所有外洋商货须经指定口岸由国家核准之专营商行统一议价结算与完税；各级{AUTHORITY}严厉打击私开黑口与勾结走私行径。"
+          },
+          "branch": "canton_system",
+          "branch_zh": "指定行商路线"
+        },
+        {
+          "stage": 3,
+          "priority": 15,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "international_exchange_standards",
+              "multilateral_alliances"
+            ],
+            "min_gdp_pc": 1.4,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_free_trade"
+            ]
+          },
+          "trigger_zh": "在自由贸易基本法下，随多边经贸网络成熟而确立最惠国无壁垒通商法",
+          "titles": {
+            "modern": "无条件最惠国待遇与自由港通商法",
+            "classical": "万国一体均沾暨自由商埠法典",
+            "solemn": "自由通商与最惠国平等待遇宪章",
+            "mobilized": "开放型自由贸易与国际商埠大法"
+          },
+          "clauses": {
+            "modern": "{COUNTRY}对一切缔约通商国实行无条件最惠国待遇与低关税准入，废除进出口数量配额与出口禁令；主要枢纽港辟设免税自由港区，商货转运仅收低额港务检疫费，涉外商约纠纷依国际商事惯例快捷仲裁。",
+            "classical": "{COUNTRY}秉持万国通商大义，凡缔约友邦商货一律均沾最低税则，革除繁苛限额与出口禁条；择沿海要港划设免税自由商埠，广招四海货船转运集散，由{AUTHORITY}护持商旅公平买卖。",
+            "solemn": "基于互惠开放之国策，{COUNTRY}向各缔约邦授予最惠国平等待遇，撤除人为配额壁垒并于要害港口兴办自由免税港区；{AUTHORITY}简化通关验放程序，推动{SUBJECT}商货畅销五洲。",
+            "mobilized": "依托强大产业竞争力，{COUNTRY}全面推行低关税、无配额之自由贸易与自由港转运机制，吸引全球大宗原料与国际资本汇聚；各级{AUTHORITY}高效办理检疫通关与国际仲裁，拓展外贸大局。"
+          },
+          "branch": "free_trade",
+          "branch_zh": "自由贸易路线"
         }
       ]
     },
@@ -452,7 +547,8 @@
             "any_laws": [],
             "exclude_laws": [
               "law_traditionalism",
-              "law_industry_banned"
+              "law_industry_banned",
+              "law_guild_system"
             ],
             "min_inst": {}
           },
@@ -468,7 +564,8 @@
             "classical": "凡商民购置轧花、车床诸般新式机具设厂兴工者，须具呈{AUTHORITY}勘验厂基、造具匠徒清册方准开工；车间须备防火水具与通畅门径，凡匠头授艺期限及工值结算悉依成约，不得无故克扣虐待。",
             "solemn": "凡于{COUNTRY}境内建置机械工场、招募匠徒生产器物者，均须呈报{AUTHORITY}勘定厂址并登记机具名目；工场主须恪守防火、通风与器械检修之责，违章致生火患伤人者由{GOVERNMENT}依法究责惩处。",
             "mobilized": "为加速{COUNTRY}近代制造业成长，一切采用新式机械的工场均须经{AUTHORITY}核准登记并纳入统一生产规范；厂方须切实做好车间通风、防火及设备检修，妥善签订学徒与工匠契约，推动技艺革新与稳产增效。"
-          }
+          },
+          "priority": 10
         },
         {
           "stage": 2,
@@ -485,7 +582,8 @@
             "min_urban_lv": null,
             "any_laws": [],
             "exclude_laws": [
-              "law_industry_banned"
+              "law_industry_banned",
+              "law_laissez_faire"
             ],
             "min_inst": {}
           },
@@ -501,13 +599,14 @@
             "classical": "凡开掘煤铁诸矿者，必先具图呈请{AUTHORITY}给照承采，不得越界争挖；所有厂矿高压汽炉均须按岁试压验印，其开山炸药硝镪之属，造储运销悉凭官单稽核，倘因疏防致酿坍塌爆裂惨祸者，严拿厂主司事治罪。",
             "solemn": "境内矿藏开发统归{GOVERNMENT}特许授领，采矿者须依章纳赋并遵行巷道支护规程；各厂高压蒸汽锅炉须经{AUTHORITY}定期试压发证，危爆火药实行专库登记管领，凡疏忽职守致伤{SUBJECT}性命者依法重判。",
             "mobilized": "{COUNTRY}地下矿藏资源由{GOVERNMENT}统筹勘采与特许监管，严禁掠夺性乱挖滥采；各级{AUTHORITY}强制执行高压锅炉定检、矿井通风支护与工业炸药全流程管控，坚决杜绝重特大安全事故，护佑一线劳动{SUBJECT}。"
-          }
+          },
+          "priority": 10
         },
         {
           "stage": 3,
           "when": {
             "all_techs": [
-              "electricity"
+              "electrical_generation"
             ],
             "any_techs": [],
             "min_gdp_pc": 1.0,
@@ -532,6 +631,83 @@
             "solemn": "电气发输关乎城镇公用与百业安危，凡设厂立网者均须奉{GOVERNMENT}特许并恪守{AUTHORITY}所定绝缘计量标准；凡{SUBJECT}潜心创制新式工艺器物经核准颁给专利证书者，依法享专有之利，严禁私相抄袭侵权。",
             "mobilized": "{GOVERNMENT}统筹规划全国电站与输电骨干网，统一电压制式、安全绝缘规范与工业计量标准，保障城乡生产照明供应；同时建立国家发明奖励与技术专利登记制度，激励广大技师与劳动{SUBJECT}投身工业创新。"
           }
+        },
+        {
+          "stage": 1,
+          "priority": 16,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "cotton_gin",
+              "lathe",
+              "manufacturies"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_industry_banned"
+            ],
+            "min_inst": {},
+            "all_laws": [
+              "law_guild_system"
+            ]
+          },
+          "trigger_zh": "在行会制度基本法下，以匠师特许与学徒年限规范手工业与早期工场",
+          "titles": {
+            "modern": "行会匠师特许与学徒年限规程法",
+            "classical": "各业行会匠师牌照暨徒弟年限律",
+            "solemn": "行业公会特许与艺徒章程敕令",
+            "mobilized": "行业工匠特许与技艺传承条例"
+          },
+          "clauses": {
+            "modern": "凡在城镇开设手工业作坊或半机械工场者，须加入对应行业公会并取得匠师执业牌照；学徒习艺年限、帮工薪酬基准及货品成色规格悉由行会理事会报{AUTHORITY}核准，严禁无照私开作坊削价倾销。",
+            "classical": "凡各城坊开设织染、木石、冶铁诸作坊者，必先入本行公会验艺领牌、方准立灶收徒；徒弟满师年限、货色成色及行市公价悉循行规报{AUTHORITY}备案，其私招散工、偷工减料乱行者立予查封。",
+            "solemn": "境内诸般工艺作坊须隶属法定行业公会，非经考核获授匠师名衔者不得擅自开张雇徒；各行会依{AUTHORITY}审定之章程维护技艺成色与公平市价，严惩违例粗制滥造、败坏行誉之徒。",
+            "mobilized": "依托各专业行会组织规范工场设厂、学徒培养与工艺质量标准，所有作坊须经{AUTHORITY}协同行会核照经营；严禁无序恶性竞争与偷工减料，保障传统技艺稳步向近代制造过渡。"
+          },
+          "branch": "guild",
+          "branch_zh": "行会匠师路线"
+        },
+        {
+          "stage": 2,
+          "priority": 14,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "watertube_boiler",
+              "bessemer_process",
+              "dynamite",
+              "nitroglycerin"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_industry_banned"
+            ],
+            "min_inst": {},
+            "all_laws": [
+              "law_laissez_faire"
+            ]
+          },
+          "trigger_zh": "在自由放任经济基本法下，矿业与重工仅循契约私权与事后民事赔偿，不设强制官检",
+          "titles": {
+            "modern": "矿区特许开掘与工场民事赔偿责任法",
+            "classical": "矿权私契开掘暨厂矿赔责通例",
+            "solemn": "自由矿权特许与民事赔责法典",
+            "mobilized": "市场化矿权开发与契约责任条例"
+          },
+          "clauses": {
+            "modern": "矿藏勘采权与重工业设厂实行低门槛登记发照，{GOVERNMENT}不介入厂房日常工艺与生产排班；凡锅炉爆裂、矿井坍塌或危爆运输事故造成人身财产损害者，由受害方循民事法庭向雇主或保险商诉请损害赔偿。",
+            "classical": "凡商民集资开掘煤铁诸矿、添置汽炉重机者，呈由{AUTHORITY}登记界址纳课即准自便营运，官府不加琐细掣肘；倘因疏忽致酿坍塌爆裂伤损，悉由当事双方赴公堂依民事契约核议赔款。",
+            "solemn": "本自由兴业之旨，境内矿区承采与重工建厂依简明登记核准，日常工务由厂主自主筹划；遇机具爆裂或矿难损及{SUBJECT}生命财物者，由司法法庭按民事过失责任裁定赔偿，不另增行政苛例。",
+            "mobilized": "充分释放民间资本开采煤铁与兴办重工活力，{AUTHORITY}实行便捷矿权登记与最小行政干预；同步确立清晰之事故民事追偿与商业保险理赔机制，倒逼厂矿主自行审慎防范重特大隐患。"
+          },
+          "branch": "laissez_faire_ind",
+          "branch_zh": "自由放任路线"
         }
       ]
     },
@@ -605,7 +781,7 @@
               "international_trade"
             ],
             "any_techs": [
-              "electricity",
+              "electrical_generation",
               "combustion_engine",
               "bessemer_process"
             ],
@@ -698,7 +874,7 @@
           "stage": 3,
           "when": {
             "all_techs": [
-              "automobiles"
+              "combustion_engine"
             ],
             "any_techs": [],
             "min_gdp_pc": 1.4,
@@ -741,7 +917,14 @@
             "min_literacy": null,
             "min_urban_lv": null,
             "any_laws": [],
-            "exclude_laws": [],
+            "exclude_laws": [
+              "law_secret_police",
+              "law_third_section",
+              "law_okhrana",
+              "law_extraordinary_commission",
+              "law_censorship",
+              "law_outlawed_dissent"
+            ],
             "min_inst": {}
           },
           "trigger_zh": "随近代电报通线与国家邮政储汇网络成型而制订专法",
@@ -756,7 +939,10 @@
             "classical": "境内公私信函递寄及有线电报事务，统归{GOVERNMENT}邮政电报局专办，划一邮资贴票行用并兼办官保储金汇兑；邮电司事须严守封缄秘约，非奉明文查验不得擅拆窃窥，其斩线折杆阻绝电讯者依重律严办。",
             "solemn": "{COUNTRY}公众邮政、汇兑储金与有线电报线路悉归{GOVERNMENT}统辖专营，划一资费以利四方通问；邮电官吏负严守通信机密之责，非依成法不得拆检扣留{SUBJECT}书信，凡盗剪电线毁损杆柱者由{AUTHORITY}重刑论处。",
             "mobilized": "{COUNTRY}邮政、电报与小额邮政储金由{GOVERNMENT}统一经营，以低廉资费普惠城乡广大{SUBJECT}并便捷全国政务调度；严禁私拆盗阅群众信电，各级{AUTHORITY}坚决打击破坏电报线路与伪造邮票等不法行径。"
-          }
+          },
+          "priority": 10,
+          "branch": "privacy",
+          "branch_zh": "通信秘密路线"
         },
         {
           "stage": 2,
@@ -769,7 +955,14 @@
             "min_literacy": null,
             "min_urban_lv": null,
             "any_laws": [],
-            "exclude_laws": [],
+            "exclude_laws": [
+              "law_secret_police",
+              "law_third_section",
+              "law_okhrana",
+              "law_extraordinary_commission",
+              "law_censorship",
+              "law_outlawed_dissent"
+            ],
             "min_inst": {}
           },
           "trigger_zh": "随城市电话交换局与长途话路建成而修订升级",
@@ -784,7 +977,10 @@
             "classical": "凡各埠建设电话总局、敷设长途话线者，须呈准{GOVERNMENT}发给专照，月租话费悉由{AUTHORITY}核定不得浮收；接线司务须恪守秘约，严禁偷听播扬公私语话，遇火警盗警及官府急报须立予优先接通。",
             "solemn": "市内及长途电话网络之铺设运营须奉{GOVERNMENT}特许并接受{AUTHORITY}资费督察；凡值机司务均须严守通话保密誓约，非依成法不得窃听拦截{SUBJECT}言语，紧急警报与公共救灾话务一律享有最先接通之权。",
             "mobilized": "{GOVERNMENT}统筹建设城乡电话交换网络与长途干线，实行公平透明的接入资费，优先保障政务、工矿调度及火警急救通话畅通；各级{AUTHORITY}严格监管话务纪律，依法查处非法窃听与破坏电话干线行为。"
-          }
+          },
+          "priority": 10,
+          "branch": "privacy",
+          "branch_zh": "通信秘密路线"
         },
         {
           "stage": 3,
@@ -814,6 +1010,83 @@
             "solemn": "{COUNTRY}空域无线电频谱统属国有公器，由{GOVERNMENT}责成{AUTHORITY}核派频段与电台呼号；凡未经核准私设发报机台、干扰航运遇险呼救或散布惑众谣言者，一律没收器材并依法严惩，以护公共安宁。",
             "mobilized": "无线电频谱是关乎{COUNTRY}国防与舆论命脉之重要国家资源，悉由{AUTHORITY}统一分配并核发电台执照；公共广播须服务于政务宣导、科学普及与灾害预警，坚决查禁私设地下电台与恶意干扰公用频段之行径。"
           }
+        },
+        {
+          "stage": 1,
+          "priority": 20,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "electric_telegraph",
+              "postal_savings"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_secret_police",
+              "law_third_section",
+              "law_okhrana",
+              "law_extraordinary_commission",
+              "law_censorship",
+              "law_outlawed_dissent"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在审查或特察体制下普及近代邮电，明文授权邮电官检与密件留存",
+          "titles": {
+            "modern": "邮电官检、电文留底与急报优先条例",
+            "classical": "邮政官检暨电报留底专章",
+            "solemn": "邮驿稽查与电报官检敕令",
+            "mobilized": "国家邮电统筹与通信安全稽查法"
+          },
+          "clauses": {
+            "modern": "{COUNTRY}邮政与电报网络由{GOVERNMENT}专营，军政急报享有绝对优先发报权；电报局须逐份留存发报人身份与电文底稿备查，{AUTHORITY}经授权得于邮件分拣中心抽检可疑书信并扣留煽动印物。",
+            "classical": "境内邮政电报统归官办，凡朝廷军机急电立予优先拍发；各电报房须造册登记拍发人姓名及电文存根以备{AUTHORITY}随时调验，邮局遇可疑密函逆书即行拆检扣呈，违者司事同罪。",
+            "solemn": "{COUNTRY}公众邮政与有线电报悉归{GOVERNMENT}专管，军务要政电文最先发递；凡发报者须实名留底，{AUTHORITY}依法负稽查邮袋、截留违禁书刊与可疑密信之责，以防奸宄借新器通谋作乱。",
+            "mobilized": "国家统一掌握邮电命脉并优先保障军政与经济调度通讯；邮电枢纽严格实行发报登记与通信安全稽查，由{AUTHORITY}坚决拦截敌对密信、非法传单与造谣电文，捍卫{COUNTRY}通信安全。"
+          },
+          "branch": "postal_inspection",
+          "branch_zh": "邮电官检路线"
+        },
+        {
+          "stage": 2,
+          "priority": 20,
+          "when": {
+            "all_techs": [
+              "telephone"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_secret_police",
+              "law_third_section",
+              "law_okhrana",
+              "law_extraordinary_commission",
+              "law_censorship",
+              "law_outlawed_dissent"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "城市电话网建设叠加审查/特察基本法，确立电话交换稽听专条",
+          "titles": {
+            "modern": "电话网络特许与治安监听条例",
+            "classical": "德律风电话专营暨官署稽听律",
+            "solemn": "电话交换特许与国事监听敕法",
+            "mobilized": "国家电话通信管制与安全监听法"
+          },
+          "clauses": {
+            "modern": "市内与长途电话交换局须由{GOVERNMENT}特许运营并实行用户实名装机登记；交换机房须为{AUTHORITY}预留专用安全稽听接口，遇涉及国家安全、重大罢工或违禁出版案时，有权依法实时接入录存通话。",
+            "classical": "各埠电话总局悉须奉旨特许、逐户登载装机名籍，不得私接暗线；接线总房须预留{AUTHORITY}查验专口，遇查办谋逆、结党及违禁大案得径行监听抄录，话务司事须严守官检机密不得走漏。",
+            "solemn": "境内电话网络之架设营运统受{GOVERNMENT}核准管制，用户悉须实名挂号；各交换局须配合{AUTHORITY}留设国事稽查专线，于防范颠覆与维护公序之际实施必要监听，泄密阻挠者依法严惩。",
+            "mobilized": "城乡电话干线与交换中心全面纳入国家实名统筹与安全防卫体系；各级{AUTHORITY}依法在重点线路实施反间谍与反破坏监听管控，确保现代通信工具完全服务于{COUNTRY}政权稳固与建设。"
+          },
+          "branch": "postal_inspection",
+          "branch_zh": "邮电官检路线"
         }
       ]
     },
@@ -1042,7 +1315,10 @@
             "classical": "各省州县巡捕{AUTHORITY}分班昼夜巡缉街坊，严拿盗贼、排解争殴并稽查客栈行踪；凡聚赌窝倡、醉酒闹市及私携凶器滋事等违警轻犯，均依本例分别科以罚锾或限期羁管，案卷逐件造册呈报以杜滥权索贿。",
             "solemn": "各辖区{AUTHORITY}奉令编设昼夜巡逻队以保境安民、查缉匪盗并维持市集公序；凡酗酒斗殴、设局赌博或违令私携利刃扰民者，依本敕令科以罚金或短期拘管，执法人员亦须恪守纪律，严禁借端勒索{SUBJECT}。",
             "mobilized": "各级{AUTHORITY}昼夜坚守城乡治安巡防岗位，严厉打击偷盗抢劫、聚众赌博与流氓斗殴，保障生产经营与居民生活安宁；违警处罚一律依明文标准执行并接受监督，坚决维护{COUNTRY}社会秩序与群众合法权益。"
-          }
+          },
+          "priority": 5,
+          "branch": "regular_police",
+          "branch_zh": "常规警务路线"
         },
         {
           "stage": 2,
@@ -1056,7 +1332,14 @@
             "min_literacy": null,
             "min_urban_lv": null,
             "any_laws": [],
-            "exclude_laws": [],
+            "exclude_laws": [
+              "law_secret_police",
+              "law_third_section",
+              "law_okhrana",
+              "law_extraordinary_commission",
+              "law_militarized_police",
+              "law_shinsengumi"
+            ],
             "min_inst": {
               "institution_police": 2
             }
@@ -1073,7 +1356,10 @@
             "classical": "凡遇命盗重案，{AUTHORITY}须即亲赴现场详勘物证、录具口供，并汇编惯犯影像籍贯案牍送呈中央总档备查；凡拘捕审讯悉须凭证遵限解送，严禁非刑拷打及无故久押不决，违者将承审吏员一并参处。",
             "solemn": "{AUTHORITY}查办刑事重案须依法保全物证、详录勘验文书，并归入中央警务档案以便各省联防缉捕；凡拘押嫌犯须依章呈验令状并按限提审，严禁酷刑逼供与私设刑狱，务使断狱明慎而{SUBJECT}畏法怀德。",
             "mobilized": "各级{AUTHORITY}全面实行科学刑侦勘验、物证保全与全国惯犯档案联网协查，显著提升破案效能；一切拘留逮捕均须严格遵守法定程序与羁押时限，坚决革除刑讯逼供旧弊，确保法制威严与准确打击犯罪。"
-          }
+          },
+          "priority": 10,
+          "branch": "due_process",
+          "branch_zh": "宪政令状路线"
         },
         {
           "stage": 3,
@@ -1087,10 +1373,18 @@
             "min_literacy": null,
             "min_urban_lv": null,
             "any_laws": [],
-            "exclude_laws": [],
+            "exclude_laws": [
+              "law_secret_police",
+              "law_third_section",
+              "law_okhrana",
+              "law_extraordinary_commission"
+            ],
             "min_inst": {
               "institution_police": 2
-            }
+            },
+            "all_laws": [
+              "law_guaranteed_liberties"
+            ]
           },
           "trigger_zh": "随现代电讯侦查技术与跨区治安预警机制成型而增订",
           "titles": {
@@ -1104,7 +1398,123 @@
             "classical": "因应巨猾流窜跨省作案之患，各处{AUTHORITY}奉{GOVERNMENT}之命互通电讯警报、稽核车船要津并建置专项情资总库；凡动用密查电报电话诸法，皆须报经上宪核准限期行之，严禁吏役假公济私、挟嫌诬陷良民。",
             "solemn": "为防范跨境匪徒与危及国本之隐蔽阴谋，{GOVERNMENT}授权{AUTHORITY}统筹全国电讯警报网、交通要津核查与情报联防；凡启行秘密侦控者须经高层机关审定并受定期核查，以保{COUNTRY}长治久安而免滋扰良善{SUBJECT}。",
             "mobilized": "面对隐蔽破坏与跨区域犯罪威胁，{GOVERNMENT}统筹各级{AUTHORITY}建成电讯预警、交通要津核验与情报共享之立体联防体系；一切专项侦查手段均须严格归口审批、精准打击危害国家安全之敌对分子与犯罪团伙。"
-          }
+          },
+          "priority": 10,
+          "branch": "due_process",
+          "branch_zh": "宪政令状路线"
+        },
+        {
+          "stage": 1,
+          "priority": 15,
+          "when": {
+            "all_techs": [
+              "law_enforcement"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_local_police",
+              "law_militarized_police",
+              "law_shinsengumi"
+            ],
+            "exclude_laws": [
+              "law_guaranteed_liberties"
+            ],
+            "min_inst": {
+              "institution_police": 1
+            }
+          },
+          "trigger_zh": "在地方乡警或武装警备体制下，确立保甲纠察与武备巡防条例",
+          "titles": {
+            "modern": "地方警备纠察与武装弹压条例",
+            "classical": "保甲乡警纠察暨武备弹压律",
+            "solemn": "地方巡防与武备弹压敕令",
+            "mobilized": "城乡武装联防与治安弹压条例"
+          },
+          "clauses": {
+            "modern": "各地方{AUTHORITY}与武装巡防队依法编联乡里保甲、核查外来行旅并携械巡缉要冲；遇聚众闹事、抗粮拒税或街头骚动，巡防官得当场宣布驱散并动用武力拘捕首恶，事后补报上级备查。",
+            "classical": "各州县乡警保甲与巡防武装协同稽查坊巷客栈，严究面生可疑之辈；倘遇聚众抗官、哄抢市集或匪党滋扰，带队官弁得即行持械弹压拿办，不必拘泥常例候文，以速靖地方。",
+            "solemn": "各辖区{AUTHORITY}统筹乡里保甲与武装警队，昼夜巡守城门渡口并稽核行旅路引；遇不法之徒聚众鼓噪、冲击公署或抗拒法度者，准即就地武力弹压拘讯，务使乡里肃静而{SUBJECT}安堵。",
+            "mobilized": "为迅速扑灭各类治安动乱与反抗滋事，各地武装警备队与基层联防组织实行战备值勤与户口抽查；对聚众破坏秩序、抗拒执法之分子依法果断武力处置，牢牢守住{COUNTRY}城乡稳定防线。"
+          },
+          "branch": "militarized_local",
+          "branch_zh": "乡警武备路线"
+        },
+        {
+          "stage": 2,
+          "priority": 25,
+          "when": {
+            "all_techs": [
+              "law_enforcement",
+              "central_archives"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_secret_police",
+              "law_third_section",
+              "law_okhrana",
+              "law_extraordinary_commission"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "中央档案检索与秘密警察基本法叠加，形成政治密档与预防性拘押制度",
+          "titles": {
+            "modern": "治安特察、嫌疑密档与预防性拘押令",
+            "classical": "秘探稽查、嫌疑总档暨预防羁押令",
+            "solemn": "国事特察密档与预防拘押敕法",
+            "mobilized": "国家保卫密档与防颠覆拘审条例"
+          },
+          "clauses": {
+            "modern": "{AUTHORITY}专责机构建立全国政治嫌疑人密档库，强制旅馆、印刷坊及雇主定期密报行踪异动；对涉嫌阴谋颠覆或散布激进思想者，特察机关得不经普通法院令状先行实施行政预防拘押与秘密讯问。",
+            "classical": "{AUTHORITY}秘察专署广置耳目线人，汇录全国逆党嫌疑名册入中央密档，饬令客栈酒肆随时密禀往来异人；凡涉谋逆煽乱嫌疑者，准不候常庭票签即行密捕羁讯并酌予发配边远。",
+            "solemn": "奉{GOVERNMENT}密令，{AUTHORITY}建置国事特察档案并督查旅栈坊肆名录，严密监控危及国本之潜伏团伙；凡具谋反颠覆嫌疑者，得依行政特权先行收押隔绝审讯，毋须循常民讼程延误机宜。",
+            "mobilized": "国家安全保卫机关全面掌握全国重点嫌疑人员密档与基层线报网络，对阴谋破坏、勾结外敌或煽动叛乱分子依法实行先发制人之预防性拘押与专案审查，绝不给敌对势力留任何可乘之机。"
+          },
+          "branch": "secret_police",
+          "branch_zh": "政保特察路线"
+        },
+        {
+          "stage": 3,
+          "priority": 25,
+          "when": {
+            "all_techs": [
+              "law_enforcement",
+              "mass_surveillance"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_secret_police",
+              "law_third_section",
+              "law_okhrana",
+              "law_extraordinary_commission"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "大规模监控技术与秘密警察体制汇流，建成邮电拆检与全境侦控网络",
+          "titles": {
+            "modern": "邮电密检、电讯侦控与反颠覆联防令",
+            "classical": "邮电黑室侦控暨全国缉逆大法",
+            "solemn": "全境电讯侦察与反颠覆联防敕法",
+            "mobilized": "全民立体侦控与国家安全保卫大法"
+          },
+          "clauses": {
+            "modern": "{AUTHORITY}特察部门依法于邮局、电报局与电话交换中心设秘密稽查室，对重点目标实施常态化信件拆检、通话监听与跨省行踪追踪；一切交通枢纽、厂矿及学府均须配合提供名册并设立保密联络员。",
+            "classical": "{AUTHORITY}于各埠邮局电报总局密设官检暗室，凡嫌疑往来信函电文悉予拆抄存底并联网各省驿站铁道缉拿；凡学堂厂矿商会皆须派驻密查联络员，遇有串联动静即以急电驰报京畿。",
+            "solemn": "{GOVERNMENT}授命{AUTHORITY}统辖全国邮电秘密稽查与电讯监控中枢，实时追踪跨省潜行之乱党与间谍；各地车站码头、学社工场悉须遵令协查呈报，以科技利器永固{COUNTRY}长治久安。",
+            "mobilized": "依托现代电讯与档案网络，{AUTHORITY}建成覆盖邮电监听、交通核查与基层联防之国家安全天网；严密防范并精准打击一切间谍渗透、地下串联与颠覆阴谋，确保{COUNTRY}政权固若金汤。"
+          },
+          "branch": "secret_police",
+          "branch_zh": "政保特察路线"
         }
       ]
     },
@@ -1143,7 +1553,10 @@
             "classical": "凡{COUNTRY}内外文武官吏，皆依品级职掌按期考成，以勤慎廉洁定黜陟；各署往来文牍悉遵统一公文程式编号存案，凡正项钱粮收支必造清册送核，倘有浮冒侵蚀、徇私卖缺者，立予革职拿问并追赔赃款。",
             "solemn": "凡供职于{GOVERNMENT}及各省{AUTHORITY}之文官吏员，悉依成法分阶履职并按岁考课功过；政令文书须遵统一印信程式存档备验，国库经费收支均受专门审计机构稽核，凡受贿渎职损及公帑者革职严惩。",
             "mobilized": "各级{GOVERNMENT}与{AUTHORITY}工作人员均为服务{COUNTRY}建设之公职干部，须严格执行岗位考核、公文归档与财政决算审计制度；坚决肃清旧式官僚拖沓腐败恶习，凡贪污受贿、欺压{SUBJECT}或失职渎职者一律严惩撤职。"
-          }
+          },
+          "priority": 5,
+          "branch": "appointed_civil",
+          "branch_zh": "委任文官路线"
         },
         {
           "stage": 2,
@@ -1205,6 +1618,78 @@
             "solemn": "{GOVERNMENT}责成{AUTHORITY}向境内成年{SUBJECT}统一签发载有姓名、生辰、籍贯与公印防伪之法定身份证件，以便明辨身份、保障民权；同时定期开展全国户口生计普查，凡伪造变造证件或隐匿拒报者依法惩治。",
             "mobilized": "国家由各级{AUTHORITY}统一制发防伪国民身份证件，便利广大{SUBJECT}办理就业、就学、迁徙与社会保障事务；{GOVERNMENT}定期开展全面人口与国力普查，严惩伪造冒领证件行为，以精准数据支撑{COUNTRY}长远发展。"
           }
+        },
+        {
+          "stage": 1,
+          "priority": 15,
+          "when": {
+            "all_techs": [
+              "tech_bureaucracy",
+              "centralization"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_military_bureaucrats"
+            ],
+            "exclude_laws": [
+              "law_anarchy"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "在军事官僚体制下，确立现役与退役军官兼理地方政务之职制",
+          "titles": {
+            "modern": "军政官僚兼任与军令行政督查法",
+            "classical": "武臣兼理民政暨军令考成律",
+            "solemn": "军政官吏统辖与行政督办敕令",
+            "mobilized": "军政一体行政与战备考绩条例"
+          },
+          "clauses": {
+            "modern": "{COUNTRY}各省行政署与要冲部门优先由现役或退役资深军官出任长官，行政公文与赋税征解均参照军队指挥链实行逐级负责与严明军纪考核；凡贻误政务、贪墨军政公款者径依军法从重论处。",
+            "classical": "{GOVERNMENT}委派宿将勋弁兼领各省州县要署，凡钱粮征收、驿递转运及公文程限悉照行军律令严切考成；属吏敢有推诿懈怠、侵渔公帑者，由{AUTHORITY}依军法参劾拿办，绝不宽贷。",
+            "solemn": "奉{RULER}与{GOVERNMENT}明令，以军政干员兼掌地方要职，将纪律严明之军制贯入行政官署；各署公文驿递与赋税清册受{AUTHORITY}军政督查，凡渎职舞弊者以违抗军令论罪。",
+            "mobilized": "发扬铁军纪律推动高效行政，由经过考验之军政骨干统筹各级{AUTHORITY}核心岗位，实行令行禁止之岗位责任制与战备考核；坚决铲除官僚推诿与贪腐，确保政令畅达基层。"
+          },
+          "branch": "military_bureaucrats",
+          "branch_zh": "军事官僚路线"
+        },
+        {
+          "stage": 1,
+          "priority": 15,
+          "when": {
+            "all_techs": [
+              "tech_bureaucracy",
+              "centralization"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_elected_bureaucrats"
+            ],
+            "exclude_laws": [
+              "law_anarchy"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "在民选官僚基本法下，确立地方公选吏员任期、账目公示与罢免程序",
+          "titles": {
+            "modern": "地方公选公职任期、账目公示与罢免法",
+            "classical": "地方公举吏员任限暨账目昭示律",
+            "solemn": "公选地方吏员考绩与公示敕令",
+            "mobilized": "基层公职民选监督与财务公开条例"
+          },
+          "clauses": {
+            "modern": "各市镇与郡县法定公选行政官吏实行明定任期制，须按季向辖区选民公示地方税费收支与工程决算；凡公选吏员贪腐失职者，达法定比例之当地选民得依法联署提请罢免并由{AUTHORITY}组织补选。",
+            "classical": "凡各州县市镇由士民公举之佐贰吏员，均定任期届满改选，按季将地方捐税出入、修路水利账目张榜晓谕；倘有营私舞弊、民怨沸腾者，准辖区士民依定额联名呈请{AUTHORITY}查实罢斥。",
+            "solemn": "各辖区公选行政吏员须恪守法定任期并定期公开地方公库账册，以副{SUBJECT}托付；凡玩忽职守、侵吞公款者，选民得依成法联署弹劾罢免，由{AUTHORITY}依法稽核移交并另行公选。",
+            "mobilized": "基层行政公职人员由当地{SUBJECT}民主公选产生并接受群众全程监督，一切公共开支与工程账目一律张榜公开；对不称职或贪污腐化之吏员，群众有权依法联署罢免，保持队伍清廉高效。"
+          },
+          "branch": "elected_bureaucrats",
+          "branch_zh": "民选官僚路线"
         }
       ]
     },
@@ -1225,7 +1710,10 @@
             "min_urban_lv": null,
             "any_laws": [],
             "exclude_laws": [
-              "law_closed_borders"
+              "law_closed_borders",
+              "law_ethnostate",
+              "law_racial_segregation",
+              "law_national_supremacy"
             ],
             "min_inst": {}
           },
@@ -1241,7 +1729,10 @@
             "classical": "凡本境{SUBJECT}出洋游学经商或各国客旅入境贸易者，必请领官印护照，于指定海陆关口呈由{AUTHORITY}验明放行并受疫检；外客侨寓须具报居所、恪守本境法度，其绕越边关潜行偷渡者即行拿解出境。",
             "solemn": "凡本国{SUBJECT}远行他邦或外邦旅人进入{COUNTRY}疆域者，悉须持有合法护照经由指定口岸接受{AUTHORITY}验照登记；获准居留之外侨须恪守本境法典、申报住址，任何潜越边防偷渡入境者依法查拿遣返。",
             "mobilized": "为捍卫{COUNTRY}国境主权并促进正当国际交往，一切人员出入境均须持有效护照经指定口岸接受{AUTHORITY}查验检疫；外籍人士在境须严格守法并履行居留登记，坚决打击非法偷渡与越境渗透行为。"
-          }
+          },
+          "priority": 10,
+          "branch": "open_border",
+          "branch_zh": "常设口岸路线"
         },
         {
           "stage": 2,
@@ -1256,7 +1747,10 @@
             "min_urban_lv": null,
             "any_laws": [],
             "exclude_laws": [
-              "law_closed_borders"
+              "law_closed_borders",
+              "law_ethnostate",
+              "law_racial_segregation",
+              "law_national_supremacy"
             ],
             "min_inst": {}
           },
@@ -1272,7 +1766,10 @@
             "classical": "{GOVERNMENT}统一刊印防伪护照以别真伪，凡外邦人士欲入{COUNTRY}者须先赴驻外使领馆请办签证，限期居留不得逾越；外侨良善守法、久居满限且习通言语者，准呈请{AUTHORITY}核准归化入籍，同享本境权利义务。",
             "solemn": "{GOVERNMENT}统一颁行防伪护照并实行行前领事签证制度，清晰界定商旅、游学与长期居留之期限权责；凡外邦旅人久居{COUNTRY}守法无过、达法定年限与条件者，得向{AUTHORITY}呈请核准归化，列籍为本境{SUBJECT}。",
             "mobilized": "{COUNTRY}实行统一防伪护照与行前签证审批制度，分类管理跨国商旅、留学与劳务人员往来；凡认同本国法制、合法定居满期并具良好品行之外籍人士，可经{AUTHORITY}严格审核依法归化入籍，违法滞留者一律依法遣返。"
-          }
+          },
+          "priority": 10,
+          "branch": "open_border",
+          "branch_zh": "常设口岸路线"
         },
         {
           "stage": 3,
@@ -1303,6 +1800,75 @@
             "solemn": "{COUNTRY}驻外使领官员奉{GOVERNMENT}之命，悉力护持海外{SUBJECT}人身财产权益、办理跨境文书公证并于战乱灾危之际组织撤离；凡跨境追缉重犯之引渡请求，须依对等条约经司法{AUTHORITY}审验无误方准移交。",
             "mobilized": "无论身处何方，海外{SUBJECT}之合法安全与权益均受{COUNTRY}驻外使领馆坚定护卫，遇危难时由{GOVERNMENT}统筹撤离援助；同时基于平等互惠原则开展国际司法协作与重罪引渡，绝不姑息潜逃境外之重大犯罪分子。"
           }
+        },
+        {
+          "stage": 1,
+          "priority": 25,
+          "when": {
+            "all_techs": [],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_closed_borders",
+              "law_sakoku"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在封闭边界或锁国基本法下，实行严格路引边禁与出海禁令",
+          "titles": {
+            "modern": "国境封锁、海禁与越境严惩条例",
+            "classical": "锁国海禁暨边关路引严律",
+            "solemn": "封关禁海与越境查缉敕令",
+            "mobilized": "严密封控国境与出入境禁令"
+          },
+          "clauses": {
+            "modern": "除奉{GOVERNMENT}特派使节或特许通商专员外，严禁本国{SUBJECT}私自离境迁居及外籍人员擅入内地；陆海边防{AUTHORITY}实行严密哨卡盘查与船只封港检验，凡私渡越境、私通外船者一律收押重判。",
+            "classical": "除钦派使臣及官许特准商船外，寸板不许私下海，本境{SUBJECT}亦禁私越边关流寓异邦；沿海沿边{AUTHORITY}严查路引船牌，凡勾引洋客潜入、私渡出洋者立予拿问抄产，地方保甲失察连坐。",
+            "solemn": "奉{RULER}与{GOVERNMENT}禁令，{COUNTRY}陆海疆界严行封守，非持御准专符不得擅自出境或容留外邦闲杂人等；各关津{AUTHORITY}严密巡防检视，凡偷越边墙、私接海舶者依重典究办。",
+            "mobilized": "为筑牢{COUNTRY}疆域防线并严防外部渗透与人力外流，全国实行最严格之国境封控与出入境审批制；边防与港务{AUTHORITY}严厉打击一切偷渡越境与非法走私人员往来，确保国门滴水不漏。"
+          },
+          "branch": "closed_borders",
+          "branch_zh": "封关锁国路线"
+        },
+        {
+          "stage": 2,
+          "priority": 20,
+          "when": {
+            "all_techs": [
+              "international_relations"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_ethnostate",
+              "law_racial_segregation",
+              "law_national_supremacy"
+            ],
+            "exclude_laws": [
+              "law_closed_borders"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "在民族至上或种族隔离基本法下，以口岸族裔甄别与入境配额替代平等归化",
+          "titles": {
+            "modern": "口岸族裔甄别与入境配额管制法",
+            "classical": "口岸华夷族类甄别暨入境限额律",
+            "solemn": "国境血统甄别与入境配额敕法",
+            "mobilized": "国境族裔筛查与严格入境限额法"
+          },
+          "clauses": {
+            "modern": "{AUTHORITY}于各入境口岸依来源国别、血统族裔及语言测验实行差别化年度入境配额，严格限制非主体族裔长期定居与入籍；未经配额核准入境或逾期滞留之外籍劳工，依法拘留并限期强制驱逐出境。",
+            "classical": "各海陆关口{AUTHORITY}查验入境客旅，悉按原籍族类分立定额并试以本境言语，严限异族侨众置产久居与请籍归化；其逾额潜入、无照滞留之异邦苦力，立予羁押押解出境，绝不姑容。",
+            "solemn": "{GOVERNMENT}责成各口岸{AUTHORITY}施行按族裔源流核定之入境配额与身份核查，优先护持主体族群人口结构，严格收紧异族归化门槛；凡违章偷渡或逾期盘踞境内者，依法拘押遣返。",
+            "mobilized": "为维护{COUNTRY}既有民族结构与社会纯洁，出入境管理全面实行按族源划分之严格配额审批与语言文化筛查；各口岸{AUTHORITY}坚决清查非法滞留人员，严禁无序外来移民冲击本国秩序。"
+          },
+          "branch": "ethnic_quota",
+          "branch_zh": "族裔配额路线"
         }
       ]
     },
@@ -1322,7 +1888,10 @@
             "min_literacy": null,
             "min_urban_lv": null,
             "any_laws": [],
-            "exclude_laws": [],
+            "exclude_laws": [
+              "law_censorship",
+              "law_outlawed_dissent"
+            ],
             "min_inst": {}
           },
           "trigger_zh": "随学术出版物与坊间印刷坊普及而制订基础印务法规",
@@ -1337,7 +1906,10 @@
             "classical": "凡各埠开设刻字书坊、印行典籍邸报者，悉须赴{AUTHORITY}具结注册，凡付梓公行之书册须于卷末明列坊号、刊刻人名及岁次；严禁匿名刊布诬蔑诽谤之辞或私仿官署告示，违者封版治罪并追究坊主之责。",
             "solemn": "凡于{COUNTRY}兴办印坊、刊刻公行典籍与时事小册者，皆须向{AUTHORITY}呈报主事人姓名并登记存案，所印书页均须具明印所与发行日期；严禁匿名刊布诋毁诽谤或伪造官令之作，违者查封印版并依法论处。",
             "mobilized": "为规范文化传播与明晰出版职责，境内一切印刷作坊与出版单位均须向{AUTHORITY}实名登记，所印书刊一律须标明印制单位与负责人员；坚决查禁匿名造谣惑众、伪造公文及毒害{SUBJECT}风气之非法印刷品。"
-          }
+          },
+          "priority": 10,
+          "branch": "free_press",
+          "branch_zh": "自由报刊路线"
         },
         {
           "stage": 2,
@@ -1350,8 +1922,14 @@
             "min_gdp_pc": null,
             "min_literacy": null,
             "min_urban_lv": null,
-            "any_laws": [],
-            "exclude_laws": [],
+            "any_laws": [
+              "law_protected_speech",
+              "law_right_of_assembly"
+            ],
+            "exclude_laws": [
+              "law_censorship",
+              "law_outlawed_dissent"
+            ],
             "min_inst": {}
           },
           "trigger_zh": "随大众日报兴起与印刷发行规模扩大而升级新闻出版法",
@@ -1366,7 +1944,10 @@
             "classical": "凡各埠创设日报、旬报及电讯报馆者，必先将报名、馆址与主笔名籍呈由{AUTHORITY}备案存查；报馆纪事贵在核实，倘有捕风捉影、妄载不实致损商民清誉者，须限期登报更正谢过，并依律论处赔偿。",
             "solemn": "凡于{COUNTRY}刊行定期新闻报刊者，悉须向{AUTHORITY}备案刊名、馆址及总司编纂者之名籍以明权责；报刊若刊载虚妄失实之辞致伤{SUBJECT}名誉或扰乱市信者，须限期登载更正并依法承担相应赔责。",
             "mobilized": "大众报刊肩负启迪民智与沟通社会之重任，所有报社及通讯机构须在{AUTHORITY}依法注册并明确总编法律责任；严禁编造假新闻、收受黑金抹黑敲诈，失实报道须公开更正并接受惩处，维护清朗公共舆论环境。"
-          }
+          },
+          "priority": 10,
+          "branch": "free_press",
+          "branch_zh": "自由报刊路线"
         },
         {
           "stage": 3,
@@ -1381,8 +1962,14 @@
             "min_gdp_pc": 1.0,
             "min_literacy": null,
             "min_urban_lv": null,
-            "any_laws": [],
-            "exclude_laws": [],
+            "any_laws": [
+              "law_protected_speech",
+              "law_right_of_assembly"
+            ],
+            "exclude_laws": [
+              "law_censorship",
+              "law_outlawed_dissent"
+            ],
             "min_inst": {}
           },
           "trigger_zh": "随电影公映与无线电广播普及而扩展现代视听传媒法",
@@ -1397,7 +1984,116 @@
             "classical": "凡各埠影戏院公映中外影片，均须先将片目报由{AUTHORITY}登记核验并标示老幼宜忌；影院放映机房须严备防火铁柜及宽畅逃生门径以防胶片起火，播音电台播送商号广告须与时政要闻分界，毋许虚夸诱民。",
             "solemn": "凡于{COUNTRY}公映之各色影片须向{AUTHORITY}呈报登记并标明适龄指引，影剧院须严守胶片防火与紧急通道规程以保观客周全；各广播电台播送商业讯息须与公共新闻界限分明，严禁散布伪诈广告误导{SUBJECT}。",
             "mobilized": "电影与广播是面向广大{SUBJECT}的重要现代文化阵地，公映影片须经{AUTHORITY}登记备案并落实影院防火安全铁规；国家鼓励摄制弘扬公德、普及科学的优秀视听作品，严禁虚假广告与宣扬暴戾迷信之低俗节目。"
-          }
+          },
+          "priority": 10,
+          "branch": "free_press",
+          "branch_zh": "自由报刊路线"
+        },
+        {
+          "stage": 1,
+          "priority": 20,
+          "when": {
+            "all_techs": [
+              "academia"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_censorship",
+              "law_outlawed_dissent"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在书报审查与异议管制体制下，随印刷作坊普及而设立印件呈审制",
+          "titles": {
+            "modern": "书坊执照与印件事前呈审条例",
+            "classical": "书坊给照暨刊刻呈验禁令",
+            "solemn": "印务特许与典籍呈审敕令",
+            "mobilized": "出版特许与宣传纪律审定条例"
+          },
+          "clauses": {
+            "modern": "凡在{COUNTRY}开设印书坊局或刊印小册典籍者，须向{AUTHORITY}申领特许印照并将清样送审盖印方准付梓；凡匿印禁书、散布煽动言论或私藏违禁铅字版片者，一律查封印坊并追究刑责。",
+            "classical": "凡各埠开设刻字书坊、印行杂书邸报者，必先领官给印照，所刻书稿悉须呈由{AUTHORITY}勘验钤印方准发售；其私刻违碍悖逆之书、匿名张贴揭帖者，立予封版入官并拿问坊主刻工。",
+            "solemn": "奉{GOVERNMENT}明令，境内一切印坊刊刻悉须登记领照，凡涉政事礼教之书册必先经{AUTHORITY}审阅准行；任何私印禁书、散布惑众谣言或藏匿非法印具者，一律收缴毁版并依法重惩。",
+            "mobilized": "出版印刷须服从{COUNTRY}思想统一与社会安定大局，各印厂书局实行特许登记与印前送审制度；各级{AUTHORITY}严厉查禁非法地下传单与反动违禁印物，筑牢文化宣传阵地。"
+          },
+          "branch": "censorship",
+          "branch_zh": "书报审查路线"
+        },
+        {
+          "stage": 2,
+          "priority": 20,
+          "when": {
+            "all_techs": [
+              "academia",
+              "mass_communication"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_censorship",
+              "law_outlawed_dissent"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "大众报刊兴起叠加书报审查与禁止异议基本法，全面强化事前检阅",
+          "titles": {
+            "modern": "报刊事前审查与违禁印物查禁法",
+            "classical": "报馆检阅暨违禁书报查禁律",
+            "solemn": "新闻事前检阅与查禁敕法",
+            "mobilized": "新闻出版统审与反动报刊取缔法"
+          },
+          "clauses": {
+            "modern": "凡在{COUNTRY}创办日报、周刊及通讯社者，须缴存保证金并接受{AUTHORITY}派驻检阅官事前审稿；凡刊载抨击{GOVERNMENT}、鼓动罢工暴乱或泄露机密之篇章，检阅官有权当场抽版扣发、勒令停刊并拘押总编。",
+            "classical": "凡各省通埠设立报馆电讯社者，须先纳巨额押银领照，逐日稿样必呈{AUTHORITY}检阅官勾定删削方许印行；倘有妄议朝政、煽惑人心或夹带违禁议论者，立予封馆拿人并没入押款。",
+            "solemn": "凡发行定期报刊与电讯稿件者，悉须缴存保金并受{AUTHORITY}事前检阅；任何触犯法度、诋毁{RULER}与{GOVERNMENT}或煽动不靖之文字，均予扣押销毁并查封报社，以端正公共视听。",
+            "mobilized": "为防止敌对势力借大众报刊散布分裂与动乱言论，一切报社通讯机构均须接受{AUTHORITY}审稿核准与口径统筹；对屡教不改、散布谣言及鼓动颠覆秩序之报刊，依法坚决停办取缔。"
+          },
+          "branch": "censorship",
+          "branch_zh": "书报审查路线"
+        },
+        {
+          "stage": 3,
+          "priority": 20,
+          "when": {
+            "all_techs": [
+              "mass_communication"
+            ],
+            "any_techs": [
+              "film",
+              "radio"
+            ],
+            "min_gdp_pc": 1.0,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_censorship",
+              "law_outlawed_dissent"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "电影与无线电广播普及于审查体制之下，确立视听预审与敌台禁听制",
+          "titles": {
+            "modern": "视听宣传审查与无线电收听管制法",
+            "classical": "影戏预审暨无线电收听禁律",
+            "solemn": "视听传媒预审与频段管制敕法",
+            "mobilized": "国家视听宣传统审与无线电管控法"
+          },
+          "clauses": {
+            "modern": "一切公映影片剧本、成片及广播电台节目，须经{AUTHORITY}视听审查委员会逐项核准发证并按需删剪；民用无线电收音机须实名登记并严禁收听转播境外敌对电台广播，违者没收机具并依法治罪。",
+            "classical": "凡影戏院公映中外影片与电台播音稿目，均须先呈{AUTHORITY}详加核验，删去悖礼伤风、讥讽时政段落方给准映证；民间购置收音机器悉须挂号稽查，严禁偷听外邦逆台流言，违者抄没治罪。",
+            "solemn": "境内所有电影胶片与广播节目须经{AUTHORITY}审定核准方准面向{SUBJECT}播映，不得流布动摇正统之声画；无线电接收器材实行实名管制，严禁收听传播境外违禁电波，以护国家思想安宁。",
+            "mobilized": "电影与无线电广播乃凝聚国民意志之喉舌，一切片目与播音内容须经{AUTHORITY}统一审查定稿；严格实施无线电收听登记与干扰敌台措施，彻底阻断境外敌对宣传向{COUNTRY}渗透。"
+          },
+          "branch": "censorship",
+          "branch_zh": "书报审查路线"
         }
       ]
     },
@@ -1533,7 +2229,10 @@
             "classical": "凡各埠城乡兴办初等蒙学堂者，须由{AUTHORITY}勘验学舍、核定读书习字算学课本，并造具学童名册备查；延聘教习均须考较文理品行发给执凭，务以循循善诱为本，严禁残酷拷责学童，由学务视学按期巡查。",
             "solemn": "凡于{COUNTRY}境内兴设初等学校以教化{SUBJECT}子弟者，悉须经{AUTHORITY}核定校舍与读写算术课纲；执教先生须经学行核验发给凭照，严禁虐待苛责童蒙，各辖区学务督查须按季巡视考核办学实效。",
             "mobilized": "教育乃{COUNTRY}强国固本之基，一切初等学校均须在{AUTHORITY}统筹下执行规范课程、合格校舍与持证教员制度；彻底革除旧塾体罚陋习，保障广大{SUBJECT}子弟接受系统读写与实用算术启蒙，定期接受公共督导。"
-          }
+          },
+          "priority": 5,
+          "branch": "public_school",
+          "branch_zh": "世俗学制路线"
         },
         {
           "stage": 2,
@@ -1547,7 +2246,11 @@
             "min_gdp_pc": null,
             "min_literacy": 50,
             "min_urban_lv": null,
-            "any_laws": [],
+            "any_laws": [
+              "law_public_schools",
+              "law_private_schools",
+              "law_compulsory_primary_school"
+            ],
             "exclude_laws": [
               "law_no_schools"
             ],
@@ -1567,7 +2270,121 @@
             "classical": "{GOVERNMENT}钦定蒙学、中学、实业暨大学堂阶梯学制，广建师范学堂以育良师，并分设农工商矿专校以兴实用之学；大学堂依法设科评授学位，由{AUTHORITY}核定章程并筹设官费膏火，以拔寒门俊才。",
             "solemn": "{GOVERNMENT}颁定贯通初等、中等、师范实业与高等大学之完整学制，统筹师资培养与格致实用技艺传授；各大学依宪章授业研学，国家学位由{AUTHORITY}统一审定标准，并设助学专款扶助聪颖贫寒之{SUBJECT}子弟。",
             "mobilized": "{GOVERNMENT}建成初高衔接、职普并重之现代国民教育体系，大力兴办师范、工科实业学校与国立大学，打通基层{SUBJECT}子弟深造通道；学位授予与科研资助由{AUTHORITY}统一把关，源源不断为{COUNTRY}输送建设栋梁。"
-          }
+          },
+          "priority": 10,
+          "branch": "public_school",
+          "branch_zh": "近代大学路线"
+        },
+        {
+          "stage": 1,
+          "priority": 15,
+          "when": {
+            "all_techs": [
+              "academia"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_religious_schools"
+            ],
+            "exclude_laws": [
+              "law_no_schools"
+            ],
+            "min_inst": {
+              "institution_schools": 1
+            }
+          },
+          "trigger_zh": "在教会学校基本法下，确立教区学堂教义必修与神职视学制度",
+          "titles": {
+            "modern": "教区学堂章程与神职督学法",
+            "classical": "教区蒙学暨神职督学章程",
+            "solemn": "教区学舍与圣职督学敕令",
+            "mobilized": "教区兴学与教义启蒙管理条例"
+          },
+          "clauses": {
+            "modern": "全国各地初等教区学堂由核准教团协同{AUTHORITY}兴办，除基础读写算术外须将经典教义列为必修课程；任课教习须具备神职举荐或品行正统证明，由教区视学定期巡核教材与校风。",
+            "classical": "凡各乡坊教区兴办蒙学堂，悉由寺观教会协同{AUTHORITY}掌理，童蒙除习字算学外须诵读正统圣典；延聘教习必验信仰操守，定期由教区督学巡视考课，以固礼俗而正人心。",
+            "solemn": "奉{GOVERNMENT}定章，全国初等学务委由认可教区与{AUTHORITY}共办，课纲兼重读写算术与圣道教义涵养；执教人员须领教区品行核证，教区视学按季巡察，务使{SUBJECT}子弟明礼守信。",
+            "mobilized": "依托各地教区基层网络与{AUTHORITY}统筹，普遍设立教区初等学堂开展识字算术与道德礼法启蒙；所有教员与课本须经统一核准督导，以稳固乡里教化秩序与基层凝聚合力。"
+          },
+          "branch": "religious_school",
+          "branch_zh": "教会学堂路线"
+        },
+        {
+          "stage": 1,
+          "priority": 16,
+          "when": {
+            "all_techs": [
+              "academia"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_terakoya"
+            ],
+            "exclude_laws": [
+              "law_no_schools"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "在寺子屋乡塾传统下，规范坊间蒙学算盘习字登记与束脩惯例",
+          "titles": {
+            "modern": "乡塾寺子屋登记与基础读写算术条例",
+            "classical": "寺子屋乡塾登记暨笔算启蒙章程",
+            "solemn": "坊间乡塾蒙学与珠算习字敕令",
+            "mobilized": "民间乡塾识字与珠算普及条例"
+          },
+          "clauses": {
+            "modern": "各城镇村落开设寺子屋等民间蒙学私塾者，须向地方{AUTHORITY}报备塾师名籍与学童数额，教授通用文字、书信契约及珠算记账；束脩学费依乡例酌收，严禁塾师虐待学童或借授学聚众滋事。",
+            "classical": "凡市井乡里开设寺子屋蒙馆，授童子习字、尺牍与珠算商账者，须具呈{AUTHORITY}登册存案；束脩礼金听从乡约公议不得苛索，其勤勉教化使乡里识字日广者，地方官署酌予旌表。",
+            "solemn": "各地民间寺子屋与乡间蒙塾悉须向辖区{AUTHORITY}报备塾师姓名，专意传授读写、实用算术与礼仪伦常，以广开{SUBJECT}民智；学费循旧例公道议定，官署定期巡视并嘉奖良师。",
+            "mobilized": "充分动员民间寺子屋与乡塾力量普及全民识字、书信与算账技能，各地{AUTHORITY}逐塾建档核查并推广实用启蒙课本，严防私塾乱收杂费，夯实{COUNTRY}基层文化根基。"
+          },
+          "branch": "terakoya",
+          "branch_zh": "乡塾寺子屋路线"
+        },
+        {
+          "stage": 2,
+          "priority": 15,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "empiricism",
+              "dialectics",
+              "philosophical_pragmatism"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": 50,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_private_schools"
+            ],
+            "exclude_laws": [
+              "law_no_schools"
+            ],
+            "min_inst": {
+              "institution_schools": 2
+            }
+          },
+          "trigger_zh": "私立学校体系下识字率过半，确立私立文法学校与大学特许统考法",
+          "titles": {
+            "modern": "私立文法学校、基金会与学位统考法",
+            "classical": "民立文法书院暨学力统考律",
+            "solemn": "私立学院特许与学位会考法典",
+            "mobilized": "民办高等教育核准与统考条例"
+          },
+          "clauses": {
+            "modern": "凡由个人、商社或教育基金会出资兴办之中等文法学校与私立大学，须向{AUTHORITY}核验办学基金与师资资历方获特许法人地位；学生须通过国家统一学力会考方准授予法定文凭，严禁买卖学历。",
+            "classical": "凡乡绅商贾及义学基金会捐资创立私立书院、专门学院者，必先呈由{AUTHORITY}验明常年经费与师儒名录给照立案；诸生卒业须赴官设会考校核实学方给文凭，严禁私卖功名假照。",
+            "solemn": "准民间贤达与教育基金依法兴办私立文法中学及高等学院，经{AUTHORITY}审验资力与课纲后颁给特许宪章；学位文凭须经国家统一会考认证，以励私学竞进、杜绝滥竽充数。",
+            "mobilized": "在严格坚持国家统一学力会考与学位核准前提下，允许合规社会基金兴办专门中学与学院以补官学之不足；各级{AUTHORITY}严查乱收费与贩卖文凭行为，确保人才培养服务{COUNTRY}所需。"
+          },
+          "branch": "private_school",
+          "branch_zh": "私立学院路线"
         }
       ]
     },
@@ -1686,7 +2503,11 @@
             "min_gdp_pc": null,
             "min_literacy": null,
             "min_urban_lv": null,
-            "any_laws": [],
+            "any_laws": [
+              "law_homesteading",
+              "law_peasant_proprietorship",
+              "law_commercialized_agriculture"
+            ],
             "exclude_laws": [
               "law_serfdom",
               "law_collectivized_agriculture"
@@ -1705,7 +2526,10 @@
             "classical": "凡田主招佃承耕，必立明文租约并赴{AUTHORITY}验明田界亩数，详定租额年限及水旱歉收酌减之规；佃户按季完租无亏者，田主不得任意撤佃换耕，亦禁于正租之外勒索无名杂派差役，以安农功而息乡讼。",
             "solemn": "凡农地领主与自由佃农缔结耕作之约，悉须立具书面田契载明亩数、租额、年限及荒歉减租定例并呈{AUTHORITY}存案；凡依约耕作完租之{SUBJECT}，其耕作期权受法护持，严禁擅增苛捐或无故驱逐。",
             "mobilized": "为切实保护自由耕作农民免遭旧式盘剥，一切农地租佃均须订立规范书面契约并向{AUTHORITY}备案，明确租额上限与灾年减免办法；严禁地主擅加额外劳役、私设刑罚或任意夺佃，维护广大乡村{SUBJECT}安居乐业。"
-          }
+          },
+          "priority": 10,
+          "branch": "free_farmer",
+          "branch_zh": "自由农契路线"
         },
         {
           "stage": 2,
@@ -1722,7 +2546,8 @@
             "min_urban_lv": null,
             "any_laws": [],
             "exclude_laws": [
-              "law_serfdom"
+              "law_serfdom",
+              "law_collectivized_agriculture"
             ],
             "min_inst": {}
           },
@@ -1738,7 +2563,8 @@
             "classical": "{GOVERNMENT}委官按新法丈量绘造精确地籍图册，永息阡陌争界之端；各乡共引之河渠堰坝立定轮灌公约，严禁强宗大姓独占水利，同时准官商银行及邮储局开办低息农贷以济春耕青黄不接，严禁重利盘剥吞田。",
             "solemn": "{GOVERNMENT}统筹丈量编绘精准地籍图册，明定疆界田赋并立章共管跨区灌溉水利，严禁强梁截水害农；同时核准正规金融与邮政储金机构向农家发放低息农资贷款，由{AUTHORITY}严厉查禁盘剥乡村{SUBJECT}之高利贷。",
             "mobilized": "{GOVERNMENT}全面完成科学地籍测绘并统筹兴修跨区农田水利工程，确立公平轮灌公约以防旱涝成灾；国家银行与合作信用社广泛投放低息农业生产贷款，彻底铲除农村高利贷毒瘤，大力振兴{COUNTRY}现代农业。"
-          }
+          },
+          "priority": 10
         },
         {
           "stage": 3,
@@ -1754,7 +2580,8 @@
             "min_urban_lv": null,
             "any_laws": [],
             "exclude_laws": [
-              "law_serfdom"
+              "law_serfdom",
+              "law_collectivized_agriculture"
             ],
             "min_inst": {}
           },
@@ -1770,7 +2597,83 @@
             "classical": "准各乡农家联立产销、农器及信用合作社，呈由{AUTHORITY}注册并酌予免税嘉奖；{GOVERNMENT}重兴新式常平义仓并定粮谷品级验法，丰岁平价广收以防谷贱伤农，歉年开仓平粜以济民食，永固国本。",
             "solemn": "各地耕农得依法结成农具共用、产销互助之农业合作社，受{GOVERNMENT}法典庇护与税赋减免；同时建置全国平准储备粮仓，由{AUTHORITY}于丰年收购稳价、灾年平粜济民，确保粮价安稳而{SUBJECT}无饥馑之虞。",
             "mobilized": "{GOVERNMENT}大力扶植农村产销、农机与信用合作社走上集约化道路，统一推行农产品分级检疫与国家平准粮储制度；丰年以保护价托底收粮、灾年迅速调拨稳价，彻底消除中间商囤积盘剥，端牢{COUNTRY}粮食饭碗。"
-          }
+          },
+          "priority": 10
+        },
+        {
+          "stage": 1,
+          "priority": 12,
+          "when": {
+            "all_techs": [
+              "enclosure"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_tenant_farmers",
+              "law_manorialism",
+              "law_latifundias",
+              "law_expanded_latifundias"
+            ],
+            "exclude_laws": [
+              "law_serfdom",
+              "law_collectivized_agriculture"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "在佃农或大庄园土地制下，以圈地明界与地租追缴保障田主产权",
+          "titles": {
+            "modern": "庄园地界勘定与欠租追缴法",
+            "classical": "田主定界暨追比欠租定例",
+            "solemn": "庄园地权保障与地租清偿敕令",
+            "mobilized": "农地租佃定界与地租清结条例"
+          },
+          "clauses": {
+            "modern": "凡经合法圈地丈量登记之大庄园与出租农田，田主享有排他地权与公地划界收益；佃户逾期拖欠定额地租者，田主得向{AUTHORITY}申请查封当季收成抵债或依法解除租约收回耕地。",
+            "classical": "凡乡绅领主已呈报{AUTHORITY}勘界立石之庄田与围垦公地，产权永归田主掌管；承耕佃户须按秋成定例完纳地租，倘有顽佃抗租拖延、私毁界桩者，官署即予差押追比并准田主撤佃另招。",
+            "solemn": "依法勘定入册之庄园与出租农田悉受{COUNTRY}产权法典护持；承佃{SUBJECT}须按期履行纳租之约，无故拖欠逾限者，地主得呈请{AUTHORITY}扣押抵偿并收回田土，以维乡野地权秩序。",
+            "mobilized": "为明晰乡村土地权属与稳定大宗农产供给，各地{AUTHORITY}依法核定庄园耕地界址并规范租佃履约；凡恶意毁约抗租或私占公地者依法追偿裁处，保障农业生产有序运转。"
+          },
+          "branch": "landlord_tenancy",
+          "branch_zh": "庄园佃租路线"
+        },
+        {
+          "stage": 2,
+          "priority": 22,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "socialism",
+              "centralization",
+              "enclosure"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_collectivized_agriculture"
+            ]
+          },
+          "trigger_zh": "在集体农业基本法下，确立集体农庄章程、农机站与粮食统购制",
+          "titles": {
+            "modern": "集体农庄章程、公用农机与粮食统购法",
+            "classical": "公社集体农庄暨官收余粮法典",
+            "solemn": "集体农庄治理与国家统购宪章",
+            "mobilized": "集体农庄大章程与国家余粮统购法"
+          },
+          "clauses": {
+            "modern": "农村耕地、大型牲畜与灌溉设施归集体农庄公有，由农庄大会推举管委会按工分核发粮款；国家设立区域农机站统筹耕作并实行定额余粮统购价，由{AUTHORITY}严查私分公粮与倒卖农资行为。",
+            "classical": "各乡田亩耕牛与渠堰悉归集体农庄公管，社员按工记分分领口粮银钱；{GOVERNMENT}设公用农器局助耕并按定额平价统购余粮以济城镇工矿，其私藏偷卖公谷、怠荒集体田亩者由{AUTHORITY}究办。",
+            "solemn": "{COUNTRY}农村土地与大型农具由集体农庄统筹公营，依劳动实绩分配收获；{GOVERNMENT}配设农机协作站并实行法定余粮统购调拨，由{AUTHORITY}稽核仓储，确保城乡军民粮秣无虞。",
+            "mobilized": "彻底告别分散小农与地主盘剥，全国耕地与农机纳入集体农庄科学化规模经营，按劳计工分红；国家统筹农机站与计划余粮统购，严打投机倒把，以雄厚农业根基支撑{COUNTRY}工业化腾飞。"
+          },
+          "branch": "collectivized",
+          "branch_zh": "集体农庄路线"
         }
       ]
     },
@@ -1789,7 +2692,12 @@
             "min_gdp_pc": null,
             "min_literacy": null,
             "min_urban_lv": null,
-            "any_laws": [],
+            "any_laws": [
+              "law_right_to_associate",
+              "law_regulatory_bodies",
+              "law_worker_protections",
+              "law_factory_councils"
+            ],
             "exclude_laws": [
               "law_serfdom",
               "law_slave_trade",
@@ -1809,7 +2717,10 @@
             "classical": "凡厂矿车船商号雇觅工匠力役，必明订工值日期、悉以正币按期如数给付，严禁发给私票折抵或藉端苛扣；倘工役在厂执役因公伤残殒命，厂主须照本例支付医费并厚给抚恤，违者由{AUTHORITY}押追罚办。",
             "solemn": "凡工矿坊局及商社雇佣{SUBJECT}劳作，皆须明立雇约、按期以法币足额给薪，严禁强发代用票券或非法克扣；受雇者因公负伤致残或身故者，雇主须依本法承担医治与抚恤赔偿，由各辖区{AUTHORITY}严督落实。",
             "mobilized": "为维护一线劳动{SUBJECT}基本尊严，一切用人单位须按期以法定货币足额发放工资，彻底取缔高价厂票盘剥与恶意克扣；凡因工伤残或殉职者，厂方须依法全额承担医疗与抚恤补偿，各级{AUTHORITY}坚决追责违章雇主。"
-          }
+          },
+          "priority": 15,
+          "branch": "labor_rights",
+          "branch_zh": "劳权保护路线"
         },
         {
           "stage": 2,
@@ -1825,7 +2736,12 @@
             "min_gdp_pc": 0.9,
             "min_literacy": null,
             "min_urban_lv": null,
-            "any_laws": [],
+            "any_laws": [
+              "law_regulatory_bodies",
+              "law_worker_protections",
+              "law_factory_councils",
+              "law_right_to_associate"
+            ],
             "exclude_laws": [
               "law_serfdom",
               "law_slave_trade"
@@ -1844,7 +2760,10 @@
             "classical": "{GOVERNMENT}于工矿繁盛各埠特设劳资公断局，秉公调处工潮、薪资争执及无故辞退诸案；明定每日做工定限、逾时加给工值及休沐定例，凡厂主报复申诉工匠或违限强迫苦役者，由{AUTHORITY}依法重罚惩戒。",
             "solemn": "{GOVERNMENT}责成各工业辖区设立常设劳资仲裁庭，公允调解集体雇约、薪酬与解雇纷争，以维百业和睦；依法核定每日工时上限、加班加薪及定例休假，凡违令苛役或打击报复申诉{SUBJECT}者由{AUTHORITY}严惩。",
             "mobilized": "国家在各工矿重镇普遍设立劳资仲裁与监督机构，全面推行集体劳动合同、法定工时上限、加班补偿与定期休假制度；严厉查处无理解雇及报复维权工人行为，统筹保障生产有序推进与广大劳动{SUBJECT}切身权益。"
-          }
+          },
+          "priority": 15,
+          "branch": "labor_rights",
+          "branch_zh": "劳权保护路线"
         },
         {
           "stage": 3,
@@ -1881,7 +2800,124 @@
             "classical": "{GOVERNMENT}统筹国库拨款、厂主捐资与工役积存，置立全国社会保险公库，分设工伤、疾疫、失业与养老诸项恤金；公库银钱归{AUTHORITY}专账稽核，严禁挪移他用，务使境内劳苦{SUBJECT}少壮安业、垂老无忧。",
             "solemn": "{GOVERNMENT}汇聚公库拨款、雇主分担及个人缴存，建置全国统一社会保险体系，统括工伤医护、失业扶助与退休养老年金；专款由{AUTHORITY}独立核查守护，绝不容擅自挪作他途，以全{COUNTRY}抚恤民生之大德。",
             "mobilized": "{COUNTRY}建成涵盖工伤、医疗、失业与老年退休之全民社会保险安全网，由财政、企业与个人合理统筹筹资，实行严格专户管理与公开审计；彻底解除广大劳动{SUBJECT}后顾之忧，让工业化硕果普惠全体民众。"
-          }
+          },
+          "priority": 20,
+          "branch": "labor_rights",
+          "branch_zh": "劳权保护路线"
+        },
+        {
+          "stage": 1,
+          "priority": 10,
+          "when": {
+            "all_techs": [
+              "labor_movement"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_no_workers_rights",
+              "law_combination_acts",
+              "law_anti_strike_laws"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "近代劳工运动兴起而国家坚持禁工反结社基本法，遂颁布反罢工弹压法",
+          "titles": {
+            "modern": "惩治非法结社、罢工与破坏生产条例",
+            "classical": "严禁工匠盟誓罢工暨毁机律",
+            "solemn": "取缔非法工盟与惩治停工敕令",
+            "mobilized": "维护工业秩序与严惩停工破坏条例"
+          },
+          "clauses": {
+            "modern": "凡厂矿、铁路及码头受雇劳工私自缔结工会、串联要求加薪或聚众怠工罢工者，均属非法共谋罪；{AUTHORITY}得依法取缔非法工会、扣押其募捐经费并逮捕领头煽动者，因罢工致厂方损失者须承担连带赔偿。",
+            "classical": "凡各埠厂局矿山工匠力役私相盟誓立会、纠众停工要挟厂主或捣毁机器者，悉照聚众滋事重律治罪；地方{AUTHORITY}立予解散查封会产，并将倡首之人拿送究办，以维百业运转与雇主恒产。",
+            "solemn": "凡受雇于工矿商社之{SUBJECT}不得擅结秘密工党或煽动群体罢工以阻滞国计民生；遇有串联停工、围堵厂门或损毁器械者，由{AUTHORITY}依法驱散缉拿首犯，保障工商业主正常营运秩序。",
+            "mobilized": "为保障{COUNTRY}工业生产连续运转与国家建设计划不受干扰，严禁任何未经核准之自发停工、怠工与破坏厂矿设备行径；各级{AUTHORITY}坚决查处幕后煽动者，维护厂区纪律与产销秩序。"
+          },
+          "branch": "anti_strike",
+          "branch_zh": "反结社弹压路线"
+        },
+        {
+          "stage": 2,
+          "priority": 18,
+          "when": {
+            "all_techs": [
+              "labor_movement"
+            ],
+            "any_techs": [
+              "corporatism",
+              "socialism",
+              "political_agitation"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_corporatized_unions",
+              "law_corporate_state"
+            ],
+            "exclude_laws": [
+              "law_serfdom",
+              "law_slave_trade"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "在法团工会体制下，以国家统一工团与强制仲裁取代自由罢工",
+          "titles": {
+            "modern": "国家法团工会与强制劳资仲裁法",
+            "classical": "官督行业工团暨劳资强制公断律",
+            "solemn": "国家法团工盟与强制仲裁敕法",
+            "mobilized": "国家统合工团与劳资协同大法"
+          },
+          "clauses": {
+            "modern": "全国各行业受雇人员统一归口加入{GOVERNMENT}认可之单一行业工团，严禁另立独立工会或发动同盟罢工与停业封厂；凡工薪定级、工伤抚恤与解雇争议，均交由国家法团仲裁庭作终局强制裁决。",
+            "classical": "各业工匠悉隶官督行业工团名籍，毋许私结分党亦禁擅自罢工或厂主无故闭厂逐工；凡薪值增减与工伤恤银争执，概由{AUTHORITY}会同法团公断司秉公一锤定音，劳资双方均须遵行。",
+            "solemn": "{GOVERNMENT}整合全国各业劳资共入国家法团工团，取缔阶级对抗性罢工与恶意闭厂；一切工薪标准、工伤抚恤与产值分配争议均由国家仲裁法庭依法强制定分，务使百业谐和、国力凝聚。",
+            "mobilized": "彻底摒弃劳资内耗与无序罢工，全体产业劳动{SUBJECT}纳入统一国家行业工团；工薪调整、安全卫生与伤残保障由{GOVERNMENT}统筹强制仲裁，实现生产效率与职工生计之有机协同。"
+          },
+          "branch": "corporatist_labor",
+          "branch_zh": "法团协同路线"
+        },
+        {
+          "stage": 3,
+          "priority": 25,
+          "when": {
+            "all_techs": [
+              "labor_movement"
+            ],
+            "any_techs": [
+              "socialism",
+              "anarchism",
+              "macroeconomics"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_factory_councils"
+            ]
+          },
+          "trigger_zh": "随工厂委员会基本法确立，赋予职工代表直接参与企业管理与利润分配之权",
+          "titles": {
+            "modern": "工厂委员会民主管理与盈余共享法",
+            "classical": "厂矿职工议事会暨盈余公配法典",
+            "solemn": "工厂委员会共管与劳动分红宪章",
+            "mobilized": "职工工厂委员会当家作主大法"
+          },
+          "clauses": {
+            "modern": "凡达到法定雇工规模之厂矿与企业，均须由全体在岗职工直选产生工厂委员会，依法享有审查企业账册、否决不当裁员、监督安全卫生及参与年度净盈余分配方案表决之法定职权。",
+            "classical": "凡规模宏大之官商厂矿，均由全体工匠公推代表设立工厂议事会，准其稽核岁计账目、商决工时休沐与裁撤去留，并按年核议盈余花红分派，由{AUTHORITY}保障议事代表不受报复。",
+            "solemn": "依{COUNTRY}成法，凡大中型工矿企业皆须设职工公选之工厂委员会，参议生产规程、安全防护、人事调遣及盈余分派；企业主事须定期向委员会报告实情，违令压制职工代表者由{AUTHORITY}究办。",
+            "mobilized": "劳动{SUBJECT}乃工厂与矿山之真正主人，各生产单位全面实行职工直选工厂委员会制度，直接掌控财务监督、安全生产、人事任免与劳动盈余公平分配大权，彻底铲除厂主专横压迫。"
+          },
+          "branch": "factory_councils",
+          "branch_zh": "工厂委员会路线"
         }
       ]
     },
@@ -1950,6 +2986,2649 @@
             "solemn": "奉{COUNTRY}成文法典，女性{SUBJECT}不论婚否皆享完整独立之民事人格，得自主承继、持有并处分田产资财而无须男丁代署；夫妻就共同家产与子女监护权责均等，婚姻解除之际依法公允分产并严督子女抚养之责。",
             "mobilized": "在民商、财产与家庭领域彻底实现男女完全平等，女性{SUBJECT}依法独立拥有、继承和处分一切财产并自由缔结合同，废除一切夫权父权附庸残余；夫妻平等享有共同财产权与子女抚育权，由{AUTHORITY}切实护持现代平等家庭秩序。"
           }
+        },
+        {
+          "stage": 1,
+          "priority": 5,
+          "when": {
+            "all_techs": [],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_theocracy"
+            ],
+            "min_inst": {},
+            "all_laws": [
+              "law_no_womens_rights"
+            ]
+          },
+          "trigger_zh": "在法定监护基本法下，确立家父长监护与婚产归宗之传统亲属法",
+          "titles": {
+            "modern": "家父长民事监护与宗族继产条例",
+            "classical": "宗法父权监护暨家产承继律例",
+            "solemn": "家父长监护与亲属继承敕令",
+            "mobilized": "传统家庭监护与宗族财产条例"
+          },
+          "clauses": {
+            "modern": "已婚妇女之田宅处分、大额借贷及出庭涉讼，原则上须由夫婿或法定男性监护人会签代理，嫁妆名册登记入宗族户籍由夫家代管收益；家产继承以直系男嗣为主脉，非有法定重过不得单方解除婚约。",
+            "classical": "凡境内家室秩序悉遵古礼，妇女出嫁从夫，凡典卖田产、立契借贷及兴讼画押均须由家长夫男主签；宗祧家产以嫡庶男嗣承继为常例，其无故休弃发妻或侵吞寡妇赡产者，由{AUTHORITY}按礼律责究。",
+            "solemn": "依{COUNTRY}传统亲属法度，家父长统掌合家对外立契、产契管业及子女婚配监护之权；女性{SUBJECT}名下嫁资虽列专册以备赡养，其处分流转须经夫婿或宗长核允，以维家庭宗法稳固。",
+            "mobilized": "循既有传统家庭秩序，国家法律确认户主对家庭资产、对外契约及未成年子女之统一监护职责；各级{AUTHORITY}妥善登记婚书与嫁资清册，调处家族继承纠纷，维护乡里宗族安定。"
+          },
+          "branch": "patriarchal_guardianship",
+          "branch_zh": "家父长监护路线"
+        },
+        {
+          "stage": 1,
+          "priority": 12,
+          "when": {
+            "all_techs": [],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_theocracy",
+              "law_no_womens_rights"
+            ]
+          },
+          "trigger_zh": "在神权政体与法定监护基本法下，婚姻家庭与继产统归教法圣庭裁判",
+          "titles": {
+            "modern": "教法婚姻圣约与宗教法庭亲属条例",
+            "classical": "圣典婚约暨教庭家产裁判律",
+            "solemn": "神圣婚约与教法亲属敕令",
+            "mobilized": "神权教法婚姻与家庭伦常条例"
+          },
+          "clauses": {
+            "modern": "男女缔结婚姻须经认可神职人员依圣典仪式主持并登录教区名册方生效力，禁止跨教无许可通婚与世俗任意离异；凡婚约无效、夫妻赡养与遗产分配争议，概由宗教法庭依教法典籍裁判执行。",
+            "classical": "凡{COUNTRY}教民男女嫁娶，必遵圣典仪轨赴教堂寺观证婚入籍，严禁违背教规私合及擅自离异；所有婚姻反目、赡养析产诸讼，悉归圣职法庭援引教律审断，地方{AUTHORITY}协力执行。",
+            "solemn": "奉圣道法典，婚姻乃神圣不可轻毁之约，须经认可圣职证婚并载入教区正册；凡涉婚配效力、家父监护及遗嘱析产之争端，统由教会法庭依教法秉公裁决，守护{SUBJECT}虔诚家风。",
+            "mobilized": "国家全面依据正统教法确立婚姻登记、家庭监护与遗产分配准则，一切婚丧大事归教区圣职见证入档；宗教司法与{AUTHORITY}协同严惩背约离弃与伤风败俗行为，巩固神权社会伦常。"
+          },
+          "branch": "theocratic_family",
+          "branch_zh": "教法婚姻路线"
+        }
+      ]
+    },
+    {
+      "id": "conscription_martial_duty",
+      "category": "military_defense",
+      "name": "兵役征募、逃兵惩治与退伍安置法系",
+      "stages": [
+        {
+          "stage": 1,
+          "priority": 10,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "mandatory_service",
+              "line_infantry",
+              "military_drill"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_peasant_levies"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在农民征召兵制下，依户籍田赋抽丁服役并严行逃兵连坐",
+          "titles": {
+            "modern": "农夫征发令与逃兵连坐条例",
+            "classical": "按户抽丁暨逃亡连坐律",
+            "solemn": "领地征发壮丁与逃役严惩敕令",
+            "mobilized": "乡民战时征发与军籍纪律条例"
+          },
+          "clauses": {
+            "modern": "凡遇战事或边警，各地领主与{AUTHORITY}须按辖下农户丁口定额抽调壮丁入伍并备齐口粮粗衣；应征壮丁私逃匿役或自残避征者，除严拿归营受罚外，其本户宗族须补交替役人丁并承担罚银。",
+            "classical": "遇有军兴征调，各州县官署及田主领主悉按丁籍每若干户抽派健丁一名赴营候差；倘敢中途逃匿、藏身山泽或毁指避役者，立行缉拿军前重责，并责令本户亲族补丁代役、加罚钱粮。",
+            "solemn": "奉{RULER}征兵之命，各地{AUTHORITY}与领主按户籍定额选派壮丁从戎护国；凡抗命匿避或临阵脱逃者，不仅依军律严惩其身，更由其本庄保甲补足额缺，以肃兵籍而卫封疆。",
+            "mobilized": "战事告急之际，各级{AUTHORITY}须按农村壮丁名册迅速足额完成征发集结，保障前线兵源不断；严禁豪强隐匿壮丁或受征者畏战潜逃，违令逃役者依法严究并由乡里限期补额。"
+          },
+          "branch": "peasant_levies",
+          "branch_zh": "农夫征发路线"
+        },
+        {
+          "stage": 1,
+          "priority": 16,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "standing_army",
+              "military_drill",
+              "line_infantry"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_warrior_caste"
+            ]
+          },
+          "trigger_zh": "在武士阶层基本法下，确立武士世禄佩刀特权与庶民禁械法规",
+          "titles": {
+            "modern": "武士世禄佩刀与庶民禁械法",
+            "classical": "武门世禄佩刀暨民间刀狩禁令",
+            "solemn": "武士戍卫特权与庶民禁兵敕法",
+            "mobilized": "常备武士阶层职守与民间禁械令"
+          },
+          "clauses": {
+            "modern": "戍卫疆场、统带兵马与公开佩戴长短兵刃乃法定武士阶层之专有职权，由{GOVERNMENT}按阶支给世袭禄米俸银；凡农工商庶民严禁私藏刀剑火铳与结社习武，违者由{AUTHORITY}收缴器甲并治重罪。",
+            "classical": "凡执干戈卫社稷、出入佩带双刀者，悉为世袭武士专分，岁由公库按品颁给俸米；其农夫商贾工匠敢有私藏利刃鸟铳、擅习兵阵者，著由{AUTHORITY}厉行刀狩搜缴入官并依僭越律严办。",
+            "solemn": "奉{RULER}祖制，惟武士世族掌戍边靖乱之大任并享佩刀世禄之荣典；一般{SUBJECT}当各安农商本业，严禁私造暗藏刀枪火器，违令匿械者由{AUTHORITY}没收严惩，以定四民之分。",
+            "mobilized": "国家明确由世袭专业武士阶层承担战备戍卫与军官骨干职责，保障其常年俸禄与武艺操演；严密收缴管控民间散落刀枪火器，杜绝地方私斗与武装叛乱，稳固{COUNTRY}武备秩序。"
+          },
+          "branch": "warrior_caste",
+          "branch_zh": "武士特权路线"
+        },
+        {
+          "stage": 1,
+          "priority": 14,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "army_reserves",
+              "logistics",
+              "standing_army"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_national_militia",
+              "law_revolutionary_guard"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在国民民兵或革命卫队基本法下，确立地方民兵编训与武器库管法",
+          "titles": {
+            "modern": "地方民兵编训与武器库管法",
+            "classical": "乡团民兵操演暨官库藏械章程",
+            "solemn": "地方民兵常训与军械库管敕令",
+            "mobilized": "全民民兵卫队编训与枪械统管法"
+          },
+          "clauses": {
+            "modern": "各市镇郡县依法编组地方志愿及后备民兵团，定期利用农闲与假日集中操练射击与防务；制式步枪弹药平时统一封存于辖区{AUTHORITY}军械库并造册核点，遇外敌入侵或紧急动员令方准启封配发。",
+            "classical": "各州县城邑依章编立乡勇民兵，平时各安生业、按季赴较场演练阵法火器；所有制式枪炮火药概交官设武库封存稽核，非奉{GOVERNMENT}紧急军符不得私自启库携械，违者依私蓄军械究办。",
+            "solemn": "各地{SUBJECT}依章编入地方民兵后备序列，按期操演武备以辅国防，同时严格限制常备军无故干政；民兵枪械平时由辖区{AUTHORITY}集中保管验核，警报一响即刻领械赴援。",
+            "mobilized": "坚持武装民众保卫家园，各城镇厂矿与乡社普遍建立常训民兵卫队，将生产与防卫紧密结合；武器弹药实行严密库管与领用登记制度，随时准备粉碎一切外敌侵略与内部破坏。"
+          },
+          "branch": "militia",
+          "branch_zh": "地方民兵路线"
+        },
+        {
+          "stage": 1,
+          "priority": 15,
+          "when": {
+            "all_techs": [
+              "mandatory_service",
+              "enlistment_offices"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_mass_conscription"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在普遍征兵制下，建立常设征兵局、适龄抽签与兵役体检档案",
+          "titles": {
+            "modern": "义务兵役抽签与常设征兵局条例",
+            "classical": "常设征兵局暨适龄抽签入伍律",
+            "solemn": "普遍兵役登记与征募局敕法",
+            "mobilized": "全民义务兵役与征兵局大法"
+          },
+          "clauses": {
+            "modern": "全国各区设立常设征兵局，凡年满法定兵役年龄之男性{SUBJECT}须按期登记户籍、接受军医体格检定并依公开抽签或轮次服现役与预备役；严禁贿买替身、伪造病历逃役，违者由{AUTHORITY}依法追究。",
+            "classical": "各省州县普设征兵公署，凡届壮年之男丁悉须造册验体、公开掣签入营服役，役满编入后备随时听调；其行贿雇人顶替、假托残疾规避兵役者，查实一并治罪并强制充入前线苦役。",
+            "solemn": "保卫{COUNTRY}疆土乃全体适龄{SUBJECT}之无上天职，各地征兵局统一办理年籍造册、军医检体与公平征召；严禁私相买替逃役，凡玩忽徇私之征兵吏员由{AUTHORITY}严惩革职。",
+            "mobilized": "国家在城乡遍设征兵登记机关，全面落实公平透明之普遍义务兵役与预备役轮训制度，彻底废除富户花钱免役特权；坚决打击逃避兵役与弄虚作假行为，锻造强大国防后备力量。"
+          },
+          "branch": "mass_conscription",
+          "branch_zh": "普遍征兵路线"
+        },
+        {
+          "stage": 2,
+          "priority": 20,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "general_staff",
+              "military_statistics"
+            ],
+            "min_gdp_pc": 0.9,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_mass_conscription"
+            ]
+          },
+          "trigger_zh": "随总参谋部与军事统计学成熟，完善战时总动员、军属优抚与退伍授业法",
+          "titles": {
+            "modern": "战时总动员、军属优抚与退伍授业法",
+            "classical": "全国总动员暨阵亡优抚退伍安置法典",
+            "solemn": "国家总动员与荣军优抚宪章",
+            "mobilized": "全民总动员与退役军人保障大法"
+          },
+          "clauses": {
+            "modern": "{GOVERNMENT}依军事统计名册实行分级预备役铁道集结总动员令；凡应征入伍者，其原雇主须保留岗位并由国库按月拨付军属津贴，因战致残或阵亡官兵遗属依法享终身抚恤年金及公职优先录用权。",
+            "classical": "{GOVERNMENT}按兵籍统计预拟全国总动员章程，警报下达即依铁道时刻分批集结；征戍士卒家眷由{AUTHORITY}按月颁给安家粮饷，其临阵伤残及捐躯遗孤享终身官俸恤银，退伍者优先授田任差。",
+            "solemn": "总参谋部协同{AUTHORITY}按军事统计编制分级总动员预案，确保战端一开万众齐赴国难；在役军属依法领受优抚津贴，伤残荣军与烈士遗属由国库终身赡养并享公职优先之礼遇。",
+            "mobilized": "依靠科学兵员统计建成高效国家总动员体系，召之即来、来之能战；国家以最高礼遇保障军属生活津贴、伤残医疗与退役军人就业安置，让保卫{COUNTRY}的每一位将士永无后顾之忧。"
+          },
+          "branch": "mass_conscription",
+          "branch_zh": "普遍征兵路线"
+        }
+      ]
+    },
+    {
+      "id": "military_requisition_war_economy",
+      "category": "military_defense",
+      "name": "战时征用、军工管制与防空戒严法系",
+      "stages": [
+        {
+          "stage": 1,
+          "priority": 10,
+          "when": {
+            "all_techs": [
+              "railways",
+              "logistics"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_professional_army",
+              "law_mass_conscription",
+              "law_military_bureaucrats"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随铁路网与近代后勤学成熟，确立战时铁道与军需强制优先征用法",
+          "titles": {
+            "modern": "战时军需统购与铁道军事优先征用法",
+            "classical": "军需征调暨铁道船车军运优先律",
+            "solemn": "战时军需征用与铁道军运敕法",
+            "mobilized": "国家战时军需征用与军运优先法"
+          },
+          "clauses": {
+            "modern": "国家进入战争或紧急动员状态时，{GOVERNMENT}有权依法定评估价强制征用民营铁路机车、商船、马匹及煤铁粮秣优先供前线军运，并签发国库征用凭单于战后核销清偿；凡隐匿物资、哄抬军需价格或抗拒征调者以妨害国防罪论处。",
+            "classical": "凡值军兴戒严之日，{GOVERNMENT}得饬令各省{AUTHORITY}径行征调官商铁路车皮、轮船骡马及米煤铁料专供军用，悉给官印收据以凭战后核价给还；敢有囤积居奇、藏匿车船抗不奉调者立按军法严办。",
+            "solemn": "一旦烽烟骤起，{COUNTRY}全境铁道、商舶及战略粮煤悉须无条件优先服从{GOVERNMENT}军运调度，征用之产由国库发给凭据按公估补偿；任何趁火打劫、抬价勒索军需或阻挠调运者依重罪严惩。",
+            "mobilized": "一切为了前线胜利，战时{GOVERNMENT}全面优先征调全国铁路、航运与煤铁粮油保障军工与前线补给，并依法登记核算凭证；各级{AUTHORITY}坚决镇压发国难财之奸商与抗拒征调行为。"
+          },
+          "branch": "war_logistics",
+          "branch_zh": "战时征运路线"
+        },
+        {
+          "stage": 2,
+          "priority": 15,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "breech_loading_artillery",
+              "bolt_action_rifles"
+            ],
+            "min_gdp_pc": 1.0,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_laissez_faire",
+              "law_interventionism"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在市场经济体下随新式枪炮换装，确立私营军工招标与反战时暴利法",
+          "titles": {
+            "modern": "军需合同招标与战时超额利得税法",
+            "classical": "军械招商承办暨战时暴利核征律",
+            "solemn": "军工合约稽核与超额利得敕法",
+            "mobilized": "军工采购合同监督与暴利管制法"
+          },
+          "clauses": {
+            "modern": "{GOVERNMENT}采购新式火炮、步枪与弹药原则上通过公开技术招标与私营兵工厂订立定额成本加成合约，由军械验收官逐批实弹抽检；对借战事获取远超常年利润之军火商社依法课征战时超额利得专税，严惩偷工减料。",
+            "classical": "凡官府采买新式后膛炮械、枪弹舰船，悉由{AUTHORITY}招商验艺订约承办，交货须经军械司逐批试射验收；凡借军兴骤获厚利之商厂按章加征战时余利捐，其以劣铁哑弹充数误军者严拿抄没。",
+            "solemn": "军备采办实行定额合约与严格军械验收之制，私营兵工厂须恪守钢材成色与交货限期；对发战时横财者由{GOVERNMENT}课征特别超额利得税，偷工减料致误前线将士性命者以叛国同罪论处。",
+            "mobilized": "统筹调动国内兵工产能保障换装，所有军火合约均须经{AUTHORITY}严密成本审计与实弹质检；对趁战事牟取暴利者依法征收高额利得税，坚决严惩以次充好、贻误战机之不法厂主。"
+          },
+          "branch": "market_armaments",
+          "branch_zh": "市场军工路线"
+        },
+        {
+          "stage": 2,
+          "priority": 18,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "nitrogen_fixation",
+              "conveyors"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_command_economy",
+              "law_corporate_state",
+              "law_military_bureaucrats"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在计划/法团/军国体制下随合成氨与流水线普及，实行全面军工配额统制",
+          "titles": {
+            "modern": "国家军工总动员与工业配额统制法",
+            "classical": "全国军工统制暨厂矿军纪配额法典",
+            "solemn": "国家总体军工配额与战备宪章",
+            "mobilized": "总体战军工总动员与工业统制大法"
+          },
+          "clauses": {
+            "modern": "境内一切钢铁冶炼、合成硝酸氨化工及流水线机械工厂均编入国家国防动员名录，由{GOVERNMENT}直接下达军械弹药生产配额与原料调拨令；重点军工企业实行战时军事化考勤与严格技术保密，擅离职守按逃役论处。",
+            "classical": "凡煤铁冶炼、化药硝铵及机器大厂一律编入国家军工总册，产额原料概听{GOVERNMENT}军需总局统一指派调拨；厂中匠师工役悉依军纪点卯保密，擅自停工离厂或泄密者径交军法司惩办。",
+            "solemn": "{GOVERNMENT}统合全国重工、化工与机械厂矿构建总体国防体系，按季颁行强制生产配额与原料专供令；军工厂区全面实施保密警卫与战备纪律，确保{COUNTRY}军备产能永不枯竭。",
+            "mobilized": "把整个国民工业锻造成坚不可摧的国防堡垒，钢铁、化工与机械流水线全面纳入国家军工统配序列；实行严格军工保密与战备生产纪律，以压倒性工业产能捍卫{COUNTRY}安全。"
+          },
+          "branch": "total_war_economy",
+          "branch_zh": "总体战军工路线"
+        },
+        {
+          "stage": 3,
+          "priority": 25,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "military_aviation",
+              "chemical_warfare"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": 6,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随军用航空轰炸与化学武器问世，都市全面建立防空灯火管制与毒气民防法",
+          "titles": {
+            "modern": "都市防空灯火管制与化学民防法",
+            "classical": "城邑防空灯火管制暨防毒民防法典",
+            "solemn": "全国防空警报与化学民防宪章",
+            "mobilized": "全民防空灯火管制与反毒气民防大法"
+          },
+          "clauses": {
+            "modern": "各主要城镇与交通枢纽须由{AUTHORITY}架设防空警报网、修筑公共地下防空掩体并按人口储备防毒面具及消杀药剂；防空警报拉响期间全城强制执行严密灯火遮蔽管制，违令亮灯或阻挠疏散者依法拘罚。",
+            "classical": "凡繁盛都会及厂矿要冲，均须由{AUTHORITY}普设防空警笛、开凿地下避弹地道并公储防毒面罩漂白粉；遇空袭警报鸣响，合城立即熄灯遮窗、依序入洞躲避，其违令透光或乘乱劫掠者立予严拿重惩。",
+            "solemn": "因应空袭与毒气新患，{GOVERNMENT}责成大中城市建置防空警报系统、公共避难掩体与防毒救护储备；战时宵禁与灯火管制令下，全体{SUBJECT}须无条件服从民防疏散指挥，共护家园存续。",
+            "mobilized": "针对现代空袭与化学战威胁，各大城市与工业基地全面建成防空洞、警报网与防毒消杀民防体系；定期组织广大{SUBJECT}开展灯火管制与防毒演练，确保后方城市在烈火考验下屹立不倒。"
+          },
+          "branch": "civil_defense",
+          "branch_zh": "防空民防路线"
+        }
+      ]
+    },
+    {
+      "id": "military_justice_martial_law",
+      "category": "military_defense",
+      "name": "军事法庭、军纪与戒严法系",
+      "stages": [
+        {
+          "stage": 1,
+          "priority": 5,
+          "when": {
+            "all_techs": [
+              "standing_army"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_anarchy"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "随常备军确立，划定陆海军军法会审管辖与军纪惩戒规范",
+          "titles": {
+            "modern": "陆海军军法会审与逃亡罪条例",
+            "classical": "陆海军律会审暨逃兵抗命条例",
+            "solemn": "常备军法会审与军纪敕令",
+            "mobilized": "国家军队纪律与军事审判条例"
+          },
+          "clauses": {
+            "modern": "{COUNTRY}常备陆海军设立独立军事法庭，依法审理现役官兵临阵逃亡、违抗军令、盗卖军械、虐待俘虏及泄露军事机密等罪案；军法审判须合议记录并报上级军事司法机关核准死刑执行，平时军人涉普通民事纠纷仍归地方法院。",
+            "classical": "凡隶籍常备陆海军之将弁士卒，遇有临敌退缩、违抗将令、盗卖枪弹及漏泄军情诸罪，悉由军法会审庭依陆海军律研讯论决，重辟须报大宪核准；其平时与民人涉田土债讼者仍归地方有司审理。",
+            "solemn": "为严明{COUNTRY}三军法纪，常设陆海军军事法庭专司现役官兵抗命、潜逃、克扣军饷及泄密等军罪，处决重刑须呈{GOVERNMENT}终核；军民涉讼明确分界，毋许营兵仗势凌辱良善{SUBJECT}。",
+            "mobilized": "铁的纪律是军队制胜根本，国家建立独立规范之军事审判体系，严惩逃兵、贪墨军费、盗卖装备与泄漏军情等重罪；同时严明军民纪律，保障军队成为捍卫{COUNTRY}主权之威武之师。"
+          },
+          "branch": "standard_mil_justice",
+          "branch_zh": "常规军法路线"
+        },
+        {
+          "stage": 2,
+          "priority": 20,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "electric_telegraph",
+              "general_staff"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_autocracy",
+              "law_neo_absolutism",
+              "law_military_bureaucrats",
+              "law_militarized_police",
+              "law_single_party_state"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在专制/军警/一党体制下，授权宣布戒严并以军法法庭直接审理平民骚乱",
+          "titles": {
+            "modern": "戒严宣布与军法代民审紧急令",
+            "classical": "地方戒严暨军法速审乱民令",
+            "solemn": "非常戒严与军法代行敕法",
+            "mobilized": "战备戒严与军事特别法庭大法"
+          },
+          "clauses": {
+            "modern": "遇重大骚乱、总罢工或叛乱危机，{GOVERNMENT}得通过电报径令指定省区进入戒严状态，暂停常规集会与司法令状保护；戒严区内凡武装抗拒、破坏铁路电报或煽动暴乱之平民，概移交军事特别法庭速审严判。",
+            "classical": "遇有逆党倡乱、城邑骚动或工潮失控，{GOVERNMENT}得立发急电宣示该省戒严，所有地方政警咸归驻防统兵大员节制；戒严期内凡持械抗官、毁路斩线或聚众煽惑之民人，悉交军法处速审立决。",
+            "solemn": "当内乱或外患危及国本之际，奉{RULER}与{GOVERNMENT}紧急诏命宣布戒严，当地行政警务统归戒严司令管辖；凡在戒严区滋事叛乱、破坏要冲之徒，不论军民一律交由军法法庭从速严断。",
+            "mobilized": "面对武装叛乱与敌对破坏，{GOVERNMENT}果断对重点地区实施军事戒严与宵禁管控；设立军事特别法庭对破坏交通命脉、煽动暴乱之敌对分子实行快速严厉审判，迅速恢复{COUNTRY}铁腕秩序。"
+          },
+          "branch": "martial_law_authoritarian",
+          "branch_zh": "戒严军审路线"
+        },
+        {
+          "stage": 2,
+          "priority": 22,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "general_staff",
+              "human_rights"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_parliamentary_republic",
+              "law_presidential_republic",
+              "law_monarchy"
+            ],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_guaranteed_liberties"
+            ]
+          },
+          "trigger_zh": "在自由保障与宪政政体下，严格限制戒严适用范围并禁止平时军法审民",
+          "titles": {
+            "modern": "军法限权与战时人身保护中止法",
+            "classical": "军法界限暨战时戒严限权法典",
+            "solemn": "文官统军与戒严限权宪章",
+            "mobilized": "宪政军法限权与公民保护大法"
+          },
+          "clauses": {
+            "modern": "非经立法机关明文表决批准且限于实际交战前线区域，{GOVERNMENT}不得宣布戒严或短暂中止人身保护令；严禁在常规民事法院正常运转之地区以军事法庭审判平民，戒严状态解除后须立即向议会汇报问责。",
+            "classical": "和平之世军法严限于现役官兵，凡普通民人涉案概归常规公堂审理，军官不得越权拿人；惟前线战区确系危急、经议院明议准行者，方得限期施行戒严，事平即刻撤防并受议院核查。",
+            "solemn": "本宪政法治之义，军事法庭权责严限军籍以内，平时绝不许以军法干犯{SUBJECT}民事审判权；纵值战危需短暂宣布戒严，亦须经法定议事机关核准限定时地，以防武人专权。",
+            "mobilized": "坚持法治约束与文官统筹国防原则，严禁任何机关在和平内地滥用军事审判侵害{SUBJECT}人身权利；一切战时紧急戒严措施须限定范围与期限并接受最高民意机关审查监督。"
+          },
+          "branch": "constitutional_mil_limit",
+          "branch_zh": "宪政限权路线"
+        }
+      ]
+    },
+    {
+      "id": "naval_admiralty_prize_law",
+      "category": "military_defense",
+      "name": "海军巡弋、海战捕获与海防要塞法系",
+      "stages": [
+        {
+          "stage": 1,
+          "priority": 8,
+          "when": {
+            "all_techs": [
+              "admiralty",
+              "navigation"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_isolationism",
+              "law_sakoku"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "随近代海军部确立与远洋航海普及，规范海战捕获裁判与禁绝私掠",
+          "titles": {
+            "modern": "海军捕拿裁判与私掠禁绝法",
+            "classical": "水师捕拿裁判暨禁绝私掠律",
+            "solemn": "海军捕获法庭与公海禁掠敕令",
+            "mobilized": "海军海战捕获与海上巡缉法"
+          },
+          "clauses": {
+            "modern": "{COUNTRY}宣布禁绝签发民间私掠特许状，战时海上封锁与敌船扣押须由正规海军舰艇执行；设立专门海事捕获法庭核审战利品商船与中立国夹带违禁军火案件，确保中立商船非违禁货产免遭非法劫夺。",
+            "classical": "{GOVERNMENT}明令停发私掠船牌，战时查截敌舶、核检中立商船军火违禁品悉归官军水师专行；所获敌船货产一律押交海军部捕拿公堂审明判归国库，严禁将士私吞或滥劫无辜友邦商船。",
+            "solemn": "奉万国海法与{GOVERNMENT}敕令，战时海上搜检与封锁概由{COUNTRY}正规海军统办，彻底取缔民间私掠；凡捕获敌国舰船与违禁军资悉交海事捕获法庭依法裁决，以彰海军文明法纪。",
+            "mobilized": "由国家正规海军统一掌管战时海上封锁、护航与反私掠巡缉权，一切扣押船货交由法定海事捕获审判机关公开核算充公；严禁任何海盗式私掠行为，维护{COUNTRY}远洋威信。"
+          },
+          "branch": "admiralty_prize",
+          "branch_zh": "海军捕获路线"
+        },
+        {
+          "stage": 2,
+          "priority": 16,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "jeune_ecole",
+              "self_propelled_torpedoes",
+              "submarine"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_jeune_ecole",
+              "law_merchant_navy"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在绿水新学派或商船海军体制下，确立岸防布雷、鱼雷艇与破交作战法",
+          "titles": {
+            "modern": "岸防布雷、鱼雷艇与商道破交法",
+            "classical": "海口水雷岸防暨破交游击章程",
+            "solemn": "近海布雷要塞与破交巡弋敕法",
+            "mobilized": "近海防御布雷与破交作战大法"
+          },
+          "clauses": {
+            "modern": "{GOVERNMENT}沿重要商港与海峡划定海防雷区与岸炮禁航带，平时公布安全航道，战时迅速布设水雷并部署鱼雷快艇与潜艇分队；规范巡洋舰与潜艇对敌方补给航线实施破交拦截时的预警搜检与船员救生规程。",
+            "classical": "沿各海口要塞划定水雷封锁线及快艇巡防区，平时标明商船通道，遇警即行布雷闭口并遣高速巡舰鱼雷艇专袭敌军粮道；所有岸防炮台与潜艇坞站统由{AUTHORITY}严密警戒禁人窥探。",
+            "solemn": "依托要塞炮台、水雷阵与高速鱼雷潜艇织就近海铁壁，{AUTHORITY}明定沿海禁航水域与灯塔熄灯战备规程；授权远洋破交舰艇依法截断敌国商贸命脉，以灵巧战法捍卫{COUNTRY}海疆。",
+            "mobilized": "贯彻近海非对称防御与灵活破交战略，统筹沿海炮台、水雷区、鱼雷快艇与潜艇基地建设；战时迅速切断敌方海上补给线并动员商船队协防，筑牢{COUNTRY}千里海岸防线。"
+          },
+          "branch": "jeune_ecole_navy",
+          "branch_zh": "绿水破交路线"
+        },
+        {
+          "stage": 2,
+          "priority": 18,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "ironclad_tech",
+              "dreadnought_tech",
+              "concrete_dockyards"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_professional_navy",
+              "law_diplomatic_navy"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在主力舰队海军体制下随铁甲舰与混凝土船坞普及，确立远洋基地与护航法",
+          "titles": {
+            "modern": "远洋主力舰队基地与海军造船优先法",
+            "classical": "铁甲巨舰坞站暨远洋护航法典",
+            "solemn": "远洋制海舰队基地与船坞宪章",
+            "mobilized": "国家主力舰队建设与远洋护航大法"
+          },
+          "clauses": {
+            "modern": "{GOVERNMENT}划定战略军港与大型混凝土干船坞为国防禁区，实行主力舰队煤炭燃油储备、重炮弹药库与护航编队常年战备值守；造船厂承接主力铁甲舰与无畏舰建造享有优质特种钢材优先调拨权。",
+            "classical": "择沿海深水良港修筑铁甲主力舰专驻军港与大型干船坞，常年囤积煤炭燃油与重炮弹丸，周遭划为海防禁界；各官商船厂造舰修舰优先调拨上等钢料，并以远洋舰队分班护卫本国商船航路。",
+            "solemn": "为维系{COUNTRY}大洋制海权与海外商路安全，{GOVERNMENT}统筹大型军港船坞、燃煤油库与主力舰队常备编组；主力战舰建造与大修享国家物资优先供给，严惩窥探军港机密之徒。",
+            "mobilized": "举国推进现代主力舰队与深水战略船坞基地建设，保障特种装甲钢与舰用动力优先供应，建立常态化远洋护航与海外燃料补给站体系，彰显{COUNTRY}大洋海权实力。"
+          },
+          "branch": "blue_water_navy",
+          "branch_zh": "大洋制海路线"
+        }
+      ]
+    },
+    {
+      "id": "colonial_charter_governance",
+      "category": "colonial_frontier",
+      "name": "海外属地总督、特许公司与原住民法系",
+      "stages": [
+        {
+          "stage": 1,
+          "priority": 12,
+          "when": {
+            "all_techs": [
+              "colonization"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_colonial_exploitation"
+            ]
+          },
+          "trigger_zh": "在殖民剥削基本法下，授予特许殖民公司采矿、人头税与原住民劳役专权",
+          "titles": {
+            "modern": "特许殖民公司与属地原住民劳务法",
+            "classical": "海外特许殖民商社暨属地征役律",
+            "solemn": "海外属地特许公司与征赋敕令",
+            "mobilized": "属地资源特许开发与劳务管理条例"
+          },
+          "clauses": {
+            "modern": "{GOVERNMENT}向海外特许殖民公司颁授指定属地之矿产采掘、大宗原料专购及地方征税权，并依法向属地原住民征收现金人头税或以公共筑路采矿劳役折抵；限制属地兴办与本土支柱产业直接竞争之高阶制造厂。",
+            "classical": "{GOVERNMENT}颁给海外殖民公司特许印照，准于属地开矿植园并征课土著丁口银钱，无力完纳者得以修路筑港劳役折抵；属地出产原料概优先运回本土厂局精制，严禁私设争利工坊。",
+            "solemn": "奉{GOVERNMENT}特许宪章，海外属地总督与特许商社统筹开发矿产林木、征收属地税赋并编派土著筑路劳务；属地商贸关税从属于本土产业格局，由驻地{AUTHORITY}严督治安。",
+            "mobilized": "通过特许开发机构高效组织海外属地原料采掘、港口修筑与税赋征集，将属地矿产农产纳入{COUNTRY}工业体系统一调配；属地劳务与治安由驻地{AUTHORITY}从严管控。"
+          },
+          "branch": "colonial_exploitation",
+          "branch_zh": "殖民剥削路线"
+        },
+        {
+          "stage": 2,
+          "priority": 18,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "quinine",
+              "railways"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {
+              "institution_colonial_affairs": 2
+            },
+            "all_laws": [
+              "law_colonial_exploitation"
+            ]
+          },
+          "trigger_zh": "随奎宁抗疟与殖民铁路深入内陆，系统规范热带种植园与契约苦力制度",
+          "titles": {
+            "modern": "属地热带种植园与契约苦力条例",
+            "classical": "南洋热带植园暨契约苦力定例",
+            "solemn": "海外种植园特许与契约劳工敕法",
+            "mobilized": "属地大种植园与跨区劳务契约法"
+          },
+          "clauses": {
+            "modern": "属地内陆开辟之橡胶、咖啡、烟草与矿产种植园，由殖民署核发大面积特许租地并修建直通港口之窄轨矿路；跨区招募契约苦力须在属地{AUTHORITY}登记服役年限、配给奎宁药剂及期满遣返条款，严禁擅离契约工地。",
+            "classical": "属地深山新辟橡胶烟茶大庄园，由总督署划拨官荒长租并兴筑直抵海口之矿运铁道；跨洋招雇契约苦力悉须赴署验契注册，明定年限工食与奎宁防瘴药费，期满方许离园，逃工者由巡捕缉回。",
+            "solemn": "随抗疟良药与铁道贯通属地腹地，{GOVERNMENT}规范海外热带种植园大宗租地与契约劳工注册之制；园主须供应基本口粮与防疟药剂，契约苦力须服满年限，由属地{AUTHORITY}统管秩序。",
+            "mobilized": "依托铁路与医药保障加速开发海外属地热带经济作物与战略橡胶矿产，统一规范跨区契约劳务注册、防疫配药与工期履约，由属地{AUTHORITY}严保原料稳定运回{COUNTRY}。"
+          },
+          "branch": "colonial_exploitation",
+          "branch_zh": "殖民剥削路线"
+        },
+        {
+          "stage": 1,
+          "priority": 15,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "colonization",
+              "civilizing_mission"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_colonial_resettlement"
+            ]
+          },
+          "trigger_zh": "在殖民移民安置基本法下，推行海外移民授田补贴与殖民市镇自治",
+          "titles": {
+            "modern": "海外垦殖移民授田与殖民市镇宪章",
+            "classical": "移垦海外授田暨新埠自治章程",
+            "solemn": "海外移民拓殖与自治市镇敕令",
+            "mobilized": "海外移民垦荒与新市镇建设法"
+          },
+          "clauses": {
+            "modern": "凡本国{SUBJECT}携眷迁往海外殖民属地定居垦殖者，由{GOVERNMENT}补贴渡海船资并按户无偿或低价拨授定额垦荒农牧地契；拓殖居民达一定规模之新市镇得依法设立地方议事会与自卫民团，逐步并入本土法系。",
+            "classical": "凡鼓励本境良民携家渡海赴海外新领垦荒者，由官库补助船脚资费、按丁丈拨无主腴田并免征初年田赋；移民聚居成镇者准公举乡董立自治议会并编练民团自保，由{AUTHORITY}核备。",
+            "solemn": "{GOVERNMENT}厚加扶植本国{SUBJECT}远赴海外属地开拓新土，拨给渡洋津贴、农具贷银与定额世业田契；移民市镇依特许宪章自理市政并置防卫民团，将{COUNTRY}礼法风习播于远方。",
+            "mobilized": "有计划组织本国富余人口移居海外新垦属地，提供船票补助、开荒农贷与明确耕地地权，迅速兴建新市镇、学堂与自卫组织，将海外移民区建设成为{COUNTRY}稳固的海外家园。"
+          },
+          "branch": "colonial_resettlement",
+          "branch_zh": "殖民移民路线"
+        },
+        {
+          "stage": 1,
+          "priority": 14,
+          "when": {
+            "all_techs": [],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_colonial_administration"
+            ]
+          },
+          "trigger_zh": "在殖民地行政区基本法下，确立总督署统辖预算与宗主国商约优先制",
+          "titles": {
+            "modern": "总督署行政条例与宗主国商约优先令",
+            "classical": "总督驻节政纲暨宗主国特惠章程",
+            "solemn": "属地总督行政与宗主优先敕令",
+            "mobilized": "属地总督行政统筹与特惠贸易条例"
+          },
+          "clauses": {
+            "modern": "辖区最高行政与防务权归驻节总督署统辖，年度财政预算、重大铁路矿权特许及对外关税税率须报经宗主国主管部门复核核准；宗主国商船与工业制品在本地口岸依法享有优先准入与优惠税则。",
+            "classical": "全境军政度支总归总督衙门节制，凡岁计预算、修筑干路与批给矿权大端，必先具折呈报宗主国核准方准施行；宗主国商舶与机织百货入港完纳特惠轻税，本地{AUTHORITY}恪遵办理。",
+            "solemn": "辖区大政由驻节总督承命总领，预算收支、要冲铁路与大宗矿权悉须经宗主国复核批准；对外贸易与港务章程优先保障宗主国商船与货品之优惠待遇，以维系帝国体系运转。",
+            "mobilized": "由总督署统一调度属地行政、治安与财政资源，所有重大基建特许与税则调整严格对接宗主国统筹要求，确保属地航运、原料出口与商贸秩序服务于宗主体系整体布局。"
+          },
+          "branch": "colonial_admin",
+          "branch_zh": "属地总督路线"
+        }
+      ]
+    },
+    {
+      "id": "frontier_internal_homestead",
+      "category": "colonial_frontier",
+      "name": "陆路边疆屯垦与铁路授地法系",
+      "stages": [
+        {
+          "stage": 1,
+          "priority": 12,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "colonization",
+              "enclosure"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_frontier_colonization"
+            ]
+          },
+          "trigger_zh": "在边疆殖民基本法下，以五年耕作授地与边防巡骑推进陆疆拓殖",
+          "titles": {
+            "modern": "陆路边疆屯垦授地与巡骑护垦法",
+            "classical": "边疆兵屯授田暨巡骑护垦章程",
+            "solemn": "陆疆拓殖授地与边防巡骑敕令",
+            "mobilized": "边疆垦荒授地与护边开发条例"
+          },
+          "clauses": {
+            "modern": "凡移居陆路边疆官荒并连续开垦耕作或放牧满法定年限之{SUBJECT}户主，经{AUTHORITY}丈量核验房舍与耕地实绩后，无偿获授永久土地所有权契；沿边设立常驻巡骑驿站维护垦区商路与治安。",
+            "classical": "凡愿携眷赴陆疆未辟荒原开荒屯垦之{SUBJECT}，呈官领勘界址，连续力耕满五载且盖屋立灶者，永给红契免追地价；沿途置设边防巡骑卡伦以护商旅垦民，严惩私夺垦田之豪强。",
+            "solemn": "{GOVERNMENT}广开陆疆荒原召民实边，凡垦户定居力作满期经{AUTHORITY}勘实，即颁给永久田产契照并酌免初年赋税；并设边防骑警巡护新辟村镇，使荒塞渐成{COUNTRY}富庶州郡。",
+            "mobilized": "大力动员内地农牧民向广阔陆路边疆进军开荒，实行实绩授地、免税扶助与边防巡骑护垦制度，迅速建立新村镇与牧场补给点，把千里边荒建设成{COUNTRY}稳固粮仓与屏障。"
+          },
+          "branch": "frontier_colonization",
+          "branch_zh": "陆疆拓殖路线"
+        },
+        {
+          "stage": 2,
+          "priority": 20,
+          "when": {
+            "all_techs": [
+              "railways",
+              "electric_telegraph"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_frontier_colonization"
+            ]
+          },
+          "trigger_zh": "随铁路与电报深入边疆，推行铁路沿线官地拨付与电报哨卡联防",
+          "titles": {
+            "modern": "跨陆铁路沿线官地拨付与边疆电报联防法",
+            "classical": "边疆铁路拨地暨电报卡伦联防律",
+            "solemn": "跨陆铁道授地与边疆电讯联防敕法",
+            "mobilized": "边疆铁路开发拨地与电报联防大法"
+          },
+          "clauses": {
+            "modern": "{GOVERNMENT}将跨陆边疆铁路干线两侧棋盘状交替地块之官有荒地依法拨付筑路主体以筹措建路资金，其余地块保留供自由垦民低价申领；沿铁路同步架设官营电报线串联各边防哨所，实现跨区警情瞬时驰援。",
+            "classical": "{GOVERNMENT}划拨边疆干线铁道两侧官荒，酌以半数奖予承筑铁道之司局抵充路费，余半留供农牧垦民平价承领；沿路遍立电报杆线连通各处边卡军台，遇警电传立发铁甲军列驰援。",
+            "solemn": "为贯通{COUNTRY}广袤边陲，{GOVERNMENT}以铁道沿线官荒分段拨付筑路与授田垦户，并沿线铺设国家电报网络串联驿站要塞；由{AUTHORITY}统筹路政与边防联防，永固边疆版图。",
+            "mobilized": "以铁路干线与电报网络为骨脉全面加速边疆现代化开发，统筹沿线官地配给筑路与移民建镇，构建电讯瞬时报警、铁道快速投送之立体边防联防网，彻底改变边疆落后面貌。"
+          },
+          "branch": "frontier_colonization",
+          "branch_zh": "陆疆拓殖路线"
+        },
+        {
+          "stage": 1,
+          "priority": 14,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "centralization",
+              "enclosure"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_internal_colonization"
+            ]
+          },
+          "trigger_zh": "在国内殖民基本法下，组织内地人口稠密区流民向边远州省免税迁垦",
+          "titles": {
+            "modern": "内地边远州省免税屯垦与流民安插法",
+            "classical": "徙民实边免税开荒暨安插流民章程",
+            "solemn": "境内边远州省免税移垦敕令",
+            "mobilized": "全国统筹移民开荒与人口调剂法"
+          },
+          "clauses": {
+            "modern": "{GOVERNMENT}统筹引导人口过密州省之无地农户与灾民迁往境内地广人稀之边远省区开垦官荒，由{AUTHORITY}核发路费粮种、免除前三年田赋并兴建基础水利驿路，严禁地方豪绅阻挠新迁垦户落籍。",
+            "classical": "{GOVERNMENT}察核各省人口疏密，招徕人稠地狭之区无业贫民移居境内边远荒省，官给盘缠籽种并豁免三年正赋；地方{AUTHORITY}妥为丈界入籍、兴修渠堰，严禁土豪欺凌排挤外来新户。",
+            "solemn": "为均衡{COUNTRY}各省生齿与田亩开发，{GOVERNMENT}鼓励内地{SUBJECT}移居境内待辟边远州省垦殖，赐予免税宽限与农具贴息，由地方{AUTHORITY}登记入籍并一视同仁护其田宅。",
+            "mobilized": "由国家统筹开展国内人口与土地资源合理调配，有序组织无地农民向境内边远省份移民开荒，配套发放安家费、低息农资与免税政策，迅速激活边远地区农业与矿产潜力。"
+          },
+          "branch": "internal_colonization",
+          "branch_zh": "国内移垦路线"
+        }
+      ]
+    },
+    {
+      "id": "slavery_bondage_abolition",
+      "category": "colonial_frontier",
+      "name": "蓄奴法典、逃奴追捕与废奴赎买法系",
+      "stages": [
+        {
+          "stage": 1,
+          "priority": 12,
+          "when": {
+            "all_techs": [],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_slave_trade",
+              "law_legacy_slavery",
+              "law_colonial_slavery"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在蓄奴基本法体制下，确立奴隶产权登记、种植园管束与逃奴追捕法",
+          "titles": {
+            "modern": "奴隶登记、禁止脱逃与种植园管束法",
+            "classical": "蓄奴典籍、追缉逃奴暨庄园管束律",
+            "solemn": "蓄奴产籍登记与追捕逃奴敕令",
+            "mobilized": "蓄奴劳力管束与种植园治安条例"
+          },
+          "clauses": {
+            "modern": "蓄奴辖区内一切奴隶均须于{AUTHORITY}造册登记身契产权，其买卖、抵押与继承循动产契约办理；严禁奴隶未经主人书面路条私离种植园或聚众集会，地方巡防负有缉拿逃奴并押还主家之责，窝藏诱逃者科以重罚。",
+            "classical": "凡准行蓄奴之省，奴婢名籍悉须赴{AUTHORITY}税契登册以明主权；奴仆非持主家签押路票不得擅出庄园一步，亦禁私藏器械聚众议事；其脱逃潜匿者由官差协同巡丁缉拿押还，窝藏藏匿者重惩追赔。",
+            "solemn": "在法定蓄奴辖域内，奴隶产籍由{AUTHORITY}建档确权并受产权法度庇护；庄园管事依法管束奴工日常作息与出行路条，地方巡防协力追缉脱逃奴仆并严厉打击教唆骚乱之徒。",
+            "mobilized": "在现行蓄奴劳动体制下，各辖区{AUTHORITY}建立完备奴隶名册与种植园出行路条查验机制，组建专职巡防队追缉逃奴、严防种植园暴动，确保大宗经济作物劳力供给稳定。"
+          },
+          "branch": "chattel_slavery",
+          "branch_zh": "蓄奴法典路线"
+        },
+        {
+          "stage": 2,
+          "priority": 20,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "railways",
+              "electric_telegraph"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_slave_trade",
+              "law_legacy_slavery"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "铁路与电报普及于蓄奴体制下，强化跨区逃奴电报协缉与车船核验",
+          "titles": {
+            "modern": "跨区逃奴电报协缉与铁路查验法",
+            "classical": "铁道盘查暨跨省电报缉拿逃奴律",
+            "solemn": "跨省逃奴电讯协缉与车船查验敕法",
+            "mobilized": "跨区铁路电报逃奴协缉管制法"
+          },
+          "clauses": {
+            "modern": "各省{AUTHORITY}依托有线电报网即时通报脱逃奴隶体貌特征与赏格，铁路车站、渡口及汽轮码头须严格核验可疑乘客之自由身证明或主家路条；跨省抓获逃奴者依法扣押移交原主，任何地方官吏拒不协缉者撤职追责。",
+            "classical": "凡蓄奴省区遇有奴仆逃逸，主家报由{AUTHORITY}立发电报通传各省车站码头协缉；凡铁道客车、内河火轮查见无自由凭照或主家路条者，即予扣留解还，地方官司敢有推诿纵放者从严参办。",
+            "solemn": "{GOVERNMENT}责成全国电报局与铁路码头协同{AUTHORITY}建立跨省逃奴通缉网络，严查无自由身凭据而乘车登船之人；凡协助隐匿偷运逃奴之车船人员与地下组织，依法严惩并赔付主家损失。",
+            "mobilized": "充分运用现代电报与铁路查验手段堵塞逃奴通道，建立跨省即时通缉与车站码头身份核查联动机制；各级{AUTHORITY}严厉打击地下藏匿转运网络，强力维系现行劳力管控制度。"
+          },
+          "branch": "chattel_slavery",
+          "branch_zh": "蓄奴法典路线"
+        },
+        {
+          "stage": 1,
+          "priority": 14,
+          "when": {
+            "all_techs": [],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_debt_slavery"
+            ]
+          },
+          "trigger_zh": "在债务奴役基本法下，规范破产抵债劳役折算与偿清赎身销籍程序",
+          "titles": {
+            "modern": "破产抵债劳役与债奴赎身限期法",
+            "classical": "负欠抵身劳役暨偿清销籍定例",
+            "solemn": "债务抵役与期满赎身敕令",
+            "mobilized": "债务劳役清偿与限期复民条例"
+          },
+          "clauses": {
+            "modern": "凡经司法机关裁定无力清偿合法债款之债务人，得依法在{AUTHORITY}见证下订立抵债劳役契约，按法定年薪标准逐年折抵本息；债主不得擅加复利或虐待致残，本息折清或经亲友代赎后须立予销籍恢复完全自由身。",
+            "classical": "凡商民农工负债逾限、尽产变卖仍不足清偿者，由{AUTHORITY}核实欠额准立抵身劳役官契，按岁定工值扣抵本利；债主须照例给衣食不得私刑致死，一旦本利抵清或亲族备银赎回即刻销籍复为良民。",
+            "solemn": "依{COUNTRY}债法，无力履约偿债之{SUBJECT}须在{AUTHORITY}核定下以限定年数之劳役折抵欠款，严禁债主虚抬息率、非法转卖或扣留已满期人员；偿清之日即复自由民籍。",
+            "mobilized": "严格规范债务劳役之裁定、折算与销籍流程，一切抵债服役须经{AUTHORITY}核算本息并核定最长期限；严惩高利盘剥与期满拒放之不法债主，保障清偿债务者如期恢复自由身份。"
+          },
+          "branch": "debt_slavery",
+          "branch_zh": "债务劳役路线"
+        },
+        {
+          "stage": 1,
+          "priority": 15,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "human_rights",
+              "egalitarianism"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_sakoku",
+              "law_isolationism"
+            ],
+            "min_inst": {},
+            "all_laws": [
+              "law_slavery_banned"
+            ]
+          },
+          "trigger_zh": "在禁止蓄奴基本法与近代人权平等思潮下，确立废奴清算与海上反贩奴巡缉权",
+          "titles": {
+            "modern": "废奴彻底清算与海上反贩奴巡缉法",
+            "classical": "永禁蓄奴清偿暨海上缉拿贩奴法典",
+            "solemn": "废奴解放清算与公海反贩奴宪章",
+            "mobilized": "彻底解放奴隶与严打贩卖人口大法"
+          },
+          "clauses": {
+            "modern": "{COUNTRY}全境及属地一切人口买卖与蓄奴契约自本法施行日起概属无效，前奴隶一律享有自由身与缔约权；{GOVERNMENT}视财政情状核办废奴过渡安置或公债赎买，并授权海军与港务{AUTHORITY}登检缉捕一切贩奴船只。",
+            "classical": "{COUNTRY}境内外永禁买卖人口蓄以为奴，凡旧有卖身文契一律作废焚毁，释奴悉入齐民正籍；{GOVERNMENT}酌筹专款安置获释生计，并敕令水师于近海远洋严密查截贩奴黑船，捕获船主依海盗重律严办。",
+            "solemn": "奉人道与{COUNTRY}法典，境内蓄奴与贩卖人口永久废绝，凡踏入本国领土或挂本国旗帜船只者即为自由人；海军与{AUTHORITY}协同巡缉海上贩奴黑船，凡顶风偷运奴隶者没收船产并处重刑。",
+            "mobilized": "彻底砸碎蓄奴枷锁，宣布一切奴隶身契无效并保障获释劳动{SUBJECT}自由就业与迁徙权；国家统筹安置与过渡扶助，并派海军与执法{AUTHORITY}坚决清剿任何地下及海上人口贩运罪行。"
+          },
+          "branch": "abolition",
+          "branch_zh": "废奴反贩奴路线"
+        }
+      ]
+    },
+    {
+      "id": "serfdom_manorial_jurisdiction",
+      "category": "colonial_frontier",
+      "name": "农奴人身依附、领主裁判与赎地法系",
+      "stages": [
+        {
+          "stage": 1,
+          "priority": 20,
+          "when": {
+            "all_techs": [],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_serfdom"
+            ]
+          },
+          "trigger_zh": "在农奴制基本法下，维持农奴籍贯固着、劳役定额与庄园领主堂审权",
+          "titles": {
+            "modern": "农奴籍贯固着、劳役定额与庄园裁判条例",
+            "classical": "庄园农奴籍贯暨领主堂审律例",
+            "solemn": "农奴附籍、劳役定额与领主裁判敕令",
+            "mobilized": "庄园农奴户籍固着与劳役定额条例"
+          },
+          "clauses": {
+            "modern": "登记在册之农奴及其子孙固着于所属庄园田土，非持领主签发之临时外出路引不得擅自入城务工、婚嫁外迁或另立商号；领主对庄园内农奴享有法定定额无偿劳役征调权及轻微违纪之庄园堂审惩戒权。",
+            "classical": "凡隶属各采邑庄园之农奴丁口，世代附籍田土，非领有领主印票不得擅离乡井、赴城佣工或外乡通婚；农奴须按周应领主自营田劳役定额，庄内细故争执与怠工逃逸由领主堂审杖责，重命案始解官署。",
+            "solemn": "循{COUNTRY}传统采邑法度，农奴身籍依附庄园不得私自脱籍流徙，其每周应尽劳役与实物贡赋依祖制定额办理；领主享庄园内轻罪审断与维持乡纪之权，但不得无故戕害农奴性命。",
+            "mobilized": "在现行庄园农奴生产格局下，明确各庄园农奴籍贯核册、劳役工日上限与外出凭照制度；各级{AUTHORITY}协同领主清查脱籍流民、稳定乡村耕作劳力，严惩滥杀致酿乡乱之越轨行为。"
+          },
+          "branch": "serfdom",
+          "branch_zh": "农奴附籍路线"
+        },
+        {
+          "stage": 1,
+          "priority": 12,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "enclosure",
+              "currency_standards"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_manorialism",
+              "law_latifundias",
+              "law_expanded_latifundias"
+            ],
+            "exclude_laws": [
+              "law_serfdom"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "在庄园制或大地产制下随货币普及，实行劳役折银与农业日工雇佣规约",
+          "titles": {
+            "modern": "庄园劳役折银与农业日工雇佣规约",
+            "classical": "庄园折银代役暨农忙佣工定例",
+            "solemn": "采邑折银代役与农业雇工敕令",
+            "mobilized": "大庄园雇农工契与折银定额条例"
+          },
+          "clauses": {
+            "modern": "大庄园与传统采邑依现行货币标准将部分传统劳役与实物地租折算为定额货币地租，并规范季节性农业日工之雇佣工期、食宿及欠租留置收成权；农人结清庄园债务后经{AUTHORITY}登记即可依法迁徙。",
+            "classical": "各庄园大户准按官定银价将旧有杂役土贡折合现钱完纳，农忙添雇长短工匠悉立明文工约以杜争端；佃佣结清庄主租债并报{AUTHORITY}销册者方许移居他邑，欠债私逃者依法押追。",
+            "solemn": "因应货币流通渐广，采邑与大庄园逐步推行劳役折银与明文雇农规约，既维护地产世家之恒产收益，亦厘清农家结清租债后之迁徙手续，由地方{AUTHORITY}验契备案。",
+            "mobilized": "推动传统庄园与大地产向货币结算与规范雇佣过渡，明定劳役折银比例与农业日工工契条款；各级{AUTHORITY}及时调处田租佣工争执，确保大宗粮食与经济作物稳产增收。"
+          },
+          "branch": "manorial_transition",
+          "branch_zh": "庄园折银路线"
+        },
+        {
+          "stage": 2,
+          "priority": 16,
+          "when": {
+            "all_techs": [
+              "enclosure",
+              "central_banking"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_tenant_farmers",
+              "law_peasant_proprietorship",
+              "law_homesteading"
+            ],
+            "exclude_laws": [
+              "law_serfdom",
+              "law_collectivized_agriculture"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "废除农奴依附并具备央行融资能力后，以国家赎地公债完成份地赎买过渡",
+          "titles": {
+            "modern": "废除旧役份地赎买与长期公债清偿法",
+            "classical": "农地赎买官债暨分年摊还法典",
+            "solemn": "份地赎买与国库公债清偿宪章",
+            "mobilized": "农民份地赎买清算与永业确权法"
+          },
+          "clauses": {
+            "modern": "为彻底结清旧有采邑领主地权纠葛，由{GOVERNMENT}通过国家银行发行长期赎地公债先行向原领主支付土地赎价，承耕农户在获得独立份地所有权后，按低息分年向国库摊还赎地款并由{AUTHORITY}核发永业红契。",
+            "classical": "{GOVERNMENT}筹发长期赎田官债先偿旧领主地价，将村社份地丈量确权归农家永业自耕；领地农户按年随田赋附缴低息赎款归还国库，还清之日由{AUTHORITY}换发永业铁券，永绝旧主追索。",
+            "solemn": "承{GOVERNMENT}德政，由国家金融机关垫付长期公债赎回旧领主地权，授与自由耕农永久田契；农户依温和年息分期偿清国库垫款，既安旧族体面亦固{SUBJECT}恒产，永奠乡村平和。",
+            "mobilized": "国家动用财政与中央银行信用彻底清算旧封建领主地权残余，通过低息分期赎买机制将大片耕地稳妥转为自耕农永久产权，激发广大乡村{SUBJECT}精耕细作热情。"
+          },
+          "branch": "redemption_bonds",
+          "branch_zh": "公债赎地路线"
+        }
+      ]
+    },
+    {
+      "id": "tax_assessment_fiscal_audit",
+      "category": "fiscal_justice_religion",
+      "name": "税制征收、专卖稽核与所得税法系",
+      "stages": [
+        {
+          "stage": 1,
+          "priority": 10,
+          "when": {
+            "all_techs": [],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_land_based_taxation",
+              "law_per_capita_based_taxation"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在土地税或人头税基本法下，实行田亩鱼鳞清丈、丁银摊派与荒年缓征法",
+          "titles": {
+            "modern": "田赋鱼鳞清丈、丁银摊派与灾歉缓征法",
+            "classical": "田赋鱼鳞清丈、丁银摊派暨荒政蠲缓律",
+            "solemn": "地亩丈量、丁赋定额与灾年蠲免敕令",
+            "mobilized": "农业田赋丁口核征与灾荒减免条例"
+          },
+          "clauses": {
+            "modern": "{AUTHORITY}按土地肥瘠等级编造田赋清册并定期核对人丁户籍，按上下两季开征田赋与人头正税；严禁征税吏员私加火耗杂派，遇水旱蝗灾经查勘成灾达法定比例者，由{GOVERNMENT}核准分等减征或缓征。",
+            "classical": "各州县{AUTHORITY}按田土上中下三则丈造鱼鳞图册、核实丁口，分夏秋二忙照额开征正供钱粮；严禁书差浮收勒折及私摊无名杂派，遇偏灾歉收报勘属实者，即由{GOVERNMENT}恩准蠲免缓征。",
+            "solemn": "国家岁入以田赋丁银为正供，各地{AUTHORITY}清丈亩籍、按季公平稽征并张榜公布正税定额，严惩胥吏贪墨重敛；逢荒年凶岁，经勘核确属颗粒无收之州县依法减免以恤{SUBJECT}。",
+            "mobilized": "规范城乡田赋与人头税征收底册，全面推行税率张榜公开与票据实收制度，彻底杜绝层层加码与中间盘剥；遇自然灾害迅速核实灾情减免税负，兼顾国库稳定与民众休养生息。"
+          },
+          "branch": "land_poll_tax",
+          "branch_zh": "田赋丁银路线"
+        },
+        {
+          "stage": 1,
+          "priority": 14,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "distillation",
+              "fractional_distillation",
+              "currency_standards"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_consumption_based_taxation"
+            ]
+          },
+          "trigger_zh": "在消费税基本法下，建立盐铁烟酒官督专卖与贴花消费税稽征法",
+          "titles": {
+            "modern": "盐铁烟酒专卖与消费税贴花稽征法",
+            "classical": "官盐烟酒专卖暨百货厘金印花律",
+            "solemn": "特许专卖与消费货物贴花敕令",
+            "mobilized": "国家盐酒专卖与消费税稽征条例"
+          },
+          "clauses": {
+            "modern": "{GOVERNMENT}对食盐、烈酒、烟草及精糖等大宗消费品实行国家专卖许可或出厂贴花印花税制度，商号须凭{AUTHORITY}完税封条运销上市；设立专职缉私队严查私盐、私酿与无花漏税商货，违者货车没官并处倍罚。",
+            "classical": "凡食盐、烧酒、烟丝及糖茶等日用大宗，悉行官督商销专卖或按件粘贴官颁印花税票方准贩运发售；{AUTHORITY}遍设缉私巡卡严拿私盐私酒与偷漏厘金商贩，一经查获货船入官并加倍科罚。",
+            "solemn": "国课重在商货消费，{GOVERNMENT}对盐、酒、烟草等项确立专卖特许与税花查验之法，未钤完税印记者一律禁售；各辖区{AUTHORITY}严缉私贩走私，违令偷漏国税者重罚没产。",
+            "mobilized": "通过国家统筹食盐、酒类与烟草专卖及规范消费品贴花征税，确保国库税源稳健充沛；各级{AUTHORITY}重拳打击制售私酒私盐与逃漏税款行为，保障国家财政调度能力。"
+          },
+          "branch": "consumption_excise",
+          "branch_zh": "专卖消费税路线"
+        },
+        {
+          "stage": 2,
+          "priority": 16,
+          "when": {
+            "all_techs": [
+              "power_of_the_purse",
+              "banking"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_proportional_taxation",
+              "law_graduated_taxation"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在比例税或累进税基本法下，随财政监督与银行业成熟确立所得税申报扣缴法",
+          "titles": {
+            "modern": "薪资股息源泉扣缴与个人所得税申报法",
+            "classical": "薪俸股息源泉扣税暨所得申报律",
+            "solemn": "近代所得税申报与账簿稽查法典",
+            "mobilized": "国民所得税统一申报与源泉扣缴法"
+          },
+          "clauses": {
+            "modern": "凡年度俸薪、商业净利、地租及证券股息超过免征额之自然人与公司商社，须按岁向{AUTHORITY}据实申报所得并依法定税率完税；大型雇主、银行与股份公司负有代扣代缴薪资股息税款之法定义务，做假账逃税者追究刑责。",
+            "classical": "凡商社盈余、股票息银、官商薪俸及田宅租入逾越免税线者，悉须按岁具实申报所得并照章完纳正税；银行公司发放息金工薪须先由源头代扣解库，其隐匿账簿、伪报亏折逃税者由{AUTHORITY}严查重罚。",
+            "solemn": "本量能课税之公道原则，凡高额俸禄、商利与资本股息所得悉须依法诚实申报纳税，银行与商社负源泉代扣解缴之责；{AUTHORITY}依法核查账册，严惩蓄意匿报偷漏国课之徒。",
+            "mobilized": "全面推行科学公平之近代所得税制度，实行起征点豁免与高收入源泉扣缴并举，要求企业与银行依法代扣代缴并接受财务稽核；坚决打击富商巨贾造假逃税，充实{COUNTRY}公共财政。"
+          },
+          "branch": "income_tax",
+          "branch_zh": "近代所得税路线"
+        },
+        {
+          "stage": 3,
+          "priority": 22,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "macroeconomics",
+              "central_archives"
+            ],
+            "min_gdp_pc": 1.2,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_graduated_taxation"
+            ]
+          },
+          "trigger_zh": "在累进税制下随宏观财政与档案系统成熟，开征累进遗产税与反跨境避税法",
+          "titles": {
+            "modern": "累进遗产税、资本利得与反避税法",
+            "classical": "累进遗产承继暨巨富资本核税法典",
+            "solemn": "累进遗产与资本利得稽核宪章",
+            "mobilized": "累进遗产税与反资本避税大法"
+          },
+          "clauses": {
+            "modern": "对巨额不动产、股权与金融资产之继承赠与实行分档累进遗产税，大宗证券房产转让净利纳入资本利得税稽核；{AUTHORITY}依托全国档案与银行结算记录穿透核查虚设空壳商号与离岸转移资产避税行为，补税并处高额罚金。",
+            "classical": "凡豪门巨室身故析产，其田宅股券金银总值逾越重额者，依累进税阶课征遗产正税；大宗买卖股产获利悉须申报计税，{AUTHORITY}得调验总档与银号账目彻查虚立号头藏匿资财之弊，严惩逃避国赋者。",
+            "solemn": "为抑遏财富过度世袭垄断并筹措国民公共经费，国家对大额遗产承继与资本利得施行累进征税；{AUTHORITY}依法穿透审计商号银团账册，严堵隐匿转移避税之漏洞，维系{COUNTRY}税负公平。",
+            "mobilized": "以鲜明累进税制调节社会贫富悬殊，对巨额遗产继承、股权投机与资本利得依法从重课税，所得专用于教育医疗与公共建设；{AUTHORITY}运用现代档案与金融审计严打资本外逃与避税行径。"
+          },
+          "branch": "graduated_estate_tax",
+          "branch_zh": "累进遗产税路线"
+        }
+      ]
+    },
+    {
+      "id": "public_debt_treasury_bonds",
+      "category": "fiscal_justice_religion",
+      "name": "国债发行、彩票公债与预算监督法系",
+      "stages": [
+        {
+          "stage": 1,
+          "priority": 12,
+          "when": {
+            "all_techs": [
+              "stock_exchange"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_autocracy",
+              "law_neo_absolutism",
+              "law_oligarchy",
+              "law_bakufu",
+              "law_theocracy"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在专制/寡头/幕府体制下随债券市场兴起，以御批发债与国家彩票筹措国用",
+          "titles": {
+            "modern": "国库公债核准章程与国家奖券募款令",
+            "classical": "御批内外公债暨官办奖券章程",
+            "solemn": "国库发债御准与国家彩票敕令",
+            "mobilized": "国家公债统筹发行与奖券募款条例"
+          },
+          "clauses": {
+            "modern": "凡因兴修军备、铁路或填补岁计赤字需发行内外长期国债或官办有奖公债彩票者，由财政大臣呈请{RULER}与最高执政核心御准颁行，并以关税、盐课或国有矿产收益作为还本付息担保，民间不得私办赌博式彩票。",
+            "classical": "遇军务浩繁或兴办大工需借内外公债及发行官办彩票时，由度支大臣具折请旨御批定额，指拨海关盐课作抵按期付息还本；官票信用归国库承保，严禁民间私设花会赌票渔利惑众。",
+            "solemn": "奉{RULER}圣裁与{GOVERNMENT}统筹，财政官署依法发行定息国债与国家有奖募款券以济军国大计，以正项关盐税款为偿债专基；各级{AUTHORITY}严禁伪造债券及民间非法私彩。",
+            "mobilized": "由{GOVERNMENT}高度集中审批国家建设公债与有奖储蓄券发行额度，广泛吸纳社会闲散资金投入国防与基建重器，由国库以稳定税源刚性兑付，坚决取缔民间非法地下赌彩。"
+          },
+          "branch": "autocratic_debt",
+          "branch_zh": "御批公债路线"
+        },
+        {
+          "stage": 2,
+          "priority": 20,
+          "when": {
+            "all_techs": [
+              "power_of_the_purse"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_parliamentary_republic",
+              "law_presidential_republic",
+              "law_wealth_voting",
+              "law_census_voting",
+              "law_universal_suffrage"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在代议选举体制下随预算控制权确立，实行议会年度审定预算与发债上限法",
+          "titles": {
+            "modern": "年度预决算议会审定与国债上限法",
+            "classical": "议院审定岁计暨国债限额法典",
+            "solemn": "预算议会共决与国债监督宪章",
+            "mobilized": "最高民意机关预算审定与财政审计法"
+          },
+          "clauses": {
+            "modern": "{GOVERNMENT}每财政年度须提前向立法议会提交完整岁入岁出预算案与上年度决算报告，非经议会明文表决通过不得开征新税、动支预算外巨款或突破法定国债发行上限；设立独立审计院专司稽核宫廷、内阁及军费开支。",
+            "classical": "{GOVERNMENT}每岁必将全国正项岁入、军政开支及国债余额造具详册呈请议院公议表决，未经议院允准不得擅增新捐或私借外债；特设独立审计院逐项钩稽决算，凡浮冒挪用公帑者径行弹劾追责。",
+            "solemn": "恪守民意共议钱粮之宪政大义，一切年度预算、新增税目与国债限额悉须经立法机关审定通过方具法效；独立审计{AUTHORITY}按年公开发布决算审计报告，杜绝公帑暗箱耗散。",
+            "mobilized": "国家每一笔财政收支与国债发行均须提交最高民意机关审议批准并向全体{SUBJECT}公开决算，由独立审计机构严格把关工程与军政开支，确保国库资金全部用在富国惠民实处。"
+          },
+          "branch": "parliamentary_budget",
+          "branch_zh": "议会预算路线"
+        }
+      ]
+    },
+    {
+      "id": "religion_canon_morality",
+      "category": "fiscal_justice_religion",
+      "name": "国教礼法、教产管理与政教分界法系",
+      "stages": [
+        {
+          "stage": 1,
+          "priority": 12,
+          "when": {
+            "all_techs": [],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_theocracy",
+              "law_state_religion",
+              "law_caesaropapism"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在国教或神权基本法下，确立国教教产免税、什一税与亵渎异端惩戒法",
+          "titles": {
+            "modern": "国教教产免税、教区捐税与亵渎罪法",
+            "classical": "国教寺产免赋、教税暨严禁亵渎律",
+            "solemn": "国教圣产护持与惩治亵渎敕令",
+            "mobilized": "国教正统保护与教产管理条例"
+          },
+          "clauses": {
+            "modern": "国教教堂、寺院及教区田产享有正项地税豁免权，各教区依成例向辖区居民征集教区维护捐或什一税以充圣职俸给与慈善；凡公然亵渎国教圣典仪轨、煽动离经叛道或无照传布异端教派者，由{AUTHORITY}依法惩治。",
+            "classical": "凡国教官立教堂庙宇所属田产租入概予豁免正赋，各坊乡教区依古例征收什一教捐以供香火赈济；其敢公然毁谤圣教典籍、私聚异端邪说惑众者，由{AUTHORITY}查拿禁绝并按亵渎律治罪。",
+            "solemn": "为护持{COUNTRY}立国正统信仰，国教教产免征常税并依法享教区奉纳供养；凡公开发表亵渎神圣典仪之言论或私设未获准许之异端教团者，由{AUTHORITY}查封惩处，以维风教纯正。",
+            "mobilized": "依法保障正统国教机构田产免税与正常教区经费来源，发挥其凝聚乡里与慈善教化功能；各级{AUTHORITY}坚决打击公然亵渎信仰、破坏礼俗秩序与非法地下异端活动。"
+          },
+          "branch": "state_religion",
+          "branch_zh": "国教护持路线"
+        },
+        {
+          "stage": 1,
+          "priority": 16,
+          "when": {
+            "all_techs": [],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_millet_system",
+              "law_people_of_the_book"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在米勒特制或有经人自治基本法下，赋予认可少数教团内部民事自治与专税章程",
+          "titles": {
+            "modern": "认可教团民事自治与宗教人头税则",
+            "classical": "各认可教团自治章程暨保护税则",
+            "solemn": "有经教团自治特许与贡税敕令",
+            "mobilized": "多教团自治管理与宗教税则条例"
+          },
+          "clauses": {
+            "modern": "经{GOVERNMENT}正式认可之各少数正统教团，其教长对本教信众之婚姻、继承、教务学堂及内部轻微民事纠纷享有自治管辖权，并统一向国库代缴法定保护税或免役税；跨教团刑事重案仍归国家{AUTHORITY}法庭审理。",
+            "classical": "凡奉敕准行之各外教教团，许由各教宗长依本教旧例自理信众婚丧承继与教塾事务，按户汇总代纳正项保护丁税以代兵役；凡涉国教信众纠纷或人命重案，仍归国家有司秉公断理。",
+            "solemn": "奉{RULER}宽仁统御之制，各获认可之有经教团得于教长统领下保有礼拜、教塾与亲属民事自治，并按定额完纳保护税捐；各教团须恪守效忠{COUNTRY}之义，严禁勾结外邦干预国政。",
+            "mobilized": "通过规范认可教团自治边界与统一代缴税则，实现多教派社会之分层稳控；各教团内部民事由核准教长自理并接受{AUTHORITY}备案监督，凡重大刑事与国家安全案件一律收归国家司法。"
+          },
+          "branch": "millet_autonomy",
+          "branch_zh": "教团自治路线"
+        },
+        {
+          "stage": 2,
+          "priority": 18,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "rationalism",
+              "centralization"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_total_separation"
+            ]
+          },
+          "trigger_zh": "在彻底政教分离基本法下，实行婚姻墓葬世俗登记与教会法人一般纳税制",
+          "titles": {
+            "modern": "世俗民事登记与宗教团体法人纳税法",
+            "classical": "政教分界、世俗婚葬暨教团纳税律",
+            "solemn": "政教分立与宗教法人登记法典",
+            "mobilized": "彻底政教分离与世俗民事管理法"
+          },
+          "clauses": {
+            "modern": "{COUNTRY}废除一切强制教区税与宗教法庭世俗管辖权，出生、婚姻、离婚与公墓管理统一收归世俗市政{AUTHORITY}办理；各宗教团体须依法登记为平等非营利社团法人，其经营性田产商铺一体纳税，不得介入公办学校与选举。",
+            "classical": "{GOVERNMENT}明定政教划然分途，一切婚嫁生殁籍册及公墓悉归世俗官署统管，废止强制什一教捐；各教堂寺观一体按民间社团注册，其营利田产铺面照例完粮纳税，严禁神职干预学政与选举。",
+            "solemn": "恪守政教彻底分立之原则，国家不设国教亦不以公帑供养任何教派，民事婚丧与公学教化统归世俗{AUTHORITY}掌理；各宗教依法人章程平等享有礼拜自由，同时恪守公法纳税之责。",
+            "mobilized": "彻底实现政治、司法、教育与宗教全面脱钩，一切民事户籍与公共事务归世俗{AUTHORITY}统一经办；各宗教团体平等依法注册、取消免税特权，保障全体{SUBJECT}信仰与不信仰之同等自由。"
+          },
+          "branch": "secular_separation",
+          "branch_zh": "政教分离路线"
+        },
+        {
+          "stage": 2,
+          "priority": 22,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "dialectics",
+              "socialism",
+              "political_agitation",
+              "rationalism"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_state_atheism"
+            ]
+          },
+          "trigger_zh": "在国家无神论基本法下，强制收回教产国有化并禁止神职任职与公开传教",
+          "titles": {
+            "modern": "神职退出公职与宗教资产国有化法令",
+            "classical": "革除教权、收归教产暨禁绝公开传教令",
+            "solemn": "世俗科学启蒙与教产国有化敕法",
+            "mobilized": "国家无神论与教产收归公有大法"
+          },
+          "clauses": {
+            "modern": "境内一切教会、寺院所持土地、房产、珍宝及办学基金悉数收归国有，改作公办学校、医院、俱乐部或科学馆；神职人员一律不得担任国家公职、军队职务或公立教员，严禁公开街头宗教游行及向未成年人传教。",
+            "classical": "{GOVERNMENT}明令查封没收各教团庙产田庄与银库充公，悉改兴世俗学堂医院与百工公所；凡僧道神父牧师概革除公职教席，严禁在通衢市集聚众迎神赛会、印散教书及向童蒙灌输神鬼旧说。",
+            "solemn": "为破除千年神权迷雾、弘扬科学理性，{GOVERNMENT}依法将庞大教产收归公有以充全民科教医卫之用；神职人员全面退出公权与学堂，各级{AUTHORITY}严禁借宗教名义聚众敛财或阻挠新政。",
+            "mobilized": "彻底扫除宗教神权对民众思想与经济命脉的束缚，一切教产田庄依法国有化转作人民教育医疗阵地；禁止神职涉足公职与学校，由{AUTHORITY}广泛开展唯物科学普及并取缔公开传教游行。"
+          },
+          "branch": "state_atheism",
+          "branch_zh": "国家无神论路线"
+        }
+      ]
+    },
+    {
+      "id": "identity_status_caste_edo",
+      "category": "fiscal_justice_religion",
+      "name": "身份等级、种姓与族裔公民权法系",
+      "stages": [
+        {
+          "stage": 1,
+          "priority": 20,
+          "when": {
+            "all_techs": [],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_strict_edo_system"
+            ]
+          },
+          "trigger_zh": "在严格江户等级制下，以明文礼法限定四民服饰宅第、姓氏佩刀与职业世袭",
+          "titles": {
+            "modern": "四民身份礼制、服饰宅第与佩刀禁越令",
+            "classical": "四民名分服饰暨苗字带刀严禁令",
+            "solemn": "士农工商等级礼制与僭越禁令",
+            "mobilized": "四民身份序列与职业定籍条例"
+          },
+          "clauses": {
+            "modern": "{COUNTRY}严格维持士、农、工、商四民法定身份界限，非武士出身者严禁擅用姓氏苗字、公开佩刀或穿着绢绸锦绣；农商宅第瓦檐规格与婚丧仪仗悉依身份定等，私自越阶转业或逾制奢靡者由{AUTHORITY}严惩。",
+            "classical": "境内士农工商各有定分，毋许僭越混淆：庶民非蒙特赐不得擅称苗字、身佩双刀，衣食屋宇悉遵俭约令，禁着绫罗绸缎及筑雕梁高门；其弃农窜市、冒籍乱分者由{AUTHORITY}拿究并逐回原籍。",
+            "solemn": "为维系祖宗传世之礼法秩序，{GOVERNMENT}明颁四民衣冠、宅第与职分定例，惟士族享佩刀署姓之尊，农工商各安其业不得奢僭；各辖区{AUTHORITY}常行巡察，违制逾格者没衣科罚。",
+            "mobilized": "严格落实四民职业定籍与身份礼制规范，划清武士、耕农、匠人与商贾之权责界限与生活规度，由{AUTHORITY}查禁奢靡僭越与无序脱籍流窜，维系传统社会等级稳固。"
+          },
+          "branch": "strict_edo",
+          "branch_zh": "严守四民路线"
+        },
+        {
+          "stage": 2,
+          "priority": 18,
+          "when": {
+            "all_techs": [],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_intermediate_edo_system",
+              "law_lax_edo_system"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随江户等级制松动，允许商贾豪农凭献金军功获准署姓佩刀与破格授衔",
+          "titles": {
+            "modern": "献金准仕与町人破格授衔章程",
+            "classical": "献金准许苗字带刀暨破格录仕定例",
+            "solemn": "功勋献金授衔与四民通融敕令",
+            "mobilized": "身份松动与贤能破格录用条例"
+          },
+          "clauses": {
+            "modern": "凡商贾、豪农与实业技师捐输巨额国库军费或兴办实学有功者，经{AUTHORITY}核实得破格赐予正式姓氏、准入公署供职并解除原身份对置产行商之限制，为旧等级制向近代齐民过渡开辟合法阶梯。",
+            "classical": "凡富商大贾、豪农巧匠报效公库巨款或兴办织造船厂著有实绩者，准由{AUTHORITY}奏请破格赐予苗字带刀之荣，并许其子弟入官学应试任差，以广纳财才而济时艰。",
+            "solemn": "因应世变日新，{GOVERNMENT}酌宽旧日四民严限，凡有功于农工商矿与国防筹饷之{SUBJECT}，皆可破格授衔署姓、同列士籍参与政务，令俊杰不致困于门第。",
+            "mobilized": "顺应近代化大潮逐步松绑旧等级束缚，以实绩与贡献破格吸纳商界技师与基层人才进入公职与实业管理层，由{AUTHORITY}核发新籍凭照，为{COUNTRY}广聚革新力量。"
+          },
+          "branch": "lax_edo",
+          "branch_zh": "松绑授衔路线"
+        },
+        {
+          "stage": 1,
+          "priority": 18,
+          "when": {
+            "all_techs": [],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_hindu_caste_codified",
+              "law_hindu_caste_enforced"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在法典化或强制执行种姓制下，将出生种姓登载户籍并限定公职通婚边界",
+          "titles": {
+            "modern": "种姓籍贯登录与跨阶层婚业限制令",
+            "classical": "种姓入籍暨婚业礼界定例",
+            "solemn": "传统种姓法典与礼界敕令",
+            "mobilized": "种姓户籍编审与传统职分条例"
+          },
+          "clauses": {
+            "modern": "全国户籍与人口普查须逐户据实登载出生种姓谱系，作为承袭传统行业、进入圣庙学堂、使用公共水井及委任地方官吏之法定依据；违背古法跨种姓强行通婚或逾越禁忌区域者，由{AUTHORITY}协同乡老长老会裁处。",
+            "classical": "凡境内丁口户籍悉须明书世袭种姓，各安祖传世业与礼俗界限；圣庙祭祀、乡井取水及官署录用均循古法分等核验，敢有乱序越界、蔑弃种姓古规者由{AUTHORITY}会同乡老究罚。",
+            "solemn": "依承袭千载之种姓礼法，{AUTHORITY}编纂详密种姓户籍以定各阶层职分、婚配及仪轨界限；官署与宗社共同护持传统等级序列，严禁蓄意扰乱乡里古俗。",
+            "mobilized": "将既有种姓谱系纳入统一户籍编审与地方职分管理，由{AUTHORITY}协调各社群长老界定职业传承、公用设施与礼俗规范，力求在旧秩序框架内维持基层稳定。"
+          },
+          "branch": "caste_system",
+          "branch_zh": "种姓法典路线"
+        },
+        {
+          "stage": 2,
+          "priority": 22,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "nationalism",
+              "identification_documents"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_ethnostate",
+              "law_racial_segregation",
+              "law_national_supremacy"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在民族国家/种族隔离/民族至上基本法下，以血统证件推行居留分区与公职血统审查",
+          "titles": {
+            "modern": "族裔隔离分区、通婚禁令与公职血统审查法",
+            "classical": "族类分区居留暨官籍血统核查律",
+            "solemn": "血统甄别、分区居留与公职限制敕法",
+            "mobilized": "主体民族优先与族裔血统审查大法"
+          },
+          "clauses": {
+            "modern": "{AUTHORITY}在国民身份证件中强制标注血统族源，非主体民族严禁担任高级文武官职、司法官或购置指定核心区土地；公共交通、学堂与居住街区实行法定族裔分区隔离，并严限跨越法定血统界限之通婚登记。",
+            "classical": "凡颁发国民身世凭照须逐一验明三代族源血统，非主体正族不得任京外要缺、入国立上庠或承买京畿腴田；城邑坊巷、车船学堂分界划区而居，严禁违例混居及跨族私相婚配，违者由{AUTHORITY}严惩。",
+            "solemn": "为永保{COUNTRY}主体民族之统御地位与血统纯洁，{GOVERNMENT}施行严密公职祖源审查与城镇分区隔离条例；非主体族裔在置产、就学与迁徙上须恪守划定界限，由{AUTHORITY}常行核查。",
+            "mobilized": "确立主体民族在政权、军队、教育与核心产业中的绝对主导权，借助现代身份证件严格核查公职血统并落实族裔分区管理，坚决防范主体民族地位遭到稀释动摇。"
+          },
+          "branch": "ethnic_segregation",
+          "branch_zh": "血统隔离路线"
+        },
+        {
+          "stage": 2,
+          "priority": 22,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "egalitarianism",
+              "human_rights"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_multicultural",
+              "law_affirmative_action"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在多元文化或积极平权基本法下，颁行反族裔歧视法与弱势群体定向扶助条例",
+          "titles": {
+            "modern": "反族裔歧视法与弱势社群平权扶助条例",
+            "classical": "各族平等禁绝歧视暨扶弱均权法典",
+            "solemn": "万族平权反歧视与公共扶助宪章",
+            "mobilized": "民族平等反歧视与共同发展大法"
+          },
+          "clauses": {
+            "modern": "严禁任何公私雇主、房东、学校及公共承运商以血统、母语或原籍为由拒绝录用、租赁或区别定价，违者由{AUTHORITY}科处罚金并责令赔偿；国家设立专项教育与职业培训基金，切实扶助历史上受排斥之少数族裔提升社会流动机会。",
+            "classical": "凡{COUNTRY}境内各族{SUBJECT}在律法之前一体平等，严禁厂肆招工、坊间赁屋及官民学堂以族类方言相轻排斥，违者由{AUTHORITY}严究重罚；{GOVERNMENT}并拨专款广设双语蒙学与助学膏火，扶助边远弱势族众共兴。",
+            "solemn": "秉持人人平等与多元共融之宪政精神，法律全面禁止基于族裔与语言之一切公共及雇佣歧视；{GOVERNMENT}与{AUTHORITY}定向投拨教育、公职培训与社群发展专款，务使各族{SUBJECT}共享{COUNTRY}繁荣。",
+            "mobilized": "彻底铲除民族歧视与血统等级残余，严惩雇佣、住房与教育领域之任何族裔排斥行为；国家统筹设立少数民族教育与实业扶持基金，促进各族劳动{SUBJECT}平等团结、共同进步。"
+          },
+          "branch": "multicultural_eq",
+          "branch_zh": "多元平权路线"
+        }
+      ]
+    },
+    {
+      "id": "penal_code_prison_reform",
+      "category": "fiscal_justice_religion",
+      "name": "刑罚典章、流放苦役与感化监狱法系",
+      "stages": [
+        {
+          "stage": 1,
+          "priority": 8,
+          "when": {
+            "all_techs": [],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_guaranteed_liberties",
+              "law_anarchy"
+            ],
+            "min_inst": {},
+            "max_literacy": 55
+          },
+          "trigger_zh": "前现代与低识字社会沿袭严刑峻法、流放垦边与链锁苦役监禁制度",
+          "titles": {
+            "modern": "刑名律例、流放垦边与苦役监禁章程",
+            "classical": "严刑流配垦边暨枷号苦役律",
+            "solemn": "刑名威慑、流放苦役与监狱敕令",
+            "mobilized": "重典惩凶与苦役流放改造条例"
+          },
+          "clauses": {
+            "modern": "对盗匪、纵火及重罪要犯依法施行鞭笞肉刑、公开示众、戴镣修路开矿苦役或发配边疆海外流放地终身垦荒；各地{AUTHORITY}监牢按罪责轻重分押并责令囚犯自劳动抵充囚粮，严防越狱脱逃。",
+            "classical": "凡大盗劫杀、纵火抗官诸重犯，除明正典刑外，悉依罪等科以杖责枷号、发往极边烟瘴充军垦荒或戴镣发落矿场筑路苦役；各州县狱吏严加看管，倘有贿纵脱逃者与囚同罪。",
+            "solemn": "以严刑峻法震慑奸邪、护佑良善{SUBJECT}，对重罪顽凶依法科处鞭笞、公开执刑、边疆流放与官工苦役；各辖区{AUTHORITY}须核实罪状造册监禁，严禁私放要犯危害乡里。",
+            "mobilized": "对危害公共安全之恶性盗匪与重罪分子坚持重典严惩，实行强制开矿筑路苦役与边疆流放垦荒以罚代养；各地{AUTHORITY}强化狱政警戒与劳动定额考核，震慑违法犯罪。"
+          },
+          "branch": "traditional_penal",
+          "branch_zh": "流放苦役路线"
+        },
+        {
+          "stage": 2,
+          "priority": 16,
+          "when": {
+            "all_techs": [
+              "law_enforcement",
+              "rationalism"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": 40,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_dedicated_police",
+              "law_guaranteed_liberties"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随理性主义、专职警务与国民识字提升，废除酷刑推行分房感化与假释制度",
+          "titles": {
+            "modern": "近代监狱分房感化、假释与少年感化院法",
+            "classical": "新式感化监牢、假释暨幼犯教养法典",
+            "solemn": "近代狱政感化与假释考察宪章",
+            "mobilized": "现代狱政文明改造与少年感化法"
+          },
+          "clauses": {
+            "modern": "{COUNTRY}正式废除公开处决、枷号与残酷肉刑，确立罪刑法定与有期徒刑分级监禁制度；新式感化监狱实行初犯重犯分房关押、传授木工印刷等谋生技艺并设假释考察官，未成年违法人一律移送专门少年感化院教养。",
+            "classical": "{GOVERNMENT}采纳理性新法，永除凌迟枷号及闹市行刑旧俗，改建卫生通明之分房感化监牢；轻重囚犯分舍隔押，聘匠授以谋生手艺，服刑悛改者准由{AUTHORITY}考察假释，幼年误犯专送感化义塾教导。",
+            "solemn": "本明刑弼教之近代法治精神，废止残酷体罚与公开行刑，兴建分级感化监狱以劳作技艺促囚徒改过自新；{AUTHORITY}依法核办减刑假释，并对失足少年专设教养感化院以绝惯犯之源。",
+            "mobilized": "彻底革除封建野蛮肉刑与黑暗牢狱积弊，建成卫生规范、分类施教之现代劳动感化体系；通过职业技能培训、规范假释考核与少年感化院挽救失足{SUBJECT}，化消极因素为建设人力。"
+          },
+          "branch": "prison_reform",
+          "branch_zh": "分房感化路线"
+        },
+        {
+          "stage": 3,
+          "priority": 22,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "psychiatry",
+              "psychoanalysis"
+            ],
+            "min_gdp_pc": 1.0,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随近代精神医学成熟，确立刑事责任能力鉴定与精神病犯强制医疗制度",
+          "titles": {
+            "modern": "刑事责任能力鉴定与司法精神医疗法",
+            "classical": "刑责神志鉴定暨官立疯癫医监法典",
+            "solemn": "刑事精神鉴定与司法医疗宪章",
+            "mobilized": "现代司法精神鉴定与专科医疗救治法"
+          },
+          "clauses": {
+            "modern": "凡刑事被告疑似患有严重精神疾患致丧失辨认与控制能力者，法庭须委托两名以上执业精神科医师独立出具司法鉴定报告；确认无刑事责任能力而具暴力危险者，免除普通刑罚并移送国家司法精神病院实施强制医疗与定期复评。",
+            "classical": "凡涉重案之嫌犯疑患严重疯癫失智者，承审官署须延请精研神志医理之执证医官详加诊断具结；确系神昏失控且虞伤人者，免科常刑并由{AUTHORITY}送入专门司法疯癫医舍收治监护，定期复验康否。",
+            "solemn": "结合现代精神医学实证，司法机关审理重案须明辨心神丧失与蓄意作恶之界；对经专业鉴定确属失智之犯人免予死刑苦役，由{AUTHORITY}转入专门司法医疗机构收治看护，兼顾公序安全与科学人道。",
+            "mobilized": "全面引入现代精神医学司法鉴定机制，科学界定刑事责任能力并杜绝冤杀失智病患；国家建设专门司法精神病院对高危病犯实施规范强制治疗与复核评估，实现法治严谨与科学救治并重。"
+          },
+          "branch": "forensic_psychiatry",
+          "branch_zh": "司法精神医疗路线"
+        }
+      ]
+    },
+    {
+      "id": "temperance_opium_vice_control",
+      "category": "fiscal_justice_religion",
+      "name": "烟酒毒品管制、禁赌与风纪法系",
+      "stages": [
+        {
+          "stage": 1,
+          "priority": 12,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "distillation",
+              "pharmaceuticals"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_state_religion",
+              "law_theocracy",
+              "law_womens_suffrage",
+              "law_local_police",
+              "law_dedicated_police"
+            ],
+            "exclude_laws": [
+              "law_consumption_based_taxation"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "由教团、女权或治安力量推动，颁布烈酒限售、禁绝烟馆与取缔赌坊条例",
+          "titles": {
+            "modern": "烈酒限售、禁绝鸦片烟馆与风纪取缔法",
+            "classical": "禁酒戒烟暨严拿赌坊风纪律",
+            "solemn": "烈酒管制、禁绝烟毒与肃清风纪敕令",
+            "mobilized": "禁毒禁赌与社会风纪整顿条例"
+          },
+          "clauses": {
+            "modern": "各地酒馆严格限制夜间及休息日营业时段并禁止向未成年人售卖高度烈酒；除执业医师持处方作医疗镇痛外，全国严禁开设鸦片烟馆、吸食售卖违禁麻醉品与地下聚赌，违者由{AUTHORITY}查封没收并处监禁。",
+            "classical": "凡各埠酒肆一律依限宵禁、严禁向幼童醉汉沽卖烈性烧酒；除医馆遵方配药外，永禁私开鸦片烟馆、贩卖烟土及聚众设局赌博，地方{AUTHORITY}严密查抄销毁烟具赌资，以挽颓风而保民力。",
+            "solemn": "为端正世风、护持家庭生计与{SUBJECT}康健，{GOVERNMENT}严限酒肆售卖烈酒时段并彻底查禁鸦片烟馆与地下赌局；医用麻醉制剂悉凭医师方单专控，违禁贩毒窝赌者由{AUTHORITY}重刑严惩。",
+            "mobilized": "坚决扫除毒害民众身心与摧毁家庭生计的黄赌毒恶习，严管烈酒销售并彻底取缔鸦片烟馆与地下赌坊；各级{AUTHORITY}联合基层社团开展禁毒宣教与清剿行动，营造昂扬清朗之社会风气。"
+          },
+          "branch": "temperance_ban",
+          "branch_zh": "禁毒整风路线"
+        },
+        {
+          "stage": 1,
+          "priority": 16,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "fractional_distillation",
+              "international_trade",
+              "distillation"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_consumption_based_taxation",
+              "law_colonial_exploitation",
+              "law_extraction_economy"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在重消费税或殖民财政驱动下，改行鸦片酒馆官督专卖与高额牌照税则",
+          "titles": {
+            "modern": "烟酒鸦片特许专卖与高额牌照税则",
+            "classical": "洋药土膏官督专卖暨酒馆牌照税例",
+            "solemn": "嗜好品特许专卖与牌照征税敕令",
+            "mobilized": "烟酒特许专卖与财政牌照管理条例"
+          },
+          "clauses": {
+            "modern": "{GOVERNMENT}对烈酒酿造、酒馆开设及进口药膏烟土实行有偿特许专卖承包制，通过公开竞标核发有限特许牌照并按销量课征高额特许税款充作国库岁入；严厉查缉无照私酿、私贩黑膏等侵蚀专卖税源之走私行为。",
+            "classical": "{GOVERNMENT}核定酒坊茶馆与洋药土膏官督专卖总商，按年招标承缴巨额饷银领照发售，以此充实军政度支；严禁民间无照私煎黑膏、偷酿私酒逃漏课税，由{AUTHORITY}缉私队重惩没产。",
+            "solemn": "鉴于嗜好品屡禁难绝而税利甚巨，{GOVERNMENT}统筹设立烈酒与烟膏官许专卖牌照之制，寓禁于征、以高税节制滥用并裕国库；凡绕越官卖私贩暴利者，由{AUTHORITY}依走私重律严办。",
+            "mobilized": "国家将烈酒与特许烟草药膏产销全面纳入高税率专卖体系，以特许招标与严密稽查规范流通、防止黑市滋生，同时将专卖巨额税收定向投入基础设施与国防建设。"
+          },
+          "branch": "vice_monopoly_tax",
+          "branch_zh": "专卖税源路线"
+        }
+      ]
+    },
+    {
+      "id": "welfare_poor_relief_regime",
+      "category": "fiscal_justice_religion",
+      "name": "济贫苦役、失业救济与流浪汉管理法系",
+      "stages": [
+        {
+          "stage": 1,
+          "priority": 15,
+          "when": {
+            "all_techs": [],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_poor_laws"
+            ]
+          },
+          "trigger_zh": "在济贫法基本法下，推行济贫院强制苦役、游民遣返与领济除选民籍条例",
+          "titles": {
+            "modern": "济贫院强制劳役、游民驱逐与选民除名条例",
+            "classical": "济贫院强役、逐遣游民暨停选籍律",
+            "solemn": "济贫收容劳役与游民管束敕令",
+            "mobilized": "贫困收容劳动与流浪人员管理条例"
+          },
+          "clauses": {
+            "modern": "无业游民与申请公共救济之赤贫者须进入辖区{AUTHORITY}主办之济贫院接受男女分居收容，每日须完成砸石、拆麻或织布等规定苦役方可领受基本口粮；凡领取济贫院救济期间，暂停其地方及议会选举资格，外来流浪者一律押解原籍。",
+            "classical": "凡各埠无业乞丐游民欲求官府周济者，概须收入济贫公院隔别管束，日责敲石拆麻织褐诸般劳作始给粗饭栖身；其赖官赡养期间一律暂停士民公举资格，外省流丐由{AUTHORITY}押递回籍安插。",
+            "solemn": "为防养懒滋弊而勉强力自食，国家仅向栖身济贫院并服从劳动定额之赤贫{SUBJECT}提供最低口粮庇护；受济期内暂止参政投票之权，各地{AUTHORITY}严缉街头行乞滋事之顽固游民。",
+            "mobilized": "建立以工代赈式济贫院收容制度，严禁好逸恶劳者长期坐食公帑；无业流浪人员统一由{AUTHORITY}登记遣返或组织参与敲石筑路等体力劳作，以严格纪律维持城镇市容与劳动风尚。"
+          },
+          "branch": "harsh_poor_laws",
+          "branch_zh": "济贫院劳役路线"
+        },
+        {
+          "stage": 1,
+          "priority": 15,
+          "when": {
+            "all_techs": [],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_chiefs_distribute_aid"
+            ]
+          },
+          "trigger_zh": "在酋长分配救济基本法下，沿袭部族公仓贮粮与宗族孤寡分粮惯例",
+          "titles": {
+            "modern": "部族公仓贮粮与宗族孤寡分粮惯例",
+            "classical": "部族义仓积谷暨酋长分赈古例",
+            "solemn": "宗社公仓贮粮与头人赈济敕令",
+            "mobilized": "部族公仓互助与孤寡分粮条例"
+          },
+          "clauses": {
+            "modern": "各部族与村社依传统习惯于丰收季按户提取部分余粮储入公仓，由部族首领与长老议事会共同保管；遇旱涝灾荒或户主阵亡失能，按户丁口公道分派口粮牲畜扶助孤寡，私吞公仓粮秣者受宗社除名与{AUTHORITY}惩戒。",
+            "classical": "各部族村寨每逢秋收依古礼按户输谷入公仓，委由酋长及耆老共掌锁钥；遇岁饥荒歉或族中孤寡无依者，开仓按口均分济急，倘有头人假公济私、克扣族粮者由众议革斥并送{AUTHORITY}究治。",
+            "solemn": "承袭部族守望相助之古风，各部头人须督率{SUBJECT}丰岁蓄粮于公仓、凶年按口平分孤寡老弱；{GOVERNMENT}承认公仓习惯法效力并保护公粮免遭私掠，以安部众生计。",
+            "mobilized": "充分发挥部族与村社传统公仓互助网络作用，丰收有计划储粮、灾荒公平分赈，由部族长老会与{AUTHORITY}共同监督账目，确保偏远聚落孤寡老弱基本口粮无虞。"
+          },
+          "branch": "tribal_aid",
+          "branch_zh": "部族公仓路线"
+        },
+        {
+          "stage": 2,
+          "priority": 20,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "postal_savings",
+              "central_archives",
+              "macroeconomics"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_wage_subsidies",
+              "law_old_age_pension"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在工资补贴或养老金基本法下，依托邮政与档案网络按月发放现代现金救济且不损公民权",
+          "titles": {
+            "modern": "法定最低生活补贴与邮局养老金核发法",
+            "classical": "低薪津贴暨邮局养老恤金发放法典",
+            "solemn": "国民最低生计补助与养老金宪章",
+            "mobilized": "全民最低生活补贴与邮局养老金大法"
+          },
+          "clauses": {
+            "modern": "年满法定退休年龄之高龄{SUBJECT}及收入低于基本生活标准之在职低薪家庭，可凭户籍与工薪凭证就近于国家邮政局或市政出纳所按月免羞耻领取现金养老金与生活补贴；明确领取法定福利绝不减损任何公民选举与民事权利，冒领骗补者依法追缴。",
+            "classical": "凡年登耆老之退养{SUBJECT}及微薪难以糊口之贫户，悉凭户籍凭证按月径赴官立邮局公署领受养老年金或生活贴补，毋须入济贫苦院，亦不夺其公民名籍；{AUTHORITY}按总档核对杜绝虚报冒领。",
+            "solemn": "为彰国家扶老恤贫之现代仁政，{GOVERNMENT}依托邮政储汇与档案体系按月向高龄及低薪{SUBJECT}直发养老金与生计津贴；领助者享有完全尊严与公民平等权利，严惩官吏克扣或奸徒骗领。",
+            "mobilized": "彻底废除侮辱人格之旧济贫院，建成覆盖城乡的邮局养老金与低薪生活补贴直发体系；依靠精准户籍档案确保每一笔民生补助足额直达老年与困难{SUBJECT}手中，严打贪腐冒领。"
+          },
+          "branch": "modern_welfare",
+          "branch_zh": "现代邮局社保路线"
+        }
+      ]
+    },
+    {
+      "id": "antitrust_cartel_policy",
+      "category": "finance_commerce",
+      "name": "托拉斯、卡特尔与市场竞争法系",
+      "stages": [
+        {
+          "stage": 1,
+          "priority": 12,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "joint_stock_companies",
+              "corporate_charters"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_worker_protections"
+            ],
+            "min_inst": {},
+            "all_laws": [
+              "law_laissez_faire"
+            ]
+          },
+          "trigger_zh": "在自由放任基本法下，奉行契约自由并容许商业同业卡特尔与企业自由兼并",
+          "titles": {
+            "modern": "营业自由与商业同业协定合法化条例",
+            "classical": "商帮自由定价暨同业合并听便章程",
+            "solemn": "自由营业与商社联合协定敕令",
+            "mobilized": "企业自由并购与同业协定条例"
+          },
+          "clauses": {
+            "modern": "基于绝对契约自由与私有产权原则，各股份商社与工业巨头依法享有自由并购同业、缔结产量与定价同业协定之权利；除涉及明目张胆之暴力欺诈外，{GOVERNMENT}与司法机关不以反垄断为名干预商业竞争与市场集中。",
+            "classical": "本朝重商兴业，凡各行大商社合纵连横、互订行市公价或集资兼并同业厂矿者，悉听商情自然流转，官署不妄加拆散限价；惟涉伪造契约与强暴胁迫者始由{AUTHORITY}依常律审断。",
+            "solemn": "奉自由商贸与产权神圣之义，承认工商业者自主订立产销同盟与资本并购之合法效力，{GOVERNMENT}绝不滥以行政指令束缚巨型商社壮大，以利{COUNTRY}资本参与万国竞逐。",
+            "mobilized": "充分尊重市场资本自主整合力量，允许大型股份企业依法开展横向兼并与行业价格协调以迅速形成规模优势，{AUTHORITY}仅维持基本契约底线，不设繁琐反垄断拆解门槛。"
+          },
+          "branch": "laissez_faire_cartel",
+          "branch_zh": "自由放任卡特尔路线"
+        },
+        {
+          "stage": 2,
+          "priority": 18,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "corporatism",
+              "corporate_management"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_corporate_state",
+              "law_organic_regulation"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在法团国家或有机规制基本法下，推行国家强制行业辛迪加与产销配额法",
+          "titles": {
+            "modern": "国家强制行业辛迪加与产销配额法",
+            "classical": "官督强制行业辛迪加暨产销配额律",
+            "solemn": "国家法团辛迪加与统一定价法典",
+            "mobilized": "国家统合行业卡特尔与产销配额大法"
+          },
+          "clauses": {
+            "modern": "煤铁、纺织、化工与航运等关键产业之全部私营企业须强制加入{GOVERNMENT}督导之国家行业辛迪加联合会，统一核定各厂原料配额、最低售价与利润分成，取缔削价内耗并禁止无序重复设厂。",
+            "classical": "凡煤铁织造化药诸大业厂号，概须奉令并入官督总辛迪加公所，统由总所核派原料份额、议定划一售价并严禁同行减价倾轧；未经{AUTHORITY}核准不得擅添新炉扩产，以齐全国实业步调。",
+            "solemn": "为革除无政府式恶性竞争、凝聚民族产业合力，{GOVERNMENT}整合各支柱行业组建法定国家辛迪加，由{AUTHORITY}统筹配额、限价与出口协同，使工商业资本有序效忠{COUNTRY}大局。",
+            "mobilized": "全面以国家强制行业辛迪加取代散乱市场竞争，统一分配稀缺原料、锁定制品价格与技术标准，坚决杜绝同业恶性杀价和资本浪费，将全部产业力量拧成一股绳。"
+          },
+          "branch": "corporatist_syndicate",
+          "branch_zh": "法团辛迪加路线"
+        },
+        {
+          "stage": 2,
+          "priority": 20,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "investment_banks",
+              "corporate_management"
+            ],
+            "min_gdp_pc": 1.3,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_interventionism",
+              "law_social_monarchy"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在干预主义或社会君主制下随巨型托拉斯壮大，颁行禁止价格同盟与反托拉斯拆分法",
+          "titles": {
+            "modern": "禁止价格同盟与反托拉斯强制拆分法",
+            "classical": "禁遏卡特尔垄断暨拆解托拉斯法典",
+            "solemn": "维护公平竞业与反托拉斯拆分宪章",
+            "mobilized": "反资本垄断拆解与公平竞争大法"
+          },
+          "clauses": {
+            "modern": "严禁铁路、石油、钢铁与金融巨头通过秘密卡特尔协定操纵全国物价、排挤中小商号或交叉持股把持全行业；经{AUTHORITY}调查确认构成恶意市场垄断者，{GOVERNMENT}有权提请法院颁令强制拆分其托拉斯结构并处高额罚金。",
+            "classical": "凡巨型铁道油铁托拉斯暗中串通抬价、吞并小厂把持国计民生者，经{AUTHORITY}查核确凿，即由{GOVERNMENT}奏请公堂勒令拆分股权、解散垄断同盟并重科罚银，以护中小商民与百业公平。",
+            "solemn": "为防私人金融与实业寡头凌驾公权、盘剥广大{SUBJECT}，法律严禁一切恶意卡特尔限价同盟与排他性垄断兼并；{GOVERNMENT}授权反垄断{AUTHORITY}依法彻查账册并强制拆解越轨巨企。",
+            "mobilized": "坚决斩断垄断托拉斯勒索民生的黑手，严厉取缔秘密价格卡特尔与恶意吞并中小实业之行径；{AUTHORITY}依法对操纵命脉行业之垄断巨头实施强制拆分与重罚，守护公平竞争市场秩序。"
+          },
+          "branch": "antitrust_breakup",
+          "branch_zh": "反托拉斯拆分路线"
+        }
+      ]
+    },
+    {
+      "id": "rationing_price_control",
+      "category": "finance_commerce",
+      "name": "计划配给、物价统制与反投机法系",
+      "stages": [
+        {
+          "stage": 1,
+          "priority": 14,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "centralization",
+              "identification_documents"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_command_economy",
+              "law_extraordinary_commission"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在计划经济或非常委员会基本法下，实行民生物资凭票配给与严惩囤积投机令",
+          "titles": {
+            "modern": "民生物资凭票配给与严惩囤积投机令",
+            "classical": "官定平价凭票配给暨严惩囤积倒把律",
+            "solemn": "民生配给凭证与惩治投机敕法",
+            "mobilized": "计划凭票供给与严打投机倒把法令"
+          },
+          "clauses": {
+            "modern": "对粮食、食油、燃煤与棉布等基本生活必需品实行全国统一官定零售价与按户按工种分级凭票配给制度；严禁私商跨区囤积居奇、加价黑市倒卖或伪造配给票证，违者由{AUTHORITY}没收全部货款并从严治罪。",
+            "classical": "凡米麦煤油布匹诸民食日用要需，概由官仓公店按官定平价凭户籍票券定量配售，重工苦力酌增口粮；敢有奸商私囤奇货、黑市高价倒卖或伪印粮票者，由{AUTHORITY}抄没家产并严惩不贷。",
+            "solemn": "为保障紧缺时期全体{SUBJECT}温饱无虞、绝息奸商盘剥，{GOVERNMENT}对基础粮煤布油实施统一官价与凭证定量供给；各级{AUTHORITY}严厉扫荡地下黑市与倒卖票证之徒。",
+            "mobilized": "坚定保障一线产业工人与广大{SUBJECT}基本生活供应，对粮油煤布全面实行公平透明之凭票平价配给；各级{AUTHORITY}重拳严打囤积居奇、投机倒把与黑市破坏经济秩序犯罪。"
+          },
+          "branch": "command_rationing",
+          "branch_zh": "计划配给路线"
+        },
+        {
+          "stage": 2,
+          "priority": 22,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "macroeconomics",
+              "socialism"
+            ],
+            "min_gdp_pc": 1.0,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_command_economy"
+            ]
+          },
+          "trigger_zh": "在成熟计划经济体制下，设立全国物价委员会统筹工农业比价与国家战略储备",
+          "titles": {
+            "modern": "全国物价委员会与国家物资储备调度法",
+            "classical": "国家物价总署暨战略物资平准法典",
+            "solemn": "国家统一物价与战略储备宪章",
+            "mobilized": "国民经济物价统筹与国家储备大法"
+          },
+          "clauses": {
+            "modern": "{GOVERNMENT}设立全国物价委员会，依托宏观统计核算科学制定全国大宗工业品出厂价、农产品收购价与城乡平价商店网点布局；同步建立战略粮油、煤铁及医药中央储备库，由{AUTHORITY}按计划周期动态吞吐稳价。",
+            "classical": "{GOVERNMENT}置全国物价总署，参稽宏观统计核算百业成本，划一工矿出厂价、农产官收价及平价公店网点；并设国家战略粮煤铁药大仓，由{AUTHORITY}按岁丰歉吐纳调度，令百物价平而民生永安。",
+            "solemn": "{GOVERNMENT}设全国物价与储备中枢，统筹核定工农比价、国营商栈网点与大宗战略物资库容；各级{AUTHORITY}严督平价执行与仓库轮换，消除通胀震荡以固{COUNTRY}民生根本。",
+            "mobilized": "以科学宏观核算全面掌控国民经济价格总闸门，由全国物价委员会统筹工农业合理比价与城乡国营平价供应网，辅以雄厚国家战略物资储备，彻底终结物价飞涨与市场恐慌。"
+          },
+          "branch": "command_price_board",
+          "branch_zh": "物价统筹路线"
+        }
+      ]
+    },
+    {
+      "id": "energy_petroleum_chemical",
+      "category": "industry_transport",
+      "name": "石油开采、化工与危化品法系",
+      "stages": [
+        {
+          "stage": 1,
+          "priority": 14,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "pumpjacks",
+              "oil_turbine"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_laissez_faire",
+              "law_commercialized_agriculture"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在自由放任或商业化地产体制下随抽油机普及，确立油田先占产权与民间炼油章程",
+          "titles": {
+            "modern": "油田矿脉先占产权与炼油厂设厂章程",
+            "classical": "石油井脉先占产权暨炼油设厂律",
+            "solemn": "私有油矿先占与炼油特许敕令",
+            "mobilized": "民间油田钻采产权与炼油管理条例"
+          },
+          "clauses": {
+            "modern": "确认地面土地所有权原则上连带地下石油天然气勘采权益，并承认无主公地勘探发现者之先占钻井特许；私营炼油厂与煤油储罐须经{AUTHORITY}登记防火间距并依法承担油井火灾与渗漏污染之民事赔偿责任。",
+            "classical": "凡田主商民于自有地界钻得石油气脉，或于官荒率先探明报官挂号者，永享采炼产权并许合股转卖；凡建炼油炉与储油铁罐须远离民居并呈{AUTHORITY}备查防火，酿成火患漏油者照实赔偿。",
+            "solemn": "为激励民间资本竞相勘探近代液体燃料，法律承认地主与探矿先占者之油井开采权，并准商社自由兴办炼油输管；各厂须恪守{AUTHORITY}防火储运底线，以防烈焰延烧街坊。",
+            "mobilized": "充分调动民间勘探与资本投入石油钻采及煤油精炼，明晰井口产权流转与炼油厂安全防火间距标准，由{AUTHORITY}监督防爆消防，迅速扩大{COUNTRY}近代燃料产出。"
+          },
+          "branch": "private_oil",
+          "branch_zh": "私有油矿路线"
+        },
+        {
+          "stage": 1,
+          "priority": 18,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "pumpjacks",
+              "aniline",
+              "nitrogen_fixation"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_command_economy",
+              "law_interventionism",
+              "law_protectionism",
+              "law_mercantilism"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在国家干预或保护经济体制下，将原油、苯胺与合成氮化工列为战略专控产业",
+          "titles": {
+            "modern": "战略燃料国有专采与现代化工危品法",
+            "classical": "战略油矿官控暨化药剧毒管束法典",
+            "solemn": "国家战略燃料专权与化工安全敕法",
+            "mobilized": "国家战略油矿专控与化工安全生产大法"
+          },
+          "clauses": {
+            "modern": "境内原油油田、合成氨化肥厂与苯胺染料化工基地均属关系国防与农业命脉之战略资产，矿权归国家专控并严禁外国资本取得控股权；强酸、液氨及易燃煤油之生产、铁路槽车运输与仓储须由{AUTHORITY}实施全流程剧毒防爆许可。",
+            "classical": "凡境内石油大井、合成硝铵及苯胺化药大厂概列国防要政，矿权统由{GOVERNMENT}掌控专采或官督特许，严禁外洋资本暗中把持；所有强酸煤油烈性化药须专罐专车运储并受{AUTHORITY}严密稽查。",
+            "solemn": "原油燃料与近代化工系舰船动力、军工火药与农田肥效所系，{GOVERNMENT}宣布地下油气矿权归国家统筹专控并严限外资染指；各化工厂须严守{AUTHORITY}剧毒防爆规程以护工人与邻境安危。",
+            "mobilized": "牢牢把石油与现代化工命脉掌握在{COUNTRY}手中，实行地下油气国有专采与外资禁入红线，同步对煤油、合成氨与苯胺生产储运落实最严格防爆防毒监管，支撑国防与农业现代化。"
+          },
+          "branch": "strategic_oil_chem",
+          "branch_zh": "战略油化专控路线"
+        }
+      ]
+    },
+    {
+      "id": "aviation_motor_airspace",
+      "category": "industry_transport",
+      "name": "内燃机、飞艇航空与空域主权法系",
+      "stages": [
+        {
+          "stage": 1,
+          "priority": 12,
+          "when": {
+            "all_techs": [
+              "zeppelins"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": 1.1,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随硬式齐柏林飞艇投入商用客运与邮航，制订飞艇航线与充氢安全法",
+          "titles": {
+            "modern": "商用飞艇航线、停泊塔与充氢安全法",
+            "classical": "商运飞艇航路暨充氢防爆章程",
+            "solemn": "飞艇商用航线与安全停泊敕令",
+            "mobilized": "国家飞艇航运与充氢安全条例"
+          },
+          "clauses": {
+            "modern": "凡兴办跨省商用飞艇客货及航空邮政航线者，须向{AUTHORITY}申报航路高度、停泊锚塔结构验收及气象保障规程；飞艇机库与充气站严禁明火并实行防静电隔离，艇长及领航员须经国家考核颁授适任执照。",
+            "classical": "凡商办巨型飞艇往来各埠载客运邮者，必先将航线高程、系泊铁塔及充气机棚呈由{AUTHORITY}技官勘验发照；充氢库房周遭严禁烟火并设避雷针具，驾艇司务悉须考领执凭方准升空。",
+            "solemn": "随巨型飞艇翱翔天际，{GOVERNMENT}责成{AUTHORITY}统筹商用航线审批、锚塔安全年检与充气机库严密防火；严禁未经许可驾艇飞越宫禁要塞，违令危及地面{SUBJECT}安危者依法严究。",
+            "mobilized": "规范发展硬式飞艇远途客运与空中邮递事业，强制执行停泊锚塔年检、充氢防爆铁规与艇员考证制度；各级{AUTHORITY}统筹气象通讯保障，推动{COUNTRY}迈入空中交通新时代。"
+          },
+          "branch": "zeppelin_aviation",
+          "branch_zh": "飞艇航运路线"
+        },
+        {
+          "stage": 2,
+          "priority": 20,
+          "when": {
+            "all_techs": [
+              "combustion_engine"
+            ],
+            "any_techs": [
+              "military_aviation"
+            ],
+            "min_gdp_pc": 1.4,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随重于空气之飞机普及，确立国家领空绝对主权、民航适航证与禁飞区法",
+          "titles": {
+            "modern": "国家领空主权、民用航空适航与空邮法",
+            "classical": "国家领空主权暨飞机适航禁飞法典",
+            "solemn": "领空主权宣示与民航适航宪章",
+            "mobilized": "国家领空主权与现代民用航空大法"
+          },
+          "clauses": {
+            "modern": "{COUNTRY}宣示对领陆与领海之上空享有完全排他之领空主权，未经外交或{AUTHORITY}事前许可之外国航空器一律禁止飞入；一切民用与邮政飞机须逐架核发适航证书、涂装国籍注册号并严守军事要塞及都城禁飞区边界。",
+            "classical": "{COUNTRY}明告万邦，凡疆土领海之上空域概属国家绝对主权，外邦飞机未经照会允准擅入者即予拦截迫降；境内商邮飞机悉须验机给照、明漆国号并考领飞行凭照，严禁擅闯炮台军港禁飞空域。",
+            "solemn": "奉{GOVERNMENT}成法，{COUNTRY}对本境上空拥有不可侵犯之领空主权；凡民用客货及空邮飞机均须通过{AUTHORITY}适航检验、登记机号并恪守要塞禁飞令，航空肇事赔责与空中航标悉依本宪章办理。",
+            "mobilized": "坚定宣示并捍卫{COUNTRY}领空主权，建成覆盖机场调度、适航检验、飞行员考核与军事禁飞区警戒之现代航空法制体系，推动航空邮政与国防空防能力协同跃升。"
+          },
+          "branch": "modern_airspace",
+          "branch_zh": "现代航空领空路线"
+        }
+      ]
+    },
+    {
+      "id": "forestry_mining_environment",
+      "category": "municipal_health",
+      "name": "森林山林权属、渔猎与工业污染法系",
+      "stages": [
+        {
+          "stage": 1,
+          "priority": 10,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "enclosure",
+              "shaft_mining"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_monarchy",
+              "law_manorialism",
+              "law_landed_voting",
+              "law_traditionalism"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "在传统君主或庄园领地格局下，确立官山禁伐、王室林苑与渔猎特许条例",
+          "titles": {
+            "modern": "官山禁伐、渔猎特许与公地牧场条例",
+            "classical": "官山封禁采伐暨渔猎特许律",
+            "solemn": "王室林苑保护与山泽渔猎敕令",
+            "mobilized": "山林水源保育与渔猎特许条例"
+          },
+          "clauses": {
+            "modern": "国家与领地名下天然林区、涵养水源山脉及近海鱼场实行分区封禁与特许采伐捕捞牌照制；严禁无照滥伐官林、私入领地禁苑猎捕或过度垦荒致山洪泥石流泛滥，违者由{AUTHORITY}林政巡守没收器械并科罚金。",
+            "classical": "凡官有深山大林、水源要脉及皇室贵族禁苑，悉立界碑封禁并派林政巡丁看守；商民采木烧炭、入泽渔猎皆须领照定额并按季休渔补植，其盗伐官木、私猎禁兽者由{AUTHORITY}严拿究办。",
+            "solemn": "山林川泽乃{COUNTRY}永续之利，凡官山林场与公共牧地之伐木、采薪及渔猎悉须遵循{AUTHORITY}核定之特许限额与休养生息时节；严惩私砍滥捕及毁坏水土之徒，护持乡土山河。",
+            "mobilized": "为保障造船建筑良材与水源涵养长远无虞，对重点山林、草场与渔场实行计划采伐、禁渔期与持照管理；各级{AUTHORITY}严厉查处盗伐滥猎与毁林开荒行为，守牢资源家底。"
+          },
+          "branch": "forest_conservation",
+          "branch_zh": "官山林政路线"
+        },
+        {
+          "stage": 2,
+          "priority": 18,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "modern_sewerage",
+              "chemical_bleaching",
+              "aniline"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": 7,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_industry_banned"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "随都市高度聚集与化学漂染重工业扩张，颁行工业烟尘煤烟与河流排污禁令",
+          "titles": {
+            "modern": "工业烟尘煤烟治理与河流排污禁令法",
+            "classical": "厂矿烟囱滤烟暨禁排化工污液律",
+            "solemn": "都市大气烟尘防治与护河排污法典",
+            "mobilized": "工业污染防治与城乡水源保护大法"
+          },
+          "clauses": {
+            "modern": "大中城市及工业稠密区之燃煤锅炉、冶炼炉及化工厂须按{AUTHORITY}标准加高烟囱、加装消烟除尘装置并控制浓黑煤烟排放；严禁漂染、制革、造纸与苯胺化工将含毒废酸废碱直排饮用河道，违者勒令停产整改并按日重罚。",
+            "classical": "凡大邑密区之机器大厂、炼焦化药坊局，悉须遵{AUTHORITY}定章加筑高耸烟囱并设滤烟沉淀池，不得纵任浓烟瘴气笼罩坊巷；其将染坊强酸毒水径排民用江河致毙鱼伤人者，立予封炉重罚并责令清淤。",
+            "solemn": "鉴于重工烟霾与化工污流日甚、危及都会{SUBJECT}肺腑安康，{GOVERNMENT}颁行工业减烟与护河排污严规；各厂矿须建设沉淀中和池达标排放，{AUTHORITY}定期巡检，违令排毒者严惩不贷。",
+            "mobilized": "统筹工业强国与人民健康并重，强制高密度城区厂矿实施煤烟消尘改造与化工废液无害化沉淀处理；各级{AUTHORITY}铁腕整治向江河饮用水源偷排毒水行径，还广大{SUBJECT}清洁空气与清澈水源。"
+          },
+          "branch": "industrial_pollution",
+          "branch_zh": "工业治污路线"
+        }
+      ]
+    },
+    {
+      "id": "anti_anarchist_explosives_control",
+      "category": "civil_police_registry",
+      "name": "炸药硝化甘油与防暴治安法系",
+      "stages": [
+        {
+          "stage": 1,
+          "priority": 22,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "dynamite",
+              "nitroglycerin"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_outlawed_dissent",
+              "law_secret_police",
+              "law_okhrana",
+              "law_third_section",
+              "law_extraordinary_commission"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "硝化甘油与烈性炸药问世于高压政保体制下，颁布反激进暗杀与私藏爆破物紧急严刑令",
+          "titles": {
+            "modern": "烈性炸药严控与反激进暗杀紧急令",
+            "classical": "严查烈性炸药暨缉拿暗杀逆党令",
+            "solemn": "违禁爆破器材与反暗杀紧急敕法",
+            "mobilized": "危爆品铁腕管控与反恐怖暗杀大法"
+          },
+          "clauses": {
+            "modern": "凡未经{AUTHORITY}特许私自制造、藏匿、运输硝化甘油与烈性炸药，或私藏炸弹图谱及激进暗杀传单者，一律视同阴谋颠覆政权与预谋暗杀重罪；政保机关有权实施跨省突击搜查、连坐审查涉案团伙并从速从重判处。",
+            "classical": "自烈性炸药流布以来，逆党屡谋暗杀大员；凡私制私藏硝甘炸药、导火雷管或印藏鼓吹暗杀揭帖者，概照谋逆大罪拿问，{AUTHORITY}密探得不待常令跨省搜捕并严究知情窝藏之党羽。",
+            "solemn": "为捍卫{RULER}、百官及公署安危免遭狂徒炸弹袭扰，{GOVERNMENT}对一切烈性爆破原料施行极严专控；凡私匿炸药、勾结地下暗杀社团或煽动暴力刺杀者，由{AUTHORITY}严密缉捕施以极刑。",
+            "mobilized": "针对敌对恐怖分子利用烈性炸药实施暗杀破坏之严重威胁，国家实行炸药全链条军警级监管并授权{AUTHORITY}先发制人打击地下爆炸物窝点，坚决粉碎一切暴力暗杀阴谋。"
+          },
+          "branch": "anti_anarchist",
+          "branch_zh": "反暗杀紧急令路线"
+        },
+        {
+          "stage": 1,
+          "priority": 16,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "dynamite",
+              "nitroglycerin"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_guaranteed_liberties"
+            ]
+          },
+          "trigger_zh": "在自由保障基本法下，将民用爆破器材安全专库监管与合法政治言论明确区隔",
+          "titles": {
+            "modern": "民用爆破器材专库领用与运输安全法",
+            "classical": "矿山筑路炸药专库领核暨运储安全律",
+            "solemn": "民用爆破安全专管与责任法典",
+            "mobilized": "民用爆破器材安全领用与监管法"
+          },
+          "clauses": {
+            "modern": "开矿、隧道与筑路工程使用之硝化甘油及烈性炸药须储存于城郊达标防爆专库，由持证爆破技师凭工程单据逐日登记领用并核销余药，严禁混入客运车船；司法机关依法严惩实际非法制爆伤人犯罪，同时严守令状搜查原则，不以炸药管制名义株连合法政治言论。",
+            "classical": "凡矿场开山筑路所用烈性炸药雷管，悉须筑建城外隔爆专库收存，由领照爆破匠师按日核领销账，严禁夹带搭乘商旅车船；其私造爆物危及公众者依刑事重律究办，但官署查案须恪守令状成法，不得借端株连无辜议政士民。",
+            "solemn": "为兼顾工矿基建之便与街市公共安宁，{AUTHORITY}对民用烈性炸药施行专库保管、持证领用与专车护运之法；对非法藏爆行凶者依法严审，同时遵循法治界限保障正当{SUBJECT}合法权益不受牵连。",
+            "mobilized": "在严格保障合法公民权利前提下，全面规范矿山铁路爆破器材之专库储存、实名核销与专车运输，严防危爆品流入黑市伤及无辜{SUBJECT}，实现安全生产与法治秩序双赢。"
+          },
+          "branch": "civil_explosives",
+          "branch_zh": "民用安全监管路线"
+        }
+      ]
+    },
+    {
+      "id": "radical_movement_party_law",
+      "category": "civil_police_registry",
+      "name": "政党结社、竞选规制与公社自治法系",
+      "stages": [
+        {
+          "stage": 1,
+          "priority": 12,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "democracy",
+              "political_agitation"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_landed_voting",
+              "law_wealth_voting",
+              "law_oligarchy"
+            ],
+            "exclude_laws": [
+              "law_single_party_state",
+              "law_anarchy"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "在寡头或财产限选体制下，严格核查选民纳税田产门槛并限制无恒产阶级街头请愿",
+          "titles": {
+            "modern": "选民财产资格审定与街头请愿限制法",
+            "classical": "选民田产税额核验暨禁聚请愿律",
+            "solemn": "选民恒产资格与集会限权敕令",
+            "mobilized": "限额选举资格核查与集会管理条例"
+          },
+          "clauses": {
+            "modern": "{AUTHORITY}按年度田赋与商税实缴清册编制合格选民名册，仅达法定恒产或纳税门槛者享有选举与被选举权；非经警方提前批准，严禁无恒产人群于议会大厦及官署周边举行大规模街头政治请愿与火炬游行。",
+            "classical": "各省选区{AUTHORITY}逐年稽核士绅商贾实纳田赋商税清册，惟身家殷实合乎定额者列入正选名籍；严禁无产流民纠众围堵议院衙署递呈请愿或夜间执火游行，违者即予驱散拿问。",
+            "solemn": "为保议政稳健不流于盲从躁进，选民名册悉依恒产纳税实绩由{AUTHORITY}核定公告；街头政治集会须事先具保呈准且远离中枢重地，防范激进煽动扰乱{COUNTRY}既定宪序。",
+            "mobilized": "严格按法定资产与纳税标准审定各级选民资格，确保议事机构由具稳定社会根基之代表组成；同步规范街头政治集会审批与禁区边界，维护城镇中心治安稳固。"
+          },
+          "branch": "restricted_franchise",
+          "branch_zh": "财产限选路线"
+        },
+        {
+          "stage": 2,
+          "priority": 18,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "egalitarianism",
+              "political_agitation",
+              "mass_communication"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_universal_suffrage",
+              "law_census_voting",
+              "law_labour_suffrage"
+            ],
+            "exclude_laws": [
+              "law_single_party_state",
+              "law_anarchy"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "在普选或大众选举体制下，确立政党合法登记、无记名投票与反贿选法",
+          "titles": {
+            "modern": "政党登记、无记名投票与反贿选法",
+            "classical": "政党立案、匿名投匦暨严惩贿选法典",
+            "solemn": "政党竞选规程与无记名投票宪章",
+            "mobilized": "现代政党竞选与反舞弊选举大法"
+          },
+          "clauses": {
+            "modern": "一切合法政党须向{AUTHORITY}公开备案党纲、执委名录及竞选经费来源，严禁接受外国政府秘密献金；全国及地方选举一律施行严格无记名秘密投票与独立验票监票，凡以酒食银钱收买选票、雇主胁迫雇工投票或篡改票箱者依法剥夺公权并处重刑。",
+            "classical": "凡各合法政党均须赴{AUTHORITY}注册呈明党章经费，严禁暗受外邦津贴干预国政；凡大选投票一律改行密室匿名投匦、各党派员同场唱票，其摆宴散银贿买选票、胁迫佃工画圈或私换票箱者立予重惩革籍。",
+            "solemn": "为护持普遍民意之真实公正，法律保障各合法政党平等登记竞选与{SUBJECT}无记名投票秘密；{AUTHORITY}严核竞选开支上限，重惩买票舞弊与暴力胁迫选民行径，确立清廉选风。",
+            "mobilized": "全面健全政党公开登记、竞选经费透明与无记名秘密投票制度，彻底铲除豪强贿选、雇主胁迫与暗箱舞弊顽疾，让每一位合格{SUBJECT}的选票都真实汇聚为{COUNTRY}前行方向。"
+          },
+          "branch": "mass_party_elections",
+          "branch_zh": "普选反贿选路线"
+        },
+        {
+          "stage": 2,
+          "priority": 24,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "political_agitation",
+              "mass_propaganda"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_single_party_state"
+            ]
+          },
+          "trigger_zh": "在一党制基本法下，确立唯一执政党法定领导地位并取缔在野政党与非法派系",
+          "titles": {
+            "modern": "唯一执政党法定地位与取缔非法政党法",
+            "classical": "一党统领国政暨取缔私党派系法典",
+            "solemn": "唯一执政党纲领与禁绝分党敕法",
+            "mobilized": "执政党统一领导与取缔非法派系大法"
+          },
+          "clauses": {
+            "modern": "法定唯一执政党作为{COUNTRY}最高政治领导核心，统筹国家机关人事举荐、青年团与工农群众团体运作；境内其余一切在野政党、独立政治俱乐部与党内秘密宗派悉予解散取缔，私自另立政党或散布分裂党纲者由{AUTHORITY}依法严办。",
+            "classical": "全国政柄统归唯一法定执政大党总揽，凡官署举荐、学界青团及百业公会悉承党纲指引；其余一切旧日政党与私相结纳之小派系限期解散销籍，敢有暗建分党、散布异议传单者由{AUTHORITY}查封严惩。",
+            "solemn": "为彻底终结党争内耗、集中全国意志推进宏图，确立唯一执政党不可动摇之法定领导地位；一切公职与社会社团须恪守统一纲领，严禁另立政党或结成秘密派系动摇国本。",
+            "mobilized": "在唯一执政党坚强统一领导下凝聚全体{SUBJECT}磅礴伟力，将青年、工农与行业组织全面纳入统一动员体系；坚决取缔一切反动政党、地下宗派与分裂破坏团伙，确保{COUNTRY}步调高度一致。"
+          },
+          "branch": "single_party",
+          "branch_zh": "一党专政路线"
+        },
+        {
+          "stage": 2,
+          "priority": 25,
+          "when": {
+            "all_techs": [
+              "anarchism"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {},
+            "all_laws": [
+              "law_anarchy"
+            ]
+          },
+          "trigger_zh": "在无政府基本法下，废除中央强制官署并以自由公社联邦契约协调公共事务",
+          "titles": {
+            "modern": "自由公社自治公约与跨区生产联合协定",
+            "classical": "自由公社自治盟约暨联社互助章程",
+            "solemn": "自由公社联邦契约与互助宪章",
+            "mobilized": "自由公社平等联合与直接自治大公约"
+          },
+          "clauses": {
+            "modern": "废除常设中央官僚征税权与强制警察体系，各基层街坊、村社与厂矿公社依全体成员大会直接民主议决本地事务；跨区域铁路、邮政、电网与共同防务由各公社通过自愿平等之可随时撤销代表联邦协定协商履约。",
+            "classical": "革除中央常设官署与强征税役旧制，各坊巷村社工场悉立自治公社，凡公产分配与乡里事务由全体社员公议自决；跨省铁道邮电与御侮防务则由各公社推举可随时撤换之联络代表缔约互助。",
+            "solemn": "本自由平等互助之彻底理念，废止一切凌驾于{SUBJECT}之上的强制国家官僚机构，以基层公社直接议事取代代议专权；各公社基于自由契约缔结生产与交通联合会，共守互助和平之序。",
+            "mobilized": "彻底打碎旧式官僚机器与特权强制，由基层社区公社与劳动生产联合会实行完全直接自治；跨区铁路、邮电与防务通过平等自愿的公社联邦契约高效协同，开启人人自由联合之新纪元。"
+          },
+          "branch": "anarchist_communes",
+          "branch_zh": "自由公社路线"
         }
       ]
     }

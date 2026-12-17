@@ -311,11 +311,12 @@
           } else if (c.stage !== p.stage || c.title !== p.title) {
             delta.minorStatus[mid] = "modified";
             delta.modifiedCount++;
+            var mlUp = c.stage > p.stage;
             delta.events.push({
               kind: "minor",
-              badge: "单行法升级",
+              badge: mlUp ? "单行法升级" : "单行法改制",
               cls: "modified",
-              title: "《" + p.title + "》修订升级为《" + c.title + "》（第" + c.stage + "版）",
+              title: "《" + p.title + "》" + (mlUp ? "修订升级为" : "修订改制为") + "《" + c.title + "》（第" + c.stage + "版）",
               desc: c.trigger_zh || "",
               anchor: "art-minor-" + mid,
             });

@@ -277,7 +277,7 @@ def _extract_society_metrics(data):
 
 
 def _match_minor_when(when, m):
-    """判定单行法某阶段的触发条件是否全部满足。"""
+    """判定单行法某阶段/分支的触发条件是否全部满足。"""
     if not isinstance(when, dict):
         return False
     all_t = when.get("all_techs") or []
@@ -286,21 +286,43 @@ def _match_minor_when(when, m):
     any_t = when.get("any_techs") or []
     if any_t and not any(t in m["tech_keys"] for t in any_t):
         return False
+    exc_t = when.get("exclude_techs") or []
+    if exc_t and any(t in m["tech_keys"] for t in exc_t):
+        return False
     min_g = when.get("min_gdp_pc")
     if min_g is not None:
         if m["gdp_pc"] is None or m["gdp_pc"] < float(min_g):
+            return False
+    max_g = when.get("max_gdp_pc")
+    if max_g is not None:
+        if m["gdp_pc"] is not None and m["gdp_pc"] > float(max_g):
             return False
     min_l = when.get("min_literacy")
     if min_l is not None:
         if m["literacy_pct"] is None or m["literacy_pct"] < float(min_l):
             return False
+    max_l = when.get("max_literacy")
+    if max_l is not None:
+        if m["literacy_pct"] is not None and m["literacy_pct"] > float(max_l):
+            return False
     min_u = when.get("min_urban_lv")
     if min_u is not None:
         if m["max_urban_lv"] is None or m["max_urban_lv"] < int(min_u):
             return False
+    max_u = when.get("max_urban_lv")
+    if max_u is not None:
+        if m["max_urban_lv"] is not None and m["max_urban_lv"] > int(max_u):
+            return False
+    all_laws = when.get("all_laws") or []
+    if any(l not in m["active_laws"] for l in all_laws):
+        return False
     any_laws = when.get("any_laws") or []
     if any_laws and not any(l in m["active_laws"] for l in any_laws):
         return False
+    any_law_sets = when.get("any_law_sets") or []
+    for group in any_law_sets:
+        if group and not any(l in m["active_laws"] for l in group):
+            return False
     exc_laws = when.get("exclude_laws") or []
     if exc_laws and any(l in m["active_laws"] for l in exc_laws):
         return False
@@ -308,6 +330,11 @@ def _match_minor_when(when, m):
     if isinstance(min_inst, dict):
         for ik, lv in min_inst.items():
             if (m["inst_levels"].get(ik) or 0) < int(lv):
+                return False
+    max_inst = when.get("max_inst") or {}
+    if isinstance(max_inst, dict):
+        for ik, lv in max_inst.items():
+            if (m["inst_levels"].get(ik) or 0) > int(lv):
                 return False
     return True
 
@@ -361,14 +388,13 @@ def build_minor_laws(data, *, style_id=None, lex=None):
                 "order": int(c.get("order") or 99),
             }
 
-    buckets = {}
-    total = 0
+    hits = []
     for ch in chains:
         if not isinstance(ch, dict):
             continue
         stages = sorted(
             (s for s in (ch.get("stages") or []) if isinstance(s, dict)),
-            key=lambda s: int(s.get("stage") or 0),
+            key=lambda s: (int(s.get("stage") or 0), int(s.get("priority") or 0)),
             reverse=True,
         )
         matched = None
@@ -378,6 +404,30 @@ def build_minor_laws(data, *, style_id=None, lex=None):
                 break
         if not matched:
             continue
+        hits.append((ch, matched))
+
+    # 链级互斥组 (exclusive_group): 同组仅保留优先级最高的一条
+    ex_best = {}
+    for idx, (ch, matched) in enumerate(hits):
+        eg = ch.get("exclusive_group")
+        if not eg:
+            continue
+        score = (
+            int(ch.get("priority") or 0),
+            int(matched.get("stage") or 0),
+            int(matched.get("priority") or 0),
+            -idx,
+        )
+        if eg not in ex_best or score > ex_best[eg][0]:
+            ex_best[eg] = (score, idx)
+    keep_idx = {v[1] for v in ex_best.values()}
+
+    buckets = {}
+    total = 0
+    for idx, (ch, matched) in enumerate(hits):
+        eg = ch.get("exclusive_group")
+        if eg and idx not in keep_idx:
+            continue
         title_tmpl = _pick_register_text(matched.get("titles"), style_id)
         clause_tmpl = _pick_register_text(matched.get("clauses"), style_id)
         title = _safe_format(title_tmpl, lex).strip()
@@ -385,14 +435,19 @@ def build_minor_laws(data, *, style_id=None, lex=None):
         if clause and not clause.endswith(("。", "！", "？", "”")):
             clause += "。"
         ck = ch.get("category") or "other"
-        buckets.setdefault(ck, []).append({
+        item = {
             "id": ch.get("id") or "",
             "chain_name": ch.get("name") or "",
             "stage": int(matched.get("stage") or 1),
             "title": title,
             "clause": clause,
             "trigger_zh": str(matched.get("trigger_zh") or "").strip(),
-        })
+        }
+        if matched.get("branch"):
+            item["branch"] = str(matched["branch"])
+        if matched.get("branch_zh"):
+            item["branch_zh"] = str(matched["branch_zh"])
+        buckets.setdefault(ck, []).append(item)
         total += 1
 
     groups = []

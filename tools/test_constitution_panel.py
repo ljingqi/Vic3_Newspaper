@@ -279,15 +279,36 @@ def main():
     check("第二修正案 display_kind=article", am_2a["display_kind"], "article")
     check("第二修正案中文日期", am_2a["added_date_zh"], "1791年12月15日")
 
-    # 8. 社会与经济演变单行小法律库 (minor_laws.json) 与演进求值回归
+    # 8. 社会与经济演变单行小法律库 (minor_laws.json v2) 与去线性化跨法联动回归
     ml_cat = constitution.load_minor_laws_catalog()
-    check("单行小法律 6 大领域齐全", len(ml_cat.get("categories") or []), 6)
+    check("单行小法律 9 大领域齐全", len(ml_cat.get("categories") or []), 9)
     ml_chains = ml_cat.get("chains") or []
-    check("单行小法律法系>=18", len(ml_chains) >= 18, True)
+    check("单行小法律法系>=42", len(ml_chains) >= 42, True)
     slot_wl = set(lex_cfg.get("slot_whitelist") or ())
+    valid_law_keys = {k.split("@")[0] for k in constitution.load_style_clauses("modern_statute").keys()}
+    loc_path = os.path.join(ROOT, "data", "localization_zh.json")
+    valid_tech_keys = set()
+    if os.path.isfile(loc_path):
+        with open(loc_path, encoding="utf-8") as _lf:
+            _lt = (json.load(_lf) or {}).get("table") or {}
+        valid_tech_keys = {k[:-5] for k in _lt.keys() if k.endswith("_desc")}
     bad_ml = []
     for ch in ml_chains:
         for st in ch.get("stages") or []:
+            w = st.get("when") or {}
+            for lk_f in ("all_laws", "any_laws", "exclude_laws"):
+                for lk in (w.get(lk_f) or []):
+                    if lk not in valid_law_keys:
+                        bad_ml.append((ch.get("id"), st.get("stage"), lk_f, f"bad-law:{lk}"))
+            for grp in (w.get("any_law_sets") or []):
+                for lk in (grp or []):
+                    if lk not in valid_law_keys:
+                        bad_ml.append((ch.get("id"), st.get("stage"), "any_law_sets", f"bad-law:{lk}"))
+            if valid_tech_keys:
+                for tk_f in ("all_techs", "any_techs", "exclude_techs"):
+                    for tk in (w.get(tk_f) or []):
+                        if tk not in valid_tech_keys:
+                            bad_ml.append((ch.get("id"), st.get("stage"), tk_f, f"bad-tech:{tk}"))
             for reg in ("modern", "classical", "solemn", "mobilized"):
                 t_txt = (st.get("titles") or {}).get(reg, "")
                 c_txt = (st.get("clauses") or {}).get(reg, "")
@@ -296,7 +317,41 @@ def main():
                 for s in _re.findall(r"\{([A-Z_]+)\}", t_txt + " " + c_txt):
                     if s not in slot_wl:
                         bad_ml.append((ch.get("id"), st.get("stage"), reg, f"bad-slot:{s}"))
-    check("单行小法律全部阶段与4语域槽位合法", bad_ml, [])
+    check("单行小法律全部阶段/4语域槽位/法律键/科技键合法", bad_ml, [])
+
+    # 去线性化校验：同一批现代科技下，专制审查/秘密警察/反结社国 vs 自由宪政国应触发对立分支
+    shared_techs = [
+        "academia", "mass_communication", "law_enforcement", "central_archives",
+        "labor_movement", "electric_telegraph", "dynamite",
+    ]
+    auth_sample = {
+        "year": 1885, "player": "专制帝国", "player_tag": "RUS", "govt": "专制帝国",
+        "govt_law": "law_monarchy", "dop_law": "law_autocracy", "women_law": "law_no_womens_rights",
+        "gdp": 50_000_000, "pop": 40_000_000, "literacy": "45%", "max_urban_lv": 6,
+        "institution_levels": {"institution_police": 2},
+        "tech_keys": shared_techs,
+        "active_laws": ["law_monarchy", "law_autocracy", "law_censorship", "law_secret_police",
+                        "law_anti_strike_laws", "law_closed_borders", "law_serfdom"],
+    }
+    lib_sample = dict(
+        auth_sample, player="立宪共和国", player_tag="FRA", govt="议会共和国",
+        govt_law="law_parliamentary_republic", dop_law="law_universal_suffrage",
+        women_law="law_womens_suffrage", literacy="75%",
+        active_laws=["law_parliamentary_republic", "law_universal_suffrage", "law_protected_speech",
+                     "law_guaranteed_liberties", "law_worker_protections", "law_no_migration_controls",
+                     "law_homesteading"],
+    )
+    auth_map = {ml["id"]: ml for g in journal.constitution_payload(auth_sample)["minor_law_groups"] for ml in g["laws"]}
+    lib_map = {ml["id"]: ml for g in journal.constitution_payload(lib_sample)["minor_law_groups"] for ml in g["laws"]}
+    check("审查国报刊小法律走审查分支", auth_map["press_publication_regime"].get("branch"), "censorship")
+    check("自由国报刊小法律走自由分支", lib_map["press_publication_regime"].get("branch"), "free_press")
+    check("秘密警察国刑侦走政保特察分支", auth_map["police_order_registry"].get("branch"), "secret_police")
+    check("自由保障国刑侦走宪政令状分支", lib_map["police_order_registry"].get("branch"), "due_process")
+    check("反罢工国劳工走弹压分支", auth_map["labor_arbitration_compensation"].get("branch"), "anti_strike")
+    check("劳权保护国劳工走保护分支", lib_map["labor_arbitration_compensation"].get("branch"), "labor_rights")
+    check("封关锁国走海禁路引分支", auth_map["passport_border_migration"].get("branch"), "closed_borders")
+    check("秘密警察国炸药走反暗杀紧急令", auth_map["anti_anarchist_explosives_control"].get("branch"), "anti_anarchist")
+    check("自由保障国炸药走民用安全监管", lib_map["anti_anarchist_explosives_control"].get("branch"), "civil_explosives")
 
     tok_1836 = {
         "year": 1836, "player": "德川幕府", "player_tag": "JAP", "govt": "幕府",
