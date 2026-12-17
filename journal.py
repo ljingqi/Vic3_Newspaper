@@ -2603,16 +2603,17 @@ def _treaty_is_new_this_year(treaty, data):
     return ty == yr or ty == yr - 1
 
 
-def _format_gp_movement_phrase(mv):
-    """把列强国内激化政治运动格式化为外交栏简明短语。"""
+def _format_gp_movement_phrase(mv, pw=None, year=None):
+    """把列强国内激化政治运动格式化为外交栏简明短语（含街头口号）。"""
     nm = strip_loc_formatting(mv.get("name") or mv.get("type") or "政治运动")
     cw = mv.get("civil_war") if isinstance(mv.get("civil_war"), dict) else None
-    if cw and (cw.get("progress") or 0) > 0:
+    has_cw = bool(cw and (cw.get("progress") or 0) > 0)
+    tier = mv.get("activism") or ""
+    if has_cw:
         pct = int(round(float(cw["progress"]) * 100))
         kind = "分离危机" if "secession" in str(cw.get("type") or "") else "内战危机"
-        return f"{nm}逼近{kind}（进度{pct}%）"
-    tier = mv.get("activism") or ""
-    if tier == "武斗":
+        s = f"{nm}逼近{kind}（进度{pct}%）"
+    elif tier == "武斗":
         s = f"{nm}爆发街头暴力冲突"
     elif tier == "抗议":
         s = f"{nm}引发街头抗议"
@@ -2622,8 +2623,22 @@ def _format_gp_movement_phrase(mv):
         s = f"本年新起{nm}"
     else:
         s = f"{nm}引发社会不满"
-    if mv.get("managed_status") == "suppressed" and "镇压" not in s:
+    if not has_cw and mv.get("managed_status") == "suppressed" and "镇压" not in s:
         s += "（遭当局镇压）"
+    if has_cw or tier in ("抗议", "武斗") or mv.get("managed_status") == "suppressed":
+        try:
+            import movement_slogans as _ms
+            gp_ctx = {
+                "year": year or 0,
+                "country_id": (pw or {}).get("id") or 0,
+                "player": strip_loc_formatting((pw or {}).get("name") or ""),
+                "player_tag": (pw or {}).get("definition") or "",
+            }
+            _, _sls = _ms.movement_slogans(mv, gp_ctx, max_count=1, seed_tag="diplo_gp")
+            if _sls:
+                s += f"，高呼「{_sls[0]}」"
+        except Exception:
+            pass
     return s
 
 
@@ -2752,7 +2767,10 @@ def render_diplo(data, history=None):
                 extras.append("国库违约、濒临破产")
             mvs = p.get("movements") or []
             if mvs and not p.get("is_player"):
-                mv_texts = [_format_gp_movement_phrase(mv) for mv in mvs if isinstance(mv, dict)]
+                mv_texts = [
+                    _format_gp_movement_phrase(mv, pw=p, year=data.get("year"))
+                    for mv in mvs if isinstance(mv, dict)
+                ]
                 if mv_texts:
                     extras.extend(mv_texts)
             line = f"  - {nm}：{status_s}"

@@ -20494,10 +20494,22 @@ def _extract_gp_movements(data, gp_ids, player_id, index, save_date=None, limit_
                         name_zh = _movement_display_name(
                             mtype, ident, loc, player_tag=ctag,
                             primary_culture_keys=pcult_keys or None)
+                        ideology = obj.get("ideology")
+                        cul_key = ident.get("culture") if isinstance(ident, dict) else None
+                        rel_key = ident.get("religion") if isinstance(ident, dict) else None
+                        cul_zh = (_clean_loc_name(loc.get(cul_key, cul_key), loc)
+                                  if cul_key else None)
+                        rel_zh = (_clean_loc_name(loc.get(rel_key, rel_key), loc)
+                                  if rel_key else None)
                         grouped.setdefault(cid, []).append({
                             "id": mid,
                             "type": mtype,
                             "name": name_zh,
+                            "ideology_key": ideology,
+                            "culture": cul_key,
+                            "culture_zh": cul_zh,
+                            "religion": rel_key,
+                            "religion_zh": rel_zh,
                             "radicalism": round(rad, 4),
                             "activism": tier,
                             "managed_status": managed,
