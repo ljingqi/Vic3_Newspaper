@@ -1,0 +1,1957 @@
+{
+  "version": 1,
+  "categories": [
+    {
+      "key": "finance_commerce",
+      "title": "金融、货币与商事法",
+      "order": 1
+    },
+    {
+      "key": "industry_transport",
+      "title": "工矿、交通与邮电法",
+      "order": 2
+    },
+    {
+      "key": "municipal_health",
+      "title": "市政、公卫与医事法",
+      "order": 3
+    },
+    {
+      "key": "civil_police_registry",
+      "title": "户籍、治安与行政法",
+      "order": 4
+    },
+    {
+      "key": "education_media",
+      "title": "文教、出版与传媒法",
+      "order": 5
+    },
+    {
+      "key": "civil_labor_society",
+      "title": "民商契约、劳工与社会法",
+      "order": 6
+    }
+  ],
+  "chains": [
+    {
+      "id": "monetary_system",
+      "category": "finance_commerce",
+      "name": "货币本位与中央银行法系",
+      "stages": [
+        {
+          "stage": 1,
+          "when": {
+            "all_techs": [
+              "currency_standards"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随法定金属货币本位制确立与全国商贸统一而制订",
+          "titles": {
+            "modern": "法定本位货币与铸币法",
+            "classical": "钱法本位鼓铸章程",
+            "solemn": "本位铸币与法偿敕令",
+            "mobilized": "国家统一本位货币法令"
+          },
+          "clauses": {
+            "modern": "{COUNTRY}法定本位货币之金属成色、重量及辅币比价，悉由{GOVERNMENT}依本法核定公布；凡法定铸币通行全境具备法偿效力，任何私铸、剪边或伪造币钞者，均由{AUTHORITY}依法收缴并追究刑责。",
+            "classical": "凡{COUNTRY}通用正币之金银成色、平砝分两及辅钱折率，悉由{GOVERNMENT}钦定颁行，通行四境不得拒纳；其私炉盗铸、剪凿搀伪及伪造钱票者，著由{AUTHORITY}严缉究办并没入其产。",
+            "solemn": "奉{RULER}敕命，{COUNTRY}法定正币之成色、权衡与折算定额统归{GOVERNMENT}掌理；凡官铸正币皆具通境法偿之效，任何{SUBJECT}不得拒收，违令私铸或损毁伪造币钞者，由{AUTHORITY}严惩不贷。",
+            "mobilized": "为巩固{COUNTRY}财政自主与经济秩序，{GOVERNMENT}统一确立国家本位货币成色与比价标准，保障法定货币在全国畅通无阻；各级{AUTHORITY}须严厉查缉私铸、伪造及囤积套利行为，捍卫{SUBJECT}财产安全。"
+          }
+        },
+        {
+          "stage": 2,
+          "when": {
+            "all_techs": [
+              "currency_standards",
+              "banking"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "因近代商业银行与票据兑付业务兴起而修订扩充",
+          "titles": {
+            "modern": "商业银行监管与票据兑付法",
+            "classical": "银行票据兑付稽核律",
+            "solemn": "银行准许与票据兑付敕法",
+            "mobilized": "银行业统筹与信贷监督条例"
+          },
+          "clauses": {
+            "modern": "凡在{COUNTRY}设立商业银行或发行流通兑付票据者，须经{AUTHORITY}核准登记并缴存法定金属准备金；各行须定期公开资产负债账册，妥善办理汇票背书与贴现清算，逾期拒兑者依法勒令停业清盘。",
+            "classical": "凡境内外商民欲立银行号庄、签发期票银券者，必先具呈{AUTHORITY}验资发照，按成提存实银准备；其汇票背书承兑与帐目核查悉遵定章，遇有亏空挤兑、藉故宕延者，即予查封追赔。",
+            "solemn": "凡于{COUNTRY}兴办银号、办理存放汇兑及发行流通票据者，悉须奉{GOVERNMENT}特许并向{AUTHORITY}留存法定准备金；诸银号须恪守账册审计与按期兑付之约，违章滥发致损{SUBJECT}生计者依法严究。",
+            "mobilized": "所有银行及信贷机构均须在{GOVERNMENT}统一规制下登记运作，严格执行准备金留存、票据清算与账目核查制度；各级{AUTHORITY}依法取缔高利盘剥与欺诈滥发，引导社会资金有序服务{COUNTRY}建设大局。"
+          }
+        },
+        {
+          "stage": 3,
+          "when": {
+            "all_techs": [
+              "currency_standards",
+              "central_banking"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随中央银行体制确立与货币发行权集中而全面修订",
+          "titles": {
+            "modern": "中央银行与货币发行法",
+            "classical": "国家中央银行统制章程",
+            "solemn": "中央银行独占发行宪章",
+            "mobilized": "国家中央银行与金融统管法"
+          },
+          "clauses": {
+            "modern": "{COUNTRY}法定纸币发行权由国家中央银行依法独占，各商业银行既有发钞特权分期收回；中央银行受{GOVERNMENT}及法典授权，统筹法定贴现利率、国库出纳与紧急流动性救助，维护全国金融体系稳健。",
+            "classical": "{COUNTRY}印造行用官钞之权，统归中央银行专掌，其余商办行号不得擅自印行纸币；中央银行承{GOVERNMENT}之命司理国库收支、酌定贴现息率，并于市面银根紧俏之际酌予接济，以安百业。",
+            "solemn": "奉{RULER}与{GOVERNMENT}明令，{COUNTRY}法币发行之权悉归中央银行专辖，各地私行旧钞限期收兑注销；中央银行依法总持国库出纳、调控贴现利率并筹备应急救济，以维国本与{SUBJECT}通商之信。",
+            "mobilized": "{COUNTRY}中央银行作为全国金融中枢，独占国家纸币发行、国库调度与信贷总闸门之权；在{GOVERNMENT}统筹指导下，中央银行依法调节利率、稳定物价并防范金融投机震荡，保障全体{SUBJECT}生产生活安定。"
+          }
+        },
+        {
+          "stage": 4,
+          "when": {
+            "all_techs": [
+              "central_banking"
+            ],
+            "any_techs": [
+              "international_exchange_standards",
+              "macroeconomics"
+            ],
+            "min_gdp_pc": 1.5,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随经济高度近代化与跨境汇兑调控需求迫切而再修订",
+          "titles": {
+            "modern": "国际汇兑平准与宏观金融法",
+            "classical": "外汇平准暨金融调度法典",
+            "solemn": "国际汇兑与国库平准敕法",
+            "mobilized": "外汇统管与国民金融稳定纲领"
+          },
+          "clauses": {
+            "modern": "为稳定{COUNTRY}对外汇率与国民经济景气，{GOVERNMENT}会同中央银行设立外汇平准基金并依法实施公开市场操作；跨境大额资本划拨须向{AUTHORITY}申报核验，必要时得采取逆周期信贷调节以防通货剧烈波动。",
+            "classical": "因应四海通商汇兑频仍之势，{GOVERNMENT}督同中央银行置立外汇平准专款，酌量吞吐金银公债以平汇价；凡大宗跨境资财汇划皆须报由{AUTHORITY}稽核，遇市况萧条或虚热之际即行伸缩银根以济时艰。",
+            "solemn": "为固{COUNTRY}币信于万邦、免遭外患市变所乘，{GOVERNMENT}授权中央银行统辖外汇平准储备与公开市场调剂；大宗跨国资财往来悉须经{AUTHORITY}核备，确保物价平稳而{SUBJECT}百业长兴。",
+            "mobilized": "面对国际金融风云变幻，{GOVERNMENT}通过中央银行全面统筹外汇储备、跨境结算与逆周期信贷投放；各级{AUTHORITY}严控投机资本非法外逃，以有计划的金融杠杆捍卫{COUNTRY}经济主权与充分就业。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "capital_market_corporate",
+      "category": "finance_commerce",
+      "name": "公司法、证券与资本市场法系",
+      "stages": [
+        {
+          "stage": 1,
+          "when": {
+            "all_techs": [
+              "stock_exchange"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_command_economy",
+              "law_cooperative_ownership"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "因证券与大宗商品交易市场兴起而制订规范",
+          "titles": {
+            "modern": "证券与大宗商品交易法",
+            "classical": "市廛票券交易所章程",
+            "solemn": "商事票券交易所敕令",
+            "mobilized": "证券市场监督与交易条例"
+          },
+          "clauses": {
+            "modern": "凡在{COUNTRY}设立公债、商票或大宗货品公开交易场所者，须经{AUTHORITY}核准章程并公示每日成交行市；进场经纪人须依法注册缴存保证金，凡买空卖空、散布谣言操纵市价者，依法惩处并吊销执业资格。",
+            "classical": "凡通都大邑设立公债、股券及大宗货产交易所者，须呈请{AUTHORITY}核准规条，逐日挂牌公告实价；经纪牙行均须领照纳保，倘有虚抬市价、串通买空卖空以惑商民者，即予革除名籍并依律重惩。",
+            "solemn": "奉{GOVERNMENT}明令，凡境内设立公债、商票与大宗货物公开交易之所，悉须经{AUTHORITY}核准并依章逐日布告行市；凡经纪人皆须登记立保，严禁捏造谣言、囤积操纵以伤{SUBJECT}商信。",
+            "mobilized": "为防范资本市场无序投机，境内一切公债与大宗商货交易场所均须接受{AUTHORITY}严格核准与实时督查；场内经纪须实名登记缴保，坚决取缔虚盘操纵、恶意哄抬物价等扰乱{COUNTRY}经济秩序之行径。"
+          }
+        },
+        {
+          "stage": 2,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "joint_stock_companies",
+              "corporate_charters"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_command_economy",
+              "law_cooperative_ownership"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "随股份有限公司普及与有限责任制度确立而修订升级",
+          "titles": {
+            "modern": "股份有限公司与破产清算法",
+            "classical": "商事股份有限公司律例",
+            "solemn": "特许商社与有限责任法典",
+            "mobilized": "工商企业法人与资本监管法"
+          },
+          "clauses": {
+            "modern": "依本法在{AUTHORITY}核准注册之股份有限公司具备独立法人资格，股东以所认缴股本为限承担清偿责任；公司须设立股东会与董事会、按年审计公告盈亏，资不抵债时由司法机关依法主持破产清算并公平受偿。",
+            "classical": "凡合股兴办工商公司、呈经{AUTHORITY}验资注册发照者，许以独立公司名义缔约兴讼，各股东仅按认股之额分任盈亏；公司须立董事查账之制、岁终刊布清册，倘遇倒闭则依律清盘分偿各债，不得隐匿资财。",
+            "solemn": "凡奉{GOVERNMENT}法典于{AUTHORITY}核准注册之合股商社，均享有独立法人名义，诸股东以所出股本为责之限；商社须置账簿审计并岁布盈亏，遇有亏折无力清偿者，由司法法庭依法清理资产、公允分偿债权。",
+            "mobilized": "凡依法在{AUTHORITY}登记设立之股份企业，须明晰法人权责与股东出资限度，健全账目公开与盈余审计制度；企业经营须服从{COUNTRY}产业政策与公共利益，破产清算时须优先保障受雇{SUBJECT}薪资债权。"
+          }
+        },
+        {
+          "stage": 3,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "investment_banks",
+              "mutual_funds",
+              "corporate_management"
+            ],
+            "min_gdp_pc": 1.2,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_command_economy",
+              "law_cooperative_ownership"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "随现代投资银行与大型企业托拉斯壮大而增订监管",
+          "titles": {
+            "modern": "证券信息披露与反垄断法",
+            "classical": "证券核查暨禁遏垄断法典",
+            "solemn": "资本市场公开与抑遏垄断敕法",
+            "mobilized": "反资本垄断与证券统筹监管法"
+          },
+          "clauses": {
+            "modern": "凡向社会公开发行股票或债券之企业与投资机构，须向{AUTHORITY}呈报经独立会计师审核之招股书与年度财报；严禁内幕交易、虚假陈述及恶意垄断市场之价格同盟，违者由{GOVERNMENT}依法拆分惩罚并责令赔偿。",
+            "classical": "凡向公众招股募债之商社银团，均须先将核实账册与营运实情呈由{AUTHORITY}查验公示，不得虚构盈余以诱民财；其串通垄断行市、吞并同业致害国计民生者，{GOVERNMENT}得依法解散其盟并重科罚金。",
+            "solemn": "凡面向{SUBJECT}公开发行证券债券之商社及投资机构，皆须呈验翔实财报于{AUTHORITY}并昭示于众；严禁仗势隐匿真相、私相垄断市场或缔结害民价格同盟，违者由{GOVERNMENT}依法严惩拆解。",
+            "mobilized": "为防止巨型金融寡头绑架{COUNTRY}经济命脉，一切公募证券与投资基金均须接受{AUTHORITY}穿透审查与强制财务公开；凡操纵市价、私建垄断卡特尔或损害广大{SUBJECT}利益者，由{GOVERNMENT}坚决取缔接管。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "public_cooperative_enterprise",
+      "category": "finance_commerce",
+      "name": "公有企业与合作社经济法系",
+      "stages": [
+        {
+          "stage": 1,
+          "when": {
+            "all_techs": [],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_command_economy",
+              "law_cooperative_ownership"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随公有制或劳动合作社经济体制确立而专门立法",
+          "titles": {
+            "modern": "公有企业与合作社财产法",
+            "classical": "公产工矿暨合作社章程",
+            "solemn": "公有产业与共营社团法典",
+            "mobilized": "社会主义公有与合作企业法"
+          },
+          "clauses": {
+            "modern": "{COUNTRY}国有企业与劳动者合作社之厂房、矿山及流动资金均属公共或集体财产，由{AUTHORITY}造册登记并依法保护；各生产单位须实行独立成本核算与民主财务公开，严禁私自侵吞、抵押或变相转移公产。",
+            "classical": "凡{COUNTRY}官办公产厂矿与众工合营之合作社，其田产器械与公款皆由{AUTHORITY}造册存案，一体保护；各厂社须明晰岁计出入、公推稽核人员共查账目，倘有侵蚀挪移或私相典卖者，依侵盗公物重律严办。",
+            "solemn": "凡属{COUNTRY}公有之工矿设施与{SUBJECT}共营之合作社资产，悉由{AUTHORITY}登记在册、神圣不可侵犯；各单位须立定严谨账目核算与盈余公议之规，凡侵吞公产或玩忽损公者，依重法究办追偿。",
+            "mobilized": "{COUNTRY}一切国营厂矿与合作社生产资料均归全体或集体劳动{SUBJECT}共同所有，由{AUTHORITY}建档护卫；各企业实行严格经济核算与群众财务监督，彻底根绝私人侵占挪用，确保劳动盈余真正造福民众。"
+          }
+        },
+        {
+          "stage": 2,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "corporate_management",
+              "macroeconomics",
+              "central_banking"
+            ],
+            "min_gdp_pc": 1.0,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_command_economy",
+              "law_cooperative_ownership"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随大规模工业化与宏观经济统筹管理能力成熟而升级",
+          "titles": {
+            "modern": "国民经济计划与财政调拨法",
+            "classical": "全国经建统筹暨物料调拨律",
+            "solemn": "国民生计统筹与公库调拨宪章",
+            "mobilized": "国民经济综合计划与调拨大法"
+          },
+          "clauses": {
+            "modern": "{GOVERNMENT}定期编制国民经济综合计划，明确重工业、能源、交通与民生必需品之产出指标及基建投资序列；各公营单位与合作社通过国家结算银行办理物料划拨与信贷核销，由{AUTHORITY}逐季审计计划履约实效。",
+            "classical": "{GOVERNMENT}通筹全国农工矿商大计，按期颁定产销纲目与营造缓急次序；各公营厂局与合作社间物料调剂、款项划拨悉经国家公库转账稽核，由{AUTHORITY}按季考课盈亏实绩，奖勤罚惰以固国本。",
+            "solemn": "{GOVERNMENT}统筹全局，按期制定{COUNTRY}百业产出、基建兴修与民生储备之总纲；各公营机构及合作社之原料调拨与资财结算统由国家公库稽核办理，{AUTHORITY}按季验核成效，务使百业协同而{SUBJECT}丰足。",
+            "mobilized": "{GOVERNMENT}以科学统计统筹全国生产、分配与建设蓝图，依法下达关键产业指标并协调合作社产销对接；一切大宗物资调拨与基建信贷均由国家银行统一清算，各级{AUTHORITY}严督履约，推动{COUNTRY}跨越发展。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "customs_foreign_trade",
+      "category": "finance_commerce",
+      "name": "通商口岸与涉外海关法系",
+      "stages": [
+        {
+          "stage": 1,
+          "when": {
+            "all_techs": [
+              "international_trade"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_isolationism",
+              "law_sakoku"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "随通商口岸开放与对外贸易常态化而制订关税法规",
+          "titles": {
+            "modern": "通商口岸与海关稽征法",
+            "classical": "通商口岸海关税则章程",
+            "solemn": "通商港埠与关税稽征敕令",
+            "mobilized": "国家海关主权与外贸管理法"
+          },
+          "clauses": {
+            "modern": "凡进出{COUNTRY}法定通商口岸之内外商船与陆运商货，均须向驻口{AUTHORITY}据实申报品名、数量及原价，并依现行税则完纳关税；凡绕越关卡私运、伪报货单或夹带违禁品者，一律没收货船并科处罚金。",
+            "classical": "凡出入{COUNTRY}钦定通商港埠之内外商船与陆路客货，均须投报海关{AUTHORITY}验明货色斤两，按定例税则完纳正税方准起卸；其偷越禁港、匿报漏税及夹带违禁货物者，货船一并入官并依走私律治罪。",
+            "solemn": "凡驶入或离出{COUNTRY}指定通商口岸之海陆商旅货船，悉须向关防{AUTHORITY}具实呈报货目并依定章纳税；任何匿报价值、偷渡私港或夹带违禁器物者，一律罚没货产并依法追究，以维国课与通商公道。",
+            "mobilized": "{COUNTRY}牢牢掌握独立自主之海关主权，一切进出口物资须于指定口岸接受{AUTHORITY}统一查验、核税与登记；严厉打击走私漏税、倒卖战略物资与不法洋行欺诈行为，确保对外贸易服从国家建设大局。"
+          }
+        },
+        {
+          "stage": 2,
+          "when": {
+            "all_techs": [
+              "international_trade"
+            ],
+            "any_techs": [
+              "banking",
+              "paddle_steamer"
+            ],
+            "min_gdp_pc": 0.65,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_isolationism",
+              "law_sakoku"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "随远洋商贸扩容与跨境信用结算需求增长而修订升级",
+          "titles": {
+            "modern": "保税仓栈与涉外商事仲裁法",
+            "classical": "保税关栈暨洋商争讼定例",
+            "solemn": "保税仓栈与涉外商约审断法",
+            "mobilized": "外贸保税仓储与涉外商事法"
+          },
+          "clauses": {
+            "modern": "{GOVERNMENT}得于主要商埠设立保税仓栈，准许转口及待销货物暂缓完税存栈并凭合法提单质押流转；凡涉外买卖、海运保险及信用证兑付争议，当事人得依法提请{AUTHORITY}核准之商事仲裁庭或法院审理裁决。",
+            "classical": "{GOVERNMENT}择要埠置立保税关栈，准各国转运商货暂存缓征，其栈单提单得依例押借流转；凡内外商贾因货款汇票、海损保单涉讼者，均依本法由{AUTHORITY}会同商事公断处秉公讯结，毋许私力扣船。",
+            "solemn": "{GOVERNMENT}于要害商港辟设保税仓栈，许转口商货依法暂存缓税，并承认合法提单之质押效力；凡跨国商约、货运保险与货款清算之争端，悉依{COUNTRY}法典交由专门商事法庭与{AUTHORITY}公允裁断。",
+            "mobilized": "为促进对外物资高效周转，{GOVERNMENT}于重点港埠统一建设国营保税仓栈并规范提单核算制度；凡涉外贸易履约、货损索赔与金融结算争议，均由{COUNTRY}法定仲裁机关秉公审断，坚决捍卫本国商贸权益。"
+          }
+        },
+        {
+          "stage": 3,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "international_exchange_standards",
+              "multilateral_alliances"
+            ],
+            "min_gdp_pc": 1.4,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_isolationism",
+              "law_sakoku"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "随多边经贸协定普及与国际商战加剧而全面修订",
+          "titles": {
+            "modern": "国际贸易互惠与反倾销法",
+            "classical": "万国互惠通商暨防遏倾销律",
+            "solemn": "多边商约互惠与反倾销宪章",
+            "mobilized": "对外贸易互惠与反倾销保护法"
+          },
+          "clauses": {
+            "modern": "{COUNTRY}对外商贸实行原产地证明与双边互惠税则核验制度；倘经{AUTHORITY}查明他国商品以低于正常成本之价格倾销境内、致本国同业遭受实质损害者，{GOVERNMENT}得依法加征反倾销税或实施临时进口配额。",
+            "classical": "凡与{COUNTRY}缔结互惠商约之邦，其商货须具原产地实证方蒙定约税率；倘有外货蓄意贱价倾销、倾轧本境农工生计，经{AUTHORITY}核查属实者，{GOVERNMENT}即行加征平衡专税或限额节制，以保国货。",
+            "solemn": "{COUNTRY}本平等待遇原则施行互惠关约，凡适用协定税率之进口商货须呈验原产地凭据；若查有他邦商货以倾销贱卖危及本境百业根基者，{GOVERNMENT}经{AUTHORITY}核查得依法征收抵销关税，护持{SUBJECT}生业。",
+            "mobilized": "{COUNTRY}坚持平等互利原则开展多边贸易，严格执行原产地审核与战略物资进出口许可；凡他国资本以低价倾销或不正当补贴冲击本国支柱产业者，{GOVERNMENT}果断采取反倾销关税与配额反制，保卫民族工业。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "industrial_manufactory_standards",
+      "category": "industry_transport",
+      "name": "工矿设立、机电安全与专利法系",
+      "stages": [
+        {
+          "stage": 1,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "cotton_gin",
+              "lathe"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_traditionalism",
+              "law_industry_banned"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "因机械工场初兴与传统作坊向近代工业转型而制订",
+          "titles": {
+            "modern": "近代工场设立与工艺规程法",
+            "classical": "机器工场设厂验勘章程",
+            "solemn": "工场兴办与器械规程敕令",
+            "mobilized": "近代工厂设立与生产管理法"
+          },
+          "clauses": {
+            "modern": "凡于{COUNTRY}兴办使用水力、畜力或机械动力的纺纱、车床及制造工场者，须向{AUTHORITY}登记厂址、机具规模与雇工名额；厂房须预留通风采光与防火通道，学徒工匠之艺成考核与契约期限亦须依法载明。",
+            "classical": "凡商民购置轧花、车床诸般新式机具设厂兴工者，须具呈{AUTHORITY}勘验厂基、造具匠徒清册方准开工；车间须备防火水具与通畅门径，凡匠头授艺期限及工值结算悉依成约，不得无故克扣虐待。",
+            "solemn": "凡于{COUNTRY}境内建置机械工场、招募匠徒生产器物者，均须呈报{AUTHORITY}勘定厂址并登记机具名目；工场主须恪守防火、通风与器械检修之责，违章致生火患伤人者由{GOVERNMENT}依法究责惩处。",
+            "mobilized": "为加速{COUNTRY}近代制造业成长，一切采用新式机械的工场均须经{AUTHORITY}核准登记并纳入统一生产规范；厂方须切实做好车间通风、防火及设备检修，妥善签订学徒与工匠契约，推动技艺革新与稳产增效。"
+          }
+        },
+        {
+          "stage": 2,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "watertube_boiler",
+              "bessemer_process",
+              "dynamite",
+              "nitroglycerin"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_industry_banned"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "随高压蒸汽锅炉、重冶炼与矿用炸药普及而升级安全规制",
+          "titles": {
+            "modern": "矿业特许、锅炉验检与危爆品法",
+            "classical": "矿务特许暨汽炉炸药稽查律",
+            "solemn": "矿权特许与危爆器械安全敕法",
+            "mobilized": "国家矿权与重工安全生产大法"
+          },
+          "clauses": {
+            "modern": "境内深层矿藏勘采须向{AUTHORITY}申领矿权特许并按年缴纳矿区使用费；一切高压蒸汽锅炉须经技师定期水压测验方准运转，工业硝化甘油与炸药之制存运销实行严密专账许可，违章引发矿难爆炸者追究刑事责任。",
+            "classical": "凡开掘煤铁诸矿者，必先具图呈请{AUTHORITY}给照承采，不得越界争挖；所有厂矿高压汽炉均须按岁试压验印，其开山炸药硝镪之属，造储运销悉凭官单稽核，倘因疏防致酿坍塌爆裂惨祸者，严拿厂主司事治罪。",
+            "solemn": "境内矿藏开发统归{GOVERNMENT}特许授领，采矿者须依章纳赋并遵行巷道支护规程；各厂高压蒸汽锅炉须经{AUTHORITY}定期试压发证，危爆火药实行专库登记管领，凡疏忽职守致伤{SUBJECT}性命者依法重判。",
+            "mobilized": "{COUNTRY}地下矿藏资源由{GOVERNMENT}统筹勘采与特许监管，严禁掠夺性乱挖滥采；各级{AUTHORITY}强制执行高压锅炉定检、矿井通风支护与工业炸药全流程管控，坚决杜绝重特大安全事故，护佑一线劳动{SUBJECT}。"
+          }
+        },
+        {
+          "stage": 3,
+          "when": {
+            "all_techs": [
+              "electricity"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": 1.0,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_industry_banned"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "随电网电气化普及与现代工业发明涌现而制订专法",
+          "titles": {
+            "modern": "电力公用事业与工业专利法",
+            "classical": "电政公用暨工艺专利法典",
+            "solemn": "电气公用与发明专利宪章",
+            "mobilized": "国家电气化与工业标准专利法"
+          },
+          "clauses": {
+            "modern": "发电厂与输配电网属特许公用事业，其架线通道、电压频率标准及电价费率由{AUTHORITY}统一审定监管；凡具实用新颖性之机械、化学或电气发明，经依法审查授予专利权者，在法定期限内受排他保护，仿冒必究。",
+            "classical": "凡兴办发电厂局、架设城乡电线者，均属公用要政，其电度权衡、线路防护及售电章程悉由{AUTHORITY}核定稽查；其有巧思创制新器新法者，准呈验发给专利执凭，限年内禁他人盗仿，以励实学工艺。",
+            "solemn": "电气发输关乎城镇公用与百业安危，凡设厂立网者均须奉{GOVERNMENT}特许并恪守{AUTHORITY}所定绝缘计量标准；凡{SUBJECT}潜心创制新式工艺器物经核准颁给专利证书者，依法享专有之利，严禁私相抄袭侵权。",
+            "mobilized": "{GOVERNMENT}统筹规划全国电站与输电骨干网，统一电压制式、安全绝缘规范与工业计量标准，保障城乡生产照明供应；同时建立国家发明奖励与技术专利登记制度，激励广大技师与劳动{SUBJECT}投身工业创新。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "maritime_ports_navigation",
+      "category": "industry_transport",
+      "name": "港埠、航政与海商法系",
+      "stages": [
+        {
+          "stage": 1,
+          "when": {
+            "all_techs": [
+              "international_trade",
+              "urbanization"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随沿海港埠兴盛与远近海商船往来渐繁而制订航政法",
+          "titles": {
+            "modern": "港埠引水与海船船籍法",
+            "classical": "海口引水暨船籍稽查章程",
+            "solemn": "港埠航政与海船登记敕令",
+            "mobilized": "国家港务管理与船舶登记条例"
+          },
+          "clauses": {
+            "modern": "凡属{COUNTRY}籍远近海商船均须于船籍港{AUTHORITY}丈量吨位并登记造册，悬明法定国旗与船号航行；各通航港埠依法配置持证引水员与灯塔浮标，凡船只遇险求救时，邻近在航船舶均负依法施救之义务。",
+            "classical": "凡{COUNTRY}商船出海贸易者，悉须赴船籍海口{AUTHORITY}验明船身丈尺、载重石数并编立字号发给船牌；各要口置设引水官匠与礁屿灯标，按吨征费修缮，凡遇风暴搁浅者，邻船须奋力援救，严禁乘危劫掠漂物。",
+            "solemn": "凡隶籍{COUNTRY}之海船皆须于所属港埠{AUTHORITY}丈量登记、领受船籍凭照并依规停泊装卸；港口引水、灯塔修护及航道清淤由{GOVERNMENT}统筹经办，遇有海难覆舟者，沿途船只与沿海{SUBJECT}悉当依令施救。",
+            "mobilized": "为巩固{COUNTRY}海运命脉，一切商船均须在{AUTHORITY}完成吨位丈量与船籍注册，严格服从港口调度与引水指引；国家统筹灯塔航标与干船坞修造保障，严禁任何乘海难哄抢私吞行径，守护海上通道安全。"
+          }
+        },
+        {
+          "stage": 2,
+          "when": {
+            "all_techs": [
+              "paddle_steamer"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随明轮蒸汽船投入商用而升级适航检验与海商规范",
+          "titles": {
+            "modern": "汽轮适航检验与海商法",
+            "classical": "火轮商船验照暨海商定例",
+            "solemn": "蒸汽轮船检验与海商法典",
+            "mobilized": "蒸汽航运安全与海商运输条例"
+          },
+          "clauses": {
+            "modern": "凡投入客货营运之蒸汽轮船，须经{AUTHORITY}定期检验船体水密、蒸汽锅炉耐压及核定满载吃水线，船长与轮机长须持适任执照明岗履职；海上货运提单、共同海损分摊及船舶碰撞赔偿，悉依本法海商规则裁断。",
+            "classical": "凡商办火轮汽船载客运货者，必按岁呈由{AUTHORITY}勘验船壳机器与汽炉火管，标明吃水限度，不得超载逾额；管驾及轮机司事均须考领凭照，凡海运提单契据、碰船赔款及抛货均摊海损诸事，一体遵照本例断理。",
+            "solemn": "凡航行于{COUNTRY}内外水域之蒸汽商轮，须经{AUTHORITY}验核锅炉强度、船体适航及载重标记方准启航，船长与机师皆须考取凭照；有关航运提单、共同海损分摊及海难赔责，悉依本法典秉公审断。",
+            "mobilized": "所有营运蒸汽轮船须接受{AUTHORITY}严格锅炉测压、船体适航年检与核定载客限额，船长及轮机技术骨干须持证上岗；国家统一规范海运提单、共同海损分摊与船员保障，确保{COUNTRY}水上动脉安全高效运转。"
+          }
+        },
+        {
+          "stage": 3,
+          "when": {
+            "all_techs": [
+              "paddle_steamer",
+              "international_trade"
+            ],
+            "any_techs": [
+              "electricity",
+              "combustion_engine",
+              "bessemer_process"
+            ],
+            "min_gdp_pc": 1.1,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随钢铁远洋巨轮与跨洋定期航线繁荣而完善海事安全法",
+          "titles": {
+            "modern": "远洋海事安全与海事审判法",
+            "classical": "远洋航务安全暨海事审断律",
+            "solemn": "远洋航政安全与海事法庭宪章",
+            "mobilized": "现代远洋航运安全与海事监管法"
+          },
+          "clauses": {
+            "modern": "凡从事远洋航行之钢铁客货轮船，须配足按载员核算之救生艇筏、消防泵组及遇险通讯值守装置，并严守国际避碰灯号规则；各主要港口实行入港卫生检疫，重大海事事故统一由专门海事法庭调查追责。",
+            "classical": "凡铁壳远洋巨轮往来重洋者，须依乘员实额配齐救生小艇、灭火水龙及远洋信号机具，昼夜恪守公海避碰章程；商轮入港须先受{AUTHORITY}医官检疫方准登岸，遇有沉覆碰撞大案，悉归海事专庭核查究办。",
+            "solemn": "凡驰骋远洋之钢铁客货巨轮，均须按额配齐救生艇筏、防火器械与呼救讯号设备，严守公海避碰律例；进港船舶悉须接受{AUTHORITY}检疫核查，凡重大海难失职案件均交由海事专庭依法彻查论处。",
+            "mobilized": "为保障远洋船员与旅客生命安全，一切钢铁远洋船舶均须按国家强制标准配齐救生艇、消防与应急通信设备，严守国际航行避碰规程；各港{AUTHORITY}严格实施入港检疫与安全复检，严惩违章航行失职行为。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "railways_roads_transit",
+      "category": "industry_transport",
+      "name": "铁路、公路与道路交通法系",
+      "stages": [
+        {
+          "stage": 1,
+          "when": {
+            "all_techs": [
+              "railways"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随近代蒸汽铁路铺设与跨区域客货运兴起而专门立法",
+          "titles": {
+            "modern": "铁路特许、征地与运价法",
+            "classical": "铁路筑路征地暨运脚章程",
+            "solemn": "铁道特许路权与运价敕法",
+            "mobilized": "国家铁路建设与运价管制法"
+          },
+          "clauses": {
+            "modern": "凡修建营运干支铁路，须经{GOVERNMENT}批准线路规划并依法定标准向沿线土地权利人给付公允征地补偿；铁路营运方须执行{AUTHORITY}核定之最高客货运价限额，妥善维护道口栅栏、信号机及行车时刻秩序。",
+            "classical": "凡承筑官商铁路者，路线轨距必先呈由{GOVERNMENT}勘定批准，所需沿途民田庐墓须照市价优给迁费，毋许强占抑勒；车船客货脚价不得逾越{AUTHORITY}所定定额，沿线道口号志与铁轨巡检务须严密无懈。",
+            "solemn": "凡兴修铁道干线者，须奉{GOVERNMENT}特许核准轨距走向，凡征用{SUBJECT}田产房舍悉依公估给付补偿；铁道运价上限、道口护栏与行车信号规程统受{AUTHORITY}督察，严禁蓄意损毁路轨妨害通车。",
+            "mobilized": "铁路乃{COUNTRY}国民经济大动脉，线路规划、轨距标准与土地征用均由{GOVERNMENT}统筹核准并依法妥善安置沿线{SUBJECT}；各级{AUTHORITY}严控客货运价以利物资流通，严厉惩治破坏铁道设施之犯罪。"
+          }
+        },
+        {
+          "stage": 2,
+          "when": {
+            "all_techs": [
+              "railways",
+              "paved_roads"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": 0.9,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随全国铁路成网与近代铺装公路干线建设而修订扩充",
+          "titles": {
+            "modern": "干线铁路联运与公路养护法",
+            "classical": "铁路联运暨官道修养律",
+            "solemn": "全国路网联运与国道养护法典",
+            "mobilized": "国家综合路网联运与养护条例"
+          },
+          "clauses": {
+            "modern": "全国干线铁路实行统一轨距与跨区客货联运清算制度，战时或重大灾荒期间优先服从{GOVERNMENT}紧急运输调度；铺装国道与桥梁由{AUTHORITY}分级编列专款养护，对超重重载货车实行轴重核验与限行管制。",
+            "classical": "各省干线铁路一律齐同轨距、畅行直达联运，遇军情灾赈之际悉听{GOVERNMENT}优先征调车皮；新筑碎石沥青官道及要津桥梁，分由各级{AUTHORITY}设专款岁修，凡车重逾限损毁路面者按章科罚赔修。",
+            "solemn": "{COUNTRY}干线铁道统一轨距制式并推行跨省直通联运，遇国防警急或救灾赈济须优先承运{GOVERNMENT}物资；铺装国道与桥梁由{AUTHORITY}专责养护稽查，严禁超载车辆压毁路基或私设关卡阻滞商旅。",
+            "mobilized": "{GOVERNMENT}统一整合全国铁路联运网与铺装公路干线，打破地方割据壁垒，确保工农物资与民生补给畅达无阻；各级{AUTHORITY}落实国道桥梁定期养护与限重执法，为{COUNTRY}现代化建设构筑坚实交通骨架。"
+          }
+        },
+        {
+          "stage": 3,
+          "when": {
+            "all_techs": [
+              "automobiles"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": 1.4,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随内燃机汽车普及与近代道路交通安全需求突显而增订",
+          "titles": {
+            "modern": "机动车辆登记与道路交通法",
+            "classical": "汽车号牌暨道路行车律",
+            "solemn": "机动车辆管理与道路通行敕法",
+            "mobilized": "机动车管控与公共交通安全法"
+          },
+          "clauses": {
+            "modern": "凡上路行驶之各类机动车辆，均须向{AUTHORITY}登记核发统一号牌并定期接受制动与灯光安全检验；驾驶人须经考核取得法定驾驶执照，严守靠侧通行、城区限速与礼让行人规则，肇事致损者依法承担赔偿与刑事责任。",
+            "classical": "凡行驰通衢之自动汽车货车，均须报请{AUTHORITY}验机给牌、按岁复检刹闸车灯；驭车之人必先考领驾驶凭照，入城依限缓行、谨守左右分道及礼让徒步之规，其酗酒狂驰肇祸伤人者，吊照严惩并责令厚赔。",
+            "solemn": "凡驰骋于{COUNTRY}公道之各类机动车辆，悉须经{AUTHORITY}核验登记、悬挂法定号牌并定期检验机件；驾车者须经考核领照，严守分道限速与避让行人之令，违章肇事危及{SUBJECT}安危者依法严办追赔。",
+            "mobilized": "为维护城乡道路秩序与广大{SUBJECT}出行安全，一切机动车辆须统一向{AUTHORITY}登记挂牌并接受严格年检，驾驶人一律考证上岗；强制执行城区限速、禁酒驾与事故责任强制赔偿制度，严惩违章肇事行为。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "postal_telegraph_telecom",
+      "category": "industry_transport",
+      "name": "邮政、电报与现代电信法系",
+      "stages": [
+        {
+          "stage": 1,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "electric_telegraph",
+              "postal_savings"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随近代电报通线与国家邮政储汇网络成型而制订专法",
+          "titles": {
+            "modern": "国家邮政专营与电报法",
+            "classical": "邮政专营暨电报保护章程",
+            "solemn": "国家邮驿专营与电报敕令",
+            "mobilized": "国家邮政电报统营与通信法"
+          },
+          "clauses": {
+            "modern": "{COUNTRY}信函递送与公众电报业务由{GOVERNMENT}统筹专营，实行全国统一邮资与贴票寄递；邮政储金与汇兑由国库信用担保，除依法定司法程序外，{AUTHORITY}及邮电职员不得私拆信件或泄露电文，毁坏电杆线路者严惩。",
+            "classical": "境内公私信函递寄及有线电报事务，统归{GOVERNMENT}邮政电报局专办，划一邮资贴票行用并兼办官保储金汇兑；邮电司事须严守封缄秘约，非奉明文查验不得擅拆窃窥，其斩线折杆阻绝电讯者依重律严办。",
+            "solemn": "{COUNTRY}公众邮政、汇兑储金与有线电报线路悉归{GOVERNMENT}统辖专营，划一资费以利四方通问；邮电官吏负严守通信机密之责，非依成法不得拆检扣留{SUBJECT}书信，凡盗剪电线毁损杆柱者由{AUTHORITY}重刑论处。",
+            "mobilized": "{COUNTRY}邮政、电报与小额邮政储金由{GOVERNMENT}统一经营，以低廉资费普惠城乡广大{SUBJECT}并便捷全国政务调度；严禁私拆盗阅群众信电，各级{AUTHORITY}坚决打击破坏电报线路与伪造邮票等不法行径。"
+          }
+        },
+        {
+          "stage": 2,
+          "when": {
+            "all_techs": [
+              "telephone"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随城市电话交换局与长途话路建成而修订升级",
+          "titles": {
+            "modern": "电话通信特许与隐私保护法",
+            "classical": "德律风电话专营暨保密律",
+            "solemn": "电话网络特许与通话保密法",
+            "mobilized": "国家电话网建设与通信安全法"
+          },
+          "clauses": {
+            "modern": "凡兴办市内电话交换局与跨区长途话路，均须经{GOVERNMENT}核准特许并执行{AUTHORITY}审定之接入资费标准；交换机话务人员负有严格保守通话秘密之法定义务，非依司法令状不得擅自窃听录存，紧急警情与火警通话享有优先接续权。",
+            "classical": "凡各埠建设电话总局、敷设长途话线者，须呈准{GOVERNMENT}发给专照，月租话费悉由{AUTHORITY}核定不得浮收；接线司务须恪守秘约，严禁偷听播扬公私语话，遇火警盗警及官府急报须立予优先接通。",
+            "solemn": "市内及长途电话网络之铺设运营须奉{GOVERNMENT}特许并接受{AUTHORITY}资费督察；凡值机司务均须严守通话保密誓约，非依成法不得窃听拦截{SUBJECT}言语，紧急警报与公共救灾话务一律享有最先接通之权。",
+            "mobilized": "{GOVERNMENT}统筹建设城乡电话交换网络与长途干线，实行公平透明的接入资费，优先保障政务、工矿调度及火警急救通话畅通；各级{AUTHORITY}严格监管话务纪律，依法查处非法窃听与破坏电话干线行为。"
+          }
+        },
+        {
+          "stage": 3,
+          "when": {
+            "all_techs": [
+              "telephone",
+              "radio"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": 1.3,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随无线电通信与公共广播普及而增订频谱管制规范",
+          "titles": {
+            "modern": "无线电频谱管制与广播电台法",
+            "classical": "无线电波管制暨播音电台律",
+            "solemn": "无线电频谱专管与广播敕法",
+            "mobilized": "国家无线电频谱与公共广播法"
+          },
+          "clauses": {
+            "modern": "{COUNTRY}境内一切无线电频谱资源概属国家专有，由{AUTHORITY}统一规划指配并核发电台呼号执照；严禁私设黑台、擅占海空遇险求救频段或恶意干扰正常播送，公共广播电台须按规播报气象、灾警及公共公告。",
+            "classical": "凡{COUNTRY}空域无线电波频段悉归国有，无论商船海岸电台抑或播音电台，均须请由{AUTHORITY}核派波长呼号发照方准启用；严禁私设暗台、窜扰军民通讯及占用海难急报频段，违者收缴机具并依律究办。",
+            "solemn": "{COUNTRY}空域无线电频谱统属国有公器，由{GOVERNMENT}责成{AUTHORITY}核派频段与电台呼号；凡未经核准私设发报机台、干扰航运遇险呼救或散布惑众谣言者，一律没收器材并依法严惩，以护公共安宁。",
+            "mobilized": "无线电频谱是关乎{COUNTRY}国防与舆论命脉之重要国家资源，悉由{AUTHORITY}统一分配并核发电台执照；公共广播须服务于政务宣导、科学普及与灾害预警，坚决查禁私设地下电台与恶意干扰公用频段之行径。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "urban_building_sanitation",
+      "category": "municipal_health",
+      "name": "城镇营造、消防与排污法系",
+      "stages": [
+        {
+          "stage": 1,
+          "when": {
+            "all_techs": [
+              "urban_planning"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随城镇人口集聚与街区近代规划展开而制订基础市政法",
+          "titles": {
+            "modern": "城镇街区营造与防火条例",
+            "classical": "城邑街巷营造暨火政律",
+            "solemn": "城垣街巷营造与火政敕令",
+            "mobilized": "城镇建设规划与公共防火条例"
+          },
+          "clauses": {
+            "modern": "凡在{COUNTRY}城镇辖区新建或改建房舍者，须依{AUTHORITY}划定之街道红线施工，不得侵占通衢或阻塞排水明沟；连片街区须留设防火隔墙与公共水井，严禁于居民稠密处违章堆放易燃柴草油脂，违者责令拆除并处罚金。",
+            "classical": "凡各城邑坊巷兴造修葺屋宇者，须循{AUTHORITY}所勘官街界石动工，毋许搭棚占道、填塞水沟；毗连街坊须筑封火高墙、公置太平水缸，严禁民居密处囤积引火柴薪硫磺，违者拆毁究罚并责成地邻互相劝戒。",
+            "solemn": "凡于{COUNTRY}城镇兴建修缮屋舍者，皆须恪守{AUTHORITY}划定之街巷界线，严禁侵占公道或堵塞排水渠沟；稠密街区须按章砌筑防火隔墙并常备汲水消防器具，违令囤积易燃物酿成火患者依法严惩追赔。",
+            "mobilized": "为改善城乡居住条件与消除火灾隐患，一切城镇营建工程须严格服从{AUTHORITY}统一街区规划与红线管理；居民区须配齐防火通道与公共消防水源，严厉清拆侵街违建与危险易燃堆场，保障广大{SUBJECT}居所安宁。"
+          }
+        },
+        {
+          "stage": 2,
+          "when": {
+            "all_techs": [
+              "urban_planning"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": 0.4,
+            "min_literacy": null,
+            "min_urban_lv": 5,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "因都市规模显著扩张与公共卫生压力骤增而修订升级",
+          "titles": {
+            "modern": "市政给排水与市容卫生法",
+            "classical": "市政渠井卫生暨屠场章程",
+            "solemn": "城市供水卫生与市容整饬敕法",
+            "mobilized": "城市公用卫生与环境整治法令"
+          },
+          "clauses": {
+            "modern": "各重点城镇须由{AUTHORITY}统筹修筑清洁饮水供水渠管与定时粪秽清运制度，禁止向饮用水源倾倒污物尸骸；牲畜屠宰场、制革坊及染坊须迁至指定下风或郊区地带经营，危旧倾颓房舍经查验后依法限期修缮或腾空拆除。",
+            "classical": "凡繁盛大邑须由{AUTHORITY}筹办洁净水道水井，编定夫役按日清运街市污秽，严禁向河渠泉井倾弃秽物；屠宰、制革及印染诸坊悉划归城郊下水专地开设，凡朽坏危房限期修固，以辟疫疠而重民命。",
+            "solemn": "凡人烟辐辏之大城要邑，由{AUTHORITY}统筹兴修洁净供水渠井及定时清运秽物，严禁污损公用饮水之源；屠宰、硝皮与染织作坊须遵令迁置城郊专域，倾危旧屋须限期修缮或拆迁，以保{SUBJECT}康宁。",
+            "mobilized": "面对城市人口激增与公共卫生挑战，各级{AUTHORITY}须统筹建设清洁给水系统、定时垃圾粪便清运队及规范化屠宰专区；坚决整治黑臭水沟与危旧棚户，严惩向饮用水源排污行径，切实提升广大{SUBJECT}健康水平。"
+          }
+        },
+        {
+          "stage": 3,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "modern_sewerage",
+              "steel_frame_buildings"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": 8,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随近代地下排污管网与钢构高层建筑兴起而全面升级",
+          "titles": {
+            "modern": "近代地下管网与高层建筑法",
+            "classical": "城市暗渠排污暨高楼营造法典",
+            "solemn": "城市地下管网与高层营造宪章",
+            "mobilized": "现代市政管网与建筑安全大法"
+          },
+          "clauses": {
+            "modern": "大中城市须按统一规划铺设密闭地下雨污排污管网，新建民宅与工厂均须依法接入市政管线并达标排放；凡兴建多层砖石及钢构高层建筑者，须向{AUTHORITY}呈验结构承重计算、防火梯道与采光通风图纸，竣工验收合格方准入住。",
+            "classical": "凡通都大邑悉依新法埋设砖石铁管暗渠，分导雨水污流，新筑宅第厂房概须接通官渠不得明排；凡起造钢骨多层高楼者，须将梁柱承重图说及避火扶梯呈由{AUTHORITY}委派技师勘验合格，给照方许迁居营业。",
+            "solemn": "各大都会须由{GOVERNMENT}督同{AUTHORITY}建置密闭地下排污管网，新建房舍与厂坊概须依法接驳；凡兴建高层石构或钢架楼宇者，须经专门技官审验承重结构、防火逃生梯道与通风采光，验收无误方准启用。",
+            "mobilized": "{GOVERNMENT}大力推进大中城市地下雨污分流管网改造，强制厂矿与住宅达标接入，彻底根除城市疫源；所有钢构高层及公共建筑均须通过{AUTHORITY}严苛的结构安全与消防验收，绝不允许偷工减料危及{SUBJECT}生命。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "medical_pharma_hygiene",
+      "category": "municipal_health",
+      "name": "医师执业、药典与公共防疫法系",
+      "stages": [
+        {
+          "stage": 1,
+          "when": {
+            "all_techs": [
+              "medical_degrees"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随近代医学学位培养体系确立而制订行医准入规范",
+          "titles": {
+            "modern": "医师执业许可与医事法",
+            "classical": "医官考验发照暨行医章程",
+            "solemn": "医师资格核验与医事敕令",
+            "mobilized": "国家医师执业与医疗管理法"
+          },
+          "clauses": {
+            "modern": "凡在{COUNTRY}挂牌行医或开设诊所医院者，须持有法定医学院校学位或通过{AUTHORITY}主持之执业考核并登记领照；医师须详实记载病历处方并恪守医德，凡无照行医、兜售假药或玩忽酿成医疗事故者，依法严惩追责。",
+            "classical": "凡悬壶济世、开设医馆诊所者，须凭正途医校毕业凭据或赴{AUTHORITY}考较医理合格，领给行医执凭方准诊病开方；医家须立脉案处方存查，严禁江湖术士无照妄医、售卖伪药戕害人命，违者依律重惩。",
+            "solemn": "凡于{COUNTRY}境内执业行医或兴办医舍者，悉须经{AUTHORITY}查验医学学位或考校合格并颁给执照；行医者当恪尽救治之责、妥存病案处方，严禁无照庸医与江湖巫术欺世害命，违令致伤{SUBJECT}者严法究办。",
+            "mobilized": "为保障广大{SUBJECT}就医安全，国家建立统一医师考核与执业注册制度，一切执业医师与诊所均须经{AUTHORITY}核准发证；坚决取缔无照行医、迷信骗钱与假药牟利行径，切实提升{COUNTRY}医疗救治水准。"
+          }
+        },
+        {
+          "stage": 2,
+          "when": {
+            "all_techs": [
+              "medical_degrees"
+            ],
+            "any_techs": [
+              "pharmaceuticals",
+              "quinine",
+              "modern_nursing",
+              "pasteurization"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随近代制药、乳品杀菌与护理防疫科学成熟而修订扩充",
+          "titles": {
+            "modern": "国家药典、食品杀菌与防疫法",
+            "classical": "官定药典、饮膳洁净暨防疫律",
+            "solemn": "国家药典、乳品检疫与防疫法典",
+            "mobilized": "医药标准、食品卫生与全民防疫法"
+          },
+          "clauses": {
+            "modern": "{GOVERNMENT}颁行法定国家药典统一成药配比标准，麻醉及毒剧药品实行凭执业医师处方专柜限售；市售鲜乳与罐装食品须符合高温杀菌及无掺假检疫规程，遇霍乱、鼠疫、天花等烈性传染病时，{AUTHORITY}得依法施行强制隔离与消杀。",
+            "classical": "{GOVERNMENT}编颁国家药典以定汤丸西药成色，凡鸦片砒霜等毒剧猛药非凭执证医师方单不得擅售；市售牛乳饮膳均须遵行煎煮灭菌洁净之规，遇天花霍乱诸烈疫流行，{AUTHORITY}即行封区隔离、施种牛痘并调派护生救治。",
+            "solemn": "{GOVERNMENT}审定国家药典规范成药纯度，毒剧麻醉药物严限凭医师处方专册发售，并立章规制执证护理职责；市售鲜乳食品须经杀菌查验以防掺毒，倘遇烈性时疫蔓延，{AUTHORITY}依法划界隔离并推行普遍防疫。",
+            "mobilized": "{GOVERNMENT}统一制定国家药典与食品杀菌检疫标准，严管麻醉毒剧药品流通并规范护理队伍建设，严惩制售伪劣药食奸商；一旦发现烈性传染疫情，各级{AUTHORITY}果断实施疫区封控、消杀与免费救治，守护{SUBJECT}安康。"
+          }
+        },
+        {
+          "stage": 3,
+          "when": {
+            "all_techs": [
+              "medical_degrees"
+            ],
+            "any_techs": [
+              "antibiotics",
+              "malaria_prevention",
+              "psychoanalysis"
+            ],
+            "min_gdp_pc": 1.3,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随现代抗菌特效药、流行病防治与精神医学进步而全面升级",
+          "titles": {
+            "modern": "现代新药审批、防疫与精神卫生法",
+            "classical": "新药核验、疫病防治暨神志医护法典",
+            "solemn": "现代医药审批与公共卫生宪章",
+            "mobilized": "现代国家公共卫生与医药保障大法"
+          },
+          "clauses": {
+            "modern": "一切抗菌素、疫苗及新型合成药物上市前，须向{AUTHORITY}提交临床疗效与毒理检验报告并获准注册，包装须明晰标注成分与禁忌；国家统筹疟疾等地方病灭蚊防治计划，精神疾患者之强制收治须经两名执业医师会诊并受司法复核。",
+            "classical": "凡新创抗菌良药、防疫苗液欲行市售者，必先呈交{AUTHORITY}医署试效验毒、核准挂号，且于药瓶明书成分忌宜；{GOVERNMENT}统筹疏浚灭蚊以除瘴疟，其因疯癫需送专门医舍收护者，须经复诊核定以防妄行拘禁。",
+            "solemn": "凡新型抗菌药物与防疫制剂投入使用前，悉须经{AUTHORITY}严密审验药效安全性并予核准，严禁夸大疗效售卖；{GOVERNMENT}统筹地方疫病根治工程，精神失常者之收治照护须遵专业会诊与司法覆核，兼顾公序与{SUBJECT}人身尊严。",
+            "mobilized": "国家建立严密的新药临床审批与成分标注制度，统筹推进抗菌素生产、疫苗普种及疟疾等地方病根除行动；同时规范精神卫生专科救治与复核程序，以现代医学科技全面筑牢{COUNTRY}全体{SUBJECT}之健康防线。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "police_order_registry",
+      "category": "civil_police_registry",
+      "name": "治安巡防、刑侦与公共秩序法系",
+      "stages": [
+        {
+          "stage": 1,
+          "when": {
+            "all_techs": [
+              "law_enforcement"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {
+              "institution_police": 1
+            }
+          },
+          "trigger_zh": "随常设警务执法体系运作与城乡治安整顿需求而制订",
+          "titles": {
+            "modern": "城乡治安巡防与违警罚法",
+            "classical": "城乡巡捕稽查暨违警律例",
+            "solemn": "城乡治安巡防与违警敕令",
+            "mobilized": "公共治安维护与违警处罚条例"
+          },
+          "clauses": {
+            "modern": "{COUNTRY}各辖区{AUTHORITY}依法编排昼夜巡逻以维护街市秩序、查缉盗窃与调处斗殴纠纷；凡酗酒滋事、聚众赌博、无故携械危及公共安全等轻微违警行为，由执法机关依本法科处定额罚金或短期拘留，并告知申诉途径。",
+            "classical": "各省州县巡捕{AUTHORITY}分班昼夜巡缉街坊，严拿盗贼、排解争殴并稽查客栈行踪；凡聚赌窝倡、醉酒闹市及私携凶器滋事等违警轻犯，均依本例分别科以罚锾或限期羁管，案卷逐件造册呈报以杜滥权索贿。",
+            "solemn": "各辖区{AUTHORITY}奉令编设昼夜巡逻队以保境安民、查缉匪盗并维持市集公序；凡酗酒斗殴、设局赌博或违令私携利刃扰民者，依本敕令科以罚金或短期拘管，执法人员亦须恪守纪律，严禁借端勒索{SUBJECT}。",
+            "mobilized": "各级{AUTHORITY}昼夜坚守城乡治安巡防岗位，严厉打击偷盗抢劫、聚众赌博与流氓斗殴，保障生产经营与居民生活安宁；违警处罚一律依明文标准执行并接受监督，坚决维护{COUNTRY}社会秩序与群众合法权益。"
+          }
+        },
+        {
+          "stage": 2,
+          "when": {
+            "all_techs": [
+              "law_enforcement",
+              "central_archives"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {
+              "institution_police": 2
+            }
+          },
+          "trigger_zh": "随现代档案检索与专业刑事侦查体系建立而修订升级",
+          "titles": {
+            "modern": "刑事勘验、警务档案与羁押程序法",
+            "classical": "刑案勘验、案牍归档暨羁押定例",
+            "solemn": "刑侦取证、警务档案与羁押法典",
+            "mobilized": "现代刑侦规范与羁押监督法"
+          },
+          "clauses": {
+            "modern": "各级{AUTHORITY}办理重案须依规保全物证、制作现场勘验笔录并纳入全国刑侦档案库供跨区比对协查；除现行犯外，逮捕拘押须持法定令状并于法定时限内移送提审，严禁刑讯逼供与超期非法羁押，保障司法取证公信力。",
+            "classical": "凡遇命盗重案，{AUTHORITY}须即亲赴现场详勘物证、录具口供，并汇编惯犯影像籍贯案牍送呈中央总档备查；凡拘捕审讯悉须凭证遵限解送，严禁非刑拷打及无故久押不决，违者将承审吏员一并参处。",
+            "solemn": "{AUTHORITY}查办刑事重案须依法保全物证、详录勘验文书，并归入中央警务档案以便各省联防缉捕；凡拘押嫌犯须依章呈验令状并按限提审，严禁酷刑逼供与私设刑狱，务使断狱明慎而{SUBJECT}畏法怀德。",
+            "mobilized": "各级{AUTHORITY}全面实行科学刑侦勘验、物证保全与全国惯犯档案联网协查，显著提升破案效能；一切拘留逮捕均须严格遵守法定程序与羁押时限，坚决革除刑讯逼供旧弊，确保法制威严与准确打击犯罪。"
+          }
+        },
+        {
+          "stage": 3,
+          "when": {
+            "all_techs": [
+              "law_enforcement",
+              "mass_surveillance"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {
+              "institution_police": 2
+            }
+          },
+          "trigger_zh": "随现代电讯侦查技术与跨区治安预警机制成型而增订",
+          "titles": {
+            "modern": "现代治安监测与跨区联防法",
+            "classical": "电讯侦防暨全国联防通则",
+            "solemn": "现代治安侦控与跨区联防敕法",
+            "mobilized": "国家安全监测与立体联防大法"
+          },
+          "clauses": {
+            "modern": "为应对跨区域有组织犯罪及危害公共安全活动，{AUTHORITY}得依法运用电讯查证、交通枢纽核验与情报共享系统开展跨区联防；凡实施秘密通讯截取或专项监控措施，均须履行高层核准与期限复核程序，严禁滥用于私利。",
+            "classical": "因应巨猾流窜跨省作案之患，各处{AUTHORITY}奉{GOVERNMENT}之命互通电讯警报、稽核车船要津并建置专项情资总库；凡动用密查电报电话诸法，皆须报经上宪核准限期行之，严禁吏役假公济私、挟嫌诬陷良民。",
+            "solemn": "为防范跨境匪徒与危及国本之隐蔽阴谋，{GOVERNMENT}授权{AUTHORITY}统筹全国电讯警报网、交通要津核查与情报联防；凡启行秘密侦控者须经高层机关审定并受定期核查，以保{COUNTRY}长治久安而免滋扰良善{SUBJECT}。",
+            "mobilized": "面对隐蔽破坏与跨区域犯罪威胁，{GOVERNMENT}统筹各级{AUTHORITY}建成电讯预警、交通要津核验与情报共享之立体联防体系；一切专项侦查手段均须严格归口审批、精准打击危害国家安全之敌对分子与犯罪团伙。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "civil_service_archives",
+      "category": "civil_police_registry",
+      "name": "文官行政、档案与户籍证件法系",
+      "stages": [
+        {
+          "stage": 1,
+          "when": {
+            "all_techs": [
+              "tech_bureaucracy",
+              "centralization"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_hereditary_bureaucrats",
+              "law_anarchy"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "随近代中央集权官僚体系建立与世袭任官废除而制订",
+          "titles": {
+            "modern": "行政公职考绩与公文审计法",
+            "classical": "百司考成、文牍暨度支稽核律",
+            "solemn": "文官考绩、公文程式与审计敕令",
+            "mobilized": "国家干部考绩与财政审计条例"
+          },
+          "clauses": {
+            "modern": "{COUNTRY}各级行政公职人员须依明定职级与考绩标准任用晋升，定期接受{AUTHORITY}廉政与业务考核；一切行政命令须循统一公文程式编号归卷，公共经费收支一律编制预决算账册接受审计，凡贪污挪用者革职法办。",
+            "classical": "凡{COUNTRY}内外文武官吏，皆依品级职掌按期考成，以勤慎廉洁定黜陟；各署往来文牍悉遵统一公文程式编号存案，凡正项钱粮收支必造清册送核，倘有浮冒侵蚀、徇私卖缺者，立予革职拿问并追赔赃款。",
+            "solemn": "凡供职于{GOVERNMENT}及各省{AUTHORITY}之文官吏员，悉依成法分阶履职并按岁考课功过；政令文书须遵统一印信程式存档备验，国库经费收支均受专门审计机构稽核，凡受贿渎职损及公帑者革职严惩。",
+            "mobilized": "各级{GOVERNMENT}与{AUTHORITY}工作人员均为服务{COUNTRY}建设之公职干部，须严格执行岗位考核、公文归档与财政决算审计制度；坚决肃清旧式官僚拖沓腐败恶习，凡贪污受贿、欺压{SUBJECT}或失职渎职者一律严惩撤职。"
+          }
+        },
+        {
+          "stage": 2,
+          "when": {
+            "all_techs": [
+              "central_archives"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_anarchy"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "随中央国家档案馆建成与近代民事统计展开而修订升级",
+          "titles": {
+            "modern": "国家档案馆与民事户籍登记法",
+            "classical": "国家总档暨民籍婚丧登记律",
+            "solemn": "中央档案馆与民事户籍法典",
+            "mobilized": "国家档案统筹与民事户籍登记法"
+          },
+          "clauses": {
+            "modern": "{COUNTRY}设立中央及地方国家档案馆，统一集中保管立法典籍、条约、地契及行政卷宗并划分解密年限；全体{SUBJECT}之出生、结婚、离婚与死亡事实，均须在法定期限内向辖区{AUTHORITY}办理民事户籍登记，作为一切公私权利之法定凭证。",
+            "classical": "{GOVERNMENT}于京畿及各省设官立档案馆，汇存律例、条约、舆图及历年政牍，分期编目永存；凡境内{SUBJECT}丁口生殁、婚嫁承继诸事，皆须限期赴地方{AUTHORITY}申报入籍，核发户籍实凭以为赋役田产承继之据。",
+            "solemn": "{GOVERNMENT}兴建中央及各省档案馆，统辖法典、盟约、地籍及要政卷宗之永久保存与查阅定例；凡{COUNTRY}境内{SUBJECT}之诞生、缔婚与辞世，皆须按期向辖区{AUTHORITY}具报入册，以此确立清晰无误之民事身世凭据。",
+            "mobilized": "国家全面建成中央与地方两级档案总库，系统整理并妥善珍藏历史法典、建设图纸与经济统计卷宗；同步推行全国统一之出生、婚姻与死亡民事登记，由各级{AUTHORITY}精准掌握人口变迁，为教育医疗及统筹规划提供可靠依据。"
+          }
+        },
+        {
+          "stage": 3,
+          "when": {
+            "all_techs": [
+              "central_archives",
+              "identification_documents"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_anarchy"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "随防伪身份证件技术与现代人口普查制度成熟而全面升级",
+          "titles": {
+            "modern": "国民身份证件与人口普查法",
+            "classical": "齐民身世凭照暨户口普查法典",
+            "solemn": "法定身份证件与国势普查宪章",
+            "mobilized": "统一身份证件与全民普查大法"
+          },
+          "clauses": {
+            "modern": "{AUTHORITY}向全体成年{SUBJECT}统一核发载明姓名、出生年月、籍贯与防伪印记之法定身份证件，作为缔约、就医、迁徙及领受公共福利之有效凭证；{GOVERNMENT}定期组织全国人口与职业普查，严禁伪造冒用证件或非法泄露个人普查资料。",
+            "classical": "由{AUTHORITY}按籍向境内成年{SUBJECT}颁给统一身世凭照，备载姓名年岁、贯籍像貌并加盖防伪官印，凡涉契约、迁居与公事查验悉凭此照；{GOVERNMENT}按期举行全国户口实查，严禁伪造顶替及吏役泄密扰民。",
+            "solemn": "{GOVERNMENT}责成{AUTHORITY}向境内成年{SUBJECT}统一签发载有姓名、生辰、籍贯与公印防伪之法定身份证件，以便明辨身份、保障民权；同时定期开展全国户口生计普查，凡伪造变造证件或隐匿拒报者依法惩治。",
+            "mobilized": "国家由各级{AUTHORITY}统一制发防伪国民身份证件，便利广大{SUBJECT}办理就业、就学、迁徙与社会保障事务；{GOVERNMENT}定期开展全面人口与国力普查，严惩伪造冒领证件行为，以精准数据支撑{COUNTRY}长远发展。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "passport_border_migration",
+      "category": "civil_police_registry",
+      "name": "护照签证、口岸边防与侨务法系",
+      "stages": [
+        {
+          "stage": 1,
+          "when": {
+            "all_techs": [
+              "international_relations"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_closed_borders"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "随国境对外开放与常设外事往来增多而制订出入境法",
+          "titles": {
+            "modern": "口岸护照与出入境查验法",
+            "classical": "出洋护照暨口岸关防章程",
+            "solemn": "国境护照与口岸查验敕令",
+            "mobilized": "国境出入境管理与护照条例"
+          },
+          "clauses": {
+            "modern": "凡{COUNTRY}之{SUBJECT}出境游历通商或外籍人士入境居留，均须持合法护照经指定陆海口岸接受{AUTHORITY}查验登记并履行卫生检疫；外侨居留须恪守本国法律并按期申报住址，私越国境偷渡者依法查扣遣返。",
+            "classical": "凡本境{SUBJECT}出洋游学经商或各国客旅入境贸易者，必请领官印护照，于指定海陆关口呈由{AUTHORITY}验明放行并受疫检；外客侨寓须具报居所、恪守本境法度，其绕越边关潜行偷渡者即行拿解出境。",
+            "solemn": "凡本国{SUBJECT}远行他邦或外邦旅人进入{COUNTRY}疆域者，悉须持有合法护照经由指定口岸接受{AUTHORITY}验照登记；获准居留之外侨须恪守本境法典、申报住址，任何潜越边防偷渡入境者依法查拿遣返。",
+            "mobilized": "为捍卫{COUNTRY}国境主权并促进正当国际交往，一切人员出入境均须持有效护照经指定口岸接受{AUTHORITY}查验检疫；外籍人士在境须严格守法并履行居留登记，坚决打击非法偷渡与越境渗透行为。"
+          }
+        },
+        {
+          "stage": 2,
+          "when": {
+            "all_techs": [
+              "international_relations",
+              "identification_documents"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_closed_borders"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "随防伪证件普及与跨国移民归化常态化而修订升级",
+          "titles": {
+            "modern": "护照签证与国籍归化法",
+            "classical": "护照签证暨入籍归化律例",
+            "solemn": "领事签证与国籍归化法典",
+            "mobilized": "国家护照签证与国籍管理法"
+          },
+          "clauses": {
+            "modern": "本国统一印制防伪制式护照，外籍人士入境须事先向{COUNTRY}驻外机构申办对应类别签证并严守核准居留期限；外侨连续合法定居满法定年限、通晓通用语言且无重大犯罪记录者，得依本法向{AUTHORITY}申请归化入籍。",
+            "classical": "{GOVERNMENT}统一刊印防伪护照以别真伪，凡外邦人士欲入{COUNTRY}者须先赴驻外使领馆请办签证，限期居留不得逾越；外侨良善守法、久居满限且习通言语者，准呈请{AUTHORITY}核准归化入籍，同享本境权利义务。",
+            "solemn": "{GOVERNMENT}统一颁行防伪护照并实行行前领事签证制度，清晰界定商旅、游学与长期居留之期限权责；凡外邦旅人久居{COUNTRY}守法无过、达法定年限与条件者，得向{AUTHORITY}呈请核准归化，列籍为本境{SUBJECT}。",
+            "mobilized": "{COUNTRY}实行统一防伪护照与行前签证审批制度，分类管理跨国商旅、留学与劳务人员往来；凡认同本国法制、合法定居满期并具良好品行之外籍人士，可经{AUTHORITY}严格审核依法归化入籍，违法滞留者一律依法遣返。"
+          }
+        },
+        {
+          "stage": 3,
+          "when": {
+            "all_techs": [
+              "multilateral_alliances"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": 1.4,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_closed_borders"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "随多边外交网络深化与跨国司法协作频密而完善涉外法",
+          "titles": {
+            "modern": "领事护侨与国际刑事引渡法",
+            "classical": "驻外领事护侨暨国际引渡法典",
+            "solemn": "领事护侨与跨国引渡宪章",
+            "mobilized": "国家海外护侨与司法引渡法"
+          },
+          "clauses": {
+            "modern": "{COUNTRY}驻外使领馆依法履行为海外{SUBJECT}提供领事探视、危难撤离及文书公证认证之职责；凡涉及重罪逃犯之跨国引渡，须以对等外交条约为据并经司法机关审查双重犯罪要件，严守国家主权与正当法律程序。",
+            "classical": "{COUNTRY}驻扎各国使领馆负护持海外侨民之专责，遇侨众涉讼蒙冤或值他邦战乱灾变时，须即时交涉救护并办理文书印证；其重罪逃犯潜匿异邦者，由{GOVERNMENT}依对等盟约审实罪名照会引渡，以彰法纪。",
+            "solemn": "{COUNTRY}驻外使领官员奉{GOVERNMENT}之命，悉力护持海外{SUBJECT}人身财产权益、办理跨境文书公证并于战乱灾危之际组织撤离；凡跨境追缉重犯之引渡请求，须依对等条约经司法{AUTHORITY}审验无误方准移交。",
+            "mobilized": "无论身处何方，海外{SUBJECT}之合法安全与权益均受{COUNTRY}驻外使领馆坚定护卫，遇危难时由{GOVERNMENT}统筹撤离援助；同时基于平等互惠原则开展国际司法协作与重罪引渡，绝不姑息潜逃境外之重大犯罪分子。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "press_publication_regime",
+      "category": "education_media",
+      "name": "印务、报刊与现代传媒法系",
+      "stages": [
+        {
+          "stage": 1,
+          "when": {
+            "all_techs": [
+              "academia"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随学术出版物与坊间印刷坊普及而制订基础印务法规",
+          "titles": {
+            "modern": "印务登记与出版责任条例",
+            "classical": "书坊印务注册暨文责章程",
+            "solemn": "印务准许与出版署名敕令",
+            "mobilized": "印刷出版登记与责任条例"
+          },
+          "clauses": {
+            "modern": "凡在{COUNTRY}开设印刷坊局或刊印公开发行之书籍小册者，须向{AUTHORITY}登记商号与主事人姓名，每册刊物均须于版权页清晰载明印所、发行人及出版年月；严禁匿名刊印恶意诽谤或伪冒公法文告，违者依法追究出版人责任。",
+            "classical": "凡各埠开设刻字书坊、印行典籍邸报者，悉须赴{AUTHORITY}具结注册，凡付梓公行之书册须于卷末明列坊号、刊刻人名及岁次；严禁匿名刊布诬蔑诽谤之辞或私仿官署告示，违者封版治罪并追究坊主之责。",
+            "solemn": "凡于{COUNTRY}兴办印坊、刊刻公行典籍与时事小册者，皆须向{AUTHORITY}呈报主事人姓名并登记存案，所印书页均须具明印所与发行日期；严禁匿名刊布诋毁诽谤或伪造官令之作，违者查封印版并依法论处。",
+            "mobilized": "为规范文化传播与明晰出版职责，境内一切印刷作坊与出版单位均须向{AUTHORITY}实名登记，所印书刊一律须标明印制单位与负责人员；坚决查禁匿名造谣惑众、伪造公文及毒害{SUBJECT}风气之非法印刷品。"
+          }
+        },
+        {
+          "stage": 2,
+          "when": {
+            "all_techs": [
+              "academia",
+              "mass_communication"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随大众日报兴起与印刷发行规模扩大而升级新闻出版法",
+          "titles": {
+            "modern": "近代报刊注册与新闻责任法",
+            "classical": "报馆注册暨新闻文责律",
+            "solemn": "定期报刊登记与新闻法典",
+            "mobilized": "大众报刊管理与新闻责任法"
+          },
+          "clauses": {
+            "modern": "凡发行定期日报、周刊及通讯社稿件者，须于{AUTHORITY}备案刊名、社址与负有法定文责之总编辑姓名；报刊刊载失实报道损及公民商誉者，须依受害人请求于显著版面刊登更正答辩，并依法承担民事赔偿责任。",
+            "classical": "凡各埠创设日报、旬报及电讯报馆者，必先将报名、馆址与主笔名籍呈由{AUTHORITY}备案存查；报馆纪事贵在核实，倘有捕风捉影、妄载不实致损商民清誉者，须限期登报更正谢过，并依律论处赔偿。",
+            "solemn": "凡于{COUNTRY}刊行定期新闻报刊者，悉须向{AUTHORITY}备案刊名、馆址及总司编纂者之名籍以明权责；报刊若刊载虚妄失实之辞致伤{SUBJECT}名誉或扰乱市信者，须限期登载更正并依法承担相应赔责。",
+            "mobilized": "大众报刊肩负启迪民智与沟通社会之重任，所有报社及通讯机构须在{AUTHORITY}依法注册并明确总编法律责任；严禁编造假新闻、收受黑金抹黑敲诈，失实报道须公开更正并接受惩处，维护清朗公共舆论环境。"
+          }
+        },
+        {
+          "stage": 3,
+          "when": {
+            "all_techs": [
+              "mass_communication"
+            ],
+            "any_techs": [
+              "film",
+              "radio"
+            ],
+            "min_gdp_pc": 1.0,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随电影公映与无线电广播普及而扩展现代视听传媒法",
+          "titles": {
+            "modern": "电影公映与广播传媒法",
+            "classical": "影戏公映暨播音传媒法典",
+            "solemn": "电影放映与广播视听宪章",
+            "mobilized": "电影广播事业与视听传媒法"
+          },
+          "clauses": {
+            "modern": "凡公开发行放映之故事片与新闻影片，须向{AUTHORITY}完成片目登记并按观众年龄实行分级指引；各影剧院须严格符合胶片防火库房与应急疏散出口标准，广播电台播送商业广告须与公共新闻明确区隔，不得作虚假夸大宣传。",
+            "classical": "凡各埠影戏院公映中外影片，均须先将片目报由{AUTHORITY}登记核验并标示老幼宜忌；影院放映机房须严备防火铁柜及宽畅逃生门径以防胶片起火，播音电台播送商号广告须与时政要闻分界，毋许虚夸诱民。",
+            "solemn": "凡于{COUNTRY}公映之各色影片须向{AUTHORITY}呈报登记并标明适龄指引，影剧院须严守胶片防火与紧急通道规程以保观客周全；各广播电台播送商业讯息须与公共新闻界限分明，严禁散布伪诈广告误导{SUBJECT}。",
+            "mobilized": "电影与广播是面向广大{SUBJECT}的重要现代文化阵地，公映影片须经{AUTHORITY}登记备案并落实影院防火安全铁规；国家鼓励摄制弘扬公德、普及科学的优秀视听作品，严禁虚假广告与宣扬暴戾迷信之低俗节目。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "copyright_cultural_heritage",
+      "category": "education_media",
+      "name": "著作权、文物与公共文化法系",
+      "stages": [
+        {
+          "stage": 1,
+          "when": {
+            "all_techs": [
+              "romanticism"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": 30,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随文学艺术思潮勃兴与识字读众扩大而确立著作版权法",
+          "titles": {
+            "modern": "著作版权与禁印盗版法",
+            "classical": "著作版权暨禁遏翻刻律",
+            "solemn": "著作权保护与翻印禁令敕法",
+            "mobilized": "著作权益保护与出版版权法"
+          },
+          "clauses": {
+            "modern": "凡著述文学、史论、乐谱及戏剧作品并向{AUTHORITY}缴存样书登记者，作者依法享有署名权及法定期限内之专有印行与改编收益权；未经著作人书面许可擅自翻印、删改或盗演牟利者，依法没收盗版印本并责令赔偿损失。",
+            "classical": "凡文人学士撰著诗文、舆地、乐谱及戏本，呈送样册赴{AUTHORITY}存案给凭者，准予限年内享有专刻发行之权；倘有奸商书贾未经原著者允准，私行翻刻盗印以图厚利者，立将书版印册一并销毁并判令重赔。",
+            "solemn": "凡{COUNTRY}学者文士潜心创作之典籍、乐谱与戏作，经呈样于{AUTHORITY}登录在册者，依法享有署名与专有刊行之权；任何未经许可私自翻印剽窃以谋私利者，一律没收盗印书版并判令赔偿，以奖文教而重才智。",
+            "mobilized": "为鼓励科学文艺创作繁荣，凡向{AUTHORITY}登记存样之文学、艺术与学术著作，均依法受署名权与合理稿酬收益权保护；坚决查处盗版翻印与剽窃他人心血之不法书商，让优秀文化成果惠及广大{SUBJECT}。"
+          }
+        },
+        {
+          "stage": 2,
+          "when": {
+            "all_techs": [
+              "romanticism"
+            ],
+            "any_techs": [
+              "empiricism",
+              "realism",
+              "camera"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": 50,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随实证学术、摄影版画兴起与古迹保护意识觉醒而修订",
+          "titles": {
+            "modern": "视觉著作权与古迹文物保护法",
+            "classical": "图影版权暨古迹文物保存律",
+            "solemn": "图影著作与历史古迹保存法典",
+            "mobilized": "文化版权与国家文物保护大法"
+          },
+          "clauses": {
+            "modern": "著作权保护范围依法扩展至科学图表、雕塑版画、地图及摄影底片作品；境内具有重大历史与艺术价值之古建筑、碑刻及出土文物均由{AUTHORITY}分级列册保护，严禁私自盗掘、拆毁或未经核准携运出境。",
+            "classical": "凡科学图谱、镌刻版画、舆图及照相玻璃底片，均比照典籍一律享法定版权保护；境内历代名胜古迹、金石碑碣与出土重器悉由{AUTHORITY}造册护守，严禁私掘古墓、拆卖古物或擅携珍品出洋，违者从重治罪。",
+            "solemn": "著作权法典现延及科学图谱、版画雕塑与摄影作品，一体禁绝盗仿；凡{COUNTRY}境内承载先人记忆之古建、碑刻及珍贵遗物，统由{AUTHORITY}登记护持，严禁盗掘毁坏或私运出境，违令者依法严惩。",
+            "mobilized": "著作权保护全面覆盖科学制图、雕塑与摄影等现代创作成果；同时确立历史文化遗产归国家统筹守护原则，各级{AUTHORITY}严密登记管护古迹与出土文物，严厉打击盗掘走私国宝行为，涵养{COUNTRY}文化根脉。"
+          }
+        },
+        {
+          "stage": 3,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "organized_sports",
+              "analytical_philosophy",
+              "film"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": 65,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随识字率高企、公共文体社团繁荣与国际文化交流深化而升级",
+          "titles": {
+            "modern": "公共图书馆、体育社团与国际版权法",
+            "classical": "公立藏书、国民体育暨万国版权法典",
+            "solemn": "公共文体事业与国际版权宪章",
+            "mobilized": "全民文体普及与国际版权互惠法"
+          },
+          "clauses": {
+            "modern": "{GOVERNMENT}及地方{AUTHORITY}按人口规模统筹兴办免费公共图书馆、博物馆及民众体育场馆，依法规范各类职业与业余体育协会章程；基于对等国际公约，本国对缔约他国之图书、音乐与影片作品实行跨国版权互惠保护。",
+            "classical": "{GOVERNMENT}督同地方{AUTHORITY}广设官立藏书楼、博物院及公共较场以强民魄、开民智，凡民间体育会社悉依定章注册演赛；并本对等公约之义，与各缔约邦互相保护图书乐曲影戏版权，杜绝跨国盗印。",
+            "solemn": "{GOVERNMENT}与各辖区{AUTHORITY}着力兴办公立图书馆、博物院与公共体育场舍，并立章规范各业余及职业体育社团，以强健{SUBJECT}体魄德行；对外则循对等公约与友邦互认著作版权，共彰文明之信。",
+            "mobilized": "{GOVERNMENT}将公共图书馆、博物馆与群众体育场馆纳入城乡必备公用设施，积极扶持群众性体育社团发展，全面提升广大{SUBJECT}科学素养与体质；对外实行平等互惠的国际版权协作，推动{COUNTRY}文化走向世界。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "school_academic_charter",
+      "category": "education_media",
+      "name": "国民学制、师范与高等教育法系",
+      "stages": [
+        {
+          "stage": 1,
+          "when": {
+            "all_techs": [
+              "academia"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_no_schools"
+            ],
+            "min_inst": {
+              "institution_schools": 1
+            }
+          },
+          "trigger_zh": "随常设学务机构运作与初等学校规模扩大而制订学制法",
+          "titles": {
+            "modern": "初等学校规程与教员检定法",
+            "classical": "初等学堂章程暨教习检定律",
+            "solemn": "初等学塾规程与师资核验敕令",
+            "mobilized": "国民初等教育与师资管理条例"
+          },
+          "clauses": {
+            "modern": "凡开设初等学校者，须经{AUTHORITY}核准校舍安全、基础读写算术课程纲要及师生配额；任课教员须通过法定学识与品行检定并取得执教资格，严禁对在读学童施行危及身心健康之过度体罚，学务督学须定期巡校考评。",
+            "classical": "凡各埠城乡兴办初等蒙学堂者，须由{AUTHORITY}勘验学舍、核定读书习字算学课本，并造具学童名册备查；延聘教习均须考较文理品行发给执凭，务以循循善诱为本，严禁残酷拷责学童，由学务视学按期巡查。",
+            "solemn": "凡于{COUNTRY}境内兴设初等学校以教化{SUBJECT}子弟者，悉须经{AUTHORITY}核定校舍与读写算术课纲；执教先生须经学行核验发给凭照，严禁虐待苛责童蒙，各辖区学务督查须按季巡视考核办学实效。",
+            "mobilized": "教育乃{COUNTRY}强国固本之基，一切初等学校均须在{AUTHORITY}统筹下执行规范课程、合格校舍与持证教员制度；彻底革除旧塾体罚陋习，保障广大{SUBJECT}子弟接受系统读写与实用算术启蒙，定期接受公共督导。"
+          }
+        },
+        {
+          "stage": 2,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "empiricism",
+              "dialectics",
+              "philosophical_pragmatism"
+            ],
+            "min_gdp_pc": null,
+            "min_literacy": 50,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_no_schools"
+            ],
+            "min_inst": {
+              "institution_schools": 2
+            }
+          },
+          "trigger_zh": "随国民识字率过半与近代实业及高等教育扩张而全面升级",
+          "titles": {
+            "modern": "国民学制、职业教育与大学法",
+            "classical": "统定学制、实业暨大学堂法典",
+            "solemn": "全国学制、师范与大学宪章",
+            "mobilized": "现代国民教育与高等教育大法"
+          },
+          "clauses": {
+            "modern": "{COUNTRY}确立初等、中等及高等教育衔接之全国学制，设立专办师范院校培养合格师资并大力兴办农工商业技术学校；高等学校依章享有教学研究自主权，国家学位由{AUTHORITY}核定统一学术标准授予并设立寒门助学金。",
+            "classical": "{GOVERNMENT}钦定蒙学、中学、实业暨大学堂阶梯学制，广建师范学堂以育良师，并分设农工商矿专校以兴实用之学；大学堂依法设科评授学位，由{AUTHORITY}核定章程并筹设官费膏火，以拔寒门俊才。",
+            "solemn": "{GOVERNMENT}颁定贯通初等、中等、师范实业与高等大学之完整学制，统筹师资培养与格致实用技艺传授；各大学依宪章授业研学，国家学位由{AUTHORITY}统一审定标准，并设助学专款扶助聪颖贫寒之{SUBJECT}子弟。",
+            "mobilized": "{GOVERNMENT}建成初高衔接、职普并重之现代国民教育体系，大力兴办师范、工科实业学校与国立大学，打通基层{SUBJECT}子弟深造通道；学位授予与科研资助由{AUTHORITY}统一把关，源源不断为{COUNTRY}输送建设栋梁。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "commerce_weights_markets",
+      "category": "civil_labor_society",
+      "name": "度量衡、商事契约与物权法系",
+      "stages": [
+        {
+          "stage": 1,
+          "when": {
+            "all_techs": [
+              "manufacturies",
+              "urbanization"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随手工业工场集聚与城镇市集交易频密而制订基础商规",
+          "titles": {
+            "modern": "度量衡校验与市集交易条例",
+            "classical": "官校权衡暨市集平准律例",
+            "solemn": "度量衡核验与市集公道敕令",
+            "mobilized": "度量衡统一与市场交易条例"
+          },
+          "clauses": {
+            "modern": "凡城镇市集与作坊交易使用之尺、斗、秤等度量衡器具，均须定期呈交{AUTHORITY}比对标准母器并加盖检定印记；商贩须明码实称、诚信履约，凡私造大斗小秤、以次充好或恶意赖账者，依法没收伪器并责令双倍赔偿。",
+            "classical": "凡各市镇行铺交易行用之尺斗秤砝，均须按岁赴{AUTHORITY}校对官颁铁式、烙印为凭；商民买卖务须公平两愿、实称实价，倘有私造轻秤小斗、搀水掺杂以欺愚氓者，立将伪器毁弃并依市廛奸商律究罚。",
+            "solemn": "凡于{COUNTRY}城镇市集与工坊行用之度量衡器，皆须按期送交{AUTHORITY}校验标准并钤盖公印；商旅买卖须恪守公道实秤之义，凡使用伪器欺瞒、搀假售劣或背约负债者，一律没收器物并依法重惩赔损。",
+            "mobilized": "为保障城乡集市公平交易与广大{SUBJECT}日常生计，一切商用尺秤斗斛均须经{AUTHORITY}定期检定印证；严厉查处缺斤短两、掺假使伪与欺行霸市等不法行径，坚决维护诚实守信之市场交易秩序。"
+          }
+        },
+        {
+          "stage": 2,
+          "when": {
+            "all_techs": [
+              "manufacturies",
+              "currency_standards"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_traditionalism"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "随全国币制统一与传统经济转型而升级全国商事通则",
+          "titles": {
+            "modern": "统一度量衡与商事契约通则",
+            "classical": "划一度量衡暨商约清偿通例",
+            "solemn": "全国统一度量衡与商约法典",
+            "mobilized": "全国统一度量衡与经济合同法"
+          },
+          "clauses": {
+            "modern": "{COUNTRY}废除各地方歧异衡制，全面推行国家统一标准度量衡以畅通跨区商贸；凡大宗货物买卖、雇佣承揽及资财担保均须依法订立明确契约，债务清偿顺序与违约赔责由各地司法{AUTHORITY}依本通则一体裁断。",
+            "classical": "{GOVERNMENT}明令革除各省州县参差旧制，全国一律改行钦定标准权衡以利转运；凡大宗货易、包工承造及产业押借，均须立具清晰红白契约，遇有违约拖欠争讼，各地{AUTHORITY}悉按本通例秉公判结追偿。",
+            "solemn": "奉{GOVERNMENT}明令，革除各省旧俗参差衡器，全国一体遵行统一法定度量衡标准；凡跨区商贸买卖、承揽营造及资产担保，悉须订立明文契约并受{COUNTRY}法典护持，违约负债者由司法{AUTHORITY}依法强制清偿。",
+            "mobilized": "为打破地方割据壁垒、畅通全国统一大市场，{GOVERNMENT}全面推行国家标准度量衡与规范化经济合同制度；一切大宗购销、基建承揽与信贷担保均须订立书面契约并接受{AUTHORITY}监督，违约必究以保障经济高效运转。"
+          }
+        },
+        {
+          "stage": 3,
+          "when": {
+            "all_techs": [
+              "currency_standards"
+            ],
+            "any_techs": [
+              "joint_stock_companies",
+              "banking"
+            ],
+            "min_gdp_pc": 0.7,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_traditionalism"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "随近代民商流转深化与物权商标保护需求成熟而编纂法典",
+          "titles": {
+            "modern": "民商物权、商标与不动产登记法",
+            "classical": "民商物权、商标暨产契过户法典",
+            "solemn": "民商物权、商标与地契登记宪章",
+            "mobilized": "民商财产登记与公平交易大法"
+          },
+          "clauses": {
+            "modern": "凡土地房屋等不动产之买卖、继承及抵押，须向{AUTHORITY}办理产权登记过户方发生对抗第三人之效力；商号独创之注册商标依法享专用权，严禁仿冒牌号、虚假广告及欺诈缔约，全面确立近代债权物权明晰秩序。",
+            "classical": "凡田宅房地买卖典押及析产承继，皆须赴{AUTHORITY}验契税印、登入产册方为确据，以杜一产两卖之弊；各商号创用牌记呈准注册后即享专有之权，严禁奸商影射冒牌以乱商信，违者封货赔损并从严究办。",
+            "solemn": "凡田产楼宇等不动产之移转、抵押与承继，均须向{AUTHORITY}登记入册方具确凿法效，彻底绝息争产讼端；各商号依法注册之牌记商标受排他保护，严禁仿冒伪造与欺诈缔约，以确立清晰稳固之民商法序。",
+            "mobilized": "{COUNTRY}全面建立不动产统一产权登记与注册商标保护制度，有效杜绝一房多卖、伪冒名牌与商业欺诈行为；各级{AUTHORITY}依法维护合法财产权益与公平交易环境，严惩囤积居奇与坑害{SUBJECT}之不法商贩。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "agrarian_tenancy_contract",
+      "category": "civil_labor_society",
+      "name": "农地契约、地籍与水利法系",
+      "stages": [
+        {
+          "stage": 1,
+          "when": {
+            "all_techs": [
+              "enclosure"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_serfdom",
+              "law_collectivized_agriculture"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "随人身依附解除与近代农地租赁耕作契约化而制订",
+          "titles": {
+            "modern": "农地承佃与田契登记法",
+            "classical": "田亩租佃契约暨过户定例",
+            "solemn": "农地承佃与田产契约敕令",
+            "mobilized": "农地租佃规范与耕农权益法"
+          },
+          "clauses": {
+            "modern": "农地出租人与承佃农户须依法订立书面租佃契约，载明田亩四至、租期、定额地租及荒年减免成例，并报辖区{AUTHORITY}备查；凡农户依约按期纳租者，地主不得无故中途夺佃或擅加契外苛杂劳役，农田纠纷依法调解审断。",
+            "classical": "凡田主招佃承耕，必立明文租约并赴{AUTHORITY}验明田界亩数，详定租额年限及水旱歉收酌减之规；佃户按季完租无亏者，田主不得任意撤佃换耕，亦禁于正租之外勒索无名杂派差役，以安农功而息乡讼。",
+            "solemn": "凡农地领主与自由佃农缔结耕作之约，悉须立具书面田契载明亩数、租额、年限及荒歉减租定例并呈{AUTHORITY}存案；凡依约耕作完租之{SUBJECT}，其耕作期权受法护持，严禁擅增苛捐或无故驱逐。",
+            "mobilized": "为切实保护自由耕作农民免遭旧式盘剥，一切农地租佃均须订立规范书面契约并向{AUTHORITY}备案，明确租额上限与灾年减免办法；严禁地主擅加额外劳役、私设刑罚或任意夺佃，维护广大乡村{SUBJECT}安居乐业。"
+          }
+        },
+        {
+          "stage": 2,
+          "when": {
+            "all_techs": [
+              "enclosure"
+            ],
+            "any_techs": [
+              "banking",
+              "postal_savings"
+            ],
+            "min_gdp_pc": 0.6,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_serfdom"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "随近代金融下乡与农田水利地籍精细化管理而修订升级",
+          "titles": {
+            "modern": "地籍测绘、农田水利与农贷法",
+            "classical": "鱼鳞地籍、水利公约暨农贷律",
+            "solemn": "全国地籍测绘、水利与农贷法典",
+            "mobilized": "现代地籍水利与农村信贷扶助法"
+          },
+          "clauses": {
+            "modern": "{GOVERNMENT}组织专业测绘人员编绘全国精准地籍图册以定界址税基，并建立跨乡灌溉渠堰联管公约，严禁上游私筑暗坝断绝下游农水；合法银行与邮政储汇机构得依本法开办低息农具种子抵押贷款，严禁高利贷盘剥农户。",
+            "classical": "{GOVERNMENT}委官按新法丈量绘造精确地籍图册，永息阡陌争界之端；各乡共引之河渠堰坝立定轮灌公约，严禁强宗大姓独占水利，同时准官商银行及邮储局开办低息农贷以济春耕青黄不接，严禁重利盘剥吞田。",
+            "solemn": "{GOVERNMENT}统筹丈量编绘精准地籍图册，明定疆界田赋并立章共管跨区灌溉水利，严禁强梁截水害农；同时核准正规金融与邮政储金机构向农家发放低息农资贷款，由{AUTHORITY}严厉查禁盘剥乡村{SUBJECT}之高利贷。",
+            "mobilized": "{GOVERNMENT}全面完成科学地籍测绘并统筹兴修跨区农田水利工程，确立公平轮灌公约以防旱涝成灾；国家银行与合作信用社广泛投放低息农业生产贷款，彻底铲除农村高利贷毒瘤，大力振兴{COUNTRY}现代农业。"
+          }
+        },
+        {
+          "stage": 3,
+          "when": {
+            "all_techs": [],
+            "any_techs": [
+              "socialism",
+              "corporatism",
+              "macroeconomics"
+            ],
+            "min_gdp_pc": 1.1,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_serfdom"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "随现代农业协作化与国家粮食平准调节机制成型而升级",
+          "titles": {
+            "modern": "农业合作社与国家粮食储备法",
+            "classical": "农事合作社暨常平粮储法典",
+            "solemn": "农业合作社与国库平准粮储宪章",
+            "mobilized": "现代农业合作与国家粮储大法"
+          },
+          "clauses": {
+            "modern": "农户得依法组建产销、农机共用及信用合作社，享受{AUTHORITY}登记核准与税费扶持；{GOVERNMENT}设立国家平准粮仓与农产品分级检验制度，于丰年按保护价收储余粮、荒年平价抛售调剂，平抑粮价剧烈震荡。",
+            "classical": "准各乡农家联立产销、农器及信用合作社，呈由{AUTHORITY}注册并酌予免税嘉奖；{GOVERNMENT}重兴新式常平义仓并定粮谷品级验法，丰岁平价广收以防谷贱伤农，歉年开仓平粜以济民食，永固国本。",
+            "solemn": "各地耕农得依法结成农具共用、产销互助之农业合作社，受{GOVERNMENT}法典庇护与税赋减免；同时建置全国平准储备粮仓，由{AUTHORITY}于丰年收购稳价、灾年平粜济民，确保粮价安稳而{SUBJECT}无饥馑之虞。",
+            "mobilized": "{GOVERNMENT}大力扶植农村产销、农机与信用合作社走上集约化道路，统一推行农产品分级检疫与国家平准粮储制度；丰年以保护价托底收粮、灾年迅速调拨稳价，彻底消除中间商囤积盘剥，端牢{COUNTRY}粮食饭碗。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "labor_arbitration_compensation",
+      "category": "civil_labor_society",
+      "name": "劳工契约、工伤赔偿与社会保险法系",
+      "stages": [
+        {
+          "stage": 1,
+          "when": {
+            "all_techs": [
+              "labor_movement"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_serfdom",
+              "law_slave_trade",
+              "law_debt_slavery"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "随近代劳工运动兴起与工业雇佣关系普及而制订基础劳工法",
+          "titles": {
+            "modern": "雇佣契约与工伤赔偿法",
+            "classical": "厂矿雇工契约暨伤恤定例",
+            "solemn": "劳工雇佣契约与工伤抚恤敕法",
+            "mobilized": "劳动雇佣规范与工伤保障法令"
+          },
+          "clauses": {
+            "modern": "凡厂矿、铁路及商号雇佣劳动{SUBJECT}，须明定工薪结算周期并以法定通货按期足额发放，严禁以高价代用券或无故罚扣克扣工资；受雇人员在岗作业因公致伤致残或殉职者，雇主须依法承担医疗救治及定额伤亡抚恤赔偿责任。",
+            "classical": "凡厂矿车船商号雇觅工匠力役，必明订工值日期、悉以正币按期如数给付，严禁发给私票折抵或藉端苛扣；倘工役在厂执役因公伤残殒命，厂主须照本例支付医费并厚给抚恤，违者由{AUTHORITY}押追罚办。",
+            "solemn": "凡工矿坊局及商社雇佣{SUBJECT}劳作，皆须明立雇约、按期以法币足额给薪，严禁强发代用票券或非法克扣；受雇者因公负伤致残或身故者，雇主须依本法承担医治与抚恤赔偿，由各辖区{AUTHORITY}严督落实。",
+            "mobilized": "为维护一线劳动{SUBJECT}基本尊严，一切用人单位须按期以法定货币足额发放工资，彻底取缔高价厂票盘剥与恶意克扣；凡因工伤残或殉职者，厂方须依法全额承担医疗与抚恤补偿，各级{AUTHORITY}坚决追责违章雇主。"
+          }
+        },
+        {
+          "stage": 2,
+          "when": {
+            "all_techs": [
+              "labor_movement"
+            ],
+            "any_techs": [
+              "socialism",
+              "corporatism",
+              "political_agitation"
+            ],
+            "min_gdp_pc": 0.9,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [],
+            "exclude_laws": [
+              "law_serfdom",
+              "law_slave_trade"
+            ],
+            "min_inst": {}
+          },
+          "trigger_zh": "随大型工业劳资矛盾凸显与集体谈判实践成熟而修订升级",
+          "titles": {
+            "modern": "劳资调解仲裁与工时休息法",
+            "classical": "劳资公断调处暨工时休沐律",
+            "solemn": "劳资仲裁调解与工时规程法典",
+            "mobilized": "劳动集体合同与劳资仲裁大法"
+          },
+          "clauses": {
+            "modern": "{GOVERNMENT}于各工业区设立常设劳资调解与仲裁委员会，依法受理集体合同争议、无理解雇申诉及薪酬纠纷；法定明确各行业标准日工时、加班加薪倍率和每周带薪休假底线，严禁雇主报复依法申诉之劳动{SUBJECT}。",
+            "classical": "{GOVERNMENT}于工矿繁盛各埠特设劳资公断局，秉公调处工潮、薪资争执及无故辞退诸案；明定每日做工定限、逾时加给工值及休沐定例，凡厂主报复申诉工匠或违限强迫苦役者，由{AUTHORITY}依法重罚惩戒。",
+            "solemn": "{GOVERNMENT}责成各工业辖区设立常设劳资仲裁庭，公允调解集体雇约、薪酬与解雇纷争，以维百业和睦；依法核定每日工时上限、加班加薪及定例休假，凡违令苛役或打击报复申诉{SUBJECT}者由{AUTHORITY}严惩。",
+            "mobilized": "国家在各工矿重镇普遍设立劳资仲裁与监督机构，全面推行集体劳动合同、法定工时上限、加班补偿与定期休假制度；严厉查处无理解雇及报复维权工人行为，统筹保障生产有序推进与广大劳动{SUBJECT}切身权益。"
+          }
+        },
+        {
+          "stage": 3,
+          "when": {
+            "all_techs": [
+              "labor_movement"
+            ],
+            "any_techs": [
+              "macroeconomics",
+              "corporatism",
+              "socialism"
+            ],
+            "min_gdp_pc": 1.6,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_worker_protections",
+              "law_old_age_pension",
+              "law_wage_subsidies",
+              "law_public_health_insurance"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随现代福利制度确立与人均经济实力跃升而建成综合社保法",
+          "titles": {
+            "modern": "现代社会保险与职业年金法",
+            "classical": "国民社会保险暨养老恤金法典",
+            "solemn": "国民社会保险与职业保障宪章",
+            "mobilized": "全民社会保险与劳动保障大法"
+          },
+          "clauses": {
+            "modern": "{COUNTRY}建立由财政补助、雇主缴纳及个人分担共同筹资之全国社会保险基金，依法统筹涵盖工伤、疾病医疗、失业救济及老年退休年金；社保基金实行专户独立审计监管，任何机构不得挪用，确保全体{SUBJECT}老有所养、病有所医。",
+            "classical": "{GOVERNMENT}统筹国库拨款、厂主捐资与工役积存，置立全国社会保险公库，分设工伤、疾疫、失业与养老诸项恤金；公库银钱归{AUTHORITY}专账稽核，严禁挪移他用，务使境内劳苦{SUBJECT}少壮安业、垂老无忧。",
+            "solemn": "{GOVERNMENT}汇聚公库拨款、雇主分担及个人缴存，建置全国统一社会保险体系，统括工伤医护、失业扶助与退休养老年金；专款由{AUTHORITY}独立核查守护，绝不容擅自挪作他途，以全{COUNTRY}抚恤民生之大德。",
+            "mobilized": "{COUNTRY}建成涵盖工伤、医疗、失业与老年退休之全民社会保险安全网，由财政、企业与个人合理统筹筹资，实行严格专户管理与公开审计；彻底解除广大劳动{SUBJECT}后顾之忧，让工业化硕果普惠全体民众。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "family_womens_property",
+      "category": "civil_labor_society",
+      "name": "婚姻家庭与妇女财产权法系",
+      "stages": [
+        {
+          "stage": 1,
+          "when": {
+            "all_techs": [],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_women_in_the_workplace",
+              "law_women_own_property",
+              "law_womens_suffrage"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随妇女步入近代职场与家庭民事权益受基本法承认而制订",
+          "titles": {
+            "modern": "妇女就业保障与婚姻财产契约法",
+            "classical": "妇女从业保障暨婚产契约章程",
+            "solemn": "妇女执业护持与婚产敕法",
+            "mobilized": "妇女平等就业与婚姻权益条例"
+          },
+          "clauses": {
+            "modern": "凡受雇于工场、商行及公私机构之女性{SUBJECT}，其合法劳动报酬依法归本人支配，雇主不得因婚孕无故克扣薪资或非法辞退；缔结婚姻须经双方具名登记并可依法订立婚产契约，严禁强迫包办婚姻及家庭暴力虐待行为。",
+            "classical": "凡赴厂局商肆及公署执业谋生之妇女，其所挣工值薪俸均归本人掌管，东家不得藉婚嫁产育无故苛扣逐黜；男女嫁娶悉须禀报{AUTHORITY}立契登记，准议婚产归属，严禁逼嫁典妻及肆行殴虐，违者依律严办。",
+            "solemn": "凡于工坊、商肆与公署受雇劳作之女性{SUBJECT}，其应得薪酬受法护持、归本人自主支配，严禁因婚育无故克扣解雇；婚姻缔结须经双方具名登记并受法律认可，严禁强逼婚配与家暴凌虐，违令者由{AUTHORITY}依法惩处。",
+            "mobilized": "彻底打破束缚妇女走出家庭之陈旧枷锁，法律坚定保障女性{SUBJECT}平等就业、自主支配劳动所得及产期护持权益；全面推行自主婚姻登记，坚决取缔买卖包办婚姻与家庭虐待，激发广大妇女投身{COUNTRY}建设之伟力。"
+          }
+        },
+        {
+          "stage": 2,
+          "when": {
+            "all_techs": [
+              "feminism"
+            ],
+            "any_techs": [],
+            "min_gdp_pc": null,
+            "min_literacy": null,
+            "min_urban_lv": null,
+            "any_laws": [
+              "law_women_own_property",
+              "law_womens_suffrage"
+            ],
+            "exclude_laws": [],
+            "min_inst": {}
+          },
+          "trigger_zh": "随女权思潮深化与男女完全民事财产权平等确立而全面升级",
+          "titles": {
+            "modern": "妇女独立财产权与亲属平权法典",
+            "classical": "男女均产平权暨亲属法典",
+            "solemn": "男女独立产权与家庭平权宪章",
+            "mobilized": "彻底男女平等与婚姻家庭大法"
+          },
+          "clauses": {
+            "modern": "已婚及未婚女性{SUBJECT}与男性享有完全平等之独立民事行为能力，得自主持有、继承、抵押与处分名下不动产及金融资产，无需夫婿或父兄签押代决；夫妻对婚后共有财产与子女监护享有平等权利，离婚时依法公平析产并保障抚养义务。",
+            "classical": "无论已嫁未嫁之女性{SUBJECT}，在律法之前概与男子享有同等独立立契、承继、置产与典卖之全权，毋庸夫父代押；夫妻于婚后共置家产及子女抚教并享均等权责，离异之际由{AUTHORITY}依公平之义析产定抚。",
+            "solemn": "奉{COUNTRY}成文法典，女性{SUBJECT}不论婚否皆享完整独立之民事人格，得自主承继、持有并处分田产资财而无须男丁代署；夫妻就共同家产与子女监护权责均等，婚姻解除之际依法公允分产并严督子女抚养之责。",
+            "mobilized": "在民商、财产与家庭领域彻底实现男女完全平等，女性{SUBJECT}依法独立拥有、继承和处分一切财产并自由缔结合同，废除一切夫权父权附庸残余；夫妻平等享有共同财产权与子女抚育权，由{AUTHORITY}切实护持现代平等家庭秩序。"
+          }
+        }
+      ]
+    }
+  ]
+}

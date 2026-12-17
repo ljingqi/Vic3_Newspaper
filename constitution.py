@@ -81,6 +81,7 @@ _CN_NUM = ("", "一", "二", "三", "四", "五", "六", "七", "八", "九")
 _LEXICON_CACHE = None
 _STYLE_CACHE = {}
 _AMENDMENTS_CACHE = None
+_MINOR_LAWS_CACHE = None
 _OFFLINE_GROUP_CACHE = None
 
 _GUIDE_TO_LAWGROUP = {
@@ -148,9 +149,10 @@ def _offline_law_group_fallback():
 
 def clear_caches():
     """清空内存缓存 (便于离线测试与语料热重载)。"""
-    global _LEXICON_CACHE, _AMENDMENTS_CACHE
+    global _LEXICON_CACHE, _AMENDMENTS_CACHE, _MINOR_LAWS_CACHE
     _LEXICON_CACHE = None
     _AMENDMENTS_CACHE = None
+    _MINOR_LAWS_CACHE = None
     _STYLE_CACHE.clear()
 
 
@@ -200,6 +202,212 @@ def load_amendment_catalog():
             data = {}
     _AMENDMENTS_CACHE = data
     return data
+
+
+def load_minor_laws_catalog():
+    """读取社会与经济演变单行小法律语料库 (data/constitution/minor_laws.json)。"""
+    global _MINOR_LAWS_CACHE
+    if _MINOR_LAWS_CACHE is not None:
+        return _MINOR_LAWS_CACHE
+    path = os.path.join(_DATA_DIR, "minor_laws.json")
+    data = {"categories": [], "chains": []}
+    if os.path.isfile(path):
+        try:
+            with open(path, "r", encoding="utf-8") as fp:
+                raw = json.load(fp) or {}
+            if isinstance(raw, dict):
+                data = {
+                    "categories": list(raw.get("categories") or []),
+                    "chains": list(raw.get("chains") or []),
+                }
+        except Exception:
+            data = {"categories": [], "chains": []}
+    _MINOR_LAWS_CACHE = data
+    return data
+
+
+def _parse_literacy_pct(val):
+    if isinstance(val, (int, float)):
+        return float(val * 100.0) if 0.0 <= val <= 1.0 else float(val)
+    if isinstance(val, str):
+        s = val.strip().rstrip("%")
+        try:
+            return float(s)
+        except ValueError:
+            return None
+    return None
+
+
+def _extract_society_metrics(data):
+    """从 raw_<年>.json 或 snapshot_<年>.json 提取驱动单行小法律演进的社会经济指标。"""
+    data = data or {}
+    tech_keys = set(str(t) for t in (data.get("tech_keys") or []) if t)
+    active_laws = set(str(l) for l in (data.get("active_laws") or []) if l)
+    gdp = data.get("gdp")
+    gdp_f = float(gdp) if isinstance(gdp, (int, float)) and gdp > 0 else None
+    pop = data.get("total_population") or data.get("pop_total")
+    if not isinstance(pop, (int, float)):
+        p_raw = data.get("pop")
+        pop = p_raw if isinstance(p_raw, (int, float)) else None
+    pop_f = float(pop) if isinstance(pop, (int, float)) and pop > 0 else None
+    gdp_pc = round(gdp_f / pop_f, 4) if (gdp_f and pop_f) else None
+    lit = _parse_literacy_pct(data.get("literacy"))
+    max_urban = data.get("max_urban_lv")
+    if not isinstance(max_urban, (int, float)):
+        sf = data.get("state_facts") or {}
+        if isinstance(sf, dict) and sf:
+            lvs = [v.get("urban_lv") for v in sf.values()
+                   if isinstance(v, dict) and isinstance(v.get("urban_lv"), (int, float))]
+            max_urban = max(lvs) if lvs else None
+        else:
+            max_urban = None
+    inst = data.get("institution_levels") or {}
+    if not isinstance(inst, dict):
+        inst = {}
+    return {
+        "tech_keys": tech_keys,
+        "active_laws": active_laws,
+        "gdp": gdp_f,
+        "pop_total": pop_f,
+        "gdp_pc": gdp_pc,
+        "literacy_pct": round(lit, 2) if lit is not None else None,
+        "max_urban_lv": int(max_urban) if isinstance(max_urban, (int, float)) else None,
+        "inst_levels": inst,
+    }
+
+
+def _match_minor_when(when, m):
+    """判定单行法某阶段的触发条件是否全部满足。"""
+    if not isinstance(when, dict):
+        return False
+    all_t = when.get("all_techs") or []
+    if any(t not in m["tech_keys"] for t in all_t):
+        return False
+    any_t = when.get("any_techs") or []
+    if any_t and not any(t in m["tech_keys"] for t in any_t):
+        return False
+    min_g = when.get("min_gdp_pc")
+    if min_g is not None:
+        if m["gdp_pc"] is None or m["gdp_pc"] < float(min_g):
+            return False
+    min_l = when.get("min_literacy")
+    if min_l is not None:
+        if m["literacy_pct"] is None or m["literacy_pct"] < float(min_l):
+            return False
+    min_u = when.get("min_urban_lv")
+    if min_u is not None:
+        if m["max_urban_lv"] is None or m["max_urban_lv"] < int(min_u):
+            return False
+    any_laws = when.get("any_laws") or []
+    if any_laws and not any(l in m["active_laws"] for l in any_laws):
+        return False
+    exc_laws = when.get("exclude_laws") or []
+    if exc_laws and any(l in m["active_laws"] for l in exc_laws):
+        return False
+    min_inst = when.get("min_inst") or {}
+    if isinstance(min_inst, dict):
+        for ik, lv in min_inst.items():
+            if (m["inst_levels"].get(ik) or 0) < int(lv):
+                return False
+    return True
+
+
+def _pick_register_text(mapping, style_id):
+    if isinstance(mapping, str):
+        return mapping
+    if not isinstance(mapping, dict):
+        return ""
+    if style_id in mapping:
+        return mapping[style_id]
+    reg = _style_register(style_id)
+    if reg in mapping:
+        return mapping[reg]
+    for fb in ("modern", "classical", "solemn", "mobilized"):
+        if fb in mapping:
+            return mapping[fb]
+    return next(iter(mapping.values()), "")
+
+
+def build_minor_laws(data, *, style_id=None, lex=None):
+    """按当年科技、经济与基本法状态，确定性求值并渲染全部生效的单行小法律。
+
+    返回: (minor_law_groups: list[dict], minor_law_count: int, society_metrics: dict)
+    """
+    cat = load_minor_laws_catalog()
+    metrics = _extract_society_metrics(data)
+    pub_metrics = {
+        "gdp": int(round(metrics["gdp"])) if metrics["gdp"] else None,
+        "pop_total": int(round(metrics["pop_total"])) if metrics["pop_total"] else None,
+        "gdp_pc": metrics["gdp_pc"],
+        "literacy_pct": metrics["literacy_pct"],
+        "max_urban_lv": metrics["max_urban_lv"],
+        "tech_count": len(metrics["tech_keys"]),
+    }
+    chains = cat.get("chains") or []
+    if not chains:
+        return [], 0, pub_metrics
+
+    if not style_id:
+        style_id = resolve_constitution_style(data)
+    if lex is None:
+        lex = resolve_constitution_lexicon(data, style_id=style_id)
+
+    cat_meta = {}
+    for c in (cat.get("categories") or []):
+        if isinstance(c, dict) and c.get("key"):
+            cat_meta[c["key"]] = {
+                "key": c["key"],
+                "title": c.get("title") or c["key"],
+                "order": int(c.get("order") or 99),
+            }
+
+    buckets = {}
+    total = 0
+    for ch in chains:
+        if not isinstance(ch, dict):
+            continue
+        stages = sorted(
+            (s for s in (ch.get("stages") or []) if isinstance(s, dict)),
+            key=lambda s: int(s.get("stage") or 0),
+            reverse=True,
+        )
+        matched = None
+        for st in stages:
+            if _match_minor_when(st.get("when"), metrics):
+                matched = st
+                break
+        if not matched:
+            continue
+        title_tmpl = _pick_register_text(matched.get("titles"), style_id)
+        clause_tmpl = _pick_register_text(matched.get("clauses"), style_id)
+        title = _safe_format(title_tmpl, lex).strip()
+        clause = _safe_format(clause_tmpl, lex).strip()
+        if clause and not clause.endswith(("。", "！", "？", "”")):
+            clause += "。"
+        ck = ch.get("category") or "other"
+        buckets.setdefault(ck, []).append({
+            "id": ch.get("id") or "",
+            "chain_name": ch.get("name") or "",
+            "stage": int(matched.get("stage") or 1),
+            "title": title,
+            "clause": clause,
+            "trigger_zh": str(matched.get("trigger_zh") or "").strip(),
+        })
+        total += 1
+
+    groups = []
+    for ck, items in sorted(
+        buckets.items(),
+        key=lambda kv: (cat_meta.get(kv[0], {}).get("order", 99), kv[0]),
+    ):
+        cm = cat_meta.get(ck) or {"key": ck, "title": ck, "order": 99}
+        groups.append({
+            "key": cm["key"],
+            "title": cm["title"],
+            "order": cm["order"],
+            "laws": items,
+        })
+    return groups, total, pub_metrics
 
 
 def format_zh_date(date_str):
@@ -864,7 +1072,7 @@ def build_constitution_groups(data):
 
 
 def build_constitution_payload(data):
-    """宪法悬浮窗与 constitution_<年>.json 的完整载荷。"""
+    """宪法专页与 constitution_<年>.json 的完整载荷 (含根本法、修正案融合与社会演变单行小法律)。"""
     import journal as _j
 
     groups, others, meta = build_constitution_groups(data)
@@ -882,6 +1090,13 @@ def build_constitution_payload(data):
                 "clause": law["clause"],
                 "amendments": law["amendments"],
             })
+    ams = [a for a in (data.get("active_amendments") or []) if isinstance(a, dict)]
+    lex_full = resolve_constitution_lexicon(
+        data, style_id=meta["style_id"], active_amendments=ams
+    )
+    minor_groups, minor_count, soc_metrics = build_minor_laws(
+        data, style_id=meta["style_id"], lex=lex_full
+    )
     off_langs = data.get("official_languages") or []
     off_lang_zh = [x["zh"] for x in off_langs if isinstance(x, dict) and x.get("zh")]
     return {
@@ -898,6 +1113,78 @@ def build_constitution_payload(data):
         "groups": groups,
         "chapters": chapters,
         "other_amendments": others,
+        "minor_law_count": minor_count,
+        "minor_law_groups": minor_groups,
+        "society_metrics": soc_metrics,
     }
+
+
+def _rebuild_session_constitutions(session_dir):
+    """基于会话 data/raw_<年>.json (辅以 snapshot_<年>.json 的 state_facts) 重建全部 constitution_<年>.json。"""
+    import journal as _j
+
+    data_dir = os.path.join(session_dir, "data")
+    if not os.path.isdir(data_dir):
+        return 0
+    count = 0
+    for fn in sorted(os.listdir(data_dir)):
+        m = re.fullmatch(r"raw_(\d{4})\.json", fn)
+        if not m:
+            continue
+        yr = m.group(1)
+        raw_path = os.path.join(data_dir, fn)
+        try:
+            with open(raw_path, "r", encoding="utf-8") as fp:
+                d = json.load(fp)
+        except Exception:
+            continue
+        if not isinstance(d, dict) or not d.get("active_laws"):
+            continue
+        # 补齐 state_facts (若 raw 未带则从同年份 snapshot 读取, 供城镇化等级门控)
+        if "max_urban_lv" not in d and "state_facts" not in d:
+            snap_path = os.path.join(data_dir, f"snapshot_{yr}.json")
+            if os.path.isfile(snap_path):
+                try:
+                    with open(snap_path, "r", encoding="utf-8") as sfp:
+                        sd = json.load(sfp) or {}
+                    if isinstance(sd.get("state_facts"), dict):
+                        d["state_facts"] = sd["state_facts"]
+                except Exception:
+                    pass
+        if _j.write_constitution_json(d, data_dir):
+            count += 1
+    return count
+
+
+def _cli():
+    import sys
+    args = sys.argv[1:]
+    if not args or args[0] != "rebuild":
+        print("用法: python constitution.py rebuild [国家名 ... | --all]")
+        return 1
+    out_root = os.path.join(_ROOT, "output")
+    targets = args[1:]
+    if not targets or "--all" in targets:
+        folders = sorted(
+            d for d in os.listdir(out_root)
+            if os.path.isdir(os.path.join(out_root, d))
+        ) if os.path.isdir(out_root) else []
+    else:
+        folders = targets
+    total = 0
+    for name in folders:
+        sdir = os.path.join(out_root, name)
+        if not os.path.isdir(sdir):
+            print(f"跳过不存在的会话目录: {name}")
+            continue
+        n = _rebuild_session_constitutions(sdir)
+        print(f"[{name}] 重建宪法 JSON {n} 份")
+        total += n
+    print(f"完成，共重建 {total} 份 constitution_<年>.json")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(_cli())
 
 

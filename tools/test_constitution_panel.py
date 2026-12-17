@@ -279,6 +279,50 @@ def main():
     check("第二修正案 display_kind=article", am_2a["display_kind"], "article")
     check("第二修正案中文日期", am_2a["added_date_zh"], "1791年12月15日")
 
+    # 8. 社会与经济演变单行小法律库 (minor_laws.json) 与演进求值回归
+    ml_cat = constitution.load_minor_laws_catalog()
+    check("单行小法律 6 大领域齐全", len(ml_cat.get("categories") or []), 6)
+    ml_chains = ml_cat.get("chains") or []
+    check("单行小法律法系>=18", len(ml_chains) >= 18, True)
+    slot_wl = set(lex_cfg.get("slot_whitelist") or ())
+    bad_ml = []
+    for ch in ml_chains:
+        for st in ch.get("stages") or []:
+            for reg in ("modern", "classical", "solemn", "mobilized"):
+                t_txt = (st.get("titles") or {}).get(reg, "")
+                c_txt = (st.get("clauses") or {}).get(reg, "")
+                if not t_txt or not c_txt or not c_txt.endswith("。"):
+                    bad_ml.append((ch.get("id"), st.get("stage"), reg, "empty/no-period"))
+                for s in _re.findall(r"\{([A-Z_]+)\}", t_txt + " " + c_txt):
+                    if s not in slot_wl:
+                        bad_ml.append((ch.get("id"), st.get("stage"), reg, f"bad-slot:{s}"))
+    check("单行小法律全部阶段与4语域槽位合法", bad_ml, [])
+
+    tok_1836 = {
+        "year": 1836, "player": "德川幕府", "player_tag": "JAP", "govt": "幕府",
+        "govt_law": "law_monarchy", "dop_law": "law_bakufu", "women_law": "law_legal_guardianship",
+        "gdp": 11443247, "pop": 32308296, "literacy": "51.55%", "max_urban_lv": 3,
+        "institution_levels": {"institution_police": 1},
+        "tech_keys": ["urban_planning", "law_enforcement", "navigation", "manufacturies", "academia"],
+        "active_laws": ["law_monarchy", "law_bakufu", "law_serfdom", "law_traditionalism", "law_sakoku", "law_censorship"],
+    }
+    tok_1846 = dict(
+        tok_1836, year=1846, gdp=19343792, pop=35860222, literacy="63.28%", max_urban_lv=6,
+        tech_keys=tok_1836["tech_keys"] + [
+            "currency_standards", "stock_exchange", "cotton_gin",
+            "lathe", "paddle_steamer", "romanticism", "international_trade",
+        ],
+        active_laws=[
+            "law_monarchy", "law_bakufu", "law_tenant_farmers", "law_interventionism",
+            "law_free_trade", "law_migration_controls", "law_censorship",
+        ],
+    )
+    pl_tok36 = journal.constitution_payload(tok_1836)
+    pl_tok46 = journal.constitution_payload(tok_1846)
+    check("德川1836开局生效单行法>0", pl_tok36["minor_law_count"] > 0, True)
+    check("德川1846单行法随科技与经济发展显著增多",
+          pl_tok46["minor_law_count"] > pl_tok36["minor_law_count"], True)
+
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 

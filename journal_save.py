@@ -19915,6 +19915,11 @@ def build_journal_data(snap):
     data["political_movements"] = snap.get("political_movements") or []
     data["states"] = snap.get("states") or []
     data["state_decrees"] = snap.get("state_decrees") or []
+    _sf_map = snap.get("state_facts") or {}
+    _u_lvs = [v.get("urban_lv") for v in _sf_map.values()
+              if isinstance(v, dict) and isinstance(v.get("urban_lv"), (int, float))]
+    if _u_lvs:
+        data["max_urban_lv"] = int(max(_u_lvs))
     # 本国各州迁出记录: 移民动向逐条抽取具体流向 (迁出州→迁入地)
     data["migrations"] = snap.get("migrations") or []
     # 州 id → 州域/所有者/显示名: 供下一年解析已被运行时重排的旧 id
