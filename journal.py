@@ -4795,17 +4795,11 @@ def _family_roster(data, fi, role):
             "children": children}
 
 
-def _family_budget_lines(fi, unit, rate=None, laws=None):
-    """受访家庭账本 (新口径): 人均率 × 家庭构成。
-    户主 1 劳动力; 配偶是否计入劳动力由女权法律决定 (默认受抚养);
-    子女 N 计入受抚养。妇女默认属受抚养人口, 故受抚养数 = 子女 + (妻不工作)。
-    只列出该家庭实际存在的收入/支出分项 (零值不显示);
-    分项人数已在群体规模/家庭构成行说明, 这里不再重复;
-    支出按「劳动力人数」口径, 唯人头税按总人口 (实采校验)。
-    rate 提供时金额按汇率换算为主辅币格式 (format_money)。"""
+def _household_budget_amounts(fi):
+    """按户均同分母口径计算家庭月收支各项金额 (忠于存档原始收支比例)。
+    工资、眷属收入、工坊合股分成、分红与全部支出均按劳动力户均率 × 户内劳动力数折算，
+    消除随机子女数 (5~7口) 相对存档原 1:3 抚养比对眷属收入的人为放大。"""
     r = fi.get("budget_rates") or {}
-    if not r:
-        return []
     n = int(fi.get("children_count") or 0)
     wife_works = bool(fi.get("wife_works"))
     workers = 1 + (1 if wife_works else 0)
@@ -4813,40 +4807,83 @@ def _family_budget_lines(fi, unit, rate=None, laws=None):
     pop = workers + deps
 
     def _amt(key, denom):
-        return (r.get(key) or 0) * denom
+        return (r.get(key) or 0.0) * denom
+
+    wage = _amt("wage", workers)
+    if "dependent_per_worker" in r:
+        dep_inc = _amt("dependent_per_worker", workers)
+    else:
+        _wf = fi.get("workforce")
+        _dep = fi.get("dependents")
+        _ratio = (_dep / _wf) if (_wf and _dep and _wf > 0) else min(deps, 3)
+        dep_inc = _amt("dependent", _ratio * workers)
+    welf = _amt("welfare", workers)
+    wp_share = _amt("workplace_share", workers)
+    inv = _amt("dividends", workers)
+    _econ_cls = fi.get("economic_class")
+    if inv > 1e-9:
+        if _econ_cls == "lower_class":
+            inv = 0.0
+        elif _econ_cls is None and fi.get("pop_type") in (
+            "clerks", "laborers", "machinists", "peasants", "slaves", "soldiers"
+        ):
+            inv = 0.0
+    sub = _amt("subsistence", workers)
+    oth = _amt("other", workers)
+    tr = _amt("transfers", workers)
+    total_inc = wage + dep_inc + welf + wp_share + inv + sub + oth + tr
+
+    goods = _amt("goods", workers)
+    itax = _amt("income_tax", workers)
+    ctax = _amt("consumption_tax", workers)
+    dtax = _amt("dividend_tax", workers)
+    if "poll_tax_per_worker" in r:
+        ptax = _amt("poll_tax_per_worker", workers)
+    else:
+        ptax = _amt("poll_tax", pop)
+    total_exp = goods + itax + ctax + dtax + ptax
+    return {
+        "workers": workers, "deps": deps, "pop": pop,
+        "wage": wage, "dep_inc": dep_inc, "welf": welf,
+        "wp_share": wp_share, "inv": inv, "sub": sub, "oth": oth, "tr": tr,
+        "total_inc": total_inc,
+        "goods": goods, "itax": itax, "ctax": ctax, "dtax": dtax, "ptax": ptax,
+        "total_exp": total_exp, "bal": total_inc - total_exp,
+    }
+
+
+def _family_budget_lines(fi, unit, rate=None, laws=None):
+    """受访家庭账本: 按户均同分母率 × 户内劳动力数折算 (忠于存档原值比例)。
+    只列出该家庭实际存在的收入/支出分项 (零值不显示);
+    rate 提供时金额按汇率换算为主辅币格式 (format_money)。"""
+    r = fi.get("budget_rates") or {}
+    if not r:
+        return []
+    b = _household_budget_amounts(fi)
+    pop = b["pop"]
 
     def _m(v):
         return format_money(v, unit, rate)
 
     inc_items = []
-    wage = _amt("wage", workers)
-    if wage > 1e-9:
-        inc_items.append(f"工资约{_m(wage)}")
-    dep_inc = _amt("dependent", deps)
-    if dep_inc > 1e-9:
-        inc_items.append(f"眷属收入约{_m(dep_inc)}")
-    welf = _amt("welfare", workers)
-    if welf > 1e-9:
+    if b["wage"] > 1e-9:
+        inc_items.append(f"工资约{_m(b['wage'])}")
+    if b["wp_share"] > 1e-9:
+        inc_items.append(f"合股分成约{_m(b['wp_share'])}")
+    if b["dep_inc"] > 1e-9:
+        inc_items.append(f"眷属收入约{_m(b['dep_inc'])}")
+    if b["welf"] > 1e-9:
         welf_label, _ = welfare_labels(fi.get("welfare_law"))
-        inc_items.append(f"{welf_label}约{_m(welf)}")
-    # 下层阶级一律不显示分红/投资收入 (穷 pop 没有钱投资),
-    # 金额同时从收入总额中扣除, 明细与合计保持一致。
-    inv = _amt("dividends", workers)
-    if inv > 1e-9:
-        if fi.get("social_class") == "lower_class":
-            inv = 0.0
-    if inv > 1e-9:
-        inc_items.append(f"分红/投资约{_m(inv)}")
-    sub = _amt("subsistence", workers)
-    if sub > 1e-9:
-        inc_items.append(f"自给收入约{_m(sub)}")
-    oth = _amt("other", workers)
-    if oth > 1e-9:
-        inc_items.append(f"其他收入约{_m(oth)}")
-    tr = _amt("transfers", workers)
-    if tr > 1e-9:
-        inc_items.append(f"政府转移支付约{_m(tr)}")
-    total_inc = wage + dep_inc + welf + inv + sub + oth + tr
+        inc_items.append(f"{welf_label}约{_m(b['welf'])}")
+    if b["inv"] > 1e-9:
+        inc_items.append(f"分红/投资约{_m(b['inv'])}")
+    if b["sub"] > 1e-9:
+        inc_items.append(f"自给收入约{_m(b['sub'])}")
+    if b["oth"] > 1e-9:
+        inc_items.append(f"其他收入约{_m(b['oth'])}")
+    if b["tr"] > 1e-9:
+        inc_items.append(f"政府转移支付约{_m(b['tr'])}")
+    total_inc = b["total_inc"]
     L = []
     if inc_items:
         L.append(f"- 家庭月收入：约{_m(total_inc)}"
@@ -4855,32 +4892,24 @@ def _family_budget_lines(fi, unit, rate=None, laws=None):
         L.append(f"- 家庭月收入：约{_m(total_inc)}")
 
     exp_items = []
-    goods = _amt("goods", workers)
-    if goods > 1e-9:
-        exp_items.append(f"商品消费约{_m(goods)}")
-    itax = _amt("income_tax", workers)
-    if itax > 1e-9:
-        exp_items.append(f"所得税约{_m(itax)}")
-    ctax = _amt("consumption_tax", workers)
-    if ctax > 1e-9:
-        exp_items.append(f"消费税约{_m(ctax)}")
-    dtax = _amt("dividend_tax", workers)
-    if dtax > 1e-9:
-        exp_items.append(f"红利税约{_m(dtax)}")
-    ptax = _amt("poll_tax", pop)
-    if ptax > 1e-9:
-        exp_items.append(f"人头税约{_m(ptax)}")
-    total_exp = goods + itax + ctax + dtax + ptax
+    if b["goods"] > 1e-9:
+        exp_items.append(f"商品消费约{_m(b['goods'])}")
+    if b["itax"] > 1e-9:
+        exp_items.append(f"所得税约{_m(b['itax'])}")
+    if b["ctax"] > 1e-9:
+        exp_items.append(f"消费税约{_m(b['ctax'])}")
+    if b["dtax"] > 1e-9:
+        exp_items.append(f"红利税约{_m(b['dtax'])}")
+    if b["ptax"] > 1e-9:
+        exp_items.append(f"人头税约{_m(b['ptax'])}")
+    total_exp = b["total_exp"]
     if exp_items:
         L.append(f"- 家庭月支出：约{_m(total_exp)}"
                  "（" + "、".join(exp_items) + "）")
     else:
         L.append(f"- 家庭月支出：约{_m(total_exp)}")
-    bal = total_inc - total_exp
+    bal = b["bal"]
     if bal < 0:
-        # 游戏内高生活水平人群的消费由积蓄支撑 (财富机制): 结余为负时
-        # 只写一行「月度结余 + 缺口成因」, 数字只出现一次, 避免
-        # 「月度结余约-1比索45分」与「收支缺口约1比索45分」两行重复。
         wealth = fi.get("wealth")
         if isinstance(wealth, (int, float)) and wealth >= 15:
             L.append(f"- 月度结余：约{_m(bal)}（收支缺口，"
@@ -4910,29 +4939,14 @@ def _household_tension_lines(fi, unit, rate=None):
     wealth = fi.get("wealth")
     r = fi.get("budget_rates") or {}
     if r and isinstance(sol, (int, float)):
-        n = int(fi.get("children_count") or 0)
-        wife_works = bool(fi.get("wife_works"))
-        workers = 1 + (1 if wife_works else 0)
-        deps = n + (0 if wife_works else 1)
-        pop = workers + deps
-
-        def _amt(key, denom):
-            return (r.get(key) or 0) * denom
+        b = _household_budget_amounts(fi)
 
         def _m(v):
             return format_money(v, unit, rate)
 
-        inv = _amt("dividends", workers)
-        if inv > 1e-9 and fi.get("social_class") == "lower_class":
-            inv = 0.0
-        total_inc = (_amt("wage", workers) + _amt("dependent", deps)
-                     + _amt("welfare", workers) + inv
-                     + _amt("subsistence", workers) + _amt("other", workers)
-                     + _amt("transfers", workers))
-        total_exp = (_amt("goods", workers) + _amt("income_tax", workers)
-                     + _amt("consumption_tax", workers)
-                     + _amt("dividend_tax", workers) + _amt("poll_tax", pop))
-        bal = total_inc - total_exp
+        inv = b["inv"]
+        total_inc = b["total_inc"]
+        bal = b["bal"]
         if sol < 15:
             if bal >= 0 and total_inc > 1e-9 and (bal / total_inc) < 0.12:
                 L.append(

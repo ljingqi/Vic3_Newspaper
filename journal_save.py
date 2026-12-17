@@ -5278,6 +5278,7 @@ def _pop_budget_rates(wb, wf, dep):
         "wage": _slot_rate(0, wf_f),
         "subsistence": _slot_rate(1, wf_f),
         "dependent": _slot_rate(2, dep_f),
+        "dependent_per_worker": _slot_rate(2, wf_f),
         "welfare": _slot_rate(3, wf_f),
         "dividends": _slot_rate(4, wf_f),
         "other": _slot_rate(5, wf_f),
@@ -5287,6 +5288,7 @@ def _pop_budget_rates(wb, wf, dep):
         "consumption_tax": _exp_rate(12, wf_f),
         "dividend_tax": _exp_rate(11, wf_f),
         "poll_tax": _exp_rate(10, pop_f),
+        "poll_tax_per_worker": _exp_rate(10, wf_f),
     }
 
 
@@ -5362,25 +5364,30 @@ def _family_from_pop(pop, region_name, region_key=None, ig_slots=None,
     # 收入」 (股息率按阶级取 中产6%/上等9%, 19 世纪地方企业合理区间), 供
     # 报纸访谈账本行与投资行情联动 (journal.investment_outcome_lines) 使用。
     social_class = _pool_pop_class(pop)
-    # 方案D2 (2026-08-27): 下层阶级无论游戏数据如何一律不显示分红/投资收入
-    # (穷 pop 没有钱投资); 中上阶级保留真实或合成的分红/投资收入 (无科技门槛)。
-    if social_class == "lower_class":
+    econ_class = _economic_pop_class(pop) or social_class
+    # 经济阶层区分资本投资分红与劳工自持建筑的合股分成:
+    # 1) 按职业经济属性判定 (不受江户士农工商等身份层级把资本家/店主归入下层的影响);
+    # 2) 底层受雇职业(劳工/技工/职员等)在自持建筑获得的真实槽4收益保留为 workplace_share
+    #    (合股分成), 同时 dividends 置零以不触发股票投资行情。
+    if econ_class == "lower_class":
+        if budget_rates.get("dividends", 0.0) > 0:
+            budget_rates["workplace_share"] = budget_rates["dividends"]
         budget_rates["dividends"] = 0.0
     synthetic_dividend_yield = None
-    if social_class in ("middle_class", "upper_class") and budget_rates["dividends"] <= 0:
+    if econ_class in ("middle_class", "upper_class") and budget_rates["dividends"] <= 0:
         inc_rate = sum(v for k, v in budget_rates.items()
-                       if k in ("wage", "subsistence", "dependent",
+                       if k in ("wage", "subsistence", "dependent_per_worker",
                                 "welfare", "other", "transfers"))
         if inc_rate <= 0:
             # 无工资等收入的中上阶级 (如零收入的贵族): 按家底估算月收入率
             # (财富 × 年息率 ÷ 12 ÷ 劳动力), 使合成股息仍为正数。
             wealth = pop.get("wealth")
-            if isinstance(wealth, (int, float)) and wealth > 0 and wf_f > 0:
-                inc_rate = wealth * (52.0 / 12.0) / 100.0 / wf_f
+            if isinstance(wealth, (int, float)) and wealth > 0 and wf > 0:
+                inc_rate = wealth * (52.0 / 12.0) / 100.0 / wf
         if inc_rate > 0:
-            share = 0.08 if social_class == "middle_class" else 0.15
+            share = 0.08 if econ_class == "middle_class" else 0.15
             budget_rates["dividends"] = round(inc_rate * share, 4)
-            synthetic_dividend_yield = 6 if social_class == "middle_class" else 9
+            synthetic_dividend_yield = 6 if econ_class == "middle_class" else 9
     culture = culture_id_to_name(pop.get("culture")) if pop.get("culture") is not None else None
     # 本土判定: 该 pop 所在州域是否是其 culture 的 add_homeland
     culture_key = culture_id_to_key(pop.get("culture"))
@@ -5522,6 +5529,7 @@ def _family_from_pop(pop, region_name, region_key=None, ig_slots=None,
         "political_movements": mov_list,
         "food_security": food.get("state"),
         "social_class": social_class,
+        "economic_class": econ_class,
         "synthetic_dividend_yield": synthetic_dividend_yield,
     }
 
@@ -9765,8 +9773,10 @@ def _pool_investment_lines(snap, st_zh, pop_obj, seed_key):
         tag=snap.get("player_tag"))
     dividends = _pop_dividend_rate(pop_obj)
     yield_pct = None
-    cls = _pool_pop_class(pop_obj)
-    if dividends <= 0 and cls in ("middle_class", "upper_class"):
+    cls = _economic_pop_class(pop_obj) or _pool_pop_class(pop_obj)
+    if cls == "lower_class":
+        dividends = 0.0
+    elif dividends <= 0 and cls in ("middle_class", "upper_class"):
         wb = (pop_obj or {}).get("weekly_budget") or []
         wf = (pop_obj or {}).get("workforce")
         if isinstance(wf, (int, float)) and wf > 0:
@@ -9931,6 +9941,17 @@ def _pool_pop_class(obj):
     """存档 social_class 归一化为 lower/middle/upper_class;
     1.15 缺该字段时按职业与所属国社会阶层体系推断。"""
     return _infer_pop_social_class(obj)
+
+
+def _economic_pop_class(obj):
+    """按职业经济属性判定 lower/middle/upper_class (不受江户士农工商等身份层级影响),
+    用于区分金融投资分红与劳工自持工坊分成。"""
+    prof = (obj or {}).get("type")
+    if isinstance(prof, dict):
+        prof = prof.get("type")
+    if isinstance(prof, str) and prof in _DEFAULT_PROFESSION_CLASS:
+        return _DEFAULT_PROFESSION_CLASS[prof]
+    return None
 
 
 
@@ -11848,7 +11869,11 @@ def _pool_price_data(melted, snap, ctx, rnd, country, cid, data):
         # 家庭分项账本 (与人群采访同口径): 抽出该下层人群的月人均收支率,
         # 按代表家庭构成 (户主+配偶+子女) 折算成分项月收入/支出/结余。
         try:
+            _econ_cls = _economic_pop_class(o) or _pool_pop_class(o)
             _fi = {
+                "pop_type": o.get("type"),
+                "workforce": o.get("workforce"),
+                "dependents": o.get("dependents"),
                 "budget_rates": _pop_budget_rates(
                     o.get("weekly_budget") or [], o.get("workforce"),
                     o.get("dependents")),
@@ -11859,10 +11884,12 @@ def _pool_price_data(melted, snap, ctx, rnd, country, cid, data):
                 "sol": o.get("previous_quality_of_life"),
                 "wealth": o.get("wealth"),
                 "social_class": _pool_pop_class(o),
+                "economic_class": _econ_cls,
                 "consumption_goods": (prof.get("goods") if prof else []),
             }
-            # 方案D2: 下层阶级不显示分红/投资收入
-            if _fi.get("social_class") == "lower_class":
+            if _econ_cls == "lower_class":
+                if _fi["budget_rates"].get("dividends", 0.0) > 0:
+                    _fi["budget_rates"]["workplace_share"] = _fi["budget_rates"]["dividends"]
                 _fi["budget_rates"]["dividends"] = 0.0
             _fx = _fx_rate(snap, unit)
             _bl = _journal._family_budget_lines(
