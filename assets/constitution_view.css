@@ -1,0 +1,935 @@
+/* V3 Journal 宪法与法典演进专页 (assets/constitution_view.css)
+   参考法国官方公报法典网 Légifrance (Sommaire / Version en vigueur / Versions / ChronoLégi / Comparer)，
+   融合本阅读器羊皮纸与暗夜煤油灯双主题，全法条文本支持自由划选与一键复制。 */
+
+body.constitution-mode #stage {
+  max-width: 1380px;
+  margin: 18px auto 40px;
+  padding: 0 18px;
+}
+
+.lf-shell {
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+/* 仅交互按钮与导航栏禁用划选，正文/条文/沿革/对比全部开放自由复制 */
+.lf-ui-noselect,
+.lf-btn,
+.lf-tab-btn,
+.lf-sidebar-tools,
+.lf-badge,
+.lf-filter-chip {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.lf-selectable,
+.lf-article,
+.lf-article-body,
+.lf-clause,
+.lf-amend,
+.lf-amend-note,
+.lf-provenance,
+.lf-versions,
+.lf-chrono-card,
+.lf-diff-grid {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* ---- 顶部 Légifrance 公报眉栏 ---- */
+.lf-banner {
+  background: linear-gradient(180deg, #1d3658 0%, #152843 100%);
+  color: #f3ede0;
+  border: 1px solid #0f2036;
+  border-bottom: 3px solid var(--gold, #c8a24a);
+  border-radius: 5px;
+  padding: 18px 22px 14px;
+  box-shadow: 0 6px 20px rgba(24, 34, 52, 0.22);
+  margin-bottom: 16px;
+}
+
+body.theme-dark .lf-banner {
+  background: linear-gradient(180deg, #1f2e42 0%, #162130 100%);
+  border-color: #2c405a;
+}
+
+.lf-banner-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.lf-doc-head {
+  min-width: 260px;
+  flex: 1 1 420px;
+}
+
+.lf-doc-kicker {
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: #d6c394;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.lf-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 99px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.lf-status-pill.current {
+  background: rgba(52, 168, 102, 0.22);
+  color: #8bf0b4;
+  border: 1px solid rgba(102, 217, 148, 0.45);
+}
+
+.lf-status-pill.historic {
+  background: rgba(218, 165, 65, 0.22);
+  color: #f6d58e;
+  border: 1px solid rgba(235, 189, 98, 0.45);
+}
+
+.lf-doc-title {
+  font-family: "STKaiti", "KaiTi", "Songti SC", serif;
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: 2.5px;
+  color: #fffaf0;
+  line-height: 1.3;
+  margin: 2px 0 6px;
+}
+
+.lf-doc-meta {
+  font-size: 13px;
+  color: #d7dfeb;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.lf-doc-meta span {
+  white-space: nowrap;
+}
+
+.lf-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.lf-view-tabs {
+  display: inline-flex;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 5px;
+  padding: 3px;
+  gap: 3px;
+}
+
+.lf-tab-btn {
+  font: inherit;
+  font-size: 13.5px;
+  padding: 5px 13px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #dce4f0;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.lf-tab-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.lf-tab-btn.active {
+  background: var(--gold, #c8a24a);
+  color: #1f190e;
+  font-weight: 700;
+}
+
+.lf-btn {
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 11px;
+  border-radius: 4px;
+  border: 1px solid rgba(214, 195, 148, 0.55);
+  background: rgba(255, 255, 255, 0.1);
+  color: #f6efe0;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.lf-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: var(--gold, #c8a24a);
+}
+
+.lf-btn.copied {
+  background: #2f7d4f;
+  border-color: #52c47c;
+  color: #fff;
+}
+
+.lf-year-delta {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  font-size: 13px;
+  color: #e4ebf5;
+}
+
+.lf-delta-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.lf-delta-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 3px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lf-delta-chip.added { background: rgba(52, 168, 102, 0.25); color: #9cf5bf; }
+.lf-delta-chip.modified { background: rgba(74, 144, 226, 0.28); color: #a7d1ff; }
+.lf-delta-chip.repealed { background: rgba(214, 79, 69, 0.26); color: #ffb3ad; }
+.lf-delta-chip.steady { background: rgba(255, 255, 255, 0.12); color: #d5dce6; }
+
+/* ---- 法典正文：左右双栏 (Sommaire + 主文) ---- */
+.lf-layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.lf-sidebar {
+  position: sticky;
+  top: 62px;
+  max-height: calc(100vh - 82px);
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  border: 1px solid var(--paper-edge);
+  border-radius: 5px;
+  box-shadow: 0 4px 16px rgba(60, 45, 20, 0.12);
+  overflow: hidden;
+}
+
+.lf-sidebar-head {
+  padding: 11px 14px 10px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--card-bg);
+}
+
+.lf-sidebar-title {
+  font-weight: 700;
+  font-size: 14.5px;
+  color: var(--mag-accent, #1f3a5f);
+  letter-spacing: 1.5px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.lf-search {
+  width: 100%;
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 9px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  outline: none;
+}
+
+.lf-search:focus {
+  border-color: var(--mag-accent, #1f3a5f);
+}
+
+.lf-sidebar-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.lf-filter-chip {
+  font: inherit;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 3px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.lf-filter-chip.active {
+  background: var(--mag-accent, #1f3a5f);
+  border-color: var(--mag-accent, #1f3a5f);
+  color: #fff;
+  font-weight: 700;
+}
+
+.lf-toc-scroll {
+  overflow-y: auto;
+  padding: 8px 10px 14px;
+  flex: 1 1 auto;
+}
+
+.lf-toc-part {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 1px;
+  padding: 8px 6px 4px;
+  margin-top: 4px;
+  border-bottom: 1px dashed var(--rule);
+}
+
+.lf-toc-part:first-child {
+  margin-top: 0;
+  padding-top: 2px;
+}
+
+.lf-toc-cat {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mag-accent, #1f3a5f);
+  padding: 6px 6px 2px;
+}
+
+.lf-toc-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 7px;
+  border-radius: 4px;
+  font-size: 13px;
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+  line-height: 1.45;
+  margin: 1px 0;
+}
+
+.lf-toc-item:hover {
+  background: var(--card-bg);
+  color: var(--accent);
+}
+
+.lf-toc-item.active {
+  background: rgba(31, 58, 95, 0.12);
+  color: var(--mag-accent, #1f3a5f);
+  font-weight: 700;
+}
+
+body.theme-dark .lf-toc-item.active {
+  background: rgba(138, 180, 227, 0.16);
+}
+
+.lf-toc-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lf-dot {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 3px;
+  line-height: 1.5;
+}
+
+.lf-dot.added { background: #dff4e7; color: #1b6b3a; }
+.lf-dot.modified { background: #deecfc; color: #1a5496; }
+.lf-dot.repealed { background: #fbe3e1; color: #9c2b23; }
+body.theme-dark .lf-dot.added { background: rgba(52, 168, 102, 0.25); color: #8bf0b4; }
+body.theme-dark .lf-dot.modified { background: rgba(74, 144, 226, 0.25); color: #9bc9ff; }
+body.theme-dark .lf-dot.repealed { background: rgba(214, 79, 69, 0.25); color: #ffaaa3; }
+
+/* ---- 主区：法典编目与条文卡片 ---- */
+.lf-main {
+  background: var(--paper);
+  border: 1px solid var(--paper-edge);
+  border-radius: 5px;
+  box-shadow: 0 6px 22px rgba(60, 45, 20, 0.15);
+  padding: 24px 30px 36px;
+}
+
+.lf-part-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 2px solid var(--mag-accent, #1f3a5f);
+  padding-bottom: 7px;
+  margin: 4px 0 16px;
+}
+
+.lf-part-banner.part-minor {
+  margin-top: 32px;
+  border-bottom-color: var(--accent);
+}
+
+.lf-part-banner h2 {
+  font-family: "STKaiti", "KaiTi", "Songti SC", serif;
+  font-size: 21px;
+  color: var(--mag-accent, #1f3a5f);
+  letter-spacing: 1.8px;
+}
+
+.lf-part-banner.part-minor h2 {
+  color: var(--accent);
+}
+
+.lf-part-sub {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.lf-cat-heading {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 20px 0 10px;
+  padding: 4px 10px;
+  border-left: 4px solid var(--gold, #c8a24a);
+  background: var(--card-bg);
+}
+
+.lf-article {
+  border: 1px solid var(--paper-edge);
+  border-left: 4px solid var(--rule);
+  border-radius: 4px;
+  padding: 14px 18px 12px;
+  margin-bottom: 14px;
+  background: rgba(255, 252, 245, 0.55);
+  scroll-margin-top: 72px;
+  transition: border-color 0.18s, box-shadow 0.18s;
+}
+
+body.theme-dark .lf-article {
+  background: rgba(38, 33, 25, 0.65);
+}
+
+.lf-article.is-chapter {
+  border-left-color: var(--mag-accent, #1f3a5f);
+}
+
+.lf-article.is-minor {
+  border-left-color: var(--gold, #c8a24a);
+}
+
+.lf-article.chg-added {
+  border-left-color: #2c8a52;
+  background: rgba(52, 168, 102, 0.055);
+}
+
+.lf-article.chg-modified {
+  border-left-color: #2a6db5;
+  background: rgba(58, 128, 210, 0.055);
+}
+
+.lf-article.chg-repealed {
+  border-left-color: #b54238;
+  opacity: 0.85;
+}
+
+.lf-article.flash-focus {
+  box-shadow: 0 0 0 2px var(--gold, #c8a24a);
+}
+
+.lf-article-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+
+.lf-article-title-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 9px;
+}
+
+.lf-art-code {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--mag-accent, #1f3a5f);
+  letter-spacing: 0.6px;
+}
+
+.lf-art-name {
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.lf-badge {
+  display: inline-block;
+  font-size: 11.5px;
+  padding: 1px 7px;
+  border-radius: 3px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.lf-badge.en-vigueur { background: var(--th-bg); color: var(--ink-soft); }
+.lf-badge.added { background: #dff4e7; color: #1b6b3a; }
+.lf-badge.modified { background: #deecfc; color: #1a5496; }
+.lf-badge.repealed { background: #fbe3e1; color: #9c2b23; }
+.lf-badge.stage { background: rgba(200, 162, 74, 0.22); color: #7a5812; }
+body.theme-dark .lf-badge.added { background: rgba(52, 168, 102, 0.25); color: #8bf0b4; }
+body.theme-dark .lf-badge.modified { background: rgba(74, 144, 226, 0.25); color: #9bc9ff; }
+body.theme-dark .lf-badge.repealed { background: rgba(214, 79, 69, 0.25); color: #ffaaa3; }
+body.theme-dark .lf-badge.stage { background: rgba(212, 174, 85, 0.22); color: #e8c775; }
+
+.lf-article-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lf-mini-btn {
+  font: inherit;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 3px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.lf-mini-btn:hover {
+  border-color: var(--mag-accent, #1f3a5f);
+  color: var(--mag-accent, #1f3a5f);
+}
+
+.lf-mini-btn.active {
+  background: var(--mag-accent, #1f3a5f);
+  border-color: var(--mag-accent, #1f3a5f);
+  color: #fff;
+}
+
+.lf-mini-btn.copied {
+  background: #2c7a4b;
+  border-color: #2c7a4b;
+  color: #fff;
+}
+
+.lf-clause {
+  font-size: var(--body-size, 17px);
+  line-height: 1.95;
+  text-indent: 2em;
+  margin: 0 0 8px;
+  color: var(--ink);
+  text-align: justify;
+}
+
+.lf-merged {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  padding-left: 2em;
+  margin: 2px 0 6px;
+}
+
+.lf-merged-tag {
+  cursor: help;
+  border-bottom: 1px dotted var(--rule);
+}
+
+.lf-amend {
+  margin: 6px 0;
+  padding: 7px 12px;
+  background: var(--card-bg);
+  border-left: 3px solid var(--gold, #c8a24a);
+  font-size: 13.5px;
+  line-height: 1.75;
+}
+
+.lf-amend b { color: var(--accent); }
+
+.lf-amend-note {
+  margin: 5px 0;
+  padding: 5px 10px;
+  background: rgba(243, 236, 216, 0.55);
+  border-left: 2px solid var(--rule);
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+body.theme-dark .lf-amend-note {
+  background: rgba(60, 52, 38, 0.55);
+}
+
+.lf-date {
+  color: var(--ink-soft);
+  font-size: 12px;
+  margin-left: 6px;
+}
+
+.lf-provenance {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--paper-edge);
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lf-prov-line strong {
+  color: var(--mag-accent, #1f3a5f);
+  font-weight: 700;
+}
+
+/* ---- 单条「版本沿革 (Versions)」抽屉 ---- */
+.lf-versions {
+  margin-top: 10px;
+  padding: 10px 14px;
+  background: var(--card-bg);
+  border: 1px solid var(--paper-edge);
+  border-radius: 4px;
+}
+
+.lf-versions.hidden { display: none; }
+
+.lf-ver-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--mag-accent, #1f3a5f);
+  margin-bottom: 8px;
+  letter-spacing: 0.8px;
+}
+
+.lf-ver-row {
+  padding: 8px 10px;
+  border-left: 3px solid var(--rule);
+  background: var(--paper);
+  border-radius: 0 3px 3px 0;
+  margin-bottom: 8px;
+  font-size: 13.5px;
+}
+
+.lf-ver-row:last-child { margin-bottom: 0; }
+.lf-ver-row.current { border-left-color: #2c8a52; }
+
+.lf-ver-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 12.5px;
+}
+
+.lf-ver-period {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.lf-ver-jump {
+  font-size: 11.5px;
+  color: var(--mag-accent, #1f3a5f);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline;
+  font-family: inherit;
+}
+
+.lf-ver-clause {
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: var(--ink-soft);
+  margin: 0;
+}
+
+/* ---- ChronoLégi 全史演变时间轴视图 ---- */
+.lf-chrono-wrap {
+  background: var(--paper);
+  border: 1px solid var(--paper-edge);
+  border-radius: 5px;
+  box-shadow: 0 6px 22px rgba(60, 45, 20, 0.15);
+  padding: 22px 28px 32px;
+}
+
+.lf-chrono-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.lf-chrono-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lf-timeline {
+  position: relative;
+  padding-left: 26px;
+}
+
+.lf-timeline::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background: var(--rule);
+}
+
+.lf-chrono-year {
+  position: relative;
+  margin-bottom: 20px;
+}
+
+.lf-chrono-dot {
+  position: absolute;
+  left: -23px;
+  top: 7px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--mag-accent, #1f3a5f);
+  border: 2px solid var(--paper);
+  box-shadow: 0 0 0 1px var(--mag-accent, #1f3a5f);
+}
+
+.lf-chrono-year.selected .lf-chrono-dot {
+  background: var(--gold, #c8a24a);
+  box-shadow: 0 0 0 2px var(--gold, #c8a24a);
+}
+
+.lf-chrono-card {
+  border: 1px solid var(--paper-edge);
+  border-radius: 4px;
+  padding: 12px 16px;
+  background: rgba(255, 252, 245, 0.55);
+}
+
+body.theme-dark .lf-chrono-card {
+  background: rgba(38, 33, 25, 0.65);
+}
+
+.lf-chrono-yhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--paper-edge);
+}
+
+.lf-chrono-ytitle {
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--mag-accent, #1f3a5f);
+}
+
+.lf-chrono-ymeta {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.lf-chrono-events {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lf-chrono-ev {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 8px;
+  font-size: 14px;
+  line-height: 1.65;
+  padding: 4px 8px;
+  border-radius: 3px;
+  background: var(--card-bg);
+}
+
+.lf-chrono-ev-desc {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.lf-chrono-link {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--mag-accent, #1f3a5f);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline;
+  font-family: inherit;
+}
+
+/* ---- Comparer 双年版本对比视图 ---- */
+.lf-compare-wrap {
+  background: var(--paper);
+  border: 1px solid var(--paper-edge);
+  border-radius: 5px;
+  box-shadow: 0 6px 22px rgba(60, 45, 20, 0.15);
+  padding: 20px 26px 32px;
+}
+
+.lf-compare-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 14px;
+}
+
+.lf-compare-bar select {
+  font: inherit;
+  padding: 4px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--card-bg);
+  color: var(--ink);
+}
+
+.lf-compare-summary {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.lf-diff-item {
+  border: 1px solid var(--paper-edge);
+  border-radius: 4px;
+  margin-bottom: 14px;
+  overflow: hidden;
+}
+
+.lf-diff-head {
+  padding: 7px 14px;
+  background: var(--card-bg);
+  border-bottom: 1px solid var(--paper-edge);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.lf-diff-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.lf-diff-col {
+  padding: 12px 15px;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.lf-diff-col.old {
+  border-right: 1px solid var(--paper-edge);
+  background: rgba(196, 65, 55, 0.05);
+}
+
+.lf-diff-col.new {
+  background: rgba(46, 145, 86, 0.055);
+}
+
+.lf-diff-col.same {
+  background: transparent;
+}
+
+.lf-diff-col-lbl {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  margin-bottom: 4px;
+}
+
+.lf-diff-col.old .lf-diff-lawname { color: #9c2b23; text-decoration: line-through; }
+.lf-diff-col.new .lf-diff-lawname { color: #1b6b3a; font-weight: 700; }
+body.theme-dark .lf-diff-col.old .lf-diff-lawname { color: #f29b94; }
+body.theme-dark .lf-diff-col.new .lf-diff-lawname { color: #84e8ab; }
+
+.lf-empty-box {
+  text-align: center;
+  color: var(--ink-soft);
+  padding: 36px 12px;
+  font-size: 14.5px;
+}
+
+@media (max-width: 960px) {
+  .lf-layout {
+    grid-template-columns: 1fr;
+  }
+  .lf-sidebar {
+    position: static;
+    max-height: none;
+  }
+  .lf-diff-grid {
+    grid-template-columns: 1fr;
+  }
+  .lf-diff-col.old {
+    border-right: none;
+    border-bottom: 1px solid var(--paper-edge);
+  }
+}

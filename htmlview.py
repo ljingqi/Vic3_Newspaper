@@ -297,7 +297,7 @@ html,body{min-height:100%}
 body{font-family:"Songti SC","Noto Serif CJK SC","Source Han Serif SC","SimSun",serif;background:var(--page-bg);color:var(--ink);transition:background .2s,color .2s}
 /* 顶部极细阅读进度条 & 非正文 UI 均禁用文本选中, 确保全文复制(Ctrl+A/拖选)只复制报纸/杂志正文 */
 #read-progress{position:fixed;top:0;left:0;height:2.5px;width:0;background:linear-gradient(90deg,var(--gold),var(--accent));z-index:45;pointer-events:none;transition:width .08s linear;user-select:none;-webkit-user-select:none}
-#toolbar,#toc,#constitution,#back-top,.map-tip,.candle-tip,.stock-btns,.macro-btns,.chart svg text{user-select:none;-webkit-user-select:none;-moz-user-select:none}
+#toolbar,#toc,#back-top,.map-tip,.candle-tip,.stock-btns,.macro-btns,.chart svg text{user-select:none;-webkit-user-select:none;-moz-user-select:none}
 #toolbar{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 18px;background:var(--bar);color:var(--bar-ink);box-shadow:0 2px 10px rgba(30,22,8,.35)}
 #toolbar .session{font-weight:700;letter-spacing:2px;font-size:17px}
 #tabs{display:flex;gap:6px}
@@ -464,38 +464,9 @@ body.theme-dark .view-newspaper .pub-banner{border-bottom-color:var(--rule)}
 #back-top.show{opacity:.9;pointer-events:auto}
 #back-top:hover{opacity:1;transform:translateY(-2px);background:var(--gold);color:#211a0c}
 
-/* 宪法悬浮窗 (2026-09): 报纸政界动态不再插《现行宪法要览》附刊, 改在页面右侧
-   固定悬浮呈现; 修正案 (法律附则/政治让步) 紧贴其所属法条之下。数据源 =
-   会话 data/constitution_<年份>.json (journal.write_constitution_json 落盘)。 */
-#const-btn[hidden]{display:none}
-#const-btn.active{background:var(--gold);border-color:var(--gold);color:#211a0c;font-weight:700}
-#constitution{position:fixed;top:62px;right:14px;width:320px;max-height:calc(100vh - 86px);overflow:auto;background:var(--paper);border:1px solid var(--paper-edge);border-radius:5px;box-shadow:0 10px 28px rgba(60,45,20,.3);padding:16px 16px 20px;z-index:30;font-size:13.5px;line-height:1.8}
-#constitution.hidden{display:none}
-#constitution .c-title{font-family:"STKaiti","KaiTi",serif;font-size:19px;font-weight:700;color:var(--accent);letter-spacing:2px;border-bottom:2px double #3a2c16;padding-bottom:6px;margin:0 0 4px;text-align:center}
-#constitution .c-sub{text-align:center;color:var(--ink-soft);font-size:12px;margin:0 0 10px}
-#constitution .c-chapter{border-top:1px solid var(--rule);padding:10px 0 4px}
-#constitution .c-head{font-weight:700;color:var(--ink)}
-#constitution .c-law{font-weight:400;color:var(--accent);font-size:12.5px;margin-left:6px}
-#constitution .c-clause{color:var(--ink-soft);margin:2px 0 0;text-indent:2em;font-size:13px}
-#constitution .c-amend{margin:6px 0 0;padding:6px 9px;background:var(--card-bg);border-left:3px solid var(--gold);font-size:12.5px;line-height:1.75}
-#constitution .c-amend b{color:var(--accent)}
-#constitution .c-amend-note{margin:5px 0 0;padding:4px 8px;background:rgba(243,236,216,.55);border-left:2px solid #b8a57a;font-size:12px;line-height:1.65;color:var(--ink-soft)}
-body.theme-dark #constitution .c-amend-note{background:rgba(60,52,38,.55)}
-#constitution .c-amend-note b{color:var(--ink)}
-#constitution .c-merged{margin:3px 0 0;padding-left:2em;font-size:11.5px;line-height:1.55;color:#8a7a55}
-#constitution .c-merged-tag{cursor:help;border-bottom:1px dotted #b8a57a}
-#constitution .c-date{color:#8a7a55;font-size:12px;margin-left:4px}
-#constitution .c-none{color:#8a7a55;font-size:12.5px;text-align:center;padding:14px 0}
-#constitution .c-law-row{margin:7px 0 2px}
-#constitution .c-law-name{font-weight:700;color:var(--ink)}
-#constitution .c-count{text-align:center;color:#8a7a55;font-size:12px;margin:0 0 10px}
-#constitution .c-close{position:absolute;top:7px;right:9px;border:none;background:none;font-size:15px;color:var(--ink-soft);cursor:pointer;line-height:1;padding:2px 4px}
-#constitution .c-close:hover{color:var(--accent)}
-/* 正文列布局防重叠: 仅开宪法 / 仅开目录 / 双栏同开三种情况均保证居中且不重叠 */
+/* 正文列布局防重叠: 开启本期目录时居中且不重叠 */
 @media (min-width:1240px){
-  body.const-open:not(.toc-open) #stage{max-width:min(880px, calc(100vw - 700px))}
-  body.toc-open:not(.const-open) #stage{max-width:min(880px, calc(100vw - 490px))}
-  body.toc-open.const-open #stage{max-width:min(860px, calc(100vw - 590px));margin-left:max(244px, calc((100vw - 860px) / 2 - 48px));margin-right:auto}
+  body.toc-open #stage{max-width:min(880px, calc(100vw - 490px))}
 }
 
 @media (max-width:640px){
@@ -511,13 +482,14 @@ body.theme-dark #constitution .c-amend-note{background:rgba(60,52,38,.55)}
   .reader-tools{margin-left:0;padding-left:0;border-left:none}
 }
 @media print{
-  #toolbar,#toc,#constitution,#back-top,#read-progress{display:none!important}
+  #toolbar,#toc,#back-top,#read-progress,.lf-sidebar,.lf-banner-actions,.lf-article-tools{display:none!important}
   body{background:#fff!important;color:#000!important}
   .paper{box-shadow:none!important;border:none!important;padding:0!important;background:#fff!important}
   #stage{max-width:none!important;margin:0!important}
 }
 </style>
 <link rel="stylesheet" href="assets/movie_studio.css">
+<link rel="stylesheet" href="assets/constitution_view.css">
 </head>
 <body>
 <div id="read-progress" aria-hidden="true"></div>
@@ -525,7 +497,6 @@ body.theme-dark #constitution .c-amend-note{background:rgba(60,52,38,.55)}
   <span class="session">__FOLDER__</span>
   <div id="tabs"></div>
   <button id="toc-btn" class="nav-btn" type="button" hidden>目录</button>
-  <button id="const-btn" class="nav-btn" type="button" hidden>宪法</button>
   <div class="years">
     <select id="year-select"></select>
     <button class="nav-btn" data-dir="prev" type="button" title="上一年 (←)">‹ 上一年</button>
@@ -543,22 +514,19 @@ body.theme-dark #constitution .c-amend-note{background:rgba(60,52,38,.55)}
   <ul id="toc-list"></ul>
 </aside>
 <div id="stage"></div>
-<aside id="constitution" class="hidden" aria-label="现行宪法">
-  <button id="const-close" class="c-close" type="button" title="收起">✕</button>
-  <div id="const-body"></div>
-</aside>
 <button id="back-top" type="button" title="返回报头">↑</button>
 <!-- 行情图库 (TradingView Lightweight Charts, Apache-2.0): 由 rebuild 复制到
      会话目录的 assets/ 下, 与 index.html 同级, 离线 file:// 亦可加载 -->
 <script src="assets/lightweight-charts.standalone.production.js"></script>
 <script src="assets/movie_studio.js"></script>
+<script src="assets/constitution_view.js"></script>
 <script>
 const ARTICLES = __ARTICLES__;
 const CHARTS = __CHARTS__;
 const MAPS = __MAPS__;
 const CONSTITUTIONS = __CONSTITUTIONS__;
 const MOVIE_STUDIO = __MOVIE_STUDIO__;
-const kinds = ["封档总评", "报纸", "杂志", "电影剧本"];
+const kinds = ["封档总评", "报纸", "杂志", "宪法", "电影剧本"];
 const TAB_LABELS = {"电影剧本": "电影梗概"};
 const tabsEl = document.getElementById("tabs");
 const yearSelect = document.getElementById("year-select");
@@ -1123,15 +1091,27 @@ function movieStudioYears() {
   ARTICLES.filter(a => a.type === "电影剧本").forEach(a => s.add(a.year));
   return Array.from(s).filter(y => !isNaN(y)).sort((x, y) => x - y);
 }
+function constitutionYears() {
+  return Object.keys(CONSTITUTIONS || {})
+    .map(y => Number(y))
+    .filter(y => !isNaN(y))
+    .sort((x, y) => x - y);
+}
 function yearsOf(k) {
   if (k === "电影剧本") return movieStudioYears();
+  if (k === "宪法") return constitutionYears();
   return ARTICLES.filter(a => a.type === k).map(a => a.year).sort((x, y) => x - y);
 }
 function has(k) {
   if (k === "电影剧本") return movieStudioYears().length > 0;
+  if (k === "宪法") return constitutionYears().length > 0;
   return ARTICLES.some(a => a.type === k);
 }
 function labelOf(k, y) {
+  if (k === "宪法") {
+    const p = CONSTITUTIONS[String(y)];
+    return (p && p.doc_title) ? `${y} 年` : `${y} 年`;
+  }
   const a = ARTICLES.find(a => a.type === k && a.year === y);
   if (a && a.label) return a.label;
   if (a && a.pub && a.pub.issue_short) return `${y} 年（${a.pub.issue_short}）`;
@@ -1166,98 +1146,6 @@ function selectType(k) {
   render();
 }
 
-// ---- 宪法悬浮窗 (2026-09) ----
-const constBtn = document.getElementById("const-btn");
-const constPanel = document.getElementById("constitution");
-const constBody = document.getElementById("const-body");
-const constYears = Object.keys(CONSTITUTIONS).sort();
-
-function amendHtml(a, inChapter) {
-  const isNote = a.display_kind === "note";
-  const cls = isNote ? "c-amend-note" : "c-amend";
-  const head = a.kind === "concession"
-    ? `<b>${esc(a.name || "政治让步")}</b>`
-    : `<b>《${esc(a.name || "法律附则")}》</b>`;
-  const where = inChapter
-    ? (isNote ? "（附注）" : "（增修条款）")
-    : (a.law_zh ? `（附于《${esc(a.law_zh)}》）` : "");
-  const zhDate = a.added_date_zh;
-  const date = zhDate
-    ? `<span class="c-date">自${esc(zhDate)}起施行</span>` : "";
-  const desc = a.desc ? `：${esc(a.desc)}` : "";
-  return `<div class="${cls}">${head}${where}${desc}${date}</div>`;
-}
-
-function mergedTagsHtml(list) {
-  if (!list || !list.length) return "";
-  const parts = list.map(a => {
-    const zhDate = a.added_date_zh;
-    const label = esc(a.name || "法律附则") + (zhDate ? `（${esc(zhDate)}）` : "");
-    const tip = a.desc ? ` title="${esc(a.desc)}"` : "";
-    return `<span class="c-merged-tag"${tip}>${label}</span>`;
-  });
-  return `<div class="c-merged">已并入：${parts.join(" · ")}</div>`;
-}
-
-function renderConstitution() {
-  if (!constYears.length) return;
-  const p = (year == null) ? null : CONSTITUTIONS[String(year)];
-  if (!p) {
-    constBody.innerHTML = '<div class="c-title">现行宪法</div>'
-      + '<p class="c-none">该年无宪法数据。</p>';
-    return;
-  }
-  const titleText = p.doc_title || "现行宪法";
-  const titleTip = p.style_name ? ` title="文体：${esc(p.style_name)}"` : "";
-  let html = `<div class="c-title"${titleTip}>${esc(titleText)}</div>`
-    + `<div class="c-sub">${esc(p.country || "")}`
-    + (p.govt ? `｜${esc(p.govt)}` : "") + `｜${esc(p.year)}年</div>`;
-  const metaBits = [];
-  if (p.official_languages && p.official_languages.length) {
-    metaBits.push(`官方语言：${esc(p.official_languages.join("、"))}`);
-  }
-  if (p.law_count) metaBits.push(`现行法律共 ${esc(p.law_count)} 条`);
-  if (metaBits.length) html += `<div class="c-count">${metaBits.join("｜")}</div>`;
-  const groups = p.groups;
-  groups.forEach(g => {
-    html += `<div class="c-chapter"><div class="c-head">`
-      + (g.chapter ? `第${esc(g.chapter)}章 ` : "") + `${esc(g.title)}</div>`;
-    (g.laws || []).forEach(law => {
-      html += '<div class="c-law-row">'
-        + `<span class="c-law-name">《${esc(law.zh)}》</span>`;
-      if (law.clause) html += `<p class="c-clause">${esc(law.clause)}</p>`;
-      const allAms = law.amendments || [];
-      const mergedAms = allAms.filter(a => a && a.merged);
-      const standaloneAms = allAms.filter(a => a && !a.merged);
-      if (mergedAms.length) html += mergedTagsHtml(mergedAms);
-      standaloneAms.forEach(a => { html += amendHtml(a, true); });
-      html += "</div>";
-    });
-    html += "</div>";
-  });
-  const others = p.other_amendments;
-  if (others.length) {
-    html += '<div class="c-chapter"><div class="c-head">其他现行附则</div>';
-    others.forEach(a => { html += amendHtml(a, false); });
-    html += "</div>";
-  }
-  constBody.innerHTML = html;
-}
-
-function showConstitution(on) {
-  if (on && window.innerWidth < 1380) showToc(false);
-  constPanel.classList.toggle("hidden", !on);
-  document.body.classList.toggle("const-open", on);
-  constBtn.classList.toggle("active", on);
-}
-
-constBtn.addEventListener("click", () => {
-  showConstitution(constPanel.classList.contains("hidden"));
-});
-document.getElementById("const-close").addEventListener("click", () => {
-  showConstitution(false);
-});
-
 // ---- 左侧本期目录 (TOC) + 报眉出版日期/期号 + 阅读增强 ----
 const tocBtn = document.getElementById("toc-btn");
 const tocPanel = document.getElementById("toc");
@@ -1267,7 +1155,6 @@ const backTopBtn = document.getElementById("back-top");
 let tocObserver = null;
 
 function showToc(on) {
-  if (on && window.innerWidth < 1380) showConstitution(false);
   tocPanel.classList.toggle("hidden", !on);
   document.body.classList.toggle("toc-open", on);
   tocBtn.classList.toggle("active", on);
@@ -1449,16 +1336,21 @@ function updateScrollUi() {
 window.addEventListener("scroll", updateScrollUi, { passive: true });
 backTopBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
 
-// 全文复制拦截: Ctrl+A / Cmd+A 时仅选中正文 .paper, 彻底排除顶栏/TOC/宪法窗等 UI
+// 全文复制拦截: Ctrl+A / Cmd+A 时选中当前正文 (.paper 或宪法法典正文), 排除顶栏与侧边目录
 document.addEventListener("keydown", ev => {
   const tag = (ev.target && ev.target.tagName) || "";
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (ev.target && ev.target.isContentEditable)) return;
   if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && ev.key.toLowerCase() === "a") {
-    const paperEl = stage.querySelector(".paper");
-    if (paperEl && type !== "电影剧本") {
+    let targetEl = null;
+    if (type === "宪法" && window.ConstitutionView) {
+      targetEl = window.ConstitutionView.selectAllNode(stage);
+    } else if (type !== "电影剧本") {
+      targetEl = stage.querySelector(".paper");
+    }
+    if (targetEl) {
       ev.preventDefault();
       const range = document.createRange();
-      range.selectNodeContents(paperEl);
+      range.selectNodeContents(targetEl);
       const sel = window.getSelection();
       if (sel) { sel.removeAllRanges(); sel.addRange(range); }
     }
@@ -1475,28 +1367,17 @@ document.addEventListener("keydown", ev => {
   }
 });
 
-let constSavedOpen = null;
 let tocInitDone = false;
 
 function render() {
   const isMovie = type === "电影剧本";
+  const isConst = type === "宪法";
   document.body.classList.toggle("movie-studio-mode", isMovie);
-  if (isMovie) {
-    if (constSavedOpen === null) {
-      constSavedOpen = !constPanel.classList.contains("hidden");
-    }
-    if (!constPanel.classList.contains("hidden")) {
-      showConstitution(false);
-    }
+  document.body.classList.toggle("constitution-mode", isConst);
+  if (isMovie || isConst) {
     showToc(false);
     tocBtn.hidden = true;
-  } else if (constSavedOpen !== null) {
-    if (constSavedOpen && constYears.length) {
-      showConstitution(true);
-    }
-    constSavedOpen = null;
   }
-  renderConstitution();
   updateNavButtons();
   if (isMovie) {
     if (year == null) {
@@ -1504,6 +1385,16 @@ function render() {
       return;
     }
     window.MovieStudio.mount(stage, year);
+    updateScrollUi();
+    return;
+  }
+  if (isConst) {
+    if (year == null || !window.ConstitutionView) {
+      stage.innerHTML = '<p class="empty">当前战役暂无可用宪法数据</p>';
+      return;
+    }
+    window.ConstitutionView.mount(stage, year);
+    updateScrollUi();
     return;
   }
   const art = ARTICLES.find(a => a.type === type && a.year === year);
@@ -1545,21 +1436,24 @@ yearSelect.addEventListener("change", () => {
   window.scrollTo({ top: 0 });
 });
 
-// 初始化剧本工坊互动引擎
+// 初始化剧本工坊与宪法专页引擎
 if (window.MovieStudio && MOVIE_STUDIO && MOVIE_STUDIO.catalog) {
   window.MovieStudio.init(MOVIE_STUDIO);
+}
+if (window.ConstitutionView) {
+  window.ConstitutionView.init(CONSTITUTIONS, {
+    onSelectYear: y => {
+      year = Number(y);
+      if (yearSelect) yearSelect.value = String(year);
+      render();
+    }
+  });
 }
 // 默认始终锚定最新「报纸」(即使已生成封档总评), 无报纸时再按页签顺序回退
 const firstKind = has("报纸") ? "报纸" : kinds.find(k => has(k));
 if (firstKind) {
   buildTabs();
   selectType(firstKind);
-}
-// 宪法悬浮窗: 有宪法数据的会话才显示入口; 宽屏 (不与正文列重叠) 默认展开
-if (constYears.length) {
-  constBtn.hidden = false;
-  showConstitution(window.innerWidth >= 1380);
-  renderConstitution();
 }
 </script>
 </body>
