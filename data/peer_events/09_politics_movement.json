@@ -1,0 +1,316 @@
+[
+  {
+    "id": "pol_join_movement",
+    "category": "politics",
+    "title": "卷入政治运动集会请愿",
+    "chain_id": "C11",
+    "chain_stage": 1,
+    "severity": "medium",
+    "age_range": [18, 45],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "tags_none": ["activist", "jailed"],
+      "macro": {
+        "has_movement": true
+      }
+    },
+    "weight": {
+      "base": 28,
+      "modifiers": [
+        {"cond": "radicals_pct >= 12", "mul": 1.7},
+        {"cond": "is_literate", "mul": 1.5},
+        {"cond": "urban_lv >= 10", "mul": 1.3}
+      ]
+    },
+    "effects": {
+      "add_tags": ["activist"],
+      "mark_note": "{year}年卷入{movement_name}，赴广场听讲并在请愿书上按印",
+      "schedule_chain": [
+        {
+          "next_event_id": "pol_arrested_or_fired",
+          "min_delay": 1,
+          "max_delay": 6,
+          "trigger_cond": "radicals_pct >= 12 or law_present:law_secret_police or law_present:law_dedicated_police or law_present:law_censorship or law_present:law_outlawed_dissent",
+          "priority_bonus": 60
+        },
+        {
+          "next_event_id": "pol_movement_victory",
+          "min_delay": 2,
+          "max_delay": 10,
+          "trigger_cond": "always",
+          "priority_bonus": 45
+        }
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "{movement_name}席卷{cur_place}，随工友同侪去广场听演说、领油印传单，并在请愿名册上签下姓名",
+      "link": "{year}年{movement_name}风潮高涨；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清年轻时受{movement_name}激荡去广场听讲、签下请愿名字时的热忱与不安"
+  },
+  {
+    "id": "pol_strike_wave",
+    "category": "politics",
+    "title": "城中厂矿罢工停产数日",
+    "chain_id": "C04",
+    "chain_stage": 2,
+    "severity": "medium",
+    "age_range": [18, 52],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "tags_all": ["urban_migrant"],
+      "macro": {
+        "min_radicals": 10
+      }
+    },
+    "weight": {
+      "base": 32,
+      "modifiers": [
+        {"cond": "radicals_pct >= 18", "mul": 1.7},
+        {"cond": "inflation >= 5", "mul": 1.4},
+        {"cond": "bankruptcy_active", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "add_tags": ["activist"],
+      "sol_temp_delta": -0.7,
+      "temp_years": 1,
+      "mark_note": "{year}年在{cur_place}卷入厂矿工潮停工数日",
+      "schedule_chain": [
+        {
+          "next_event_id": "pol_arrested_or_fired",
+          "min_delay": 0,
+          "max_delay": 3,
+          "trigger_cond": "law_present:law_anti_strike_laws or law_present:law_dedicated_police or law_present:law_secret_police",
+          "priority_bonus": 55
+        },
+        {
+          "next_event_id": "urban_return_old",
+          "min_delay": 3,
+          "max_delay": 16,
+          "trigger_cond": "age >= 40 or bankruptcy_active or pollution >= 20",
+          "priority_bonus": 42
+        }
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "因工钱缩水与工时过重，{cur_place}的{workplace}爆发罢工，随众人停机堵门抗议数日",
+      "link": "{year}年国内激进派高企、工潮迭起；{living_diff}",
+      "func": "压时代"
+    },
+    "brief_cue": "写清厂门紧锁、工友围聚商议薪资与担心断薪的矛盾心理，落地工业化时代的劳资摩擦"
+  },
+  {
+    "id": "pol_arrested_or_fired",
+    "category": "politics",
+    "title": "集会罢工遭拘押辞退",
+    "chain_id": "C11",
+    "chain_stage": 2,
+    "severity": "heavy",
+    "age_range": [19, 55],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "tags_all": ["activist"]
+    },
+    "weight": {
+      "base": 36,
+      "modifiers": [
+        {"cond": "law_present:law_secret_police", "mul": 1.8},
+        {"cond": "law_present:law_outlawed_dissent", "mul": 1.7}
+      ]
+    },
+    "effects": {
+      "add_tags": ["jailed"],
+      "set_role_kind": "unemployed",
+      "sol_temp_delta": -1.5,
+      "temp_years": 2,
+      "mark_note": "{year}年因参与集会罢工遭巡警拘押数日并被东家除名",
+      "schedule_chain": [
+        {
+          "next_event_id": "pol_disillusioned_middle",
+          "min_delay": 3,
+          "max_delay": 14,
+          "trigger_cond": "age >= 30",
+          "priority_bonus": 60
+        }
+      ]
+    },
+    "node_template": {
+      "role": "待业者",
+      "event": "巡警驱散请愿集会，被带回警署拘押数日并留案底，获释后遭{cur_place}原东家辞退",
+      "link": "{year}年当局弹压政治风潮；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清拘留所冷炕、家人奔走保释以及回家后丢掉差事的沉重代价，让政治参与有血有肉"
+  },
+  {
+    "id": "pol_movement_victory",
+    "category": "politics",
+    "title": "早年请愿诉求终成新法",
+    "chain_id": "C11",
+    "chain_stage": 2,
+    "severity": "light",
+    "age_range": [22, 62],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "tags_all": ["activist"]
+    },
+    "weight": {
+      "base": 30,
+      "modifiers": [
+        {"cond": "loyalists_pct >= 10", "mul": 1.4},
+        {"cond": "has_election", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "sol_perm_delta": 0.2,
+      "schedule_chain": [
+        {
+          "next_event_id": "pol_disillusioned_middle",
+          "min_delay": 4,
+          "max_delay": 16,
+          "trigger_cond": "age >= 32",
+          "priority_bonus": 48
+        }
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "街头贴出{law_name}颁行布告，早年奔走请愿的条款终见条文，回望当年同道却多已星散",
+      "link": "{year}年制度呼应民间风潮；{living_diff}",
+      "func": "压时代"
+    },
+    "brief_cue": "写清站在街头细读新法布告时的百感交集，既见理想落地又慨叹旧友散落各处"
+  },
+  {
+    "id": "pol_regime_reregister",
+    "category": "politics",
+    "title": "换旗易帜重领户籍印册",
+    "chain_id": "C05",
+    "chain_stage": 3,
+    "severity": "light",
+    "age_range": [10, 74],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "tags_all": ["civil_survivor"]
+    },
+    "weight": {
+      "base": 45,
+      "modifiers": [
+        {"cond": "regime_changed", "mul": 2.2}
+      ]
+    },
+    "effects": {
+      "mark_note": "{year}年战后{new_govt}立署换匾，重办户籍印册与税单"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "{new_govt}接管地方，{cur_place}衙署换挂新旗新匾，排了一整日长队换领新印户籍税册",
+      "link": "{year}年政局更迭、{new_govt}重整地方；{living_diff}",
+      "func": "压时代"
+    },
+    "brief_cue": "用换挂的新旗、公署新匾与新盖红印的户籍册，具象写出小民亲历改制易帜的平常与敬畏"
+  },
+  {
+    "id": "pol_loyalist_rally",
+    "category": "politics",
+    "title": "随街坊提灯游行庆贺",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [12, 68],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "macro": {
+        "min_loyalists": 12
+      }
+    },
+    "weight": {
+      "base": 22,
+      "modifiers": [
+        {"cond": "loyalists_pct >= 22", "mul": 1.6},
+        {"cond": "player_war_ended", "mul": 1.5}
+      ]
+    },
+    "effects": {},
+    "node_template": {
+      "role": "{role}",
+      "event": "时局安稳国威大振，傍晚随{cur_place}街坊手提纸灯沿主街游行欢呼，满城鞭炮烟火彻夜不歇",
+      "link": "{year}年国内忠诚情绪高涨；{living_diff}",
+      "func": "生活切片"
+    },
+    "brief_cue": "用满街纸灯、锣鼓鞭炮与街坊齐声欢呼的夜色，写出盛世或胜仗时刻的民间热潮"
+  },
+  {
+    "id": "pol_disillusioned_middle",
+    "category": "politics",
+    "title": "中年见政潮反复只守饭碗",
+    "chain_id": "C11",
+    "chain_stage": 3,
+    "severity": "light",
+    "age_range": [30, 68],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "tags_all": ["activist"]
+    },
+    "weight": {
+      "base": 36,
+      "modifiers": [
+        {"cond": "age >= 36", "mul": 1.6},
+        {"cond": "is_married", "mul": 1.4}
+      ]
+    },
+    "effects": {
+      "remove_tags": ["activist"],
+      "sol_perm_delta": 0.3,
+      "mark_note": "{year}年步入中年见政争反复，收起旧传单专心顾守家计"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "历经多番政潮起伏与柴米冷暖，将早年藏在箱底的旧传单付之一炬，从此只守自家饭碗",
+      "link": "{year}年岁月沉淀、立场趋于务实；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清把早年泛黄传单焚于灶底的克制动作，呼应青年热血与中年务实之间的立场转变"
+  },
+  {
+    "id": "pol_local_gentry_petition",
+    "category": "politics",
+    "title": "联合地方商会士绅陈情",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [28, 66],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "tiers": ["middle", "upper"],
+      "min_literacy": 30
+    },
+    "weight": {
+      "base": 20,
+      "modifiers": [
+        {"cond": "has_movement", "mul": 1.4},
+        {"cond": "urban_lv >= 10", "mul": 1.3}
+      ]
+    },
+    "effects": {},
+    "node_template": {
+      "role": "{role}",
+      "event": "联名{cur_place}地方商会与体面人家拟就呈文，赴公署陈情商议厘税减免与修路事宜",
+      "link": "{year}年地方绅商参议实务；{living_diff}",
+      "func": "压时代"
+    },
+    "brief_cue": "写清地方商绅在公所议事联署呈文的体面与算计，呈现中上层与官府周旋的实务姿态"
+  }
+]

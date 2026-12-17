@@ -1,0 +1,269 @@
+[
+  {
+    "id": "pers_apprentice_craft",
+    "category": "personal",
+    "title": "少年拜师学成传统手艺",
+    "chain_id": "C12",
+    "chain_stage": 1,
+    "severity": "medium",
+    "age_range": [14, 24],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "tiers": ["lower", "middle"],
+      "tags_none": ["craftsman", "conscripted"]
+    },
+    "weight": {
+      "base": 28,
+      "modifiers": [
+        {"cond": "age <= 19", "mul": 1.6},
+        {"cond": "law_present:law_guild_system", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "add_tags": ["craftsman"],
+      "set_role_kind": "craftsman",
+      "sol_perm_delta": 0.4,
+      "mark_note": "{year}年拜师学艺三年满师，得一套吃饭家伙安身",
+      "schedule_chain": [
+        {
+          "next_event_id": "tech_steam_displaced",
+          "min_delay": 3,
+          "max_delay": 20,
+          "trigger_cond": "tech_present:atmospheric_engine or tech_present:mechanical_tools or tech_present:railways or tech_present:watertube_boiler or tech_present:rotary_valve_engine",
+          "priority_bonus": 55
+        }
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "在{cur_place}拜老匠人为师学木作织造，苦熬三年满师出徒，亲手备齐一套谋生家伙",
+      "link": "{year}年民间师徒传艺立足；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清三年学徒熬满出师、手握自备工具箱时的踏实自豪，为日后时代变迁埋下伏笔"
+  },
+  {
+    "id": "pers_harvest_disaster",
+    "category": "personal",
+    "title": "乡间遭水旱灾借粮度荒",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [6, 68],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "place_kind_in": ["hometown", "colony"],
+      "macro": {
+        "has_harvest_disaster": true
+      }
+    },
+    "weight": {
+      "base": 36,
+      "modifiers": [
+        {"cond": "sol <= 10", "mul": 1.5},
+        {"cond": "inflation >= 5", "mul": 1.4}
+      ]
+    },
+    "effects": {
+      "sol_temp_delta": -1.0,
+      "temp_years": 2
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "{cur_state}田畴遭水旱虫灾收成减半，不得不向亲邻赊借高利口粮，咬牙度过荒春",
+      "link": "{year}年{cur_state}天灾减产；{living_diff}",
+      "func": "压时代"
+    },
+    "brief_cue": "用枯裂田埂、空荡粮仓与登门借米的低声下气，写清农耕时节看天吃饭的无常分量"
+  },
+  {
+    "id": "pers_fire_or_theft",
+    "category": "personal",
+    "title": "家宅小铺失火遭窃折损",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [18, 62],
+    "once": true,
+    "priority": "normal",
+    "requires": {},
+    "weight": {
+      "base": 14,
+      "modifiers": [
+        {"cond": "urban_lv >= 12", "mul": 1.4},
+        {"cond": "law_present:law_no_police", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "sol_temp_delta": -1.4,
+      "temp_years": 3,
+      "mark_note": "{year}年在{cur_place}遭遇回禄失火或盗窃，积蓄折损大半"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "邻巷半夜失火殃及{cur_place}旧居，仓促抱出账簿衣箱，大半家当化为焦木灰烬",
+      "link": "{year}年市井无常横祸；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清深夜火光惊醒、扑救无力与天明清点焦黑残物的突发横祸，增添人生偶然颗粒度"
+  },
+  {
+    "id": "pers_mentor_breakthrough",
+    "category": "personal",
+    "title": "得掌柜老师傅赏识提拔",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [20, 48],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "tiers": ["lower", "middle"],
+      "tags_none": ["conscripted"]
+    },
+    "weight": {
+      "base": 18,
+      "modifiers": [
+        {"cond": "is_literate", "mul": 1.7},
+        {"cond": "sol >= 10", "mul": 1.3}
+      ]
+    },
+    "effects": {
+      "set_role_kind": "clerk",
+      "tier_shift": 1,
+      "sol_perm_delta": 0.7,
+      "mark_note": "{year}年因勤谨踏实获{workplace}东家赏识，提拔为管事账房"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "在{cur_place}的{workplace}踏实勤谨多年，获老师傅与东家器重提拔为账房管事，月俸翻增",
+      "link": "{year}年市井匠行择才晋升；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清长年勤勉终获东家交托钥匙与总账的厚重信任，体现底层凭稳重一步步向上攀爬"
+  },
+  {
+    "id": "pers_side_trade_boom",
+    "category": "personal",
+    "title": "余暇兼做小买卖贴补家用",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [18, 58],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "tiers": ["lower", "middle"]
+    },
+    "weight": {
+      "base": 24,
+      "modifiers": [
+        {"cond": "inflation >= 4", "mul": 1.4},
+        {"cond": "is_married", "mul": 1.3}
+      ]
+    },
+    "effects": {
+      "sol_perm_delta": 0.3
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "趁农闲夜余腌菜编履、倒腾炭薪旧书，在{cur_place}早市摆摊贴补家用，攒下几贯零钱",
+      "link": "{year}年民间细碎生计周转；{living_diff}",
+      "func": "生活切片"
+    },
+    "brief_cue": "用清晨集市摊位、手编小物与铜板叮当声写清小户人家靠勤劳精打细算过日子的烟火气"
+  },
+  {
+    "id": "pers_guild_or_mutual_aid",
+    "category": "personal",
+    "title": "入同乡互助社度过难关",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [18, 58],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "tiers": ["lower", "middle"]
+    },
+    "weight": {
+      "base": 22,
+      "modifiers": [
+        {"cond": "tag_present:urban_migrant", "mul": 1.6},
+        {"cond": "tag_present:repatriated", "mul": 1.6},
+        {"cond": "bankruptcy_active", "mul": 1.4}
+      ]
+    },
+    "effects": {
+      "sol_temp_delta": 0.5,
+      "temp_years": 2
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "手头周转吃紧，凭乡谊加入{cur_place}同乡互助会凑份子借得一笔救急钱，稳住一家开销",
+      "link": "{year}年民间行会同乡互济；{living_diff}",
+      "func": "生活切片"
+    },
+    "brief_cue": "写清异乡同乡会馆里凑份子、写借条的朴素情谊，呈现小人物抱团取暖的民间网络"
+  },
+  {
+    "id": "pers_old_craft_pride",
+    "category": "personal",
+    "title": "晚年凭老手艺带徒受敬",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [48, 76],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "tags_all": ["craftsman"]
+    },
+    "weight": {
+      "base": 28,
+      "modifiers": [
+        {"cond": "age >= 54", "mul": 1.6}
+      ]
+    },
+    "effects": {
+      "sol_perm_delta": 0.2
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "虽已鬓发斑白，仍凭一双稳手在{cur_place}带出两名小徒弟，街坊修补细活总先来登门相请",
+      "link": "{year}年老匠手艺薪火相传；{living_diff}",
+      "func": "生活切片"
+    },
+    "brief_cue": "用磨得发亮的老工具与伏案教徒的从容神情，写清晚年凭手艺赢得街坊敬重的温润尊严"
+  },
+  {
+    "id": "pers_quiet_decline",
+    "category": "personal",
+    "title": "年岁渐高体衰交托家事",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [54, 82],
+    "once": true,
+    "priority": "normal",
+    "requires": {},
+    "weight": {
+      "base": 26,
+      "modifiers": [
+        {"cond": "age >= 60", "mul": 1.8}
+      ]
+    },
+    "effects": {
+      "sol_perm_delta": -0.2
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "年逾花甲耳目渐昏，无力再理琐务，将{cur_place}家计账本与钥匙交予晚辈，闲坐檐下晒太阳",
+      "link": "{year}年平淡步入暮年；{living_diff}",
+      "func": "生活切片"
+    },
+    "brief_cue": "以交出钥匙账本、檐下晒日头的安静画面收束晚年心境，平实自然地映照一生起落"
+  }
+]

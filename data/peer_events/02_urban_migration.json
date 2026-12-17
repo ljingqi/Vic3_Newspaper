@@ -1,0 +1,391 @@
+[
+  {
+    "id": "urban_move_big_city",
+    "category": "migration",
+    "title": "离乡赴大城谋生",
+    "chain_id": "C04",
+    "chain_stage": 1,
+    "severity": "medium",
+    "age_range": [16, 36],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "place_kind_in": ["hometown"],
+      "tiers": ["lower", "middle"],
+      "tags_none": ["urban_migrant", "conscripted", "colony_pioneer"],
+      "macro": {
+        "has_higher_urban_state": true,
+        "min_target_urban_lv": 8,
+        "exclude_laws": ["law_serfdom"]
+      }
+    },
+    "weight": {
+      "base": 34,
+      "modifiers": [
+        {"cond": "tech_present:railways", "mul": 1.6},
+        {"cond": "target_urban_lv >= 20", "mul": 1.5},
+        {"cond": "has_emigration", "mul": 1.4},
+        {"cond": "law_absent:law_serfdom", "mul": 1.3}
+      ]
+    },
+    "effects": {
+      "move_to": "big_city",
+      "add_tags": ["urban_migrant"],
+      "set_role_kind": "machinist",
+      "sol_perm_delta": 0.5,
+      "mark_note": "{year}年离{from_place}赴大邑{to_place}进厂谋生",
+      "schedule_chain": [
+        {
+          "next_event_id": "health_pollution_lung",
+          "min_delay": 3,
+          "max_delay": 14,
+          "trigger_cond": "pollution >= 15",
+          "priority_bonus": 55
+        },
+        {
+          "next_event_id": "pol_strike_wave",
+          "min_delay": 2,
+          "max_delay": 12,
+          "trigger_cond": "radicals_pct >= 10 or inflation <= -5 or bankruptcy_active",
+          "priority_bonus": 48
+        },
+        {
+          "next_event_id": "urban_return_old",
+          "min_delay": 12,
+          "max_delay": 40,
+          "trigger_cond": "age >= 45 or is_disabled",
+          "priority_bonus": 38
+        }
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "背起被囊离开{from_place}，赴大城{to_place}投靠同乡，进{workplace}{job_verb}{role}",
+      "link": "{year}年{cur_state}城镇工坊扩张；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清{year}年由乡间初入大邑{to_place}时对街市喧嚣、房租与工坊钟点的直观冲击"
+  },
+  {
+    "id": "urban_capital_relocate_follow",
+    "category": "migration",
+    "title": "随迁都移居新都",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [15, 52],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "macro": {
+        "capital_moved": true
+      }
+    },
+    "weight": {
+      "base": 45,
+      "modifiers": [
+        {"cond": "is_literate", "mul": 1.4}
+      ]
+    },
+    "effects": {
+      "move_to": "capital",
+      "add_tags": ["urban_migrant"],
+      "sol_perm_delta": 0.4,
+      "mark_note": "{year}年随迁都大潮移居新都{capital}"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "朝廷迁都{capital}，公署商号纷至沓来，遂收拾行装离开{from_place}赴新都寻立身之处",
+      "link": "{year}年国家定都{capital}；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清迁都热潮下新都工地林立、车马杂沓的景象与随潮安家的辛劳"
+  },
+  {
+    "id": "urban_domestic_emig_wave",
+    "category": "migration",
+    "title": "随跨州移民潮迁居",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [16, 42],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "place_kind_in": ["hometown", "big_city"],
+      "tags_none": ["conscripted"],
+      "macro": {
+        "has_emigration": true,
+        "exclude_laws": ["law_serfdom", "law_closed_borders"]
+      }
+    },
+    "weight": {
+      "base": 24,
+      "modifiers": [
+        {"cond": "tech_present:railways", "mul": 1.5},
+        {"cond": "inflation >= 5", "mul": 1.3}
+      ]
+    },
+    "effects": {
+      "move_to": "emigration_dest",
+      "add_tags": ["urban_migrant"],
+      "sol_perm_delta": 0.3,
+      "mark_note": "{year}年随国内人口迁徙潮由{from_place}转往{to_place}"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "闻听外州招工垦殖颇丰，随同乡迁徙队伍辞去{from_place}，搭车船转赴{to_place}落脚",
+      "link": "{year}年国内跨州迁徙活跃；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清随大队同乡跨州迁徙的旅途风霜，以及抵达{to_place}后的口音与水土差异"
+  },
+  {
+    "id": "urban_tenement_crowd",
+    "category": "migration",
+    "title": "挤住大城狭巷工棚",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [16, 50],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "place_kind_in": ["big_city"],
+      "tiers": ["lower", "middle"]
+    },
+    "weight": {
+      "base": 26,
+      "modifiers": [
+        {"cond": "urban_lv >= 15", "mul": 1.5},
+        {"cond": "inflation >= 4", "mul": 1.3}
+      ]
+    },
+    "effects": {
+      "sol_temp_delta": -0.3,
+      "temp_years": 2
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "在{cur_place}狭巷大杂院租下半间窄屋，四邻操各省口音，清早共挤井台洗漱赶工",
+      "link": "{year}年大城人口稠密、房租趋紧；{living_diff}",
+      "func": "生活切片"
+    },
+    "brief_cue": "用大杂院井台、晾衣绳与各处乡音白描大城市底层合租生活的拥挤与人情"
+  },
+  {
+    "id": "urban_factory_expand",
+    "category": "migration",
+    "title": "工坊扩产升熟练技工",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [18, 48],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "tiers": ["lower"],
+      "place_kind_in": ["big_city", "hometown"],
+      "macro": {
+        "min_target_urban_lv": 10
+      }
+    },
+    "weight": {
+      "base": 24,
+      "modifiers": [
+        {"cond": "urban_lv >= 12", "mul": 1.6},
+        {"cond": "tech_present:mechanical_tools", "mul": 1.4},
+        {"cond": "tech_present:manufacturies", "mul": 1.3}
+      ]
+    },
+    "effects": {
+      "set_role_kind": "machinist",
+      "sol_perm_delta": 0.6
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "{cur_place}的{workplace}添置新机扩建车间，熬过学徒期转为熟练{role}，工钱按月结算",
+      "link": "{year}年{cur_state}制造业扩产；{living_diff}",
+      "func": "压时代"
+    },
+    "brief_cue": "写清由打杂短工升为看管机台的熟练技工后，手艺底气与月薪稳当带来的底色变化"
+  },
+  {
+    "id": "urban_tram_commute",
+    "category": "migration",
+    "title": "乘电车往返城郊工坊",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [16, 65],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "macro": {
+        "has_tram": true
+      }
+    },
+    "weight": {
+      "base": 30,
+      "modifiers": [
+        {"cond": "urban_lv >= 18", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "sol_perm_delta": 0.2
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "{cur_place}主街铺通有轨电车，每日清晨听着叮当铃声乘车往返住处与{workplace}",
+      "link": "{year}年{cur_state}建成城市电车交通；{living_diff}",
+      "func": "生活切片"
+    },
+    "brief_cue": "用清晨电车铃声、车票铜板与沿街橱窗勾勒近代都市通勤生活的鲜活节拍"
+  },
+  {
+    "id": "urban_hometown_visit",
+    "category": "migration",
+    "title": "离乡多年返里省亲",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [26, 60],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "place_kind_in": ["big_city"],
+      "tags_all": ["urban_migrant"]
+    },
+    "weight": {
+      "base": 22,
+      "modifiers": [
+        {"cond": "has_rail", "mul": 1.6},
+        {"cond": "age >= 32", "mul": 1.4}
+      ]
+    },
+    "effects": {},
+    "node_template": {
+      "role": "{role}",
+      "event": "趁岁末携城中布匹点心回{home_place}省亲，走过童年旧街只觉窄小，说话已夹带城里口音",
+      "link": "{year}年城乡风貌渐分；{living_diff}",
+      "func": "生活切片"
+    },
+    "brief_cue": "写清久居大城后回乡省亲时的微妙隔阂，在旧街窄巷与乡音里照见自身已经被城市重塑"
+  },
+  {
+    "id": "urban_suburb_upgrade",
+    "category": "migration",
+    "title": "攒资迁入体面砖瓦街区",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [26, 56],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "place_kind_in": ["big_city"],
+      "tiers": ["lower", "middle"],
+      "macro": {
+        "min_sol_ratio": 1.04
+      }
+    },
+    "weight": {
+      "base": 20,
+      "modifiers": [
+        {"cond": "is_literate", "mul": 1.4},
+        {"cond": "sol >= 12", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "sol_perm_delta": 0.7,
+      "mark_note": "{year}年攒足积蓄，在{cur_place}搬离棚户迁入体面街区"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "连年攒下节余，从烟熏工棚搬入{cur_place}带独立厨灶的砖瓦新宅，家境渐见安稳",
+      "link": "{year}年全国生活水准走高；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清搬离狭巷工棚、点亮新居灯火时的踏实感，用厨灶器皿映衬多年积攒的不易"
+  },
+  {
+    "id": "urban_return_old",
+    "category": "migration",
+    "title": "年老带病辞工返乡",
+    "chain_id": "C04",
+    "chain_stage": 3,
+    "severity": "medium",
+    "age_range": [36, 75],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "place_kind_in": ["big_city"],
+      "tags_all": ["urban_migrant"]
+    },
+    "weight": {
+      "base": 35,
+      "modifiers": [
+        {"cond": "age >= 48", "mul": 1.8},
+        {"cond": "is_disabled", "mul": 1.6},
+        {"cond": "pollution >= 20", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "move_to": "hometown",
+      "remove_tags": ["urban_migrant"],
+      "set_role_kind": "light_job",
+      "sol_perm_delta": -0.2,
+      "mark_note": "{year}年辞去大城重活，带着多年积蓄与旧疾返归{home_place}"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "体力渐支且久受城中煤烟所累，辞去{from_place}差事收拾旧箱，落叶归根返归{home_place}",
+      "link": "{year}年工业城务工生涯收束；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清半生漂泊大城后重回故里养老的平静与沧桑，把年轻进城与暮年归乡首尾呼应"
+  },
+  {
+    "id": "urban_overseas_port_clerk",
+    "category": "migration",
+    "title": "赴商埠码头做报关伙计",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [18, 40],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "place_kind_in": ["hometown"],
+      "tiers": ["middle", "lower"],
+      "min_literacy": 25,
+      "tags_none": ["conscripted", "urban_migrant"],
+      "macro": {
+        "has_higher_urban_state": true,
+        "any_laws": ["law_free_trade", "law_mercantilism", "law_protectionism"]
+      }
+    },
+    "weight": {
+      "base": 22,
+      "modifiers": [
+        {"cond": "law_present:law_free_trade", "mul": 1.8},
+        {"cond": "tech_present:international_trade", "mul": 1.4},
+        {"cond": "is_literate", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "move_to": "big_city",
+      "add_tags": ["urban_migrant"],
+      "set_role_kind": "clerk",
+      "sol_perm_delta": 0.6,
+      "mark_note": "{year}年凭算账识字赴商埠{to_place}做商行报关伙计"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "通商口岸货栈日旺，凭识字算账离开{from_place}赴{to_place}商行做账房报关伙计",
+      "link": "{year}年{law_name}下口岸商贸兴起；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清在商埠码头验货登账、接触远洋来船与外地客商的开阔见闻"
+  }
+]

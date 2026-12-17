@@ -406,6 +406,33 @@ def compose_epilogue_bio_brief(*, bio_mode, person, start, end, nodes):
     if "laws" in sources:
         threads.append("新法经由学堂课本、税单、工钱或堂区布告改变家里的日常")
 
+    # 聚合事件库真实命中的正向叙事重心（按重度/链条优先级排序，零负向词，实有才写）
+    scored_cues = []
+    has_chain = False
+    seen_chains = set()
+    for n in (nodes or []):
+        cue = (n.get("brief_cue") or "").strip()
+        cid = n.get("chain_id")
+        if cid:
+            if cid in seen_chains:
+                has_chain = True
+            seen_chains.add(cid)
+        if cue:
+            prio = (3 if n.get("severity") == "heavy" else (2 if cid else 1), n.get("chain_stage") or 0)
+            scored_cues.append((prio, cue))
+    scored_cues.sort(key=lambda x: x[0], reverse=True)
+    event_cues = []
+    for _p, cue in scored_cues:
+        if cue not in event_cues:
+            event_cues.append(cue)
+    threads.extend(event_cues[:4])
+    if len(person.get("migration_trail") or []) > 1:
+        threads.append("顺着迁徙轨迹写出每一处落脚点的水土、营生与街巷差异")
+    if person.get("health_flags"):
+        threads.append("让身体上的旧伤或随身物件在后续岁月里反复回响，成为真实的年岁刻度")
+    if has_chain:
+        threads.append("写清命运前因与后果之间的呼应，让早年的远行、从军或积蓄在后来的转折里见出回响")
+
     if bio_mode == "short":
         closing = (
             f"全篇止于 {end} 年（传主时年 {end_age} 岁），聚焦童年与家计片段，"

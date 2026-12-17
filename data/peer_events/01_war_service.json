@@ -1,0 +1,546 @@
+[
+  {
+    "id": "war_conscripted",
+    "category": "war",
+    "title": "战时应征入伍",
+    "chain_id": "C01",
+    "chain_stage": 1,
+    "severity": "medium",
+    "age_range": [17, 38],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "gender": ["male"],
+      "tiers": ["lower", "middle"],
+      "health_none": ["missing_leg", "missing_arm", "blind_one_eye"],
+      "tags_none": ["conscripted", "draft_dodger", "former_pow"],
+      "macro": {
+        "player_war_active": true
+      }
+    },
+    "weight": {
+      "base": 36,
+      "modifiers": [
+        {"cond": "war_player_dead >= 5000", "mul": 1.6},
+        {"cond": "law_present:law_mass_conscription", "mul": 1.8},
+        {"cond": "law_present:law_peasant_levies", "mul": 1.4},
+        {"cond": "law_present:law_national_militia", "mul": 1.3}
+      ]
+    },
+    "effects": {
+      "add_tags": ["conscripted"],
+      "set_role_kind": "soldier",
+      "sol_temp_delta": -0.9,
+      "temp_years": 3,
+      "mark_note": "{year}年战事吃紧，应征入伍赴前线",
+      "schedule_chain": [
+        {
+          "next_event_id": "war_lose_leg",
+          "min_delay": 0,
+          "max_delay": 4,
+          "trigger_cond": "player_war_active and war_player_dead >= 2000",
+          "priority_bonus": 65
+        },
+        {
+          "next_event_id": "war_lose_arm_or_eye",
+          "min_delay": 0,
+          "max_delay": 4,
+          "trigger_cond": "player_war_active and war_player_dead >= 1000",
+          "priority_bonus": 50
+        },
+        {
+          "next_event_id": "war_pow_missing",
+          "min_delay": 1,
+          "max_delay": 5,
+          "trigger_cond": "player_war_active",
+          "priority_bonus": 42
+        }
+      ]
+    },
+    "node_template": {
+      "role": "征召兵",
+      "event": "战事告急，接获征兵符离{cur_place}入营操练，随部开拔迎战{enemy}",
+      "link": "{war_summary}；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清{year}年接征兵令离乡入营时的仓促辞行与军旅初历"
+  },
+  {
+    "id": "war_lose_leg",
+    "category": "war",
+    "title": "战伤左腿截肢",
+    "chain_id": "C01",
+    "chain_stage": 2,
+    "severity": "heavy",
+    "age_range": [17, 45],
+    "once": true,
+    "priority": "critical",
+    "requires": {
+      "tags_all": ["conscripted"],
+      "health_none": ["missing_leg"],
+      "macro": {
+        "player_war_active": true,
+        "min_war_dead": 1000
+      }
+    },
+    "weight": {
+      "base": 30,
+      "modifiers": [
+        {"cond": "war_player_dead >= 10000", "mul": 1.8},
+        {"cond": "war_player_dead >= 30000", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "add_health": ["missing_leg"],
+      "add_tags": ["veteran"],
+      "remove_tags": ["conscripted"],
+      "move_to": "hometown",
+      "set_role_kind": "unemployed",
+      "sol_perm_delta": -1.3,
+      "sol_temp_delta": -1.5,
+      "temp_years": 3,
+      "mark_note": "{year}年对{enemy}战事负重伤，左腿截肢，自此拄木拐行路",
+      "schedule_chain": [
+        {
+          "next_event_id": "war_disabled_reemploy",
+          "min_delay": 1,
+          "max_delay": 5,
+          "trigger_cond": "is_literate or player_war_ended or age >= 24",
+          "priority_bonus": 60
+        },
+        {
+          "next_event_id": "war_pension_relief",
+          "min_delay": 1,
+          "max_delay": 6,
+          "trigger_cond": "law_present:law_poor_laws or law_present:law_old_age_pension or law_present:law_wage_subsidies or player_war_ended",
+          "priority_bonus": 55
+        }
+      ]
+    },
+    "node_template": {
+      "role": "退役伤兵",
+      "event": "在与{enemy}交锋时左腿中弹重伤，战地截肢保命，伤愈后拄木拐遣返{home_place}",
+      "link": "{war_summary}；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清{year}年战伤失腿返乡后的身体滞重与生计改辙，把木拐与旧军衣当作后半生的常设物件"
+  },
+  {
+    "id": "war_lose_arm_or_eye",
+    "category": "war",
+    "title": "炮火震伤残臂",
+    "chain_id": "C01",
+    "chain_stage": 2,
+    "severity": "heavy",
+    "age_range": [17, 45],
+    "once": true,
+    "priority": "critical",
+    "requires": {
+      "tags_all": ["conscripted"],
+      "health_none": ["missing_arm", "blind_one_eye"],
+      "macro": {
+        "player_war_active": true
+      }
+    },
+    "weight": {
+      "base": 24,
+      "modifiers": [
+        {"cond": "war_player_dead >= 5000", "mul": 1.6}
+      ]
+    },
+    "effects": {
+      "add_health": ["missing_arm"],
+      "add_tags": ["veteran"],
+      "remove_tags": ["conscripted"],
+      "move_to": "hometown",
+      "set_role_kind": "unemployed",
+      "sol_perm_delta": -1.0,
+      "sol_temp_delta": -1.2,
+      "temp_years": 3,
+      "mark_note": "{year}年战事遭弹片伤及右臂，退役回乡留残",
+      "schedule_chain": [
+        {
+          "next_event_id": "war_disabled_reemploy",
+          "min_delay": 1,
+          "max_delay": 5,
+          "trigger_cond": "always",
+          "priority_bonus": 55
+        },
+        {
+          "next_event_id": "war_pension_relief",
+          "min_delay": 1,
+          "max_delay": 6,
+          "trigger_cond": "law_present:law_poor_laws or law_present:law_old_age_pension or law_present:law_wage_subsidies",
+          "priority_bonus": 50
+        }
+      ]
+    },
+    "node_template": {
+      "role": "退役伤兵",
+      "event": "前线炮火飞片伤及右臂筋骨，缠绷带领路费退伍，带着残臂回到{home_place}",
+      "link": "{war_summary}；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清{year}年战火伤臂返乡后的日常不便，以及家人照拂下重新摸索谋生办法的坚忍"
+  },
+  {
+    "id": "war_disabled_reemploy",
+    "category": "war",
+    "title": "伤兵转任文书看守",
+    "chain_id": "C01",
+    "chain_stage": 3,
+    "severity": "medium",
+    "age_range": [19, 62],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "tags_all": ["veteran"],
+      "health_any": ["missing_leg", "missing_arm", "blind_one_eye"]
+    },
+    "weight": {
+      "base": 35,
+      "modifiers": [
+        {"cond": "is_literate", "mul": 1.6},
+        {"cond": "player_war_ended", "mul": 1.4}
+      ]
+    },
+    "effects": {
+      "set_role_kind": "light_job",
+      "sol_perm_delta": 0.5,
+      "mark_note": "{year}年凭退伍凭据与识字底子，改谋看守抄录轻差"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "战伤难胜重体力活，托同乡与退伍凭证在{cur_place}谋得{workplace}看守抄录差事",
+      "link": "{year}年战后残兵生计流转；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清战伤之后由卖力气转为坐班抄录或看门守仓的生计转身，呼应早年从军留下的旧伤"
+  },
+  {
+    "id": "war_pension_relief",
+    "category": "war",
+    "title": "按月领伤残恤金",
+    "chain_id": "C01",
+    "chain_stage": 3,
+    "severity": "light",
+    "age_range": [19, 72],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "tags_all": ["veteran"],
+      "health_any": ["missing_leg", "missing_arm", "blind_one_eye"]
+    },
+    "weight": {
+      "base": 28,
+      "modifiers": [
+        {"cond": "law_present:law_poor_laws", "mul": 1.6},
+        {"cond": "law_present:law_old_age_pension", "mul": 1.8},
+        {"cond": "law_present:law_wage_subsidies", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "sol_perm_delta": 0.4,
+      "mark_note": "{year}年起凭伤残证按月赴公署领取微薄恤金"
+    },
+    "node_template": {
+      "role": "领恤伤兵",
+      "event": "凭战伤名册每月赴{cur_place}公署画押领一份伤残恤金，勉强贴补家中柴米药钱",
+      "link": "{year}年国家施恤与战后善后；{living_diff}",
+      "func": "压时代"
+    },
+    "brief_cue": "写清每逢领恤日在公署门前排队画押的细景，用微薄恤金映照战事落在个人身上的长久余波"
+  },
+  {
+    "id": "war_pow_missing",
+    "category": "war",
+    "title": "战俘失联数年",
+    "chain_id": "C08",
+    "chain_stage": 2,
+    "severity": "heavy",
+    "age_range": [17, 45],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "tags_all": ["conscripted"],
+      "tags_none": ["former_pow"],
+      "macro": {
+        "player_war_active": true
+      }
+    },
+    "weight": {
+      "base": 22,
+      "modifiers": [
+        {"cond": "war_player_dead >= 3000", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "add_tags": ["former_pow"],
+      "remove_tags": ["conscripted"],
+      "sol_temp_delta": -1.8,
+      "temp_years": 4,
+      "mark_note": "{year}年对{enemy}战事中被俘失联，音讯断绝数年",
+      "schedule_chain": [
+        {
+          "next_event_id": "war_pow_return",
+          "min_delay": 1,
+          "max_delay": 7,
+          "trigger_cond": "player_war_ended or age >= 25",
+          "priority_bonus": 85
+        }
+      ]
+    },
+    "node_template": {
+      "role": "被俘士兵",
+      "event": "战局逆转与本队失散落入{enemy}战俘营，与{home_place}家人音讯全断，生死难卜",
+      "link": "{war_summary}；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清战俘营中度日如年的失联处境，以及家乡亲人久候无音讯的悬心"
+  },
+  {
+    "id": "war_pow_return",
+    "category": "war",
+    "title": "停战换俘归乡",
+    "chain_id": "C08",
+    "chain_stage": 3,
+    "severity": "medium",
+    "age_range": [19, 55],
+    "once": true,
+    "priority": "critical",
+    "requires": {
+      "tags_all": ["former_pow"]
+    },
+    "weight": {
+      "base": 45,
+      "modifiers": [
+        {"cond": "player_war_ended", "mul": 2.5}
+      ]
+    },
+    "effects": {
+      "move_to": "hometown",
+      "add_tags": ["veteran"],
+      "set_role_kind": "laborer",
+      "sol_perm_delta": -0.3,
+      "mark_note": "{year}年战后换俘生还{home_place}，见旧院与亲人皆已沧桑"
+    },
+    "node_template": {
+      "role": "归乡旧俘",
+      "event": "停战换俘得释，辗转数月回到{home_place}，推门见亲人鬓白、旧业已变",
+      "link": "{year}年战事止息遣返战俘；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清失联数年后骤然归家的强烈时间错位感，突出门庭旧物与亲人容颜的变化"
+  },
+  {
+    "id": "war_draft_dodge",
+    "category": "war",
+    "title": "潜逃外州避兵役",
+    "chain_id": "C09",
+    "chain_stage": 1,
+    "severity": "heavy",
+    "age_range": [17, 36],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "gender": ["male"],
+      "tiers": ["lower"],
+      "tags_none": ["conscripted", "draft_dodger", "veteran"],
+      "macro": {
+        "player_war_active": true,
+        "min_radicals": 8
+      }
+    },
+    "weight": {
+      "base": 18,
+      "modifiers": [
+        {"cond": "radicals_pct >= 18", "mul": 1.8},
+        {"cond": "war_player_dead >= 8000", "mul": 1.6},
+        {"cond": "law_present:law_mass_conscription", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "add_tags": ["draft_dodger"],
+      "move_to": "big_city",
+      "set_role_kind": "laborer",
+      "sol_temp_delta": -1.1,
+      "temp_years": 4,
+      "mark_note": "{year}年苛征之下夜逃外州，隐名做散工避役",
+      "schedule_chain": [
+        {
+          "next_event_id": "war_amnesty_return",
+          "min_delay": 2,
+          "max_delay": 10,
+          "trigger_cond": "player_war_ended or regime_changed",
+          "priority_bonus": 70
+        }
+      ]
+    },
+    "node_template": {
+      "role": "隐名散工",
+      "event": "征兵牌帖连下，连夜离{from_place}避往{to_place}码头矿场隐名扛包，不敢归里",
+      "link": "{war_summary}，国内民怨沸腾；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清小人物在苛重兵役下的求生本能，刻画逃亡途中隐姓埋名打散工的提心吊胆"
+  },
+  {
+    "id": "war_amnesty_return",
+    "category": "war",
+    "title": "战后特赦重归户籍",
+    "chain_id": "C09",
+    "chain_stage": 2,
+    "severity": "medium",
+    "age_range": [20, 58],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "tags_all": ["draft_dodger"]
+    },
+    "weight": {
+      "base": 35,
+      "modifiers": [
+        {"cond": "player_war_ended", "mul": 2.0},
+        {"cond": "regime_changed", "mul": 2.2}
+      ]
+    },
+    "effects": {
+      "remove_tags": ["draft_dodger"],
+      "move_to": "hometown",
+      "sol_perm_delta": 0.4,
+      "mark_note": "{year}年借战后宽赦重办户籍，方得公开返乡"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "战事告一段落，借官府宽赦逃役之令重录户籍，结束多年黑工漂泊返回{home_place}",
+      "link": "{year}年战后秩序重整；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清多年隐名漂泊后重新领回正身户籍的释然，以及重见乡邻时的复杂神情"
+  },
+  {
+    "id": "war_civil_flee",
+    "category": "war",
+    "title": "内战兵燹携家避乱",
+    "chain_id": "C05",
+    "chain_stage": 1,
+    "severity": "heavy",
+    "age_range": [6, 62],
+    "once": true,
+    "priority": "critical",
+    "requires": {
+      "macro": {
+        "civil_war_active": true
+      }
+    },
+    "weight": {
+      "base": 50,
+      "modifiers": [
+        {"cond": "devastation >= 5", "mul": 2.0},
+        {"cond": "devastation >= 15", "mul": 1.6}
+      ]
+    },
+    "effects": {
+      "add_tags": ["civil_refugee"],
+      "move_to": "big_city",
+      "sol_temp_delta": -1.8,
+      "temp_years": 3,
+      "mark_note": "{year}年内战波及故里，携家带口仓皇逃难避兵",
+      "schedule_chain": [
+        {
+          "next_event_id": "war_civil_return_ruins",
+          "min_delay": 1,
+          "max_delay": 7,
+          "trigger_cond": "player_war_ended or regime_changed or age >= 12",
+          "priority_bonus": 80
+        }
+      ]
+    },
+    "node_template": {
+      "role": "避乱流民",
+      "event": "内战兵火逼近{from_place}，挑起细软口粮混入难民队伍，星夜避往{to_place}暂歇",
+      "link": "{war_summary}；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清内战爆发时仓皇离家、沿途难民拥塞与栖身异乡的惶恐细节"
+  },
+  {
+    "id": "war_civil_return_ruins",
+    "category": "war",
+    "title": "战后归乡见旧宅荒废",
+    "chain_id": "C05",
+    "chain_stage": 2,
+    "severity": "medium",
+    "age_range": [8, 68],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "tags_all": ["civil_refugee"]
+    },
+    "weight": {
+      "base": 40,
+      "modifiers": [
+        {"cond": "player_war_ended", "mul": 2.0},
+        {"cond": "regime_changed", "mul": 1.8}
+      ]
+    },
+    "effects": {
+      "remove_tags": ["civil_refugee"],
+      "add_tags": ["civil_survivor"],
+      "move_to": "hometown",
+      "sol_perm_delta": -0.5,
+      "mark_note": "{year}年内战平息返归{home_place}，清理断壁残垣重建家门",
+      "schedule_chain": [
+        {
+          "next_event_id": "pol_regime_reregister",
+          "min_delay": 0,
+          "max_delay": 5,
+          "trigger_cond": "regime_changed or player_war_ended or always",
+          "priority_bonus": 65
+        }
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "枪炮停歇后重返{home_place}，见街巷残墙杂草丛生，一家人从瓦砾里捡拾旧器重修门户",
+      "link": "{year}年内战善后、乡里百废待兴；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清战后归乡面对断壁残垣与空荡院落的震撼，以修门补瓦的动作落笔劫后余生"
+  },
+  {
+    "id": "war_homefront_munitions",
+    "category": "war",
+    "title": "后方赶制军需被服",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [15, 58],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "tags_none": ["conscripted"],
+      "macro": {
+        "player_war_active": true
+      }
+    },
+    "weight": {
+      "base": 32,
+      "modifiers": [
+        {"cond": "war_player_dead >= 2000", "mul": 1.5},
+        {"cond": "is_disabled", "mul": 1.4}
+      ]
+    },
+    "effects": {
+      "sol_temp_delta": 0.4,
+      "temp_years": 2
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "前线对{enemy}战事吃紧，留守{cur_place}转入后方工坊昼夜赶制被服军械，领一份加班工钱",
+      "link": "{war_summary}；{living_diff}",
+      "func": "压时代"
+    },
+    "brief_cue": "写清战时后方灯火通明赶制军衣或军需的紧张氛围，体现普通人在大后方的劳作与牵挂"
+  }
+]

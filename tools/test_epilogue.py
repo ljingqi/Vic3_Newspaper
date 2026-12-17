@@ -721,6 +721,86 @@ def test_derived_history_blocks():
         print("      跳过: output/德川幕府 不存在")
 
 
+def test_peer_event_library():
+    print("[13] 《同龄人》事件库与逐年状态机引擎（96条事件 + 12条事件链 + 地域衣食住行联动）")
+    import peer_events as PEV
+    import prompt_engine as PE
+
+    errs = PEV.validate_event_library()
+    check(not errs, f"事件库校验失败: {errs[:5]}")
+    evs, by_id = PEV.load_event_library(force_reload=True)
+    check(len(evs) >= 96, f"事件库条数不足 96: {len(evs)}")
+    chains = {e.get("chain_id") for e in evs if e.get("chain_id")}
+    for cid in (f"C{i:02d}" for i in range(1, 13)):
+        check(cid in chains, f"缺少核心事件链 {cid}")
+
+    # 1) 真实德川幕府战役验证
+    tok_dir = os.path.join(ROOT, "output", "德川幕府")
+    if os.path.isdir(tok_dir):
+        camp = E.load_campaign(tok_dir)
+        person = E.person_of(camp)
+        bm = E.bio_mode_of(camp, person)
+        nodes = E.life_nodes(camp, person, bio_mode=bm)
+        check(8 <= len(nodes) <= 12, f"德川节点数应在 8-12: {len(nodes)}")
+        check(all(n["year"] <= camp["end"] for n in nodes), "truncate 模式严禁越过封档年")
+        tbl = E.bio_nodes_table(nodes)
+        check("{" not in tbl and "}" not in tbl, f"节点表含未替换占位符: {tbl}")
+        # 6岁幼童不得标为劳工
+        child_nodes = [n for n in nodes if n["age"] < 7]
+        check(all(n["role"] != "劳工" for n in child_nodes), f"幼童节点身份异常: {child_nodes}")
+        # 婚育时序一致（生子不得早于成婚）
+        m_ys = [n["year"] for n in nodes if "完婚" in n["event"] or "结亲" in n["event"]]
+        c_ys = [n["year"] for n in nodes if "长子或长女出生" in n["event"]]
+        if m_ys and c_ys:
+            check(min(c_ys) >= min(m_ys), f"生子早于成婚: m={m_ys}, c={c_ys}")
+        blk = E.bio_person_block(camp, person, bio_mode=bm)
+        check("迁徙轨迹：" in blk, f"人物小传应含迁徙轨迹: {blk}")
+        check("身体与境遇印记：" in blk, f"人物小传应含身体与境遇印记: {blk}")
+        brief = PE.compose_epilogue_bio_brief(bio_mode=bm, person=person,
+                                              start=camp["start"], end=camp["end"], nodes=nodes)
+        check("迁徙轨迹" in brief["dynamic_brief"], f"约稿重心应承接迁徙线索: {brief['dynamic_brief']}")
+
+    # 2) 合成验证：战争失腿链（C01）与殖民地独立遣返链（C02）条件与效果可达
+    ev_c1 = by_id["war_conscripted"]
+    ev_leg = by_id["war_lose_leg"]
+    ev_col = by_id["colony_depart_pioneer"]
+    ev_exp = by_id["colony_expelled_repatriate"]
+    check(ev_c1["chain_id"] == "C01" and ev_leg["chain_id"] == "C01", "C01 失腿链结构错误")
+    check("missing_leg" in (ev_leg.get("effects") or {}).get("add_health", []), "war_lose_leg 应添加 missing_leg")
+    check(ev_col["chain_id"] == "C02" and ev_exp["chain_id"] == "C02", "C02 殖民地遣返链结构错误")
+    check((ev_exp.get("effects") or {}).get("move_to") == "repatriate_dest", "遣返事件 move_to 应为 repatriate_dest")
+
+    # 3) 合成完整模拟：强制高伤亡战争触发 C01 失腿链
+    st_war = {
+        "year": 1858, "age": 22, "gender": "male", "tier": "lower", "place_kind": "hometown",
+        "state": "关东", "region_key": "STATE_KANTO", "place": "水户",
+        "birth_state": "关东", "birth_region_key": "STATE_KANTO", "birth_place": "水户",
+        "colony_key": "", "colony_name": "", "colony_kind": "",
+        "pop_type": "laborers", "role": "劳工", "workplace": "伐木营地", "job_verb": "做",
+        "sol": 9.0, "sol_perm_delta": 0.0, "sol_temp_delta": 0.0, "sol_temp_until": 1850,
+        "literacy": 40.0, "health": set(), "tags": {"conscripted"},
+        "married": False, "children": 0, "parents_alive": True,
+    }
+    sig_war = {
+        "year": 1858, "avg_sol": 9.5, "sol_ratio": 1.0, "laws": set(), "enacted": [], "repealed": [],
+        "tech_keys": set(), "new_tech_keys": set(), "new_techs_zh": [], "women_law": "",
+        "women_rights_open": False, "free_speech_law": "", "player_war_active": True,
+        "player_war_ended": False, "civil_war_active": False,
+        "top_war": {"start_year": 1858, "opponents": ["俄罗斯"], "player_dead": 60000, "civil_war": False},
+        "war_player_dead": 60000.0, "states_gained": [], "states_lost": [], "subjects_lost": [],
+        "state_map": {"STATE_KANTO": "关东"}, "subject_map": {}, "sdet_by_name": {}, "sdet_by_code": {},
+        "urban_by_name": {}, "urban_by_reg": {}, "top_urban": [], "max_urban_lv": 5, "colony_targets": [],
+        "emigration": [], "capital": "江户", "capital_moved": False, "regime_changed": False,
+        "govt": "帝国", "full_name": "日本帝国", "bankruptcy_active": False, "bankruptcy_declared": False,
+        "inflation": 2.0, "stock_open": False, "stock_idx": None, "stock_chg": None, "companies": [],
+        "mergers": [], "epidemic_active": False, "outbreaks": [], "radicals_pct": 5.0, "loyalists_pct": 5.0,
+        "movements": [], "has_election": False, "state_decrees": [], "harvest_conditions": [],
+        "birth_rate": 4.0, "death_rate": 2.0, "hazard": 2.0,
+    }
+    m_w = PEV._cur_state_metrics(st_war, sig_war)
+    check(PEV._match_requires(ev_leg, st_war, sig_war, m_w), "应征青年遇 6 万阵亡大战应命中 war_lose_leg")
+
+
 def main():
     test_periodize()
     test_ticks()
@@ -740,6 +820,7 @@ def main():
     test_territory_code_diff()
     test_civil_war_and_name_timeline()
     test_derived_history_blocks()
+    test_peer_event_library()
     print()
     if FAIL:
         print(f"共 {len(FAIL)} 项失败")

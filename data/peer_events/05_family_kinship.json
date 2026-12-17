@@ -1,0 +1,334 @@
+[
+  {
+    "id": "fam_ordinary_marriage",
+    "category": "family",
+    "title": "适龄成婚另立门户",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [20, 29],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "married": false,
+      "tags_none": ["conscripted"]
+    },
+    "weight": {
+      "base": 36,
+      "modifiers": [
+        {"cond": "age >= 22", "mul": 1.5},
+        {"cond": "age >= 25", "mul": 1.4}
+      ]
+    },
+    "effects": {
+      "set_married": true,
+      "mark_note": "{year}年在{cur_place}经亲友作合完婚立户"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "经亲邻媒妁作合，在{cur_place}简办婚席成家立室，添置锅灶布被另起烟火",
+      "link": "{year}年全国人口出生率{birth_rate_text}；{living_diff}",
+      "func": "家庭变故"
+    },
+    "brief_cue": "写清简朴婚席与新起炉灶的烟火气，体现两代人交接家计的踏实节点"
+  },
+  {
+    "id": "fam_wartime_hasty_marriage",
+    "category": "family",
+    "title": "战乱间隙匆匆完婚",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [19, 32],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "married": false,
+      "macro": {
+        "player_war_active": true
+      }
+    },
+    "weight": {
+      "base": 30,
+      "modifiers": [
+        {"cond": "tag_present:conscripted", "mul": 1.6}
+      ]
+    },
+    "effects": {
+      "set_married": true,
+      "mark_note": "{year}年战事吃紧之际在{cur_place}草草完婚"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "战事未息人心惶惶，两家趁间隙在{cur_place}草草拜堂完婚，未及摆酒便各自奔波",
+      "link": "{war_summary}；{living_diff}",
+      "func": "家庭变故"
+    },
+    "brief_cue": "写清战时简陋匆促的婚礼细节，突出乱世中相依为命的克制情意"
+  },
+  {
+    "id": "fam_delayed_marriage",
+    "category": "family",
+    "title": "窘迫推迟至而立成家",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [28, 37],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "married": false
+    },
+    "weight": {
+      "base": 40,
+      "modifiers": [
+        {"cond": "age >= 30", "mul": 1.6},
+        {"cond": "tag_present:bankrupt_hit", "mul": 1.4},
+        {"cond": "tag_present:repatriated", "mul": 1.4}
+      ]
+    },
+    "effects": {
+      "set_married": true,
+      "mark_note": "{year}年历经奔波窘迫，至{age}岁方在{cur_place}成家"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "早年因生计奔波一再蹉跎婚期，至{age}岁方在{cur_place}凑齐聘礼迎亲安家",
+      "link": "{year}年民生起伏牵动婚龄；{living_diff}",
+      "func": "家庭变故"
+    },
+    "brief_cue": "写清年过而立终于安顿成家的沉静心绪，呼应早年奔波与晚婚的现实缘由"
+  },
+  {
+    "id": "fam_first_child",
+    "category": "family",
+    "title": "头胎降生家计添丁",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [21, 39],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "married": true,
+      "has_children": false
+    },
+    "weight": {
+      "base": 42,
+      "modifiers": [
+        {"cond": "age >= 24", "mul": 1.4}
+      ]
+    },
+    "effects": {
+      "children_delta": 1,
+      "mark_note": "{year}年在{cur_place}喜得头胎，家计添丁"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "头胎在{cur_place}呱呱坠地，屋内多出襁褓与摇篮，全家喜忧参半开始盘算长远嚼用",
+      "link": "{year}年全国人口出生率{birth_rate_text}；{living_diff}",
+      "func": "家庭变故"
+    },
+    "brief_cue": "用襁褓、熬米汤与添碗筷的日常细节写清初为人父母的欣喜与肩头重担"
+  },
+  {
+    "id": "fam_child_mortality",
+    "category": "family",
+    "title": "疫荒年痛失幼子",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [22, 46],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "has_children": true,
+      "macro": {
+        "min_death_rate": 2.0
+      }
+    },
+    "weight": {
+      "base": 24,
+      "modifiers": [
+        {"cond": "epidemic_active", "mul": 2.0},
+        {"cond": "death_rate >= 3.0", "mul": 1.7},
+        {"cond": "sol <= 9", "mul": 1.4}
+      ]
+    },
+    "effects": {
+      "children_delta": -1,
+      "sol_temp_delta": -0.6,
+      "temp_years": 2,
+      "mark_note": "{year}年疫疠与缺医之际痛失幼子，家中多出一座小坟"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "高热急症袭来且缺医少药，幼子终究撒手夭折，在{cur_place}郊外添了一座小小新坟",
+      "link": "{year}年全国死亡率达{death_rate_text}；{living_diff}",
+      "func": "家庭变故"
+    },
+    "brief_cue": "以克制白描写出痛失幼子后的静默悲恸，将旧时代的高幼夭率落在具体家庭的缺口上"
+  },
+  {
+    "id": "fam_parent_passing",
+    "category": "family",
+    "title": "双亲辞世独撑门户",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [17, 46],
+    "once": true,
+    "priority": "normal",
+    "requires": {},
+    "weight": {
+      "base": 22,
+      "modifiers": [
+        {"cond": "epidemic_active", "mul": 1.6},
+        {"cond": "age >= 28", "mul": 1.4},
+        {"cond": "death_rate >= 2.5", "mul": 1.4}
+      ]
+    },
+    "effects": {
+      "parent_lost": true,
+      "sol_temp_delta": -0.5,
+      "temp_years": 2,
+      "mark_note": "{year}年家中老父或老母辞世，独自挑起门户重担"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "操劳半生的长辈一病不起辞世，筹钱办罢丧事，自此在{cur_place}独自挑起一家门户",
+      "link": "{year}年全国死亡率{death_rate_text}；{living_diff}",
+      "func": "家庭变故"
+    },
+    "brief_cue": "写清送终丧事后的骤然长大，以及独自接过柴米账本的沉甸甸分量"
+  },
+  {
+    "id": "fam_spouse_widowed",
+    "category": "family",
+    "title": "中年丧偶独抚幼子",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [26, 56],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "married": true
+    },
+    "weight": {
+      "base": 16,
+      "modifiers": [
+        {"cond": "epidemic_active", "mul": 1.9},
+        {"cond": "player_war_active", "mul": 1.6},
+        {"cond": "death_rate >= 2.6", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "set_married": false,
+      "add_tags": ["widowed"],
+      "sol_perm_delta": -0.6,
+      "sol_temp_delta": -0.9,
+      "temp_years": 3,
+      "mark_note": "{year}年痛遭丧偶，自此独力操持家计抚育子女"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "伴侣因疾或乱离辞世，屋中骤然空落，独自一人在{cur_place}既谋衣食又顾老小",
+      "link": "{year}年死亡率{death_rate_text}；{living_diff}",
+      "func": "家庭变故"
+    },
+    "brief_cue": "用空出的饭碗与深夜缝补的灯影克制地写出中年丧偶后的孤苦与硬撑"
+  },
+  {
+    "id": "fam_remarry",
+    "category": "family",
+    "title": "丧偶数年后续弦改嫁",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [29, 58],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "married": false,
+      "tags_all": ["widowed"]
+    },
+    "weight": {
+      "base": 32,
+      "modifiers": [
+        {"cond": "age <= 48", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "set_married": true,
+      "remove_tags": ["widowed"],
+      "sol_perm_delta": 0.4,
+      "mark_note": "{year}年为照料家计续弦合户，重得扶持"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "独撑门户数载难以为继，经邻里撮合在{cur_place}重新合户成家，彼此搭伴照料老小",
+      "link": "{year}年市井家庭互助过活；{living_diff}",
+      "func": "家庭变故"
+    },
+    "brief_cue": "写清中年再组家庭时的务实相扶与淡然温情，呼应早年丧偶的孤寂岁月"
+  },
+  {
+    "id": "fam_sibling_far_away",
+    "category": "family",
+    "title": "兄妹远行岁末捎信",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [14, 52],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "macro": {
+        "has_emigration": true
+      }
+    },
+    "weight": {
+      "base": 22,
+      "modifiers": [
+        {"cond": "tech_present:railways", "mul": 1.3}
+      ]
+    },
+    "effects": {},
+    "node_template": {
+      "role": "{role}",
+      "event": "手足辞家远赴外州谋生，临行各分一把故乡干粮，此后只在岁末托过路商客捎来家信",
+      "link": "{year}年人口跨州流动渐繁；{living_diff}",
+      "func": "家庭变故"
+    },
+    "brief_cue": "通过手足远行与岁末薄薄一纸家信，写出大迁徙年代骨肉分散的绵长牵挂"
+  },
+  {
+    "id": "fam_children_grown",
+    "category": "family",
+    "title": "子女成年离家立户",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [44, 74],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "has_children": true
+    },
+    "weight": {
+      "base": 30,
+      "modifiers": [
+        {"cond": "age >= 50", "mul": 1.6}
+      ]
+    },
+    "effects": {},
+    "node_template": {
+      "role": "{role}",
+      "event": "儿女长大成人，或出外务工或成亲立户，{cur_place}旧宅饭桌渐空，重归清静",
+      "link": "{year}年代际更替、新辈自立；{living_diff}",
+      "func": "家庭变故"
+    },
+    "brief_cue": "用饭桌收去几副碗筷的安静画面，写出儿女自立后步入晚年的欣慰与空落"
+  }
+]

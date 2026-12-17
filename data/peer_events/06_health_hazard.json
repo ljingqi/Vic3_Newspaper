@@ -1,0 +1,381 @@
+[
+  {
+    "id": "health_epidemic_survive",
+    "category": "health",
+    "title": "本州时疫卧病生还",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [4, 75],
+    "once": true,
+    "priority": "critical",
+    "requires": {
+      "macro": {
+        "epidemic_active": true
+      }
+    },
+    "weight": {
+      "base": 48,
+      "modifiers": [
+        {"cond": "death_rate >= 2.5", "mul": 1.6},
+        {"cond": "law_present:law_no_health_system", "mul": 1.4}
+      ]
+    },
+    "effects": {
+      "sol_temp_delta": -1.2,
+      "temp_years": 2,
+      "mark_note": "{year}年染上{disease_name}卧病月余，幸而捡回一条性命"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "{cur_state}爆发{disease_name}，高热昏沉卧榻数旬死里逃生，病愈出户见街巷多家挂白",
+      "link": "{year}年{disease_name}流行、死亡率{death_rate_text}；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清大疫期间高热煎熬、药煎满屋与病愈推门见到冷清街巷的劫后余生感"
+  },
+  {
+    "id": "health_epidemic_quarantine",
+    "category": "health",
+    "title": "疫病封市停工月余",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [12, 70],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "macro": {
+        "epidemic_active": true
+      }
+    },
+    "weight": {
+      "base": 34,
+      "modifiers": [
+        {"cond": "urban_lv >= 10", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "sol_temp_delta": -0.9,
+      "temp_years": 2
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "官府因{disease_name}封锁{cur_place}市集码头，工坊歇业月余，全家守着余粮度日",
+      "link": "{year}年{disease_name}防控封市；{living_diff}",
+      "func": "压时代"
+    },
+    "brief_cue": "写清疫期封街撒石灰、市肆闭户与手停口停之下盘算米缸余粮的焦灼"
+  },
+  {
+    "id": "health_workplace_accident",
+    "category": "health",
+    "title": "高危工场工伤留残",
+    "chain_id": "C10",
+    "chain_stage": 1,
+    "severity": "heavy",
+    "age_range": [16, 52],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "tiers": ["lower"],
+      "health_none": ["work_scar", "missing_leg", "missing_arm"],
+      "tags_none": ["conscripted"]
+    },
+    "weight": {
+      "base": 22,
+      "modifiers": [
+        {"cond": "hazard >= 2.0", "mul": 1.9},
+        {"cond": "law_present:law_no_workers_rights", "mul": 1.6},
+        {"cond": "law_present:law_worker_protections", "mul": 0.5}
+      ]
+    },
+    "effects": {
+      "add_health": ["work_scar"],
+      "sol_perm_delta": -0.7,
+      "sol_temp_delta": -1.2,
+      "temp_years": 2,
+      "mark_note": "{year}年在{workplace}做工时遭器械砸伤留残",
+      "schedule_chain": [
+        {
+          "next_event_id": "health_modern_clinic",
+          "min_delay": 0,
+          "max_delay": 2,
+          "trigger_cond": "law_present:law_public_health_insurance or law_present:law_charitable_health_system or law_present:law_private_health_insurance or tech_present:pharmaceuticals or tech_present:triage or tech_present:medical_degrees",
+          "priority_bonus": 70
+        },
+        {
+          "next_event_id": "health_shift_light_job",
+          "min_delay": 1,
+          "max_delay": 5,
+          "trigger_cond": "always",
+          "priority_bonus": 55
+        }
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "在{cur_place}的{workplace}轮班赶活时不慎遭重木器械砸伤手脚，休养月余落下终生残疤",
+      "link": "{year}年工业高危作业频发；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清高危工场突遭砸伤的惊险瞬间、医药花费的沉重与伤后留下的永久身体印记"
+  },
+  {
+    "id": "health_pollution_lung",
+    "category": "health",
+    "title": "久居煤烟染上咳喘肺疾",
+    "chain_id": "C04",
+    "chain_stage": 2,
+    "severity": "heavy",
+    "age_range": [20, 62],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "tags_all": ["urban_migrant"],
+      "health_none": ["chronic_lung"],
+      "macro": {
+        "min_pollution": 15
+      }
+    },
+    "weight": {
+      "base": 36,
+      "modifiers": [
+        {"cond": "pollution >= 25", "mul": 1.8},
+        {"cond": "pollution >= 40", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "add_health": ["chronic_lung"],
+      "sol_perm_delta": -0.6,
+      "mark_note": "{year}年久居烟尘工业城染上常年咳喘肺疾",
+      "schedule_chain": [
+        {
+          "next_event_id": "urban_return_old",
+          "min_delay": 2,
+          "max_delay": 12,
+          "trigger_cond": "always",
+          "priority_bonus": 50
+        },
+        {
+          "next_event_id": "health_shift_light_job",
+          "min_delay": 1,
+          "max_delay": 8,
+          "trigger_cond": "law_present:law_worker_protections or law_present:law_public_health_insurance",
+          "priority_bonus": 45
+        }
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "在{cur_place}终年黑烟弥漫的车间劳作，入冬后咳喘难止痰带煤灰，落下慢疾",
+      "link": "{year}年{cur_state}工业污染加剧；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清煤烟灰尘笼罩的厂区空气与冬夜咳喘声，把工业化的肉身代价落成持久的咳嗽细节"
+  },
+  {
+    "id": "health_modern_clinic",
+    "category": "health",
+    "title": "进新式医院诊治保命",
+    "chain_id": "C10",
+    "chain_stage": 2,
+    "severity": "light",
+    "age_range": [16, 72],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "health_any": ["work_scar", "chronic_lung"]
+    },
+    "weight": {
+      "base": 40,
+      "modifiers": [
+        {"cond": "law_present:law_public_health_insurance", "mul": 1.8},
+        {"cond": "tech_present:pharmaceuticals", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "sol_perm_delta": 0.4,
+      "mark_note": "{year}年凭新式医院消毒药剂诊治，保住肢体与性命",
+      "schedule_chain": [
+        {
+          "next_event_id": "health_shift_light_job",
+          "min_delay": 1,
+          "max_delay": 4,
+          "trigger_cond": "always",
+          "priority_bonus": 55
+        }
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "送入{cur_place}新设西式医院诊治，靠消毒药水与新法缝合保住肢体，免于感染丧命",
+      "link": "{year}年近代医疗与卫生制度落地；{living_diff}",
+      "func": "压时代"
+    },
+    "brief_cue": "用消毒药水味、洁白纱布与新式诊室细节，对照近代医学进步对普通人生命的托举"
+  },
+  {
+    "id": "health_vaccine_rollout",
+    "category": "health",
+    "title": "全家排队接种牛痘疫苗",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [4, 65],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "macro": {
+        "any_techs": ["vaccination", "pharmaceuticals", "modern_nursing"]
+      }
+    },
+    "weight": {
+      "base": 24,
+      "modifiers": [
+        {"cond": "law_present:law_public_health_insurance", "mul": 1.6},
+        {"cond": "epidemic_active", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "sol_perm_delta": 0.2
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "官府派医官在{cur_place}街口设棚种痘施苗，领着家人排队卷起衣袖种下牛痘印记",
+      "link": "{year}年近代防疫技术推广；{living_diff}",
+      "func": "生活切片"
+    },
+    "brief_cue": "写清街口种痘棚前邻里排队的喧闹与臂上痘疤，用小物件记录公共卫生的普及"
+  },
+  {
+    "id": "health_shift_light_job",
+    "category": "health",
+    "title": "伤病后改做看门记账轻活",
+    "chain_id": "C10",
+    "chain_stage": 3,
+    "severity": "medium",
+    "age_range": [20, 70],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "health_any": ["work_scar", "chronic_lung", "missing_leg", "missing_arm"]
+    },
+    "weight": {
+      "base": 38,
+      "modifiers": [
+        {"cond": "is_literate", "mul": 1.5},
+        {"cond": "age >= 40", "mul": 1.4}
+      ]
+    },
+    "effects": {
+      "set_role_kind": "light_job",
+      "sol_perm_delta": 0.3,
+      "mark_note": "{year}年因旧伤宿疾退出重劳，改做看门记账轻活"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "旧伤宿疾难再扛重，托熟人在{cur_place}改谋看门守夜与登记出入轻差，收入减半但勉强稳当",
+      "link": "{year}年伤病劳工转业安身；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清退出重体力劳作转做守门记账后的节奏变化，呼应早年工伤或肺疾的肉身印记"
+  },
+  {
+    "id": "health_famine_malnutrition",
+    "category": "health",
+    "title": "灾年粮贵忍饥度荒",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [4, 70],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "tiers": ["lower", "middle"],
+      "macro": {
+        "has_harvest_disaster": true
+      }
+    },
+    "weight": {
+      "base": 32,
+      "modifiers": [
+        {"cond": "inflation >= 5", "mul": 1.7},
+        {"cond": "sol <= 9", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "sol_temp_delta": -1.1,
+      "temp_years": 2
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "天时失调兼之粮价腾贵，{cur_place}市面米粮难觅，家中每日改喝稀粥杂糠苦熬青黄不接",
+      "link": "{year}年农事遭灾、民生承压；{living_diff}",
+      "func": "压时代"
+    },
+    "brief_cue": "从稀薄米汤、野菜糠饼与家人的面色消瘦写清灾荒年景压在饭碗里的分量"
+  },
+  {
+    "id": "health_sewer_clean",
+    "category": "health",
+    "title": "街巷铺设排污自来水",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [8, 72],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "macro": {
+        "any_techs": ["modern_sewerage", "urban_planning"]
+      }
+    },
+    "weight": {
+      "base": 20,
+      "modifiers": [
+        {"cond": "urban_lv >= 12", "mul": 1.6},
+        {"cond": "law_present:law_public_health_insurance", "mul": 1.4}
+      ]
+    },
+    "effects": {
+      "sol_perm_delta": 0.2
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "{cur_place}街巷开挖砖砌暗沟并设公用水管，盛夏污水恶臭大减，邻里汲水便利许多",
+      "link": "{year}年近代市政卫生设施兴建；{living_diff}",
+      "func": "生活切片"
+    },
+    "brief_cue": "通过暗沟排水与街角公用水管的细节，写出近代市政卫生改善日常起居的实感"
+  },
+  {
+    "id": "health_old_age_ailment",
+    "category": "health",
+    "title": "年过半百旧疾寒腿复发",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [50, 78],
+    "once": true,
+    "priority": "normal",
+    "requires": {},
+    "weight": {
+      "base": 28,
+      "modifiers": [
+        {"cond": "age >= 58", "mul": 1.6},
+        {"cond": "is_disabled", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "sol_perm_delta": -0.3
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "年逾半百，年轻时落下的寒腿与腰背旧痛每逢阴雨便隐隐作痛，出门渐须拄杖慢行",
+      "link": "{year}年岁月催老、体衰渐显；{living_diff}",
+      "func": "生活切片"
+    },
+    "brief_cue": "以阴雨天隐隐作痛的关节与慢下来的步履，写清劳作一生留给晚年身躯的真实印痕"
+  }
+]

@@ -1,0 +1,375 @@
+[
+  {
+    "id": "econ_buy_bonds_or_stock",
+    "category": "economy",
+    "title": "景气期购入官债商股",
+    "chain_id": "C06",
+    "chain_stage": 1,
+    "severity": "medium",
+    "age_range": [22, 54],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "tiers": ["middle", "upper"],
+      "tags_none": ["bond_holder", "bankrupt_hit"],
+      "macro": {
+        "min_sol_ratio": 0.96
+      }
+    },
+    "weight": {
+      "base": 28,
+      "modifiers": [
+        {"cond": "stock_open", "mul": 1.6},
+        {"cond": "tech_present:banking", "mul": 1.4},
+        {"cond": "tech_present:stock_exchange", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "add_tags": ["bond_holder"],
+      "sol_perm_delta": 0.3,
+      "mark_note": "{year}年将半生积蓄投入官债与{company_name}股单生息",
+      "schedule_chain": [
+        {
+          "next_event_id": "econ_bankruptcy_wipeout",
+          "min_delay": 1,
+          "max_delay": 25,
+          "trigger_cond": "bankruptcy_active or stock_chg <= -12",
+          "priority_bonus": 90
+        }
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "市面景气，将多年节余全数购入官府公债与{company_name}股单，盼着按季领息安度后半生",
+      "link": "{year}年金融募资活跃；{living_diff}",
+      "func": "压时代"
+    },
+    "brief_cue": "写清把积蓄换成锁在箱底的官债息票或股单时的憧憬，为日后金融风暴埋下伏笔"
+  },
+  {
+    "id": "econ_bankruptcy_wipeout",
+    "category": "economy",
+    "title": "国家破产债票成废纸",
+    "chain_id": "C06",
+    "chain_stage": 2,
+    "severity": "heavy",
+    "age_range": [23, 68],
+    "once": true,
+    "priority": "critical",
+    "requires": {
+      "tags_all": ["bond_holder"],
+      "macro": {
+        "bankruptcy_active": true
+      }
+    },
+    "weight": {
+      "base": 75,
+      "modifiers": [
+        {"cond": "bankruptcy_active", "mul": 2.0}
+      ]
+    },
+    "effects": {
+      "add_tags": ["bankrupt_hit"],
+      "remove_tags": ["bond_holder"],
+      "tier_shift": -1,
+      "sol_perm_delta": -1.4,
+      "sol_temp_delta": -1.8,
+      "temp_years": 4,
+      "mark_note": "{year}年国家宣告破产，箱底官债股单化灰、家境骤降",
+      "schedule_chain": [
+        {
+          "next_event_id": "econ_austerity_recovery",
+          "min_delay": 2,
+          "max_delay": 8,
+          "trigger_cond": "always",
+          "priority_bonus": 60
+        }
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "国家宣告破产停付本息，箱底官债与股单顿成废纸，薪俸拖欠、家境一夜跌落",
+      "link": "{year}年国家财政破产、信用崩塌；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清财政破产布告贴出当天，面对箱底一叠废纸债票的茫然与阶层滑落的骤痛"
+  },
+  {
+    "id": "econ_austerity_recovery",
+    "category": "economy",
+    "title": "典当旧物熬过紧缩年",
+    "chain_id": "C06",
+    "chain_stage": 3,
+    "severity": "medium",
+    "age_range": [26, 74],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "tags_all": ["bankrupt_hit"]
+    },
+    "weight": {
+      "base": 38,
+      "modifiers": [
+        {"cond": "always", "mul": 1.3}
+      ]
+    },
+    "effects": {
+      "sol_perm_delta": 0.5,
+      "mark_note": "{year}年变卖细软缩衣节食，熬过破产后漫长紧缩期"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "破产余震未消，陆续典当旧衣木器改租偏屋，咬牙兼做零散营生慢慢还清积债",
+      "link": "{year}年破产后社会紧缩复元；{living_diff}",
+      "func": "压时代"
+    },
+    "brief_cue": "写清变卖旧家具、缩减饭食熬过紧缩岁月的节俭细节，与早年购债时的宽裕形成对照"
+  },
+  {
+    "id": "econ_high_inflation_pinch",
+    "category": "economy",
+    "title": "通胀高企米布暴涨",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [6, 74],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "tiers": ["lower", "middle"],
+      "macro": {
+        "min_inflation": 6.0
+      }
+    },
+    "weight": {
+      "base": 32,
+      "modifiers": [
+        {"cond": "inflation >= 12", "mul": 1.8},
+        {"cond": "bankruptcy_active", "mul": 1.6},
+        {"cond": "player_war_active", "mul": 1.3}
+      ]
+    },
+    "effects": {
+      "sol_temp_delta": -0.8,
+      "temp_years": 2
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "物价较上年猛涨{inflation_text}，米面布匹一日三价，工资追不上粮价，饭桌改掺粗粮杂豆",
+      "link": "{year}年全国通胀{inflation_text}；{living_diff}",
+      "func": "压时代"
+    },
+    "brief_cue": "从菜市米斗、布价涨落与晚饭掺入粗粮的饭桌细节写出通胀对家庭荷包的挤压"
+  },
+  {
+    "id": "econ_deflation_layoff",
+    "category": "economy",
+    "title": "通缩减产工坊裁员",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [17, 58],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "tiers": ["lower", "middle"],
+      "macro": {
+        "max_inflation": -6.0
+      }
+    },
+    "weight": {
+      "base": 30,
+      "modifiers": [
+        {"cond": "inflation <= -10", "mul": 1.6},
+        {"cond": "bankruptcy_active", "mul": 1.6}
+      ]
+    },
+    "effects": {
+      "set_role_kind": "unemployed",
+      "sol_temp_delta": -1.1,
+      "temp_years": 2,
+      "mark_note": "{year}年市面通缩萧条，遭工坊裁撤断薪数月"
+    },
+    "node_template": {
+      "role": "待业者",
+      "event": "市面萧条物价跌去{inflation_text}，{workplace}积货减产裁撤人手，提着旧工具四处寻活",
+      "link": "{year}年通缩{inflation_text}、工坊裁员；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清通缩停工后清早去厂门口等招工牌、家中数着余钱过日子的窘迫"
+  },
+  {
+    "id": "econ_stock_boom_gain",
+    "category": "economy",
+    "title": "股市大涨认购获利",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [22, 62],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "tiers": ["middle", "upper"],
+      "macro": {
+        "stock_open": true,
+        "min_stock_chg": 12.0
+      }
+    },
+    "weight": {
+      "base": 26,
+      "modifiers": [
+        {"cond": "stock_chg >= 20", "mul": 1.6}
+      ]
+    },
+    "effects": {
+      "sol_perm_delta": 0.7
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "股市行情急涨{stock_text}，跟同侪认购{company_name}股份顺手脱手获利，为家中添置新器",
+      "link": "{year}年股市大涨{stock_text}；{living_diff}",
+      "func": "压时代"
+    },
+    "brief_cue": "写清行情大涨时交易所门前人头攒动的燥热，以及意外获利后家境转宽的喜气"
+  },
+  {
+    "id": "econ_stock_crash_loss",
+    "category": "economy",
+    "title": "股灾暴跌积蓄折损",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [24, 65],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "tiers": ["middle", "upper"],
+      "macro": {
+        "stock_open": true,
+        "max_stock_chg": -12.0
+      }
+    },
+    "weight": {
+      "base": 32,
+      "modifiers": [
+        {"cond": "stock_chg <= -20", "mul": 1.7}
+      ]
+    },
+    "effects": {
+      "sol_perm_delta": -0.9,
+      "sol_temp_delta": -1.0,
+      "temp_years": 3,
+      "mark_note": "{year}年股灾暴跌{stock_text}，多年积蓄赔去大半"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "股市骤跌{stock_text}，所持{company_name}股单腰斩，多年省吃俭用攒下的本钱赔掉大半",
+      "link": "{year}年股市暴跌{stock_text}；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清股灾暴跌后攥着跌价股单的彻夜难眠，以及家庭开支骤然紧缩的冷清"
+  },
+  {
+    "id": "econ_company_merger",
+    "category": "economy",
+    "title": "供职公司遭兼并易主",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [18, 58],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "macro": {
+        "has_company_merger": true
+      }
+    },
+    "weight": {
+      "base": 36,
+      "modifiers": [
+        {"cond": "urban_lv >= 12", "mul": 1.4}
+      ]
+    },
+    "effects": {
+      "sol_temp_delta": -0.6,
+      "temp_years": 2
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "{merger_desc}，原东家账房撤并换人，在{cur_place}重新核定工薪才保住饭碗",
+      "link": "{year}年商界并购潮起；{living_diff}",
+      "func": "压时代"
+    },
+    "brief_cue": "写清商号换匾、新管事查账点卯时普通雇员惴惴不安保饭碗的实感"
+  },
+  {
+    "id": "econ_free_trade_shock",
+    "category": "economy",
+    "title": "自由贸易冲击旧作坊",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [18, 60],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "macro": {
+        "any_laws": ["law_free_trade"]
+      }
+    },
+    "weight": {
+      "base": 24,
+      "modifiers": [
+        {"cond": "tag_present:craftsman", "mul": 1.6}
+      ]
+    },
+    "effects": {
+      "sol_temp_delta": -0.4,
+      "temp_years": 2
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "{law_name}施行后廉价洋货涌入{cur_place}市集，本地手作货架降价苦撑，行市大异往昔",
+      "link": "{year}年施行{law_name}；{living_diff}",
+      "func": "压时代"
+    },
+    "brief_cue": "通过集市上廉价洋布洋器与本地手工作坊的价差对比，写出外贸放开对小户生计的冲击"
+  },
+  {
+    "id": "econ_savings_shop",
+    "category": "economy",
+    "title": "景气攒资盘下街角小铺",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [26, 54],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "tiers": ["lower", "middle"],
+      "macro": {
+        "min_sol_ratio": 1.05
+      }
+    },
+    "weight": {
+      "base": 20,
+      "modifiers": [
+        {"cond": "is_literate", "mul": 1.4},
+        {"cond": "sol >= 11", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "set_role_kind": "shopkeeper",
+      "tier_shift": 1,
+      "sol_perm_delta": 0.9,
+      "mark_note": "{year}年趁市面景气攒足本钱，在{cur_place}盘下街角小铺自立门户"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "趁连年景气攒够本钱，在{cur_place}街口盘下一间杂货小铺，自此挂牌自营摆脱受雇之苦",
+      "link": "{year}年民生景气、市井消费回暖；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清清晨卸下门板、亲自打算盘记账开张的欣喜，体现靠勤俭跻身小店主的阶层跨越"
+  }
+]

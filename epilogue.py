@@ -19,6 +19,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 import journal as J
+import peer_events as PEV
 import prompt_engine as PE
 import style
 
@@ -2346,6 +2347,43 @@ def person_of(camp):
     }
     person.update(_assimilation(camp, person))
     person.update(_compute_peer_trajectory(camp, person))
+    # 接入生命事件库与逐年状态机模拟（借鉴 1in8b.life）
+    try:
+        bm = bio_mode_of(camp, person)
+        sim_limit = min(person["death_year"], camp["end"] + 3) if bm == "full" else camp["end"]
+        birth_life_cache = [_peer_living_at(camp, person, person["birth_year"])]
+
+        def _sim_living_diff(y_cur, st_cur):
+            cur_l = _peer_living_at(camp, person, y_cur, state_override=st_cur)
+            txt = _peer_life_diff(birth_life_cache[0], cur_l, person.get("sol"), st_cur.get("sol"))
+            birth_life_cache[0] = cur_l
+            return txt
+
+        sim = PEV.simulate_peer_life(
+            camp, person, sim_limit,
+            bio_mode=bm,
+            urban_loader=_camp_urban_facts,
+            all_wars_fn=all_wars,
+            pick_workplace_fn=_pick_workplace_for_pop_type,
+            job_verb_fn=_job_verb,
+            living_diff_fn=_sim_living_diff,
+        )
+        if sim and sim.get("state_by_year"):
+            person["state_by_year"] = sim["state_by_year"]
+            if sim.get("sol_by_year"):
+                person["sol_by_year"].update(sim["sol_by_year"])
+                end_ref_y = min(camp["end"], person["death_year"])
+                if end_ref_y in person["sol_by_year"]:
+                    person["end_sol"] = person["sol_by_year"][end_ref_y]
+            person["fired_events"] = sim.get("fired_events") or []
+            person["migration_trail"] = sim.get("migration_trail") or []
+            person["life_marks"] = sim.get("life_marks") or []
+            person["family_marks"] = sim.get("family_marks") or []
+            person["health_flags"] = sim.get("health_flags") or []
+            if sim.get("final_tier"):
+                person["tier_end"] = sim["final_tier"]
+    except Exception:
+        pass
     return person
 
 
@@ -2737,17 +2775,19 @@ def _peer_synth_goods(sol, tech_keys):
     return out
 
 
-def _peer_living_at(camp, person, year):
-    """调衣食住行数据库生成该年份的 {衣着/灶火/饭食/居所/出行} 具象词条字典。"""
-    sol = (person.get("sol_by_year") or {}).get(year)
+def _peer_living_at(camp, person, year, state_override=None):
+    """调衣食住行数据库生成该年份的 {衣着/灶火/饭食/居所/出行} 具象词条字典。
+    支持随 PeerState 当年真实居住州动态切换地域气候、饮食圈与城市化设施。"""
+    st = state_override or (person.get("state_by_year") or {}).get(year) or {}
+    sol = st.get("sol") if isinstance(st.get("sol"), (int, float)) else (person.get("sol_by_year") or {}).get(year)
     f = camp["facts"].get(year) or {}
     tech_keys = f.get("tech_keys") or []
-    rk = person.get("region_key") or ""
-    rn = person.get("state") or ""
+    rk = st.get("region_key") or person.get("region_key") or ""
+    rn = st.get("state") or person.get("state") or ""
     sf = _snap_state_facts_at(camp, year, rk, rn)
     goods = _peer_synth_goods(sol, tech_keys)
     tier_b = J._tier_of(sol)
-    seed_key = f"peer|{camp['folder']}|{person['seed']}|t{tier_b}|e{year // 15}"
+    seed_key = f"peer|{camp['folder']}|{person['seed']}|{rk or rn}|t{tier_b}|e{year // 15}"
     try:
         lines = J._living_flavor_lines(
             goods, year=year, religion=person.get("religion"),
@@ -3080,12 +3120,24 @@ def life_nodes(camp, person, bio_mode=None):
     base_wp = person.get("workplace") or _pick_workplace_for_pop_type(
         camp, person, pop_type or "laborers", fy, int(person.get("seed") or 0))
 
+    sby = person.get("state_by_year") or {}
+
+    def place_at(age):
+        st = sby.get(fy + age)
+        return (st.get("place") or person["place"]) if st else person["place"]
+
     def role_at(age):
+        st = sby.get(fy + age)
+        if st and st.get("role"):
+            return st["role"]
         if mob and age >= mob["age"]:
             return mob["new_role"]
         return base_role
 
     def wp_at(age):
+        st = sby.get(fy + age)
+        if st and st.get("workplace"):
+            return st["workplace"]
         if mob and age >= mob["age"] and mob.get("workplace"):
             return mob["workplace"]
         return base_wp
@@ -3146,7 +3198,7 @@ def life_nodes(camp, person, bio_mode=None):
         spouse_desc = "同教的商贾或职员人家"
     else:
         spouse_desc = "同教的寻常人家"
-    add(22, person["place"], "丈夫" if person["gender"] == "male" else "妻子",
+    add(22, place_at(22), "丈夫" if person["gender"] == "male" else "妻子",
         f"与{spouse_desc}结亲，另立门户",
         f"当年全国出生率 {rate_at(22, 'birth_rate') or '—'}%，"
         f"死亡率 {rate_at(22, 'death_rate') or '—'}%",
@@ -3155,7 +3207,7 @@ def life_nodes(camp, person, bio_mode=None):
     birth_mille = ""
     if isinstance(rate_at(26, "birth_rate"), (int, float)):
         birth_mille = f"，每千人约 {rate_at(26, 'birth_rate') * 10:.0f} 人"
-    add(26, person["place"], "父亲" if person["gender"] == "male" else "母亲",
+    add(26, place_at(26), "父亲" if person["gender"] == "male" else "母亲",
         "长子或长女出生，家计添了一副碗筷",
         f"当年全国出生率 {rate_at(26, 'birth_rate') or '—'}%{birth_mille}",
         "children_count", "压时代")
@@ -3167,7 +3219,7 @@ def life_nodes(camp, person, bio_mode=None):
         mob_wp = mob.get("workplace") or base_wp
         mob_pt = mob.get("new_pop_type") or ""
         head_tag = "家境跃升：" if mob["direction"] == "up" else "家境收紧："
-        add(mob["age"], person["place"],
+        add(mob["age"], place_at(mob["age"]),
             mob["new_role"],
             f"{mob['reason']}，由{f_zh}{verb}{t_zh}，在{mob_wp}{_job_verb(mob_pt)}{mob['new_role']}",
             head_tag + living_at(mob["age"]),
@@ -3230,26 +3282,42 @@ def life_nodes(camp, person, bio_mode=None):
     if is_full:
         cur_end_tier = person.get("tier_end") or tier
         if person["gender"] == "male" and cur_end_tier == "lower" and person["father_job"] in ("劳工", "农民", "自给农"):
-            add(47, person["place"], role_at(47),
+            add(47, place_at(47), role_at(47),
                 f"在{wp_at(47)}劳作多年后体力渐衰，改作轻省工计",
                 living_at(47),
                 "hazard_excess_pct", "收束")
-        add(60, person["place"], "祖母" if person["gender"] == "female" else "祖父",
+        add(60, place_at(60), "祖母" if person["gender"] == "female" else "祖父",
             "年届花甲，与子女同住或守着旧宅过日子",
             living_at(60),
             "sol", "收束")
-        add(person["death_age"], person["place"], "终老",
-            f"在{person['place']}去世，享年 {person['death_age']} 岁",
+        add(person["death_age"], place_at(person["death_age"]), "终老",
+            f"在{place_at(person['death_age'])}去世，享年 {person['death_age']} 岁",
             f"{living_at(person['death_age'])}；当年死亡率 {rate_at(person['death_age'], 'death_rate') or '—'}%",
             "death_rate_pct", "收尾")
     elif mode == "truncate" and max_age >= 10:
         if not any(n["age"] == max_age for n in nodes):
-            add(max_age, person["place"], role_at(max_age),
-                f"{end} 年时年 {max_age} 岁，仍在{person['place']}的{wp_at(max_age)}操持生计与家事，前路未尽",
+            add(max_age, place_at(max_age), role_at(max_age),
+                f"{end} 年时年 {max_age} 岁，仍在{place_at(max_age)}的{wp_at(max_age)}操持生计与家事，前路未尽",
                 f"{end} 年全国人口 {_fmt_pop(camp['last']['pop'])}；{living_at(max_age)}",
                 "sol", "收束")
 
-    # 同一岁去重（保留更贴时代或阶级跨越的那一条），按年份排序
+    fired = [e for e in (person.get("fired_events") or []) if fy <= e.get("year", -1) <= limit]
+    if fired:
+        # 命运事件已覆盖战事/疫病/立法，过滤冗余静态骨架并用错峰编排防覆写
+        fired_cats = {e.get("category") for e in fired}
+        clean_skel = []
+        for n in nodes:
+            if n.get("source") == "wars" and "war" in fired_cats:
+                continue
+            if n.get("source") == "epidemic" and "health" in fired_cats:
+                continue
+            if n.get("source") == "laws" and "law" in fired_cats:
+                continue
+            clean_skel.append(n)
+        cap = 4 if mode == "short" else 12
+        return PEV.merge_skeleton_and_events(clean_skel, fired, fy, limit, max_nodes=cap)
+
+    # 无事件库命中时的兜底去重（含错峰保护）
     by_year = {}
     for n in nodes:
         old = by_year.get(n["year"])
@@ -3276,8 +3344,17 @@ def bio_person_block(camp, person, bio_mode=None):
     end_diff = _peer_life_diff(birth_life, end_life, person.get("sol"), person.get("end_sol"))
     birth_band = J.sol_band(person.get("sol")) or t_start
     end_band = J.sol_band(person.get("end_sol")) or t_end
+    has_ev_tier = any(e.get("tier_shifted") for e in (person.get("fired_events") or []))
     mob = person.get("mobility")
-    if mob:
+    if has_ev_tier:
+        final_st = (person.get("state_by_year") or {}).get(end_ref_y) or {}
+        final_role = final_st.get("role") or person.get("father_job") or ""
+        final_place = final_st.get("place") or person.get("place") or ""
+        traj_line = (
+            f"阶层与日常变迁：出身{t_start}（{birth_band}），历人生起落，"
+            f"至{end_ref_y}年在{final_place}作{final_role}，属{t_end}（家境{end_band}），{end_diff}"
+        )
+    elif mob:
         verb = "跨越至" if mob["direction"] == "up" else "滑落至"
         mob_wp = mob.get("workplace") or person.get("workplace") or "本地产业"
         mob_pt = mob.get("new_pop_type") or ""
@@ -3310,6 +3387,19 @@ def bio_person_block(camp, person, bio_mode=None):
         f"同化：{person['assim_note']}",
         f"信仰：{person['rel_note']}",
     ]
+    trail = person.get("migration_trail") or []
+    if len(trail) > 1:
+        lines.append("迁徙轨迹：" + " → ".join(f"{ty}年{tp}（{tr}）" for ty, tp, tr in trail[:5]))
+    marks = list(person.get("life_marks") or [])
+    for hf in (person.get("health_flags") or []):
+        lbl = PEV._HEALTH_LABELS.get(hf)
+        if lbl and not any(lbl[:4] in mk for mk in marks):
+            marks.append(lbl)
+    if marks:
+        lines.append("身体与境遇印记：" + "；".join(dict.fromkeys(marks[:4])))
+    fmarks = person.get("family_marks") or []
+    if fmarks:
+        lines.append("家庭变故：" + "；".join(dict.fromkeys(fmarks[:4])))
     if person["culture_changed"] and person.get("official_name"):
         lines.append(f"登记名：{person['official_name']}（本名 {person['name']} 留在家中）")
     if mode == "full":

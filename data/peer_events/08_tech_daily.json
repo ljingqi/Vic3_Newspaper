@@ -1,0 +1,269 @@
+[
+  {
+    "id": "tech_first_train",
+    "category": "tech",
+    "title": "头一回乘蒸汽火车远行",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [10, 70],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "macro": {
+        "has_rail": true
+      }
+    },
+    "weight": {
+      "base": 30,
+      "modifiers": [
+        {"cond": "tech_present:railways", "mul": 1.5},
+        {"cond": "urban_lv >= 12", "mul": 1.3}
+      ]
+    },
+    "effects": {},
+    "node_template": {
+      "role": "{role}",
+      "event": "{cur_state}铁轨通车，花钱买了张硬纸车票头一回坐进煤烟蒸汽火车，三日驿路缩作半日",
+      "link": "{year}年铁路交通落地{cur_state}；{living_diff}",
+      "func": "生活切片"
+    },
+    "brief_cue": "用铁轨轰鸣、煤烟气味、硬纸车票与窗外掠过的田野写出头一次乘火车的惊奇"
+  },
+  {
+    "id": "tech_telegraph_news",
+    "category": "tech",
+    "title": "电报局领到远方电文",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [14, 72],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "macro": {
+        "any_techs": ["electric_telegraph", "telegraph"]
+      }
+    },
+    "weight": {
+      "base": 24,
+      "modifiers": [
+        {"cond": "player_war_active", "mul": 1.6},
+        {"cond": "tag_present:urban_migrant", "mul": 1.4}
+      ]
+    },
+    "effects": {},
+    "node_template": {
+      "role": "{role}",
+      "event": "{cur_place}电报局差役送来一纸短短十余字的电文，昔日须候半月的远方家讯当日便至",
+      "link": "{year}年电报线路连通各地；{living_diff}",
+      "func": "生活切片"
+    },
+    "brief_cue": "以惜字如金的一纸电报与拆封时微微发颤的手指，写出电报缩短万里音讯的时代震动"
+  },
+  {
+    "id": "tech_steam_displaced",
+    "category": "tech",
+    "title": "蒸汽机落地旧手艺衰微",
+    "chain_id": "C12",
+    "chain_stage": 2,
+    "severity": "medium",
+    "age_range": [20, 56],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "tags_all": ["craftsman"],
+      "macro": {
+        "any_techs": ["atmospheric_engine", "watertube_boiler", "mechanical_tools", "railways", "rotary_valve_engine", "steam_donkey"]
+      }
+    },
+    "weight": {
+      "base": 45,
+      "modifiers": [
+        {"cond": "tech_present:mechanical_tools", "mul": 1.6},
+        {"cond": "urban_lv >= 10", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "sol_perm_delta": -0.5,
+      "sol_temp_delta": -0.7,
+      "temp_years": 2,
+      "mark_note": "{year}年蒸汽大厂兴起，早年所学传统手艺客源骤减",
+      "schedule_chain": [
+        {
+          "next_event_id": "tech_retool_machinist",
+          "min_delay": 1,
+          "max_delay": 6,
+          "trigger_cond": "always",
+          "priority_bonus": 60
+        }
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "蒸汽机械新厂在{cur_place}连片投产，货廉产快，早年苦学的手作营生客源骤减难以为继",
+      "link": "{year}年机械化生产替代旧手作；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清早年引以为傲的老手艺被轰鸣蒸汽机挤出市集的失落，突出技术变革的双刃剑质感"
+  },
+  {
+    "id": "tech_retool_machinist",
+    "category": "tech",
+    "title": "改学机修成新厂技工",
+    "chain_id": "C12",
+    "chain_stage": 3,
+    "severity": "medium",
+    "age_range": [22, 60],
+    "once": true,
+    "priority": "high",
+    "requires": {
+      "tags_all": ["craftsman"]
+    },
+    "weight": {
+      "base": 40,
+      "modifiers": [
+        {"cond": "always", "mul": 1.3}
+      ]
+    },
+    "effects": {
+      "set_role_kind": "machinist",
+      "sol_perm_delta": 0.8,
+      "mark_note": "{year}年收起旧木器家伙，咬牙改学机修成为工厂技工"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "把师传旧工具包好入箱，咬牙进{cur_place}的{workplace}从头学修齿轮汽阀，转为新式{role}",
+      "link": "{year}年旧匠人转入近代机工行列；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写清把老手艺家伙收进箱底、满手黑机油重头学修机器的韧性，与早年拜师满师形成鲜明呼应"
+  },
+  {
+    "id": "tech_electric_light",
+    "category": "tech",
+    "title": "电灯点亮街巷与夜班工坊",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [10, 74],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "macro": {
+        "any_techs": ["electrical_generation", "electric_railway"]
+      }
+    },
+    "weight": {
+      "base": 28,
+      "modifiers": [
+        {"cond": "urban_lv >= 12", "mul": 1.6}
+      ]
+    },
+    "effects": {
+      "sol_perm_delta": 0.2
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "{cur_place}主街与工坊拉起电线点亮玻璃电灯，白炽光下夜色如昼，屋中终于散去油灯黑烟",
+      "link": "{year}年电力照明进入城镇；{living_diff}",
+      "func": "生活切片"
+    },
+    "brief_cue": "对照往昔煤油鱼油灯的熏烟昏暗，写清玻璃电灯初亮时街坊仰头围观的惊叹"
+  },
+  {
+    "id": "tech_mass_press",
+    "category": "tech",
+    "title": "街口买报听读天下大事",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [14, 74],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "macro": {
+        "any_techs": ["mass_communication"]
+      }
+    },
+    "weight": {
+      "base": 24,
+      "modifiers": [
+        {"cond": "is_literate", "mul": 1.6},
+        {"cond": "urban_lv >= 10", "mul": 1.4}
+      ]
+    },
+    "effects": {},
+    "node_template": {
+      "role": "{role}",
+      "event": "近代铅印日报风行{cur_place}街头，清早花几文钱买份油墨未干的报纸，围在茶摊议论时局",
+      "link": "{year}年大众传播报业兴起；{living_diff}",
+      "func": "生活切片"
+    },
+    "brief_cue": "用油墨香气、报童叫卖声与茶摊听读报纸的画面，写清普通人视野随大众报业向外打开"
+  },
+  {
+    "id": "tech_banking_savings",
+    "category": "tech",
+    "title": "现代银行开业存折生息",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [20, 66],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "tiers": ["lower", "middle"],
+      "macro": {
+        "any_techs": ["banking", "central_banking", "postal_savings", "mutual_funds"]
+      }
+    },
+    "weight": {
+      "base": 22,
+      "modifiers": [
+        {"cond": "tech_present:postal_savings", "mul": 1.6},
+        {"cond": "sol >= 10", "mul": 1.4}
+      ]
+    },
+    "effects": {
+      "sol_perm_delta": 0.2
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "{cur_place}新开储蓄银行，把埋在瓦罐里的零散银铜存入折子生息，生平头一回用上印鉴存簿",
+      "link": "{year}年现代金融储蓄普及民间；{living_diff}",
+      "func": "生活切片"
+    },
+    "brief_cue": "从旧时瓦罐藏钱到柜台盖印领回纸质存折的对比，写出近代金融渗入寻常百姓家的实感"
+  },
+  {
+    "id": "tech_cinema_radio",
+    "category": "tech",
+    "title": "市集头回看影戏听广播",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [12, 76],
+    "once": true,
+    "priority": "normal",
+    "requires": {
+      "macro": {
+        "any_techs": ["film", "radio", "telephone"]
+      }
+    },
+    "weight": {
+      "base": 26,
+      "modifiers": [
+        {"cond": "urban_lv >= 12", "mul": 1.5}
+      ]
+    },
+    "effects": {},
+    "node_template": {
+      "role": "{role}",
+      "event": "携家人在{cur_place}闹市头一回见识活动影戏与无线广播，白布上人影走动、木匣里传出京师人声",
+      "link": "{year}年近代声像娱乐走入市井；{living_diff}",
+      "func": "生活切片"
+    },
+    "brief_cue": "写清一家老小在黑屋白幕前看影戏或围在广播木匣边侧耳倾听的时代新鲜感"
+  }
+]
