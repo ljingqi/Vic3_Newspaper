@@ -3314,7 +3314,7 @@ def life_nodes(camp, person, bio_mode=None):
             if n.get("source") == "laws" and "law" in fired_cats:
                 continue
             clean_skel.append(n)
-        cap = 4 if mode == "short" else 12
+        cap = 4 if mode == "short" else (14 if (limit - fy + 1) >= 30 else 12)
         return PEV.merge_skeleton_and_events(clean_skel, fired, fy, limit, max_nodes=cap)
 
     # 无事件库命中时的兜底去重（含错峰保护）
@@ -3904,7 +3904,7 @@ def _bio_messages(camp, shared, person, nodes, bio_mode, prompt=None):
             length_guide=brief["length_guide"],
         )},
     ]
-    return msgs, int(brief["lo"] * 0.85)
+    return msgs, int(brief["lo"] * 0.95)
 
 
 def _prompt_end_year(row):

@@ -741,8 +741,13 @@ def test_peer_event_library():
         person = E.person_of(camp)
         bm = E.bio_mode_of(camp, person)
         nodes = E.life_nodes(camp, person, bio_mode=bm)
-        check(8 <= len(nodes) <= 12, f"德川节点数应在 8-12: {len(nodes)}")
+        check(8 <= len(nodes) <= 14, f"德川节点数应在 8-14: {len(nodes)}")
         check(all(n["year"] <= camp["end"] for n in nodes), "truncate 模式严禁越过封档年")
+        if camp["span"] >= 40:
+            late_nodes = [n for n in nodes if 1867 <= n["year"] <= 1881]
+            check(len(late_nodes) >= 2, f"长跨度德川晚段 (1867-1881) 应至少保底 2 条事件: {late_nodes}")
+            check(any("杂货小铺" in n["event"] or "自营" in n["event"] for n in late_nodes),
+                  f"晚段关键阶层跃升事件 (盘下小铺) 应入选节点表: {late_nodes}")
         tbl = E.bio_nodes_table(nodes)
         check("{" not in tbl and "}" not in tbl, f"节点表含未替换占位符: {tbl}")
         # 6岁幼童不得标为劳工
@@ -759,6 +764,11 @@ def test_peer_event_library():
         brief = PE.compose_epilogue_bio_brief(bio_mode=bm, person=person,
                                               start=camp["start"], end=camp["end"], nodes=nodes)
         check("迁徙轨迹" in brief["dynamic_brief"], f"约稿重心应承接迁徙线索: {brief['dynamic_brief']}")
+        if bm == "truncate" and camp["span"] >= 30:
+            check(brief["lo"] >= 3000 and brief["hi"] >= 4000,
+                  f"30 年以上 truncate 篇幅目标应升档至 3000-4000: {brief['lo']}-{brief['hi']}")
+            _bmsgs, bmin = E._bio_messages(camp, E.shared_block(camp, E.periodize(camp)), person, nodes, bm)
+            check(bmin == int(brief["lo"] * 0.95), f"重写下限应为 lo*0.95: {bmin} vs {brief['lo']}")
 
     # 2) 合成验证：战争失腿链（C01）与殖民地独立遣返链（C02）条件与效果可达
     ev_c1 = by_id["war_conscripted"]

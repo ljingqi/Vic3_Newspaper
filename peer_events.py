@@ -1157,11 +1157,13 @@ def merge_skeleton_and_events(skeleton_nodes, fired_events, fy, limit, max_nodes
 
     mid_skel = [n for n in skeleton_nodes if n is not birth_node and n is not end_node]
 
-    # 命运事件按权重挑出最多 7 条（事件链与 critical/heavy 优先）
+    # 命运事件按权重与时间分段保底挑出（事件链、阶层跨越与 critical/heavy 优先，且避免中晚年空窗）
     def _ev_score(e):
         sc = 0
         if e.get("chain_id"):
             sc += 30 + e.get("chain_stage", 0) * 10
+        if e.get("tier_shifted"):
+            sc += 20
         if e.get("priority") == "critical":
             sc += 25
         elif e.get("priority") == "high":
@@ -1195,8 +1197,41 @@ def merge_skeleton_and_events(skeleton_nodes, fired_events, fy, limit, max_nodes
                 continue
         filtered_skel.append(s)
 
-    ev_cap = max(3, min(7, max_nodes - 4))
-    picked_evs = sorted(fired_events, key=_ev_score, reverse=True)[:ev_cap]
+    ev_cap = max(3, min(9, max_nodes - 4))
+    span_len = max(1, limit - fy)
+    if len(fired_events) <= ev_cap:
+        picked_evs = list(fired_events)
+    elif span_len >= 20:
+        # 三段式时间保底（早/中/晚）：每段先锁高分事件（晚段保底 2 席防后十余年空白），余席按全局高分补齐
+        t1 = fy + span_len / 3.0
+        t2 = fy + (span_len * 2.0) / 3.0
+        bands = ([], [], [])
+        for e in fired_events:
+            ey = e["year"]
+            if ey <= t1:
+                bands[0].append(e)
+            elif ey <= t2:
+                bands[1].append(e)
+            else:
+                bands[2].append(e)
+        picked_evs = []
+        picked_ids = set()
+
+        def _take(ev_item):
+            if ev_item["id"] not in picked_ids and len(picked_evs) < ev_cap:
+                picked_ids.add(ev_item["id"])
+                picked_evs.append(ev_item)
+
+        band_quotas = (1, 1, 2)
+        for band_evs, quota in zip(bands, band_quotas):
+            for e in sorted(band_evs, key=_ev_score, reverse=True)[:quota]:
+                _take(e)
+        for e in sorted(fired_events, key=_ev_score, reverse=True):
+            if len(picked_evs) >= ev_cap:
+                break
+            _take(e)
+    else:
+        picked_evs = sorted(fired_events, key=_ev_score, reverse=True)[:ev_cap]
     picked_evs.sort(key=lambda e: e["year"])
 
     by_year = {}

@@ -52,16 +52,24 @@ EPILOGUE_STRUCTURE_GUIDES = {
 
 BIO_LENGTH_GUIDES = {
     "short": {
-        "range": (700, 1100),
-        "text": "正文约 700 至 1100 字，按童年与少年片断分为 2 至 3 节，聚焦家计、日常与初见世事的瞬间。",
+        "range": (1000, 1500),
+        "text": "正文约 1000 至 1500 字，按童年与少年片断分为 3 节，每节约 350 至 500 字，聚焦家计、日常与初见世事的瞬间。",
     },
     "truncate": {
-        "range": (1400, 2200),
-        "text": "正文约 1400 至 2200 字，按成长与立身阶段分为 3 至 5 节，随岁月推移自然推进至封档之年。",
+        "range": (2200, 3000),
+        "text": "正文约 2200 至 3000 字，按成长与立身阶段分为 4 至 5 节，每节约 500 至 650 字，随岁月推移从容铺陈至封档之年。",
+    },
+    "truncate_mid": {
+        "range": (2200, 3000),
+        "text": "正文约 2200 至 3000 字，按成长与立身阶段分为 4 至 5 节，每节约 500 至 650 字，随岁月推移从容铺陈至封档之年。",
+    },
+    "truncate_long": {
+        "range": (3000, 4000),
+        "text": "正文约 3000 至 4000 字，按童稚、求学、立业、成家、中年转折等阶段分为 6 至 7 节，每节约 500 至 650 字，从容写透各阶段的生活场景与岁月推移。",
     },
     "full": {
-        "range": (2000, 2800),
-        "text": "正文约 2000 至 2800 字，按人生阶段分为 5 至 6 节，从出生写到终老，详略错落。",
+        "range": (3400, 4500),
+        "text": "正文约 3400 至 4500 字，按人生阶段分为 6 至 8 节，每节约 500 至 650 字，从出生写到终老，详略错落、余韵绵长。",
     },
 }
 
@@ -381,7 +389,12 @@ def compose_epilogue_outro_brief(*, start, end, span, n_volumes,
 
 def compose_epilogue_bio_brief(*, bio_mode, person, start, end, nodes):
     """装配《同龄人》社会微史人物志的动态约稿说明。"""
-    guide_spec = BIO_LENGTH_GUIDES.get(bio_mode, BIO_LENGTH_GUIDES["truncate"])
+    span = max(1, int(end) - int(start) + 1)
+    if bio_mode == "truncate":
+        guide_key = "truncate_long" if span >= 30 else "truncate_mid"
+    else:
+        guide_key = bio_mode
+    guide_spec = BIO_LENGTH_GUIDES.get(guide_key, BIO_LENGTH_GUIDES["truncate_mid"])
     lo, hi = guide_spec["range"]
     end_age = end - person["birth_year"]
 
