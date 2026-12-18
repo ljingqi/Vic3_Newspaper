@@ -1,0 +1,4865 @@
+{
+  "version": 1,
+  "photos": [
+    {
+      "id": "jp_tokaido_village_1864",
+      "file": "jp_tokaido_village_1864.jpg",
+      "caption": "东海道驿路村镇与往来行人",
+      "year_taken": 1864,
+      "era": [
+        1836,
+        1895
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "urban",
+        "society"
+      ],
+      "sections": [
+        "society",
+        "family",
+        "headline"
+      ],
+      "keywords": [
+        "驿路",
+        "村镇",
+        "行人",
+        "商旅",
+        "街道",
+        "木屋",
+        "东海道",
+        "民生",
+        "集市"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 573,
+      "source_url": "https://commons.wikimedia.org/wiki/File:KITLV_-_89882_-_Beato,_Felice_-_T%C5%8Dkaid%C5%8D_road_in_a_village_in_Japan_-_presumably_1863-1865.tif",
+      "license": "Public domain",
+      "credit": "Felice Beato"
+    },
+    {
+      "id": "jp_fuji_boat_1891",
+      "file": "jp_fuji_boat_1891.jpg",
+      "caption": "富士山下湖面帆影与渔民舟楫",
+      "year_taken": 1891,
+      "era": [
+        1836,
+        1936
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "agriculture",
+        "society"
+      ],
+      "sections": [
+        "society",
+        "family",
+        "econ"
+      ],
+      "keywords": [
+        "渔船",
+        "帆影",
+        "渔民",
+        "湖面",
+        "乡野",
+        "富士山",
+        "水产",
+        "物产",
+        "民生"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 533,
+      "source_url": "https://commons.wikimedia.org/wiki/File:P_005--Jinrikisha_days_in_Japan.jpg",
+      "license": "Public domain",
+      "credit": "unknown (illustrations), possibly book author, Eliza Ruhamah Scidmore (photographs)"
+    },
+    {
+      "id": "jp_tokyo_ginza_1885",
+      "file": "jp_tokyo_ginza_1885.jpg",
+      "caption": "东京银座大街砖屋与马拉电车",
+      "year_taken": 1885,
+      "era": [
+        1870,
+        1925
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "urban",
+        "trade"
+      ],
+      "sections": [
+        "headline",
+        "econ",
+        "society"
+      ],
+      "keywords": [
+        "东京",
+        "银座",
+        "大街",
+        "商铺",
+        "洋楼",
+        "人力车",
+        "马车",
+        "都市",
+        "繁华",
+        "市肆"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 614,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Gezicht_op_de_Ginzastraat_in_Tokyo_met_huizen,_paardentrams,_riksja%27s_en_telegraafpalen_Ginza_Street,_at_Tokyo_(titel_op_object),_RP-F-F01102-AS.jpg",
+      "license": "CC0",
+      "credit": "Rijksmuseum"
+    },
+    {
+      "id": "jp_kyoto_street_1891",
+      "file": "jp_kyoto_street_1891.jpg",
+      "caption": "京都通衢街市与商号幡旗",
+      "year_taken": 1891,
+      "era": [
+        1836,
+        1915
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "urban",
+        "society"
+      ],
+      "sections": [
+        "society",
+        "econ",
+        "family"
+      ],
+      "keywords": [
+        "京都",
+        "街市",
+        "商号",
+        "铺面",
+        "市井",
+        "行人",
+        "城镇",
+        "百货",
+        "市肆"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 575,
+      "source_url": "https://commons.wikimedia.org/wiki/File:%D0%9A%D0%B8%D0%BE%D1%82%D0%BE,_%D0%B3%D0%BB%D0%B0%D0%B2%D0%BD%D0%B0%D1%8F_%D1%83%D0%BB%D0%B8%D1%86%D0%B0,_1891.jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "jp_osaka_tenma_bridge_1890",
+      "file": "jp_osaka_tenma_bridge_1890.jpg",
+      "caption": "大阪川岸长桥与漕运舟楫",
+      "year_taken": 1890,
+      "era": [
+        1845,
+        1920
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "urban",
+        "trade"
+      ],
+      "sections": [
+        "econ",
+        "society",
+        "headline"
+      ],
+      "keywords": [
+        "大阪",
+        "桥梁",
+        "河岸",
+        "舟楫",
+        "漕运",
+        "水运",
+        "货栈",
+        "商埠",
+        "城镇"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 530,
+      "height": 346,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Tenma_Bridge_in_the_Meiji_era.JPG",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "jp_yokohama_harbor_1895",
+      "file": "jp_yokohama_harbor_1895.jpg",
+      "caption": "横滨商港泊船与码头栈桥一景",
+      "year_taken": 1895,
+      "era": [
+        1855,
+        1930
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "trade",
+        "urban"
+      ],
+      "sections": [
+        "econ",
+        "headline",
+        "diplo"
+      ],
+      "keywords": [
+        "横滨",
+        "商港",
+        "码头",
+        "泊船",
+        "海运",
+        "关税",
+        "通商",
+        "货栈",
+        "出超",
+        "入超"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 579,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Yokohama_havour.jpg",
+      "license": "Public domain",
+      "credit": "望月小太郎"
+    },
+    {
+      "id": "jp_yokohama_honcho_1890",
+      "file": "jp_yokohama_honcho_1890.jpg",
+      "caption": "横滨本町通洋行商馆与街景",
+      "year_taken": 1890,
+      "era": [
+        1855,
+        1920
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "trade",
+        "diplomacy"
+      ],
+      "sections": [
+        "econ",
+        "diplo",
+        "society"
+      ],
+      "keywords": [
+        "横滨",
+        "洋行",
+        "商馆",
+        "通商",
+        "口岸",
+        "租界",
+        "外商",
+        "街道",
+        "商贸"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 622,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Kusakabe_Kimbei_-_517._Honcho_Dori,_Yokohama.jpg",
+      "license": "Public domain",
+      "credit": "Kusakabe Kimbei"
+    },
+    {
+      "id": "jp_nagasaki_harbor_1890",
+      "file": "jp_nagasaki_harbor_1890.jpg",
+      "caption": "长崎港湾停泊舟船与沿岸山城",
+      "year_taken": 1890,
+      "era": [
+        1836,
+        1920
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "trade",
+        "diplomacy"
+      ],
+      "sections": [
+        "econ",
+        "diplo",
+        "headline"
+      ],
+      "keywords": [
+        "长崎",
+        "港湾",
+        "帆船",
+        "通商",
+        "口岸",
+        "海运",
+        "贸易",
+        "洋船",
+        "出洋"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 490,
+      "source_url": "https://commons.wikimedia.org/wiki/File:PSM_V43_D361_Harbor_of_nagasaki_circa_1890.jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "jp_kobe_harbor_1900",
+      "file": "jp_kobe_harbor_1900.jpg",
+      "caption": "神户海港货栈与往来商轮",
+      "year_taken": 1900,
+      "era": [
+        1865,
+        1930
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "trade",
+        "urban"
+      ],
+      "sections": [
+        "econ",
+        "headline",
+        "peer"
+      ],
+      "keywords": [
+        "神户",
+        "海港",
+        "货栈",
+        "商轮",
+        "关税",
+        "航运",
+        "吞吐",
+        "通商",
+        "口岸"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 570,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Kobe_port_around_1900.png",
+      "license": "Public domain",
+      "credit": "野口保興"
+    },
+    {
+      "id": "jp_dutch_consulate_1864",
+      "file": "jp_dutch_consulate_1864.jpg",
+      "caption": "开港初期驻日外国领事公馆",
+      "year_taken": 1864,
+      "era": [
+        1836,
+        1900
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "diplomacy",
+        "politics"
+      ],
+      "sections": [
+        "diplo",
+        "politics",
+        "headline"
+      ],
+      "keywords": [
+        "领事馆",
+        "公使",
+        "外交",
+        "条约",
+        "开港",
+        "洋馆",
+        "照会",
+        "使节",
+        "外务"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 651,
+      "source_url": "https://commons.wikimedia.org/wiki/File:KITLV_-_89881_-_Beato,_Felice_-_The_Dutch_Consulate_General_in_Japan_-_presumably_1863-1865.tif",
+      "license": "Public domain",
+      "credit": "Felice Beato"
+    },
+    {
+      "id": "jp_kiyomizu_temple_1880",
+      "file": "jp_kiyomizu_temple_1880.jpg",
+      "caption": "京都古刹佛殿与山间香客",
+      "year_taken": 1880,
+      "era": [
+        1836,
+        1936
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "religion",
+        "society"
+      ],
+      "sections": [
+        "society",
+        "comment",
+        "family"
+      ],
+      "keywords": [
+        "寺院",
+        "古刹",
+        "佛殿",
+        "神社",
+        "僧侣",
+        "香客",
+        "宗教",
+        "祭祀",
+        "信众"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 617,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Circa_1880_detail,_from-_Adolfo_Farsari_-_Kiyomizu_Kyoto_(cropped).jpg",
+      "license": "Public domain",
+      "credit": "Adolfo Farsari"
+    },
+    {
+      "id": "jp_terakoya_school_1846",
+      "file": "jp_terakoya_school_1846.jpg",
+      "caption": "江户町里寺子屋蒙童习字情景",
+      "year_taken": 1846,
+      "era": [
+        1836,
+        1885
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "education",
+        "society"
+      ],
+      "sections": [
+        "society",
+        "family",
+        "comment"
+      ],
+      "keywords": [
+        "学堂",
+        "私塾",
+        "寺子屋",
+        "识字",
+        "蒙童",
+        "先生",
+        "教化",
+        "读书",
+        "文教"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 587,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Bungaku-Bandai_no-Takara-Terakoya-School-by-Issunshi-Hanasato.png",
+      "license": "Public domain",
+      "credit": "Issunshi Hanasato"
+    },
+    {
+      "id": "jp_tokyo_university_1903",
+      "file": "jp_tokyo_university_1903.jpg",
+      "caption": "东京帝国大学堂馆舍全景",
+      "year_taken": 1903,
+      "era": [
+        1875,
+        1936
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "education",
+        "politics"
+      ],
+      "sections": [
+        "society",
+        "politics",
+        "comment"
+      ],
+      "keywords": [
+        "大学",
+        "学堂",
+        "文教",
+        "学者",
+        "学生",
+        "新学",
+        "教育",
+        "洋学",
+        "校舍"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 515,
+      "source_url": "https://commons.wikimedia.org/wiki/File:PSM_V64_D470_Imperial_university_of_tokyo.png",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "jp_rice_planting_1890",
+      "file": "jp_rice_planting_1890.jpg",
+      "caption": "农人躬耕水田插秧劳作一景",
+      "year_taken": 1890,
+      "era": [
+        1836,
+        1936
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "agriculture",
+        "labor"
+      ],
+      "sections": [
+        "econ",
+        "society",
+        "family"
+      ],
+      "keywords": [
+        "水田",
+        "插秧",
+        "稻作",
+        "农夫",
+        "粮价",
+        "丰收",
+        "农事",
+        "田赋",
+        "农村",
+        "耕作"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 660,
+      "height": 502,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Japan_Rice_Planting.jpg",
+      "license": "Public domain",
+      "credit": "Kimbei Kusakabe (possibly)"
+    },
+    {
+      "id": "jp_tea_plantation_1885",
+      "file": "jp_tea_plantation_1885.jpg",
+      "caption": "山坡茶园妇孺采摘新茶情景",
+      "year_taken": 1885,
+      "era": [
+        1836,
+        1930
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "agriculture",
+        "trade"
+      ],
+      "sections": [
+        "econ",
+        "society",
+        "family"
+      ],
+      "keywords": [
+        "茶园",
+        "采茶",
+        "茶叶",
+        "出口",
+        "农家",
+        "茶商",
+        "土产",
+        "农作",
+        "山乡"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 611,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Tea_Plantation_(Kusakabe_Kimbei).jpg",
+      "license": "Public domain",
+      "credit": "Kusakabe Kimbei"
+    },
+    {
+      "id": "jp_market_shop_1880",
+      "file": "jp_market_shop_1880.jpg",
+      "caption": "街角蔬果杂货铺与市井买卖",
+      "year_taken": 1880,
+      "era": [
+        1836,
+        1920
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "trade",
+        "society"
+      ],
+      "sections": [
+        "society",
+        "family",
+        "econ"
+      ],
+      "keywords": [
+        "商铺",
+        "市集",
+        "蔬果",
+        "物价",
+        "杂货",
+        "摊贩",
+        "买卖",
+        "日用",
+        "小贩",
+        "米盐"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 602,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Fruits_and_Etc._Shop.jpg",
+      "license": "Public domain",
+      "credit": "Kusakabe Kimbei"
+    },
+    {
+      "id": "jp_shimbashi_railway_1895",
+      "file": "jp_shimbashi_railway_1895.jpg",
+      "caption": "东京新桥铁道车站与站前车马",
+      "year_taken": 1895,
+      "era": [
+        1868,
+        1936
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "rail",
+        "urban"
+      ],
+      "sections": [
+        "headline",
+        "econ",
+        "society"
+      ],
+      "keywords": [
+        "铁道",
+        "铁路",
+        "车站",
+        "蒸汽机车",
+        "火车",
+        "新桥",
+        "交通",
+        "客运",
+        "基建"
+      ],
+      "tech_requires": [
+        "railways"
+      ],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 506,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Shinbashi_eki.jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "jp_shimonoseki_battery_1864",
+      "file": "jp_shimonoseki_battery_1864.jpg",
+      "caption": "下关海防炮台与前膛火炮阵地",
+      "year_taken": 1864,
+      "era": [
+        1836,
+        1895
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "war_land",
+        "diplomacy"
+      ],
+      "sections": [
+        "war",
+        "headline",
+        "diplo"
+      ],
+      "keywords": [
+        "炮台",
+        "火炮",
+        "海防",
+        "战事",
+        "要塞",
+        "守军",
+        "兵备",
+        "交火",
+        "军务"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 603,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Choshu-Battery-Capture-Shimonoseki-1864.jpg",
+      "license": "Public domain",
+      "credit": "Felice Beato"
+    },
+    {
+      "id": "jp_meiji_army_1894",
+      "file": "jp_meiji_army_1894.jpg",
+      "caption": "征战官兵海岸登陆与军需转运",
+      "year_taken": 1895,
+      "era": [
+        1870,
+        1925
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "war_land"
+      ],
+      "sections": [
+        "war",
+        "headline"
+      ],
+      "keywords": [
+        "陆军",
+        "官兵",
+        "登陆",
+        "出征",
+        "行军",
+        "战报",
+        "军需",
+        "前线",
+        "兵役"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 548,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Japanese_Army_landing_at_Lungshwy_Bay.jpg",
+      "license": "Public domain",
+      "credit": "Ogawa Kazumasa"
+    },
+    {
+      "id": "jp_meiji_warship_1900",
+      "file": "jp_meiji_warship_1900.jpg",
+      "caption": "停泊军港的近代巡洋蒸汽战舰",
+      "year_taken": 1900,
+      "era": [
+        1868,
+        1925
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "war_navy"
+      ],
+      "sections": [
+        "war",
+        "headline",
+        "diplo"
+      ],
+      "keywords": [
+        "海军",
+        "战舰",
+        "巡洋舰",
+        "铁甲舰",
+        "水师",
+        "军港",
+        "舰队",
+        "海防",
+        "炮舰"
+      ],
+      "tech_requires": [
+        "ironclad_tech"
+      ],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 612,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Japanese_cruiser_IZUMI_at_Kobe_Port_circa_1900-1901.jpg",
+      "license": "Public domain",
+      "credit": "Mitsumura, Toshimo"
+    },
+    {
+      "id": "jp_meiji_ministry_1890",
+      "file": "jp_meiji_ministry_1890.jpg",
+      "caption": "明治年间东京中央官署衙门",
+      "year_taken": 1890,
+      "era": [
+        1868,
+        1936
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "politics",
+        "education"
+      ],
+      "sections": [
+        "politics",
+        "headline",
+        "comment"
+      ],
+      "keywords": [
+        "官署",
+        "内阁",
+        "省部",
+        "政令",
+        "议会",
+        "维新",
+        "朝政",
+        "官员",
+        "法案"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 650,
+      "height": 411,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Ministry_of_Education_of_Japan.jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "jp_meiji_arsenal_factory_1910",
+      "file": "jp_meiji_arsenal_factory_1910.jpg",
+      "caption": "东京官营兵工厂厂房与高耸烟囱",
+      "year_taken": 1915,
+      "era": [
+        1870,
+        1936
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "industry",
+        "labor"
+      ],
+      "sections": [
+        "econ",
+        "war",
+        "headline"
+      ],
+      "keywords": [
+        "工厂",
+        "烟囱",
+        "兵工厂",
+        "制造",
+        "工业",
+        "机器",
+        "厂房",
+        "实业",
+        "职工"
+      ],
+      "tech_requires": [
+        "mechanized_workshops"
+      ],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 488,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Hoheikosho-at-Koishikawa-Arsenal-c1920.png",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "jp_coal_mine_1915",
+      "file": "jp_coal_mine_1915.jpg",
+      "caption": "矿山井架选煤场与运煤轨道",
+      "year_taken": 1925,
+      "era": [
+        1870,
+        1936
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "industry",
+        "labor"
+      ],
+      "sections": [
+        "econ",
+        "society",
+        "unemployed"
+      ],
+      "keywords": [
+        "煤矿",
+        "矿井",
+        "煤炭",
+        "矿工",
+        "井架",
+        "开采",
+        "燃料",
+        "实业",
+        "矿务"
+      ],
+      "tech_requires": [
+        "shaft_mining"
+      ],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 504,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Syowatanko012.jpg",
+      "license": "Public domain",
+      "credit": "Meiji Kogyo K. K."
+    },
+    {
+      "id": "jp_bank_of_japan_1900",
+      "file": "jp_bank_of_japan_1900.jpg",
+      "caption": "东京中央银行石砌大楼外观",
+      "year_taken": 1910,
+      "era": [
+        1875,
+        1936
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "finance",
+        "urban"
+      ],
+      "sections": [
+        "stock",
+        "econ",
+        "politics"
+      ],
+      "keywords": [
+        "银行",
+        "金融",
+        "钞票",
+        "国债",
+        "金本位",
+        "汇率",
+        "财阀",
+        "银根",
+        "财政"
+      ],
+      "tech_requires": [
+        "banking"
+      ],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 520,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Nippon_Bank_at_Tokyo_(NYPL_Hades-2360397-4044196).jpg",
+      "license": "Public domain",
+      "credit": "Scan by NYPL"
+    },
+    {
+      "id": "jp_doctor_clinic_1880",
+      "file": "jp_doctor_clinic_1880.jpg",
+      "caption": "里巷大夫切脉诊病与医药调理",
+      "year_taken": 1880,
+      "era": [
+        1836,
+        1915
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "epidemic",
+        "society"
+      ],
+      "sections": [
+        "epidemic",
+        "society",
+        "family"
+      ],
+      "keywords": [
+        "医馆",
+        "大夫",
+        "诊病",
+        "瘟疫",
+        "防疫",
+        "医药",
+        "病患",
+        "救济",
+        "卫生"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 604,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Doctor_(Kusakabe_Kimbei).jpg",
+      "license": "Public domain",
+      "credit": "Kusakabe Kimbei"
+    },
+    {
+      "id": "jp_hibiya_crowd_1905",
+      "file": "jp_hibiya_crowd_1905.jpg",
+      "caption": "东京街头民众集会与骚动人潮",
+      "year_taken": 1905,
+      "era": [
+        1875,
+        1936
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "japan",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_japanese"
+      ],
+      "topics": [
+        "protest",
+        "politics"
+      ],
+      "sections": [
+        "headline",
+        "politics",
+        "society",
+        "comment"
+      ],
+      "keywords": [
+        "集会",
+        "骚动",
+        "民变",
+        "示威",
+        "抗议",
+        "请愿",
+        "学潮",
+        "工潮",
+        "群情"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 536,
+      "height": 324,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Hibiya_Incendiary_Incident2.JPG",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "cn_canton_junk_1870",
+      "file": "cn_canton_junk_1870.jpg",
+      "caption": "珠江口岸帆船云集与商货往来",
+      "year_taken": 1870,
+      "era": [
+        1836,
+        1920
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "china",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_han"
+      ],
+      "topics": [
+        "trade",
+        "war_navy"
+      ],
+      "sections": [
+        "econ",
+        "diplo",
+        "society"
+      ],
+      "keywords": [
+        "帆船",
+        "沙船",
+        "港口",
+        "商船",
+        "江海",
+        "关税",
+        "通商",
+        "货船",
+        "海运",
+        "漕运"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 375,
+      "source_url": "https://commons.wikimedia.org/wiki/File:A_CANTON_JUNK.jpg",
+      "license": "Public domain",
+      "credit": "John Thomson"
+    },
+    {
+      "id": "cn_shanghai_bund_1890",
+      "file": "cn_shanghai_bund_1890.jpg",
+      "caption": "上海外滩洋行建筑与江岸帆影",
+      "year_taken": 1890,
+      "era": [
+        1850,
+        1930
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "china",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_han"
+      ],
+      "topics": [
+        "trade",
+        "finance",
+        "diplomacy"
+      ],
+      "sections": [
+        "econ",
+        "stock",
+        "diplo",
+        "headline"
+      ],
+      "keywords": [
+        "外滩",
+        "洋行",
+        "通商口岸",
+        "海关",
+        "租界",
+        "商埠",
+        "汇兑",
+        "航运",
+        "银号"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 777,
+      "height": 610,
+      "source_url": "https://commons.wikimedia.org/wiki/File:The_Bund,_Shanghai,_c1890s.jpg",
+      "license": "Public domain",
+      "credit": "unattributed"
+    },
+    {
+      "id": "cn_beijing_pailou_1910",
+      "file": "cn_beijing_pailou_1910.jpg",
+      "caption": "京师东四牌楼大街与商旅车马",
+      "year_taken": 1915,
+      "era": [
+        1836,
+        1936
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "china",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_han",
+        "heritage_manchu"
+      ],
+      "topics": [
+        "urban",
+        "society"
+      ],
+      "sections": [
+        "society",
+        "headline",
+        "politics"
+      ],
+      "keywords": [
+        "京师",
+        "牌楼",
+        "大街",
+        "城坊",
+        "商铺",
+        "车马",
+        "都市",
+        "市井",
+        "胡同"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 448,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Dongsi_Pailou_1920.jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "cn_canton_teahouse_1870",
+      "file": "cn_canton_teahouse_1870.jpg",
+      "caption": "商行茶栈品评茶样与货商议价",
+      "year_taken": 1870,
+      "era": [
+        1836,
+        1925
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "china",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_han"
+      ],
+      "topics": [
+        "trade",
+        "society"
+      ],
+      "sections": [
+        "econ",
+        "society",
+        "stock"
+      ],
+      "keywords": [
+        "茶行",
+        "茶栈",
+        "茶叶",
+        "商号",
+        "行商",
+        "议价",
+        "出口",
+        "土产",
+        "买卖"
+      ],
+      "tech_requires": [],
+      "aspect": "square",
+      "width": 732,
+      "height": 800,
+      "source_url": "https://commons.wikimedia.org/wiki/File:A_TEA-TASTING_ROOM,_CANTON.jpg",
+      "license": "Public domain",
+      "credit": "John Thomson"
+    },
+    {
+      "id": "cn_shanghai_wheelbarrow_1880",
+      "file": "cn_shanghai_wheelbarrow_1880.jpg",
+      "caption": "市井独轮车夫载客运物情景",
+      "year_taken": 1880,
+      "era": [
+        1836,
+        1925
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "china",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_han"
+      ],
+      "topics": [
+        "labor",
+        "society"
+      ],
+      "sections": [
+        "society",
+        "family",
+        "unemployed"
+      ],
+      "keywords": [
+        "车夫",
+        "独轮车",
+        "苦力",
+        "劳作",
+        "市井",
+        "生计",
+        "百姓",
+        "民生",
+        "贫民"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 637,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Drie_Chinezen_in_Shanghai_gebruiken_kruiwagen_als_vervoermiddel,_RP-F-F01197-H.jpg",
+      "license": "CC0",
+      "credit": "Rijksmuseum"
+    },
+    {
+      "id": "cn_peking_railway_1901",
+      "file": "cn_peking_railway_1901.jpg",
+      "caption": "城门火车站通车典礼与蒸汽机车",
+      "year_taken": 1901,
+      "era": [
+        1870,
+        1936
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "china",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_han",
+        "heritage_manchu"
+      ],
+      "topics": [
+        "rail",
+        "urban"
+      ],
+      "sections": [
+        "headline",
+        "econ",
+        "politics"
+      ],
+      "keywords": [
+        "铁路",
+        "火车",
+        "机车",
+        "车站",
+        "通车",
+        "路权",
+        "铁道",
+        "交通",
+        "实业"
+      ],
+      "tech_requires": [
+        "railways"
+      ],
+      "aspect": "landscape",
+      "width": 678,
+      "height": 573,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Opening_of_Zhengyangmen_Railway_Station_in_1901.jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "cn_qing_soldiers_1900",
+      "file": "cn_qing_soldiers_1900.jpg",
+      "caption": "操演列阵的近代新式陆军兵士",
+      "year_taken": 1905,
+      "era": [
+        1850,
+        1920
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "china",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_han",
+        "heritage_manchu"
+      ],
+      "topics": [
+        "war_land",
+        "politics"
+      ],
+      "sections": [
+        "war",
+        "politics",
+        "headline"
+      ],
+      "keywords": [
+        "新军",
+        "兵营",
+        "操演",
+        "步兵",
+        "军务",
+        "防务",
+        "官兵",
+        "练兵",
+        "战事"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 612,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Qing_new_army_1905.jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "cn_exam_hall_1900",
+      "file": "cn_exam_hall_1900.jpg",
+      "caption": "京师贡院号舍林立与科考旧址",
+      "year_taken": 1900,
+      "era": [
+        1836,
+        1915
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "china",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_han",
+        "heritage_manchu"
+      ],
+      "topics": [
+        "education",
+        "politics"
+      ],
+      "sections": [
+        "society",
+        "comment",
+        "politics"
+      ],
+      "keywords": [
+        "贡院",
+        "科举",
+        "学堂",
+        "士子",
+        "教育",
+        "文教",
+        "取士",
+        "废科举",
+        "书院"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 499,
+      "source_url": "https://commons.wikimedia.org/wiki/File:BeijinExamHall.png",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "kr_seoul_street_1895",
+      "file": "kr_seoul_street_1895.jpg",
+      "caption": "汉城街头牛车运柴与市集贸易",
+      "year_taken": 1895,
+      "era": [
+        1836,
+        1925
+      ],
+      "spheres": [
+        "sinic"
+      ],
+      "regions": [
+        "korea",
+        "east_asia"
+      ],
+      "heritages": [
+        "heritage_korean"
+      ],
+      "topics": [
+        "agriculture",
+        "trade",
+        "urban"
+      ],
+      "sections": [
+        "society",
+        "econ",
+        "family"
+      ],
+      "keywords": [
+        "市集",
+        "柴薪",
+        "农家",
+        "牛车",
+        "街巷",
+        "集市",
+        "乡民",
+        "民生",
+        "朝鲜"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 508,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Woodsellers19c.jpg",
+      "license": "Public domain",
+      "credit": "No information."
+    },
+    {
+      "id": "uk_london_fleet_street_1890",
+      "file": "uk_london_fleet_street_1890.jpg",
+      "caption": "伦敦舰队街马车川流与报馆林立",
+      "year_taken": 1890,
+      "era": [
+        1845,
+        1920
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "western_europe",
+        "britain"
+      ],
+      "heritages": [
+        "heritage_british"
+      ],
+      "topics": [
+        "urban",
+        "society"
+      ],
+      "sections": [
+        "society",
+        "headline",
+        "econ"
+      ],
+      "keywords": [
+        "伦敦",
+        "大街",
+        "马车",
+        "报馆",
+        "商铺",
+        "都市",
+        "繁华",
+        "街道",
+        "市民"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 533,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Fleet_Street._By_James_Valentine_c.1890..jpg",
+      "license": "Public domain",
+      "credit": "Wikimedia Commons"
+    },
+    {
+      "id": "fr_paris_rue_constantine_1865",
+      "file": "fr_paris_rue_constantine_1865.jpg",
+      "caption": "巴黎旧城石板街巷与临街商铺",
+      "year_taken": 1865,
+      "era": [
+        1836,
+        1910
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "western_europe",
+        "france"
+      ],
+      "heritages": [
+        "heritage_gallic"
+      ],
+      "topics": [
+        "urban",
+        "society"
+      ],
+      "sections": [
+        "society",
+        "family",
+        "comment"
+      ],
+      "keywords": [
+        "巴黎",
+        "街巷",
+        "石板路",
+        "商铺",
+        "旧城",
+        "改造",
+        "市政",
+        "市民",
+        "城区"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 586,
+      "source_url": "https://commons.wikimedia.org/wiki/File:-Rue_de_Constantine-_MET_DP273003.jpg",
+      "license": "CC0",
+      "credit": "Charles Marville"
+    },
+    {
+      "id": "us_ny_broadway_1885",
+      "file": "us_ny_broadway_1885.jpg",
+      "caption": "纽约百老汇商厦与往来马车人流",
+      "year_taken": 1885,
+      "era": [
+        1850,
+        1920
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "north_america"
+      ],
+      "heritages": [
+        "heritage_north_american_settler"
+      ],
+      "topics": [
+        "urban",
+        "trade"
+      ],
+      "sections": [
+        "econ",
+        "headline",
+        "society"
+      ],
+      "keywords": [
+        "纽约",
+        "百老汇",
+        "商厦",
+        "大道",
+        "马车",
+        "商贸",
+        "繁华",
+        "都会",
+        "市面"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 651,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Broadway-1885-APL.jpeg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "de_berlin_linden_1913",
+      "file": "de_berlin_linden_1913.jpg",
+      "caption": "柏林菩提树下大道与宏伟都城",
+      "year_taken": 1913,
+      "era": [
+        1870,
+        1936
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "central_europe",
+        "germany"
+      ],
+      "heritages": [
+        "heritage_germanic"
+      ],
+      "topics": [
+        "urban",
+        "politics"
+      ],
+      "sections": [
+        "headline",
+        "politics",
+        "society"
+      ],
+      "keywords": [
+        "柏林",
+        "大道",
+        "都城",
+        "市政",
+        "电车",
+        "大楼",
+        "帝国",
+        "街头",
+        "繁盛"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 556,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Berlin,_Unter_den_Linden_von_der_Friedrichstra%C3%9Fe_zum_Brandenburger_Tor,_1913.jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "ru_moscow_kremlin_1890",
+      "file": "ru_moscow_kremlin_1890.jpg",
+      "caption": "莫斯科河畔城垣与宫殿钟楼远景",
+      "year_taken": 1890,
+      "era": [
+        1836,
+        1936
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "eastern_europe",
+        "russia"
+      ],
+      "heritages": [
+        "heritage_east_slavic"
+      ],
+      "topics": [
+        "urban",
+        "politics"
+      ],
+      "sections": [
+        "politics",
+        "diplo",
+        "peer"
+      ],
+      "keywords": [
+        "莫斯科",
+        "城垣",
+        "宫殿",
+        "河岸",
+        "俄国",
+        "教堂",
+        "都城",
+        "王权",
+        "东欧"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 513,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Moscou._Le_Kremlin_LOC_ppmsca.52725.jpg",
+      "license": "Public domain",
+      "credit": "Miscellaneous Items in High Demand, PPOC, Library of Congress"
+    },
+    {
+      "id": "uk_steam_locomotive_1867",
+      "file": "uk_steam_locomotive_1867.jpg",
+      "caption": "英伦干线蒸汽机车与司炉乘务",
+      "year_taken": 1867,
+      "era": [
+        1840,
+        1920
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "western_europe",
+        "britain"
+      ],
+      "heritages": [
+        "heritage_british"
+      ],
+      "topics": [
+        "rail",
+        "industry"
+      ],
+      "sections": [
+        "econ",
+        "headline",
+        "stock"
+      ],
+      "keywords": [
+        "蒸汽机车",
+        "铁路",
+        "火车",
+        "干线",
+        "铁轨",
+        "机车",
+        "客运",
+        "货运",
+        "交通"
+      ],
+      "tech_requires": [
+        "railways"
+      ],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 392,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Midland_Railway_170_Class_2-4-0_locomotive_No_188,_built_by_Beyer,_Peacock_and_Co_in_1867_%E2%80%93_Original_version_with_caption.jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "us_pacific_railroad_1869",
+      "file": "us_pacific_railroad_1869.jpg",
+      "caption": "横贯大陆铁路筑路蒸汽列车与工队",
+      "year_taken": 1868,
+      "era": [
+        1850,
+        1925
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "north_america"
+      ],
+      "heritages": [
+        "heritage_north_american_settler"
+      ],
+      "topics": [
+        "rail",
+        "trade"
+      ],
+      "sections": [
+        "headline",
+        "econ",
+        "stock"
+      ],
+      "keywords": [
+        "铁路",
+        "筑路",
+        "通车",
+        "机车",
+        "铁道",
+        "工程",
+        "开发",
+        "资本",
+        "运输"
+      ],
+      "tech_requires": [
+        "railways"
+      ],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 621,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Construction_train_Bear_River_Union_Pacific_Railroad_by_Andrew_J_Russell.jpg",
+      "license": "Public domain",
+      "credit": "Andrew J. Russell"
+    },
+    {
+      "id": "us_cotton_spinning_mill_1911",
+      "file": "us_cotton_spinning_mill_1911.jpg",
+      "caption": "棉纺织工厂宽阔纺纱车间与机台",
+      "year_taken": 1912,
+      "era": [
+        1855,
+        1936
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "north_america",
+        "western_europe"
+      ],
+      "heritages": [
+        "heritage_north_american_settler",
+        "heritage_british"
+      ],
+      "topics": [
+        "industry",
+        "labor"
+      ],
+      "sections": [
+        "econ",
+        "society",
+        "unemployed"
+      ],
+      "keywords": [
+        "纺织厂",
+        "纺纱",
+        "棉布",
+        "机台",
+        "车间",
+        "工人",
+        "女工",
+        "轻工业",
+        "制造"
+      ],
+      "tech_requires": [
+        "mechanized_workshops"
+      ],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 570,
+      "source_url": "https://commons.wikimedia.org/wiki/File:General_view_of_spinning_room,_Cornell_Mill,_Fall_River,_Mass._-_NARA_-_523509.jpg",
+      "license": "Public domain",
+      "credit": "Lewis Hine"
+    },
+    {
+      "id": "de_krupp_gunshop_1901",
+      "file": "de_krupp_gunshop_1901.jpg",
+      "caption": "重型兵工厂铸炮车间与起重龙门",
+      "year_taken": 1901,
+      "era": [
+        1865,
+        1936
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "central_europe",
+        "germany"
+      ],
+      "heritages": [
+        "heritage_germanic"
+      ],
+      "topics": [
+        "industry",
+        "war_land"
+      ],
+      "sections": [
+        "econ",
+        "war",
+        "headline"
+      ],
+      "keywords": [
+        "兵工厂",
+        "炼钢",
+        "重工业",
+        "火炮",
+        "车间",
+        "军工",
+        "机械",
+        "机床",
+        "钢铁"
+      ],
+      "tech_requires": [
+        "bessemer_process"
+      ],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 560,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Krupp%27s_Gun_Shop_(1901).jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "us_steel_foundry_1915",
+      "file": "us_steel_foundry_1915.jpg",
+      "caption": "炼钢厂熔炉浇铸钢水与炉前工匠",
+      "year_taken": 1915,
+      "era": [
+        1870,
+        1936
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "north_america",
+        "western_europe"
+      ],
+      "heritages": [
+        "heritage_north_american_settler",
+        "heritage_british",
+        "heritage_germanic"
+      ],
+      "topics": [
+        "industry",
+        "labor"
+      ],
+      "sections": [
+        "econ",
+        "stock",
+        "society"
+      ],
+      "keywords": [
+        "炼钢",
+        "钢厂",
+        "熔炉",
+        "钢铁",
+        "冶金",
+        "重工业",
+        "炉工",
+        "产能",
+        "厂房"
+      ],
+      "tech_requires": [
+        "bessemer_process"
+      ],
+      "aspect": "landscape",
+      "width": 750,
+      "height": 606,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Homestead_Steel_Hearth_3.jpg",
+      "license": "Public domain",
+      "credit": "William J. Gaughan"
+    },
+    {
+      "id": "uk_colliery_chimneys_1843",
+      "file": "uk_colliery_chimneys_1843.jpg",
+      "caption": "工业城镇厂房高烟囱浓烟蔽日",
+      "year_taken": 1843,
+      "era": [
+        1836,
+        1905
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "western_europe",
+        "britain"
+      ],
+      "heritages": [
+        "heritage_british"
+      ],
+      "topics": [
+        "industry",
+        "urban"
+      ],
+      "sections": [
+        "econ",
+        "society",
+        "comment"
+      ],
+      "keywords": [
+        "烟囱",
+        "煤矿",
+        "工业",
+        "蒸汽",
+        "煤烟",
+        "厂房",
+        "产煤",
+        "城镇",
+        "矿区"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 537,
+      "source_url": "https://commons.wikimedia.org/wiki/File:John_Wilson_Carmichael_-_A_View_of_Murton_Colliery_near_Seaham,_County_Durham_-_Google_Art_Project.jpg",
+      "license": "Public domain",
+      "credit": "James Wilson Carmichael"
+    },
+    {
+      "id": "us_coal_miners_1911",
+      "file": "us_coal_miners_1911.jpg",
+      "caption": "煤矿选煤坊内辛劳拣选原煤的矿工",
+      "year_taken": 1911,
+      "era": [
+        1850,
+        1936
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "north_america",
+        "western_europe"
+      ],
+      "heritages": [
+        "heritage_north_american_settler",
+        "heritage_british"
+      ],
+      "topics": [
+        "labor",
+        "industry"
+      ],
+      "sections": [
+        "society",
+        "unemployed",
+        "econ",
+        "comment"
+      ],
+      "keywords": [
+        "煤矿",
+        "矿工",
+        "童工",
+        "劳工",
+        "工时",
+        "矿难",
+        "煤炭",
+        "劳资",
+        "工薪"
+      ],
+      "tech_requires": [
+        "shaft_mining"
+      ],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 559,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Pennsylvania_breaker_boys_1911.jpg",
+      "license": "Public domain",
+      "credit": "Lewis Hine"
+    },
+    {
+      "id": "uk_london_docks_1909",
+      "file": "uk_london_docks_1909.jpg",
+      "caption": "伦敦码头卸运酒桶与货栈工役",
+      "year_taken": 1909,
+      "era": [
+        1836,
+        1930
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "western_europe",
+        "britain"
+      ],
+      "heritages": [
+        "heritage_british"
+      ],
+      "topics": [
+        "trade",
+        "labor"
+      ],
+      "sections": [
+        "econ",
+        "society",
+        "headline"
+      ],
+      "keywords": [
+        "码头",
+        "港口",
+        "货栈",
+        "商船",
+        "卸货",
+        "关税",
+        "进出口",
+        "外贸",
+        "苦力"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 500,
+      "height": 373,
+      "source_url": "https://commons.wikimedia.org/wiki/File:London_docks_c1909.jpg",
+      "license": "Public domain",
+      "credit": "Wikimedia Commons"
+    },
+    {
+      "id": "us_ny_stock_exchange_1900",
+      "file": "us_ny_stock_exchange_1900.jpg",
+      "caption": "华尔街证券交易所门前商贾云集",
+      "year_taken": 1900,
+      "era": [
+        1865,
+        1936
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "north_america"
+      ],
+      "heritages": [
+        "heritage_north_american_settler"
+      ],
+      "topics": [
+        "finance",
+        "urban"
+      ],
+      "sections": [
+        "stock",
+        "econ",
+        "headline"
+      ],
+      "keywords": [
+        "证券交易所",
+        "股市",
+        "华尔街",
+        "行情",
+        "股票",
+        "债券",
+        "资本",
+        "金融",
+        "投机"
+      ],
+      "tech_requires": [
+        "stock_exchange"
+      ],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 642,
+      "source_url": "https://commons.wikimedia.org/wiki/File:New_York_Stock_Exchange_and_Wilks_Bldg._LCCN00650326.jpg",
+      "license": "Public domain",
+      "credit": "Underhill, Irving, -1960, photographer"
+    },
+    {
+      "id": "uk_bank_of_england_1903",
+      "file": "uk_bank_of_england_1903.jpg",
+      "caption": "伦敦金融城英格兰银行宏伟外墙",
+      "year_taken": 1903,
+      "era": [
+        1836,
+        1936
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "western_europe",
+        "britain"
+      ],
+      "heritages": [
+        "heritage_british"
+      ],
+      "topics": [
+        "finance",
+        "trade"
+      ],
+      "sections": [
+        "stock",
+        "econ",
+        "politics"
+      ],
+      "keywords": [
+        "银行",
+        "金融",
+        "英镑",
+        "金本位",
+        "贴现",
+        "国债",
+        "信贷",
+        "汇兑",
+        "商界"
+      ],
+      "tech_requires": [
+        "banking"
+      ],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 506,
+      "source_url": "https://commons.wikimedia.org/wiki/File:London._The_Bank_of_England._(NBY_439944).jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "uk_westminster_parliament_1886",
+      "file": "uk_westminster_parliament_1886.jpg",
+      "caption": "泰晤士河畔威斯敏斯特议会大厦",
+      "year_taken": 1886,
+      "era": [
+        1836,
+        1936
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "western_europe",
+        "britain"
+      ],
+      "heritages": [
+        "heritage_british"
+      ],
+      "topics": [
+        "politics",
+        "diplomacy"
+      ],
+      "sections": [
+        "politics",
+        "headline",
+        "comment"
+      ],
+      "keywords": [
+        "议会",
+        "国会",
+        "法案",
+        "政党",
+        "内阁",
+        "辩论",
+        "宪政",
+        "大选",
+        "预算"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 650,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Fotografi_av_House_of_Parlament,_London,_England_-_Hallwylska_museet_-_105865.tif",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "uk_trafalgar_march_1932",
+      "file": "uk_trafalgar_march_1932.jpg",
+      "caption": "广场集会示威的失业民众人潮",
+      "year_taken": 1932,
+      "era": [
+        1860,
+        1936
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "western_europe",
+        "britain"
+      ],
+      "heritages": [
+        "heritage_british"
+      ],
+      "topics": [
+        "protest",
+        "labor"
+      ],
+      "sections": [
+        "politics",
+        "unemployed",
+        "society",
+        "headline"
+      ],
+      "keywords": [
+        "示威",
+        "游行",
+        "集会",
+        "失业",
+        "请愿",
+        "抗议",
+        "民怨",
+        "广场",
+        "救济"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 589,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Manifestation_des_marcheurs_de_la_faim_%C3%A0_Trafalgar_Square_(CN)_-_btv1b532627217.jpg",
+      "license": "Public domain",
+      "credit": "Agence Rol. Agence photographique (commanditaire) Central News (Agence photographique). Agence photographique pour le do"
+    },
+    {
+      "id": "us_textile_strike_1912",
+      "file": "us_textile_strike_1912.jpg",
+      "caption": "纺织厂罢工工人与街头戒严军警对峙",
+      "year_taken": 1912,
+      "era": [
+        1870,
+        1936
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "north_america",
+        "western_europe"
+      ],
+      "heritages": [
+        "heritage_north_american_settler"
+      ],
+      "topics": [
+        "protest",
+        "labor"
+      ],
+      "sections": [
+        "politics",
+        "unemployed",
+        "society",
+        "econ"
+      ],
+      "keywords": [
+        "罢工",
+        "工潮",
+        "工会",
+        "劳资",
+        "戒严",
+        "工薪",
+        "工人",
+        "示威",
+        "抗争"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 634,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Standoff_between_militia_and_strikers,_Lawrence,_Mass.png",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "uk_crimea_camp_1855",
+      "file": "uk_crimea_camp_1855.jpg",
+      "caption": "前线山谷骑兵营帐与战马列阵",
+      "year_taken": 1855,
+      "era": [
+        1836,
+        1895
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "western_europe",
+        "eastern_europe"
+      ],
+      "heritages": [
+        "heritage_british"
+      ],
+      "topics": [
+        "war_land"
+      ],
+      "sections": [
+        "war",
+        "headline"
+      ],
+      "keywords": [
+        "军营",
+        "骑兵",
+        "营帐",
+        "前线",
+        "远征",
+        "战事",
+        "军粮",
+        "官兵",
+        "战报"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 592,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Camp_of_the_5th_Dragoons_near_Balaklava_1855.jpg",
+      "license": "Public domain",
+      "credit": "Roger Fenton"
+    },
+    {
+      "id": "fr_artillery_1870",
+      "file": "fr_artillery_1870.jpg",
+      "caption": "欧陆战地炮兵官兵与野战火炮",
+      "year_taken": 1870,
+      "era": [
+        1840,
+        1914
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "western_europe",
+        "france"
+      ],
+      "heritages": [
+        "heritage_gallic"
+      ],
+      "topics": [
+        "war_land"
+      ],
+      "sections": [
+        "war",
+        "headline"
+      ],
+      "keywords": [
+        "炮兵",
+        "火炮",
+        "阵地",
+        "战事",
+        "陆军",
+        "征兵",
+        "前线",
+        "交锋",
+        "军火"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 588,
+      "source_url": "https://commons.wikimedia.org/wiki/File:French_soldiers_in_the_Franco-Prussian_War_1870-71.jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "uk_ironclad_inflexible_1887",
+      "file": "uk_ironclad_inflexible_1887.jpg",
+      "caption": "公海巡弋的钢铁装甲炮塔战舰",
+      "year_taken": 1887,
+      "era": [
+        1865,
+        1920
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "western_europe",
+        "britain"
+      ],
+      "heritages": [
+        "heritage_british"
+      ],
+      "topics": [
+        "war_navy"
+      ],
+      "sections": [
+        "war",
+        "headline",
+        "diplo"
+      ],
+      "keywords": [
+        "战舰",
+        "铁甲舰",
+        "海军",
+        "舰队",
+        "制海权",
+        "炮塔",
+        "巡弋",
+        "军备",
+        "海战"
+      ],
+      "tech_requires": [
+        "ironclad_tech"
+      ],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 559,
+      "source_url": "https://commons.wikimedia.org/wiki/File:HMS_Inflexible_(1881).jpg",
+      "license": "Public domain",
+      "credit": "User:Morven"
+    },
+    {
+      "id": "us_reaper_harvest_1860",
+      "file": "us_reaper_harvest_1860.jpg",
+      "caption": "乡村麦田马挽收割机秋收情景",
+      "year_taken": 1860,
+      "era": [
+        1836,
+        1915
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "north_america",
+        "western_europe"
+      ],
+      "heritages": [
+        "heritage_north_american_settler",
+        "heritage_british"
+      ],
+      "topics": [
+        "agriculture",
+        "society"
+      ],
+      "sections": [
+        "econ",
+        "society",
+        "family"
+      ],
+      "keywords": [
+        "麦田",
+        "秋收",
+        "农庄",
+        "粮食",
+        "谷价",
+        "农夫",
+        "耕马",
+        "农业",
+        "丰歉"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 616,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Cyrus_McCormick%27s_reaper.jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "us_mulberry_tenement_1888",
+      "file": "us_mulberry_tenement_1888.jpg",
+      "caption": "大城贫民陋巷与拥挤出租公寓",
+      "year_taken": 1888,
+      "era": [
+        1845,
+        1925
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "north_america",
+        "western_europe"
+      ],
+      "heritages": [
+        "heritage_north_american_settler"
+      ],
+      "topics": [
+        "labor",
+        "society",
+        "urban"
+      ],
+      "sections": [
+        "society",
+        "unemployed",
+        "family",
+        "comment"
+      ],
+      "keywords": [
+        "贫民窟",
+        "陋巷",
+        "工人",
+        "房租",
+        "治安",
+        "穷人",
+        "移民",
+        "救济",
+        "生活"
+      ],
+      "tech_requires": [],
+      "aspect": "portrait",
+      "width": 645,
+      "height": 800,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Bandits%27_Roost,_59_1-2_Mulberry_Street_by_Jacob_August_Riis,_1888.jpg",
+      "license": "Public domain",
+      "credit": "Jacob August Riis"
+    },
+    {
+      "id": "us_worker_family_1911",
+      "file": "us_worker_family_1911.jpg",
+      "caption": "纺纱厂工匠一家老小糊口度日",
+      "year_taken": 1911,
+      "era": [
+        1850,
+        1936
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "north_america",
+        "western_europe"
+      ],
+      "heritages": [
+        "heritage_north_american_settler"
+      ],
+      "topics": [
+        "society",
+        "labor"
+      ],
+      "sections": [
+        "family",
+        "society",
+        "unemployed"
+      ],
+      "keywords": [
+        "家庭",
+        "工薪",
+        "工人",
+        "生计",
+        "物价",
+        "童工",
+        "纺纱",
+        "居家",
+        "温饱"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 571,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Family_of_L._W._Money._Father_daughter_and_two_boys_work_in_spinning_room_of_Washington_Cotton_Mills._Smallest_worker..._-_NARA_-_523431.jpg",
+      "license": "Public domain",
+      "credit": "Lewis Hine"
+    },
+    {
+      "id": "uk_westminster_abbey_1886",
+      "file": "uk_westminster_abbey_1886.jpg",
+      "caption": "庄严古教堂尖塔与礼拜石阶",
+      "year_taken": 1886,
+      "era": [
+        1836,
+        1936
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "western_europe",
+        "britain"
+      ],
+      "heritages": [
+        "heritage_british"
+      ],
+      "topics": [
+        "religion",
+        "society"
+      ],
+      "sections": [
+        "society",
+        "comment",
+        "politics"
+      ],
+      "keywords": [
+        "教堂",
+        "教会",
+        "教区",
+        "牧师",
+        "礼拜",
+        "信仰",
+        "慈善",
+        "宗教",
+        "钟声"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 645,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Fotografi_av_Westminster_Abbey._London,_England_-_Hallwylska_museet_-_105923.tif",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "eu_school_classroom_1924",
+      "file": "eu_school_classroom_1924.jpg",
+      "caption": "国民小学堂课桌黑板与听讲学童",
+      "year_taken": 1925,
+      "era": [
+        1850,
+        1936
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "northern_europe",
+        "western_europe"
+      ],
+      "heritages": [
+        "heritage_nordic",
+        "heritage_germanic"
+      ],
+      "topics": [
+        "education",
+        "society"
+      ],
+      "sections": [
+        "society",
+        "family",
+        "comment"
+      ],
+      "keywords": [
+        "学堂",
+        "小学",
+        "教室",
+        "学童",
+        "识字",
+        "义务教育",
+        "教员",
+        "读书",
+        "学校"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 554,
+      "height": 361,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Torvisen_kansakoulu_1924-26.jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "eu_hospital_nurses_1917",
+      "file": "eu_hospital_nurses_1917.jpg",
+      "caption": "医院病房看护与卧床休养病患",
+      "year_taken": 1917,
+      "era": [
+        1855,
+        1936
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "western_europe",
+        "france",
+        "britain"
+      ],
+      "heritages": [
+        "heritage_british",
+        "heritage_gallic"
+      ],
+      "topics": [
+        "epidemic",
+        "society"
+      ],
+      "sections": [
+        "epidemic",
+        "society",
+        "war"
+      ],
+      "keywords": [
+        "医院",
+        "病房",
+        "护士",
+        "病患",
+        "瘟疫",
+        "伤兵",
+        "医疗",
+        "防疫",
+        "卫生"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 600,
+      "height": 419,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Nursing_sisters_and_patients_in_Le_Treport,_France_(E007150657).jpg",
+      "license": "Public domain",
+      "credit": "Éditions Arnault"
+    },
+    {
+      "id": "eu_hague_diplomacy_1899",
+      "file": "eu_hague_diplomacy_1899.jpg",
+      "caption": "列强外交全权代表齐聚和会大厅",
+      "year_taken": 1899,
+      "era": [
+        1845,
+        1936
+      ],
+      "spheres": [
+        "west"
+      ],
+      "regions": [
+        "western_europe",
+        "central_europe"
+      ],
+      "heritages": [
+        "heritage_netherlandish",
+        "heritage_british",
+        "heritage_gallic",
+        "heritage_germanic"
+      ],
+      "topics": [
+        "diplomacy",
+        "politics"
+      ],
+      "sections": [
+        "diplo",
+        "headline",
+        "peer",
+        "politics"
+      ],
+      "keywords": [
+        "外交",
+        "和会",
+        "公使",
+        "条约",
+        "列强",
+        "谈判",
+        "使节",
+        "结盟",
+        "国际"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 502,
+      "source_url": "https://commons.wikimedia.org/wiki/File:The_First_International_Peace_Conference,_the_Hague,_May_-_June_1899_HU67224.jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "tr_galata_bridge_1890",
+      "file": "tr_galata_bridge_1890.jpg",
+      "caption": "君士坦丁堡金角湾大桥与泊船",
+      "year_taken": 1895,
+      "era": [
+        1845,
+        1925
+      ],
+      "spheres": [
+        "islam"
+      ],
+      "regions": [
+        "middle_east",
+        "anatolia"
+      ],
+      "heritages": [
+        "heritage_anatolian"
+      ],
+      "topics": [
+        "urban",
+        "trade"
+      ],
+      "sections": [
+        "headline",
+        "econ",
+        "society"
+      ],
+      "keywords": [
+        "海峡",
+        "大桥",
+        "港口",
+        "舟楫",
+        "商船",
+        "都城",
+        "奥斯曼",
+        "往来",
+        "贸易"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 581,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Galata_Bridge_tif.jpg",
+      "license": "Public domain",
+      "credit": "Detroit Publishing Company, 1905"
+    },
+    {
+      "id": "tr_grand_bazaar_1890",
+      "file": "tr_grand_bazaar_1890.jpg",
+      "caption": "奥斯曼都城大巴扎拱廊与商贩",
+      "year_taken": 1890,
+      "era": [
+        1836,
+        1930
+      ],
+      "spheres": [
+        "islam"
+      ],
+      "regions": [
+        "middle_east",
+        "anatolia"
+      ],
+      "heritages": [
+        "heritage_anatolian",
+        "heritage_arab"
+      ],
+      "topics": [
+        "trade",
+        "society"
+      ],
+      "sections": [
+        "econ",
+        "society",
+        "family"
+      ],
+      "keywords": [
+        "巴扎",
+        "市集",
+        "商贩",
+        "地毯",
+        "布匹",
+        "香料",
+        "买卖",
+        "物价",
+        "商铺"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 635,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Istanbul-Grand_Bazaar_Sebah.jpg",
+      "license": "Public domain",
+      "credit": "Creator:Jean Pascal Sèbah"
+    },
+    {
+      "id": "tr_blue_mosque_1885",
+      "file": "tr_blue_mosque_1885.jpg",
+      "caption": "君士坦丁堡宏伟清真寺圆顶宣礼塔",
+      "year_taken": 1885,
+      "era": [
+        1836,
+        1936
+      ],
+      "spheres": [
+        "islam"
+      ],
+      "regions": [
+        "middle_east",
+        "anatolia"
+      ],
+      "heritages": [
+        "heritage_anatolian"
+      ],
+      "topics": [
+        "religion",
+        "urban"
+      ],
+      "sections": [
+        "society",
+        "comment",
+        "politics"
+      ],
+      "keywords": [
+        "清真寺",
+        "宣礼塔",
+        "教长",
+        "宗教",
+        "信众",
+        "古迹",
+        "广场",
+        "祈祷",
+        "圣殿"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 703,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Blue_Mosque_Istanbul_and_Obelisk_of_Thutmose_III.png",
+      "license": "Public domain",
+      "credit": "Lieutenant Colonel of the General Staff, Ali Riza Bey."
+    },
+    {
+      "id": "tr_tophane_square_1895",
+      "file": "tr_tophane_square_1895.jpg",
+      "caption": "托普哈内广场亭台与官署车马",
+      "year_taken": 1895,
+      "era": [
+        1836,
+        1925
+      ],
+      "spheres": [
+        "islam"
+      ],
+      "regions": [
+        "middle_east",
+        "anatolia"
+      ],
+      "heritages": [
+        "heritage_anatolian"
+      ],
+      "topics": [
+        "urban",
+        "politics"
+      ],
+      "sections": [
+        "politics",
+        "society",
+        "headline"
+      ],
+      "keywords": [
+        "广场",
+        "官署",
+        "奥斯曼",
+        "车马",
+        "市镇",
+        "喷泉",
+        "兵工厂",
+        "都城",
+        "政务"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 587,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Tophane_Place_Istanbul.jpg",
+      "license": "Public domain",
+      "credit": "From Library of Congress . TITLE: Place de Tophane, Constantinople [i.e., Istanbul, Turkey] CALL NUMBER: FOREIGN GEOG FI"
+    },
+    {
+      "id": "tr_galata_street_1885",
+      "file": "tr_galata_street_1885.jpg",
+      "caption": "加拉塔商埠街巷与行人商旅",
+      "year_taken": 1888,
+      "era": [
+        1836,
+        1925
+      ],
+      "spheres": [
+        "islam"
+      ],
+      "regions": [
+        "middle_east",
+        "anatolia"
+      ],
+      "heritages": [
+        "heritage_anatolian"
+      ],
+      "topics": [
+        "urban",
+        "society"
+      ],
+      "sections": [
+        "society",
+        "family",
+        "econ"
+      ],
+      "keywords": [
+        "街巷",
+        "商埠",
+        "行人",
+        "铺面",
+        "商旅",
+        "市民",
+        "民生",
+        "市井",
+        "居所"
+      ],
+      "tech_requires": [],
+      "aspect": "portrait",
+      "width": 644,
+      "height": 800,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Street_in_Galata,_Istanbul,_Turkey_by_Abdullah_Fr%C3%A8res,_ca._1880-1893_(LOC).jpg",
+      "license": "Public domain",
+      "credit": "Abdullah frères"
+    },
+    {
+      "id": "tr_ottoman_revolution_1908",
+      "file": "tr_ottoman_revolution_1908.jpg",
+      "caption": "奥斯曼行宪集会与各教民众欢呼",
+      "year_taken": 1908,
+      "era": [
+        1850,
+        1925
+      ],
+      "spheres": [
+        "islam"
+      ],
+      "regions": [
+        "middle_east",
+        "anatolia"
+      ],
+      "heritages": [
+        "heritage_anatolian",
+        "heritage_arab"
+      ],
+      "topics": [
+        "politics",
+        "protest"
+      ],
+      "sections": [
+        "politics",
+        "headline",
+        "comment"
+      ],
+      "keywords": [
+        "宪政",
+        "集会",
+        "立宪",
+        "改革",
+        "民众",
+        "请愿",
+        "政潮",
+        "议会",
+        "革命"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 587,
+      "height": 393,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Declaration_of_the_1908_Revolution_in_Ottoman_Empire.png",
+      "license": "Public domain",
+      "credit": "Charles Roden Buxton"
+    },
+    {
+      "id": "tr_ottoman_garrison_1912",
+      "file": "tr_ottoman_garrison_1912.jpg",
+      "caption": "奥斯曼前线防务将校与停战交涉",
+      "year_taken": 1913,
+      "era": [
+        1855,
+        1922
+      ],
+      "spheres": [
+        "islam"
+      ],
+      "regions": [
+        "middle_east",
+        "anatolia"
+      ],
+      "heritages": [
+        "heritage_anatolian"
+      ],
+      "topics": [
+        "war_land",
+        "diplomacy"
+      ],
+      "sections": [
+        "war",
+        "diplo",
+        "headline"
+      ],
+      "keywords": [
+        "陆军",
+        "防务",
+        "将领",
+        "官兵",
+        "战事",
+        "停战",
+        "兵营",
+        "前线",
+        "军务"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 640,
+      "height": 446,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Chataldja_armistice.jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "tr_ottoman_warship_1905",
+      "file": "tr_ottoman_warship_1905.jpg",
+      "caption": "停泊博斯普鲁斯海峡的铁甲战舰",
+      "year_taken": 1905,
+      "era": [
+        1865,
+        1922
+      ],
+      "spheres": [
+        "islam"
+      ],
+      "regions": [
+        "middle_east",
+        "anatolia"
+      ],
+      "heritages": [
+        "heritage_anatolian"
+      ],
+      "topics": [
+        "war_navy"
+      ],
+      "sections": [
+        "war",
+        "diplo",
+        "headline"
+      ],
+      "keywords": [
+        "铁甲舰",
+        "海军",
+        "战舰",
+        "海峡",
+        "舰队",
+        "海防",
+        "炮舰",
+        "军港",
+        "水师"
+      ],
+      "tech_requires": [
+        "ironclad_tech"
+      ],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 432,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Ottoman_ironclad_Mesudiye2.jpg",
+      "license": "Public domain",
+      "credit": "Unknown"
+    },
+    {
+      "id": "tr_hejaz_railway_1908",
+      "file": "tr_hejaz_railway_1908.jpg",
+      "caption": "汉志荒漠铁路通车庆典与机车",
+      "year_taken": 1908,
+      "era": [
+        1865,
+        1936
+      ],
+      "spheres": [
+        "islam"
+      ],
+      "regions": [
+        "middle_east",
+        "arabia",
+        "levant"
+      ],
+      "heritages": [
+        "heritage_anatolian",
+        "heritage_arab"
+      ],
+      "topics": [
+        "rail",
+        "politics"
+      ],
+      "sections": [
+        "headline",
+        "econ",
+        "politics"
+      ],
+      "keywords": [
+        "铁路",
+        "机车",
+        "荒漠",
+        "通车",
+        "朝觐",
+        "铁道",
+        "工程",
+        "交通",
+        "干线"
+      ],
+      "tech_requires": [
+        "railways"
+      ],
+      "aspect": "landscape",
+      "width": 736,
+      "height": 476,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Hicaz_Demiryolu%27nun_a%C3%A7%C4%B1l%C4%B1%C5%9F%C4%B1,_1908.jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "tr_imperial_school_1892",
+      "file": "tr_imperial_school_1892.jpg",
+      "caption": "帝国官立新式学堂学子列队合影",
+      "year_taken": 1892,
+      "era": [
+        1850,
+        1925
+      ],
+      "spheres": [
+        "islam"
+      ],
+      "regions": [
+        "middle_east",
+        "anatolia"
+      ],
+      "heritages": [
+        "heritage_anatolian",
+        "heritage_arab"
+      ],
+      "topics": [
+        "education",
+        "politics"
+      ],
+      "sections": [
+        "society",
+        "politics",
+        "comment"
+      ],
+      "keywords": [
+        "学堂",
+        "学生",
+        "官学",
+        "教化",
+        "新学",
+        "文教",
+        "子弟",
+        "教育",
+        "师长"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 644,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Stammesschule_Gruppenfoto.jpg",
+      "license": "Public domain",
+      "credit": "Abdullah frères"
+    },
+    {
+      "id": "eg_cairo_citadel_1880",
+      "file": "eg_cairo_citadel_1880.jpg",
+      "caption": "开罗古城石堡尖塔与城郭全景",
+      "year_taken": 1880,
+      "era": [
+        1836,
+        1930
+      ],
+      "spheres": [
+        "islam"
+      ],
+      "regions": [
+        "middle_east",
+        "north_africa",
+        "egypt"
+      ],
+      "heritages": [
+        "heritage_arab"
+      ],
+      "topics": [
+        "urban",
+        "religion"
+      ],
+      "sections": [
+        "society",
+        "politics",
+        "peer"
+      ],
+      "keywords": [
+        "开罗",
+        "古城",
+        "城堡",
+        "清真寺",
+        "埃及",
+        "城郭",
+        "街坊",
+        "总督",
+        "名城"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 626,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Cairo-citadel-1800s.jpg",
+      "license": "Public domain",
+      "credit": "Antonio Beato"
+    },
+    {
+      "id": "eg_suez_port_said_1869",
+      "file": "eg_suez_port_said_1869.jpg",
+      "caption": "塞得港运河口岸停泊万国商船",
+      "year_taken": 1869,
+      "era": [
+        1855,
+        1930
+      ],
+      "spheres": [
+        "islam"
+      ],
+      "regions": [
+        "middle_east",
+        "north_africa",
+        "egypt"
+      ],
+      "heritages": [
+        "heritage_arab"
+      ],
+      "topics": [
+        "trade",
+        "colonial",
+        "diplomacy"
+      ],
+      "sections": [
+        "econ",
+        "diplo",
+        "headline"
+      ],
+      "keywords": [
+        "运河",
+        "苏伊士",
+        "海港",
+        "商船",
+        "航道",
+        "关税",
+        "通航",
+        "海运",
+        "列强"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 581,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Opening_of_the_Suez_Canal,_Port_Said,_1869.jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "eg_nile_canal_1892",
+      "file": "eg_nile_canal_1892.jpg",
+      "caption": "尼罗河畔运渠风帆与两岸农田",
+      "year_taken": 1892,
+      "era": [
+        1836,
+        1930
+      ],
+      "spheres": [
+        "islam"
+      ],
+      "regions": [
+        "middle_east",
+        "north_africa",
+        "egypt"
+      ],
+      "heritages": [
+        "heritage_arab"
+      ],
+      "topics": [
+        "agriculture",
+        "trade"
+      ],
+      "sections": [
+        "econ",
+        "society",
+        "family"
+      ],
+      "keywords": [
+        "尼罗河",
+        "运河",
+        "风帆",
+        "灌溉",
+        "棉花",
+        "农田",
+        "漕运",
+        "丰收",
+        "河运"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 638,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Mahmoudiyah_Canal.jpg",
+      "license": "Public domain",
+      "credit": "Stoddard, John L. 1850-1931"
+    },
+    {
+      "id": "sy_damascus_street_1880",
+      "file": "sy_damascus_street_1880.jpg",
+      "caption": "大马士革古城街道与往来商旅",
+      "year_taken": 1880,
+      "era": [
+        1836,
+        1930
+      ],
+      "spheres": [
+        "islam"
+      ],
+      "regions": [
+        "middle_east",
+        "levant"
+      ],
+      "heritages": [
+        "heritage_arab"
+      ],
+      "topics": [
+        "trade",
+        "society"
+      ],
+      "sections": [
+        "society",
+        "econ",
+        "family"
+      ],
+      "keywords": [
+        "大马士革",
+        "街市",
+        "驮队",
+        "商旅",
+        "手工业",
+        "集市",
+        "古城",
+        "叙利亚",
+        "民情"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 600,
+      "height": 475,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Damascus-45.jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "me_desert_caravan_1836",
+      "file": "me_desert_caravan_1836.jpg",
+      "caption": "沙漠驿道骆驼商队驻营歇脚",
+      "year_taken": 1836,
+      "era": [
+        1836,
+        1915
+      ],
+      "spheres": [
+        "islam"
+      ],
+      "regions": [
+        "middle_east",
+        "arabia",
+        "north_africa"
+      ],
+      "heritages": [
+        "heritage_arab",
+        "heritage_berber",
+        "heritage_iranian"
+      ],
+      "topics": [
+        "trade",
+        "agriculture"
+      ],
+      "sections": [
+        "econ",
+        "society",
+        "comment"
+      ],
+      "keywords": [
+        "商队",
+        "骆驼",
+        "沙漠",
+        "绿洲",
+        "商路",
+        "香料",
+        "贸易",
+        "行商",
+        "驼队"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 607,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Halt_of_A_Caravan_in_the_Desert_-_Carne_John_-_1836.jpg",
+      "license": "Public domain",
+      "credit": "John Carne"
+    },
+    {
+      "id": "in_bombay_cotton_port_1865",
+      "file": "in_bombay_cotton_port_1865.jpg",
+      "caption": "孟买商港堆积如山的出口原棉",
+      "year_taken": 1865,
+      "era": [
+        1836,
+        1925
+      ],
+      "spheres": [
+        "other"
+      ],
+      "regions": [
+        "south_asia",
+        "india"
+      ],
+      "heritages": [
+        "heritage_gujarati",
+        "heritage_deccani"
+      ],
+      "topics": [
+        "trade",
+        "colonial"
+      ],
+      "sections": [
+        "econ",
+        "headline",
+        "stock"
+      ],
+      "keywords": [
+        "孟买",
+        "棉花",
+        "原棉",
+        "港口",
+        "出口",
+        "货栈",
+        "贸易",
+        "殖民",
+        "商埠"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 784,
+      "height": 583,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Cotton_bales_at_the_port_in_Bombay_in_the_1860s.JPG",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "in_calcutta_gov_1865",
+      "file": "in_calcutta_gov_1865.jpg",
+      "caption": "加尔各答总督府邸与宽阔广场",
+      "year_taken": 1865,
+      "era": [
+        1836,
+        1925
+      ],
+      "spheres": [
+        "other"
+      ],
+      "regions": [
+        "south_asia",
+        "india"
+      ],
+      "heritages": [
+        "heritage_gangetic"
+      ],
+      "topics": [
+        "politics",
+        "colonial",
+        "urban"
+      ],
+      "sections": [
+        "politics",
+        "diplo",
+        "headline"
+      ],
+      "keywords": [
+        "加尔各答",
+        "总督府",
+        "殖民",
+        "官署",
+        "印度",
+        "政务",
+        "英属",
+        "都会",
+        "法令"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 503,
+      "source_url": "https://commons.wikimedia.org/wiki/File:%22Government_House,_Calcutta,%22_aBourne_photo,_1860%27s.jpg",
+      "license": "Public domain",
+      "credit": "Bourne"
+    },
+    {
+      "id": "in_delhi_bazaar_1858",
+      "file": "in_delhi_bazaar_1858.jpg",
+      "caption": "德里月光集市大道与街旁商铺",
+      "year_taken": 1858,
+      "era": [
+        1836,
+        1925
+      ],
+      "spheres": [
+        "other"
+      ],
+      "regions": [
+        "south_asia",
+        "india"
+      ],
+      "heritages": [
+        "heritage_gangetic",
+        "heritage_central"
+      ],
+      "topics": [
+        "trade",
+        "urban"
+      ],
+      "sections": [
+        "society",
+        "econ",
+        "family"
+      ],
+      "keywords": [
+        "德里",
+        "集市",
+        "市集",
+        "商铺",
+        "街道",
+        "商旅",
+        "市民",
+        "印度",
+        "市井"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 696,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Photograph_of_a_street-scene_in_Chandni_Chowk,_Delhi,_by_Felice_Beato,_1858.jpg",
+      "license": "Public domain",
+      "credit": "Felice Beato"
+    },
+    {
+      "id": "in_bombay_railway_1895",
+      "file": "in_bombay_railway_1895.jpg",
+      "caption": "孟买宏伟铁道总站与站前车马",
+      "year_taken": 1905,
+      "era": [
+        1865,
+        1936
+      ],
+      "spheres": [
+        "other"
+      ],
+      "regions": [
+        "south_asia",
+        "india"
+      ],
+      "heritages": [
+        "heritage_gujarati",
+        "heritage_deccani"
+      ],
+      "topics": [
+        "rail",
+        "urban",
+        "colonial"
+      ],
+      "sections": [
+        "econ",
+        "headline",
+        "society"
+      ],
+      "keywords": [
+        "铁路",
+        "车站",
+        "孟买",
+        "铁道",
+        "交通",
+        "殖民",
+        "货运",
+        "工程",
+        "干线"
+      ],
+      "tech_requires": [
+        "railways"
+      ],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 563,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Victoria_Terminus_GIP_Rail.jpg",
+      "license": "Public domain",
+      "credit": "University of Houston"
+    },
+    {
+      "id": "in_darjeeling_tea_1890",
+      "file": "in_darjeeling_tea_1890.jpg",
+      "caption": "南亚山地种植园茶工背篓收茶",
+      "year_taken": 1890,
+      "era": [
+        1836,
+        1936
+      ],
+      "spheres": [
+        "other"
+      ],
+      "regions": [
+        "south_asia",
+        "india"
+      ],
+      "heritages": [
+        "heritage_gangetic",
+        "heritage_himalayan"
+      ],
+      "topics": [
+        "agriculture",
+        "labor",
+        "colonial"
+      ],
+      "sections": [
+        "econ",
+        "society",
+        "family"
+      ],
+      "keywords": [
+        "种植园",
+        "茶叶",
+        "采茶",
+        "劳工",
+        "出口",
+        "庄园",
+        "土产",
+        "农作",
+        "殖民"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 650,
+      "height": 493,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Bringing_in_the_tea_leaf,_Darjeeling,_1890.jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "af_zanzibar_dhows_1900",
+      "file": "af_zanzibar_dhows_1900.jpg",
+      "caption": "桑给巴尔港湾三角帆船与海贸",
+      "year_taken": 1900,
+      "era": [
+        1836,
+        1930
+      ],
+      "spheres": [
+        "other",
+        "islam"
+      ],
+      "regions": [
+        "africa",
+        "east_africa"
+      ],
+      "heritages": [
+        "heritage_east_african",
+        "heritage_afro_arab"
+      ],
+      "topics": [
+        "trade",
+        "colonial"
+      ],
+      "sections": [
+        "econ",
+        "diplo",
+        "society"
+      ],
+      "keywords": [
+        "桑给巴尔",
+        "帆船",
+        "海港",
+        "香料",
+        "象牙",
+        "海贸",
+        "东非",
+        "商船",
+        "印度洋"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 512,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Anderson-Morshead_1909_Dhows_in_Zanzibar_Harbour_historyofuniver00ande_0291.jpg",
+      "license": "Public domain",
+      "credit": "Anderson-Morshead, A. E. M"
+    },
+    {
+      "id": "af_nairobi_street_1905",
+      "file": "af_nairobi_street_1905.jpg",
+      "caption": "东非新辟商埠杂货铺与街景",
+      "year_taken": 1908,
+      "era": [
+        1860,
+        1936
+      ],
+      "spheres": [
+        "other"
+      ],
+      "regions": [
+        "africa",
+        "east_africa"
+      ],
+      "heritages": [
+        "heritage_east_african",
+        "heritage_eastern_bantu"
+      ],
+      "topics": [
+        "trade",
+        "colonial",
+        "urban"
+      ],
+      "sections": [
+        "society",
+        "econ",
+        "headline"
+      ],
+      "keywords": [
+        "东非",
+        "商埠",
+        "殖民地",
+        "杂货铺",
+        "街市",
+        "开埠",
+        "贸易",
+        "城镇",
+        "内陆"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 558,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Street_scene,_Nairobi,_Kenya_LCCN93516674.jpg",
+      "license": "Public domain",
+      "credit": "Frank and Frances Carpenter Collection"
+    },
+    {
+      "id": "af_uganda_railway_1900",
+      "file": "af_uganda_railway_1900.jpg",
+      "caption": "东非殖民铁路钢铁高架桥与轨线",
+      "year_taken": 1901,
+      "era": [
+        1865,
+        1936
+      ],
+      "spheres": [
+        "other"
+      ],
+      "regions": [
+        "africa",
+        "east_africa"
+      ],
+      "heritages": [
+        "heritage_east_african",
+        "heritage_eastern_bantu"
+      ],
+      "topics": [
+        "rail",
+        "colonial"
+      ],
+      "sections": [
+        "econ",
+        "headline",
+        "diplo"
+      ],
+      "keywords": [
+        "铁路",
+        "铁桥",
+        "火车",
+        "非洲",
+        "殖民",
+        "基建",
+        "筑路",
+        "内陆",
+        "货运"
+      ],
+      "tech_requires": [
+        "railways"
+      ],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 555,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Bridge_on_the_Uganda_Railway_made_of_American_steel_and_put_in_place_under_American_direction,_Africa_LCCN93512856.jpg",
+      "license": "Public domain",
+      "credit": "Frank and Frances Carpenter Collection"
+    },
+    {
+      "id": "la_buenos_aires_plaza_1899",
+      "file": "la_buenos_aires_plaza_1899.jpg",
+      "caption": "布宜诺斯艾利斯五月广场盛会人潮",
+      "year_taken": 1899,
+      "era": [
+        1845,
+        1936
+      ],
+      "spheres": [
+        "other",
+        "west"
+      ],
+      "regions": [
+        "latin_america",
+        "south_america"
+      ],
+      "heritages": [
+        "heritage_latin_american_settler"
+      ],
+      "topics": [
+        "urban",
+        "politics"
+      ],
+      "sections": [
+        "headline",
+        "politics",
+        "society"
+      ],
+      "keywords": [
+        "布宜诺斯艾利斯",
+        "广场",
+        "庆典",
+        "南美",
+        "共和",
+        "集会",
+        "都城",
+        "市政",
+        "拉美"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 562,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Fiestas_mayas_en_la_Plaza_(AGNA,_1899).jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    {
+      "id": "la_rio_avenida_1905",
+      "file": "la_rio_avenida_1905.jpg",
+      "caption": "里约热内卢中心大道商厦与车马",
+      "year_taken": 1906,
+      "era": [
+        1865,
+        1936
+      ],
+      "spheres": [
+        "other",
+        "west"
+      ],
+      "regions": [
+        "latin_america",
+        "south_america"
+      ],
+      "heritages": [
+        "heritage_latin_american_settler"
+      ],
+      "topics": [
+        "urban",
+        "trade"
+      ],
+      "sections": [
+        "econ",
+        "society",
+        "headline"
+      ],
+      "keywords": [
+        "里约",
+        "巴西",
+        "大道",
+        "商厦",
+        "商埠",
+        "南美",
+        "都市",
+        "贸易",
+        "繁华"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 638,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Avenida_Central_8,_Acervo_do_Instituto_Moreira_Salles.jpg",
+      "license": "Public domain",
+      "credit": "Núcleo de digitalização / IMS"
+    },
+    {
+      "id": "la_brazil_coffee_1885",
+      "file": "la_brazil_coffee_1885.jpg",
+      "caption": "南美咖啡种植园晒场与劳作园工",
+      "year_taken": 1885,
+      "era": [
+        1836,
+        1915
+      ],
+      "spheres": [
+        "other",
+        "west"
+      ],
+      "regions": [
+        "latin_america",
+        "south_america"
+      ],
+      "heritages": [
+        "heritage_latin_american_settler",
+        "heritage_african_diaspora"
+      ],
+      "topics": [
+        "agriculture",
+        "labor"
+      ],
+      "sections": [
+        "econ",
+        "society",
+        "comment"
+      ],
+      "keywords": [
+        "咖啡",
+        "种植园",
+        "庄园",
+        "劳工",
+        "农奴",
+        "出口",
+        "巴西",
+        "拉美",
+        "收成"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 529,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Slaves_in_coffee_farm_by_marc_ferrez_1885.jpg",
+      "license": "Public domain",
+      "credit": "Marc Ferrez (1843-1923)"
+    },
+    {
+      "id": "sea_singapore_river_1880",
+      "file": "sea_singapore_river_1880.jpg",
+      "caption": "南洋新加坡河口驳船货栈林立",
+      "year_taken": 1880,
+      "era": [
+        1836,
+        1925
+      ],
+      "spheres": [
+        "other"
+      ],
+      "regions": [
+        "southeast_asia"
+      ],
+      "heritages": [
+        "heritage_insulindian"
+      ],
+      "topics": [
+        "trade",
+        "colonial"
+      ],
+      "sections": [
+        "econ",
+        "diplo",
+        "headline"
+      ],
+      "keywords": [
+        "南洋",
+        "新加坡",
+        "商港",
+        "驳船",
+        "货栈",
+        "转口",
+        "海运",
+        "香料",
+        "殖民"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 621,
+      "source_url": "https://commons.wikimedia.org/wiki/File:7886247556_a2e5c14f32_o_Singapore_river_4.jpg",
+      "license": "Public domain",
+      "credit": "The National Archives UK - Flickr account"
+    },
+    {
+      "id": "sea_java_rice_1900",
+      "file": "sea_java_rice_1900.jpg",
+      "caption": "爪哇水田农人驱水牛犁田耕作",
+      "year_taken": 1900,
+      "era": [
+        1836,
+        1936
+      ],
+      "spheres": [
+        "other"
+      ],
+      "regions": [
+        "southeast_asia"
+      ],
+      "heritages": [
+        "heritage_insulindian"
+      ],
+      "topics": [
+        "agriculture",
+        "society"
+      ],
+      "sections": [
+        "econ",
+        "society",
+        "family"
+      ],
+      "keywords": [
+        "爪哇",
+        "水田",
+        "水牛",
+        "稻米",
+        "农夫",
+        "南洋",
+        "耕作",
+        "丰歉",
+        "乡村"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 598,
+      "source_url": "https://commons.wikimedia.org/wiki/File:KITLV_-_3744_-_Kurkdjian_-_Soerabaja_-_Farmers_with_their_buffaloes_in_the_rice_fields_in_Java_-_circa_1900.tif",
+      "license": "Public domain",
+      "credit": "Ohannes Kurkdjian"
+    },
+    {
+      "id": "gl_clipper_ship_1880",
+      "file": "gl_clipper_ship_1880.jpg",
+      "caption": "大洋之上满帆疾驰的三桅快船",
+      "year_taken": 1880,
+      "era": [
+        1836,
+        1915
+      ],
+      "spheres": [
+        "global"
+      ],
+      "regions": [
+        "maritime_global"
+      ],
+      "heritages": [],
+      "topics": [
+        "trade",
+        "war_navy"
+      ],
+      "sections": [
+        "econ",
+        "diplo",
+        "headline",
+        "peer"
+      ],
+      "keywords": [
+        "帆船",
+        "商船",
+        "远洋",
+        "海运",
+        "贸易",
+        "航线",
+        "大洋",
+        "茶叶",
+        "海贸"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 600,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Cutty_Sark_(ship,_1869)_-_SLV_H91.250-164.jpg",
+      "license": "Public domain",
+      "credit": "Allan C. Green"
+    },
+    {
+      "id": "gl_paddle_steamer_1863",
+      "file": "gl_paddle_steamer_1863.jpg",
+      "caption": "江面破浪航行的明轮蒸汽轮船",
+      "year_taken": 1863,
+      "era": [
+        1836,
+        1910
+      ],
+      "spheres": [
+        "global"
+      ],
+      "regions": [
+        "maritime_global"
+      ],
+      "heritages": [],
+      "topics": [
+        "trade",
+        "war_navy"
+      ],
+      "sections": [
+        "econ",
+        "war",
+        "headline"
+      ],
+      "keywords": [
+        "明轮",
+        "蒸汽船",
+        "轮船",
+        "航运",
+        "内河",
+        "运输",
+        "海运",
+        "商轮",
+        "舰船"
+      ],
+      "tech_requires": [
+        "paddle_steamer"
+      ],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 657,
+      "source_url": "https://commons.wikimedia.org/wiki/File:%22Look_out%22_(Transport_Steamer)_on_Tennessee_River_-_NARA_-_5289791_restored.jpg",
+      "license": "Public domain",
+      "credit": "Mathew Benjamin Brady"
+    },
+    {
+      "id": "gl_ironclad_ship_1862",
+      "file": "gl_ironclad_ship_1862.jpg",
+      "caption": "近代早期装甲蒸汽铁甲主力战舰",
+      "year_taken": 1862,
+      "era": [
+        1858,
+        1915
+      ],
+      "spheres": [
+        "global"
+      ],
+      "regions": [
+        "maritime_global"
+      ],
+      "heritages": [],
+      "topics": [
+        "war_navy"
+      ],
+      "sections": [
+        "war",
+        "headline",
+        "peer"
+      ],
+      "keywords": [
+        "铁甲舰",
+        "战舰",
+        "海军",
+        "舰队",
+        "装甲",
+        "海战",
+        "造船",
+        "军备",
+        "制海"
+      ],
+      "tech_requires": [
+        "ironclad_tech"
+      ],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 514,
+      "source_url": "https://commons.wikimedia.org/wiki/File:LaGloirePhotograph.jpg",
+      "license": "Public domain",
+      "credit": "Wikimedia Commons"
+    },
+    {
+      "id": "gl_railway_viaduct_1880",
+      "file": "gl_railway_viaduct_1880.jpg",
+      "caption": "蒸汽列车飞驰驶过峡谷高架铁桥",
+      "year_taken": 1880,
+      "era": [
+        1845,
+        1936
+      ],
+      "spheres": [
+        "global"
+      ],
+      "regions": [
+        "maritime_global"
+      ],
+      "heritages": [],
+      "topics": [
+        "rail",
+        "industry"
+      ],
+      "sections": [
+        "econ",
+        "headline",
+        "stock"
+      ],
+      "keywords": [
+        "铁路",
+        "铁桥",
+        "火车",
+        "蒸汽机车",
+        "高架桥",
+        "基建",
+        "货运",
+        "干线",
+        "交通"
+      ],
+      "tech_requires": [
+        "railways"
+      ],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 652,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Railroad1860.png",
+      "license": "Public domain",
+      "credit": "Charles Roscoe Savage"
+    },
+    {
+      "id": "gl_steam_engine_1876",
+      "file": "gl_steam_engine_1876.jpg",
+      "caption": "巨型蒸汽动力机飞轮与传动曲柄",
+      "year_taken": 1876,
+      "era": [
+        1845,
+        1930
+      ],
+      "spheres": [
+        "global"
+      ],
+      "regions": [
+        "maritime_global"
+      ],
+      "heritages": [],
+      "topics": [
+        "industry",
+        "labor"
+      ],
+      "sections": [
+        "econ",
+        "stock",
+        "headline",
+        "peer"
+      ],
+      "keywords": [
+        "蒸汽机",
+        "机械",
+        "工业",
+        "飞轮",
+        "动力",
+        "厂房",
+        "制造",
+        "实业",
+        "博览会"
+      ],
+      "tech_requires": [
+        "atmospheric_engine"
+      ],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 633,
+      "source_url": "https://commons.wikimedia.org/wiki/File:The_Corliss_%27Centennial_Engine%27_at_the_US_Centennial_Exhibition_(1876).jpg",
+      "license": "Public domain",
+      "credit": "Centennial Photographic Company"
+    },
+    {
+      "id": "gl_mine_workers_1896",
+      "file": "gl_mine_workers_1896.jpg",
+      "caption": "矿井巷口手提矿灯的采矿班组",
+      "year_taken": 1896,
+      "era": [
+        1840,
+        1936
+      ],
+      "spheres": [
+        "global"
+      ],
+      "regions": [
+        "maritime_global"
+      ],
+      "heritages": [],
+      "topics": [
+        "industry",
+        "labor"
+      ],
+      "sections": [
+        "econ",
+        "society",
+        "unemployed"
+      ],
+      "keywords": [
+        "矿工",
+        "矿井",
+        "采矿",
+        "煤炭",
+        "铁矿",
+        "劳工",
+        "工薪",
+        "矿业",
+        "资源"
+      ],
+      "tech_requires": [
+        "shaft_mining"
+      ],
+      "aspect": "landscape",
+      "width": 604,
+      "height": 450,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Mine_crew_from_London_Mine_standing_in_a_group_for_a_photograph_in_1896_-_DPLA_-_f62e038b1cc944e2a09ebad5474adeec_(cropped).jpg",
+      "license": "Public domain",
+      "credit": "Epps., Van"
+    },
+    {
+      "id": "gl_telegraph_office_1900",
+      "file": "gl_telegraph_office_1900.jpg",
+      "caption": "商埠邮政电报局大楼与街角钟楼",
+      "year_taken": 1900,
+      "era": [
+        1855,
+        1936
+      ],
+      "spheres": [
+        "global"
+      ],
+      "regions": [
+        "maritime_global"
+      ],
+      "heritages": [],
+      "topics": [
+        "diplomacy",
+        "trade",
+        "finance"
+      ],
+      "sections": [
+        "diplo",
+        "econ",
+        "headline",
+        "stock"
+      ],
+      "keywords": [
+        "电报",
+        "电报局",
+        "邮政",
+        "急电",
+        "专电",
+        "电讯",
+        "通讯",
+        "行情",
+        "外交"
+      ],
+      "tech_requires": [
+        "electric_telegraph"
+      ],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 562,
+      "source_url": "https://commons.wikimedia.org/wiki/File:StateLibQld_1_258201_Post_and_Telegraph_offices,_Townsville,_ca._1900.jpg",
+      "license": "Public domain",
+      "credit": "Item is held by John Oxley Library, State Library of Queensland."
+    },
+    {
+      "id": "gl_printing_press_1908",
+      "file": "gl_printing_press_1908.jpg",
+      "caption": "报馆大型滚筒印刷机与排印工人",
+      "year_taken": 1908,
+      "era": [
+        1855,
+        1936
+      ],
+      "spheres": [
+        "global"
+      ],
+      "regions": [
+        "maritime_global"
+      ],
+      "heritages": [],
+      "topics": [
+        "society",
+        "politics"
+      ],
+      "sections": [
+        "comment",
+        "society",
+        "politics",
+        "headline"
+      ],
+      "keywords": [
+        "印刷",
+        "报馆",
+        "报纸",
+        "舆论",
+        "出版",
+        "排字",
+        "新闻",
+        "言论",
+        "社论"
+      ],
+      "tech_requires": [
+        "mass_communication"
+      ],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 408,
+      "source_url": "https://commons.wikimedia.org/wiki/File:Western_Daily_Press_printing_press_1908.jpg",
+      "license": "Public domain",
+      "credit": "Samuel Loxton (artist)"
+    },
+    {
+      "id": "gl_cargo_wharf_1885",
+      "file": "gl_cargo_wharf_1885.jpg",
+      "caption": "商埠深水码头货船停靠与装卸",
+      "year_taken": 1885,
+      "era": [
+        1836,
+        1925
+      ],
+      "spheres": [
+        "global"
+      ],
+      "regions": [
+        "maritime_global"
+      ],
+      "heritages": [],
+      "topics": [
+        "trade",
+        "labor"
+      ],
+      "sections": [
+        "econ",
+        "headline",
+        "society"
+      ],
+      "keywords": [
+        "码头",
+        "港口",
+        "商船",
+        "装卸",
+        "货栈",
+        "关税",
+        "贸易",
+        "海运",
+        "出超"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 552,
+      "source_url": "https://commons.wikimedia.org/wiki/File:The_Bulwark_and_other_ships_at_Queen%27s_Wharf_in_Port_Adelaide,_1878(GN01804)_(cropped).jpg",
+      "license": "CC0",
+      "credit": "Samuel White Sweet"
+    },
+    {
+      "id": "gl_field_artillery_1865",
+      "file": "gl_field_artillery_1865.jpg",
+      "caption": "要塞胸墙掩体内的重型后膛大炮",
+      "year_taken": 1865,
+      "era": [
+        1836,
+        1914
+      ],
+      "spheres": [
+        "global"
+      ],
+      "regions": [
+        "maritime_global"
+      ],
+      "heritages": [],
+      "topics": [
+        "war_land"
+      ],
+      "sections": [
+        "war",
+        "headline"
+      ],
+      "keywords": [
+        "火炮",
+        "要塞",
+        "炮台",
+        "战事",
+        "军备",
+        "防御",
+        "攻城",
+        "弹药",
+        "前线"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 432,
+      "source_url": "https://commons.wikimedia.org/wiki/File:ArmstrongRifle.jpg",
+      "license": "Public domain",
+      "credit": "Timothy H. O'Sullivan"
+    },
+    {
+      "id": "gl_field_hospital_1862",
+      "file": "gl_field_hospital_1862.jpg",
+      "caption": "战地临时救护站收治伤病情景",
+      "year_taken": 1862,
+      "era": [
+        1836,
+        1920
+      ],
+      "spheres": [
+        "global"
+      ],
+      "regions": [
+        "maritime_global"
+      ],
+      "heritages": [],
+      "topics": [
+        "epidemic",
+        "war_land",
+        "society"
+      ],
+      "sections": [
+        "epidemic",
+        "war",
+        "society"
+      ],
+      "keywords": [
+        "救护",
+        "战地医院",
+        "伤员",
+        "瘟疫",
+        "防疫",
+        "医官",
+        "隔离",
+        "赈灾",
+        "病患"
+      ],
+      "tech_requires": [],
+      "aspect": "landscape",
+      "width": 800,
+      "height": 583,
+      "source_url": "https://commons.wikimedia.org/wiki/File:After_Battle_of_Savage%27s_Station.jpg",
+      "license": "Public domain",
+      "credit": "James F. Gibson"
+    }
+  ]
+}

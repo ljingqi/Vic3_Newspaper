@@ -297,7 +297,7 @@ html,body{min-height:100%}
 body{font-family:"Songti SC","Noto Serif CJK SC","Source Han Serif SC","SimSun",serif;background:var(--page-bg);color:var(--ink);transition:background .2s,color .2s}
 /* 顶部极细阅读进度条 & 非正文 UI 均禁用文本选中, 确保全文复制(Ctrl+A/拖选)只复制报纸/杂志正文 */
 #read-progress{position:fixed;top:0;left:0;height:2.5px;width:0;background:linear-gradient(90deg,var(--gold),var(--accent));z-index:45;pointer-events:none;transition:width .08s linear;user-select:none;-webkit-user-select:none}
-#toolbar,#toc,#back-top,.map-tip,.candle-tip,.stock-btns,.macro-btns,.chart svg text{user-select:none;-webkit-user-select:none;-moz-user-select:none}
+#toolbar,#toc,#back-top,.map-tip,.candle-tip,.stock-btns,.macro-btns,.chart svg text,.news-photo{user-select:none;-webkit-user-select:none;-moz-user-select:none}
 #toolbar{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 18px;background:var(--bar);color:var(--bar-ink);box-shadow:0 2px 10px rgba(30,22,8,.35)}
 #toolbar .session{font-weight:700;letter-spacing:2px;font-size:17px}
 #tabs{display:flex;gap:6px}
@@ -415,9 +415,17 @@ body.theme-dark .view-newspaper .pub-banner{border-bottom-color:var(--rule)}
 
 /* 报纸版式 */
 .view-newspaper .masthead{font-family:"STKaiti","KaiTi","SimSun",serif;text-align:center;font-size:42px;letter-spacing:8px;font-weight:700;border-top:3px double #3a2c16;border-bottom:3px double #3a2c16;padding:16px 0 12px;margin:0 0 12px}
-.view-newspaper h2{font-family:"STKaiti","KaiTi",serif;text-align:center;font-size:24px;font-weight:700;color:var(--accent);margin:30px 0 12px;letter-spacing:3px}
+.view-newspaper h2{font-family:"STKaiti","KaiTi",serif;text-align:center;font-size:24px;font-weight:700;color:var(--accent);margin:30px 0 12px;letter-spacing:3px;clear:both}
+.view-newspaper hr{clear:both}
 .view-newspaper h3{font-size:18px;color:var(--ink);margin:20px 0 8px}
 .view-newspaper p{text-indent:2em}
+.view-newspaper .news-photo{background:var(--card-bg);border:3px double var(--rule);padding:8px 8px 6px;box-shadow:0 2px 8px rgba(42,33,24,.10);text-align:center;break-inside:avoid}
+.view-newspaper .news-photo img{display:block;width:100%;height:auto;max-height:360px;object-fit:cover;border:1px solid var(--paper-edge);filter:grayscale(100%) sepia(16%) contrast(1.06)}
+body.theme-dark .view-newspaper .news-photo img{filter:grayscale(100%) sepia(14%) contrast(1.02) brightness(.88)}
+.view-newspaper .news-photo figcaption{margin-top:6px;font-family:"STKaiti","KaiTi","SimSun",serif;font-size:13.5px;line-height:1.5;color:var(--ink-soft);letter-spacing:.6px;text-indent:0}
+.view-newspaper .news-photo-wide{max-width:76%;margin:18px auto 20px}
+.view-newspaper .news-photo-side{float:right;width:44%;margin:6px 0 14px 22px}
+.view-newspaper .news-photo-side img{max-height:270px}
 
 /* 杂志版式 */
 .view-magazine .masthead{font-family:"STXingkai","KaiTi","SimSun",serif;text-align:center;font-size:36px;letter-spacing:6px;color:var(--mag-accent);margin:0 0 6px;font-weight:700}
@@ -476,6 +484,7 @@ body.theme-dark .view-newspaper .pub-banner{border-bottom-color:var(--rule)}
   .view-movie .masthead{font-size:26px;letter-spacing:3px}
   .view-newspaper .pub-banner{justify-content:center;text-align:center}
   .view-newspaper .pub-banner .pub-place{text-align:center}
+  .view-newspaper .news-photo-wide,.view-newspaper .news-photo-side{float:none;width:100%;max-width:100%;margin:14px 0 16px}
   .view-movie .script-dialogue{margin:10px 4px 10px 10px}
   .view-movie .script-intertitle{margin:14px 6px}
   .years{margin-left:0;width:100%}
@@ -2906,6 +2915,88 @@ def _inject_map_figures(base_dir, entries):
     return out, map_data_by_year
 
 
+def _inject_newspaper_photos(base_dir, folder, entries):
+    """为每期报纸按五维 Tag 与跨期去重自动挑选 2 张历史黑白照片并注入 HTML。
+    返回 (entries, used_photo_files)。照片库缺失或为空时原样透传。"""
+    try:
+        import newspaper_photos as NP
+    except ImportError:
+        return entries, set()
+    catalog = NP.load_catalog()
+    if not catalog:
+        return entries, set()
+
+    # 按年份升序处理报纸，保证跨期滑动窗口按历史先后顺序轮换防连撞
+    news_indices = [i for i, e in enumerate(entries) if e.get("type") == "报纸"]
+    news_indices.sort(key=lambda i: int(entries[i].get("year") or 0))
+    out = list(entries)
+    tracker = {"last_year": {}, "use_count": {}}
+    used_files = set()
+    raw_dir = os.path.join(base_dir, "data")
+
+    for idx in news_indices:
+        e = out[idx]
+        year = int(e.get("year") or 0)
+        raw = None
+        if year:
+            rpath = os.path.join(raw_dir, f"raw_{year}.json")
+            if os.path.isfile(rpath):
+                try:
+                    with open(rpath, encoding="utf-8") as f:
+                        raw = json.load(f)
+                except (OSError, json.JSONDecodeError):
+                    raw = None
+        placements = NP.select_issue_photos(
+            e["html"], raw, catalog,
+            folder=folder, year=year, history_tracker=tracker, count=2,
+        )
+        if not placements:
+            continue
+        new_html = NP.inject_photos_into_html(e["html"], placements)
+        e_copy = dict(e)
+        e_copy["html"] = new_html
+        out[idx] = e_copy
+        for p in placements:
+            fn = (p.get("photo") or {}).get("file")
+            if fn:
+                used_files.add(fn)
+    return out, used_files
+
+
+def _copy_used_photos(base, used_files):
+    """仅把本会话报纸实际用到的黑白照片复制到 output/<国名>/assets/photos/。"""
+    if not used_files:
+        return False
+    src_dir = os.path.join(SCRIPT_DIR, "assets", "photos")
+    if not os.path.isdir(src_dir):
+        return False
+    dst_dir = os.path.join(base, "assets", "photos")
+    copied = False
+    for fn in sorted(used_files):
+        src = os.path.join(src_dir, fn)
+        if not os.path.isfile(src):
+            continue
+        try:
+            os.makedirs(dst_dir, exist_ok=True)
+            dst = os.path.join(dst_dir, fn)
+            if (not os.path.exists(dst)
+                    or os.path.getsize(dst) != os.path.getsize(src)
+                    or os.path.getmtime(src) > os.path.getmtime(dst)):
+                shutil.copy2(src, dst)
+            copied = True
+        except OSError:
+            continue
+    # 清理不再被引用的旧照片副本，保持会话 assets/photos/ 精简
+    if os.path.isdir(dst_dir):
+        for existing in os.listdir(dst_dir):
+            if existing not in used_files and existing.lower().endswith((".jpg", ".jpeg", ".webp", ".png")):
+                try:
+                    os.remove(os.path.join(dst_dir, existing))
+                except OSError:
+                    pass
+    return copied
+
+
 def _copy_assets(base):
     """把阅读页用到的本地静态资源复制到会话目录 (与 index.html 同级)。
 
@@ -2958,6 +3049,9 @@ def rebuild_session(journal_dir, folder):
         _copy_assets(base)
         # 社论疆域图: 逐篇报纸注入 map SVG + 收集悬浮数据
         entries, map_data = _inject_map_figures(base, entries)
+        # 报纸历史黑白配图: 逐篇精选 2 张照片并按需复制到会话 assets/photos/
+        entries, used_photos = _inject_newspaper_photos(base, folder, entries)
+        _copy_used_photos(base, used_photos)
         title = folder
         out = (TEMPLATE
                .replace("__TITLE__", html.escape(title))

@@ -63,6 +63,8 @@ tools/*
 !tools/test_france_7issues.py
 !tools/test_scandal_engine.py
 !tools/test_letters_section.py
+!tools/fetch_wikimedia_photos.py
+!tools/test_newspaper_photos.py
 Source/
 
 # 会话生成输出统一输出到 output/（报纸/杂志/原始 JSON 一律不入库）
