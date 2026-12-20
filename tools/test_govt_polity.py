@@ -150,12 +150,70 @@ def test_foreign_names():
           "材料未涉他国时应返回空串")
 
 
+def test_revolt_country_names():
+    print("[7] 革命/内战政权可计算国名组合与防叠拼后缀")
+    loc = {
+        "PRU": "普鲁士", "PRU_ADJ": "普鲁士",
+        "ALT": "阿尔托斯", "ALT_ADJ": "阿尔托斯",
+        "TUR": "奥斯曼帝国", "TUR_ADJ": "奥斯曼",
+        "BHT": "印度", "BHT_ADJ": "印度",
+        "PAK": "巴基斯坦", "PAK_ADJ": "巴基斯坦",
+        "generic_revolt_liberal": "$generic_revolt_intelligentsia$",
+        "generic_revolt_intelligentsia": "$ADJECTIVE$自由主义者起义",
+        "generic_revolt_1": "革命$NAME$",
+    }
+    tag_names = {"PRU": "普鲁士", "ALT": "阿尔托斯", "TUR": "奥斯曼帝国"}
+
+    # 1. 嵌套 $KEY$ 本地化展开不丢母国名
+    raw_dyn = S._resolve_country_dyn_name("PRU", "generic_revolt_liberal", loc)
+    check(raw_dyn == "普鲁士自由主义者起义", f"嵌套展开异常: {raw_dyn!r}")
+    raw_dyn1 = S._resolve_country_dyn_name("PRU", "generic_revolt_1", loc)
+    check(raw_dyn1 == "革命普鲁士", f"$NAME$ 展开异常: {raw_dyn1!r}")
+
+    # 2. 派系 × 政体可计算组合
+    cases = [
+        ("PRU", "generic_revolt_liberal", "gov_constitutional_kingdom", "普鲁士临时政府"),
+        ("ALT", "generic_revolt_liberal", "gov_presidential_democracy", "阿尔托斯临时政府"),
+        ("PRU", "generic_revolt_communist", "gov_council_republic", "普鲁士人民公社"),
+        ("PRU", "generic_revolt_communist", "gov_presidential_democracy", "普鲁士工农临时政府"),
+        ("PRU", "generic_revolt_military", "gov_military_dictatorship", "普鲁士临时军政府"),
+        ("PRU", "generic_revolt_royalist", "gov_absolute_kingdom", "普鲁士保皇临时政府"),
+        ("PRU", "generic_revolt_peasant", "gov_parliamentary_republic", "普鲁士农民临时政府"),
+        ("PRU", "generic_revolt_anarchist", "gov_council_republic", "普鲁士自由公社"),
+        ("TUR", "generic_revolt_liberal", "gov_constitutional_empire", "奥斯曼临时政府"),
+        ("PRU", "generic_revolt_religious", "gov_theocracy", "普鲁士神权临时政府"),
+        ("PRU", "generic_revolt_meiji_restorationist_satcho", "gov_absolute_kingdom", "萨长同盟"),
+        ("PRU", None, "gov_constitutional_kingdom", "普鲁士临时政府"),
+    ]
+    for tag, dk, gk, want in cases:
+        got = S._compose_revolt_country_name(tag, dk, gk, loc, tag_names=tag_names)
+        check(got == want, f"({tag}, {dk}, {gk}) → {got!r}, 期望 {want!r}")
+        full = J.full_country_name(got, S.gov_to_name(gk), None, gk)
+        check(full == got, f"full_country_name({got!r}) 叠拼后缀 → {full!r}")
+
+    # 3. 完整表 45 个键全部可渲染且不含残余占位符
+    for dk in S._REVOLT_POLITY_TEMPLATES:
+        for gk in ("gov_constitutional_kingdom", "gov_council_republic",
+                   "gov_military_dictatorship", "gov_theocracy"):
+            got = S._compose_revolt_country_name("PRU", dk, gk, loc, tag_names=tag_names)
+            check(got and "{" not in got and "$" not in got,
+                  f"模板异常: ({dk}, {gk}) → {got!r}")
+            full = J.full_country_name(got, S.gov_to_name(gk), None, gk)
+            check(full == got, f"革命名被叠拼后缀: {got!r} → {full!r}")
+
+    # 4. 即使兜底出现「自由主义者起义」也不再变成「自由主义者起义王国」
+    check(J.full_country_name("自由主义者起义", "立宪君主国", "law_monarchy",
+                              "gov_constitutional_kingdom") == "自由主义者起义",
+          "起义后缀兜底防叠拼失败")
+
+
 def main():
     test_corporate_states()
     test_social_monarchy()
     test_social_monarchy_base()
     test_all_gov_keys_classified()
     test_foreign_names()
+    test_revolt_country_names()
     print()
     if FAIL:
         print(f"共 {len(FAIL)} 项失败")

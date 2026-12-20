@@ -1011,8 +1011,12 @@ def _polity_suffix(govt, govt_law=None, govt_key=None):
     return _suffix_by_key(govt_key, govt_law)
 
 
-# 自身已带完整政体/国家后缀的动态国名（如 美利坚联合工团、法兰西公社、印度自治领）不再叠加「共和国」等后缀
-_COMPLETE_NAME_TAILS = ("国", "工团", "公社", "联盟", "联邦", "邦联", "自治领")
+# 自身已带完整政体/政权/起义后缀的动态国名（如 美利坚联合工团、法兰西公社、印度自治领、普鲁士临时政府）不再叠加「共和国/王国」等后缀
+_COMPLETE_NAME_TAILS = (
+    "国", "工团", "公社", "联盟", "联邦", "邦联", "自治领",
+    "政府", "委员会", "军政府", "同盟", "幕府", "政权",
+    "起义军", "革命军", "反抗军", "白军", "起义", "叛乱",
+)
 
 
 def full_country_name(country, govt, govt_law=None, govt_key=None):

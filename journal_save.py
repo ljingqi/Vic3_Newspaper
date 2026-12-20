@@ -682,6 +682,128 @@ _DYN_GOV_SUFFIX = {
 }
 
 
+# 革命/内战政权可计算国名模板:
+#   dyn_key -> (默认政体, 委员会/公社政体, 军政府, 神权政体)
+# 覆盖 V3 全部 generic_revolt_* 键; 占位符 {base} 由母国简称填充。
+_REVOLT_POLITY_TEMPLATES = {
+    # 自由 / 知识分子 / 市民 / 激进 / 现代派
+    "generic_revolt_liberal":        ("{base}临时政府", "{base}自由公社", "{base}护宪军政府", "{base}临时政府"),
+    "generic_revolt_intelligentsia": ("{base}临时政府", "{base}自由公社", "{base}护宪军政府", "{base}临时政府"),
+    "generic_revolt_radical":        ("{base}革命临时政府", "{base}革命公社", "{base}革新军政府", "{base}革新临时政府"),
+    "generic_revolt_nihilist":       ("{base}革新临时政府", "{base}革命公社", "{base}革新军政府", "{base}革新临时政府"),
+    "generic_revolt_bourgeoisie":    ("{base}市民临时政府", "{base}市民公社", "{base}市民军政府", "{base}市民临时政府"),
+    "generic_revolt_industrialists": ("{base}市民临时政府", "{base}市民公社", "{base}市民军政府", "{base}市民临时政府"),
+    "generic_revolt_modernizer":     ("{base}维新临时政府", "{base}维新公社", "{base}维新军政府", "{base}维新临时政府"),
+    "generic_revolt_utilitarian":    ("{base}维新临时政府", "{base}维新公社", "{base}维新军政府", "{base}维新临时政府"),
+    "generic_revolt_positivist":     ("{base}维新临时政府", "{base}维新公社", "{base}维新军政府", "{base}维新临时政府"),
+    "generic_revolt_feminist":       ("{base}维新临时政府", "{base}维新公社", "{base}维新军政府", "{base}维新临时政府"),
+    "generic_revolt_anti_slavery":   ("{base}自由临时政府", "{base}自由民公社", "{base}自由民军政府", "{base}自由民政府"),
+    "generic_revolt_slave_revolt":   ("{base}自由民临时政府", "{base}自由民公社", "{base}自由民军政府", "{base}自由民政府"),
+    # 左翼 / 劳工 / 无政府 / 农民派
+    "generic_revolt_communist":      ("{base}工农临时政府", "{base}人民公社", "{base}人民军政府", "{base}人民临时政府"),
+    "generic_revolt_socialist":      ("{base}工农临时政府", "{base}人民公社", "{base}人民军政府", "{base}人民临时政府"),
+    "generic_revolt_labor":          ("{base}劳工临时政府", "{base}工人公社", "{base}劳工军政府", "{base}劳工临时政府"),
+    "generic_revolt_unions":         ("{base}劳工临时政府", "{base}工人公社", "{base}劳工军政府", "{base}劳工临时政府"),
+    "generic_revolt_anarchist":      ("{base}自治公社", "{base}自由公社", "{base}自治公社", "{base}自治公社"),
+    "generic_revolt_peasant":        ("{base}农民临时政府", "{base}农民公社", "{base}农政军政府", "{base}农政临时政府"),
+    "generic_revolt_land_reform":    ("{base}农民临时政府", "{base}农民公社", "{base}农政军政府", "{base}农政临时政府"),
+    # 保守 / 保皇 / 反动 / 蓄奴 / 反共派
+    "generic_revolt_royalist":       ("{base}保皇临时政府", "{base}复辟临时政府", "{base}保皇军政府", "{base}保皇神权政府"),
+    "generic_revolt_absolutist":     ("{base}保皇临时政府", "{base}复辟临时政府", "{base}保皇军政府", "{base}保皇神权政府"),
+    "generic_revolt_reactionary":    ("{base}正统临时政府", "{base}保守临时政府", "{base}救国军政府", "{base}正统神权政府"),
+    "generic_revolt_landowner":      ("{base}正统临时政府", "{base}保守临时政府", "{base}救国军政府", "{base}正统神权政府"),
+    "generic_revolt_anti_communist": ("{base}临时救国政府", "{base}救国临时政府", "{base}救国军政府", "{base}救国临时政府"),
+    "generic_revolt_pro_slavery":    ("{base}邦联临时政府", "{base}蓄奴派临时政府", "{base}护旧军政府", "{base}蓄奴派临时政府"),
+    # 军政 / 法西斯 / 法团 / 民族 / 宗教派
+    "generic_revolt_military":       ("{base}临时军政府", "{base}红军军政府", "{base}临时军政府", "{base}军政神权政府"),
+    "generic_revolt_fascist":        ("{base}民族救国政府", "{base}法团公社", "{base}民族军政府", "{base}民族神权政府"),
+    "generic_revolt_corporatist":    ("{base}法团临时政府", "{base}法团公社", "{base}民族军政府", "{base}民族神权政府"),
+    "generic_revolt_nationalist":    ("{base}国民临时政府", "{base}国民公社", "{base}国民军政府", "{base}国民神权政府"),
+    "generic_revolt_india_pan_national": ("{base}国民临时政府", "{base}国民公社", "{base}国民军政府", "{base}国民神权政府"),
+    "generic_revolt_hindu_nationalist":  ("{base}国民临时政府", "{base}国民公社", "{base}国民军政府", "{base}国民神权政府"),
+    "generic_revolt_muslim_nationalist": ("{base}国民临时政府", "{base}国民公社", "{base}国民军政府", "{base}国民神权政府"),
+    "generic_revolt_religious":      ("{base}护教临时政府", "{base}护教公社", "{base}护教军政府", "{base}神权临时政府"),
+    "generic_revolt_fundamentalist": ("{base}护教临时政府", "{base}护教公社", "{base}护教军政府", "{base}神权临时政府"),
+    # 历史王朝/特定派系
+    "generic_revolt_bonapartist":    ("{base}波拿巴临时政府", "{base}波拿巴临时政府", "{base}波拿巴军政府", "{base}波拿巴临时政府"),
+    "generic_revolt_legitimist":     ("{base}正统派临时政府", "{base}正统派临时政府", "{base}正统派军政府", "{base}正统派临时政府"),
+    "generic_revolt_orleanist":      ("{base}奥尔良派临时政府", "{base}奥尔良派临时政府", "{base}奥尔良派军政府", "{base}奥尔良派临时政府"),
+    "generic_revolt_carlist":        ("卡洛斯派临时政府", "卡洛斯派临时政府", "卡洛斯派军政府", "卡洛斯派临时政府"),
+    "generic_revolt_miguelist":      ("米格尔派临时政府", "米格尔派临时政府", "米格尔派军政府", "米格尔派临时政府"),
+    "generic_revolt_meiji_restorationist": ("{base}维新政府", "{base}维新政府", "{base}维新军政府", "{base}维新政府"),
+    "generic_revolt_meiji_restorationist_satcho": ("萨长同盟", "萨长同盟", "萨长同盟", "萨长同盟"),
+    "generic_revolt_tokugawa_loyalist": ("{base}幕府临时政府", "{base}幕府临时政府", "{base}幕府军政府", "{base}幕府临时政府"),
+    # 通用叛乱兜底
+    "generic_revolt_1":              ("{base}临时政府", "{base}革命公社", "{base}临时军政府", "{base}神权临时政府"),
+    "generic_revolt_2":              ("{base}临时政府", "{base}革命公社", "{base}临时军政府", "{base}神权临时政府"),
+    "generic_revolt_3":              ("{base}临时政府", "{base}革命公社", "{base}临时军政府", "{base}神权临时政府"),
+}
+_REVOLT_DEFAULT_TEMPLATE = ("{base}临时政府", "{base}革命公社", "{base}临时军政府", "{base}神权临时政府")
+_REVOLT_REGION_TAG_OVERRIDES = {
+    "generic_revolt_india_pan_national": ("BHT", "印度"),
+    "generic_revolt_hindu_nationalist":  ("BHT", "印度"),
+    "generic_revolt_muslim_nationalist": ("PAK", "巴基斯坦"),
+}
+_REVOLT_BASE_STRIP_TAILS = (
+    "大公国", "共和国", "合众国", "苏丹国", "酋长国", "帝国", "王国", "公国", "汗国",
+)
+
+
+def _revolt_polity_bucket(gov_key):
+    """政体键归档为革命政权模板槽位: 0默认 / 1委员会公社 / 2军政府 / 3神权。"""
+    g = (gov_key or "").lower()
+    if any(k in g for k in ("council", "soviet", "commune", "anarch")):
+        return 1
+    if any(k in g for k in ("military", "junta", "stratocracy")):
+        return 2
+    if any(k in g for k in ("theocracy", "papacy", "caliphate", "imamate")):
+        return 3
+    return 0
+
+
+def _strip_revolt_base_polity(name):
+    """剥去母国名末尾多余的政体词 (如 奥斯曼帝国→奥斯曼, 普鲁士王国→普鲁士)。"""
+    s = (name or "").strip()
+    for tail in _REVOLT_BASE_STRIP_TAILS:
+        if s.endswith(tail) and len(s) > len(tail) + 1:
+            return s[:-len(tail)]
+    return s
+
+
+def _compose_revolt_country_name(tag, dyn_key, gov_key, loc,
+                                 tag_names=None, entry=None, data=None):
+    """按「母国简称 × 派系键 × 政体槽位」计算革命/内战政权正式名称。
+
+    例: PRU + generic_revolt_liberal + gov_constitutional_kingdom → '普鲁士临时政府'。
+    """
+    dk = (dyn_key or "").strip()
+    tmpl = _REVOLT_POLITY_TEMPLATES.get(dk, _REVOLT_DEFAULT_TEMPLATE)
+    slot = _revolt_polity_bucket(gov_key)
+    pattern = tmpl[slot]
+    if "{base}" not in pattern:
+        return pattern
+
+    base = None
+    if dk in _REVOLT_REGION_TAG_OVERRIDES:
+        ov_tag, ov_fb = _REVOLT_REGION_TAG_OVERRIDES[dk]
+        base = _country_adjective_zh(ov_tag, loc) or (tag_names or {}).get(ov_tag) or ov_fb
+    if not base and tag and not re.fullmatch(r"D\d{2}", tag):
+        base = (tag_names or {}).get(tag) or _country_adjective_zh(tag, loc)
+    if not base and isinstance(entry, dict):
+        cults = entry.get("cultures") or []
+        if cults:
+            base = culture_id_to_name(cults[0])
+        if not base and data and isinstance(entry.get("capital"), int):
+            try:
+                base = _state_zh_cached(data, entry["capital"])
+            except Exception:
+                base = None
+    base = _strip_revolt_base_polity(base)
+    if not base:
+        return None
+    return pattern.format(base=base)
+
+
 def _resolve_country_dyn_name(tag, dyn_key, loc):
     if not dyn_key:
         return None
@@ -690,6 +812,21 @@ def _resolve_country_dyn_name(tag, dyn_key, loc):
     v = loc.get(dyn_key)
     if not v:
         return None
+    # 先循环展开嵌套本地化引用 (如 generic_revolt_liberal -> $generic_revolt_intelligentsia$ -> $ADJECTIVE$...),
+    # 跳过运行时占位符 $ADJECTIVE$ / $NAME$, 防止先清洗时把母国前缀丢掉。
+    for _ in range(3):
+        if "$" not in v:
+            break
+        def _expand_ref(m):
+            ref = m.group(1)
+            if ref in ("ADJECTIVE", "NAME"):
+                return m.group(0)
+            rep = loc.get(ref)
+            return rep if isinstance(rep, str) and rep else m.group(0)
+        nv = re.sub(r"\$([A-Za-z0-9_]+)\$", _expand_ref, v)
+        if nv == v:
+            break
+        v = nv
     if "$ADJECTIVE$" in v:
         adj = _country_adjective_zh(tag, loc)
         if adj:
@@ -698,6 +835,11 @@ def _resolve_country_dyn_name(tag, dyn_key, loc):
             v = _LOC_PLACEHOLDER_RE.sub("", v)
             v = re.sub(r"\$+", "", v)
             return v.strip() or None
+    if "$NAME$" in v:
+        nm_raw = loc.get(tag) if tag else None
+        nm_clean = _clean_loc_name(nm_raw, loc) if nm_raw else None
+        if nm_clean:
+            v = v.replace("$NAME$", nm_clean)
     return _clean_loc_name(v, loc)
 
 
@@ -762,9 +904,26 @@ def build_country_id_names(data, index=None, dp_index=None):
     for cid, e in index.items():
         tag = e.get("definition")
         dyn = e.get("dyn_name")
+        is_cw = bool(e.get("civil_war"))
         nm = None
-        if dyn and (dyn in _COLONIAL_DYN_NAME_OVERRIDES or loc.get(dyn)):
-            nm = _resolve_country_dyn_name(tag, dyn, loc)
+        # 1) 通用革命/内战政权 (generic_revolt_* 或无专属历史动态名的 civil_war 国):
+        #    按「母国简称 × 派系 × 政体」计算正式政权名 (如 普鲁士临时政府)
+        if isinstance(dyn, str) and dyn.startswith("generic_revolt_"):
+            nm = _compose_revolt_country_name(
+                tag, dyn, e.get("government"), loc,
+                tag_names=tag_names, entry=e, data=data)
+        elif dyn and (dyn in _COLONIAL_DYN_NAME_OVERRIDES or loc.get(dyn)):
+            resolved = _resolve_country_dyn_name(tag, dyn, loc)
+            if is_cw and _is_revolt_dyn_name(dyn, resolved):
+                nm = _compose_revolt_country_name(
+                    tag, dyn, e.get("government"), loc,
+                    tag_names=tag_names, entry=e, data=data) or resolved
+            else:
+                nm = resolved
+        elif is_cw and tag and not re.fullmatch(r"D\d{2}", tag):
+            nm = _compose_revolt_country_name(
+                tag, None, e.get("government"), loc,
+                tag_names=tag_names, entry=e, data=data)
         if not nm:
             fc = e.get("founding_company")
             if isinstance(fc, int) and 0 <= fc < 4294967295:
@@ -7001,6 +7160,8 @@ def _build_indexes(data):
             if isinstance(obj, dict) and (obj.get("definition") or obj.get("is_main_tag")):
                 entry = {"definition": obj.get("definition"),
                          "is_main_tag": bool(obj.get("is_main_tag"))}
+                if obj.get("civil_war"):
+                    entry["civil_war"] = True
                 cults = obj.get("cultures")
                 if isinstance(cults, list) and cults:
                     entry["cultures"] = cults
