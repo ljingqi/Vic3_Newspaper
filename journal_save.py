@@ -6074,11 +6074,15 @@ def _state_fields_seed(data, sid, obj):
 
 
 def _split_state_zh_map(data):
-    """同一州域内重名的州对象 → 「所有者属+州名」显示名。
+    """分属州与条约港显示名映射 (对齐 Victoria 3 游戏规则)。
 
-    Victoria 3 的分属州 (如 1836 年 Gelre 分属比利时/尼德兰) 是同一州域下的
-    多个 state 对象, 动态州名往往相同; 只在同州域重名时加所有者前缀, 名字
-    本已不同的分属州 (如瓦隆尼亚/瓦隆宁) 保留游戏给的动态名。
+    规则:
+    1. 条约港 (treaty_port=True): 优先取港口 hub 名 (如 澳门/香港/新加坡),
+       回退城市 hub 名或州名, 不加「XX属」前缀, 且不计入同州域重名冲突组。
+    2. 控制范围最大者: 同州域内按实控省份数 len(_owned_state_provinces) 比较,
+       唯一最大者保留原州名, 不加「XX属」前缀。
+    3. 其余同重名分属州 (含并列最大、无唯一最大者): 加「所有者属+州名」;
+       所有者国名与州名完全相同 (如达荷美余部占达荷美) 时保留原名, 避免叠词。
     """
     key = id(data)
     m = _STATE_SPLIT_ZH_CACHE.get(key)
@@ -6091,25 +6095,45 @@ def _split_state_zh_map(data):
         if len(sids) < 2:
             continue
         entries = []
+        region_provs = []
         for sid in sids:
             sobj = _state_object(data, sid)
             base = _state_naming_zh(sobj, loc)
             if not base:
                 base = loc.get(region) if region else None
+            n_provs = len(_owned_state_provinces(sobj)) if sobj else 0
+            if sobj and sobj.get("treaty_port"):
+                hubs = _hub_names(sobj)
+                tp_name = next(
+                    (h for h in (hubs[1] if len(hubs) > 1 else None,
+                                 hubs[0] if hubs else None,
+                                 base) if h),
+                    None,
+                )
+                if tp_name:
+                    out[sid] = tp_name
+                continue
+            region_provs.append(n_provs)
             if base:
-                entries.append((sid, sobj, base))
+                entries.append((sid, sobj, base, n_provs))
+        max_provs = max(region_provs) if region_provs else 0
+        max_cnt = (sum(1 for p in region_provs if p == max_provs)
+                   if max_provs > 0 else 0)
         groups = {}
-        for sid, sobj, base in entries:
-            groups.setdefault(base, []).append((sid, sobj))
+        for sid, sobj, base, n_provs in entries:
+            groups.setdefault(base, []).append((sid, sobj, n_provs))
         for base, grp in groups.items():
             if len(grp) < 2:
                 continue
-            for sid, sobj in grp:
+            for sid, sobj, n_provs in grp:
+                if max_provs > 0 and max_cnt == 1 and n_provs == max_provs:
+                    continue
                 owner = (sobj or {}).get("country")
                 owner_zh = names.get(owner) if owner is not None else None
-                if owner_zh:
-                    out[sid] = (f"{owner_zh}{base}" if "属" in owner_zh
-                                else f"{owner_zh}属{base}")
+                if not owner_zh or owner_zh == base:
+                    continue
+                out[sid] = (f"{owner_zh}{base}" if "属" in owner_zh
+                            else f"{owner_zh}属{base}")
     _STATE_SPLIT_ZH_CACHE[key] = (data, out)
     return out
 
