@@ -2084,6 +2084,53 @@ def _bankruptcy_date_zh(bk):
     return _v3_date_zh(bk.get("start_date")) or ""
 
 
+def _coup_date_zh(cp):
+    """政变字典里的 start_date → 中文日期 (如 '1848年3月26日'); 缺失返回空串。"""
+    if not isinstance(cp, dict):
+        return ""
+    return _v3_date_zh(cp.get("start_date")) or ""
+
+
+def _coup_instigator_phrase(cp):
+    """政变发动势力短语: 优先「某集团（首领某某）」, 无集团信息时返回空串。"""
+    if not isinstance(cp, dict):
+        return ""
+    ig = (cp.get("instigator_ig") or "").strip()
+    ld = (cp.get("instigator_leader") or "").strip()
+    if ig and ld:
+        return f"{ig}（首领{ld}）"
+    return ig or ld
+
+
+def coup_fact_line(cp, style="politics"):
+    """按板块口径渲染本年政变事实句; 非本年发生则返回空串。"""
+    if not isinstance(cp, dict) or not cp.get("occurred_this_year"):
+        return ""
+    when = _coup_date_zh(cp)
+    when_s = f"于{when}" if when else "本年度"
+    inst = _coup_instigator_phrase(cp)
+    oc = cp.get("outcome") or "succeeded"
+    if oc == "succeeded":
+        who = f"{inst}" if inst else "政变势力"
+        if style == "overview":
+            return (f"- 政局剧变：我国{when_s}爆发政变，{who}强势接掌中枢政柄，"
+                    "原内阁被迫改组，朝野政治格局发生重大转向")
+        if style == "magazine":
+            return (f"本年政变：我国{when_s}爆发政变，{who}接掌中枢政柄，"
+                    "原内阁改组，朝野权力格局与合法性经历剧烈重构。")
+        return (f"- 本年政变：我国{when_s}爆发政变，{who}接管中枢政权，"
+                "原内阁被改组取代，新政权以强硬姿态维系统治，在野派系与朝野各界随之承压")
+    who_s = f"由{inst}策动的" if inst else ""
+    if style == "overview":
+        return (f"- 政局警讯：我国{when_s}挫败一场{who_s}政变企图，"
+                "中枢秩序得以维系，朝野戒备随之趋紧")
+    if style == "magazine":
+        return (f"本年未遂政变：我国{when_s}挫败一场{who_s}政变企图，"
+                "涉事势力失势受挫，中枢随之收紧戒备。")
+    return (f"- 本年未遂政变：我国{when_s}挫败一场{who_s}政变企图，"
+            "涉事势力政治声望重挫，中枢随即将整肃与戒备提上日程")
+
+
 def render_overview(data, history=None):
     L = []
     capital = data.get('capital', '') or '（按国名常识补填该国广为人知的都城名）'
@@ -2112,6 +2159,9 @@ def render_overview(data, history=None):
                  "国有建筑被迫开放强制私有化，国家声誉、军力与社会福利俱遭重创")
     elif bk.get("in_default"):
         L.append("- 国家财政警讯：国库欠债触及信用上限进入违约状态，政府建造暂停，实业产出与军力承压")
+    coup_ov = coup_fact_line(data.get("coup"), style="overview")
+    if coup_ov:
+        L.append(coup_ov)
     terr_lines = _render_territory_change(data, history)
     L.extend(terr_lines)
     # 列强之间的战事 = 国际背景, 与本国无关: 每场战争单独一行,
@@ -2834,6 +2884,7 @@ def render_diplo(data, history=None):
     L.append(f"- 恶名：{_infamy_band(data.get('infamy'))}")
     powers = data.get("powers") or []
     bk_alerts = []
+    coup_alerts = []
     if powers:
         L.append(f"- 世界列强格局与动向（共{len(powers)}国）：")
         # 同比上年列强升降
@@ -2871,6 +2922,23 @@ def render_diplo(data, history=None):
                         + "宣布国家破产，债务违约、声望与军力大受重创")
             elif pbk.get("in_default"):
                 extras.append("国库违约、濒临破产")
+            pcp = p.get("coup") if isinstance(p.get("coup"), dict) else {}
+            if pcp.get("occurred_this_year"):
+                cwhen = _coup_date_zh(pcp)
+                if pcp.get("outcome") == "succeeded":
+                    extras.append(f"本年爆发政变（{cwhen}）" if cwhen else "本年爆发政变")
+                    if not p.get("is_player"):
+                        coup_alerts.append(
+                            f"列强{strip_loc_formatting(p['name'])}"
+                            + (f"于{cwhen}" if cwhen else "本年度")
+                            + "爆发政变，中枢政权易主，对外与内政动向备受列邦瞩目")
+                else:
+                    extras.append(f"本年挫败政变企图（{cwhen}）" if cwhen else "本年挫败政变企图")
+                    if not p.get("is_player"):
+                        coup_alerts.append(
+                            f"列强{strip_loc_formatting(p['name'])}"
+                            + (f"于{cwhen}" if cwhen else "本年度")
+                            + "挫败一场政变企图，国内政局随之趋紧")
             mvs = p.get("movements") or []
             if mvs and not p.get("is_player"):
                 mv_texts = [
@@ -2896,6 +2964,10 @@ def render_diplo(data, history=None):
     if bk_alerts:
         L.append("- 国际财政异动（破产通报）：")
         for alert in bk_alerts:
+            L.append(f"  - {alert}")
+    if coup_alerts:
+        L.append("- 国际政局异动（政变通报）：")
+        for alert in coup_alerts:
             L.append(f"  - {alert}")
     # 疫情外溢: 疫情专题推演的越境传入邻国信息 (决策2: 外交板块提及)
     ep_abroad = []
@@ -4025,6 +4097,9 @@ def render_politics(data, history=None):
                  "国有建筑强制私有化引发朝野激烈博弈，且政府行政机构扩编近乎停滞（-95%）")
     elif bk.get("in_default"):
         L.append("- 财政违约与政局压力：国库陷入违约危机，朝野围绕减支加税与债务处置展开激烈争论")
+    coup_pol = coup_fact_line(data.get("coup"), style="politics")
+    if coup_pol:
+        L.append(coup_pol)
     igs = active_interest_groups(data.get("interest_groups"))
     names = chamber_names(data)
     upper_seats = upper_house_seats(data.get("pop"))

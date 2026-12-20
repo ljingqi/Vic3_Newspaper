@@ -1399,6 +1399,9 @@ def _facts_minister(m, data):
 
 def _facts_decrees(m, data):
     lines = []
+    coup_line = journal.coup_fact_line(data.get("coup"), style="magazine")
+    if coup_line:
+        lines.append(coup_line)
     if data.get("laws_enacted"):
         lines.append("本年新施行法律：" + "；".join(
             _law_guide.render_law_note(str(x)) for x in data["laws_enacted"]))
@@ -1483,6 +1486,9 @@ def _facts_regime(m, data):
     lines = [
         f"政体为{data.get('govt') or '未知'}。",
     ]
+    coup_line = journal.coup_fact_line(data.get("coup"), style="magazine")
+    if coup_line:
+        lines.append(coup_line)
     rp = data.get("radicals_pct")
     lp = data.get("loyalists_pct")
     pol_bits = []

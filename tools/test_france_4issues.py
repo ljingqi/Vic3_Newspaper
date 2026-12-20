@@ -379,12 +379,90 @@ def test_ruler_activity_fixes_and_expansion():
     check(hit_crisis, "破产当年 20 次抽样未触发 crisis_council 危机处置活动")
 
 
+def test_coup_extraction_and_rendering():
+    print("[5] test_coup_extraction_and_rendering")
+    import magazine as mag
+
+    # 5a. 政变成功 (30 个月倒计时: 1848.3.26 -> 1850.9.25) + 发动集团匹配
+    c_succ = {
+        "timed_modifiers": {"modifiers": [
+            {"modifier": "modifier_government_recently_couped",
+             "start_date": "1848.3.26", "end_date": "1850.9.25", "decay": "linear"},
+        ]},
+    }
+    igs_succ = [
+        {"name": "军队", "definition": "ig_armed_forces", "leader_name": "弗里德里希·冯·弗兰格尔",
+         "coup_modifiers": [{"modifier": "modifier_successful_coup",
+                             "start_date": "1848.3.26", "end_date": "1850.9.25"}]},
+    ]
+    cp_1849 = js._extract_country_coup(c_succ, interest_groups=igs_succ, save_date="1849.1.1")
+    check(cp_1849 and cp_1849["occurred_this_year"] is True and cp_1849["outcome"] == "succeeded",
+          f"政变当年提取异常: {cp_1849}")
+    check(cp_1849.get("instigator_ig") == "军队" and "弗兰格尔" in (cp_1849.get("instigator_leader") or ""),
+          f"政变发动势力未匹配: {cp_1849}")
+
+    # 次年 (1850.1.1): 仍在 30 个月期内 (active=True), 但距 start_date > 365 天, 不再重复当成本年新闻
+    cp_1850 = js._extract_country_coup(c_succ, interest_groups=igs_succ, save_date="1850.1.1")
+    check(cp_1850 and cp_1850["active"] is True and cp_1850["occurred_this_year"] is False,
+          f"政变次年去重异常: {cp_1850}")
+
+    # 5b. 政变未遂/挫败 (国家 coup_resisted 与 仅 IG failed_coup 两种路径)
+    c_resisted = {"timed_modifiers": {"modifiers": [
+        {"modifier": "coup_resisted", "start_date": "1848.2.27", "end_date": "1850.8.29"},
+    ]}}
+    cp_fail1 = js._extract_country_coup(c_resisted, save_date="1849.1.1")
+    check(cp_fail1 and cp_fail1["occurred_this_year"] is True and cp_fail1["outcome"] == "failed",
+          f"coup_resisted 提取异常: {cp_fail1}")
+
+    igs_fail = [{"name": "地主", "definition": "ig_landowners", "leader_name": "容克首领",
+                 "coup_modifiers": [{"modifier": "modifier_super_failed_coup",
+                                     "start_date": "1848.6.10", "end_date": "1853.6.10"}]}]
+    cp_fail2 = js._extract_country_coup({}, interest_groups=igs_fail, save_date="1849.1.1")
+    check(cp_fail2 and cp_fail2["occurred_this_year"] is True and cp_fail2["outcome"] == "failed"
+          and cp_fail2.get("instigator_ig") == "地主",
+          f"IG 侧政变失败提取异常: {cp_fail2}")
+
+    # 5c. 报纸头版/政界/列强外交 + 杂志《庙堂与门庭》联动 + prompt_engine 信号
+    d_cp = _sample_france_data(
+        coup=cp_1849,
+        powers=[
+            {"id": 5, "name": "法兰西", "definition": "FRA", "is_player": True, "war": False},
+            {"id": 6, "name": "普鲁士", "definition": "PRU", "is_player": False, "war": False,
+             "coup": {"active": True, "occurred_this_year": True, "outcome": "succeeded",
+                      "start_date": "1848.3.26", "end_date": "1850.9.25"}},
+        ],
+    )
+    ov = journal.render_overview(d_cp)
+    po = journal.render_politics(d_cp)
+    dp = journal.render_diplo(d_cp)
+    check("1848年3月26日" in ov and "政变" in ov and "弗兰格尔" in ov, f"头版缺政变: {ov}")
+    check("1848年3月26日" in po and "本年政变" in po and "军队" in po, f"政界缺政变: {po}")
+    check("国际政局异动（政变通报）" in dp and "普鲁士" in dp, f"外交缺列强政变: {dp}")
+
+    dec = mag._facts_decrees({}, d_cp)
+    reg = mag._facts_regime({}, d_cp)
+    check("本年政变" in dec and "本年政变" in reg, f"杂志庙堂与门庭缺政变: {dec}\n{reg}")
+
+    sig_po = pe.extract_newspaper_signals("politics", d_cp, {}, po)
+    check(sig_po["has_coup_new"] is True and sig_po["coup_outcome"] == "succeeded",
+          f"prompt_engine 未识别政变信号: {sig_po}")
+    brief_po = pe.compose_newspaper_brief("politics", sig_po, {})["brief"]
+    check("政变" in brief_po, f"政界 brief 缺政变引导: {brief_po}")
+
+    # 次年 (occurred_this_year=False): 各板块不再提政变
+    d_old_cp = _sample_france_data(coup=cp_1850)
+    check("政变" not in journal.render_overview(d_old_cp), "次年头版不应重复报道政变")
+    check("政变" not in journal.render_politics(d_old_cp), "次年政界不应重复报道政变")
+    check("政变" not in mag._facts_decrees({}, d_old_cp), "次年杂志不应重复报道政变")
+
+
 def main():
     test_bankruptcy_extraction_and_rendering()
     test_headline_no_parliament()
     test_great_powers_and_diplo_expansion()
     test_ruler_activity_fixes_and_expansion()
-    print("\n全部通过 (破产联动 / 头版去议会 / 列强修复与外交扩充 / 元首活动修复与扩展)")
+    test_coup_extraction_and_rendering()
+    print("\n全部通过 (破产联动 / 头版去议会 / 列强修复与外交扩充 / 元首活动修复与扩展 / 政变提取与渲染)")
     return 0
 
 

@@ -574,6 +574,10 @@ def extract_newspaper_signals(
     has_bankruptcy_new = bool(bk.get("declared_this_year")) or ("宣布国家破产" in facts) or ("- 国家破产：" in facts)
     has_default = bool(bk.get("in_default")) or ("国库违约" in facts) or ("进入违约状态" in facts)
     has_power_bankruptcy = ("国际财政异动" in facts) or ("本年宣布国家破产" in facts)
+    cp = data.get("coup") or {}
+    has_coup_new = bool(cp.get("occurred_this_year")) or ("- 本年政变：" in facts) or ("- 本年未遂政变：" in facts) or ("- 政局剧变：" in facts) or ("挫败一场" in facts and "政变企图" in facts)
+    coup_outcome = cp.get("outcome") or ("failed" if ("未遂政变" in facts or "挫败一场" in facts) else ("succeeded" if has_coup_new else ""))
+    has_power_coup = ("国际政局异动" in facts) or ("本年爆发政变" in facts) or ("本年挫败政变企图" in facts)
     has_power_movements = (
         any(isinstance(p, dict) and not p.get("is_player") and (p.get("movements") or [])
             for p in (data.get("powers") or []))
@@ -608,10 +612,13 @@ def extract_newspaper_signals(
         "has_pacts": bool(data.get("pacts")) or ("外交行动" in facts),
         "has_powers": bool(data.get("powers")) or ("世界八强" in facts) or ("列强" in facts),
         "has_power_bankruptcy": has_power_bankruptcy,
+        "has_power_coup": has_power_coup,
         "has_power_movements": has_power_movements,
         "has_power_rank_change": has_power_rank_change,
         "has_bankruptcy_new": has_bankruptcy_new,
         "has_default": has_default,
+        "has_coup_new": has_coup_new,
+        "coup_outcome": coup_outcome,
         "_war_bk_hint": "战时财政" if "战时财政" in facts else "",
         "has_territory_change": ("新获" in facts) or ("失去" in facts) or ("疆域变动" in facts),
         "has_fiscal": has_fiscal,
@@ -688,7 +695,12 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
             core = f"以凝练有力的一句话导语概括本年度头等大事，点明正式国名与{yr_phrase}"
         else:
             core = "以凝练有力的一句话导语概括本年度头等大事，点明正式国名与公历年份"
-        if s.get("has_bankruptcy_new"):
+        if s.get("has_coup_new"):
+            if s.get("coup_outcome") == "failed":
+                core += "，突出本年度当局挫败政变企图与中枢戒备"
+            else:
+                core += "，突出本年度政变剧变与中枢改组"
+        elif s.get("has_bankruptcy_new"):
             core += "，突出本年度国家破产与财政震荡"
         elif s.get("has_default"):
             core += "，突出国库违约与财政危机"
@@ -732,6 +744,8 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
             clauses.append("报道各列强国内爆发的激化政治运动、街头风潮或内战危机及其对外局势的牵动")
         if s.get("has_power_bankruptcy"):
             clauses.append("通报本年度宣布国家破产的列强或邦交国，剖析其财政失信对国际均势的震动")
+        if s.get("has_power_coup"):
+            clauses.append("通报本年度爆发或挫败政变的列强，剖析其政局异动对周边与国际均势的牵动")
         parts.append("；".join(clauses) + "。")
     elif key == "econ":
         core = "报道本国经济总貌：国民生产总值、人口、生活水平与识字率"
@@ -767,6 +781,11 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
         clauses = ["以执政利益集团、上院席位与首领政见为主轴，写清政体运转、中枢势力格局与当期施政倾向"]
         if s["has_elections"]:
             clauses.append("交代下院政党席位与上次选期，上下两院各用专名")
+        if s.get("has_coup_new"):
+            if s.get("coup_outcome") == "failed":
+                clauses.append("交代本年未遂政变的经过、涉事势力受挫与中枢随后的整肃戒备")
+            else:
+                clauses.append("写清本年政变的经过、接管中枢的势力、内阁改组与在野各派承受的政治压力")
         if s.get("has_bankruptcy_new"):
             clauses.append("写清本年国家破产引发的朝野震荡、持股阶层与民众激进化、国有资产强制私有化争端及行政机构扩编停滞")
         elif s.get("has_default"):
@@ -1135,6 +1154,8 @@ def extract_magazine_signals(
         "has_mil_aftermath_pm": "战地救护与兵器余波" in facts,
         "garrison_tone": garrison_tone,
         "has_law_change": has_law_change,
+        "has_coup_new": bool((data.get("coup") or {}).get("occurred_this_year")) or ("本年政变：" in facts) or ("本年未遂政变：" in facts),
+        "coup_outcome": ((data.get("coup") or {}).get("outcome") or ("failed" if "本年未遂政变：" in facts else "succeeded")),
         "has_investment": "投资结果" in facts,
         "has_food_flavor": any(t in facts for t in ("- 灶火：", "- 饭食：", "【灶火与饭食】")),
         "has_living_flavor": any(t in facts for t in ("- 衣着：", "- 居所：", "- 出行：", "【衣着】", "【居所】", "【出行】")),
@@ -1315,9 +1336,19 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
             clauses.append("报道本年度新颁与废止法律、统治者活动及执政集团格局，写出庙堂决策如何落到民间")
         else:
             clauses.append("报道统治者活动与执政集团格局，写出庙堂施政取向如何落到民间")
+        if s.get("has_coup_new"):
+            if s.get("coup_outcome") == "failed":
+                clauses.append("紧扣本年挫败的政变企图，写出中枢戒备与朝局整顿对施政风向的牵动")
+            else:
+                clauses.append("紧扣本年政变后的中枢改组与权柄易主，写出新执政核心的施政转向")
     elif article_key == "court_household" and section_key == "regime":
         if base_focus:
             clauses.append(base_focus)
+        if s.get("has_coup_new"):
+            if s.get("coup_outcome") == "failed":
+                clauses.append("结合本年未遂政变后的震荡与戒备，评议朝局隐忧与来年稳态")
+            else:
+                clauses.append("结合本年政变引发的合法性重构与各方承压，评议新政权根基与来年走向")
         if s.get("has_mv_govt_action"):
             clauses.append("结合当局对民间运动的扶持或弹压举措，写出庙堂应对与人心向背的深层张力")
     elif article_key == "price":

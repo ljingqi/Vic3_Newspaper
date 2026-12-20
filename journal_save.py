@@ -7076,6 +7076,165 @@ def _extract_country_bankruptcy(cobj, save_date=None):
     return out
 
 
+_IG_COUP_MOD_KEYS = frozenset({
+    "modifier_successful_coup",
+    "failed_coup",
+    "modifier_super_failed_coup",
+})
+_COUNTRY_COUP_SUCCESS_KEYS = frozenset({
+    "modifier_government_recently_couped",
+})
+_COUNTRY_COUP_FAIL_KEYS = frozenset({
+    "coup_resisted",
+    "coup_prevented",
+})
+
+
+def _extract_coup_ig_modifiers(obj):
+    """提取利益集团 timed_modifiers 中的政变相关条目 (含 start_date/end_date)。"""
+    tm = (obj or {}).get("timed_modifiers")
+    if isinstance(tm, dict):
+        items = tm.get("modifiers") or []
+    elif isinstance(tm, list):
+        items = tm
+    else:
+        return []
+    out = []
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        mk = it.get("modifier")
+        if isinstance(mk, str) and mk in _IG_COUP_MOD_KEYS:
+            out.append({
+                "modifier": mk,
+                "start_date": _norm_v3_date(it.get("start_date")),
+                "end_date": _norm_v3_date(it.get("end_date")),
+            })
+    return out
+
+
+def _extract_country_coup(cobj, interest_groups=None, save_date=None):
+    """从国家与利益集团 timed_modifiers 提取近期政变 (30 个月倒计时效果) 状态。
+
+    V3 1.15.3 机制:
+      - 政变成功: 国家挂 modifier_government_recently_couped (short_modifier_time = 913 天 ≈ 30 个月),
+        发动集团挂 modifier_successful_coup (同为 30 个月);
+      - 政变未遂/挫败: 国家挂 coup_resisted (30 个月) / coup_prevented,
+        发动集团挂 failed_coup 或 modifier_super_failed_coup (5 年)。
+
+    返回 None 表示无政变记录。返回字典字段:
+      active             : 是否处于政变定时修正期内
+      occurred_this_year : 是否在最近一年内 (0 <= diff <= 365 天) 发生
+      outcome            : 'succeeded' 或 'failed'
+      start_date         : 政变日期 'Y.M.D'
+      end_date           : 修正届满日期 'Y.M.D'
+      instigator_ig      : 发动政变的利益集团中文名 (可选)
+      instigator_leader  : 发动集团首领姓名 (可选)
+    """
+    if not isinstance(cobj, dict):
+        return None
+    tm = cobj.get("timed_modifiers")
+    mods = tm.get("modifiers") if isinstance(tm, dict) else (tm if isinstance(tm, list) else None)
+    best = None  # (start_str, outcome, start_date, end_date)
+    if isinstance(mods, list):
+        for item in mods:
+            if not isinstance(item, dict):
+                continue
+            mname = item.get("modifier")
+            if mname in _COUNTRY_COUP_SUCCESS_KEYS:
+                oc = "succeeded"
+            elif mname in _COUNTRY_COUP_FAIL_KEYS:
+                oc = "failed"
+            else:
+                continue
+            sd = _norm_v3_date(item.get("start_date"))
+            ed = _norm_v3_date(item.get("end_date"))
+            sd_key = str(sd or "")
+            if best is None or sd_key > best[0] or (sd_key == best[0] and oc == "succeeded"):
+                best = (sd_key, oc, sd, ed)
+
+    instigator_ig = None
+    instigator_leader = None
+    ig_best_fail = None  # (start_str, sd, ed, ig_nm, leader_nm)
+    ig_succ_cands = []
+    for g in (interest_groups or []):
+        if not isinstance(g, dict):
+            continue
+        cmods = g.get("coup_modifiers") or []
+        if not cmods:
+            continue
+        ig_nm = _journal.ig_zh(g.get("name"), g.get("definition"))
+        ld_nm = g.get("leader_name") or None
+        for cm in cmods:
+            if not isinstance(cm, dict):
+                continue
+            mk = cm.get("modifier")
+            sd = _norm_v3_date(cm.get("start_date"))
+            ed = _norm_v3_date(cm.get("end_date"))
+            if mk == "modifier_successful_coup":
+                ig_succ_cands.append((str(sd or ""), sd, ed, ig_nm, ld_nm))
+            elif mk in ("failed_coup", "modifier_super_failed_coup"):
+                if ig_best_fail is None or str(sd or "") > ig_best_fail[0]:
+                    ig_best_fail = (str(sd or ""), sd, ed, ig_nm, ld_nm)
+
+    outcome = best[1] if best else None
+    start_date = best[2] if best else None
+    end_date = best[3] if best else None
+
+    if outcome == "succeeded" and ig_succ_cands:
+        ref_ymd = _parse_v3_ymd(start_date)
+        chosen = None
+        if ref_ymd:
+            ref_days = _v3_approx_days(ref_ymd)
+            near = []
+            for cand in ig_succ_cands:
+                c_ymd = _parse_v3_ymd(cand[1])
+                if c_ymd and abs(_v3_approx_days(c_ymd) - ref_days) <= 14:
+                    near.append((abs(_v3_approx_days(c_ymd) - ref_days), cand))
+            if near:
+                near.sort(key=lambda x: x[0])
+                chosen = near[0][1]
+        if chosen is None:
+            ig_succ_cands.sort(key=lambda x: x[0], reverse=True)
+            chosen = ig_succ_cands[0]
+        instigator_ig = chosen[3]
+        instigator_leader = chosen[4]
+    elif outcome == "failed" and ig_best_fail:
+        instigator_ig = ig_best_fail[3]
+        instigator_leader = ig_best_fail[4]
+    elif outcome is None and ig_best_fail:
+        # 部分失败/超时分支 (如 ip4_coup.3) 仅在 IG 侧挂 failed_coup / modifier_super_failed_coup
+        outcome = "failed"
+        start_date = ig_best_fail[1]
+        end_date = ig_best_fail[2]
+        instigator_ig = ig_best_fail[3]
+        instigator_leader = ig_best_fail[4]
+
+    if not outcome:
+        return None
+
+    save_ymd = _parse_v3_ymd(save_date)
+    start_ymd = _parse_v3_ymd(start_date)
+    occurred_this_year = False
+    if save_ymd and start_ymd:
+        diff = _v3_approx_days(save_ymd) - _v3_approx_days(start_ymd)
+        if 0 <= diff <= 365:
+            occurred_this_year = True
+
+    out = {
+        "active": True,
+        "occurred_this_year": occurred_this_year,
+        "outcome": outcome,
+        "start_date": start_date,
+        "end_date": end_date,
+    }
+    if instigator_ig:
+        out["instigator_ig"] = instigator_ig
+    if instigator_leader:
+        out["instigator_leader"] = instigator_leader
+    return out
+
+
 def _parse_country_rankings(data):
     """解析存档顶层 country_rankings → {cid: {rank, score, prestige}}。
 
@@ -7199,6 +7358,9 @@ def _build_indexes(data):
                 bk = _extract_country_bankruptcy(obj, save_date=save_date)
                 if bk:
                     entry["bankruptcy"] = bk
+                cp = _extract_country_coup(obj, save_date=save_date)
+                if cp:
+                    entry["coup"] = cp
                 index[int(m.group(1))] = entry
             j = end
     # 列强判定: 按排名前 8 选取, 排除未受认可国家 (unrecognized/decentralized) 与
@@ -19634,13 +19796,15 @@ def _assemble_ruler_activity(melted, snap, country_id, buildings_index=None,
     pool = []
     bk = snap.get("bankruptcy") or {}
     bk_crisis = bool(bk.get("declared_this_year") or bk.get("in_default"))
+    cp = snap.get("coup") or {}
+    cp_crisis = bool(cp.get("occurred_this_year"))
     devastated_states = [s for s in inc_states
                          if isinstance(s.get("devastation"), (int, float)) and s["devastation"] >= 0.1]
     violent_mvs = [m for m in (snap.get("political_movements") or [])
                    if isinstance(m, dict) and (m.get("radicalism") or 0) >= 0.75]
     at_war = any(not w.get("ended") and w.get("player_involved") for w in (snap.get("wars") or []))
-    if bk_crisis or devastated_states or violent_mvs:
-        pool.append((32 if bk_crisis else 20, "crisis_council"))
+    if bk_crisis or cp_crisis or devastated_states or violent_mvs:
+        pool.append((32 if (bk_crisis or cp_crisis) else 20, "crisis_council"))
 
     for base_w, kind in _RULER_ACTIVITY_POOL:
         w = float(base_w)
@@ -19666,6 +19830,12 @@ def _assemble_ruler_activity(melted, snap, country_id, buildings_index=None,
 
         if kind == "crisis_council":
             where = capital or "宫中"
+            if cp.get("occurred_this_year"):
+                if cp.get("outcome") == "succeeded":
+                    return (f"{ruler}在{where}紧急召见新任内阁与军政要员，商议政变后中枢改组与秩序整顿事宜",
+                            kind, None)
+                return (f"{ruler}在{where}召集内务与统帅部重臣议事，部署未遂政变后的中枢戒备与纪律整肃",
+                        kind, None)
             if bk.get("declared_this_year"):
                 return (f"{ruler}在{where}紧急召见财政与实业重臣，商议国家破产后的债务善后与国有实业处置事宜",
                         kind, None)
@@ -20319,6 +20489,7 @@ def build_journal_data(snap):
     # 国家财政块 (岁入/岁出/税收与支出结构): 报纸经济要闻与杂志导言共用
     data["fiscal"] = snap.get("fiscal")
     data["bankruptcy"] = snap.get("bankruptcy")
+    data["coup"] = snap.get("coup")
     data["partner_bankruptcies"] = snap.get("partner_bankruptcies") or []
     # 对外贸易: 当年各州进出口的商品占比与出超/入超 (封档总评贸易段用)
     data["trade"] = snap.get("trade")
@@ -20551,6 +20722,8 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     _save_date = snap.get("save_date")
     snap["bankruptcy"] = _extract_country_bankruptcy(country, save_date=_save_date)
     snap["interest_groups"] = _extract_interest_groups(melted, cid, chars=chars)
+    snap["coup"] = _extract_country_coup(
+        country, interest_groups=snap["interest_groups"], save_date=_save_date)
     snap["election"] = _extract_election(melted, cid, snap["interest_groups"])
     # 外交关系与列强、政治运动均提前到元首活动拼装之前, 确保接见使节/危机处置拿到完整数据
     snap["powers"] = _extract_powers(melted, names, index=index, gp_ids=gp_ids,
@@ -20716,6 +20889,9 @@ def _extract_powers(data, names, index=None, gp_ids=None, player_id=None, player
         bk = entry.get("bankruptcy")
         if bk and (bk.get("declared_this_year") or bk.get("in_default")):
             item["bankruptcy"] = bk
+        cp = entry.get("coup")
+        if cp and cp.get("occurred_this_year"):
+            item["coup"] = cp
         powers.append(item)
     return powers
 
@@ -22716,6 +22892,7 @@ def _extract_interest_groups(data, player_id, chars=None):
                 "leader_is_female": bool((leader or {}).get("is_female")),
                 "leader_timed_modifiers": list((leader or {}).get("timed_modifiers") or []),
                 "ig_timed_modifiers": _extract_whitelisted_modifiers(obj, _IG_SCANDAL_MOD_KEYS),
+                "coup_modifiers": _extract_coup_ig_modifiers(obj),
                 "influencing_movements": list(obj.get("influencing_movements") or []),
             })
         j = end
