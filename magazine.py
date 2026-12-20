@@ -1439,8 +1439,11 @@ def _facts_decrees(m, data):
             if when:
                 head += f"（{when}选举）"
             lines.append(head + "：" + "、".join(party_bits) + "。")
-    # 本报告年新增修正案素材 (既有附则只进报纸程序端附刊, 不进新闻素材), 无则省
+    # 本报告年新增修正案素材 (既有附则只进程序端附刊, 不进新闻素材), 无则省
     lines.extend(journal.amendment_fact_lines(data, only_new=True))
+    _bur_dec = _law_guide.render_bureaucracy_card(data.get("active_laws"), mode="compact")
+    if _bur_dec:
+        lines.append(_bur_dec + "。")
     return "\n".join(lines)
 
 
@@ -1475,6 +1478,9 @@ def _facts_household(m, data):
                             fixed_last=surname)
     if blk:
         lines.append(blk)
+    _bur_court = _law_guide.render_bureaucracy_card(data.get("active_laws"), mode="court")
+    if _bur_court:
+        lines.append(_bur_court)
     _fl = _mag_flavor_block(m, [p.get("state") for p in elites[:3]], data)
     if _fl:
         lines.append("【州情速写】")

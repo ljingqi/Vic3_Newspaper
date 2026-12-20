@@ -316,3 +316,82 @@ def render_law_group_lines(active_laws, groups, *, prefix="- ", loc=None):
         if note:
             out.append(f"{prefix}{label}：{note}。")
     return out
+
+
+def bureaucracy_info(active_laws):
+    """从现行法律中取出官僚体制法律 (law_key, info_dict); 未命中返回 (None, None)。"""
+    lk = find_active_law(active_laws, "bureaucracy")
+    if not lk:
+        return None, None
+    g = load_guide()
+    info = (g.get("general_laws") or {}).get(lk)
+    return lk, info
+
+
+def render_bureaucracy_card(active_laws, *, mode="full", loc=None,
+                            include_anchors=True):
+    """渲染现行官僚法律的运作实态卡片 (供杂志多板块按视角复用)。
+
+    mode:
+      - 'full'       : 完整卡 (坐堂主体 + 选任机制 + 运转实态 + 风物锚点), 供《国家的触角》;
+      - 'compact'    : 精简卡 (一句点出坐堂主体与选任机制), 供《政令与朝局》《衙门与法律》《课堂与公署》;
+      - 'grassroots' : 百姓进公署办事体感, 供《最基层的一天》;
+      - 'court'      : 中枢仕途与门庭风气, 供《大臣之家》;
+      - 'justice'    : 地方官署经办与审理风气, 供《法网与衙门》《法网收束》。
+    """
+    lk, info = bureaucracy_info(active_laws)
+    if not lk:
+        return ""
+    name = (info or {}).get("name") or law_display_name(lk, loc=loc)
+    if not info:
+        desc = _resolve_loc(f"{lk}_desc", loc).rstrip("。")
+        return f"官僚体制：{name}" + (f"（{desc}）" if desc else "")
+
+    if mode == "grassroots":
+        feel = (info.get("grassroots_feel") or info.get("compact") or "").rstrip("。")
+        return f"地方公署办事景况（{name}）：{feel}。" if feel else ""
+    if mode == "court":
+        feel = (info.get("court_feel") or info.get("compact") or "").rstrip("。")
+        return f"当朝仕途风气（{name}）：{feel}。" if feel else ""
+    if mode == "justice":
+        feel = (info.get("justice_feel") or info.get("compact") or "").rstrip("。")
+        return f"地方官署经办风气（{name}）：{feel}。" if feel else ""
+    if mode == "compact":
+        op = (info.get("operator") or "").rstrip("。")
+        sel = (info.get("selection") or "").rstrip("。")
+        bits = [b for b in (op, sel) if b]
+        if not bits:
+            bits = [(info.get("compact") or "").rstrip("。")]
+        return f"官僚体制：{name}（{'；'.join(b for b in bits if b)}）"
+
+    segs = [f"【官僚体制｜{name}】"]
+    if info.get("operator"):
+        segs.append(f"坐堂主体：{info['operator'].rstrip('。')}。")
+    if info.get("selection"):
+        segs.append(f"选任机制：{info['selection'].rstrip('。')}。")
+    if info.get("mechanism"):
+        segs.append(info["mechanism"].rstrip("。") + "。")
+    elif info.get("compact"):
+        segs.append(info["compact"].rstrip("。") + "。")
+    anchors = info.get("scene_anchors") or []
+    if include_anchors and anchors:
+        segs.append("基层风物锚点：" + "、".join(anchors[:4]) + "。")
+    return "".join(segs)
+
+
+def bureaucracy_staff_profile(active_laws):
+    """返回现行官僚法对应的基层公职抽样职业偏好列表与角色标签。"""
+    _lk, info = bureaucracy_info(active_laws)
+    if not info:
+        return ("bureaucrats", "clerks"), "基层公职/教员代表"
+    types = tuple(info.get("staff_types") or ("bureaucrats", "clerks"))
+    label = info.get("staff_role_label") or "基层公职代表"
+    return types, label
+
+
+def bureaucracy_admin_local_desc(active_laws):
+    """返回现行官僚法对应的低行政覆盖 (admin_local) 州情描述; 无匹配返回空串。"""
+    _lk, info = bureaucracy_info(active_laws)
+    if not info:
+        return ""
+    return (info.get("admin_local_desc") or "").rstrip("。")

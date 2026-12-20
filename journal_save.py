@@ -10616,6 +10616,9 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
     grp_lines = _law_guide.render_law_group_lines(
         laws, ("citizenship", "church", "speech"), prefix="", loc=loc)
     law_lines.extend(grp_lines)
+    _tm_bur = _law_guide.render_bureaucracy_card(laws, mode="compact", loc=loc)
+    if _tm_bur:
+        law_lines.append(_tm_bur + "。")
     insts = _country_institution_levels(melted, cid) or {}
     for ik in ("institution_police", "institution_home_affairs"):
         lk = _law_guide.find_active_law(laws, ik)
@@ -10659,18 +10662,23 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
                               female_pct=women_law_female_pct(snap.get("women_law")))
     if _blk:
         movement_lines.append(_blk)
-    # 2) institutions 节：补当地基层经办人员（公职/教士/书吏）观察视角
+    # 2) institutions 节：补当地基层经办人员（按现行官僚法纳入对应公职/教士/书吏/军官/贵族）观察视角
+    _tm_btypes, _tm_blabel = _law_guide.bureaucracy_staff_profile(laws)
+    _tm_inst_types = set(_tm_btypes) | {"clerks", "clergymen", "bureaucrats"}
     inst_cand = [
         (pid, obj) for pid, obj in sorted(st_pops.items())
-        if obj.get("type") in ("clerks", "clergymen", "bureaucrats")
+        if obj.get("type") in _tm_btypes
+    ] or [
+        (pid, obj) for pid, obj in sorted(st_pops.items())
+        if obj.get("type") in _tm_inst_types
     ] or [
         (pid, obj) for pid, obj in sorted(pops.items())
-        if obj.get("type") in ("clerks", "clergymen", "bureaucrats")
+        if obj.get("type") in _tm_inst_types
     ]
     if inst_cand:
         inst_pid, inst_obj = rnd.choice(inst_cand[:8])
         law_lines.append(
-            "当地基层经办人物："
+            f"当地基层经办人物（{_tm_blabel}）："
             + _pool_pop_text(inst_pid, inst_obj, ctx, loc, unit=unit, snap=snap)
         )
         inst_ck = (culture_id_to_key(inst_obj.get("culture"))
@@ -11171,8 +11179,12 @@ def _pool_service_data(melted, snap, ctx, rnd, country, cid, data):
     incorp = (sobj or {}).get("incorporation")
     st_incorp = (incorp is None or incorp >= 1)
 
-    # 全部 7 大机构运作实态 (含 0 级民间替代图景、行业专属等级阶梯与未并入州边界)
+    # 官僚体制实态 + 全部 7 大机构运作实态 (含 0 级民间替代图景、行业专属等级阶梯与未并入州边界)
     lead = [f"本次探访之州：{st_zh}" + ("（已并入本土）。" if st_incorp else f"（尚未完全并入本土，并入进度约{round((incorp or 0) * 100)}%）。")]
+    _b_full = _law_guide.render_bureaucracy_card(laws, mode="full", loc=loc)
+    if _b_full:
+        lead.append("【本国官僚体制实态】")
+        lead.append("- " + _b_full)
     lead.append("【本国七大常设机构与现行法律实态】")
     lead.extend(_law_guide.render_all_institutions_block(
         laws, insts, incorporated=st_incorp, loc=loc))
@@ -11186,6 +11198,9 @@ def _pool_service_data(melted, snap, ctx, rnd, country, cid, data):
     wf_tot = sum((o.get("workforce") or 0) for _p, o in sps)
     lit_tot = sum((o.get("num_literate") or 0) for _p, o in sps)
     classroom = [f"记者本次探访{st_zh}。"]
+    _b_compact = _law_guide.render_bureaucracy_card(laws, mode="compact", loc=loc)
+    if _b_compact:
+        classroom.append(_b_compact + "。")
     # 明确带出本州可触及的学务与医卫制度实态, 防止无卫生/无学校时脑补官办医局或公立学校
     classroom.append(_law_guide.render_institution_card(
         "institution_schools", school_law, insts.get("institution_schools", 0),
@@ -11203,14 +11218,25 @@ def _pool_service_data(melted, snap, ctx, rnd, country, cid, data):
     g = gov_wf.get("population_government_workforce")
     if g is not None:
         classroom.append(f"该州政府雇员约{format(int(round(g)), ',')}人。")
-    staff = _pool_pick_pops(pops, classes=("middle_class", "upper_class"),
-                            n=2, rnd=rnd)
+    _b_types, _b_role_label = _law_guide.bureaucracy_staff_profile(laws)
     state_pool = {pid: o for pid, o in sps}
-    staff = (_pool_pick_pops(state_pool, classes=("middle_class", "upper_class"),
-                             n=2, rnd=rnd)
-             or staff)
+    _pref_state = {pid: o for pid, o in state_pool.items() if o.get("type") in _b_types}
+    _pref_all = {pid: o for pid, o in pops.items() if o.get("type") in _b_types}
+    staff = []
+    if _pref_state:
+        staff = _pool_pick_pops(_pref_state, n=1, rnd=rnd)
+    elif _pref_all:
+        staff = _pool_pick_pops(_pref_all, n=1, rnd=rnd)
+    _picked_ids = {pid for pid, _ in staff}
+    _rest_state = {pid: o for pid, o in state_pool.items() if pid not in _picked_ids}
+    _more = (_pool_pick_pops(_rest_state, classes=("middle_class", "upper_class"),
+                             n=max(1, 2 - len(staff)), rnd=rnd)
+             or _pool_pick_pops({pid: o for pid, o in pops.items() if pid not in _picked_ids},
+                                classes=("middle_class", "upper_class"),
+                                n=max(1, 2 - len(staff)), rnd=rnd))
+    staff = (staff + _more)[:2]
     if staff:
-        classroom.append("当地基层公职与教员：")
+        classroom.append(f"当地基层公职与教员（体制代表身份：{_b_role_label}）：")
         for pid, o in staff:
             classroom.append("- " + _pool_pop_text(pid, o, ctx, loc,
                                                    unit=unit, snap=snap))
@@ -11219,7 +11245,7 @@ def _pool_service_data(melted, snap, ctx, rnd, country, cid, data):
     st_ck = (culture_id_to_key(staff[0][1].get("culture"))
              if staff and staff[0][1].get("culture") is not None else None)
     _blk = person_names_block(f"{snap.get('year')}|{cid}|service",
-                              [("基层公职/教员代表", st_ck)],
+                              [(_b_role_label, st_ck)],
                               female_pct=women_law_female_pct(snap.get("women_law")))
     if _blk:
         classroom.append(_blk)
@@ -11251,6 +11277,9 @@ def _pool_service_data(melted, snap, ctx, rnd, country, cid, data):
             "institution_health_system", health_law,
             insts.get("institution_health_system", 0),
             incorporated=st_incorp, compact=True, loc=loc) + "。")
+        _b_grass = _law_guide.render_bureaucracy_card(laws, mode="grassroots", loc=loc)
+        if _b_grass:
+            grassroots.append(_b_grass)
         grassroots.extend(_pool_investment_lines(snap, st_zh, o, "mag_service"))
     else:
         grassroots.append("（当地基层民众记录较简，从容落笔。）")
@@ -15776,6 +15805,9 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
         close_lines.append(_law_guide.render_institution_card(
             "institution_home_affairs", internal, insts.get("institution_home_affairs", 0),
             incorporated=_cs_is_inc, compact=True, loc=loc) + "。")
+        _cs_bur = _law_guide.render_bureaucracy_card(snap.get("active_laws"), mode="justice", loc=loc)
+        if _cs_bur:
+            close_lines.append(_cs_bur)
         close_lines.extend(ev_full)
         if outcome:
             fw_line = f"现行刑法框架：{outcome['framework']}"
@@ -15920,6 +15952,9 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
     justice_lines.append(_law_guide.render_institution_card(
         "institution_home_affairs", internal, insts.get("institution_home_affairs", 0),
         incorporated=_cj_is_inc, compact=True, loc=loc) + "。")
+    _cj_bur = _law_guide.render_bureaucracy_card(snap.get("active_laws"), mode="justice", loc=loc)
+    if _cj_bur:
+        justice_lines.append(_cj_bur)
     justice_lines.extend(ev_full)
     if outcome:
         fw_line = f"现行刑法框架：{outcome['framework']}"
@@ -23246,6 +23281,10 @@ def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
     # ---- 行政 ----
     cover = _admin_cover(melted, ctx, snap, cid, state_ids)
     ab_key, ab_zh, ab_desc = cover["band"]
+    if ab_key == "admin_local":
+        _bur_desc = _law_guide.bureaucracy_admin_local_desc(snap.get("active_laws"))
+        if _bur_desc:
+            ab_desc = _bur_desc
     admin_bits = [f"- {div}情·行政：{state_zh}{ab_zh}，{ab_desc}"]
     if incorp is not None and incorp < 1:
         admin_bits.append(f"该{div}并入进度约{round(incorp * 100)}%，政令多经殖民衙门中转")

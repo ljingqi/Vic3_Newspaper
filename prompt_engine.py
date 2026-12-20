@@ -1154,6 +1154,9 @@ def extract_magazine_signals(
         "has_mil_aftermath_pm": "战地救护与兵器余波" in facts,
         "garrison_tone": garrison_tone,
         "has_law_change": has_law_change,
+        "has_bureaucracy_card": any(
+            t in facts for t in ("官僚体制", "地方公署办事景况", "当朝仕途风气", "地方官署经办风气")
+        ),
         "has_coup_new": bool((data.get("coup") or {}).get("occurred_this_year")) or ("本年政变：" in facts) or ("本年未遂政变：" in facts),
         "coup_outcome": ((data.get("coup") or {}).get("outcome") or ("failed" if "本年未遂政变：" in facts else "succeeded")),
         "has_investment": "投资结果" in facts,
@@ -1336,11 +1339,18 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
             clauses.append("报道本年度新颁与废止法律、统治者活动及执政集团格局，写出庙堂决策如何落到民间")
         else:
             clauses.append("报道统治者活动与执政集团格局，写出庙堂施政取向如何落到民间")
+        if s.get("has_bureaucracy_card"):
+            clauses.append("紧扣现行官僚体制，写出中枢政令经由何种官署与官员班底传达至地方")
         if s.get("has_coup_new"):
             if s.get("coup_outcome") == "failed":
                 clauses.append("紧扣本年挫败的政变企图，写出中枢戒备与朝局整顿对施政风向的牵动")
             else:
                 clauses.append("紧扣本年政变后的中枢改组与权柄易主，写出新执政核心的施政转向")
+    elif article_key == "court_household" and section_key == "household":
+        if base_focus:
+            clauses.append(base_focus)
+        if s.get("has_bureaucracy_card"):
+            clauses.append("将当朝官僚体制下的仕途风气与门庭往来自然化入客厅谈资与子弟前程")
     elif article_key == "court_household" and section_key == "regime":
         if base_focus:
             clauses.append(base_focus)
@@ -1371,7 +1381,10 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
             if s["turmoil_has_pop"]:
                 clauses.append("结合动乱州具体受访劳作者的境遇，写清生计挤压与身份际遇如何把普通人推向街头旗帜")
         elif section_key == "institutions" and s["turmoil_has_pop"]:
-            clauses.append("结合当地基层经办人物与机构投入档位，写出官署或堂区人员在现行法度与民间积怨之间的周旋与吃紧")
+            if s.get("has_bureaucracy_card"):
+                clauses.append("结合现行官僚体制、当地基层经办人物与机构投入档位，写出坐堂官吏或堂区人员在既定法度与民间积怨之间的周旋与吃紧")
+            else:
+                clauses.append("结合当地基层经办人物与机构投入档位，写出官署或堂区人员在现行法度与民间积怨之间的周旋与吃紧")
         elif section_key == "clash" and s["turmoil_has_pop"]:
             clauses.append("交织街头抗争者、守着铺面叹息的生意人、心力交瘁只求温饱的沉默家庭，以及民间分化或邻里守望的复杂众生相")
     elif article_key == "migration_change":
@@ -1433,7 +1446,10 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
         has_s = s.get("service_has_schools", True)
         focus = base_focus
         if section_key == "lead":
-            focus = "依本国七大常设机构（含未设立机构的民间自理格局）与现行法律，写国家治理触角如何自上而下延伸至基层地方"
+            if s.get("has_bureaucracy_card"):
+                focus = "依本国官僚体制与七大常设机构（含未设立机构的民间自理格局），写清谁在坐堂经办以及国家治理触角如何自上而下延伸至基层地方"
+            else:
+                focus = "依本国七大常设机构（含未设立机构的民间自理格局）与现行法律，写国家治理触角如何自上而下延伸至基层地方"
         elif section_key == "classroom":
             if not has_h and has_s:
                 focus = "结合当地识字率、公职雇员与教员，写学堂课堂与地方公署办事窗口的真实运转面貌，以及民间寻医买药的自理格局"
@@ -1457,6 +1473,8 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
                 clauses.append("点出基层医护与官署书吏在既定投入档位下的日常奔忙，以及普通家庭就医办文的真实冷暖")
             else:
                 clauses.append("点出官署书吏与民间街坊在国家公共服务尚未铺开时的日常周旋与冷暖")
+            if s.get("has_bureaucracy_card"):
+                clauses.append("结合现行官僚体制下的公署作风与经办人物身份，写出地方窗口办事的具体气场与礼数")
     else:
         if base_focus:
             clauses.append(base_focus)

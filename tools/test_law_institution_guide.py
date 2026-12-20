@@ -114,7 +114,13 @@ def main():
     for lk, info in gen_laws.items():
         if lk not in OFFICIAL_NAME_EXEMPT:
             scan_text(f"gen[{lk}].name", info.get("name", ""))
-        scan_text(f"gen[{lk}].compact", info.get("compact", ""))
+        for fk in ("compact", "operator", "selection", "mechanism",
+                   "grassroots_feel", "court_feel", "justice_feel",
+                   "admin_local_desc", "staff_role_label"):
+            if info.get(fk):
+                scan_text(f"gen[{lk}].{fk}", info.get(fk, ""))
+        for idx, anc in enumerate(info.get("scene_anchors") or []):
+            scan_text(f"gen[{lk}].anchor[{idx}]", anc)
 
     print("[4] 渲染逻辑与边界行为校验 (法兰西 1836 实景)")
     fr_laws = [
@@ -242,6 +248,51 @@ def main():
     mv_1837 = style.resolve_magazine_voice(sample_raw)
     check("1890年" not in mv_1837 and "1836年" in mv_1837,
           f"1836 杂志基调仍含硬编码 1890年 或缺实际年份: {mv_1837!r}")
+
+    # 5e. 官僚法律 (世袭/任命/选举/军事 + 2 特例) 杂志四维差异化校验
+    print("[6] 官僚法律差异化卡片与杂志板块联动")
+    bur_cases = [
+        ("law_hereditary_bureaucrats", "世袭官僚制", "门第", "aristocrats", "世袭"),
+        ("law_appointed_bureaucrats", "任命官僚制", "考选", "bureaucrats", "考铨"),
+        ("law_elected_bureaucrats", "选举官僚制", "公举", "shopkeepers", "选票"),
+        ("law_military_bureaucrats", "军事官僚", "军官", "officers", "岗哨"),
+        ("law_crownland_diets", "王冠领地议会", "领地", "aristocrats", "古宪"),
+        ("law_communal_administration", "集体参政", "公社", "clerks", "公议簿"),
+    ]
+    seen_full = set()
+    for lk, zh, kw_op, exp_ptype, kw_anchor in bur_cases:
+        full_c = LG.render_bureaucracy_card([lk], mode="full")
+        comp_c = LG.render_bureaucracy_card([lk], mode="compact")
+        gr_c = LG.render_bureaucracy_card([lk], mode="grassroots")
+        ct_c = LG.render_bureaucracy_card([lk], mode="court")
+        ju_c = LG.render_bureaucracy_card([lk], mode="justice")
+        check(zh in full_c and kw_op in full_c and kw_anchor in full_c,
+              f"{lk} full 卡缺关键分化词: {full_c!r}")
+        check(zh in comp_c and zh in gr_c and zh in ct_c and zh in ju_c,
+              f"{lk} 多视角模式渲染缺失")
+        ptypes, rlabel = LG.bureaucracy_staff_profile([lk])
+        check(exp_ptype in ptypes and bool(rlabel), f"{lk} 人员抽样配置异常: {ptypes}, {rlabel}")
+        ad_desc = LG.bureaucracy_admin_local_desc([lk])
+        check(len(ad_desc) >= 12, f"{lk} admin_local_desc 过短: {ad_desc!r}")
+        seen_full.add(full_c)
+    check(len(seen_full) == 6, "6 条官僚法渲染结果应各不相同")
+
+    # 验证《庙堂与门庭》decrees / household 随官僚法分化
+    d_her = dict(sample_raw, active_laws=["law_monarchy", "law_hereditary_bureaucrats"])
+    d_mil = dict(sample_raw, active_laws=["law_monarchy", "law_military_bureaucrats"])
+    dec_her = MAG._facts_decrees({}, d_her)
+    dec_mil = MAG._facts_decrees({}, d_mil)
+    hh_her = MAG._facts_household({"elites": []}, d_her)
+    hh_mil = MAG._facts_household({"elites": []}, d_mil)
+    check("世袭官僚制" in dec_her and "军事官僚" in dec_mil and dec_her != dec_mil,
+          "《政令与朝局》未随官僚法分化")
+    check("门第族谱" in hh_her and "军装勋章" in hh_mil and hh_her != hh_mil,
+          "《大臣之家》未随官僚法分化")
+
+    sig_dec = PE.extract_magazine_signals("court_household", "decrees", d_mil, dec_mil)
+    check(sig_dec["has_bureaucracy_card"] is True, "prompt_engine 未识别 has_bureaucracy_card")
+    br_dec = PE.compose_magazine_brief("court_household", "decrees", sig_dec)["dynamic_brief"]
+    check("官僚体制" in br_dec, f"《政令与朝局》brief 未联动官僚体制: {br_dec}")
 
     print()
     if FAIL:
