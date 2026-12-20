@@ -92,6 +92,66 @@ def main():
         f_txt = journal.render_letters(d, history=[], cfg=cfg)
         check(kw in f_txt, f"{fs} → 命中基调关键词「{kw}」")
 
+    print("[5] 写信人职业州级设施门控（无铁路/无电厂零生成，有设施可正常命中）")
+    no_fac_states = [
+        {"name": "东豪萨兰", "region": "STATE_EAST_HAUSALAND", "facilities": []},
+        {"name": "外豪萨兰", "region": "STATE_OUTER_HAUSALAND", "facilities": []},
+        {"name": "豪萨兰", "region": "STATE_HAUSALAND", "facilities": []},
+        {"name": "博尔努", "region": "STATE_BORNU", "facilities": []},
+    ]
+    leaked_no_fac = []
+    for yr in range(1836, 1936):
+        d = {
+            "year": yr, "player": "索科托", "capital": "索科托", "sol": 7.5,
+            "literacy": "15%", "fiscal": {"balance_pct_gdp": -12.0},
+            "political_movements": [{"name": "传统运动", "support_pct": 20.0}],
+            "trade": {"status": "顺差"}, "states": no_fac_states,
+            "map": {"railways": []},
+        }
+        txt = journal.render_letters(d, history=[], cfg=cfg)
+        for bad in ("铁路站务员", "铁路工务段职工", "电厂值班技工", "电厂老技师",
+                    "电厂检修工", "码头领班", "航运代理", "厂区老技工", "小股东"):
+            if bad in txt:
+                leaked_no_fac.append((yr, bad))
+    check(not leaked_no_fac, f"无设施州 100 年零生成铁路/电厂/码头/厂区/股东职业（泄露={leaked_no_fac[:5]}）")
+
+    full_fac_states = [
+        {"name": "勃兰登堡", "region": "STATE_BRANDENBURG",
+         "facilities": ["railway", "power_plant", "port", "factory"]},
+        {"name": "莱茵兰", "region": "STATE_RHINELAND",
+         "facilities": ["railway", "power_plant", "port", "factory"]},
+        {"name": "西里西亚", "region": "STATE_SILESIA",
+         "facilities": ["railway", "power_plant", "port", "factory"]},
+        {"name": "波美拉尼亚", "region": "STATE_POMERANIA",
+         "facilities": ["railway", "power_plant", "port", "factory"]},
+    ]
+    hit_rail = hit_power = hit_port = False
+    for yr in range(1860, 1930):
+        d = {
+            "year": yr, "player": "普鲁士", "capital": "柏林", "sol": 14.0,
+            "literacy": "75%", "fiscal": {"balance_pct_gdp": -3.0},
+            "political_movements": [{"name": "自由运动", "support_pct": 18.0}],
+            "stock_market": {"exchange_index": 120.0, "companies": [{"name": "克虏伯"}]},
+            "states": full_fac_states,
+        }
+        txt = journal.render_letters(d, history=[], cfg=cfg)
+        if "铁路站务员" in txt or "铁路工务段职工" in txt:
+            hit_rail = True
+        if "电厂值班技工" in txt or "电厂老技师" in txt or "电厂检修工" in txt:
+            hit_power = True
+        if "码头领班" in txt or "航运代理" in txt:
+            hit_port = True
+    check(hit_rail and hit_power and hit_port,
+          f"有设施州可自然命中铁路({hit_rail})/电厂({hit_power})/港口({hit_port})职工")
+
+    for yr in (1842, 1845):
+        rp = os.path.join(ROOT, "output", "索科托", "data", f"raw_{yr}.json")
+        if os.path.isfile(rp):
+            rd = json.load(open(rp, encoding="utf-8"))
+            txt = journal.render_letters(rd, history=[], cfg=cfg)
+            check("铁路站务员" not in txt and "电厂" not in txt,
+                  f"索科托实测 raw_{yr}.json 零铁路站务员与电厂职工")
+
     print(f"\n汇总: 失败 {len(FAIL)} 项")
     sys.exit(1 if FAIL else 0)
 

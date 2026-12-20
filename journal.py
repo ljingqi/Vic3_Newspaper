@@ -8526,6 +8526,77 @@ def _letters_stance_guide(data):
     )
 
 
+def _state_has_facility(st, data, fac):
+    """判定某州(或本国)是否具备指定运营设施，供读者来信等写信人职业门控。"""
+    if not fac:
+        return True
+    if fac == "stock_market":
+        return bool(((data or {}).get("stock_market") or {}).get("companies"))
+    if isinstance(st, dict) and isinstance(st.get("facilities"), list):
+        return fac in st["facilities"]
+    # 未携带 facilities 时的保守回退（只放行可确证的设施）
+    if fac == "railway":
+        rk = st.get("region") if isinstance(st, dict) else None
+        rails = ((data or {}).get("map") or {}).get("railways") or []
+        return bool(rk and rk in rails)
+    if fac == "factory":
+        pol = st.get("pollution") if isinstance(st, dict) else 0
+        return isinstance(pol, (int, float)) and pol >= 5.0
+    return False
+
+
+def _pick_letter_profession(rnd, pool, st, data):
+    """按州级设施门控过滤职业池后确定性抽取 1 项。pool 元素为 (职业名, 必需设施元组)。"""
+    cands = [name for name, reqs in pool
+             if all(_state_has_facility(st, data, r) for r in reqs)]
+    if not cands:
+        cands = [name for name, reqs in pool if not reqs] or [pool[0][0]]
+    return rnd.choice(cands)
+
+
+_LETTER_PROF_L1 = (
+    ("中学教员", ()),
+    ("杂货商号掌柜", ()),
+    ("退休书吏", ()),
+    ("本地律师", ()),
+    ("城厢老读者", ()),
+)
+_LETTER_PROF_L2 = (
+    ("绸缎铺掌柜", ()),
+    ("面包房主妇", ()),
+    ("小学教习", ()),
+    ("织布作坊主", ()),
+    ("集市粮商", ()),
+    ("铁路站务员", ("railway",)),
+    ("电厂值班技工", ("power_plant",)),
+)
+_LETTER_PROF_L3 = (
+    ("退役军官", ()),
+    ("报馆老订户", ()),
+    ("商会书记", ()),
+    ("教区执事", ()),
+    ("厂区老技工", ("factory",)),
+    ("铁路工务段职工", ("railway",)),
+    ("电厂老技师", ("power_plant",)),
+)
+_LETTER_PROF_L4 = (
+    ("乡间医生", ()),
+    ("地方绅商", ()),
+    ("邮局职员", ()),
+    ("小学校长", ()),
+    ("驿道车行掌柜", ()),
+    ("码头领班", ("port",)),
+    ("电厂检修工", ("power_plant",)),
+)
+_LETTER_PROF_L5 = (
+    ("五金行东家", ()),
+    ("地方钱庄管事", ()),
+    ("大宗货栈掌柜", ()),
+    ("小股东", ("stock_market",)),
+    ("航运代理", ("port",)),
+)
+
+
 def render_letters(data, history=None, cfg=None):
     """构建「读者来信」板块事实素材：L1 跨期联动 + L2–L5 异质题材 + L6 编者简复。"""
     data = data or {}
@@ -8549,7 +8620,7 @@ def render_letters(data, history=None, cfg=None):
     # ---- L1: 跨期追问·联动上一期报纸（首年回退本期焦点） ----
     digest = extract_prev_newspaper_digest(data, cfg=cfg, history=history)
     st0 = states_pick[0]
-    w1_prof = rnd.choice(["中学教员", "杂货商号掌柜", "退休书吏", "本地律师", "城厢老读者"])
+    w1_prof = _pick_letter_profession(rnd, _LETTER_PROF_L1, st0, data)
     w1_name = _letter_writer_name(data, "L1", sphere, used_names)
     if digest:
         l1_bits = [f"呼应本报上期《{digest['paper_name']}》{digest['issue_str']}"]
@@ -8596,7 +8667,7 @@ def render_letters(data, history=None, cfg=None):
         l2_bits.append(f"国家财政{'赤字' if bp < 0 else '盈余'}占GDP约{abs(bp):.1f}%")
     if l2_bits:
         st_l2 = states_pick[1]
-        prof_l2 = rnd.choice(["绸缎铺掌柜", "面包房主妇", "小学教习", "铁路站务员", "织布作坊主"])
+        prof_l2 = _pick_letter_profession(rnd, _LETTER_PROF_L2, st_l2, data)
         secondary_cands.append({
             "pool": "L2_livelihood",
             "writer": f"{st_l2['name']}{prof_l2} {_letter_writer_name(data, 'L2', sphere, used_names)}",
@@ -8625,7 +8696,7 @@ def render_letters(data, history=None, cfg=None):
         l3_bits.append(f"国内最大民间思潮为{mv0.get('name') or '政治运动'}（支持度约{mv0.get('support_pct', 0):.1f}%）")
     if l3_bits:
         st_l3 = states_pick[2]
-        prof_l3 = rnd.choice(["退役军官", "报馆老订户", "商会书记", "教区执事", "厂区老技工"])
+        prof_l3 = _pick_letter_profession(rnd, _LETTER_PROF_L3, st_l3, data)
         secondary_cands.append({
             "pool": "L3_politics_scandal",
             "writer": f"{st_l3['name']}{prof_l3} {_letter_writer_name(data, 'L3', sphere, used_names)}",
@@ -8649,7 +8720,7 @@ def render_letters(data, history=None, cfg=None):
             l4_bits.append(f"近期有跨州人口自{m0['origin_state']}流向{m0['target_name']}")
     if not l4_bits:
         l4_bits.append(f"反映{st_l4['name']}道路修缮、学堂席位与街市治安等地方公用事务")
-    prof_l4 = rnd.choice(["乡间医生", "地方绅商", "邮局职员", "码头领班", "小学校长"])
+    prof_l4 = _pick_letter_profession(rnd, _LETTER_PROF_L4, st_l4, data)
     secondary_cands.append({
         "pool": "L4_civic",
         "writer": f"{st_l4['name']}{prof_l4} {_letter_writer_name(data, 'L4', sphere, used_names)}",
@@ -8674,11 +8745,14 @@ def render_letters(data, history=None, cfg=None):
         l5_bits.append(f"本年对外贸易呈{tr['status']}")
     if l5_bits:
         st_l5 = states_pick[1]
-        prof_l5 = rnd.choice(["小股东", "五金行东家", "航运代理", "地方钱庄管事"])
+        prof_l5 = _pick_letter_profession(rnd, _LETTER_PROF_L5, st_l5, data)
+        l5_topic = ("市况商情与小股东议论"
+                    if _state_has_facility(st_l5, data, "stock_market")
+                    else "市况商情与商贾议论")
         secondary_cands.append({
             "pool": "L5_market",
             "writer": f"{st_l5['name']}{prof_l5} {_letter_writer_name(data, 'L5', sphere, used_names)}",
-            "topic": "市况商情与小股东议论",
+            "topic": l5_topic,
             "facts": "；".join(l5_bits),
         })
 

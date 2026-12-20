@@ -5752,6 +5752,20 @@ def _pops_in_state(data, state_id):
             yield obj
         j = end
 
+_STATE_FACTORY_BUILDINGS = frozenset((
+    "building_food_industry", "building_textile_mill",
+    "building_furniture_manufactory", "building_glassworks",
+    "building_tooling_workshop", "building_paper_mill",
+    "building_chemical_plant", "building_synthetics_plant",
+    "building_steel_mill", "building_motor_industry",
+    "building_shipyard", "building_military_shipyard",
+    "building_arms_industry", "building_artillery_foundry",
+    "building_munition_plant", "building_electrics_industry",
+    "building_explosives_factory", "building_automotive_industry",
+    "building_war_machine_industry",
+))
+
+
 def _extract_player_states(data, state_ids, ctx=None, laws=None, insts=None,
                            techs=None):
     """提取玩家每个州的 [州id, 州域名(中文), 主要居民文化(中文)]。
@@ -5810,6 +5824,33 @@ def _extract_player_states(data, state_ids, ctx=None, laws=None, insts=None,
     _sewerage = "modern_sewerage" in (techs or ())
     state_zh = (lambda sid: ctx.state_zh(sid)) if ctx else (
         lambda sid: _state_zh(data, sid))
+    # 州级真实运营设施清单 (供读者来信等身份门控, 避免无铁路/电厂州生成对应职工)
+    fac_by_state = {}
+    try:
+        _b_by_st, _b_tmap, _b_objs = (
+            ctx.buildings_index(state_ids) if ctx is not None
+            else _buildings_index(data, sorted(state_ids))
+        )
+        for _sid in state_ids:
+            _facs = set()
+            for _bid in _b_by_st.get(_sid, ()):
+                _bt = _b_tmap.get(_bid)
+                _bo = _b_objs.get(_bid) or {}
+                if not ((_bo.get("staffing") or 0) > 0 or _bo.get("active")):
+                    continue
+                if _bt == "building_railway":
+                    _facs.add("railway")
+                elif _bt == "building_power_plant":
+                    _facs.add("power_plant")
+                elif _bt == "building_port":
+                    _facs.add("port")
+                elif _bt == "building_university":
+                    _facs.add("university")
+                elif _bt in _STATE_FACTORY_BUILDINGS:
+                    _facs.add("factory")
+            fac_by_state[_sid] = sorted(_facs)
+    except Exception:
+        fac_by_state = {}
     result = []
     for sid in sorted(state_ids):
         sobj = ctx.state_object(sid) if ctx else _state_object(data, sid)
@@ -5830,7 +5871,8 @@ def _extract_player_states(data, state_ids, ctx=None, laws=None, insts=None,
             keys = sorted(hm[rk])
             top = "、".join(zh_map.get(k, k) for k in keys)
         entry = {"id": sid, "name": name or "",
-                 "top_culture": top, "empty": empty}
+                 "top_culture": top, "empty": empty,
+                 "facilities": fac_by_state.get(sid, [])}
         if sobj:
             incorp = sobj.get("incorporation")
             try:
