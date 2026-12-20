@@ -718,7 +718,7 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
         if s["has_stalemate"]:
             line += "；结合战局拉锯或僵持态势与各方战争支持度写清前线相持局面"
         if "战时财政" in (s.get("_war_bk_hint") or ""):
-            line += "；点明本国破产导致军费吃紧与前线攻防战力受挫的影响"
+            line += "；点明本国破产导致军费拮据与前线后勤补给吃紧的掣肘"
         parts.append(line + "。")
     elif key == "diplo":
         items = []

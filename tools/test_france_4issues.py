@@ -135,6 +135,9 @@ def test_bankruptcy_extraction_and_rendering():
           "破产当年缺少强制私有化描写")
     check("建筑现金储备" in ec_new, "经济栏缺少建筑现金储备清空描写")
     check("福利停发" in so_new and "移民" in so_new, "社会栏缺少福利停发与移民冲击描写")
+    for label, txt in (("经济", ec_new), ("政界", po_new), ("社会", so_new), ("战事", wa_new)):
+        for bad in ("-75%", "-95%", "+50%", "-10%", "-100%", "攻防战力", "进攻"):
+            check(bad not in txt, f"破产当年 {label} 不应含游戏数值腔「{bad}」: {txt}")
 
     # 提示词正向信号检查
     sig_ec = pe.extract_newspaper_signals("econ", d_new, {}, ec_new)

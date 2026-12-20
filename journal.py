@@ -2492,7 +2492,7 @@ def render_war(data, history=None):
         bk = data.get("bankruptcy") or {}
         if any(w.get("player_involved") for w in wars):
             if bk.get("declared_this_year"):
-                L.append("- 战时财政冲击：本年度我国宣布国家破产，军费与后勤骤紧，前线部队攻防战力遭受重挫（-75%）")
+                L.append("- 战时财政冲击：本年度我国宣布国家破产，国库拮据，军费拨款与前线粮饷弹药补给骤然吃紧")
             elif bk.get("in_default"):
                 L.append("- 战时财政警讯：国库违约拖累军需补给，前线部队作战能力明显承压")
     return "\n".join(L)
@@ -3444,8 +3444,8 @@ def _fiscal_lines(data):
         when_s = f"于{when}" if when else "本年度"
         lines.append(
             f"- 国家破产：政府{when_s}宣布破产，国债清零的同时清空国家借取的全部建筑现金储备；"
-            "国有建筑被迫开放强制私有化以偿债抵损，新举债利率骤升（+50%），"
-            "市场接入价格传导受阻（-10%），社会福利停发，国家财政信誉遭受重创"
+            "国有建筑被迫开放强制私有化以偿债抵损，新举债利率骤升，"
+            "各地市场价格传导与货流通路受阻，社会福利停发，国家财政信誉遭受重创"
         )
     elif bk.get("in_default"):
         ratio = bk.get("debt_ratio_pct")
@@ -4094,7 +4094,7 @@ def render_politics(data, history=None):
         when = _bankruptcy_date_zh(bk)
         when_s = f"（{when}）" if when else ""
         L.append(f"- 破产引发的政局震荡：本年国家宣布破产{when_s}，大批持股阶层与民众因储备清空而迅速激进化，"
-                 "国有建筑强制私有化引发朝野激烈博弈，且政府行政机构扩编近乎停滞（-95%）")
+                 "国有建筑强制私有化引发朝野激烈博弈，且政府行政机构扩编近乎停滞")
     elif bk.get("in_default"):
         L.append("- 财政违约与政局压力：国库陷入违约危机，朝野围绕减支加税与债务处置展开激烈争论")
     coup_pol = coup_fact_line(data.get("coup"), style="politics")
@@ -4402,7 +4402,7 @@ def render_society(data):
         L.append("- 政治倾向(占总人群比例)：" + "、".join(pol_bits))
     bk = data.get("bankruptcy") or {}
     if bk.get("declared_this_year"):
-        L.append("- 破产对社会民生的冲击：本年国家破产导致社会福利停发（-100%）、对外来移民吸引力大幅下滑（-75%），"
+        L.append("- 破产对社会民生的冲击：本年国家破产导致社会福利停发、对外来移民吸引力骤减，"
                  "民间商号与民众资产受损，街头怨气与激进情绪显著上升")
     # 国教(国家官方宗教)与主流文化(国族): 存档直读自国家对象, 供模型把握社会基调
     religion = data.get("religion")
