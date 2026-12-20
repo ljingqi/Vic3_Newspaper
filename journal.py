@@ -3553,7 +3553,10 @@ def render_econ(data, history=None):
     # 汇率行: 数据存在、非锚定币种(英镑)且开关开启时附加 (1 英镑兑 X 主币 + 较上年升贬)
     # 国家使用英镑或无自定义货币默认回退英镑时，跳过无意义的「1 英镑兑 1.00英镑」
     fx = ((data.get("exchange_rates") or {}).get("rates") or {}).get(unit)
-    if unit != DEFAULT_CURRENCY and fx and fx.get("rate"):
+    _fx_r = fx.get("rate") if isinstance(fx, dict) else None
+    if (unit != DEFAULT_CURRENCY
+            and isinstance(_fx_r, (int, float)) and not isinstance(_fx_r, bool)
+            and math.isfinite(_fx_r) and _fx_r > 0):
         show = True
         try:
             show = load_config().get("fx_show_in_econ", True)
@@ -6735,11 +6738,9 @@ def _normalize_food_security(fs):
 
 def _extract_devastation(devastation=None, state_facts=None):
     """提取州荒废度数值 (0~100): 显式参数优先, 回退 state_facts.devastation, 缺省 0.0。"""
-    if isinstance(devastation, (int, float)):
-        return float(devastation)
-    dv = (state_facts or {}).get("devastation")
-    if isinstance(dv, (int, float)):
-        return float(dv)
+    for cand in (devastation, (state_facts or {}).get("devastation")):
+        if isinstance(cand, (int, float)) and not isinstance(cand, bool) and math.isfinite(cand):
+            return max(0.0, float(cand))
     return 0.0
 
 
@@ -7084,11 +7085,12 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
                 c_segs.append(rnd.choice([
                     f"寻得{pe['d']}续命", f"锅里煮着{pe['d']}", f"勉强分食{pe['d']}",
                 ]))
-            # 极端底线 (同类相食): 仅 severe_starvation + 配置开关 + 赤贫或重荒废低概率解锁
+            # 极端底线 (同类相食): 仅 severe_starvation + 配置开关 + 赤贫或重荒废(>25)低概率解锁
             dev_v = _extract_devastation(devastation, state_facts)
-            if bool(extreme_enabled) and (tier <= 2 or dev_v >= 25):
+            if bool(extreme_enabled) and (tier <= 2 or dev_v > 25):
                 ext_prob = (0.20 if (isinstance(sol, (int, float))
-                                     and sol <= 3 and dev_v >= 25) else 0.12)
+                                     and not isinstance(sol, bool)
+                                     and sol <= 3 and dev_v > 25) else 0.12)
                 if rnd.random() < ext_prob:
                     ee = _crisis_take(_crisis_pool("extreme", "taboo"))
                     if ee:
@@ -7959,6 +7961,31 @@ def render_family(data, style=None):
                 price_bits.append(t)
         if price_bits:
             L.append("- 主要消费品市价：" + "、".join(price_bits) + "。")
+    elif (_normalize_food_security(fi.get("food_security"))[1] >= 1
+          or _extract_devastation(fi.get("devastation"),
+                                  (fi.get("state_flavor") or {}).get("facts")) > 25):
+        if _life_flavor_on():
+            L.extend(_living_flavor_lines(
+                [], year=data.get("year"), religion=fi.get("religion"),
+                sol=fi.get("sol"), culture_key=fi.get("culture_key"),
+                region_key=fi.get("region_key"), region_name=fi.get("region_name"),
+                month=_report_month_of(data.get("date")),
+                tech_keys=data.get("tech_keys"),
+                state_facts=(fi.get("state_flavor") or {}).get("facts"),
+                grouped={}, devastation=fi.get("devastation"),
+                food_security=fi.get("food_security"),
+                seed_key=f"{data.get('year')}|food|family|{region}"))
+        else:
+            L.extend(_food_flavor_lines(
+                [], year=data.get("year"), religion=fi.get("religion"),
+                sol=fi.get("sol"), culture_key=fi.get("culture_key"),
+                region_key=fi.get("region_key"), region_name=fi.get("region_name"),
+                month=_report_month_of(data.get("date")),
+                tech_keys=data.get("tech_keys"),
+                state_facts=(fi.get("state_flavor") or {}).get("facts"),
+                devastation=fi.get("devastation"),
+                food_security=fi.get("food_security"),
+                seed_key=f"{data.get('year')}|food|family|{region}") or [])
     if fi.get("unemployed"):
         L.append("- 工作状况：失业")
     engel = fi.get("engel_coefficient")
@@ -8139,6 +8166,31 @@ def render_peer(data, style=None):
                 price_bits.append(t)
         if price_bits:
             L.append("- 主要消费品市价：" + "、".join(price_bits) + "。")
+    elif (_normalize_food_security(peer.get("food_security"))[1] >= 1
+          or _extract_devastation(peer.get("devastation"),
+                                  (peer.get("state_flavor") or {}).get("facts")) > 25):
+        if _life_flavor_on():
+            L.extend(_living_flavor_lines(
+                [], year=data.get("year"), religion=peer.get("religion"),
+                sol=peer.get("sol"), culture_key=peer.get("culture_key"),
+                region_key=peer.get("region_key"), region_name=peer.get("region_name"),
+                month=_report_month_of(data.get("date")),
+                tech_keys=data.get("tech_keys"),
+                state_facts=(peer.get("state_flavor") or {}).get("facts"),
+                grouped={}, devastation=peer.get("devastation"),
+                food_security=peer.get("food_security"),
+                seed_key=f"{data.get('year')}|food|peer|{region}"))
+        else:
+            L.extend(_food_flavor_lines(
+                [], year=data.get("year"), religion=peer.get("religion"),
+                sol=peer.get("sol"), culture_key=peer.get("culture_key"),
+                region_key=peer.get("region_key"), region_name=peer.get("region_name"),
+                month=_report_month_of(data.get("date")),
+                tech_keys=data.get("tech_keys"),
+                state_facts=(peer.get("state_flavor") or {}).get("facts"),
+                devastation=peer.get("devastation"),
+                food_security=peer.get("food_security"),
+                seed_key=f"{data.get('year')}|food|peer|{region}") or [])
     if peer.get("unemployed"):
         L.append("- 工作状况：失业")
     engel = peer.get("engel_coefficient")
@@ -8277,6 +8329,31 @@ def render_unemployed(data, style=None):
                 price_bits.append(t)
         if price_bits:
             L.append("- 主要消费品市价：" + "、".join(price_bits) + "。")
+    elif (_normalize_food_security(uni.get("food_security"))[1] >= 1
+          or _extract_devastation(uni.get("devastation"),
+                                  (uni.get("state_flavor") or {}).get("facts")) > 25):
+        if _life_flavor_on():
+            L.extend(_living_flavor_lines(
+                [], year=data.get("year"), religion=uni.get("religion"),
+                sol=uni.get("sol"), culture_key=uni.get("culture_key"),
+                region_key=uni.get("region_key"), region_name=uni.get("region_name"),
+                month=_report_month_of(data.get("date")),
+                tech_keys=data.get("tech_keys"),
+                state_facts=(uni.get("state_flavor") or {}).get("facts"),
+                grouped={}, devastation=uni.get("devastation"),
+                food_security=uni.get("food_security"),
+                seed_key=f"{data.get('year')}|food|unemployed|{region}"))
+        else:
+            L.extend(_food_flavor_lines(
+                [], year=data.get("year"), religion=uni.get("religion"),
+                sol=uni.get("sol"), culture_key=uni.get("culture_key"),
+                region_key=uni.get("region_key"), region_name=uni.get("region_name"),
+                month=_report_month_of(data.get("date")),
+                tech_keys=data.get("tech_keys"),
+                state_facts=(uni.get("state_flavor") or {}).get("facts"),
+                devastation=uni.get("devastation"),
+                food_security=uni.get("food_security"),
+                seed_key=f"{data.get('year')}|food|unemployed|{region}") or [])
     if uni.get("unemployed"):
         L.append("- 工作状况：失业")
     engel = uni.get("engel_coefficient")

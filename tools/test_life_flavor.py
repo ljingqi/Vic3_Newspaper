@@ -586,6 +586,12 @@ def main():
           js._food_security_state({"state": "starvation"}), "starvation")
     check("_food_security_state 空字典返回 None",
           js._food_security_state({}), None)
+    check("_food_security_state NaN/bool 安全返回 None",
+          (js._food_security_state({"value": float("nan")}),
+           js._food_security_state({"value": True})), (None, None))
+    check("_extract_devastation bool/NaN 安全返回 0.0",
+          (journal._extract_devastation(True),
+           journal._extract_devastation(float("nan"))), (0.0, 0.0))
 
     print("\n== 15. 荒废度 (>25 / >=50) 衣住行触发与阶层分化 ==")
     crisis_life_kw = re.compile(

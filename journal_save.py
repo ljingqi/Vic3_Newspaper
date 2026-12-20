@@ -5498,7 +5498,8 @@ def _food_security_state(food_obj):
     if isinstance(st, str) and st:
         return st
     val = food_obj.get("value")
-    if not isinstance(val, (int, float)):
+    if (not isinstance(val, (int, float)) or isinstance(val, bool)
+            or not math.isfinite(val)):
         return None
     if val < 0.2:
         return "severe_starvation"
@@ -5869,7 +5870,8 @@ def _extract_player_states(data, state_ids, ctx=None, laws=None, insts=None,
             for _bid in _b_by_st.get(_sid, ()):
                 _bt = _b_tmap.get(_bid)
                 _bo = _b_objs.get(_bid) or {}
-                if not ((_bo.get("staffing") or 0) > 0 or _bo.get("active")):
+                _stf = _bo.get("staffing")
+                if not (isinstance(_stf, (int, float)) and not isinstance(_stf, bool) and _stf > 0):
                     continue
                 if _bt == "building_railway":
                     _facs.add("railway")
@@ -6205,7 +6207,8 @@ def _split_state_zh_map(data):
                     continue
                 owner = (sobj or {}).get("country")
                 owner_zh = names.get(owner) if owner is not None else None
-                if not owner_zh or owner_zh == base:
+                if (not owner_zh or owner_zh == base
+                        or base.startswith(owner_zh) or "属" in base):
                     continue
                 out[sid] = (f"{owner_zh}{base}" if "属" in owner_zh
                             else f"{owner_zh}属{base}")
