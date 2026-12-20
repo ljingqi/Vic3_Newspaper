@@ -1,0 +1,984 @@
+{
+  "_meta": {
+    "note": "荒废度危机衣/住/行素材库 (2026-12): 当地荒废度 > 25 (devastated) 或 >= 50 (devastated_heavy) 时触发，按档位与生态圈分槽混排，区分贫户与落难富户。",
+    "conventions": "① 名词短语绝不含逗号且须以 _LIFE_SLOT_TAILS 尾字收尾; ② 长描述一律写成带动词/处所起首的完整小句; ③ T4+ 富户条目绝不含 _LIFE_HIGH_TIER_FORBID 赤贫词根; ④ 禁用四位年份与酒字(免穆斯林忌口冲突)。"
+  },
+  "generic": {
+    "wear": [
+      {
+        "d": "补丁叠补丁沾满灰尘的破旧粗衣",
+        "b": "破衣",
+        "w": 5,
+        "tier_max": 3,
+        "requires": "devastated"
+      },
+      {
+        "d": "用粗麻粮袋挖洞改裁的套头短褂",
+        "b": "麻袋褂",
+        "w": 4,
+        "tier_max": 2,
+        "requires": "devastated"
+      },
+      {
+        "d": "拾自战场的褪色残破旧军大衣",
+        "b": "旧军衣",
+        "w": 5,
+        "tier_max": 3,
+        "requires": "devastated"
+      },
+      {
+        "d": "袖口烧焦沾着烟灰的残破旧袄",
+        "b": "焦袄",
+        "w": 4,
+        "tier_max": 3,
+        "requires": "devastated_heavy"
+      },
+      {
+        "d": "拿旧油布与破粗布拼缝的防雨短衫",
+        "b": "油布衫",
+        "w": 4,
+        "tier_max": 3,
+        "requires": "devastated"
+      },
+      {
+        "d": "衣衫褴褛、肩肘皆用麻线胡乱缝补，几难蔽体",
+        "b": "褴褛",
+        "w": 4,
+        "tier_max": 2,
+        "requires": "devastated_heavy"
+      },
+      {
+        "d": "典当新装后仅剩的磨毛旧呢大衣",
+        "b": "旧呢大衣",
+        "w": 5,
+        "tier": 4,
+        "requires": "devastated"
+      },
+      {
+        "d": "袖襟起毛却仍熨烫齐整的旧式礼服",
+        "b": "旧礼服",
+        "w": 4,
+        "tier": 4,
+        "requires": "devastated"
+      },
+      {
+        "d": "沾满尘灰临时翻出应急的旧毛呢外套",
+        "b": "应急外套",
+        "w": 4,
+        "tier": 4,
+        "requires": "devastated_heavy"
+      },
+      {
+        "d": "衣橱遭兵火焚毁，如今只轮换穿两件洗得发白的旧长袍",
+        "b": "旧袍",
+        "w": 4,
+        "tier": 4,
+        "requires": "devastated_heavy"
+      }
+    ],
+    "feet": [
+      {
+        "d": "用草绳反复捆紧鞋底的裂口旧皮鞋",
+        "b": "绑旧鞋",
+        "w": 5,
+        "tier_max": 3,
+        "requires": "devastated"
+      },
+      {
+        "d": "裹着厚破布条的磨损旧军靴",
+        "b": "旧军靴",
+        "w": 5,
+        "tier_max": 3,
+        "requires": "devastated"
+      },
+      {
+        "d": "拿麻布与旧毡层层缠紧的包脚布",
+        "b": "包脚布",
+        "w": 4,
+        "tier_max": 2,
+        "requires": "devastated_heavy"
+      },
+      {
+        "d": "钉了数层铁掌磨穿鞋帮的破旧工靴",
+        "b": "破工靴",
+        "w": 4,
+        "tier_max": 3,
+        "requires": "devastated"
+      },
+      {
+        "d": "鞋底早已开胶脱落，只靠几圈细麻绳勉强绑在脚上",
+        "b": "开胶鞋",
+        "w": 4,
+        "tier_max": 2,
+        "requires": "devastated_heavy"
+      },
+      {
+        "d": "鞋跟磨偏多处修补的旧皮靴",
+        "b": "修补皮靴",
+        "w": 5,
+        "tier": 4,
+        "requires": "devastated"
+      },
+      {
+        "d": "沾满灰泥的旧式系带短靴",
+        "b": "灰泥短靴",
+        "w": 4,
+        "tier": 4,
+        "requires": "devastated"
+      },
+      {
+        "d": "鞋铺早已歇业，脚上仍穿着战前留下的磨旧皮鞋",
+        "b": "战前皮鞋",
+        "w": 4,
+        "tier": 4,
+        "requires": "devastated_heavy"
+      }
+    ],
+    "warm": [
+      {
+        "d": "从军营残墟捡来的破孔粗毛军毯",
+        "b": "破军毯",
+        "w": 5,
+        "tier_max": 3,
+        "season": "winter",
+        "requires": "devastated"
+      },
+      {
+        "d": "油布与破棉絮缝凑的防风旧披肩",
+        "b": "油布披肩",
+        "w": 4,
+        "tier_max": 3,
+        "season": "winter",
+        "requires": "devastated"
+      },
+      {
+        "d": "剪开旧麻袋塞进干草缝制的粗厚棉袄",
+        "b": "草絮棉袄",
+        "w": 4,
+        "tier_max": 2,
+        "season": "winter",
+        "requires": "devastated_heavy"
+      },
+      {
+        "d": "冬日里把破旧毡毯裹在肩头，再用麻绳扎紧御寒",
+        "b": "裹毡毯",
+        "w": 4,
+        "tier_max": 3,
+        "season": "winter",
+        "requires": "devastated"
+      },
+      {
+        "d": "典当貂裘后留作御寒的旧羊皮大氅",
+        "b": "旧皮大氅",
+        "w": 5,
+        "tier": 4,
+        "season": "winter",
+        "requires": "devastated"
+      },
+      {
+        "d": "领口磨秃却仍厚实的旧毛呢大衣",
+        "b": "磨毛大衣",
+        "w": 4,
+        "tier": 4,
+        "season": "winter",
+        "requires": "devastated"
+      },
+      {
+        "d": "冬日里添穿两层旧毛衣再罩一件褪色斗篷抵御寒风",
+        "b": "旧斗篷",
+        "w": 4,
+        "tier": 4,
+        "season": "winter",
+        "requires": "devastated_heavy"
+      }
+    ],
+    "dwelling": [
+      {
+        "d": "一家子挤在塌了半边墙、用木板勉强支住的残破砖屋里",
+        "b": "残砖屋",
+        "w": 5,
+        "tier_max": 3,
+        "requires": "devastated"
+      },
+      {
+        "d": "焦木与碎瓦砾搭成的临时窝棚",
+        "b": "瓦砾棚",
+        "w": 5,
+        "tier_max": 2,
+        "requires": "devastated_heavy"
+      },
+      {
+        "d": "一家子与街坊合挤在阴暗潮湿的地下室里避炮火",
+        "b": "避难地下室",
+        "w": 5,
+        "tier_max": 3,
+        "requires": [
+          "devastated",
+          "urban"
+        ]
+      },
+      {
+        "d": "一家子借宿在挤满难民的残破货仓或礼拜堂大殿里",
+        "b": "难民货仓",
+        "w": 4,
+        "tier_max": 3,
+        "requires": [
+          "devastated",
+          "urban"
+        ]
+      },
+      {
+        "d": "屋顶被炮火掀去大半，只拉着几张油布勉强挡风遮雨",
+        "b": "油布残顶",
+        "w": 5,
+        "tier_max": 3,
+        "requires": "devastated"
+      },
+      {
+        "d": "断壁残垣之间搭起的简陋木板棚",
+        "b": "木板棚",
+        "w": 4,
+        "tier_max": 2,
+        "requires": "devastated_heavy"
+      },
+      {
+        "d": "住在窗玻璃震碎、拿木板和油布封死的砖石宅邸里",
+        "b": "碎窗宅邸",
+        "w": 5,
+        "tier": 4,
+        "requires": "devastated"
+      },
+      {
+        "d": "楼上残破难居，夜间全家躲进厚壁地窖避炮火",
+        "b": "厚壁地窖",
+        "w": 5,
+        "tier": 4,
+        "requires": "devastated_heavy"
+      },
+      {
+        "d": "老宅偏院被战火焚毁，一家子只得退守尚存的主楼两间房",
+        "b": "残宅主楼",
+        "w": 4,
+        "tier": 4,
+        "requires": "devastated"
+      },
+      {
+        "d": "宅院高墙坍塌一角，院门日夜落栓以防流兵闯入",
+        "b": "塌墙宅院",
+        "w": 4,
+        "tier": 4,
+        "requires": "devastated"
+      }
+    ],
+    "heat": [
+      {
+        "d": "冷天拆了破门板和断腿家具，在铁桶里生火御寒",
+        "b": "拆家具烧",
+        "w": 5,
+        "tier_max": 3,
+        "season": "winter",
+        "requires": "devastated"
+      },
+      {
+        "d": "瓦砾间垒起的简易铁皮火炉",
+        "b": "铁皮火炉",
+        "w": 5,
+        "tier_max": 3,
+        "season": "winter",
+        "requires": "devastated"
+      },
+      {
+        "d": "煤炭早已断供，入冬只捡废墟里的焦木碎梁烧火取暖",
+        "b": "烧焦木",
+        "w": 5,
+        "tier_max": 3,
+        "season": "winter",
+        "requires": "devastated_heavy"
+      },
+      {
+        "d": "暖气与煤道尽断，全靠在壁炉里烧拆下的旧书和木匣取暖",
+        "b": "烧旧书",
+        "w": 5,
+        "tier": 4,
+        "season": "winter",
+        "requires": "devastated"
+      },
+      {
+        "d": "家中只余一间小室生着炭火盆，入冬全家都挤在炉边过夜",
+        "b": "单室炭盆",
+        "w": 4,
+        "tier": 4,
+        "season": "winter",
+        "requires": "devastated"
+      },
+      {
+        "d": "城中燃料断绝，严寒夜里只能多盖几层厚毡靠体温熬过",
+        "b": "无火熬冬",
+        "w": 4,
+        "tier_max": 2,
+        "season": "winter",
+        "requires": "devastated_heavy"
+      }
+    ],
+    "light": [
+      {
+        "d": "废油布捻子蘸残油的暗油灯",
+        "b": "废油暗灯",
+        "w": 5,
+        "tier_max": 3,
+        "requires": "devastated"
+      },
+      {
+        "d": "夜里怕招炮火与溃兵，大多摸黑不敢点灯",
+        "b": "摸黑避火",
+        "w": 5,
+        "requires": "devastated_heavy"
+      },
+      {
+        "d": "入夜点起半截舍不得多烧的暗淡牛油残烛",
+        "b": "牛油残烛",
+        "w": 4,
+        "tier_max": 3,
+        "requires": "devastated"
+      },
+      {
+        "d": "全城断电断气，夜里只点省着用的半截蜡烛",
+        "b": "断电残烛",
+        "w": 5,
+        "tier": 4,
+        "requires": [
+          "devastated",
+          "urban"
+        ]
+      },
+      {
+        "d": "煤油早已断货，入夜只在厚窗帘后点一盏微弱旧油灯",
+        "b": "掩窗油灯",
+        "w": 5,
+        "tier": 4,
+        "requires": "devastated"
+      },
+      {
+        "d": "窗户用黑布遮得严严实实，屋里仅靠一星炉火微光视物",
+        "b": "炉火微光",
+        "w": 4,
+        "requires": "devastated_heavy"
+      }
+    ],
+    "furnish": [
+      {
+        "d": "墙上满是弹孔与火熏焦痕，家什早已砸毁或变卖换粮",
+        "b": "弹孔焦痕",
+        "w": 5,
+        "requires": "devastated"
+      },
+      {
+        "d": "地上只铺着捡来的破草席和几口熏黑铁锅",
+        "b": "破席焦锅",
+        "w": 5,
+        "tier_max": 3,
+        "requires": "devastated_heavy"
+      },
+      {
+        "d": "屋里家当大多失于战火，只剩几块砖头支起的破木板当床",
+        "b": "砖支木板",
+        "w": 4,
+        "tier_max": 2,
+        "requires": "devastated"
+      },
+      {
+        "d": "屋里摆着几个随身逃难背回的旧包袱和缺口陶罐",
+        "b": "逃难包袱",
+        "w": 4,
+        "tier_max": 3,
+        "requires": "devastated"
+      },
+      {
+        "d": "屋里空荡大半，只剩一两件搬不动的残破木柜和几只皮箱",
+        "b": "残柜皮箱",
+        "w": 5,
+        "tier": 4,
+        "requires": "devastated"
+      },
+      {
+        "d": "细软银器早已典当或转移，厅堂里满是震落的灰泥与碎玻璃",
+        "b": "震落灰泥",
+        "w": 4,
+        "tier": 4,
+        "requires": "devastated_heavy"
+      },
+      {
+        "d": "桌上堆着干粮袋与急救纱布，随时准备收拾细软避难",
+        "b": "应急包袱",
+        "w": 4,
+        "tier": 4,
+        "requires": "devastated"
+      }
+    ],
+    "near": [
+      {
+        "d": "绕开被炸塌的桥头与焦土街巷，贴墙快步穿行",
+        "b": "绕焦土",
+        "w": 5,
+        "requires": "devastated"
+      },
+      {
+        "d": "躲避游荡的溃兵与宵禁哨卡，专挑小巷小路走",
+        "b": "避溃兵",
+        "w": 5,
+        "requires": [
+          "devastated",
+          "urban"
+        ]
+      },
+      {
+        "d": "推着吱呀作响的独轮木车在废墟间寻水换粮",
+        "b": "推独轮车",
+        "w": 5,
+        "tier_max": 3,
+        "requires": "devastated"
+      },
+      {
+        "d": "沿焦黑弹坑与倒塌电线杆边缘小心步行",
+        "b": "绕弹坑",
+        "w": 4,
+        "requires": "devastated_heavy"
+      },
+      {
+        "d": "车马已被军方征用，只得徒步绕过布满瓦砾的街道",
+        "b": "征车徒步",
+        "w": 5,
+        "tier": 4,
+        "requires": "devastated"
+      },
+      {
+        "d": "天黑前便匆匆赶回深宅闭门，绝不在宵禁后涉足街面",
+        "b": "避宵禁",
+        "w": 4,
+        "tier": 4,
+        "requires": "devastated"
+      }
+    ],
+    "far": [
+      {
+        "d": "推着满载残破家当的手推板车随难民流徒步外逃",
+        "b": "板车逃难",
+        "w": 5,
+        "tier_max": 3,
+        "requires": "devastated"
+      },
+      {
+        "d": "铁路桥涵被毁停运，只得沿着铁轨路基步行绕道",
+        "b": "毁铁步行",
+        "w": 5,
+        "requires": [
+          "devastated",
+          "rail"
+        ]
+      },
+      {
+        "d": "在军用辎重车队与拥挤难民船的夹缝里辗转借道",
+        "b": "难民船",
+        "w": 4,
+        "requires": [
+          "devastated",
+          "river"
+        ]
+      },
+      {
+        "d": "避开大路盘查与交火区，昼伏夜出沿乡间小径跋涉",
+        "b": "昼伏夜出",
+        "w": 5,
+        "tier_max": 3,
+        "requires": "devastated_heavy"
+      },
+      {
+        "d": "高价雇佣带武装护卫的马车，绕开交火地段仓促迁避",
+        "b": "武装马车",
+        "w": 5,
+        "tier": 4,
+        "requires": "devastated"
+      },
+      {
+        "d": "托关系挤上运兵与撤侨的末班轮船或闷罐车离境",
+        "b": "末班车船",
+        "w": 4,
+        "tier": 4,
+        "requires": "devastated_heavy"
+      }
+    ]
+  },
+  "zones": {
+    "east_asia_rice": {
+      "wear": [
+        {
+          "d": "洗得发白满是烟熏焦痕的破旧粗布短褂",
+          "b": "焦短褂",
+          "w": 4,
+          "tier_max": 3,
+          "requires": "devastated"
+        },
+        {
+          "d": "家产毁于兵燹，如今只穿一件旧青布长衫应急",
+          "b": "旧长衫",
+          "w": 4,
+          "tier": 4,
+          "requires": "devastated"
+        }
+      ],
+      "feet": [
+        {
+          "d": "麻绳勒紧脚踝的磨损破布鞋",
+          "b": "绑布鞋",
+          "w": 4,
+          "tier_max": 3,
+          "requires": "devastated"
+        },
+        {
+          "d": "溅满泥灰多处打掌的旧缎面布靴",
+          "b": "旧布靴",
+          "w": 4,
+          "tier": 4,
+          "requires": "devastated"
+        }
+      ],
+      "dwelling": [
+        {
+          "d": "一家子暂避在断壁残垣的破祠堂里过夜",
+          "b": "破祠堂",
+          "w": 5,
+          "tier_max": 3,
+          "requires": "devastated"
+        },
+        {
+          "d": "沿城墙根用竹席和焦木片搭起的矮窝棚",
+          "b": "竹席焦棚",
+          "w": 5,
+          "tier_max": 2,
+          "requires": "devastated_heavy"
+        },
+        {
+          "d": "大宅门楼坍塌半边，全家退居后院尚存的砖瓦偏房",
+          "b": "残宅偏房",
+          "w": 4,
+          "tier": 4,
+          "requires": "devastated"
+        }
+      ],
+      "heat": [
+        {
+          "d": "冷天拆了塌墙木椽与破门槛，在瓦盆里煨火御寒",
+          "b": "瓦盆烧椽",
+          "w": 4,
+          "tier_max": 3,
+          "season": "winter",
+          "requires": "devastated"
+        }
+      ],
+      "near": [
+        {
+          "d": "推着吱呀作响的鸡公车绕过兵火烧毁的街市",
+          "b": "鸡公车",
+          "w": 5,
+          "tier_max": 3,
+          "requires": "devastated"
+        }
+      ],
+      "far": [
+        {
+          "d": "一家老小推着鸡公车挑着箩筐沿官道逃荒避兵",
+          "b": "挑筐逃荒",
+          "w": 5,
+          "tier_max": 3,
+          "requires": "devastated"
+        },
+        {
+          "d": "雇一艘小乌篷船趁夜沿河汊绕过战区卡口",
+          "b": "夜船绕卡",
+          "w": 4,
+          "requires": [
+            "devastated",
+            "river"
+          ]
+        }
+      ]
+    },
+    "generic_tropical": {
+      "wear": [
+        {
+          "d": "被兵火烟尘熏黑裂口的破旧粗棉布袍",
+          "b": "焦棉袍",
+          "w": 5,
+          "tier_max": 3,
+          "requires": "devastated"
+        },
+        {
+          "d": "染坊与织机停摆，身上只披一块磨薄褪色的旧长布巾",
+          "b": "旧布巾",
+          "w": 4,
+          "tier_max": 2,
+          "requires": "devastated_heavy"
+        },
+        {
+          "d": "锦缎早已典当换粮，如今只穿一件旧白棉长袍体面出入",
+          "b": "旧白长袍",
+          "w": 4,
+          "tier": 4,
+          "requires": "devastated"
+        }
+      ],
+      "feet": [
+        {
+          "d": "生皮绳反复系紧鞋带的破旧皮凉鞋",
+          "b": "绑皮凉鞋",
+          "w": 5,
+          "tier_max": 3,
+          "requires": "devastated"
+        },
+        {
+          "d": "鞋面磨裂却仍修补着穿的旧软皮履",
+          "b": "修软皮履",
+          "w": 4,
+          "tier": 4,
+          "requires": "devastated"
+        }
+      ],
+      "dwelling": [
+        {
+          "d": "墙体坍塌半截、屋顶盖着焦黑棕榈叶的残破土墙屋",
+          "b": "残棕榈屋",
+          "w": 5,
+          "tier_max": 3,
+          "requires": "devastated"
+        },
+        {
+          "d": "一家子暂栖在焚毁村落边缘用树枝和破布搭起的临时窝棚",
+          "b": "枝布窝棚",
+          "w": 5,
+          "tier_max": 2,
+          "requires": "devastated_heavy"
+        },
+        {
+          "d": "院墙轰塌一角，一家人日夜紧守尚存的泥砖平顶大屋",
+          "b": "残院大屋",
+          "w": 4,
+          "tier": 4,
+          "requires": "devastated"
+        }
+      ],
+      "furnish": [
+        {
+          "d": "屋里粮缸早已砸碎见底，地上只剩几张破编席和焦黑陶锅",
+          "b": "碎粮缸",
+          "w": 5,
+          "tier_max": 3,
+          "requires": "devastated"
+        }
+      ],
+      "near": [
+        {
+          "d": "顶着残破陶罐绕过烧焦的村口去远井挑水",
+          "b": "绕村挑水",
+          "w": 5,
+          "tier_max": 3,
+          "requires": "devastated"
+        }
+      ],
+      "far": [
+        {
+          "d": "一家人头顶包袱沿灌木小径避开大路兵马流徙他乡",
+          "b": "林径流徙",
+          "w": 5,
+          "tier_max": 3,
+          "requires": "devastated"
+        },
+        {
+          "d": "雇武装驼队或护卫马队绕过劫掠路段仓促转移",
+          "b": "武装驼队",
+          "w": 4,
+          "tier": 4,
+          "requires": "devastated"
+        }
+      ]
+    },
+    "steppe_central_asia": {
+      "wear": [
+        {
+          "d": "破孔缝着碎毡片的旧羊皮短袄",
+          "b": "破毡皮袄",
+          "w": 5,
+          "tier_max": 3,
+          "requires": "devastated"
+        },
+        {
+          "d": "战乱断市，身上仍穿着袖口磨秃的旧锦缎长袍",
+          "b": "磨旧长袍",
+          "w": 4,
+          "tier": 4,
+          "requires": "devastated"
+        }
+      ],
+      "dwelling": [
+        {
+          "d": "一家子挤在毡布破洞、拿破毯勉强堵风的残破毡帐里",
+          "b": "破洞毡帐",
+          "w": 5,
+          "tier_max": 3,
+          "requires": "devastated"
+        },
+        {
+          "d": "半塌的砖石商队驿栈残院里搭起临时避风棚",
+          "b": "残驿避风",
+          "w": 4,
+          "tier_max": 3,
+          "requires": "devastated_heavy"
+        },
+        {
+          "d": "庭院外墙遭炮火崩塌，全家缩居内院尚完好的厚墙砖房",
+          "b": "内院砖房",
+          "w": 4,
+          "tier": 4,
+          "requires": "devastated"
+        }
+      ],
+      "heat": [
+        {
+          "d": "牲畜大损牛粪断绝，入冬只掘枯灌木根在铁盆里煨火",
+          "b": "烧灌木根",
+          "w": 5,
+          "tier_max": 3,
+          "season": "winter",
+          "requires": "devastated"
+        }
+      ],
+      "far": [
+        {
+          "d": "赶着仅存的几头瘦畜避开兵燹草场仓皇转场",
+          "b": "避兵转场",
+          "w": 5,
+          "tier_max": 3,
+          "requires": "devastated"
+        }
+      ]
+    },
+    "generic_boreal": {
+      "wear": [
+        {
+          "d": "补丁累累、内里棉絮结块的旧厚棉大衣",
+          "b": "破棉大衣",
+          "w": 5,
+          "tier_max": 3,
+          "requires": "devastated"
+        }
+      ],
+      "warm": [
+        {
+          "d": "炮火寒冬里把破军毯与旧兽皮叠裹在身御寒",
+          "b": "叠裹兽皮",
+          "w": 5,
+          "tier_max": 3,
+          "season": "winter",
+          "requires": "devastated"
+        },
+        {
+          "d": "毛皮商号停业，入冬仍披着多处缝补的旧狐皮大氅",
+          "b": "补狐皮氅",
+          "w": 4,
+          "tier": 4,
+          "season": "winter",
+          "requires": "devastated"
+        }
+      ],
+      "dwelling": [
+        {
+          "d": "圆木墙炸塌一侧、用雪块和废木板堵风的残破木屋",
+          "b": "残木雪屋",
+          "w": 5,
+          "tier_max": 3,
+          "requires": "devastated"
+        },
+        {
+          "d": "严寒战乱下，几户人家并进一间尚存火炉的地下防寒室",
+          "b": "合挤寒室",
+          "w": 5,
+          "tier_max": 3,
+          "requires": "devastated_heavy"
+        },
+        {
+          "d": "窗棂震碎寒风灌屋，全家只封住一间暖室围炉度日",
+          "b": "封窗暖室",
+          "w": 4,
+          "tier": 4,
+          "requires": "devastated"
+        }
+      ],
+      "heat": [
+        {
+          "d": "暖气冻裂停供，全靠拆下空屋木地板烧壁炉取暖",
+          "b": "拆地板烧",
+          "w": 5,
+          "tier": 4,
+          "season": "winter",
+          "requires": "devastated"
+        }
+      ],
+      "far": [
+        {
+          "d": "拉着满载零星家当的手拖雪橇沿冰冻雪径外逃",
+          "b": "雪橇外逃",
+          "w": 5,
+          "tier_max": 3,
+          "requires": "devastated"
+        }
+      ]
+    },
+    "volga_rye_wheat": {
+      "dwelling": [
+        {
+          "d": "一家子挤在半塌砖墙下、靠一只熏黑铁皮小炉熬过战火冬夜",
+          "b": "铁炉残墙",
+          "w": 5,
+          "tier_max": 3,
+          "requires": "devastated"
+        },
+        {
+          "d": "临街窗扇尽碎，木板钉死后全家退居内室避寒避火",
+          "b": "钉窗内室",
+          "w": 4,
+          "tier": 4,
+          "requires": "devastated"
+        }
+      ],
+      "heat": [
+        {
+          "d": "燃煤与劈柴断供，冷天拆了旧木栅栏塞进铁皮炉里烧火",
+          "b": "烧木栅栏",
+          "w": 5,
+          "tier_max": 3,
+          "season": "winter",
+          "requires": "devastated"
+        }
+      ],
+      "far": [
+        {
+          "d": "拖着简易木爬犁或手推车随流民沿大路外迁",
+          "b": "爬犁外迁",
+          "w": 5,
+          "tier_max": 3,
+          "requires": "devastated"
+        }
+      ]
+    },
+    "generic_temperate": {
+      "dwelling": [
+        {
+          "d": "一家子暂避在满是弹痕、窗格钉满木板的残破排屋底层",
+          "b": "残破排屋",
+          "w": 5,
+          "tier_max": 3,
+          "requires": [
+            "devastated",
+            "urban"
+          ]
+        },
+        {
+          "d": "顶楼被炮弹掀翻，一家子携家当搬进潮湿砖砌地下室",
+          "b": "砖砌地室",
+          "w": 5,
+          "tier_max": 3,
+          "requires": [
+            "devastated_heavy",
+            "urban"
+          ]
+        },
+        {
+          "d": "洋楼玻璃尽碎，门厅堆起沙袋挡片以防流弹",
+          "b": "沙袋洋楼",
+          "w": 5,
+          "tier": 4,
+          "requires": [
+            "devastated",
+            "urban"
+          ]
+        }
+      ],
+      "heat": [
+        {
+          "d": "煤气与煤炭配给断绝，冷天把劈碎的旧木箱塞进小铁炉烧火",
+          "b": "烧旧木箱",
+          "w": 5,
+          "tier_max": 3,
+          "season": "winter",
+          "requires": "devastated"
+        }
+      ],
+      "near": [
+        {
+          "d": "避开拉着铁丝网和路障的大街，绕行残垣断壁间的小道",
+          "b": "绕路障",
+          "w": 5,
+          "requires": [
+            "devastated",
+            "urban"
+          ]
+        }
+      ]
+    },
+    "mesoamerica_maize": {
+      "dwelling": [
+        {
+          "d": "一家子栖身在震裂半塌、临时盖着破油布的残破砖石矮屋里",
+          "b": "残破矮屋",
+          "w": 5,
+          "tier_max": 3,
+          "requires": "devastated"
+        },
+        {
+          "d": "宅院外廊毁于炮火，全家闭门缩居厚壁内院",
+          "b": "厚壁内院",
+          "w": 4,
+          "tier": 4,
+          "requires": "devastated"
+        }
+      ],
+      "far": [
+        {
+          "d": "一家人背负零星包袱沿山间小路避开大路兵马迁徙",
+          "b": "山径避兵",
+          "w": 5,
+          "tier_max": 3,
+          "requires": "devastated"
+        }
+      ]
+    },
+    "caribbean_tropical": {
+      "dwelling": [
+        {
+          "d": "屋顶被炮火与风暴掀毁，只架着焦黑木板与油布勉强遮雨",
+          "b": "掀顶残屋",
+          "w": 5,
+          "tier_max": 3,
+          "requires": "devastated"
+        },
+        {
+          "d": "临海石宅百叶窗尽毁，拿厚木板封死后全家守在内厅",
+          "b": "封窗石宅",
+          "w": 4,
+          "tier": 4,
+          "requires": "devastated"
+        }
+      ],
+      "far": [
+        {
+          "d": "趁夜挤上拥挤小帆船绕开封锁港口向外岛逃难",
+          "b": "夜船逃难",
+          "w": 5,
+          "requires": [
+            "devastated",
+            "river"
+          ]
+        }
+      ]
+    }
+  }
+}

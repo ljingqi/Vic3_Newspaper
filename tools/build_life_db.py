@@ -17,6 +17,8 @@ sys.path.insert(0, ROOT)
 
 SRC_DIR = os.path.join(ROOT, "data", "life_src")
 OUT_PATH = os.path.join(ROOT, "data", "life_cuisine.json")
+CRISIS_SRC_PATH = os.path.join(SRC_DIR, "crisis_life.json")
+CRISIS_OUT_PATH = os.path.join(ROOT, "data", "life_crisis.json")
 
 SLOTS = ("wear", "feet", "warm", "dwelling", "heat", "light", "furnish", "near", "far")
 ALLOWED_FIELDS = {
@@ -57,6 +59,10 @@ EXTRA_SIGNALS = {
     "rail_electric": "州内已通电气化铁路",
     "elec_grid": "电网可用 (已研发发电且城镇/电铁/篮含电力)",
     "modern_era": "现代工业时代 (钢架建筑/发电/内燃机至少研发其二)",
+    "devastated": "州荒废度超过 25 (devastation > 25): 战乱/焦土/废墟状态",
+    "devastated_heavy": "州荒废度达 50 以上 (devastation >= 50): 近乎废墟重度荒废",
+    "food_starving": "人群处于饥饿状态 (starvation / severe_starvation)",
+    "food_severe_starvation": "人群处于最严重饥饿状态 (severe_starvation)",
 }
 
 EXTRA_TECH_NOTES = {
@@ -190,7 +196,7 @@ def build_db():
     cultures = {}
     errs = []
     for fn in sorted(os.listdir(SRC_DIR)):
-        if not fn.endswith(".json") or fn == "_meta.json":
+        if not fn.endswith(".json") or fn in ("_meta.json", "crisis_life.json"):
             continue
         p = os.path.join(SRC_DIR, fn)
         with open(p, encoding="utf-8") as fp:
@@ -240,6 +246,63 @@ def build_db():
                 for arr in (c.get("banks") or {}).values())
     print(f"Build OK → {OUT_PATH} ({os.path.getsize(OUT_PATH):,} bytes): "
           f"{len(zones)} zones ({z_cnt} entries), {len(cultures)} cultures ({c_cnt} entries).")
+
+    # 同步校验并输出荒废期衣住行危机库 (crisis_life.json → data/life_crisis.json)
+    if os.path.isfile(CRISIS_SRC_PATH):
+        with open(CRISIS_SRC_PATH, encoding="utf-8") as fp:
+            csrc = json.load(fp)
+        cerrs = []
+        c_cnt_tot = 0
+        gen = csrc.get("generic") or {}
+        for slot in SLOTS:
+            arr = gen.get(slot) or []
+            if not arr:
+                cerrs.append(f"crisis_life.json: generic.{slot} 为空")
+            for i, e in enumerate(arr):
+                c_cnt_tot += 1
+                cerrs.extend(validate_entry(f"crisis_life.json:generic.{slot}[{i}]", e, signals, techs, good_ok))
+                # 额外检查: T4+ 富户危机条目不得含赤贫禁用词
+                d_txt = str((e or {}).get("d") or "")
+                if (e.get("tier") or 1) >= 4:
+                    for bad in journal._LIFE_HIGH_TIER_FORBID:
+                        if bad in d_txt:
+                            cerrs.append(f"crisis_life.json:generic.{slot}[{i}]: T4+含高档禁用词 {bad}")
+                # 额外检查: 名词短语若含逗号但未带完整小句谓语会裸出，提示作者核查
+                if slot in journal._LIFE_SLOT_TAILS and ("，" in d_txt or "," in d_txt):
+                    if not (d_txt.startswith(journal._LIFE_CLAUSE_HEADS)
+                            or d_txt.startswith(journal._LIFE_PRED_HEADS)
+                            or any(m in d_txt for m in journal._LIFE_CLAUSE_MARKERS)
+                            or any(v in d_txt for v in ("住在", "挤在", "借宿", "躲进", "退守", "退居", "缩居", "栖身",
+                                                        "拆了", "封死", "点起", "摸黑", "断绝", "断电", "断供",
+                                                        "坍塌", "崩塌", "掀去", "掀翻", "掀毁", "尽毁", "尽碎",
+                                                        "早已", "轮换", "典当", "堆着", "满是", "留作", "停业",
+                                                        "停摆", "震碎", "灌屋", "并进", "封住", "披着", "裹在",
+                                                        "添穿", "绑在", "穿着", "绝不", "赶回", "落栓",
+                                                        "缝补", "全靠", "仅靠", "取暖", "视物", "煨火", "烧火"))):
+                        cerrs.append(f"crisis_life.json:generic.{slot}[{i}]: 含逗号但疑似缺少谓语 ({d_txt})")
+        for zid, zb in (csrc.get("zones") or {}).items():
+            for slot, arr in (zb or {}).items():
+                if slot not in SLOTS:
+                    cerrs.append(f"crisis_life.json: zones.{zid} 非法槽位 {slot}")
+                    continue
+                for i, e in enumerate(arr):
+                    c_cnt_tot += 1
+                    cerrs.extend(validate_entry(f"crisis_life.json:zones.{zid}.{slot}[{i}]", e, signals, techs, good_ok))
+                    d_txt = str((e or {}).get("d") or "")
+                    if (e.get("tier") or 1) >= 4:
+                        for bad in journal._LIFE_HIGH_TIER_FORBID:
+                            if bad in d_txt:
+                                cerrs.append(f"crisis_life.json:zones.{zid}.{slot}[{i}]: T4+含高档禁用词 {bad}")
+        if cerrs:
+            print(f"危机衣住行库构建失败，共 {len(cerrs)} 项错误:")
+            for e in cerrs[:30]:
+                print("  -", e)
+            return 1
+        with open(CRISIS_OUT_PATH, "w", encoding="utf-8") as fp:
+            json.dump(csrc, fp, ensure_ascii=False, indent=2)
+            fp.write("\n")
+        print(f"Build OK → {CRISIS_OUT_PATH} ({os.path.getsize(CRISIS_OUT_PATH):,} bytes): "
+              f"generic + {len(csrc.get('zones') or {})} zones ({c_cnt_tot} crisis entries).")
     return 0
 
 

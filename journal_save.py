@@ -5481,6 +5481,34 @@ def _pop_budget_rates(wb, wf, dep):
     }
 
 
+def _food_security_state(food_obj):
+    """POP.food_security → 规范粮食安全档位 (对齐 V3 00_defines.txt 阈值)。
+
+    存档 POP.food_security 实际只含 {"value": 0.0~1.0} (无 "state" 键):
+    - value < 0.2 → severe_starvation (严重饥饿 / 严峻)
+    - value < 0.4 → starvation        (轻微饥饿 / 较低)
+    - value < 0.6 → moderate          (适中, 无饥饿)
+    - value >= 0.6 → secured          (安全, 无饥饿)
+    若已直接给出字符串或含 "state" 键则原样返回。"""
+    if isinstance(food_obj, str):
+        return food_obj or None
+    if not isinstance(food_obj, dict):
+        return None
+    st = food_obj.get("state")
+    if isinstance(st, str) and st:
+        return st
+    val = food_obj.get("value")
+    if not isinstance(val, (int, float)):
+        return None
+    if val < 0.2:
+        return "severe_starvation"
+    if val < 0.4:
+        return "starvation"
+    if val < 0.6:
+        return "moderate"
+    return "secured"
+
+
 def _family_from_pop(pop, region_name, region_key=None, ig_slots=None,
                      building_map=None, incorporation=None, division=None,
                      harvest_conditions=None,
@@ -5536,6 +5564,10 @@ def _family_from_pop(pop, region_name, region_key=None, ig_slots=None,
             mov_list.append({"id": mid, "name": nm or f"运动{mid}",
                              "pct": _grp_pct(v * 100000)})
     food = pop.get("food_security") or {}
+    food_state = _food_security_state(food)
+    food_val = (round(float(food["value"]), 4)
+                if isinstance(food, dict)
+                and isinstance(food.get("value"), (int, float)) else None)
     # 家庭子女数: 按 (年|国家|板块|建筑) 播种, 同年稳定; 出生率高则子女偏多
     n_child = 0
     if children_seed:
@@ -5716,7 +5748,8 @@ def _family_from_pop(pop, region_name, region_key=None, ig_slots=None,
         "loyalists_pct": _grp_pct(loy_n),
         "radicals_pct": _grp_pct(rad_n),
         "political_movements": mov_list,
-        "food_security": food.get("state"),
+        "food_security": food_state,
+        "food_security_value": food_val,
         "social_class": social_class,
         "economic_class": econ_class,
         "synthetic_dividend_yield": synthetic_dividend_yield,
@@ -10146,6 +10179,8 @@ def _pool_consumption_basket_lines(snap, ctx, pop_obj, unit, seed_key,
                         _ck = None
                 _rel = (religion_override if religion_override is not None
                         else pop_obj.get("religion"))
+                _dev = (sobj or {}).get("devastation")
+                _fs = _food_security_state(pop_obj.get("food_security"))
                 lines.extend(_journal._living_flavor_lines(
                     basket["consumption_goods"], year=snap.get("year"),
                     religion=_rel,
@@ -10155,7 +10190,9 @@ def _pool_consumption_basket_lines(snap, ctx, pop_obj, unit, seed_key,
                                 if sid is not None else None),
                     month=snap.get("report_month"),
                     tech_keys=snap.get("tech_keys"),
-                    state_facts=_facts, grouped=_gq, seed_key=seed_key))
+                    state_facts=_facts, grouped=_gq,
+                    devastation=_dev, food_security=_fs,
+                    seed_key=seed_key))
             except Exception:
                 pass
         # 每显示单位市价 (与报纸「主要消费品市价」同口径): 谷物每千克约X分…
@@ -10178,6 +10215,9 @@ def _pool_consumption_basket_lines(snap, ctx, pop_obj, unit, seed_key,
                     month=snap.get("report_month"),
                     tech_keys=snap.get("tech_keys"),
                     state_facts=_facts,
+                    devastation=(sobj or {}).get("devastation"),
+                    food_security=_food_security_state(
+                        pop_obj.get("food_security")),
                     seed_key=seed_key)
                 if _ff:
                     lines.extend(_ff)
@@ -13969,8 +14009,8 @@ def _crime_state_food_share(pops, sid):
         if not isinstance(wf, (int, float)) or wf <= 0:
             continue
         tot += wf
-        st = ((obj.get("food_security") or {}).get("state"))
-        if st in ("moderate", "starvation"):
+        st = _food_security_state(obj.get("food_security"))
+        if st in ("starvation", "severe_starvation"):
             bad += wf
     if tot <= 0:
         return None
@@ -14555,8 +14595,8 @@ def _crime_pick_ordinary_case(crime_type, melted, snap, ctx, rnd, cid, pops,
         vpool = [x for x in victims
                  if (_crime_state_food_share(pops, x[1].get("location")) or 0)
                  >= 25
-                 or ((x[1].get("food_security") or {}).get("state")
-                     in ("moderate", "starvation"))]
+                 or (_food_security_state(x[1].get("food_security"))
+                     in ("starvation", "severe_starvation"))]
         if not vpool:
             return None
         victim = rnd.choice(vpool)
@@ -23496,6 +23536,9 @@ def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
     # 城邑/公共马车), 不必从自然语言行反解。
     facts = {k: infra_f[k] for k in ("road_key", "sat_key", "rail_key",
                                      "urban_lv", "tram")}
+    _dev_f = (sobj or {}).get("devastation")
+    facts["devastation"] = (round(float(_dev_f), 2)
+                            if isinstance(_dev_f, (int, float)) else 0.0)
     return {"state": state_zh, "sid": sid, "lines": lines, "facts": facts}
 
 
@@ -25085,9 +25128,13 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None,
                 if not _sobj:
                     continue
                 _f = _state_infra_facts(_sobj, _sid, _bys, _bmap, _objs)
+                _dv = _sobj.get("devastation")
                 snap["state_facts"][str(_sid)] = {
-                    k: _f[k] for k in ("road_key", "sat_key", "rail_key",
-                                       "urban_lv", "tram")}
+                    **{k: _f[k] for k in ("road_key", "sat_key", "rail_key",
+                                          "urban_lv", "tram")},
+                    "devastation": (round(float(_dv), 2)
+                                    if isinstance(_dv, (int, float)) else 0.0),
+                }
         except Exception:
             snap["state_facts"] = {}
     # 上年商品市价 {str(gid): 价格}: 杂志 price 主题「较上年涨落」与访谈

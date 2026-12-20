@@ -372,6 +372,82 @@ def monte_carlo_audit():
             r6_hits.append((zid, cid, sol, m.group(0), txt))
     results["R6"] = (len(r6_hits) == 0, f"{len(r6_hits)}/2000 hits", r6_hits[:5])
 
+    # R7: dev <= 25 时荒废危机衣住行词根 0% 泄露 (2,000 次)
+    r7_bad = re.compile(r"弹孔|避炮火|溃兵|焦土街巷|摸黑不敢点灯|断电断气|武装马车|毁铁步行|末班轮船")
+    r7_hits = []
+    for i in range(2000):
+        zid = zones[i % len(zones)]
+        cid = cultures[i % len(cultures)]
+        lines = journal._living_flavor_lines(
+            basic_goods, year=1880, sol=rnd.choice([5.0, 10.0, 20.0]), month=1,
+            seed_key=f"r7|{i}", culture_key=cid,
+            region_key=zone_rep.get(zid, "STATE_LAZIO"),
+            tech_keys=["urbanization"], state_facts={"urban_lv": 6},
+            devastation=rnd.choice([0.0, 10.0, 25.0]), grouped={},
+        )
+        m = r7_bad.search("\n".join(lines))
+        if m:
+            r7_hits.append((zid, cid, m.group(0)))
+    results["R7"] = (len(r7_hits) == 0, f"{len(r7_hits)}/2000 hits", r7_hits[:5])
+
+    # R8: secured / moderate 时危机食物 0% 泄露 (2,000 次)
+    r8_bad = re.compile(r"观音土|壁纸|灰鼠|动物园|饿殍|易子|菜人|煮皮带|木屑面包|树皮饼")
+    r8_hits = []
+    for i in range(2000):
+        zid = zones[i % len(zones)]
+        cid = cultures[i % len(cultures)]
+        fl = journal._food_flavor_lines(
+            basic_goods, year=1880, sol=rnd.choice([5.0, 8.0, 15.0]), month=1,
+            seed_key=f"r8|{i}", culture_key=cid,
+            region_key=zone_rep.get(zid, "STATE_LAZIO"),
+            tech_keys=["urbanization"], state_facts={"urban_lv": 10},
+            food_security=rnd.choice(["secured", "moderate", None]),
+        )
+        m = r8_bad.search("\n".join(fl))
+        if m:
+            r8_hits.append((zid, cid, m.group(0)))
+    results["R8"] = (len(r8_hits) == 0, f"{len(r8_hits)}/2000 hits", r8_hits[:5])
+
+    # R9: starvation (非 severe) 时同类相食 & 鼠肉/动物园/壁纸 0% 泄露 (2,000 次)
+    r9_bad = re.compile(r"饿殍|易子|菜人|食人|割食|灰鼠|田鼠|沟鼠|壁纸|浆糊|动物园|观音土|煮皮带")
+    r9_hits = []
+    for i in range(2000):
+        zid = zones[i % len(zones)]
+        cid = cultures[i % len(cultures)]
+        fl = journal._food_flavor_lines(
+            basic_goods, year=1880, sol=rnd.choice([3.0, 6.0, 12.0]), month=1,
+            seed_key=f"r9|{i}", culture_key=cid,
+            region_key=zone_rep.get(zid, "STATE_LAZIO"),
+            tech_keys=["urbanization"], state_facts={"urban_lv": 12},
+            devastation=35.0, food_security="starvation",
+        )
+        m = r9_bad.search("\n".join(fl))
+        if m:
+            r9_hits.append((zid, cid, m.group(0)))
+    results["R9"] = (len(r9_hits) == 0, f"{len(r9_hits)}/2000 hits", r9_hits[:5])
+
+    # R10: 农村前现代 severe_starvation 零动物园/壁纸 + 宗教三闸 0% 破戒 (2,000 次)
+    r10_hits = []
+    for i in range(2000):
+        zid = zones[i % len(zones)]
+        rel = rnd.choice(["sunni", "hindu", "jewish"])
+        fl = journal._food_flavor_lines(
+            [{"key": "wood", "name": "木材", "weight": 1.0}],
+            year=1840, sol=rnd.choice([3.0, 12.0]), month=1,
+            seed_key=f"r10|{i}", religion=rel,
+            region_key=zone_rep.get(zid, "STATE_HAUSALAND"),
+            tech_keys=set(), state_facts={"urban_lv": 1},
+            devastation=30.0, food_security="severe_starvation",
+        )
+        txt = "\n".join(fl)
+        if "动物园" in txt or "壁纸" in txt:
+            r10_hits.append((zid, rel, "zoo/wallpaper", txt))
+        if rel in ("sunni", "jewish") and any(t in txt for t in ("猪肉", "猪皮", "猪油", "白酒", "烈酒", "红酒")):
+            r10_hits.append((zid, rel, "pork/alcohol", txt))
+        if rel == "hindu" and any(t in txt for t in ("牛肉", "牛骨", "牛皮")):
+            r10_hits.append((zid, rel, "beef", txt))
+    results["R10"] = (len(r10_hits) == 0, f"{len(r10_hits)}/2000 hits", r10_hits[:5])
+
     return results
 
 
@@ -405,8 +481,8 @@ def main():
 
     mc = monte_carlo_audit()
     all_ok = (len(e1) == 0 and len(e2) == 0)
-    print("\nMonte Carlo R1-R6:")
-    for k in ("R1", "R2", "R3", "R4", "R5", "R6"):
+    print("\nMonte Carlo R1-R10:")
+    for k in ("R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10"):
         ok, summary, samples = mc[k]
         if not ok:
             all_ok = False

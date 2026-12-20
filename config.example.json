@@ -83,6 +83,7 @@
   "food_flavor_salt": "",
   "food_zone_enabled": true,
   "food_self_layer_enabled": true,
+  "food_crisis_extreme_enabled": true,
   "life_flavor_enabled": true,
   "life_self_layer_enabled": true,
   "life_basket_regroup_enabled": true,

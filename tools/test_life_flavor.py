@@ -572,6 +572,196 @@ def main():
             tok_hits += 1
     check("1839 德川幕府 T5/T6 60次采样零火车/邮轮/汽车/西装/沙发", tok_hits, 0)
 
+    print("\n== 14. 上游 _food_security_state 数值阈值与兼容性 ==")
+    import journal_save as js
+    for val, exp in [
+        (0.0, "severe_starvation"), (0.19, "severe_starvation"),
+        (0.20, "starvation"), (0.39, "starvation"),
+        (0.40, "moderate"), (0.59, "moderate"),
+        (0.60, "secured"), (1.0, "secured"),
+    ]:
+        check(f"_food_security_state({val}) == {exp}",
+              js._food_security_state({"value": val}), exp)
+    check("_food_security_state 兼容 state 键",
+          js._food_security_state({"state": "starvation"}), "starvation")
+    check("_food_security_state 空字典返回 None",
+          js._food_security_state({}), None)
+
+    print("\n== 15. 荒废度 (>25 / >=50) 衣住行触发与阶层分化 ==")
+    crisis_life_kw = re.compile(
+        r"残破|瓦砾|弹孔|焦痕|炮火|溃兵|焦土|逃难|流兵|断电断气|摸黑|破旧|包脚布|麻袋|废油|震碎|地窖|断壁残垣|废墟|武装马车|鸡公车|毡帐"
+    )
+    # dev=25.0 不触发危机衣住行
+    dev25_hits = 0
+    for i in range(40):
+        ls = journal._living_flavor_lines(
+            goods, year=1870, sol=8, month=1, seed_key=f"dev25|{i}",
+            grouped={}, religion="catholic", culture_key="french",
+            region_key="STATE_ILE_DE_FRANCE", tech_keys={"urbanization"},
+            state_facts={"urban_lv": 12, "road_key": "road_highway"},
+            devastation=25.0)
+        if any(k in "\n".join(ls) for k in ("弹孔", "瓦砾", "避炮火", "溃兵", "焦土街巷", "摸黑不敢点灯")):
+            dev25_hits += 1
+    check("dev=25.0 (未超过25) 零荒废危机条目 (40次)", dev25_hits, 0)
+
+    # dev=35.0 必命中荒废条目; T5 富户零赤贫泥草屋/草鞋
+    dev35_ok = 0
+    dev35_rich_bad = 0
+    for i in range(40):
+        ls = journal._living_flavor_lines(
+            goods, year=1870, sol=8, month=1, seed_key=f"dev35|{i}",
+            grouped={}, religion="catholic", culture_key="french",
+            region_key="STATE_ILE_DE_FRANCE", tech_keys={"urbanization"},
+            state_facts={"urban_lv": 12, "road_key": "road_highway"},
+            devastation=35.0)
+        if crisis_life_kw.search("\n".join(ls)):
+            dev35_ok += 1
+        ls_r = journal._living_flavor_lines(
+            goods, year=1870, sol=22, month=1, seed_key=f"dev35r|{i}",
+            grouped={}, religion="catholic", culture_key="french",
+            region_key="STATE_ILE_DE_FRANCE", tech_keys={"urbanization"},
+            state_facts={"urban_lv": 12, "road_key": "road_highway"},
+            devastation=35.0)
+        txt_r = "\n".join(ls_r)
+        if any(k in txt_r for k in ("茅草", "草鞋", "赤脚", "泥屋", "土屋", "包脚布")):
+            dev35_rich_bad += 1
+    check("dev=35.0 40次采样 100% 命中荒废危机衣住行", dev35_ok, 40)
+    check("dev=35.0 T5富户 40次零赤贫农舍/草鞋词", dev35_rich_bad, 0)
+
+    # dev=55.0 重荒废灶火降级
+    ls_h = journal._living_flavor_lines(
+        [{"key": "electricity", "name": "电力", "weight": 1.0},
+         {"key": "grain", "name": "谷物", "weight": 1.0}],
+        year=1910, sol=22, month=1, seed_key="dev55|stove",
+        grouped={}, religion="catholic", culture_key="french",
+        region_key="STATE_ILE_DE_FRANCE",
+        tech_keys={"urbanization", "electrical_generation"},
+        state_facts={"urban_lv": 12}, devastation=55.0)
+    st_h = next((l for l in ls_h if l.startswith("- 灶火：")), "")
+    check("dev=55.0 重荒废灶火降级(不出现现代厨用电炉)",
+          bool(st_h) and ("电炉" not in st_h), True)
+
+    print("\n== 16. 食品安全四档隔离与同类相食极端闸口 ==")
+    crisis_food_kw = re.compile(r"锯末|木屑|树皮|橡子|麸|糠|观音土|壁纸|浆糊|灰鼠|田鼠|皮带|动物园|饿殍|易子|菜人|食人|黑市暗售")
+    extreme_kw = re.compile(r"饿殍|易子|菜人|食人|割食|黑市暗售|冻毙亡者|冻毙旅人")
+    severe_only_kw = re.compile(r"灰鼠|田鼠|沟鼠|壁纸|浆糊|动物园|煮皮带|旧皮带|观音土|流浪猫狗|流浪犬")
+
+    mod_leak = 0
+    for i in range(60):
+        fl = journal._food_flavor_lines(
+            goods, year=1870, sol=7, month=1, seed_key=f"mod|{i}",
+            religion="catholic", culture_key="french",
+            region_key="STATE_ILE_DE_FRANCE", tech_keys={"urbanization"},
+            state_facts={"urban_lv": 12}, food_security="moderate")
+        if crisis_food_kw.search("\n".join(fl)):
+            mod_leak += 1
+    check("moderate(适中) 60次零另类求生食物泄露", mod_leak, 0)
+
+    st_hit = st_bad = 0
+    for i in range(80):
+        fl = journal._food_flavor_lines(
+            goods, year=1870, sol=5, month=1, seed_key=f"starv|{i}",
+            religion="catholic", culture_key="french",
+            region_key="STATE_ILE_DE_FRANCE", tech_keys={"urbanization"},
+            state_facts={"urban_lv": 12}, food_security="starvation")
+        txt = "\n".join(fl)
+        if any(k in txt for k in ("充饥", "果腹", "马肉", "骡", "麸", "糠", "野菜", "芜菁", "马铃薯", "橡子", "羊头", "鱼骨", "牛蒡", "藜草")):
+            st_hit += 1
+        if extreme_kw.search(txt) or severe_only_kw.search(txt):
+            st_bad += 1
+    check("starvation(轻微饥饿) 80次稳定出代粮/荒食", st_hit, 80)
+    check("starvation 80次零鼠肉/动物园/同类相食越级泄露", st_bad, 0)
+
+    sev_rat_or_zoo = sev_ext = sev_ext_off = 0
+    for i in range(250):
+        fl = journal._food_flavor_lines(
+            goods, year=1870, sol=3, month=1, seed_key=f"sev|{i}",
+            religion="catholic", culture_key="french",
+            region_key="STATE_ILE_DE_FRANCE", tech_keys={"urbanization"},
+            state_facts={"urban_lv": 12}, devastation=30.0,
+            food_security="severe_starvation", extreme_enabled=True)
+        txt = "\n".join(fl)
+        if severe_only_kw.search(txt):
+            sev_rat_or_zoo += 1
+        if extreme_kw.search(txt):
+            sev_ext += 1
+        fl_off = journal._food_flavor_lines(
+            goods, year=1870, sol=3, month=1, seed_key=f"sev|{i}",
+            religion="catholic", culture_key="french",
+            region_key="STATE_ILE_DE_FRANCE", tech_keys={"urbanization"},
+            state_facts={"urban_lv": 12}, devastation=30.0,
+            food_security="severe_starvation", extreme_enabled=False)
+        if extreme_kw.search("\n".join(fl_off)):
+            sev_ext_off += 1
+    check("severe_starvation 250次高频命中鼠/皮带/浆糊/动物园", sev_rat_or_zoo >= 180, True)
+    check("severe_starvation 250次低概率命中极端同类相食 (5..90次)", 5 <= sev_ext <= 90, True)
+    check("extreme_enabled=False 250次零同类相食泄露", sev_ext_off, 0)
+
+    # 巴黎围城动物园大象专属验证 (T3+ + city + urbanization)
+    zoo_hits = 0
+    for i in range(150):
+        fl = journal._food_flavor_lines(
+            goods, year=1870, sol=12, month=12, seed_key=f"paris_zoo|{i}",
+            religion="catholic", culture_key="french",
+            region_key="STATE_ILE_DE_FRANCE", tech_keys={"urbanization"},
+            state_facts={"urban_lv": 12}, food_security="severe_starvation")
+        if "动物园" in "\n".join(fl):
+            zoo_hits += 1
+    check("巴黎围城都会(city+urbanization+T3)可命中动物园象/驼肉", zoo_hits >= 5, True)
+
+    print("\n== 17. 缺篮保底 + 宗教三闸 + 地理/城邑红线 ==")
+    # 德川幕府 SoL=2 实测仅含 wood/clothes/groceries (无 grain/meat/fish)
+    no_grain_goods = [
+        {"key": "wood", "name": "木材", "weight": 1.0},
+        {"key": "clothes", "name": "衣物", "weight": 1.0},
+        {"key": "groceries", "name": "加工食品", "weight": 1.0},
+    ]
+    fl_ng = journal._food_flavor_lines(
+        no_grain_goods, year=1861, sol=2, month=1, seed_key="ng|1",
+        religion="mahayana", culture_key="japanese",
+        region_key="STATE_KANTO", tech_keys=set(),
+        state_facts={"urban_lv": 2}, food_security="severe_starvation")
+    check("缺 grain/meat/fish 消费篮在 severe_starvation 仍出危机饭食行",
+          any(l.startswith("- 饭食：") for l in fl_ng), True)
+
+    rural_zoo_leak = rel_leak = 0
+    for i in range(100):
+        fl_r = journal._food_flavor_lines(
+            no_grain_goods, year=1840, sol=12, month=1, seed_key=f"rur_sev|{i}",
+            religion="sunni", culture_key="hausa",
+            region_key="STATE_HAUSALAND", tech_keys=set(),
+            state_facts={"urban_lv": 1}, food_security="severe_starvation")
+        txt_r = "\n".join(fl_r)
+        if "动物园" in txt_r or "壁纸" in txt_r:
+            rural_zoo_leak += 1
+        if any(tok in txt_r for tok in ("猪肉", "猪油", "白酒", "烈酒", "红酒")):
+            rel_leak += 1
+        fl_h = journal._food_flavor_lines(
+            no_grain_goods, year=1840, sol=4, month=1, seed_key=f"hindu_sev|{i}",
+            religion="hindu", culture_key="bengali",
+            region_key="STATE_BENGAL", tech_keys=set(),
+            state_facts={"urban_lv": 2}, food_security="severe_starvation")
+        txt_h = "\n".join(fl_h)
+        if any(tok in txt_h for tok in ("牛肉", "牛骨", "牛皮")):
+            rel_leak += 1
+    check("非都会前现代索科托 100次零动物园/壁纸浆糊泄露", rural_zoo_leak, 0)
+    check("逊尼派/印度教危机食谱 200次零猪/酒/牛破戒", rel_leak, 0)
+
+    print("\n== 18. 危机管线确定性 ==")
+    c1 = journal._living_flavor_lines(
+        no_grain_goods, year=1870, sol=3, month=1, seed_key="det_cr|1",
+        grouped={}, religion="catholic", culture_key="french",
+        region_key="STATE_ILE_DE_FRANCE", tech_keys={"urbanization"},
+        state_facts={"urban_lv": 12}, devastation=45.0,
+        food_security="severe_starvation")
+    c2 = journal._living_flavor_lines(
+        no_grain_goods, year=1870, sol=3, month=1, seed_key="det_cr|1",
+        grouped={}, religion="catholic", culture_key="french",
+        region_key="STATE_ILE_DE_FRANCE", tech_keys={"urbanization"},
+        state_facts={"urban_lv": 12}, devastation=45.0,
+        food_security="severe_starvation")
+    check("危机衣食住行同种子两次逐字节一致", c1, c2)
+
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 

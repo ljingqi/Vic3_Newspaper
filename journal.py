@@ -272,6 +272,8 @@ DEFAULT_CONFIG = {
     # food_self_layer_enabled=False 时禁止写篮子外的家常自给食材 (纯篮子纪律)。
     "food_zone_enabled": True,
     "food_self_layer_enabled": True,
+    # 极端饥荒 (severe_starvation) 是否允许极低概率触发最极端求生条目(同类相食)
+    "food_crisis_extreme_enabled": True,
     # 人群采访「衣食住行」素材层 (2026-09): 与食物风味同管线, 追加 衣着/居所/出行
     # 三条素材行, 并把该品类月消费数字并入同行 (方案甲: 数量归段+风味合流)。
     # 门槛一律取自存档与烘焙数据: 科技 (tech_keys) × 州级地貌/农产/路网档位 ×
@@ -1369,10 +1371,12 @@ def engel_band(engel):
 FOOD_SECURITY_NAMES = {
     # 官方简体中文: 市场/粮食安全面板等级标签 (interfaces_l_simp_chinese.yml)
     "secure": "安全", "secured": "安全", "moderate": "适中",
-    "insecure": "紧张", "starving": "较低",
-    "starvation": "较低", "severe_starvation": "严峻",
+    "insecure": "紧张",
+    "starving": "轻微饥饿（粮食安全较低）",
+    "starvation": "轻微饥饿（粮食安全较低）",
+    "severe_starvation": "严重饥饿（粮食安全严峻）",
     # 官方概念名 (concepts_l_simp_chinese.yml): 轻微饥饿
-    "moderate_starvation": "轻微饥饿",
+    "moderate_starvation": "轻微饥饿（粮食安全较低）",
 }
 
 def food_security_zh(fs):
@@ -6105,6 +6109,18 @@ def _stove_flavor_line(goods, year, tier, *, tech_keys=None, signals=None, rnd=N
         return None
     tk = tech_keys if isinstance(tech_keys, (set, frozenset)) else set(tech_keys or ())
     sig = signals if isinstance(signals, (set, frozenset)) else set(signals or ())
+    if "devastated_heavy" in sig or ("devastated" in sig and (rnd is None or rnd.random() < 0.5)):
+        def _dpick(opts):
+            return rnd.choice(opts) if rnd is not None else opts[0]
+        if tier >= 4:
+            return "- 灶火：" + _dpick((
+                "气电与煤道中断，暂以旧铸铁小煤炉或炭盆凑合举炊。",
+                "战火波及街坊，灶间改用应急小铁炉烧碎木勉强生火。",
+            ))
+        return "- 灶火：" + _dpick((
+            "断柴缺煤，暂在残墙角支起碎砖泥灶烧废木举炊。",
+            "灶台残破，只靠一只熏黑铁皮桶架锅烧碎柴做饭。",
+        ))
     have_all = {g.get("key") for g in goods if g.get("key")}
 
     def _fuel_ok(key):
@@ -6662,6 +6678,8 @@ def _load_food_json():
 
 
 _LIFE_JSON_CACHE = None
+_FOOD_CRISIS_JSON_CACHE = None
+_LIFE_CRISIS_JSON_CACHE = None
 
 
 def _load_life_json():
@@ -6675,6 +6693,54 @@ def _load_life_json():
         except Exception:
             _LIFE_JSON_CACHE = {}
     return _LIFE_JSON_CACHE
+
+
+def _load_food_crisis_json():
+    """读取 data/food_crisis.json (粮食危机求生食物表; 惰性缓存, 失败回退空)。"""
+    global _FOOD_CRISIS_JSON_CACHE
+    if _FOOD_CRISIS_JSON_CACHE is None:
+        p = os.path.join(SCRIPT_DIR, "data", "food_crisis.json")
+        try:
+            with open(p, encoding="utf-8") as fp:
+                _FOOD_CRISIS_JSON_CACHE = json.load(fp) or {}
+        except Exception:
+            _FOOD_CRISIS_JSON_CACHE = {}
+    return _FOOD_CRISIS_JSON_CACHE
+
+
+def _load_life_crisis_json():
+    """读取 data/life_crisis.json (荒废期衣住行危机表; 惰性缓存, 失败回退空)。"""
+    global _LIFE_CRISIS_JSON_CACHE
+    if _LIFE_CRISIS_JSON_CACHE is None:
+        p = os.path.join(SCRIPT_DIR, "data", "life_crisis.json")
+        try:
+            with open(p, encoding="utf-8") as fp:
+                _LIFE_CRISIS_JSON_CACHE = json.load(fp) or {}
+        except Exception:
+            _LIFE_CRISIS_JSON_CACHE = {}
+    return _LIFE_CRISIS_JSON_CACHE
+
+
+def _normalize_food_security(fs):
+    """规范化粮食安全档位 → (canonical_key, crisis_level: 0=正常/适中, 1=轻微饥饿, 2=严重饥饿)。"""
+    if not fs:
+        return None, 0
+    s = str(fs).strip().lower()
+    if s == "severe_starvation":
+        return "severe_starvation", 2
+    if s in ("starvation", "starving", "moderate_starvation", "insecure"):
+        return "starvation", 1
+    return s, 0
+
+
+def _extract_devastation(devastation=None, state_facts=None):
+    """提取州荒废度数值 (0~100): 显式参数优先, 回退 state_facts.devastation, 缺省 0.0。"""
+    if isinstance(devastation, (int, float)):
+        return float(devastation)
+    dv = (state_facts or {}).get("devastation")
+    if isinstance(dv, (int, float)):
+        return float(dv)
+    return 0.0
 
 
 def _tier_of(sol):
@@ -6846,16 +6912,20 @@ def _bank_choose(rnd, entries):
 def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
                        *, sol=None, culture_key=None, region_key=None,
                        region_name=None, month=None, tech_keys=None,
-                       state_facts=None):
-    """区域×民系×档次×时令 确定性素材行 (2026-09 核心管线)。
+                       state_facts=None, devastation=None, food_security=None,
+                       extreme_enabled=None):
+    """区域×民系×档次×时令 确定性素材行 (2026-09 核心管线; 2026-12 增粮食危机求生层)。
 
     候选池 = zone bank × 时令 × 档位 × 民系过滤 × 忌口; 篮子纪律保留;
+    当 food_security 为 starvation / severe_starvation 时启用独立危机食物库
+    (data/food_crisis.json), 脱离购篮 grain/meat/fish 拦截并保留宗教三闸。
     数据缺失 / food_zone_enabled=false → 回退 _food_flavor_lines_legacy。
     """
-    if not goods:
+    _, fs_lv = _normalize_food_security(food_security)
+    if not goods and fs_lv == 0:
         return []
-    goods = _filter_diet_goods(goods, religion)
-    if not goods:
+    goods = _filter_diet_goods(goods or [], religion)
+    if not goods and fs_lv == 0:
         return []
     try:
         cfg = load_config()
@@ -6864,10 +6934,14 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
         salt = str(cfg.get("food_flavor_salt") or "")
         zone_enabled = bool(cfg.get("food_zone_enabled", True))
         self_layer = bool(cfg.get("food_self_layer_enabled", True))
+        if extreme_enabled is None:
+            extreme_enabled = bool(cfg.get("food_crisis_extreme_enabled", True))
     except Exception:
         salt = ""
         zone_enabled = True
         self_layer = True
+        if extreme_enabled is None:
+            extreme_enabled = True
     year = year if isinstance(year, (int, float)) else 9999
     rnd = random.Random(f"{year}|food|{salt}|{seed_key}")
     facts = _food_state_facts(region_key, region_name) if zone_enabled else None
@@ -6876,7 +6950,7 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
     banks = None
     if facts:
         banks = _food_zone_banks(cuisine, facts["zone"], facts["band"])
-    if not banks:
+    if not banks and fs_lv == 0:
         return _food_flavor_lines_legacy(
             goods, year=year, religion=religion, seed_key=seed_key,
             sol=sol, culture_key=culture_key, region_key=region_key,
@@ -6896,7 +6970,7 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
     drink_dairy = ((cuisine.get("religions") or {}).get(religion or "", {})
                    .get("drink_mode") == "dairy")
     tier = _tier_of(sol)
-    season = _season_of(month, facts["hemisphere"])
+    season = _season_of(month, (facts or {}).get("hemisphere", "north"))
 
     present = sorted(
         (g for g in goods if (g.get("key") or "") in
@@ -6905,8 +6979,10 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
         key=lambda g: -(g.get("weight") or 0))
     have = {g["key"] for g in present}
     weights = {g.get("key"): (g.get("weight") or 0) for g in present}
-    # 可选闸的输入: 篮内商品集合 + 州级信号 (与衣食住行层同口径; 缺数据即放行)
-    signals = _life_state_signals(facts, state_facts, tech_keys, have)
+    # 可选闸的输入: 篮内商品集合 + 州级信号 (含荒废度与粮食安全信号)
+    signals = _life_state_signals(
+        facts, state_facts, tech_keys, have,
+        devastation=devastation, food_security=food_security)
 
     def _gate(entries):
         out = []
@@ -6937,11 +7013,93 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
         return _gate(banks.get(slot))
 
     lines = []
-    # ---- 灶火 (档位 × 燃料 × 科技/电网 × 城乡分层) ----
+    # ---- 灶火 (档位 × 燃料 × 科技/电网 × 城乡分层 × 荒废降级) ----
     stove_ln = _stove_flavor_line(
         goods, year, tier, tech_keys=tech_keys, signals=signals, rnd=rnd)
     if stove_ln:
         lines.append(stove_ln)
+
+    # ---- 饭食: 粮食危机求生分支 (fs_lv >= 1) ----
+    if fs_lv >= 1:
+        fc = _load_food_crisis_json()
+        zid = ((facts or {}).get("zone")
+               or _band_generic_zone((facts or {}).get("band") or "temperate"))
+        z_crisis = (fc.get("zones") or {}).get(zid) or {}
+        u_crisis = fc.get("universal") or {}
+
+        def _crisis_pool(lv_key, slot):
+            # 优先生态圈专属危机池，若过滤后为空回退通用危机池
+            out_z = _gate((z_crisis.get(lv_key) or {}).get(slot))
+            if out_z:
+                return out_z
+            return _gate((u_crisis.get(lv_key) or {}).get(slot))
+
+        c_used = set()
+
+        def _crisis_take(entries):
+            if not entries:
+                return None
+            cand = [e for e in entries if e.get("b") not in c_used] or entries
+            e = _bank_choose(rnd, cand)
+            if e and e.get("b"):
+                c_used.add(e["b"])
+            return e
+
+        c_segs = []
+        if fs_lv == 1:
+            # 一级饥荒 (starvation): 75% 荒年代粮 + 25% 本地粗粮(若有 grain 篮)
+            staple_e = None
+            if "grain" in have and banks and rnd.random() < 0.25:
+                low_grain = [e for e in pool("grain") if (e.get("tier") or 1) <= 2]
+                if low_grain:
+                    staple_e = _crisis_take(low_grain)
+            if staple_e is None:
+                staple_e = _crisis_take(_crisis_pool("starvation", "staple"))
+            if staple_e:
+                d = staple_e["d"]
+                c_segs.append(rnd.choice([
+                    f"充饥靠{d}", f"勉强以{d}果腹", f"平日只以{d}充腹",
+                ]))
+            if rnd.random() < 0.45:
+                pe = _crisis_take(_crisis_pool("starvation", "protein"))
+                if pe:
+                    c_segs.append(rnd.choice([
+                        f"间或寻得{pe['d']}", f"锅里煮着{pe['d']}",
+                    ]))
+            else:
+                fe = _crisis_take(_crisis_pool("starvation", "forage"))
+                if fe:
+                    c_segs.append(rnd.choice([
+                        f"佐以{fe['d']}充饥", f"锅里熬着{fe['d']}",
+                    ]))
+        else:
+            # 二级最严重饥荒 (severe_starvation): 100% 危机替代 + 物理隔离极端底线
+            se = _crisis_take(_crisis_pool("severe_starvation", "staple"))
+            if se:
+                c_segs.append(rnd.choice([
+                    f"充饥只靠{se['d']}", f"全靠{se['d']}吊命",
+                ]))
+            pe = _crisis_take(_crisis_pool("severe_starvation", "protein"))
+            if pe:
+                c_segs.append(rnd.choice([
+                    f"寻得{pe['d']}续命", f"锅里煮着{pe['d']}", f"勉强分食{pe['d']}",
+                ]))
+            # 极端底线 (同类相食): 仅 severe_starvation + 配置开关 + 赤贫或重荒废低概率解锁
+            dev_v = _extract_devastation(devastation, state_facts)
+            if bool(extreme_enabled) and (tier <= 2 or dev_v >= 25):
+                ext_prob = (0.20 if (isinstance(sol, (int, float))
+                                     and sol <= 3 and dev_v >= 25) else 0.12)
+                if rnd.random() < ext_prob:
+                    ee = _crisis_take(_crisis_pool("extreme", "taboo"))
+                    if ee:
+                        c_segs.append(rnd.choice([
+                            f"更甚者，{ee['d']}", f"绝境之下，传有{ee['d']}",
+                        ]))
+        if c_segs:
+            lines.append("- 饭食：" + "，".join(c_segs) + "。")
+            return lines
+        if not banks:
+            return lines
 
     # ---- 饭食: 一餐结构随档位 ----
     used = set()
@@ -7130,11 +7288,12 @@ def _life_zone_bank(zones, zid, band):
     return b or (zones or {}).get(gz) or {}
 
 
-def _life_state_signals(facts, state_facts=None, tech_keys=None, have_goods=None):
-    """州级信号集合 (requires/forbids 取值域): 烘焙的州级地貌/农产/生计 + 州情档位 + 现代公用事业。
+def _life_state_signals(facts, state_facts=None, tech_keys=None, have_goods=None,
+                        *, devastation=None, food_security=None):
+    """州级信号集合 (requires/forbids 取值域): 烘焙的州级地貌/农产/生计 + 州情档位 + 现代公用事业 + 荒废/饥荒。
 
     州情档位来自 build_state_flavor 落盘的结构化 facts (road_key/rail_key/
-    urban_lv/tram); 缺该字段时路网/铁路/城邑一类条目自动不开槽 (宁平勿奇)。"""
+    urban_lv/tram/devastation); 缺该字段时路网/铁路/城邑一类条目自动不开槽 (宁平勿奇)。"""
     sig = set()
     st = (facts or {}).get("state") or {}
     traits = " ".join(str(t) for t in (st.get("traits") or []))
@@ -7189,6 +7348,16 @@ def _life_state_signals(facts, state_facts=None, tech_keys=None, have_goods=None
         sig.add("elec_grid")
     if len(tk & {"steel_frame_buildings", "electrical_generation", "combustion_engine"}) >= 2:
         sig.add("modern_era")
+    dev = _extract_devastation(devastation, sf)
+    if dev > 25:
+        sig.add("devastated")
+    if dev >= 50:
+        sig.add("devastated_heavy")
+    _, fs_lv = _normalize_food_security(food_security)
+    if fs_lv >= 1:
+        sig.add("food_starving")
+    if fs_lv >= 2:
+        sig.add("food_severe_starvation")
     return sig
 
 
@@ -7480,14 +7649,18 @@ def _life_flavor_on():
 def _living_flavor_lines(goods, year=None, religion=None, seed_key="",
                          *, sol=None, culture_key=None, region_key=None,
                          region_name=None, month=None, tech_keys=None,
-                         state_facts=None, grouped=None):
+                         state_facts=None, grouped=None,
+                         devastation=None, food_security=None,
+                         extreme_enabled=None):
     """衣着/灶火/饭食/居所/出行 五行素材 (确定性, 与食物风味同种子体系)。
 
     grouped: _consumption_breakdown_lines(regroup=True) 落下的品类数量文本
     {wear/food/home/travel/misc: [文本]}, 并入对应品类行 (方案甲合流)。
-    返回行列表; 无篮子商品时返回 [] (与食物管线同口径: 没有消费画像就不出素材,
-    家常自给层只在"有篮子"的样本里作为补充)。"""
-    if not goods:
+    当 devastation > 25 时按档位混排荒废期衣/住/行另类素材 (data/life_crisis.json);
+    当 food_security 为 starvation / severe_starvation 时触发危机食物库。"""
+    dev_v = _extract_devastation(devastation, state_facts)
+    _, fs_lv = _normalize_food_security(food_security)
+    if not goods and fs_lv == 0 and dev_v <= 25:
         return []
     try:
         cfg = load_config()
@@ -7513,7 +7686,9 @@ def _living_flavor_lines(goods, year=None, religion=None, seed_key="",
         "season": _season_of(month, (facts or {}).get("hemisphere", "north")),
         "tech": tech_set,
         "have": have_goods,
-        "signals": _life_state_signals(facts, state_facts, tech_set, have_goods),
+        "signals": _life_state_signals(
+            facts, state_facts, tech_set, have_goods,
+            devastation=devastation, food_security=food_security),
         "self_layer": self_layer,
         "avoid": list(cult.get("avoid") or []),
     }
@@ -7521,8 +7696,50 @@ def _living_flavor_lines(goods, year=None, religion=None, seed_key="",
     rnd = random.Random(f"{year}|life|{salt}|{seed_key}")
     grouped = grouped or {}
 
-    def draw(slots):
-        """按槽位融合文化池与生态池: 优先高贴合档位 (tier>=当前档-1), 文化池享 1.5x 亲和权重。"""
+    # 荒废期衣住行危机池 (仅 dev > 25 时启用; dev <= 25 零开销零改动)
+    dev_crisis_on = dev_v > 25
+    crisis_gen = crisis_zb = None
+    crisis_prob_map = {}
+    if dev_crisis_on:
+        lc_cr = _load_life_crisis_json()
+        crisis_gen = lc_cr.get("generic") or {}
+        crisis_zb = (lc_cr.get("zones") or {}).get(zid) or {}
+        heavy = dev_v >= 50
+        rich = tier >= 4
+        if heavy and not rich:
+            p_home, p_trav, p_wear = 0.85, 0.85, 0.75
+        elif heavy and rich:
+            p_home, p_trav, p_wear = 0.65, 0.65, 0.45
+        elif not heavy and not rich:
+            p_home, p_trav, p_wear = 0.65, 0.65, 0.50
+        else:
+            p_home, p_trav, p_wear = 0.45, 0.45, 0.30
+        crisis_prob_map = {
+            "wear": p_wear, "feet": p_wear, "warm": p_wear,
+            "dwelling": p_home, "heat": p_home, "light": p_home, "furnish": p_home,
+            "near": p_trav, "far": p_trav,
+        }
+
+    def _crisis_slot_pool(slot):
+        if not dev_crisis_on:
+            return []
+        zp_c = _life_pool(crisis_zb, {}, slot, ctx)
+        gp_c = _life_pool(crisis_gen, {}, slot, ctx)
+        merged_c = []
+        for e in zp_c:
+            e2 = dict(e)
+            e2["_aff"] = 1.5
+            merged_c.append(e2)
+        for e in gp_c:
+            e2 = dict(e)
+            e2["_aff"] = 1.0
+            merged_c.append(e2)
+        return merged_c
+
+    crisis_hits = [0]
+
+    def draw(slots, force_crisis_slots=()):
+        """按槽位融合文化池与生态池; 荒废度 > 25 时按分档概率混排危机池。"""
         used = set()
         got = {}
         slots = [s for s in slots
@@ -7533,30 +7750,45 @@ def _living_flavor_lines(goods, year=None, religion=None, seed_key="",
         head_used = False
         cur_tier = ctx["tier"]
         for slot in slots:
-            zp = _life_pool(zbank, {}, slot, ctx)
-            cp = _life_pool({}, cbanks, slot, ctx)
-            if slot == "wear":
-                zp = ([e for e in zp if not _life_headwear(e["d"])] or zp)
-                cp = ([e for e in cp if not _life_headwear(e["d"])] or cp)
-            elif head_used:
-                zp = [e for e in zp if not _life_headwear(e["d"])]
-                cp = [e for e in cp if not _life_headwear(e["d"])]
-            merged = []
-            for e in cp:
-                e2 = dict(e)
-                e2["_aff"] = 1.5
-                merged.append(e2)
-            for e in zp:
-                e2 = dict(e)
-                e2["_aff"] = 1.0
-                merged.append(e2)
-            high = [e for e in merged if (e.get("tier") or 1) >= cur_tier - 1]
-            mid = [e for e in merged if (e.get("tier") or 1) >= cur_tier - 2] if not high else None
-            primary = high or mid or merged
-            e = _life_pick(rnd, primary, merged, used, tier=cur_tier)
-            if e:
-                got[slot] = e["d"]
-                if _life_headwear(e["d"]):
+            picked = None
+            if dev_crisis_on:
+                cpool = _crisis_slot_pool(slot)
+                if cpool:
+                    p_cr = 1.0 if slot in force_crisis_slots else crisis_prob_map.get(slot, 0.5)
+                    if rnd.random() < p_cr:
+                        if slot == "wear":
+                            cpool = ([e for e in cpool if not _life_headwear(e["d"])] or cpool)
+                        elif head_used:
+                            cpool = [e for e in cpool if not _life_headwear(e["d"])] or cpool
+                        high_c = [e for e in cpool if (e.get("tier") or 1) >= cur_tier - 1]
+                        picked = _life_pick(rnd, high_c or cpool, cpool, used, tier=cur_tier)
+                        if picked:
+                            crisis_hits[0] += 1
+            if picked is None:
+                zp = _life_pool(zbank, {}, slot, ctx)
+                cp = _life_pool({}, cbanks, slot, ctx)
+                if slot == "wear":
+                    zp = ([e for e in zp if not _life_headwear(e["d"])] or zp)
+                    cp = ([e for e in cp if not _life_headwear(e["d"])] or cp)
+                elif head_used:
+                    zp = [e for e in zp if not _life_headwear(e["d"])]
+                    cp = [e for e in cp if not _life_headwear(e["d"])]
+                merged = []
+                for e in cp:
+                    e2 = dict(e)
+                    e2["_aff"] = 1.5
+                    merged.append(e2)
+                for e in zp:
+                    e2 = dict(e)
+                    e2["_aff"] = 1.0
+                    merged.append(e2)
+                high = [e for e in merged if (e.get("tier") or 1) >= cur_tier - 1]
+                mid = [e for e in merged if (e.get("tier") or 1) >= cur_tier - 2] if not high else None
+                primary = high or mid or merged
+                picked = _life_pick(rnd, primary, merged, used, tier=cur_tier)
+            if picked:
+                got[slot] = picked["d"]
+                if _life_headwear(picked["d"]):
                     head_used = True
         return got
 
@@ -7575,7 +7807,8 @@ def _living_flavor_lines(goods, year=None, religion=None, seed_key="",
             goods, year=year, religion=religion, seed_key=seed_key, sol=sol,
             culture_key=culture_key, region_key=region_key,
             region_name=region_name, month=month, tech_keys=tech_keys,
-            state_facts=state_facts) or []
+            state_facts=state_facts, devastation=devastation,
+            food_security=food_security, extreme_enabled=extreme_enabled) or []
     except Exception:
         food_lines = []
     food_nums = grouped.get("food") or []
@@ -7587,15 +7820,18 @@ def _living_flavor_lines(goods, year=None, religion=None, seed_key="",
         lines.append(ln)
     if food_nums and not merged_food:
         lines.append("- 饭食：" + "、".join(food_nums) + "。")
-    # ---- 居所 ----
-    h = draw(("dwelling", "heat", "light", "furnish"))
+    # ---- 居所 (荒废期若衣着尚未命中危机，优先在 dwelling 保底命中) ----
+    need_min = (2 if (dev_v >= 50 and tier <= 3) else 1) if dev_crisis_on else 0
+    force_home = ("dwelling",) if (dev_crisis_on and crisis_hits[0] < need_min) else ()
+    h = draw(("dwelling", "heat", "light", "furnish"), force_crisis_slots=force_home)
     segs = [_life_seg(rnd, s, h[s], ctx["tier"])
             for s in ("dwelling", "heat", "light", "furnish") if s in h]
     line = _life_join(segs, (grouped.get("home") or []) + (grouped.get("misc") or []))
     if line:
         lines.append("- 居所：" + line)
-    # ---- 出行 ----
-    t = draw(("near", "far"))
+    # ---- 出行 (若仍未达保底危机槽数，在 near 保底命中) ----
+    force_trav = ("near",) if (dev_crisis_on and crisis_hits[0] < need_min) else ()
+    t = draw(("near", "far"), force_crisis_slots=force_trav)
     segs = [_life_seg(rnd, s, t[s], ctx["tier"]) for s in ("near", "far") if s in t]
     line = _life_join(segs, grouped.get("travel"))
     if line:
@@ -7700,6 +7936,8 @@ def render_family(data, style=None):
                 tech_keys=data.get("tech_keys"),
                 state_facts=(fi.get("state_flavor") or {}).get("facts"),
                 grouped=gq,
+                devastation=fi.get("devastation"),
+                food_security=fi.get("food_security"),
                 seed_key=f"{data.get('year')}|food|family|{region}"))
         else:
             _ff = _food_flavor_lines(
@@ -7709,6 +7947,8 @@ def render_family(data, style=None):
                 month=_report_month_of(data.get("date")),
                 tech_keys=data.get("tech_keys"),
                 state_facts=(fi.get("state_flavor") or {}).get("facts"),
+                devastation=fi.get("devastation"),
+                food_security=fi.get("food_security"),
                 seed_key=f"{data.get('year')}|food|family|{region}")
             if _ff:
                 L.extend(_ff)
@@ -7876,6 +8116,8 @@ def render_peer(data, style=None):
                 tech_keys=data.get("tech_keys"),
                 state_facts=(peer.get("state_flavor") or {}).get("facts"),
                 grouped=gq,
+                devastation=peer.get("devastation"),
+                food_security=peer.get("food_security"),
                 seed_key=f"{data.get('year')}|food|peer|{region}"))
         else:
             _ff = _food_flavor_lines(
@@ -7885,6 +8127,8 @@ def render_peer(data, style=None):
                 month=_report_month_of(data.get("date")),
                 tech_keys=data.get("tech_keys"),
                 state_facts=(peer.get("state_flavor") or {}).get("facts"),
+                devastation=peer.get("devastation"),
+                food_security=peer.get("food_security"),
                 seed_key=f"{data.get('year')}|food|peer|{region}")
             if _ff:
                 L.extend(_ff)
@@ -8010,6 +8254,8 @@ def render_unemployed(data, style=None):
                 tech_keys=data.get("tech_keys"),
                 state_facts=(uni.get("state_flavor") or {}).get("facts"),
                 grouped=gq,
+                devastation=uni.get("devastation"),
+                food_security=uni.get("food_security"),
                 seed_key=f"{data.get('year')}|food|unemployed|{region}"))
         else:
             _ff = _food_flavor_lines(
@@ -8019,6 +8265,8 @@ def render_unemployed(data, style=None):
                 month=_report_month_of(data.get("date")),
                 tech_keys=data.get("tech_keys"),
                 state_facts=(uni.get("state_flavor") or {}).get("facts"),
+                devastation=uni.get("devastation"),
+                food_security=uni.get("food_security"),
                 seed_key=f"{data.get('year')}|food|unemployed|{region}")
             if _ff:
                 L.extend(_ff)

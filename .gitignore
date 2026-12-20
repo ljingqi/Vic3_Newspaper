@@ -33,6 +33,7 @@ tools/*
 !tools/build_life_db.py
 !tools/build_culture_traits.py
 !tools/build_food_heritages.py
+!tools/build_food_crisis.py
 !tools/audit_life_db.py
 !tools/gen_country_sphere.py
 !tools/test_style_sphere.py

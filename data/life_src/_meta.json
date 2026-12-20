@@ -47,7 +47,11 @@
       "tram": "州内已设公共马车/有轨电车",
       "rail_electric": "州内已通电气化铁路",
       "elec_grid": "电网可用 (已研发发电且城镇/电铁/篮含电力)",
-      "modern_era": "现代工业时代 (钢架建筑/发电/内燃机至少研发其二)"
+      "modern_era": "现代工业时代 (钢架建筑/发电/内燃机至少研发其二)",
+      "devastated": "州荒废度超过 25 (devastation > 25): 战乱/焦土/废墟状态",
+      "devastated_heavy": "州荒废度达 50 以上 (devastation >= 50): 近乎废墟重度荒废",
+      "food_starving": "人群处于饥饿状态 (food_security 为 starvation 或 severe_starvation)",
+      "food_severe_starvation": "人群处于最严重饥饿状态 (food_security 为 severe_starvation, value < 0.2)"
     },
     "tech_notes": {
       "cotton_gin": "轧棉机(era_1): 机制棉布可及",
