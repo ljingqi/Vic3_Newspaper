@@ -3546,9 +3546,10 @@ def render_econ(data, history=None):
             tail = f"比去年同期{'提高' if lit_delta > 0 else '下降'}{abs(lit_delta):.2f}%"
         lit_line += f"（{tail}）"
     L.append(lit_line)
-    # 汇率行: 数据存在且开关开启时附加 (1 英镑兑 X 主币 + 较上年升贬)
+    # 汇率行: 数据存在、非锚定币种(英镑)且开关开启时附加 (1 英镑兑 X 主币 + 较上年升贬)
+    # 国家使用英镑或无自定义货币默认回退英镑时，跳过无意义的「1 英镑兑 1.00英镑」
     fx = ((data.get("exchange_rates") or {}).get("rates") or {}).get(unit)
-    if fx and fx.get("rate"):
+    if unit != DEFAULT_CURRENCY and fx and fx.get("rate"):
         show = True
         try:
             show = load_config().get("fx_show_in_econ", True)
