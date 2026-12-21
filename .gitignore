@@ -67,6 +67,7 @@ tools/*
 !tools/fetch_wikimedia_photos.py
 !tools/test_newspaper_photos.py
 !tools/test_international_engine.py
+!tools/test_magazine_pool.py
 Source/
 
 # 会话生成输出统一输出到 output/（报纸/杂志/原始 JSON 一律不入库）

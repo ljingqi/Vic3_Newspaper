@@ -11003,10 +11003,14 @@ def _pool_railway_data(melted, snap, ctx, rnd, country, cid, data):
     }}
 
 
-def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
-    """在光辉以外的地方: 动乱州(激进派占比≥25%) + 政治运动 + 机构法律。"""
-    loc = _load_loc_all()
-    states = snap.get("states") or []
+def _collect_turmoil_states(snap, ctx):
+    """收集激进派占比 >= 25% 的动乱州，附带未并入/暴力镇压标记并按动乱度降序排列。"""
+    states = (snap or {}).get("states") or []
+    supp_sids = set()
+    for d in ((snap or {}).get("state_decrees") or []):
+        if isinstance(d, dict) and d.get("type") == "decree_violent_suppression":
+            if d.get("state_id") is not None:
+                supp_sids.add(d.get("state_id"))
     rows = []
     for s in states:
         sid = s.get("id")
@@ -11017,11 +11021,63 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
             "population_upper_strata"))
         rad = ps.get("population_radicals") or 0
         if tot > 0 and rad / tot * 100 >= 25:
-            rows.append({"sid": sid, "pct": rad / tot * 100, "tot": tot,
-                         "rad": rad, "ps": ps})
+            pct = rad / tot * 100
+            incorp = (sobj or {}).get("incorporation")
+            unincorp = (incorp is not None and incorp < 1)
+            has_supp = (sid in supp_sids) or any(
+                isinstance(d, dict) and d.get("type") == "decree_violent_suppression"
+                for d in (s.get("decrees") or [])
+            )
+            rows.append({
+                "sid": sid, "pct": pct, "tot": tot, "rad": rad, "ps": ps,
+                "unincorporated": unincorp, "has_suppression": has_supp,
+            })
+    rows.sort(key=lambda r: (-r["pct"], r["sid"] if r["sid"] is not None else 0))
+    return rows
+
+
+def _pick_turmoil_state(rows, rnd, prev_sids=None):
+    """按动乱烈度加权抽取报道州：存在 >=50% 严重动乱州时优先在其中抽取，
+    暴力镇压/未并入州提权，上年已报道过的同一州降权轮换。"""
     if not rows:
         return None
-    pick = rnd.choice(rows)
+    prev_sids = set(prev_sids or ())
+    severe = [r for r in rows if (r.get("pct") or 0) >= 50.0]
+    if severe:
+        fresh_severe = [r for r in severe if r.get("sid") not in prev_sids]
+        pool = fresh_severe or severe
+    else:
+        pool = list(rows)
+    weights = []
+    for r in pool:
+        pct = max(25.0, float(r.get("pct") or 25.0))
+        w = (pct - 20.0) ** 2
+        if r.get("has_suppression"):
+            w *= 1.5
+        if r.get("unincorporated"):
+            w *= 1.25
+        if r.get("sid") in prev_sids:
+            w *= 0.2
+        weights.append(max(w, 1e-6))
+    total = sum(weights)
+    target = rnd.random() * total
+    acc = 0.0
+    for r, w in zip(pool, weights):
+        acc += w
+        if target <= acc:
+            return r
+    return pool[-1]
+
+
+def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
+    """在光辉以外的地方: 动乱州(激进派占比≥25%) + 政治运动 + 机构法律。"""
+    loc = _load_loc_all()
+    states = snap.get("states") or []
+    rows = _collect_turmoil_states(snap, ctx)
+    if not rows:
+        return None
+    prev_sids = (data or {}).get("_pool_prev_turmoil_sids") or ()
+    pick = _pick_turmoil_state(rows, rnd, prev_sids=prev_sids)
     sid, pct, tot, rad, ps = (pick["sid"], pick["pct"], pick["tot"],
                               pick["rad"], pick["ps"])
     st = next((s for s in states if s.get("id") == sid), {})
@@ -11222,7 +11278,7 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
         "clash": "\n".join(clash_lines),
     }, "state_flavor": {
         "lead": _fl,
-    }}
+    }, "state_id": sid, "turmoil_pct": round(pct, 1)}
 
 
 def _pool_shelf_hub_zh(tsid, ctx):
@@ -17509,8 +17565,44 @@ def _pool_shelf_importer(melted, ctx, snap, rnd, countries, market_prices,
     }
 
 
-def _magazine_pool_eligibility(melted, snap, ctx, country):
-    """便宜判定 8 篇文章的数据可用性 (复用 ctx 缓存, 不新增整文件扫描)。"""
+def _has_multinational_assets(melted, ctx, pcid, player_sids):
+    """判定本国是否存在总部在本土且拥有至少一处外国生产建筑的跨国公司。
+    与 _pool_multinational_data 同口径，避免仅有国内公司时误判合格并浪费抽池槽位。"""
+    if pcid is None:
+        return False
+    try:
+        companies = _companies_database(melted)
+    except Exception:
+        return False
+    if not companies:
+        return False
+    p_sids = set(player_sids or ())
+    for cobj in companies.values():
+        if cobj.get("country") != pcid:
+            continue
+        bid = cobj.get("building")
+        if not isinstance(bid, int):
+            continue
+        hq = _building_object(melted, bid) or {}
+        if hq.get("state") not in p_sids:
+            continue
+        for _oid, aid, _oe in _company_asset_buildings(melted, hq, bid):
+            b = _building_object(melted, aid) or {}
+            stid = b.get("state")
+            if stid is None or stid in p_sids:
+                continue
+            if not (b.get("output_goods") or {}).get("goods"):
+                continue
+            sobj = ctx.state_object(stid) or {}
+            host = sobj.get("country")
+            if host is not None and host != pcid:
+                return True
+    return False
+
+
+def _magazine_pool_eligibility(melted, snap, ctx, country, out_signals=None):
+    """便宜判定各文章池的数据可用性 (复用 ctx 缓存, 不新增整文件扫描)。
+    out_signals 为 dict 时顺带写入动乱极值等轻量信号供加权抽池使用。"""
     state_ids = _pool_state_ids(snap)
     states = snap.get("states") or []
     by_state, btype_map, objs = ctx.buildings_index(state_ids)
@@ -17518,18 +17610,9 @@ def _magazine_pool_eligibility(melted, snap, ctx, country):
                   for b, t in btype_map.items())
     shelf = any(t == "building_trade_center" and (objs.get(b) or {}).get("staffing", 0) > 0
                 for b, t in btype_map.items())
-    turmoil = False
-    for s in states:
-        sid = s.get("id")
-        sobj = ctx.state_object(sid) if sid is not None else None
-        ps = (sobj or {}).get("pop_statistics") or {}
-        tot = sum(ps.get(k) or 0 for k in (
-            "population_lower_strata", "population_middle_strata",
-            "population_upper_strata"))
-        rad = ps.get("population_radicals") or 0
-        if tot > 0 and rad / tot * 100 >= 25:
-            turmoil = True
-            break
+    turmoil_rows = _collect_turmoil_states(snap, ctx)
+    turmoil = bool(turmoil_rows)
+    max_turmoil_pct = round(turmoil_rows[0]["pct"], 2) if turmoil_rows else 0.0
     pops = ctx.player_pops(state_ids)
     letters = False
     for s in states:
@@ -17555,13 +17638,11 @@ def _magazine_pool_eligibility(melted, snap, ctx, country):
     laws = query_laws(melted, snap.get("country_id") or snap.get("player_country_id"))
     voting = bool(set(laws or []) & _POOL_VOTE_LAWS)
     pcid = snap.get("player_country_id") or (country or {}).get("id")
-    try:
-        companies = _companies_database(melted)
-        multinational = any(
-            c.get("country") == pcid and isinstance(c.get("building"), int)
-            for c in companies.values())
-    except Exception:
-        multinational = False
+    multinational = _has_multinational_assets(melted, ctx, pcid, state_ids)
+    if isinstance(out_signals, dict):
+        out_signals["max_turmoil_pct"] = max_turmoil_pct
+        out_signals["turmoil_state_count"] = len(turmoil_rows)
+        out_signals["active_laws"] = set(laws or [])
     return {
         "railway": railway,
         "turmoil": turmoil,
@@ -17581,6 +17662,187 @@ def _magazine_pool_eligibility(melted, snap, ctx, country):
 
 _TRADE_POOL_TWINS = ("shelf", "multinational")
 
+_POOL_BUREAUCRACY_LAWS = (
+    "law_hereditary_bureaucrats", "law_appointed_bureaucrats",
+    "law_elected_bureaucrats", "law_military_bureaucrats",
+)
+_POOL_SERVICE_WATCH_LAWS = frozenset(
+    _POOL_EDUCATION_LAWS + _POOL_HEALTH_LAWS + _POOL_POLICING_LAWS
+    + _POOL_INTERNAL_SECURITY_LAWS + _POOL_WELFARE_LAWS
+    + _POOL_LABOR_RIGHTS_LAWS + _POOL_COLONIAL_LAWS + _POOL_BUREAUCRACY_LAWS
+)
+
+# 杂志文章池基础权重与跨年冷却:
+# - 动乱/战时/新解锁属地等事件驱动型题材给予更高新闻权重;
+# - 医疗教育/公共机构(service)法律变动慢, 常态权重偏低且冷却更长, 法律变动年临时提权。
+_POOL_BASE_WEIGHTS = {
+    "railway": 1.0,
+    "turmoil": 1.4,
+    "shelf": 1.0,
+    "multinational": 1.2,
+    "service": 0.50,
+    "voting": 1.2,
+    "price": 1.0,
+    "letters": 1.1,
+    "crime": 1.0,
+    "war_family": 0.85,
+    "court_household": 1.0,
+    "migration_change": 1.0,
+}
+_POOL_COOLDOWN_MULT = {1: 0.04, 2: 0.45, 3: 0.75}
+_POOL_SERVICE_COOLDOWN_MULT = {1: 0.02, 2: 0.15, 3: 0.50}
+_POOL_SEVERE_TURMOIL_PCT = 50.0
+
+
+def _normalize_pool_key_for_history(key):
+    if key in ("crime_big", "crime_small_a", "crime_small_b"):
+        return "crime"
+    return key
+
+
+def _prev_magazine_pool_history(folder, year, lookback=3):
+    """读取近 lookback 年的杂志文章池历史与上年法律快照，供跨年冷却与新触发判定。"""
+    recent_by_gap = {}
+    prev_elig = {}
+    prev_turmoil_sids = []
+    prev_laws = None
+    if not folder or not year:
+        return {
+            "recent_by_gap": recent_by_gap,
+            "prev_elig": prev_elig,
+            "prev_turmoil_sids": prev_turmoil_sids,
+            "prev_laws": prev_laws,
+        }
+    data_dir = (folder if os.path.basename(os.path.normpath(folder)) == "data"
+                else os.path.join(folder, "data"))
+    for gap in range(1, lookback + 1):
+        y = int(year) - gap
+        mag_obj = None
+        for fname in (f"magazine_{y}.json", f"magazine_data_{y}.json"):
+            p = os.path.join(data_dir, fname)
+            if not os.path.isfile(p):
+                continue
+            try:
+                raw = json.load(open(p, encoding="utf-8"))
+            except Exception:
+                continue
+            if isinstance(raw, dict):
+                mag_obj = raw.get("magazine") or raw.get("data") or raw
+                break
+        if isinstance(mag_obj, dict):
+            pool = mag_obj.get("pool") or {}
+            keys = set()
+            for k in (pool.get("picked") or []) + (pool.get("fallback") or []):
+                nk = _normalize_pool_key_for_history(k)
+                if nk:
+                    keys.add(nk)
+            if keys:
+                recent_by_gap[gap] = keys
+            if gap == 1:
+                if isinstance(pool.get("eligibility"), dict):
+                    prev_elig = dict(pool["eligibility"])
+                tm = mag_obj.get("turmoil")
+                if isinstance(tm, dict) and tm.get("state_id") is not None:
+                    prev_turmoil_sids.append(tm["state_id"])
+    # 读取上一年快照法律集，检测本年教育/医疗/官僚等机构法是否发生变动
+    prev_snap_p = os.path.join(data_dir, f"snapshot_{int(year) - 1}.json")
+    if os.path.isfile(prev_snap_p):
+        try:
+            ps = json.load(open(prev_snap_p, encoding="utf-8"))
+            if isinstance(ps, dict) and isinstance(ps.get("active_laws"), list):
+                prev_laws = set(ps["active_laws"])
+        except Exception:
+            pass
+    return {
+        "recent_by_gap": recent_by_gap,
+        "prev_elig": prev_elig,
+        "prev_turmoil_sids": prev_turmoil_sids,
+        "prev_laws": prev_laws,
+    }
+
+
+def _compute_pool_weights(candidates, signals=None, history=None):
+    """按题材新闻性、事件触发与近 3 年冷却计算各候选篇目权重。"""
+    signals = signals or {}
+    history = history or {}
+    recent_by_gap = history.get("recent_by_gap") or {}
+    prev_elig = history.get("prev_elig") or {}
+    has_3y_hist = len(recent_by_gap) >= 3
+    seen_recent = set()
+    for s in recent_by_gap.values():
+        seen_recent.update(s)
+
+    weights = {}
+    for k in candidates:
+        w = float(_POOL_BASE_WEIGHTS.get(k, 1.0))
+        if k == "war_family" and signals.get("player_at_war"):
+            w = 1.7
+        elif k == "turmoil":
+            if prev_elig and prev_elig.get("turmoil") is False:
+                w = 2.2
+            elif (signals.get("max_turmoil_pct") or 0) >= _POOL_SEVERE_TURMOIL_PCT:
+                w = 2.0
+        elif k == "service":
+            if signals.get("service_law_changed"):
+                w = 1.4
+        elif k == "letters":
+            if prev_elig and prev_elig.get("letters") is False:
+                w = 1.5
+
+        cd_map = _POOL_SERVICE_COOLDOWN_MULT if k == "service" else _POOL_COOLDOWN_MULT
+        hit_gap = None
+        for gap in (1, 2, 3):
+            if k in (recent_by_gap.get(gap) or ()):
+                hit_gap = gap
+                break
+        if hit_gap is not None:
+            w *= cd_map[hit_gap]
+        elif has_3y_hist and k not in seen_recent:
+            w *= 1.2
+        weights[k] = round(max(w, 1e-4), 4)
+    return weights
+
+
+def _select_pool_keys_weighted(candidates, size, seed_str, signals=None, history=None):
+    """纯函数加权抽池（便于单测与长周期仿真）：
+    1. 存在 >=50% 严重动乱且去年未发 turmoil 时优先锁定 1 槽位；
+    2. 剩余槽位按权重无放回抽取，抽中贸易双生(shelf/multinational)之一即剔除另一篇。"""
+    signals = signals or {}
+    history = history or {}
+    recent_by_gap = history.get("recent_by_gap") or {}
+    weights = _compute_pool_weights(candidates, signals=signals, history=history)
+    if not candidates or size <= 0:
+        return [], weights
+
+    picked = []
+    # 严重动乱 (>=50%) 首年优先锁定 1 槽位；去年刚发过 turmoil 则走冷却，防止连年刷屏
+    if ("turmoil" in candidates
+            and (signals.get("max_turmoil_pct") or 0) >= _POOL_SEVERE_TURMOIL_PCT
+            and "turmoil" not in (recent_by_gap.get(1) or ())):
+        picked.append("turmoil")
+
+    rnd = random.Random(seed_str)
+    while len(picked) < size:
+        has_twin = any(k in _TRADE_POOL_TWINS for k in picked)
+        rem = [k for k in candidates
+               if k not in picked and not (has_twin and k in _TRADE_POOL_TWINS)]
+        if not rem:
+            break
+        total_w = sum(weights.get(k, 1.0) for k in rem)
+        if total_w <= 0:
+            picked.append(rem[0])
+            continue
+        target = rnd.random() * total_w
+        acc = 0.0
+        chosen = rem[-1]
+        for k in rem:
+            acc += weights.get(k, 1.0)
+            if target <= acc:
+                chosen = k
+                break
+        picked.append(chosen)
+    return picked, weights
+
 
 def _drop_trade_twin(picked, candidates, size, year):
     """货架文与跨国企业文互斥: 同一期只保留其中一篇, 缺位用下一候选补足。"""
@@ -17598,21 +17860,44 @@ def _drop_trade_twin(picked, candidates, size, year):
     return out
 
 
-def _select_magazine_pool(melted, snap, ctx, country, pool_override=None, size=3):
-    """抽取本期文章: 种子=年份 (同年稳定); pool_override 可固定组合调试。
-    crime 抽中后另有 crime_special_chance (默认 15%) 概率触发
-    「社会与法专版」(1 大案 + 2 小案), 整期 3 篇文章整体替换。"""
-    elig = _magazine_pool_eligibility(melted, snap, ctx, country)
+def _select_magazine_pool(melted, snap, ctx, country, pool_override=None, size=3,
+                          folder=None, player_at_war=None):
+    """抽取本期文章: 结合国家盐、近 3 年冷却、题材新闻权重与 >=50% 严重动乱优先锁定;
+    pool_override 可固定组合调试。crime 抽中后另有 crime_special_chance (默认 15%)
+    概率触发「社会与法专版」(1 大案 + 2 小案), 整期 3 篇文章整体替换。"""
+    signals = {}
+    elig = _magazine_pool_eligibility(melted, snap, ctx, country, out_signals=signals)
     year = snap.get("year") or 0
+    player_key = snap.get("player_tag") or snap.get("player") or ""
+    history = _prev_magazine_pool_history(folder, year, lookback=3) if folder else {}
+
+    if player_at_war is None:
+        player_at_war = any(
+            w.get("player_involved") and not w.get("ended")
+            for w in (snap.get("wars") or [])
+        )
+    signals["player_at_war"] = bool(player_at_war)
+
+    cur_laws = signals.get("active_laws") or set()
+    prev_laws = history.get("prev_laws")
+    if prev_laws is not None:
+        signals["service_law_changed"] = bool(
+            (cur_laws & _POOL_SERVICE_WATCH_LAWS) != (prev_laws & _POOL_SERVICE_WATCH_LAWS)
+        )
+    else:
+        signals["service_law_changed"] = False
+
     candidates = [k for k in MAGAZINE_POOL_KEYS if elig.get(k)]
+    seed_str = f"pool|{player_key}|{year}" if player_key else f"pool|{year}"
     if pool_override:
         picked = [k for k in pool_override if k in MAGAZINE_POOL_KEYS and elig.get(k)]
         picked = list(dict.fromkeys(picked))
+        picked = _drop_trade_twin(picked, candidates, size, year)
+        weights = _compute_pool_weights(candidates, signals=signals, history=history)
     else:
-        rnd = random.Random(f"pool|{year}")
-        picked = (rnd.sample(candidates, min(size, len(candidates)))
-                  if candidates else [])
-    picked = _drop_trade_twin(picked, candidates, size, year)
+        picked, weights = _select_pool_keys_weighted(
+            candidates, size, seed_str, signals=signals, history=history
+        )
     normal_picked = list(picked)
     special = None
     if "crime" in picked:
@@ -17625,11 +17910,15 @@ def _select_magazine_pool(melted, snap, ctx, country, pool_override=None, size=3
         force = bool(_cfg.get("crime_special_force"))
         chance = float(_cfg.get("crime_special_chance", 0.15) or 0.15)
         if enabled and (force or random.Random(
-                f"pool|{year}|crime_special").random() < chance):
+                f"{seed_str}|crime_special").random() < chance):
             special = ["crime_big", "crime_small_a", "crime_small_b"]
             picked = list(special)
     fallback = []
-    for k in MAGAZINE_POOL_FALLBACK:
+    recent_1 = (history.get("recent_by_gap") or {}).get(1) or set()
+    fb_order = [k for k in MAGAZINE_POOL_FALLBACK if k not in recent_1] + [
+        k for k in MAGAZINE_POOL_FALLBACK if k in recent_1
+    ]
+    for k in fb_order:
         if len(picked) + len(fallback) >= size:
             break
         if k not in picked and k not in fallback:
@@ -17639,13 +17928,18 @@ def _select_magazine_pool(melted, snap, ctx, country, pool_override=None, size=3
         picked.append("disease")
     return {
         "seed": year,
+        "seed_key": seed_str,
         "size": size,
         "candidates": candidates,
         "eligibility": elig,
+        "weights": weights,
+        "max_turmoil_pct": signals.get("max_turmoil_pct", 0.0),
         "picked": picked,
         "fallback": fallback,
         "special": special,
         "normal_picked": normal_picked,
+        "_prev_turmoil_sids": list(history.get("prev_turmoil_sids") or ()),
+        "_recent_1": sorted(recent_1),
     }
 
 
@@ -19225,7 +19519,11 @@ def build_magazine_data(melted, snap, folder, year, ctx=None,
         except Exception:
             continue
     pool = _select_magazine_pool(melted, snap, ctx, country_obj,
-                                 pool_override=pool_override, size=pool_size)
+                                 pool_override=pool_override, size=pool_size,
+                                 folder=folder,
+                                 player_at_war=bool(data.get("player_at_war")))
+    data["_pool_prev_turmoil_sids"] = list(pool.pop("_prev_turmoil_sids", []) or [])
+    _pool_recent_1 = set(pool.pop("_recent_1", []) or [])
     # 社会与法专版: 三个专版 key 全部构建成功才成立; 任一失败整期回退普通组合
     if pool.get("special"):
         special_ok = True
@@ -19253,6 +19551,8 @@ def build_magazine_data(melted, snap, folder, year, ctx=None,
             pool["picked"] = list(pool.get("normal_picked") or [])
             pool["fallback"] = []
             pool["special"] = None
+    _failed_pool_keys = set()
+    _pool_weights = pool.get("weights") or {}
     for key in list(pool["picked"]):
         fn = _POOL_BUILDERS.get(key)
         if not fn:
@@ -19268,15 +19568,50 @@ def build_magazine_data(melted, snap, folder, year, ctx=None,
         if facts:
             data[key] = facts
         else:
-            # 构建期才发现不可用: 从本期剔除, 用兜底文章补位
+            # 构建期才发现不可用: 优先从未入选的高权合格候选中替补, 全不可用再走兜底文章
             pool["picked"].remove(key)
-            for k in MAGAZINE_POOL_FALLBACK:
-                if len(pool["picked"]) + len(pool["fallback"]) >= pool["size"]:
+            _failed_pool_keys.add(key)
+            replaced = False
+            has_twin = any(k in _TRADE_POOL_TWINS for k in pool["picked"])
+            rem_cands = [
+                k for k in (pool.get("candidates") or [])
+                if k not in pool["picked"] and k not in pool["fallback"]
+                and k not in _failed_pool_keys
+                and not (has_twin and k in _TRADE_POOL_TWINS)
+            ]
+            rem_cands.sort(key=lambda k: -float(_pool_weights.get(k, 1.0)))
+            for alt in rem_cands:
+                alt_fn = _POOL_BUILDERS.get(alt)
+                if alt_fn is None:
+                    # 兜底内置三篇 (war_family / court_household / migration_change) 无需额外 builder
+                    pool["picked"].append(alt)
+                    replaced = True
                     break
-                if k not in pool["picked"] and k not in pool["fallback"]:
-                    pool["fallback"].append(k)
+                try:
+                    alt_facts = alt_fn(melted, snap, ctx,
+                                       random.Random(f"{year or 0}|{alt}"),
+                                       country_obj, cid, data)
+                except Exception as e:
+                    print(f"[magazine-pool] 替补 {alt} 数据构建失败: {e}")
+                    alt_facts = None
+                if alt_facts:
+                    data[alt] = alt_facts
+                    pool["picked"].append(alt)
+                    replaced = True
+                    break
+                _failed_pool_keys.add(alt)
+            if not replaced:
+                fb_order = [k for k in MAGAZINE_POOL_FALLBACK if k not in _pool_recent_1] + [
+                    k for k in MAGAZINE_POOL_FALLBACK if k in _pool_recent_1
+                ]
+                for k in fb_order:
+                    if len(pool["picked"]) + len(pool["fallback"]) >= pool["size"]:
+                        break
+                    if k not in pool["picked"] and k not in pool["fallback"]:
+                        pool["fallback"].append(k)
     data.pop("_crime_used_pids", None)
     data.pop("_crime_small_index", None)
+    data.pop("_pool_prev_turmoil_sids", None)
     data["pool"] = pool
     return data
 
