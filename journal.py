@@ -1681,6 +1681,212 @@ def state_region_code(state, data=None):
     return str(state.get("name") or "")
 
 
+_COLONIAL_SUBJECT_TYPES = {"colony", "chartered_company"}
+_HOSTILE_TERRITORY_GOALS = {
+    "conquer_state", "return_state", "liberate_country", "secession", "annex_country",
+}
+
+
+def _subject_entry_key(s):
+    """附庸条目的稳定主键: CID_<id> > TAG_<tag> > name。"""
+    if not isinstance(s, dict):
+        return ""
+    cid = s.get("country_id")
+    if isinstance(cid, int) and not isinstance(cid, bool):
+        return f"CID_{cid}"
+    if s.get("tag"):
+        return f"TAG_{s['tag']}"
+    return str(s.get("name") or "")
+
+
+def _is_colonial_subject(s, player_name=""):
+    """判断附属国是否属殖民地行政区、特许公司或带母国前缀的殖民傀儡国。"""
+    if not isinstance(s, dict):
+        return False
+    stype = str(s.get("type") or "").strip().lower()
+    if stype in _COLONIAL_SUBJECT_TYPES:
+        return True
+    if stype in ("puppet", "dominion"):
+        nm = str(s.get("name") or "").strip()
+        p = str(player_name or "").strip()
+        if p and nm:
+            if nm.startswith(p + "属"):
+                return True
+            if len(p) >= 2 and nm.startswith(p[0] + "属"):
+                return True
+    return False
+
+
+def _state_inc_value(state_obj):
+    """州对象的整合度浮点值 (0~1, 缺省 1.0)。"""
+    if not isinstance(state_obj, dict):
+        return 1.0
+    inc_raw = state_obj.get("incorporation")
+    if isinstance(inc_raw, bool):
+        return 1.0 if inc_raw else 0.0
+    if isinstance(inc_raw, (int, float)) and math.isfinite(inc_raw):
+        return float(inc_raw)
+    return 1.0
+
+
+def _state_name_matches_hostile(state_name, hostile_names):
+    """判断州名是否命中敌方战争目标州名 (兼容「XX属+州名」分属前缀)。"""
+    if not state_name or not hostile_names:
+        return False
+    if state_name in hostile_names:
+        return True
+    for h in hostile_names:
+        if not h:
+            continue
+        if state_name.endswith("属" + h) or h.endswith("属" + state_name):
+            return True
+    return False
+
+
+def classify_lost_states(
+    lost_items,
+    *,
+    prev_subjects=None,
+    cur_subjects=None,
+    player_name="",
+    player_changed=False,
+    had_active_war=False,
+    hostile_goals=None,
+):
+    """将消失的州分为「移交/划归附属国」与「真正失去」两类。
+
+    lost_items: [(code, name, inc_val, extra_obj), ...]
+    返回:
+      transferred: [{"target_key", "target_name", "target_type", "is_new", "items"}]
+      truly_lost : [(code, name, inc_val, extra_obj), ...]
+    """
+    if not lost_items:
+        return [], []
+    prev_subs = [s for s in (prev_subjects or []) if isinstance(s, dict) and s.get("name")]
+    cur_subs = [s for s in (cur_subjects or []) if isinstance(s, dict) and s.get("name")]
+    prev_keys = {_subject_entry_key(s) for s in prev_subs}
+    prev_keys.discard("")
+
+    # 精确路径: 新版快照 cur_subjects 携带各附庸持有的 states 州域列表
+    has_exact_states = any(bool(s.get("states")) for s in cur_subs)
+    if has_exact_states:
+        region_to_sub = {}
+        ordered_subs = sorted(
+            cur_subs,
+            key=lambda s: (
+                0 if _subject_entry_key(s) not in prev_keys else 1,
+                0 if _is_colonial_subject(s, player_name) else 1,
+            ),
+        )
+        for s in ordered_subs:
+            for rc in (s.get("states") or []):
+                if rc and rc not in region_to_sub:
+                    region_to_sub[rc] = s
+        grouped = {}
+        group_order = []
+        truly_lost = []
+        for item in lost_items:
+            code = item[0]
+            target = region_to_sub.get(code)
+            if target is not None:
+                tkey = _subject_entry_key(target)
+                if tkey not in grouped:
+                    grouped[tkey] = {
+                        "target_key": tkey,
+                        "target_name": target.get("name") or "",
+                        "target_type": target.get("type") or "",
+                        "is_new": tkey not in prev_keys,
+                        "items": [],
+                    }
+                    group_order.append(tkey)
+                grouped[tkey]["items"].append(item)
+            else:
+                truly_lost.append(item)
+        return [grouped[k] for k in group_order], truly_lost
+
+    # 存量离线兜底路径 (旧 raw_*.json 尚未落盘 subjects[i]["states"]):
+    # 仅在未并入殖民地 + 未切边 + 无敌对失地目标时保守识别殖民地傀儡国移交
+    if player_changed or not cur_subs:
+        return [], list(lost_items)
+
+    hostile_state_names = set()
+    has_general_hostile_goal = False
+    for g in (hostile_goals or []):
+        if not isinstance(g, dict):
+            continue
+        if (g.get("type") or "") in _HOSTILE_TERRITORY_GOALS:
+            st_zh = str(g.get("state_zh") or "").strip()
+            if st_zh:
+                hostile_state_names.add(st_zh)
+            else:
+                has_general_hostile_goal = True
+
+    col_subs = [s for s in cur_subs if _is_colonial_subject(s, player_name)]
+    if not col_subs:
+        return [], list(lost_items)
+    new_col_subs = [s for s in col_subs if _subject_entry_key(s) not in prev_keys]
+
+    truly_lost = []
+    handover_items = []
+    for item in lost_items:
+        _code, nm, inc_val, _extra = item
+        if inc_val >= 0.99:
+            truly_lost.append(item)
+            continue
+        if has_general_hostile_goal or _state_name_matches_hostile(nm, hostile_state_names):
+            truly_lost.append(item)
+            continue
+        if new_col_subs or not had_active_war:
+            handover_items.append(item)
+        else:
+            truly_lost.append(item)
+
+    if not handover_items:
+        return [], truly_lost
+
+    if len(new_col_subs) == 1:
+        t = new_col_subs[0]
+        return [{
+            "target_key": _subject_entry_key(t),
+            "target_name": t.get("name") or "",
+            "target_type": t.get("type") or "",
+            "is_new": True,
+            "items": handover_items,
+        }], truly_lost
+    if len(new_col_subs) > 1:
+        return [{
+            "target_key": "",
+            "target_name": "",
+            "target_type": "colony",
+            "is_new": True,
+            "items": handover_items,
+        }], truly_lost
+    if len(col_subs) == 1:
+        t = col_subs[0]
+        return [{
+            "target_key": _subject_entry_key(t),
+            "target_name": t.get("name") or "",
+            "target_type": t.get("type") or "",
+            "is_new": False,
+            "items": handover_items,
+        }], truly_lost
+    return [{
+        "target_key": "",
+        "target_name": "",
+        "target_type": "colony",
+        "is_new": False,
+        "items": handover_items,
+    }], truly_lost
+
+
+def _extract_year_int(game_date):
+    m = re.match(r"^(\d{1,4})\.", str(game_date or ""))
+    if not m:
+        return None
+    y = int(m.group(1))
+    return None if y <= 1 else y
+
+
 def _render_territory_change(data, history=None):
     """对比本年与上一份年度存档的州列表 (按州域代码), 生成「去年疆域变动」行; 无变化返回 []。"""
     cur = data.get("states") or []
@@ -1696,15 +1902,74 @@ def _render_territory_change(data, history=None):
     cur_keys.discard("")
     prev_keys.discard("")
     gained = [s for s in cur if state_region_code(s, data) not in prev_keys]
-    lost = [s for s in prev_states if state_region_code(s, prev) not in cur_keys]
-    if not gained and not lost:
+    lost_raw = [s for s in prev_states if state_region_code(s, prev) not in cur_keys]
+    if not gained and not lost_raw:
         return []
+
+    lost_items = [
+        (state_region_code(s, prev), s.get("name") or f"州{s.get('id')}", _state_inc_value(s), s)
+        for s in lost_raw
+    ]
+    pid_prev = prev.get("player_country_id")
+    pid_cur = data.get("player_country_id")
+    player_changed = (
+        isinstance(pid_prev, int) and not isinstance(pid_prev, bool)
+        and isinstance(pid_cur, int) and not isinstance(pid_cur, bool)
+        and pid_prev != pid_cur
+    )
+    cur_year = data.get("year")
+    had_active_war = False
+    for w in (data.get("wars") or []) + (data.get("prev_year_wars") or []):
+        if not isinstance(w, dict) or not w.get("player_involved"):
+            continue
+        if (not w.get("ended")
+                or _extract_year_int(w.get("peace_date")) == cur_year
+                or _extract_year_int(w.get("start_date")) == cur_year):
+            had_active_war = True
+            break
+    pid_set = {p for p in (pid_prev, pid_cur) if isinstance(p, int) and not isinstance(p, bool)}
+    hostile_goals = []
+    for g in (prev.get("war_goals") or []) + (data.get("war_goals") or []):
+        if not isinstance(g, dict):
+            continue
+        if (g.get("type") or "") not in _HOSTILE_TERRITORY_GOALS:
+            continue
+        holder = g.get("holder")
+        target = g.get("target")
+        if pid_set and target in pid_set and holder not in pid_set:
+            hostile_goals.append(g)
+
+    transferred, truly_lost_items = classify_lost_states(
+        lost_items,
+        prev_subjects=prev.get("subjects") or [],
+        cur_subjects=data.get("subjects") or [],
+        player_name=data.get("player") or prev.get("player") or "",
+        player_changed=player_changed,
+        had_active_war=had_active_war,
+        hostile_goals=hostile_goals,
+    )
+    lost = [it[3] for it in truly_lost_items]
+
     label = f"与{prev_year}年相比" if prev_year else "与上一年度相比"
     lines = [f"- 去年疆域变动（{label}）："]
     for s in gained[:_TERRITORY_CAP]:
         lines.append("  - " + _state_change_line("新获", s))
     if len(gained) > _TERRITORY_CAP:
         lines.append(f"  - 新获地区共 {len(gained)} 个，其余从略")
+    for grp in transferred:
+        st_names = [it[1] for it in grp["items"]]
+        shown = "、".join(st_names[:_TERRITORY_CAP])
+        tail = f"等共 {len(st_names)} 个地区" if len(st_names) > _TERRITORY_CAP else ""
+        tname = grp.get("target_name") or ""
+        if grp.get("is_new") and tname:
+            role = "殖民地政府" if grp.get("target_type") == "colony" else "附属国"
+            lines.append(f"  - 我国划出「{shown}」{tail}设立{role}「{tname}」")
+        elif grp.get("is_new"):
+            lines.append(f"  - 我国划出「{shown}」{tail}交由新设殖民地政府管辖")
+        elif tname:
+            lines.append(f"  - 我国将「{shown}」{tail}划归附属国「{tname}」")
+        else:
+            lines.append(f"  - 我国将「{shown}」{tail}移交殖民地附属国")
     for s in lost[:_TERRITORY_CAP]:
         lines.append("  - " + _state_change_line("失去", s))
     if len(lost) > _TERRITORY_CAP:

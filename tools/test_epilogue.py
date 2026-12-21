@@ -811,6 +811,153 @@ def test_peer_event_library():
     check(PEV._match_requires(ev_leg, st_war, sig_war, m_w), "应征青年遇 6 万阵亡大战应命中 war_lose_leg")
 
 
+def test_subject_annex_and_colonial_handover():
+    print("[18] 附庸吞并 vs 脱离与殖民地移交傀儡国分流")
+    # 1) 附庸吞并 (外交博弈屈服 / 分属州合拢灭亡) vs 附庸真脱离 (仍存活) vs 第三国吞并 vs 并入他附庸
+    fa = _fact(
+        1856,
+        player="索科托", player_country_id=479,
+        state_map={"STATE_HAUSALAND": "豪萨兰", "STATE_WADDAI": "索科托属瓦达伊"},
+        state_details=[
+            {"code": "STATE_HAUSALAND", "name": "豪萨兰", "incorporation": 1.0},
+            {"code": "STATE_WADDAI", "name": "索科托属瓦达伊", "incorporation": 1.0},
+        ],
+        subject_map={"CID_560": "瓦达伊", "CID_572": "塞古", "CID_333": "霍亨索伦", "CID_888": "小邦甲", "CID_889": "小邦乙"},
+        subject_details={
+            "CID_560": {"name": "瓦达伊", "type": "vassal", "country_id": 560, "tag": "WAD", "states": []},
+            "CID_572": {"name": "塞古", "type": "puppet", "country_id": 572, "tag": "SEG", "states": ["STATE_WESTERN_MALI"]},
+            "CID_333": {"name": "霍亨索伦", "type": "puppet", "country_id": 333, "tag": "HOH", "states": []},
+            "CID_888": {"name": "小邦甲", "type": "vassal", "country_id": 888, "tag": "X1", "states": ["STATE_X1"]},
+            "CID_889": {"name": "小邦乙", "type": "vassal", "country_id": 889, "tag": "X2", "states": ["STATE_X2"]},
+        },
+        living_cids={"479", "560", "572", "333", "888", "889", "1", "900"},
+        diplomatic_goals=[
+            {"type": "annex_country", "status": "active", "holder": 479, "holder_zh": "索科托", "target": 572, "target_zh": "塞古", "state_zh": "西马里"},
+            {"type": "annex_country", "status": "executed", "holder": 1, "holder_zh": "大不列颠", "target": 888, "target_zh": "小邦甲", "state_zh": "甲地"},
+        ],
+    )
+    fb = _fact(
+        1857,
+        player="索科托", player_country_id=479,
+        state_map={"STATE_HAUSALAND": "豪萨兰", "STATE_WADDAI": "瓦达伊", "STATE_WESTERN_MALI": "西马里"},
+        state_details=[
+            {"code": "STATE_HAUSALAND", "name": "豪萨兰", "incorporation": 1.0},
+            {"code": "STATE_WADDAI", "name": "瓦达伊", "incorporation": 1.0},
+            {"code": "STATE_WESTERN_MALI", "name": "西马里", "incorporation": 1.0},
+        ],
+        subject_map={"CID_900": "索科托属西非"},
+        subject_details={
+            "CID_900": {"name": "索科托属西非", "type": "colony", "country_id": 900, "tag": "COL", "states": ["STATE_X2"]},
+        },
+        living_cids={"479", "333", "1", "900"},
+        diplomatic_goals=[],
+    )
+    rows = E._territory_and_subject_rows(fa, fb, 1857)
+    txts = [f"{k}｜{t}" for _y, k, t, _w in rows]
+    check(any("疆域｜吞并附属国瓦达伊、塞古" in x for x in txts), f"吞并附庸分流错误: {txts}")
+    check(any("外交｜霍亨索伦脱离附属" in x for x in txts), f"存活附庸脱离分流错误: {txts}")
+    check(any("外交｜附属国小邦甲被大不列颠吞并" in x for x in txts), f"他国吞并附庸分流错误: {txts}")
+    check(any("外交｜附属国小邦乙并入索科托属西非" in x for x in txts), f"并入他附庸分流错误: {txts}")
+    check(not any("瓦达伊脱离" in x or "塞古脱离" in x for x in txts), f"被吞并附庸不应出现脱离: {txts}")
+
+    # 2) 海外地区移交殖民地傀儡国: 精确路径 (cur_subjects 带 states) — 新设 & 既有
+    fa_col = _fact(
+        1880, player="索科托", player_country_id=479,
+        state_map={"STATE_HAUSALAND": "豪萨兰", "STATE_SENEGAL": "索科托属塞内加尔", "STATE_GUINEA": "索科托属几内亚", "STATE_CONGO": "索科托属刚果"},
+        state_details=[
+            {"code": "STATE_HAUSALAND", "name": "豪萨兰", "incorporation": 1.0},
+            {"code": "STATE_SENEGAL", "name": "索科托属塞内加尔", "incorporation": 0.0},
+            {"code": "STATE_GUINEA", "name": "索科托属几内亚", "incorporation": 0.0},
+            {"code": "STATE_CONGO", "name": "索科托属刚果", "incorporation": 0.0},
+        ],
+        subject_map={"CID_901": "索科托属中非"},
+        subject_details={
+            "CID_901": {"name": "索科托属中非", "type": "colony", "country_id": 901, "tag": "C1", "states": ["STATE_GABON"]},
+        },
+        living_cids={"479", "901"},
+    )
+    fb_col = _fact(
+        1881, player="索科托", player_country_id=479,
+        state_map={"STATE_HAUSALAND": "豪萨兰"},
+        state_details=[{"code": "STATE_HAUSALAND", "name": "豪萨兰", "incorporation": 1.0}],
+        subject_map={"CID_901": "索科托属中非", "CID_902": "索科托属塞内加尔"},
+        subject_details={
+            "CID_901": {"name": "索科托属中非", "type": "colony", "country_id": 901, "tag": "C1", "states": ["STATE_GABON", "STATE_CONGO"]},
+            "CID_902": {"name": "索科托属塞内加尔", "type": "colony", "country_id": 902, "tag": "C2", "states": ["STATE_SENEGAL", "STATE_GUINEA"]},
+        },
+        living_cids={"479", "901", "902"},
+    )
+    rows_col = E._territory_and_subject_rows(fa_col, fb_col, 1881)
+    txts_col = [f"{k}｜{t}" for _y, k, t, _w in rows_col]
+    check(any("疆域｜划出索科托属塞内加尔、索科托属几内亚设立殖民地政府索科托属塞内加尔" in x for x in txts_col), f"新设殖民地政府分流错: {txts_col}")
+    check(any("疆域｜将索科托属刚果移交附属国索科托属中非" in x for x in txts_col), f"移交既有殖民地政府分流错: {txts_col}")
+    check(not any("失去" in x for x in txts_col), f"移交殖民地傀儡国不应报失去: {txts_col}")
+    check(not any("索科托属塞内加尔成为附属国" in x for x in txts_col), f"已通过划出设立表述的殖民地政府不应重复报成为附属国: {txts_col}")
+
+    # 3) 存量旧快照兜底路径 (无附庸 states): 和平移交未并入殖民地 vs 战时/内战丢本土不误判
+    fa_leg = _fact(
+        1882, player="索科托", player_country_id=479,
+        state_map={"STATE_HAUSALAND": "豪萨兰", "STATE_SENEGAL": "索科托属塞内加尔"},
+        state_details=[
+            {"code": "STATE_HAUSALAND", "name": "豪萨兰", "incorporation": 1.0},
+            {"code": "STATE_SENEGAL", "name": "索科托属塞内加尔", "incorporation": 0.0},
+        ],
+        subject_map={}, subject_details={}, living_cids={"479"},
+    )
+    fb_leg = _fact(
+        1883, player="索科托", player_country_id=479,
+        state_map={"STATE_HAUSALAND": "豪萨兰"},
+        state_details=[{"code": "STATE_HAUSALAND", "name": "豪萨兰", "incorporation": 1.0}],
+        subject_map={"CID_902": "索科托属西非"},
+        subject_details={"CID_902": {"name": "索科托属西非", "type": "colony", "country_id": 902, "tag": "C2", "states": []}},
+        living_cids={"479", "902"},
+    )
+    txts_leg = [f"{k}｜{t}" for _y, k, t, _w in E._territory_and_subject_rows(fa_leg, fb_leg, 1883)]
+    check(any("划出索科托属塞内加尔设立殖民地政府索科托属西非" in x for x in txts_leg), f"旧快照殖民地兜底失败: {txts_leg}")
+
+    # 内战切边 / 本土州丧失绝不误判为移交殖民地
+    fb_cw = _fact(
+        1883, player="索科托", player_country_id=99999,
+        state_map={}, state_details=[],
+        subject_map={"CID_902": "索科托属西非"},
+        subject_details={"CID_902": {"name": "索科托属西非", "type": "colony", "country_id": 902, "tag": "C2", "states": []}},
+        living_cids={"99999", "902"},
+    )
+    txts_cw = [f"{k}｜{t}" for _y, k, t, _w in E._territory_and_subject_rows(fa_leg, fb_cw, 1883)]
+    check(any("疆域｜失去豪萨兰、索科托属塞内加尔" in x for x in txts_cw), f"内战切边丢地不应误判为移交殖民地: {txts_cw}")
+
+    # 4) journal._render_territory_change 同步分流
+    prev_raw = {
+        "year": 1880, "player": "索科托", "player_country_id": 479,
+        "states": [
+            {"id": 1, "region": "STATE_HAUSALAND", "name": "豪萨兰", "incorporation": 1.0},
+            {"id": 2, "region": "STATE_SENEGAL", "name": "索科托属塞内加尔", "incorporation": 0.0, "top_culture": "沃洛夫"},
+        ],
+        "subjects": [],
+    }
+    cur_raw = {
+        "year": 1881, "player": "索科托", "player_country_id": 479,
+        "states": [{"id": 1, "region": "STATE_HAUSALAND", "name": "豪萨兰", "incorporation": 1.0}],
+        "subjects": [{"name": "索科托属塞内加尔", "type": "colony", "country_id": 902, "states": ["STATE_SENEGAL"]}],
+    }
+    tc_lines = "\n".join(J._render_territory_change(cur_raw, history=[prev_raw]))
+    check("划出「索科托属塞内加尔」设立殖民地政府「索科托属塞内加尔」" in tc_lines and "我国失去" not in tc_lines,
+          f"年度报纸殖民地移交分流失败: {tc_lines}")
+
+    # 5) journal_save._extract_subjects 从 states.database 提取附庸 states 列表
+    fake_melt = (
+        b'{"states":{"database":{"10":{"country":479,"region":"STATE_HAUSALAND"},'
+        b'"11":{"country":902,"region":"STATE_SENEGAL"},'
+        b'"12":{"country":902,"region":"STATE_GUINEA"}}}}'
+    )
+    subs = S._extract_subjects(
+        fake_melt, 479, {}, index={},
+        pacts=[{"action": "colony", "first": 479, "second": 902, "second_name": "索科托属塞内加尔"}],
+    )
+    check(len(subs) == 1 and subs[0].get("states") == ["STATE_GUINEA", "STATE_SENEGAL"],
+          f"_extract_subjects 未提取附庸州域列表: {subs}")
+
+
 def main():
     test_periodize()
     test_ticks()
@@ -831,6 +978,7 @@ def main():
     test_civil_war_and_name_timeline()
     test_derived_history_blocks()
     test_peer_event_library()
+    test_subject_annex_and_colonial_handover()
     print()
     if FAIL:
         print(f"共 {len(FAIL)} 项失败")

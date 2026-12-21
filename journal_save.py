@@ -4328,18 +4328,21 @@ def _melt_ok(data):
 _REGION_STATE_IDS_CACHE = {}  # id(data) -> (data, {region_key: [state_id, ...]})
 
 _STATE_ID_REGION_CACHE = {}  # id(data) -> (data, {state_id: region_key})
+_COUNTRY_REGIONS_CACHE = {}    # id(data) -> (data, {country_id: [region_key, ...]})
 
 
 def _state_region_by_id(data):
     """全库「州 id → 州域键」表 (一次扫描 states.database, 含外国州)。
 
-    供疆域图把外国首都州 id 映射为州域键 (STATE_XXX) 以取几何/质心。
+    供疆域图把外国首都州 id 映射为州域键 (STATE_XXX) 以取几何/质心,
+    并同步缓存「国家 id → 州域键列表」供附庸归属与疆域变动分流使用。
     按 bytes 对象同一性缓存 (同 _states_db_bounds)。"""
     key = id(data)
     m = _STATE_ID_REGION_CACHE.get(key)
     if m is not None and m[0] is data:
         return m[1]
     out = {}
+    by_country = {}
     sob, so_end = _states_db_bounds(data)
     if so_end > sob:
         pat = re.compile(rb'"(\d+)":\{')
@@ -4355,11 +4358,29 @@ def _state_region_by_id(data):
                     o = json.loads(raw2)
                 except Exception:
                     o = None
-                if isinstance(o, dict) and o.get("region"):
-                    out[int(m2.group(1))] = o["region"]
+                if isinstance(o, dict) and isinstance(o.get("region"), str) and o["region"]:
+                    reg = o["region"]
+                    out[int(m2.group(1))] = reg
+                    oc = o.get("country")
+                    if isinstance(oc, int) and not isinstance(oc, bool):
+                        by_country.setdefault(oc, set()).add(reg)
             j = nxt
     _STATE_ID_REGION_CACHE[key] = (data, out)
+    _COUNTRY_REGIONS_CACHE[key] = (data, {c: sorted(rs) for c, rs in by_country.items()})
     return out
+
+
+def _country_state_regions(data):
+    """全库「国家 id → 拥有州域键列表」表 (复用 _state_region_by_id 单次扫描缓存)。"""
+    if not isinstance(data, (bytes, bytearray)) or not data:
+        return {}
+    key = id(data)
+    m = _COUNTRY_REGIONS_CACHE.get(key)
+    if m is not None and m[0] is data:
+        return m[1]
+    _state_region_by_id(data)
+    m = _COUNTRY_REGIONS_CACHE.get(key)
+    return m[1] if (m is not None and m[0] is data) else {}
 
 def _state_ids_by_region(data):
     """全库「州域键 → 州 id 列表」表 (一次扫描 states.database, 含外国州)。
@@ -22389,12 +22410,13 @@ def _extract_pacts(data, player_id, names, index=None, id_names=None):
 
 def _extract_subjects(data, player_id, names, index=None, pacts=None):
     """从 pacts.database 提取玩家的附庸国 (first=宗主, second=附庸)。
-    返回 [{name, type, country_id}]。pacts 为 _extract_pacts 的结果时可复用, 避免重复扫描。"""
+    返回 [{name, type, country_id, states?}]。pacts 为 _extract_pacts 的结果时可复用, 避免重复扫描。"""
     subs = []
     if not player_id:
         return subs
     if index is None:
         index, _, _ = _build_indexes(data)
+    c_regions = _country_state_regions(data) if isinstance(data, (bytes, bytearray)) and data else {}
     for pact in (pacts if pacts is not None else _extract_pacts(data, player_id, names, index)):
         act = pact.get("action")
         if act not in SUBJECT_ACTIONS or pact.get("first") != player_id:
@@ -22402,8 +22424,13 @@ def _extract_subjects(data, player_id, names, index=None, pacts=None):
         sub_id = pact.get("second")
         if sub_id is None:
             continue
-        subs.append({"name": pact.get("second_name") or str(sub_id),
-                     "type": act, "country_id": sub_id})
+        entry = {"name": pact.get("second_name") or str(sub_id),
+                 "type": act, "country_id": sub_id}
+        if isinstance(sub_id, int) and not isinstance(sub_id, bool):
+            st_list = c_regions.get(sub_id)
+            if st_list:
+                entry["states"] = list(st_list)
+        subs.append(entry)
     return subs
 
 

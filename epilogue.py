@@ -256,16 +256,23 @@ def _war_facts(w, player_tag, player_id=None, war_name_map=None):
                     and p.get("id") == me.get("id"))
 
     civil_war = False
+    ally_ids = []
     if side == "initiator":
         others = targ
         allies = [p.get("name") for p in parts
                   if p.get("side") == "initiator" and not _is_me(p)]
+        ally_ids = [p.get("id") for p in parts
+                    if p.get("side") == "initiator" and not _is_me(p)
+                    and isinstance(p.get("id"), int) and not isinstance(p.get("id"), bool)]
         civil_war = bool(player_tag and any(
             p.get("definition") == player_tag for p in parts if p.get("side") == "target"))
     elif side == "target":
         others = init
         allies = [p.get("name") for p in parts
                   if p.get("side") == "target" and not _is_me(p)]
+        ally_ids = [p.get("id") for p in parts
+                    if p.get("side") == "target" and not _is_me(p)
+                    and isinstance(p.get("id"), int) and not isinstance(p.get("id"), bool)]
         civil_war = bool(player_tag and any(
             p.get("definition") == player_tag for p in parts if p.get("side") == "initiator"))
     else:                       # 我国未参战: 按攻守双方列出
@@ -288,6 +295,7 @@ def _war_facts(w, player_tag, player_id=None, war_name_map=None):
         "cost": w.get("total_cost") or 0,
         "opponents": others,
         "allies": allies,
+        "ally_ids": ally_ids,
         "participant_count": len(parts),
         "great_power": any(p.get("rank") == "great_power" for p in parts),
     }
@@ -392,6 +400,8 @@ def _year_facts(data, war_name_map=None):
         })
     subjects = []
     subject_map = {}
+    subject_details = {}
+    subject_cids = set()
     for s in (data.get("subjects") or []):
         if not isinstance(s, dict):
             continue
@@ -400,13 +410,24 @@ def _year_facts(data, war_name_map=None):
             continue
         subjects.append(sname)
         cid = s.get("country_id")
-        if cid is not None:
+        valid_cid = isinstance(cid, int) and not isinstance(cid, bool)
+        if valid_cid:
             skey = f"CID_{cid}"
+            subject_cids.add(cid)
         elif s.get("tag"):
             skey = f"TAG_{s['tag']}"
         else:
             skey = sname
         subject_map[skey] = sname
+        subject_details[skey] = {
+            "name": sname,
+            "type": s.get("type") or "",
+            "country_id": cid if valid_cid else None,
+            "tag": s.get("tag") or "",
+            "states": [rc for rc in (s.get("states") or []) if isinstance(rc, str) and rc],
+        }
+    cn_raw = data.get("country_names")
+    living_cids = {str(k) for k in cn_raw.keys()} if isinstance(cn_raw, dict) else set()
     epr = data.get("epidemic") or {}
     outbreaks = []
     for o in epr.get("outbreaks") or []:
@@ -525,13 +546,42 @@ def _year_facts(data, war_name_map=None):
             "real_gdp": _float_or_none(pi_raw.get("real_gdp")),
         }
 
-    # 玩家战争目的（按战争 id 精简归并）
+    # 玩家战争目的（按战争 id 精简归并）与涉及领土/附庸变动的外交博弈目标（含未开战屈服条款）
+    _DIP_GOAL_TYPES = {
+        "annex_country", "conquer_state", "return_state",
+        "liberate_country", "liberate_subject", "transfer_subject",
+        "independence", "secession",
+    }
     player_wids = {str(wid) for wid, wf in wars.items() if wf.get("player")}
     war_goals = []
     wg_seen = set()
+    diplomatic_goals = []
+    dg_seen = set()
+    valid_pid = isinstance(player_id, int) and not isinstance(player_id, bool)
     for g in (data.get("war_goals") or []):
         if not isinstance(g, dict):
             continue
+        gtype = g.get("type") or ""
+        holder = g.get("holder")
+        target = g.get("target")
+        other = g.get("other")
+        if gtype in _DIP_GOAL_TYPES and (
+            (valid_pid and (holder == player_id or target == player_id))
+            or target in subject_cids
+            or other in subject_cids
+        ):
+            dg_key = (gtype, holder, target, g.get("state_zh") or "", g.get("status") or "")
+            if dg_key not in dg_seen:
+                dg_seen.add(dg_key)
+                diplomatic_goals.append({
+                    "type": gtype,
+                    "status": g.get("status") or "",
+                    "holder": holder if (isinstance(holder, int) and not isinstance(holder, bool)) else None,
+                    "holder_zh": g.get("holder_zh") or "",
+                    "target": target if (isinstance(target, int) and not isinstance(target, bool)) else None,
+                    "target_zh": g.get("target_zh") or "",
+                    "state_zh": g.get("state_zh") or "",
+                })
         gwid = str(g.get("war"))
         if gwid not in player_wids:
             continue
@@ -629,8 +679,12 @@ def _year_facts(data, war_name_map=None):
         "dop_law": data.get("dop_law") or "",
         "wars": list(wars.values()),
         "war_goals": war_goals,
+        "diplomatic_goals": diplomatic_goals,
+        "player_country_id": player_id if valid_pid else None,
+        "living_cids": living_cids,
         "subjects": subjects,
         "subject_map": subject_map,
+        "subject_details": subject_details,
         "rivals": [s.get("name") for s in (data.get("rivals") or []) if s.get("name")],
         "pacts": pacts,
         "gp_rank": gp_rank,
@@ -904,6 +958,177 @@ def _ruler_ig_prefix(fb):
     return f"{ig}集团的" if ig else ""
 
 
+def _subject_details_of(fact):
+    """返回 {skey: {name, type, country_id, tag, states}}; 兼容仅含 subject_map 的精简单测。"""
+    det = fact.get("subject_details")
+    if isinstance(det, dict) and det:
+        return det
+    out = {}
+    for k, nm in _subject_map_of(fact).items():
+        if not nm:
+            continue
+        cid = int(k[4:]) if isinstance(k, str) and k.startswith("CID_") and k[4:].isdigit() else None
+        tag = k[4:] if isinstance(k, str) and k.startswith("TAG_") else ""
+        out[k] = {"name": nm, "type": "", "country_id": cid, "tag": tag, "states": []}
+    return out
+
+
+def _territory_and_subject_rows(fa, fb, cur):
+    """对比相邻两年 fa -> fb, 精确分流疆域盈缩与附庸吞并/脱离/殖民地移交事件。"""
+    rows = []
+    sm_a, sm_b = _state_map_of(fa), _state_map_of(fb)
+    gained = [name for code, name in sm_b.items() if code not in sm_a]
+    inc_a = {
+        s["code"]: s.get("incorporation", 1.0)
+        for s in (fa.get("state_details") or [])
+        if isinstance(s, dict) and s.get("code")
+    }
+    lost_items = [
+        (code, name, inc_a.get(code, 1.0), None)
+        for code, name in sm_a.items() if code not in sm_b
+    ]
+
+    sub_det_a = _subject_details_of(fa)
+    sub_det_b = _subject_details_of(fb)
+    pid_a = fa.get("player_country_id")
+    pid_b = fb.get("player_country_id")
+    valid_pid_a = isinstance(pid_a, int) and not isinstance(pid_a, bool)
+    valid_pid_b = isinstance(pid_b, int) and not isinstance(pid_b, bool)
+    player_changed = valid_pid_a and valid_pid_b and pid_a != pid_b
+    pid_set = {p for p, ok in ((pid_a, valid_pid_a), (pid_b, valid_pid_b)) if ok}
+
+    had_active_war = any(
+        w.get("player") and (not w.get("ended") or w.get("peace_year") == cur or w.get("start_year") == cur)
+        for w in (fb.get("wars") or [])
+    )
+    all_dgoals = list(fa.get("diplomatic_goals") or []) + list(fb.get("diplomatic_goals") or [])
+    hostile_goals = [
+        g for g in all_dgoals
+        if g.get("type") in J._HOSTILE_TERRITORY_GOALS
+        and pid_set and g.get("target") in pid_set and g.get("holder") not in pid_set
+    ]
+
+    transferred, truly_lost_items = J.classify_lost_states(
+        lost_items,
+        prev_subjects=list(sub_det_a.values()),
+        cur_subjects=list(sub_det_b.values()),
+        player_name=fb.get("player") or fa.get("player") or "",
+        player_changed=player_changed,
+        had_active_war=had_active_war,
+        hostile_goals=hostile_goals,
+    )
+    truly_lost = [it[1] for it in truly_lost_items]
+
+    # 附庸消失分类: 存活→脱离; 已灭亡→区分我国吞并 / 他国吞并 / 并入他附庸 / 灭亡
+    living_b = fb.get("living_cids") or set()
+    player_annex_targets = {
+        g.get("target") for g in all_dgoals
+        if g.get("type") in ("annex_country", "conquer_state")
+        and pid_set and g.get("holder") in pid_set and g.get("target") is not None
+    }
+    third_party_annex = {}
+    for g in all_dgoals:
+        if g.get("type") not in ("annex_country", "conquer_state"):
+            continue
+        holder = g.get("holder")
+        target = g.get("target")
+        if target is not None and holder is not None and holder not in pid_set:
+            third_party_annex.setdefault(target, g.get("holder_zh") or "他国")
+
+    ally_in_foreign_war = set()
+    for w in list(fa.get("wars") or []) + list(fb.get("wars") or []):
+        if w.get("player") and not w.get("civil_war"):
+            ally_in_foreign_war.update(w.get("ally_ids") or [])
+    split_merged = any(
+        code in sm_b and "属" in sm_a[code] and "属" not in sm_b[code]
+        for code in sm_a
+    )
+
+    annexed_by_player = []
+    annexed_by_other = {}
+    merged_into_subject = {}
+    extinguished = []
+    detached = []
+    cur_state_codes = set(sm_b.keys())
+
+    for k, sinfo in sub_det_a.items():
+        if k in sub_det_b:
+            continue
+        sname = sinfo["name"]
+        cid = sinfo.get("country_id")
+        s_states = set(sinfo.get("states") or [])
+        if living_b and cid is not None:
+            if str(cid) in living_b:
+                detached.append(sname)
+            elif cid in player_annex_targets:
+                annexed_by_player.append(sname)
+            elif cid in third_party_annex:
+                annexed_by_other.setdefault(third_party_annex[cid], []).append(sname)
+            elif s_states:
+                if s_states & cur_state_codes:
+                    annexed_by_player.append(sname)
+                else:
+                    merged_dst = None
+                    for tinfo in sub_det_b.values():
+                        if s_states & set(tinfo.get("states") or []):
+                            merged_dst = tinfo["name"]
+                            break
+                    if merged_dst:
+                        merged_into_subject.setdefault(merged_dst, []).append(sname)
+                    else:
+                        extinguished.append(sname)
+            else:
+                # 存量旧快照无附庸 states: 非切边且无外战盟友失陷时, 附庸灭亡归因宗主吞并
+                if (player_changed or cid in ally_in_foreign_war) and not gained and not split_merged:
+                    extinguished.append(sname)
+                else:
+                    annexed_by_player.append(sname)
+        else:
+            if cid is not None and cid in player_annex_targets:
+                annexed_by_player.append(sname)
+            else:
+                detached.append(sname)
+
+    if gained:
+        rows.append((cur, "疆域", f"并入{'、'.join(gained)}", 1))
+    if annexed_by_player:
+        rows.append((cur, "疆域", f"吞并附属国{'、'.join(annexed_by_player)}", 1))
+    covered_new_sub_keys = set()
+    for grp in transferred:
+        st_names = [it[1] for it in grp["items"]]
+        tkey = grp.get("target_key") or ""
+        tname = grp.get("target_name") or ""
+        if grp.get("is_new") and tname:
+            role = "殖民地政府" if grp.get("target_type") == "colony" else "附属国"
+            rows.append((cur, "疆域", f"划出{'、'.join(st_names)}设立{role}{tname}", 1))
+            if tkey:
+                covered_new_sub_keys.add(tkey)
+        elif grp.get("is_new"):
+            rows.append((cur, "疆域", f"划出{'、'.join(st_names)}交由新设殖民地政府管辖", 1))
+        elif tname:
+            rows.append((cur, "疆域", f"将{'、'.join(st_names)}移交附属国{tname}", 1))
+        else:
+            rows.append((cur, "疆域", f"将{'、'.join(st_names)}移交殖民地附属国", 1))
+    if truly_lost:
+        rows.append((cur, "疆域", f"失去{'、'.join(truly_lost)}", 1))
+
+    sub_gain = [
+        sinfo["name"] for k, sinfo in sub_det_b.items()
+        if k not in sub_det_a and k not in covered_new_sub_keys
+    ]
+    if sub_gain:
+        rows.append((cur, "外交", f"{'、'.join(sub_gain)}成为附属国", 1))
+    for dst, srcs in merged_into_subject.items():
+        rows.append((cur, "外交", f"附属国{'、'.join(srcs)}并入{dst}", 1))
+    for holder, srcs in annexed_by_other.items():
+        rows.append((cur, "外交", f"附属国{'、'.join(srcs)}被{holder}吞并", 1))
+    if extinguished:
+        rows.append((cur, "外交", f"附属国{'、'.join(extinguished)}灭亡", 1))
+    if detached:
+        rows.append((cur, "外交", f"{'、'.join(detached)}脱离附属", 1))
+    return rows
+
+
 def _event_rows(camp):
     """全部事件: [(year, kind, text, weight)], 已按年份与权重排序。"""
     facts = camp["facts"]
@@ -926,20 +1151,7 @@ def _event_rows(camp):
                                       f"{_ruler_takes_office(fb['govt_key'])}{title}", 0))
         if fa["capital"] != fb["capital"] and fb["capital"]:
             rows.append((cur, "建制", f"都城由{fa['capital']}迁至{fb['capital']}", 0))
-        sm_a, sm_b = _state_map_of(fa), _state_map_of(fb)
-        gained = [name for code, name in sm_b.items() if code not in sm_a]
-        lost = [name for code, name in sm_a.items() if code not in sm_b]
-        if gained:
-            rows.append((cur, "疆域", f"并入{'、'.join(gained)}", 1))
-        if lost:
-            rows.append((cur, "疆域", f"失去{'、'.join(lost)}", 1))
-        sub_a, sub_b = _subject_map_of(fa), _subject_map_of(fb)
-        sub_gain = [name for k, name in sub_b.items() if k not in sub_a]
-        sub_lost = [name for k, name in sub_a.items() if k not in sub_b]
-        if sub_gain:
-            rows.append((cur, "外交", f"{'、'.join(sub_gain)}成为附属国", 1))
-        if sub_lost:
-            rows.append((cur, "外交", f"{'、'.join(sub_lost)}脱离附属", 1))
+        rows.extend(_territory_and_subject_rows(fa, fb, cur))
         new_laws = [J.law_zh(k) for k in fb["enacted"]]
         old_laws = [J.law_zh(k) for k in fb["repealed"]]
         if new_laws or old_laws:
