@@ -612,11 +612,16 @@ def _prev_year_scandal_entities(history, data, cfg):
     return out
 
 
-def build_politics_scandals(data, history=None, cfg=None, *, ig_name_fn=None):
+def build_politics_scandals(data, history=None, cfg=None, *, ig_name_fn=None, scandal_mode=None):
     """为报纸政论板块统一生成「政客池」与「政治运动/鼓动者池」负面与花边新闻。
 
     严格规则：
     - 受 config.scandal_news_enabled 开关控制（缺省 True）；
+    - 后期三池轮抽（负面花边 / 第二国际 / 反动国际）支持 scandal_mode：
+      * "full"            : 常规配额（前中期或仅花边池激活）
+      * "yield_one"       : 与国际思潮池同台，常规政客/运动花边各让出 1 席（最小 1）
+      * "suppressed_only" : 本期由第二国际 + 反动国际联袂登场，常规非打压花边轮休（max=0），
+                            仅保留被打压人物/运动的强制保底条款
     - 被打压且**有挂名鼓动者**的政治运动 100% 必出花边新闻；无鼓动者（leaders=[]）时不虚构、不输出；
     - 被打压政客/IG 领袖 100% 必出花边新闻；
     - 常规政客最多 max_politicians 条（默认 2），常规运动最多 max_movements 条（默认 2，被打压且有鼓动者者不拦截、上限至多 3）。
@@ -626,6 +631,13 @@ def build_politics_scandals(data, history=None, cfg=None, *, ig_name_fn=None):
         return {"politicians": [], "movements": {}, "tone": detect_scandal_tone(data), "summary_items": []}
 
     data = data or {}
+    if scandal_mode is None:
+        try:
+            import international_engine as _ie
+            scandal_mode = _ie.select_late_game_pools(data, history=history, cfg=cfg).get("scandal_mode", "full")
+        except Exception:
+            scandal_mode = "full"
+
     fs_law = _effective_free_speech_law(data)
     laws_map = _load_pack("law_policy").get("laws") or {}
     policy = laws_map.get(fs_law) or laws_map.get("law_right_of_assembly") or {}
@@ -639,6 +651,14 @@ def build_politics_scandals(data, history=None, cfg=None, *, ig_name_fn=None):
         max_mov = max(0, int(cfg.get("scandal_max_movements", 2)))
     except (TypeError, ValueError):
         max_mov = 2
+    if scandal_mode == "suppressed_only":
+        max_pol = 0
+        max_mov = 0
+    elif scandal_mode == "yield_one":
+        if max_pol > 1:
+            max_pol -= 1
+        if max_mov > 1:
+            max_mov -= 1
     try:
         prob_scale = max(0.0, float(cfg.get("scandal_prob_scale", 1.0)))
     except (TypeError, ValueError):

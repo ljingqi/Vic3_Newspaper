@@ -306,6 +306,9 @@ DEFAULT_CONFIG = {
     # (「据官方公报，」「**据迪万呈报**，」…), 其余段落的归属小句整句摘除。
     # 0 = 不限制 (回退旧行为)。仅对带 source_cap 标记的文风生效。
     "newspaper_source_cap": 1,
+    # 后期国际思潮模块 (第二国际 je_reform_or_revolution + 反动主义国际 corporatism):
+    # 与人物负面花边构成三池轮抽（每次三抽二），丰富后期报纸内容。
+    "international_news_enabled": True,
 }
 
 def default_v3_user_dir():
@@ -3495,6 +3498,18 @@ def render_diplo(data, history=None):
                 f"{_region_with_division(x.get('region'), div)}")
     if ep_abroad:
         L.append("- 疫情外溢：" + "；".join(dict.fromkeys(ep_abroad)))
+    # 后期国际思潮外电 (第二国际 / 反动主义国际)
+    try:
+        import international_engine as _ie_dip
+        intl_dip = _ie_dip.build_international_news(data, history=history, cfg=load_config())
+        if intl_dip.get("diplo_items"):
+            L.append("- 国际思潮与跨国大会外电：")
+            for dl in intl_dip["diplo_items"]:
+                L.append(f"  - {dl}")
+            if intl_dip.get("dual_clash_line"):
+                L.append(f"  - {intl_dip['dual_clash_line']}")
+    except Exception:
+        pass
     return "\n".join(L)
 
 
@@ -4580,10 +4595,17 @@ def _wants_constitution_annex(data, cfg=None, history=None):
 
 def render_politics(data, history=None):
     L = []
+    cfg_pol = load_config()
+    try:
+        import international_engine as _ie_pol
+        intl_pack = _ie_pol.build_international_news(data, history=history, cfg=cfg_pol)
+    except Exception:
+        intl_pack = {"politics_items": [], "scandal_mode": "full", "dual_clash_line": ""}
     try:
         import scandal_engine as _se
         scandal_pack = _se.build_politics_scandals(
-            data, history=history, cfg=load_config(), ig_name_fn=ig_zh)
+            data, history=history, cfg=cfg_pol, ig_name_fn=ig_zh,
+            scandal_mode=intl_pack.get("scandal_mode"))
     except Exception:
         _se = None
         scandal_pack = {"politicians": [], "movements": {}, "tone": "balanced"}
@@ -4672,6 +4694,12 @@ def render_politics(data, history=None):
         L.append("- 政坛风闻与人物批评：")
         for sc in scandal_pack["politicians"]:
             L.append(f"  - 【{sc['tone_label']}】{sc['name']}{sc['text']}")
+    if intl_pack.get("politics_items"):
+        L.append("- 国际思潮与跨国大会动态：")
+        for it in intl_pack["politics_items"]:
+            L.append(f"  - {it['text']}")
+        if intl_pack.get("dual_clash_line"):
+            L.append(f"  - 态势评述：{intl_pack['dual_clash_line']}")
     mvs = data.get("political_movements") or []
     if mvs:
         try:
@@ -9534,15 +9562,31 @@ def render_letters(data, history=None, cfg=None):
             "facts": "；".join(l2_bits) + f"（写信人立足{st_l2['name']}寻常人家的柴米、房租与税单谈切身体感）",
         })
 
-    # ---- L3: 政局新法与人物花边反响（与方案一联动） ----
+    # ---- L3: 政局新法、国际思潮与人物花边反响（与三池轮抽联动） ----
     l3_bits = []
+    l3_has_intl = False
+    try:
+        import international_engine as _ie_l3
+        intl_l3 = _ie_l3.build_international_news(data, history=history, cfg=cfg)
+    except Exception:
+        intl_l3 = {"letter_hooks": [], "scandal_mode": "full"}
     try:
         import scandal_engine as _se_l3
-        sc_pack = _se_l3.build_politics_scandals(data, history=history, cfg=cfg, ig_name_fn=ig_zh)
-        if sc_pack.get("summary_items"):
-            l3_bits.append("本期政坛/运动风闻：" + sc_pack["summary_items"][0])
+        sc_pack = _se_l3.build_politics_scandals(
+            data, history=history, cfg=cfg, ig_name_fn=ig_zh,
+            scandal_mode=intl_l3.get("scandal_mode"))
     except Exception:
-        pass
+        sc_pack = {}
+    intl_hooks = intl_l3.get("letter_hooks") or []
+    sc_summaries = sc_pack.get("summary_items") or []
+    if intl_hooks and (intl_l3.get("scandal_mode") == "suppressed_only" or not sc_summaries or (year % 2 == 0)):
+        l3_bits.append("本期国际思潮热议：" + intl_hooks[0])
+        l3_has_intl = True
+    elif sc_summaries:
+        l3_bits.append("本期政坛/运动风闻：" + sc_summaries[0])
+        if intl_hooks:
+            l3_bits.append("同时报端亦载：" + intl_hooks[0])
+            l3_has_intl = True
     enacted = [law_zh(l) for l in (data.get("laws_enacted") or [])]
     repealed = [law_zh(l) for l in (data.get("laws_repealed") or [])]
     if enacted:
@@ -9556,10 +9600,11 @@ def render_letters(data, history=None, cfg=None):
     if l3_bits:
         st_l3 = states_pick[2]
         prof_l3 = _pick_letter_profession(rnd, _LETTER_PROF_L3, st_l3, data)
+        l3_topic = "国际思潮与政局新法反响" if l3_has_intl else "政局新法与政坛风闻反响"
         secondary_cands.append({
             "pool": "L3_politics_scandal",
             "writer": f"{st_l3['name']}{prof_l3} {_letter_writer_name(data, 'L3', sphere, used_names)}",
-            "topic": "政局新法与政坛风闻反响",
+            "topic": l3_topic,
             "facts": "；".join(l3_bits),
         })
 
@@ -9615,9 +9660,9 @@ def render_letters(data, history=None, cfg=None):
             "facts": "；".join(l5_bits),
         })
 
-    # 若 L3 命中了本期人物花边，优先纳入以强化方案一联动；其余确定性轮选补足至共 3 封（2 封次选）
+    # 若 L3 命中了本期人物花边或国际思潮大会，优先纳入以强化联动；其余确定性轮选补足至共 3 封（2 封次选）
     rnd.shuffle(secondary_cands)
-    secondary_cands.sort(key=lambda c: 0 if (c["pool"] == "L3_politics_scandal" and "风闻" in c["facts"]) else 1)
+    secondary_cands.sort(key=lambda c: 0 if (c["pool"] == "L3_politics_scandal" and ("风闻" in c["facts"] or "国际思潮" in c["facts"])) else 1)
     for idx_s, c in enumerate(secondary_cands[:2]):
         c["stance"] = stance_slots[min(idx_s + 1, len(stance_slots) - 1)]
         letters.append(c)

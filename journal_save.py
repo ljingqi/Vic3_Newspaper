@@ -5413,6 +5413,252 @@ def _building_type_map(data, state_ids):
     _bs, btype_map, _objs = _buildings_index(data, state_ids)
     return btype_map
 
+def _decode_v3_fixed_point(val):
+    """解码 Victoria 3 变量区的定点数 (×100000, 兼容 64 位无符号补码字符串或整数)。"""
+    if val is None or isinstance(val, bool):
+        return 0.0
+    try:
+        iv = int(val)
+    except (TypeError, ValueError):
+        return 0.0
+    if iv >= (1 << 63):
+        iv -= (1 << 64)
+    return round(iv / 100000.0, 4)
+
+
+def _countries_with_technology(data, tech_key):
+    """单遍扫描 technology.database，返回已研发指定科技的全部国家 id 集合。"""
+    out = set()
+    if not data or not tech_key:
+        return out
+    idx = data.find(b'"technology"')
+    if idx < 0:
+        return out
+    brace = data.find(b'{', idx)
+    if brace < 0:
+        return out
+    tech_end = _object_end(data, brace)
+    db = data.find(b'"database"', idx, tech_end)
+    if db < 0:
+        return out
+    needle = f'"{tech_key}"'.encode("utf-8")
+    _IDOBJ = re.compile(rb'"(\d+)"\s*:\s*\{')
+    j = data.find(b'{', db)
+    while True:
+        m = _IDOBJ.search(data, j, tech_end - 1)
+        if not m:
+            break
+        ob2 = m.start() + len(m.group(0)) - 1
+        raw, end = extract_json_object(data, ob2)
+        if not raw:
+            break
+        if needle in raw:
+            try:
+                obj = json.loads(raw)
+                if isinstance(obj, dict) and tech_key in (obj.get("acquired_technologies") or ()):
+                    cid = obj.get("country")
+                    if isinstance(cid, int):
+                        out.add(cid)
+            except Exception:
+                pass
+        j = end
+    return out
+
+
+def _resolve_country_host_entries(cids, data, *, index=None, id_names=None, tag_names=None,
+                                  ctx=None, player_cid=None, war_cids=None, limit=14):
+    """将国家 id 集合转为按地位/威望排序的跨国会议参与国清单（含真实首都城市名）。"""
+    index = index or {}
+    id_names = id_names or {}
+    tag_names = tag_names or {}
+    war_cids = set(war_cids or ())
+    rank_ord = {"great_power": 0, "major_power": 1, "unrecognized_major_power": 2,
+                "minor_power": 3, "unrecognized_regional_power": 4}
+    rows = []
+    for cid in cids:
+        if not isinstance(cid, int):
+            continue
+        ent = index.get(cid) or {}
+        tag = ent.get("definition")
+        nm = id_names.get(cid) or (tag_names.get(tag) if tag else None)
+        if not nm or _is_placeholder_country_name(nm):
+            continue
+        cap_sid = ent.get("capital")
+        cap_nm = None
+        if isinstance(cap_sid, int):
+            try:
+                cap_nm = ctx.capital_name({"capital": cap_sid}) if ctx is not None else _capital_name(data, {"capital": cap_sid})
+            except Exception:
+                cap_nm = None
+        if not cap_nm or cap_nm == "未知":
+            cap_nm = None
+        rows.append({
+            "id": cid,
+            "name": nm,
+            "tag": tag,
+            "capital": cap_nm,
+            "rank": ent.get("rank") or "",
+            "govt": ent.get("government") or "",
+            "prestige": float(ent.get("prestige") or 0.0),
+            "is_player": (player_cid is not None and cid == player_cid),
+            "in_war_with_involved": (cid in war_cids),
+        })
+    rows.sort(key=lambda r: (
+        0 if r["is_player"] else 1,
+        rank_ord.get(r["rank"], 9),
+        -r["prestige"],
+    ))
+    return rows[:limit]
+
+
+def parse_reform_or_revolution(data, *, index=None, id_names=None, tag_names=None,
+                               ctx=None, prev_snap=None, player_cid=None, wars=None):
+    """解析全局日志 je_reform_or_revolution（改革或革命 / 第二国际）。
+    未激活且上年亦未激活时返回 None（对前中期零噪音）。"""
+    if not data:
+        return None
+    prev_ror = (prev_snap or {}).get("reform_or_revolution") if isinstance(prev_snap, dict) else None
+    prev_active = bool(isinstance(prev_ror, dict) and prev_ror.get("active"))
+
+    obj = None
+    needle = b'"je_reform_or_revolution"'
+    jm = data.find(b'"journal_entry_manager"')
+    if jm >= 0:
+        pos = data.find(needle, jm)
+        if pos >= 0:
+            s = data.rfind(b'{', jm, pos)
+            if s >= 0:
+                raw, _ = extract_json_object(data, s)
+                if raw:
+                    try:
+                        cand = json.loads(raw)
+                        if isinstance(cand, dict) and cand.get("type") == "je_reform_or_revolution":
+                            obj = cand
+                    except Exception:
+                        obj = None
+
+    active = bool(isinstance(obj, dict) and obj.get("active"))
+    if not active and not prev_active:
+        return None
+
+    if not active and prev_active:
+        # 刚结案当年: 依据上年进度条与参战状态推断结局
+        prev_prog = prev_ror.get("progress")
+        if prev_ror.get("war_between_involved"):
+            outcome = "war_split"
+        elif isinstance(prev_prog, (int, float)) and prev_prog >= 250.0:
+            outcome = "revolution"
+        else:
+            outcome = "reform"
+        return {
+            "active": False,
+            "just_ended": True,
+            "outcome": outcome,
+            "date_added": prev_ror.get("date_added"),
+            "progress": prev_prog,
+            "reform_pct": prev_ror.get("reform_pct"),
+            "revolution_pct": prev_ror.get("revolution_pct"),
+            "progress_delta": None,
+            "drivers": prev_ror.get("drivers") or {},
+            "involved_count": prev_ror.get("involved_count") or 0,
+            "player_involved": bool(prev_ror.get("player_involved")),
+            "involved_countries": prev_ror.get("involved_countries") or [],
+            "war_between_involved": bool(prev_ror.get("war_between_involved")),
+        }
+
+    # 解析进度条 (0=改革派完胜, 500=革命派完胜)
+    progress = None
+    for pb in (obj.get("progress_bars") or []):
+        if isinstance(pb, dict) and pb.get("type") == "reform_or_revolution_progress_bar":
+            v = pb.get("value")
+            if isinstance(v, (int, float)):
+                progress = round(float(v), 2)
+                break
+    var_map = {}
+    vdata = (obj.get("variables") or {}).get("data") if isinstance(obj.get("variables"), dict) else []
+    for item in (vdata or []):
+        if not isinstance(item, dict) or not item.get("flag"):
+            continue
+        ident = (item.get("data") or {}).get("identity") if isinstance(item.get("data"), dict) else None
+        var_map[item["flag"]] = _decode_v3_fixed_point(ident)
+
+    if progress is None and "reform_or_revolution_revolution_var" in var_map:
+        progress = round(var_map["reform_or_revolution_revolution_var"], 2)
+    reform_pct = round(max(0.0, min(100.0, (500.0 - progress) / 5.0)), 1) if isinstance(progress, (int, float)) else 50.0
+    revolution_pct = round(100.0 - reform_pct, 1)
+
+    prev_prog = prev_ror.get("progress") if isinstance(prev_ror, dict) else None
+    prog_delta = (round(progress - prev_prog, 2)
+                  if isinstance(progress, (int, float)) and isinstance(prev_prog, (int, float)) else None)
+
+    drivers = {
+        "socialist_parties_in_government": var_map.get("reform_or_revolution_socialist_parties_in_government_var", 0.0),
+        "insurrectionary_movements": var_map.get("reform_or_revolution_insurrectionary_movements_var", 0.0),
+        "activism_movements": var_map.get("reform_or_revolution_activism_movements_var", 0.0),
+        "workplace_safety": var_map.get("reform_or_revolution_workplace_safety_var", 0.0),
+        "social_security": var_map.get("reform_or_revolution_social_security_var", 0.0),
+        "health": var_map.get("reform_or_revolution_health_var", 0.0),
+        "trade_unions_pro": var_map.get("reform_or_revolution_trade_unions_pro_var", 0.0),
+        "trade_unions_anti": var_map.get("reform_or_revolution_trade_unions_anti_var", 0.0),
+        "council_republic_confrontation": var_map.get("reform_or_revolution_council_republic_confrontation_var", 0.0),
+    }
+
+    inv_ids = [c for c in (obj.get("involved_countries") or []) if isinstance(c, int)]
+    inv_set = set(inv_ids)
+    # 判定参与国之间是否处于交战状态 (OTL 1914 战争危机)
+    war_between_cids = set()
+    for w in (wars or []):
+        if not isinstance(w, dict) or w.get("ended"):
+            continue
+        init_in = [p.get("id") for p in (w.get("participants") or [])
+                   if isinstance(p, dict) and p.get("side") == "initiator" and p.get("id") in inv_set]
+        targ_in = [p.get("id") for p in (w.get("participants") or [])
+                   if isinstance(p, dict) and p.get("side") == "target" and p.get("id") in inv_set]
+        if init_in and targ_in:
+            war_between_cids.update(init_in)
+            war_between_cids.update(targ_in)
+
+    inv_entries = _resolve_country_host_entries(
+        inv_ids, data, index=index, id_names=id_names, tag_names=tag_names,
+        ctx=ctx, player_cid=player_cid, war_cids=war_between_cids, limit=14)
+
+    return {
+        "active": True,
+        "just_ended": False,
+        "outcome": None,
+        "date_added": obj.get("date_added"),
+        "progress": progress,
+        "reform_pct": reform_pct,
+        "revolution_pct": revolution_pct,
+        "progress_delta": prog_delta,
+        "drivers": drivers,
+        "involved_count": len(inv_ids),
+        "player_involved": (player_cid is not None and player_cid in inv_set),
+        "involved_countries": inv_entries,
+        "war_between_involved": bool(war_between_cids),
+    }
+
+
+def parse_corporatism_international(data, *, index=None, id_names=None, tag_names=None,
+                                    ctx=None, player_cid=None, player_techs=None):
+    """依据法团主义科技 (corporatism) 解锁状态提取「反动主义国际」参与国与首都名单。"""
+    corp_cids = _countries_with_technology(data, "corporatism")
+    player_has = ("corporatism" in (player_techs or ())) or (player_cid is not None and player_cid in corp_cids)
+    if player_has and isinstance(player_cid, int):
+        corp_cids.add(player_cid)
+    if not corp_cids:
+        return None
+    entries = _resolve_country_host_entries(
+        corp_cids, data, index=index, id_names=id_names, tag_names=tag_names,
+        ctx=ctx, player_cid=player_cid, limit=14)
+    return {
+        "active": True,
+        "player_has_corporatism": bool(player_has),
+        "countries_count": len(corp_cids),
+        "countries": entries,
+    }
+
+
 def _country_technologies(data, country_id):
     """返回该国已研发科技 key 列表。
 
@@ -20687,6 +20933,9 @@ def build_journal_data(snap):
     data["tag_names"] = snap.get("tag_names") or {}
     data["country_names"] = snap.get("country_names") or {}
     data["name_table_version"] = NAME_TABLE_VERSION
+    # 后期国际思潮池数据: 第二国际 (je_reform_or_revolution) 与反动主义国际 (corporatism)
+    data["reform_or_revolution"] = snap.get("reform_or_revolution")
+    data["reactionary_international"] = snap.get("reactionary_international")
     # 疆域图数据 (报纸社论板块); 几何缓存缺失或解析失败时为 None, htmlview 侧显示提示
     data["map"] = snap.get("map")
     return data
@@ -21018,6 +21267,22 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     tech_keys = _country_technologies(melted, cid)
     snap["tech_keys"] = tech_keys
     snap["techs"] = [_resolve_loc_prose(loc.get(t, t), loc) for t in tech_keys]
+    # 后期国际思潮池数据: 第二国际 (je_reform_or_revolution) 与反动主义国际 (corporatism 科技解锁)
+    try:
+        snap["reform_or_revolution"] = parse_reform_or_revolution(
+            melted, index=index, id_names=snap.get("country_names"),
+            tag_names=names, ctx=ctx, prev_snap=prev_snap,
+            player_cid=cid, wars=snap.get("wars"))
+    except Exception as e:
+        print(f"[snapshot-intl] 改革或革命日志提取失败, 跳过: {e}")
+        snap["reform_or_revolution"] = None
+    try:
+        snap["reactionary_international"] = parse_corporatism_international(
+            melted, index=index, id_names=snap.get("country_names"),
+            tag_names=names, ctx=ctx, player_cid=cid, player_techs=tech_keys)
+    except Exception as e:
+        print(f"[snapshot-intl] 反动主义国际数据提取失败, 跳过: {e}")
+        snap["reactionary_international"] = None
     # 激进派/效忠派占全国人口比例
     tot = snap.get("total_population") or 0
     ps = (country.get("pop_statistics") or {})

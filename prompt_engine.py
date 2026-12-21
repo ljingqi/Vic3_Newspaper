@@ -641,9 +641,11 @@ def extract_newspaper_signals(
         ),
         "has_politician_scandal": has_politician_scandal,
         "has_agitator_scandal": has_agitator_scandal,
+        "has_intl_congress": ("国际思潮与跨国大会" in facts),
+        "has_war_outcome": ("战局结局：" in facts),
         "scandal_tone": scandal_tone,
         "letters_has_prev_issue": ("呼应本报上期" in facts),
-        "letters_has_scandal_echo": ("本期政坛/运动风闻" in facts),
+        "letters_has_scandal_echo": ("本期政坛/运动风闻" in facts) or ("本期国际思潮热议" in facts),
         "letters_has_editor_reply": ("本封附编者简复" in facts),
         "has_ruler_activity": bool(data.get("ruler_activity")) or ("本期统治者活动" in facts),
         "has_migration": "移民动向" in facts,
@@ -717,6 +719,8 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
         line = "报道上一历年发生的战事：交战双方主力、死伤规模、耗资、战争支持度与战事结局"
         if s["has_stalemate"]:
             line += "；结合战局拉锯或僵持态势与各方战争支持度写清前线相持局面"
+        if s.get("has_war_outcome"):
+            line += "；严格依据材料给出的战争目的兑现情形与战局结局写明胜负归属与既得成果"
         if "战时财政" in (s.get("_war_bk_hint") or ""):
             line += "；点明本国破产导致军费拮据与前线后勤补给吃紧的掣肘"
         parts.append(line + "。")
@@ -746,6 +750,8 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
             clauses.append("通报本年度宣布国家破产的列强或邦交国，剖析其财政失信对国际均势的震动")
         if s.get("has_power_coup"):
             clauses.append("通报本年度爆发或挫败政变的列强，剖析其政局异动对周边与国际均势的牵动")
+        if s.get("has_intl_congress"):
+            clauses.append("结合国际思潮与跨国大会外电，写清东道城市、与会列强及跨国路线分歧对国际局势的牵动")
         parts.append("；".join(clauses) + "。")
     elif key == "econ":
         core = "报道本国经济总貌：国民生产总值、人口、生活水平与识字率"
@@ -811,6 +817,8 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
             clauses.append(_pol_sc_map.get(s.get("scandal_tone"), _pol_sc_map["balanced"]))
         if s.get("has_agitator_scandal"):
             clauses.append("围绕运动代表人物的风闻与花边细节顺笔成章，写出官府舆论攻势、街巷传言与运动声势之间的戏剧反差")
+        if s.get("has_intl_congress"):
+            clauses.append("专段报道材料所载的国际思潮与跨国大会动态（写明承办城市、争论焦点、阵营消长与本国朝野各方反应）")
         if s["has_ruler_activity"]:
             clauses.append("围绕本期统治者活动展开具体细节")
         else:

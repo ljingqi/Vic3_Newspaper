@@ -1,0 +1,585 @@
+# -*- coding: utf-8 -*-
+"""Victoria 3 后期国际思潮与三池轮抽引擎（international_engine.py，离线数据驱动）。
+
+核心机制：
+1. 三大后期政治新闻池：
+   - `scandal`          : 人物负面花边池（scandal_engine.py，全时期可用）
+   - `second_intl`      : 第二国际池（由游戏全局日志 je_reform_or_revolution 激活/刚结案触发）
+   - `reactionary_intl` : 反动主义国际池（由法团主义科技 corporatism 解锁）
+2. 池子轮抽规则（每次三个池子抽俩）：
+   - 仅 1 池可用（前中期）→ 全额走 scandal，与历史行为 100% 一致；
+   - 2 池可用 → 两池同选，scandal 让出 1 席常规配额（`scandal_mode="yield_one"`）；
+   - 3 池全开（后期）→ 确定性按年步进在三组二元组合间轮换：
+       (scandal, second_intl) → (scandal, reactionary_intl) → (second_intl, reactionary_intl)
+     当抽中 (second_intl, reactionary_intl) 时，常规非打压花边该期轮休
+     （`scandal_mode="suppressed_only"`），由左右两大国际正面交锋唱主角！
+   - 特例：若 `je_reform_or_revolution` 本年刚结案（`just_ended=True`），必保留 `second_intl`
+     以报道历史性大分裂，再与其余两池之一配对。
+3. 所有文案与抽选均基于存档数据确定性生成，同存档 regen 100% 幂等。
+"""
+import hashlib
+import json
+import os
+
+_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+_DATA_PATH = os.path.join(_BASE_DIR, "data", "international_movements.json")
+_PACK_CACHE = None
+
+_SOCIALIST_PARTY_KEYS = ("party_socialist", "party_communist", "party_social_democrat")
+_SOCIALIST_IG_DEFS = ("ig_trade_unions",)
+_CONSERVATIVE_GOVS = (
+    "gov_corporate_state", "gov_corporate_state_austrofascist",
+    "gov_falangist_state", "gov_social_monarchy", "gov_austria_social_monarchy",
+    "gov_monarchy", "gov_absolute_monarchy", "gov_theocracy", "gov_military_dictatorship",
+)
+
+_SECOND_MOTIFS_NON_CONGRESS = ("polemic", "mayday", "bureau", "police_watch")
+_REACTIONARY_MOTIFS = ("congress", "charter", "anti_red_pact", "tradition_rally", "employers_league")
+
+_DRIVER_LABELS = {
+    "socialist_parties_in_government": "社会党入阁执政",
+    "insurrectionary_movements": "激进起义与街头冲突",
+    "activism_movements": "劳工运动动员浪潮",
+    "workplace_safety": "职场安全与工时立法",
+    "social_security": "社会保障扩张",
+    "health": "公共医疗覆盖",
+    "trade_unions_pro": "工厂委员会工团路线",
+    "trade_unions_anti": "传统工会与政党纪律之争",
+    "council_republic_confrontation": "委员会共和国体制对峙",
+}
+
+_CN_NUM = ("零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十",
+           "十一", "十二", "十三", "十四", "十五", "十六", "十七", "十八", "十九", "二十")
+
+
+def _load_pack():
+    global _PACK_CACHE
+    if _PACK_CACHE is None:
+        try:
+            with open(_DATA_PATH, encoding="utf-8") as f:
+                _PACK_CACHE = json.load(f) or {}
+        except Exception:
+            _PACK_CACHE = {}
+    return _PACK_CACHE
+
+
+def reload_pack():
+    global _PACK_CACHE
+    _PACK_CACHE = None
+    return _load_pack()
+
+
+def _det_int(seed_str):
+    return int(hashlib.md5(str(seed_str).encode("utf-8")).hexdigest()[:12], 16)
+
+
+def _cn_ordinal(n):
+    if 1 <= n < len(_CN_NUM):
+        return _CN_NUM[n]
+    return str(n)
+
+
+def _year_of(data):
+    try:
+        return int((data or {}).get("year") or 1836)
+    except (TypeError, ValueError):
+        return 1836
+
+
+def _extract_year(v3_date):
+    if not v3_date:
+        return None
+    parts = str(v3_date).split(".")
+    if parts and parts[0].isdigit():
+        return int(parts[0])
+    return None
+
+
+def _second_intl_data(data):
+    ror = (data or {}).get("reform_or_revolution")
+    if isinstance(ror, dict) and (ror.get("active") or ror.get("just_ended")):
+        return ror
+    return None
+
+
+def _reactionary_intl_data(data):
+    """获取反动主义国际（法团主义科技解锁）数据块；兼容未重熔的旧 raw（玩家已研发 corporatism 时自动回退）。"""
+    ri = (data or {}).get("reactionary_international")
+    if isinstance(ri, dict) and ri.get("active"):
+        return ri
+    tks = set((data or {}).get("tech_keys") or [])
+    if "corporatism" in tks:
+        # 存量 raw 兜底: 玩家已研发法团主义，用玩家都城与现有列强拼出最小参与列表
+        countries = []
+        cap = (data or {}).get("capital") or (data or {}).get("player") or "首都"
+        p_nm = (data or {}).get("player") or "本国"
+        countries.append({
+            "id": (data or {}).get("player_country_id"),
+            "name": p_nm,
+            "tag": (data or {}).get("player_tag"),
+            "capital": cap,
+            "rank": "great_power",
+            "govt": (data or {}).get("govt_key") or (data or {}).get("govt") or "",
+            "is_player": True,
+        })
+        for pw in ((data or {}).get("powers") or [])[:5]:
+            if not isinstance(pw, dict) or pw.get("is_player"):
+                continue
+            nm = pw.get("name")
+            if nm:
+                countries.append({
+                    "id": pw.get("id"),
+                    "name": nm,
+                    "tag": pw.get("definition"),
+                    "capital": pw.get("capital") or nm,
+                    "rank": "great_power",
+                    "govt": "",
+                    "is_player": False,
+                })
+        return {
+            "active": True,
+            "player_has_corporatism": True,
+            "countries_count": max(1, len(countries)),
+            "countries": countries,
+        }
+    return None
+
+
+def select_late_game_pools(data, history=None, cfg=None):
+    """三池轮抽（负面花边 / 第二国际 / 反动主义国际），3 池全开时按年轮换三抽二。
+
+    返回:
+      {
+        "available": [...],
+        "selected": [...],
+        "scandal_mode": "full" | "yield_one" | "suppressed_only",
+        "second_intl_available": bool,
+        "reactionary_intl_available": bool,
+        "pair_label": str,
+      }
+    """
+    cfg = cfg or {}
+    scandal_on = bool(cfg.get("scandal_news_enabled", True))
+    intl_on = bool(cfg.get("international_news_enabled", True))
+    ror = _second_intl_data(data) if intl_on else None
+    reac = _reactionary_intl_data(data) if intl_on else None
+
+    avail = []
+    if scandal_on:
+        avail.append("scandal")
+    if ror is not None:
+        avail.append("second_intl")
+    if reac is not None:
+        avail.append("reactionary_intl")
+
+    year = _year_of(data)
+    seed_base = f"{(data or {}).get('playthrough_id') or (data or {}).get('player') or 'v3'}|intl_pool"
+
+    if len(avail) <= 2:
+        selected = list(avail)
+    else:
+        # 三池全开: 固定 3 对轮换, 保证相邻年份绝不重样
+        pairs = (
+            ("scandal", "second_intl"),
+            ("scandal", "reactionary_intl"),
+            ("second_intl", "reactionary_intl"),
+        )
+        if ror and ror.get("just_ended"):
+            # 第二国际历史性决裂当年必保 second_intl，在另两池中确定性挑其一
+            partner = "reactionary_intl" if (_det_int(f"{seed_base}|{year}|end") % 2 == 0) else "scandal"
+            selected = [partner, "second_intl"] if partner == "scandal" else ["second_intl", partner]
+        else:
+            offset = _det_int(seed_base) % 3
+            selected = list(pairs[(year + offset) % 3])
+
+    has_intl_sel = any(p in ("second_intl", "reactionary_intl") for p in selected)
+    if "scandal" not in selected:
+        scandal_mode = "suppressed_only"
+    elif has_intl_sel:
+        scandal_mode = "yield_one"
+    else:
+        scandal_mode = "full"
+
+    label_map = {
+        "scandal": "政坛花边",
+        "second_intl": "第二国际",
+        "reactionary_intl": "反动国际",
+    }
+    pair_label = " + ".join(label_map.get(p, p) for p in selected)
+    return {
+        "available": avail,
+        "selected": selected,
+        "scandal_mode": scandal_mode,
+        "second_intl_available": ror is not None,
+        "reactionary_intl_available": reac is not None,
+        "pair_label": pair_label,
+    }
+
+
+def _player_second_intl_perspective(data):
+    """判定本国对第二国际的报道视角（政体/执政党/言论法）。"""
+    govt = str((data or {}).get("govt_key") or (data or {}).get("govt") or "").lower()
+    if "council_republic" in govt:
+        return "council_republic"
+    # 检查工会或社会党是否执政
+    for g in ((data or {}).get("interest_groups") or []):
+        if not isinstance(g, dict) or not g.get("in_government"):
+            continue
+        gdef = str(g.get("definition") or "")
+        party = str(g.get("party") or g.get("party_zh") or "")
+        if gdef in _SOCIALIST_IG_DEFS or any(k in party for k in ("社会民主", "社会党", "共产党", "party_socialist", "party_communist")):
+            return "socialist_gov"
+    fs = str((data or {}).get("free_speech_law") or "")
+    if fs in ("law_outlawed_dissent", "law_censorship"):
+        return "censored_conservative"
+    if fs == "law_protected_speech":
+        return "free_press"
+    return "balanced"
+
+
+def _player_reactionary_perspective(data):
+    """判定本国对反动主义国际的报道视角。"""
+    govt = str((data or {}).get("govt_key") or (data or {}).get("govt") or "").lower()
+    if "council_republic" in govt:
+        return "socialist_or_council"
+    for g in ((data or {}).get("interest_groups") or []):
+        if not isinstance(g, dict) or not g.get("in_government"):
+            continue
+        gdef = str(g.get("definition") or "")
+        party = str(g.get("party") or g.get("party_zh") or "")
+        if gdef in _SOCIALIST_IG_DEFS or any(k in party for k in ("社会民主", "社会党", "共产党")):
+            return "socialist_or_council"
+    if any(k in govt for k in ("corporate", "monarchy", "theocracy", "autocracy", "dictatorship")):
+        return "corporatist_conservative"
+    fs = str((data or {}).get("free_speech_law") or "")
+    if fs in ("law_outlawed_dissent", "law_censorship"):
+        return "censored_state"
+    if fs == "law_protected_speech":
+        return "free_press"
+    return "balanced"
+
+
+def _pick_host(candidates, seed_str, step_idx, *, exclude_cities=None, prefer_peaceful=True):
+    """确定性按届次轮换不重复的东道国与真实首都城市名。"""
+    excl = set(exclude_cities or ())
+    clean = []
+    for c in (candidates or []):
+        if not isinstance(c, dict):
+            continue
+        cap = str(c.get("capital") or "").strip()
+        nm = str(c.get("name") or "").strip()
+        if not cap or not nm:
+            continue
+        clean.append(c)
+    if not clean:
+        return None, None
+    pool = [c for c in clean if c["capital"] not in excl] or clean
+    if prefer_peaceful:
+        peaceful = [c for c in pool if not c.get("in_war_with_involved")]
+        if peaceful:
+            pool = peaceful
+    idx = (_det_int(seed_str) + int(step_idx) * 5) % len(pool)
+    chosen = pool[idx]
+    return chosen["capital"], chosen["name"]
+
+
+def _choose_second_agenda(ror, year):
+    """由 je_reform_or_revolution 的实时变量选出最贴切的大会议题键与主导因子短语。"""
+    if ror.get("war_between_involved"):
+        return "war_crisis", "参会列强战火与反战立场分裂"
+    drv = ror.get("drivers") or {}
+    # 按绝对拉动力排序
+    soc_gov = abs(float(drv.get("socialist_parties_in_government") or 0.0))
+    insur = abs(float(drv.get("insurrectionary_movements") or 0.0))
+    welfare = (abs(float(drv.get("workplace_safety") or 0.0))
+               + abs(float(drv.get("social_security") or 0.0))
+               + abs(float(drv.get("health") or 0.0)))
+    fc_union = (abs(float(drv.get("trade_unions_pro") or 0.0))
+                + abs(float(drv.get("trade_unions_anti") or 0.0))
+                + abs(float(drv.get("council_republic_confrontation") or 0.0)))
+    ranked = [
+        ("socialist_in_gov", soc_gov, "社会党入阁执政之争"),
+        ("insurrection", insur * 2.5, "激进起义与总罢工路线"),
+        ("factory_councils", fc_union * 1.4, "工厂委员会与工会路线"),
+        ("welfare_reform", welfare * 2.0, "劳工安全与社保改良立法"),
+    ]
+    ranked.sort(key=lambda x: -x[1])
+    top_k, top_v, top_desc = ranked[0]
+    if top_v < 0.05:
+        return "general", "改良与革命纲领之争"
+    # 避免多年连续钉死同一议题: 若次强因子也超过首因子的 25%，奇数届轮换次强因子
+    if len(ranked) >= 2 and ranked[1][1] >= max(0.08, top_v * 0.25) and (year % 2 == 1):
+        return ranked[1][0], ranked[1][2]
+    return top_k, top_desc
+
+
+def _balance_phrase(ror):
+    ref_p = ror.get("reform_pct")
+    rev_p = ror.get("revolution_pct")
+    delta = ror.get("progress_delta")
+    if not isinstance(ref_p, (int, float)) or not isinstance(rev_p, (int, float)):
+        return "改革派与革命派势均力敌、反复拉锯"
+    if ref_p >= 60:
+        base = f"改革派占据明显优势（改革倾向约{ref_p:.0f}%，革命倾向约{rev_p:.0f}%）"
+    elif rev_p >= 60:
+        base = f"革命派声势高涨（革命倾向约{rev_p:.0f}%，改革倾向约{ref_p:.0f}%）"
+    elif ref_p >= 52:
+        base = f"改革派略占上风（约{ref_p:.0f}%对{rev_p:.0f}%）"
+    elif rev_p >= 52:
+        base = f"革命派略占上风（约{rev_p:.0f}%对{ref_p:.0f}%）"
+    else:
+        base = f"改革派与革命派旗鼓相当（约{ref_p:.0f}%对{rev_p:.0f}%）"
+    if isinstance(delta, (int, float)) and abs(delta) >= 5.0:
+        shift = "较上年更趋向革命路线" if delta > 0 else "较上年更趋向议会改良"
+        return f"{base}，且{shift}"
+    return base
+
+
+def _build_second_intl_item(data, ror, pack, *, exclude_cities=None):
+    year = _year_of(data)
+    sec_pack = pack.get("second_international") or {}
+    persp_key = _player_second_intl_perspective(data)
+    persp = (sec_pack.get("perspectives") or {}).get(persp_key) or {
+        "tone_label": "国际思潮纪要", "player_angle": ""
+    }
+    tone_label = persp["tone_label"]
+    player_angle = persp["player_angle"]
+
+    involved = ror.get("involved_countries") or []
+    inv_count = int(ror.get("involved_count") or len(involved) or 1)
+    inv_names = [str(c.get("name")) for c in involved if isinstance(c, dict) and c.get("name")]
+    involved_desc = "、".join(inv_names[:4]) or "欧美及工业各国"
+
+    start_yr = _extract_year(ror.get("date_added")) or year
+    elapsed = max(0, year - start_yr)
+    seed_root = f"{(data or {}).get('playthrough_id') or (data or {}).get('player') or 'v3'}|second_intl"
+
+    host_city, host_country = _pick_host(
+        involved, seed_root, elapsed, exclude_cities=exclude_cities, prefer_peaceful=True)
+    if not host_city:
+        host_city = (data or {}).get("capital") or "日内瓦"
+        host_country = (data or {}).get("player") or "中立邦"
+
+    balance_desc = _balance_phrase(ror)
+    agenda_key, driver_short = _choose_second_agenda(ror, year)
+
+    if ror.get("just_ended"):
+        outcome = ror.get("outcome") or "reform"
+        if outcome not in ("reform", "revolution", "war_split"):
+            outcome = "reform"
+        tpl = ((sec_pack.get("motifs") or {}).get("split_finale") or {}).get(outcome) or ""
+        text = tpl.format(
+            tone_label=tone_label,
+            involved_count=inv_count,
+            involved_desc=involved_desc,
+            player_angle=player_angle,
+        )
+        return {
+            "pool": "second_intl",
+            "motif": f"split_finale:{outcome}",
+            "title": "第二国际历史性分裂",
+            "host_city": host_city,
+            "host_country": host_country,
+            "tone_label": tone_label,
+            "text": text,
+            "diplo_line": f"第二国际「改革或革命」多年路线之争终告决裂（涉及{inv_count}国），各国左翼政党与工会格局随之一分为二。",
+            "letter_hook": f"第二国际围绕「改革或革命」爆发历史性分裂，国内工坊与报馆议论纷纷",
+        }
+
+    # 激活首年或每隔一年举办正式代表大会; 其余年份在 4 类衍生母题中确定性步进轮换
+    is_congress = (elapsed == 0) or (elapsed % 2 == 0)
+    if is_congress:
+        session_no = (elapsed // 2) + 1
+        session_label = "成立大会" if session_no == 1 else f"第{_cn_ordinal(session_no)}届代表大会"
+        ag_pool = (sec_pack.get("congress_agendas") or {}).get(agenda_key) or (sec_pack.get("congress_agendas") or {}).get("general") or [""]
+        agenda = ag_pool[(_det_int(f"{seed_root}|ag|{year}") % len(ag_pool))]
+        tpls = (sec_pack.get("motifs") or {}).get("congress") or [""]
+        tpl = tpls[(_det_int(f"{seed_root}|ctpl|{year}") % len(tpls))]
+        text = tpl.format(
+            tone_label=tone_label,
+            session_label=session_label,
+            host_city=host_city,
+            host_country=host_country,
+            involved_desc=involved_desc,
+            involved_count=inv_count,
+            agenda=agenda,
+            balance_desc=balance_desc,
+            player_angle=player_angle,
+        )
+        title = f"第二国际{host_city}{session_label}"
+        diplo_line = (
+            f"第二国际{session_label}在{host_country}{host_city}举行（{involved_desc}等{inv_count}国代表与会），"
+            f"议题直指{driver_short}，国际格局呈{balance_desc}。"
+        )
+        letter_hook = f"第二国际在{host_city}召开{session_label}并激辩{driver_short}，引来本国工农、商贾与教员热议"
+        motif = "congress"
+    else:
+        # 威权/审查国家提高 police_watch 命中机会，其余在 polemic/mayday/bureau 轮换
+        fs = str((data or {}).get("free_speech_law") or "")
+        if fs in ("law_outlawed_dissent", "law_censorship") and (elapsed % 4 == 3):
+            motif = "police_watch"
+        else:
+            pool_m = ("polemic", "mayday", "bureau")
+            motif = pool_m[(_det_int(f"{seed_root}|m") + elapsed) % len(pool_m)]
+        tpls = (sec_pack.get("motifs") or {}).get(motif) or [""]
+        tpl = tpls[(_det_int(f"{seed_root}|{motif}|{year}") % len(tpls))]
+        text = tpl.format(
+            tone_label=tone_label,
+            host_city=host_city,
+            host_country=host_country,
+            involved_desc=involved_desc,
+            involved_count=inv_count,
+            balance_desc=balance_desc,
+            driver_short=driver_short,
+            player_angle=player_angle,
+        )
+        title_map = {
+            "polemic": "「改良与革命」跨国论战",
+            "mayday": "国际劳动节跨国声援浪潮",
+            "bureau": f"{host_city}国际社会主义执行局通报",
+            "police_watch": "列强警务联动监控国际工运",
+        }
+        title = title_map.get(motif, "第二国际动态")
+        diplo_line = f"{title}波及{involved_desc}等{inv_count}国，国际左翼运动内部呈{balance_desc}。"
+        letter_hook = f"「{title}」见诸报端，民间围绕工时福利与改良革命路线展开热议"
+
+    return {
+        "pool": "second_intl",
+        "motif": motif,
+        "title": title,
+        "host_city": host_city,
+        "host_country": host_country,
+        "tone_label": tone_label,
+        "text": text,
+        "diplo_line": diplo_line,
+        "letter_hook": letter_hook,
+    }
+
+
+def _build_reactionary_intl_item(data, reac, pack, *, exclude_cities=None, paired_with_second=False):
+    year = _year_of(data)
+    reac_pack = pack.get("reactionary_international") or {}
+    persp_key = _player_reactionary_perspective(data)
+    persp = (reac_pack.get("perspectives") or {}).get(persp_key) or {
+        "tone_label": "国际政潮纪要", "player_angle": ""
+    }
+    tone_label = persp["tone_label"]
+    player_angle = persp["player_angle"]
+
+    members = reac.get("countries") or []
+    m_count = int(reac.get("countries_count") or len(members) or 1)
+    m_names = [str(c.get("name")) for c in members if isinstance(c, dict) and c.get("name")]
+    members_desc = "、".join(m_names[:4]) or "多国保守列强"
+
+    seed_root = f"{(data or {}).get('playthrough_id') or (data or {}).get('player') or 'v3'}|reac_intl"
+    host_city, host_country = _pick_host(
+        members, seed_root, year, exclude_cities=exclude_cities, prefer_peaceful=False)
+    if not host_city:
+        host_city = (data or {}).get("capital") or "维也纳"
+        host_country = (data or {}).get("player") or "保守诸邦"
+
+    # 选母题: 每 2 年偏重大会(congress), 若同年与第二国际同台则提高 congress / anti_red_pact 针锋相对感
+    if paired_with_second and (year % 2 == 1):
+        motif = "anti_red_pact"
+    elif year % 2 == 0:
+        motif = "congress"
+    else:
+        sub_pool = ("charter", "tradition_rally", "employers_league", "anti_red_pact")
+        motif = sub_pool[(_det_int(f"{seed_root}|m") + year) % len(sub_pool)]
+
+    tpls = (reac_pack.get("motifs") or {}).get(motif) or [""]
+    tpl = tpls[(_det_int(f"{seed_root}|{motif}|{year}") % len(tpls))]
+    text = tpl.format(
+        tone_label=tone_label,
+        host_city=host_city,
+        host_country=host_country,
+        members_desc=members_desc,
+        members_count=m_count,
+        player_angle=player_angle,
+    )
+    title_map = {
+        "congress": f"反动国际（国际法团联盟）{host_city}大会",
+        "charter": f"{host_city}《国际法团宪章》风潮",
+        "anti_red_pact": f"{host_city}多国「反赤化治安协定」磋商",
+        "tradition_rally": f"{host_city}「王座、圣坛与秩序」国际论坛",
+        "employers_league": f"{host_city}跨国实业家反罢工同盟",
+    }
+    title = title_map.get(motif, "国际法团与保守联盟动态")
+    diplo_line = (
+        f"{title}在{host_country}{host_city}拉开帷幕（{members_desc}等{m_count}国法团与保守力量串联），"
+        f"力主以阶级协作与国家权威抵御激进浪潮。"
+    )
+    letter_hook = f"「{title}」提出以国家法团调解劳资、强化秩序，引发本国商界、工匠与知识界激烈争论"
+
+    return {
+        "pool": "reactionary_intl",
+        "motif": motif,
+        "title": title,
+        "host_city": host_city,
+        "host_country": host_country,
+        "tone_label": tone_label,
+        "text": text,
+        "diplo_line": diplo_line,
+        "letter_hook": letter_hook,
+    }
+
+
+def build_international_news(data, history=None, cfg=None):
+    """统一构建本期「三池轮抽（负面花边 / 第二国际 / 反动国际）」调度与国际思潮新闻包。"""
+    sel_info = select_late_game_pools(data, history=history, cfg=cfg)
+    selected = sel_info["selected"]
+    scandal_mode = sel_info["scandal_mode"]
+
+    pack = _load_pack()
+    politics_items = []
+    diplo_items = []
+    letter_hooks = []
+    used_cities = set()
+
+    sec_item = None
+    reac_item = None
+    paired_dual = ("second_intl" in selected and "reactionary_intl" in selected)
+
+    if "second_intl" in selected:
+        ror = _second_intl_data(data)
+        if ror:
+            sec_item = _build_second_intl_item(data, ror, pack, exclude_cities=used_cities)
+            if sec_item.get("host_city"):
+                used_cities.add(sec_item["host_city"])
+            politics_items.append(sec_item)
+            diplo_items.append(sec_item["diplo_line"])
+            letter_hooks.append(sec_item["letter_hook"])
+
+    if "reactionary_intl" in selected:
+        reac = _reactionary_intl_data(data)
+        if reac:
+            reac_item = _build_reactionary_intl_item(
+                data, reac, pack, exclude_cities=used_cities,
+                paired_with_second=paired_dual)
+            if reac_item.get("host_city"):
+                used_cities.add(reac_item["host_city"])
+            politics_items.append(reac_item)
+            diplo_items.append(reac_item["diplo_line"])
+            letter_hooks.append(reac_item["letter_hook"])
+
+    dual_clash_line = ""
+    if sec_item and reac_item:
+        clash_pool = pack.get("dual_clash_notes") or []
+        if clash_pool:
+            year = _year_of(data)
+            tpl = clash_pool[_det_int(f"dual|{year}|{sec_item['host_city']}|{reac_item['host_city']}") % len(clash_pool)]
+            dual_clash_line = tpl.format(
+                sec_city=sec_item["host_city"],
+                reac_city=reac_item["host_city"],
+            )
+
+    return {
+        "available_pools": sel_info["available"],
+        "selected_pools": selected,
+        "pair_label": sel_info["pair_label"],
+        "scandal_mode": scandal_mode,
+        "politics_items": politics_items,
+        "diplo_items": diplo_items,
+        "letter_hooks": letter_hooks,
+        "dual_clash_line": dual_clash_line,
+    }
