@@ -957,6 +957,43 @@ def test_subject_annex_and_colonial_handover():
     check(len(subs) == 1 and subs[0].get("states") == ["STATE_GUINEA", "STATE_SENEGAL"],
           f"_extract_subjects 未提取附庸州域列表: {subs}")
 
+    # 6) 审计加固回归: 精确路径遇 player_changed 不误判移交; 附庸键 TAG/name→CID 切换不双报;
+    #    仅在当年 fb 出现的第三国吞并已消失附庸目标仍能被 _year_facts 保留并识别
+    tr_cw, tl_cw = J.classify_lost_states(
+        [("STATE_SENEGAL", "索科托属塞内加尔", 0.0, None)],
+        prev_subjects=[],
+        cur_subjects=[{"name": "新政权殖民地", "type": "colony", "country_id": 999, "states": ["STATE_SENEGAL"]}],
+        player_name="索科托", player_changed=True,
+    )
+    check(not tr_cw and len(tl_cw) == 1, f"精确路径 player_changed 不应判为移交: tr={tr_cw}, tl={tl_cw}")
+
+    fa_key = _fact(
+        1860, player="索科托", player_country_id=479,
+        subject_map={"瓦达伊": "瓦达伊"},
+        subject_details={"瓦达伊": {"name": "瓦达伊", "type": "vassal", "country_id": None, "tag": "", "states": []}},
+        living_cids={"479", "560"},
+    )
+    fb_key = _fact(
+        1861, player="索科托", player_country_id=479,
+        subject_map={"CID_560": "瓦达伊"},
+        subject_details={"CID_560": {"name": "瓦达伊", "type": "vassal", "country_id": 560, "tag": "", "states": []}},
+        living_cids={"479", "560"},
+    )
+    check(not E._territory_and_subject_rows(fa_key, fb_key, 1861),
+          f"同名附庸键从 name 切至 CID 不应产生假事件: {E._territory_and_subject_rows(fa_key, fb_key, 1861)}")
+
+    yf_fb = E._year_facts({
+        "year": 1875, "player": "索科托", "player_country_id": 479,
+        "states": [{"region": "STATE_HAUSALAND", "name": "豪萨兰", "incorporation": 1.0}],
+        "subjects": [],
+        "country_names": {"479": "索科托", "1": "大不列颠"},
+        "war_goals": [{"war": 4294967295, "type": "annex_country", "status": "executed",
+                       "holder": 1, "holder_zh": "大不列颠", "target": 888, "target_zh": "小邦甲",
+                       "state_zh": "甲地", "nl": "大不列颠要求吞并小邦甲"}],
+    })
+    check(any(g.get("target") == 888 and g.get("holder") == 1 for g in yf_fb.get("diplomatic_goals") or []),
+          f"_year_facts 漏掉了针对刚消失附庸的第三国吞并目标: {yf_fb.get('diplomatic_goals')}")
+
 
 def main():
     test_periodize()

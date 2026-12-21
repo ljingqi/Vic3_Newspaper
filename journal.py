@@ -1760,10 +1760,12 @@ def classify_lost_states(
       transferred: [{"target_key", "target_name", "target_type", "is_new", "items"}]
       truly_lost : [(code, name, inc_val, extra_obj), ...]
     """
-    if not lost_items:
-        return [], []
+    if not lost_items or player_changed:
+        return [], list(lost_items or [])
     prev_subs = [s for s in (prev_subjects or []) if isinstance(s, dict) and s.get("name")]
     cur_subs = [s for s in (cur_subjects or []) if isinstance(s, dict) and s.get("name")]
+    if not cur_subs:
+        return [], list(lost_items)
     prev_keys = {_subject_entry_key(s) for s in prev_subs}
     prev_keys.discard("")
 
@@ -1805,10 +1807,7 @@ def classify_lost_states(
         return [grouped[k] for k in group_order], truly_lost
 
     # 存量离线兜底路径 (旧 raw_*.json 尚未落盘 subjects[i]["states"]):
-    # 仅在未并入殖民地 + 未切边 + 无敌对失地目标时保守识别殖民地傀儡国移交
-    if player_changed or not cur_subs:
-        return [], list(lost_items)
-
+    # 仅在未并入殖民地 + 无敌对失地目标时保守识别殖民地傀儡国移交
     hostile_state_names = set()
     has_general_hostile_goal = False
     for g in (hostile_goals or []):
@@ -1918,15 +1917,19 @@ def _render_territory_change(data, history=None):
         and pid_prev != pid_cur
     )
     cur_year = data.get("year")
-    had_active_war = False
-    for w in (data.get("wars") or []) + (data.get("prev_year_wars") or []):
-        if not isinstance(w, dict) or not w.get("player_involved"):
-            continue
-        if (not w.get("ended")
-                or _extract_year_int(w.get("peace_date")) == cur_year
-                or _extract_year_int(w.get("start_date")) == cur_year):
-            had_active_war = True
-            break
+    had_active_war = any(
+        isinstance(w, dict) and w.get("player_involved") and not w.get("ended")
+        for w in (prev.get("wars") or [])
+    )
+    if not had_active_war:
+        for w in (data.get("wars") or []) + (data.get("prev_year_wars") or []):
+            if not isinstance(w, dict) or not w.get("player_involved"):
+                continue
+            if (not w.get("ended")
+                    or _extract_year_int(w.get("peace_date")) == cur_year
+                    or _extract_year_int(w.get("start_date")) == cur_year):
+                had_active_war = True
+                break
     pid_set = {p for p in (pid_prev, pid_cur) if isinstance(p, int) and not isinstance(p, bool)}
     hostile_goals = []
     for g in (prev.get("war_goals") or []) + (data.get("war_goals") or []):

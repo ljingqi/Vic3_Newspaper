@@ -552,6 +552,7 @@ def _year_facts(data, war_name_map=None):
         "liberate_country", "liberate_subject", "transfer_subject",
         "independence", "secession",
     }
+    _ANNEX_GOAL_TYPES = {"annex_country", "conquer_state"}
     player_wids = {str(wid) for wid, wf in wars.items() if wf.get("player")}
     war_goals = []
     wg_seen = set()
@@ -565,8 +566,11 @@ def _year_facts(data, war_name_map=None):
         holder = g.get("holder")
         target = g.get("target")
         other = g.get("other")
+        # 吞并/征服目标全量保留 (单年仅数条), 防止本年刚被第三国吞并的附庸已不在 subject_cids 而漏判
         if gtype in _DIP_GOAL_TYPES and (
-            (valid_pid and (holder == player_id or target == player_id))
+            gtype in _ANNEX_GOAL_TYPES
+            or (valid_pid and (holder == player_id or target == player_id))
+            or holder in subject_cids
             or target in subject_cids
             or other in subject_cids
         ):
@@ -998,6 +1002,9 @@ def _territory_and_subject_rows(fa, fb, cur):
     pid_set = {p for p, ok in ((pid_a, valid_pid_a), (pid_b, valid_pid_b)) if ok}
 
     had_active_war = any(
+        w.get("player") and not w.get("ended")
+        for w in (fa.get("wars") or [])
+    ) or any(
         w.get("player") and (not w.get("ended") or w.get("peace_year") == cur or w.get("start_year") == cur)
         for w in (fb.get("wars") or [])
     )
@@ -1019,12 +1026,36 @@ def _territory_and_subject_rows(fa, fb, cur):
     )
     truly_lost = [it[1] for it in truly_lost_items]
 
+    # 兼容前后年份附庸键从 TAG_/name 切换为 CID_ 的次级对齐, 避免同一附庸同时报脱离与新增
+    matched_a = set(sub_det_a) & set(sub_det_b)
+    matched_b = set(matched_a)
+    unmatched_b = [kb for kb in sub_det_b if kb not in matched_b]
+    for ka, ia in sub_det_a.items():
+        if ka in matched_a:
+            continue
+        for kb in list(unmatched_b):
+            ib = sub_det_b[kb]
+            if ia.get("country_id") is not None and ib.get("country_id") is not None:
+                continue
+            same_tag = bool(ia.get("tag") and ia.get("tag") == ib.get("tag"))
+            same_name = bool(ia.get("name") and ia.get("name") == ib.get("name"))
+            if same_tag or same_name:
+                matched_a.add(ka)
+                matched_b.add(kb)
+                unmatched_b.remove(kb)
+                break
+
     # 附庸消失分类: 存活→脱离; 已灭亡→区分我国吞并 / 他国吞并 / 并入他附庸 / 灭亡
     living_b = fb.get("living_cids") or set()
     player_annex_targets = {
         g.get("target") for g in all_dgoals
         if g.get("type") in ("annex_country", "conquer_state")
         and pid_set and g.get("holder") in pid_set and g.get("target") is not None
+    }
+    player_annex_target_names = {
+        g.get("target_zh") for g in all_dgoals
+        if g.get("type") in ("annex_country", "conquer_state")
+        and pid_set and g.get("holder") in pid_set and g.get("target_zh")
     }
     third_party_annex = {}
     for g in all_dgoals:
@@ -1052,7 +1083,7 @@ def _territory_and_subject_rows(fa, fb, cur):
     cur_state_codes = set(sm_b.keys())
 
     for k, sinfo in sub_det_a.items():
-        if k in sub_det_b:
+        if k in matched_a:
             continue
         sname = sinfo["name"]
         cid = sinfo.get("country_id")
@@ -1078,13 +1109,15 @@ def _territory_and_subject_rows(fa, fb, cur):
                     else:
                         extinguished.append(sname)
             else:
-                # 存量旧快照无附庸 states: 非切边且无外战盟友失陷时, 附庸灭亡归因宗主吞并
-                if (player_changed or cid in ally_in_foreign_war) and not gained and not split_merged:
+                # 存量旧快照无附庸 states: 内战切边或外战盟友失陷(且无并州合拢迹象)保守记灭亡, 其余归因宗主吞并
+                if player_changed:
+                    extinguished.append(sname)
+                elif cid in ally_in_foreign_war and not split_merged and sname not in gained:
                     extinguished.append(sname)
                 else:
                     annexed_by_player.append(sname)
         else:
-            if cid is not None and cid in player_annex_targets:
+            if (cid is not None and cid in player_annex_targets) or (sname in player_annex_target_names):
                 annexed_by_player.append(sname)
             else:
                 detached.append(sname)
@@ -1114,7 +1147,7 @@ def _territory_and_subject_rows(fa, fb, cur):
 
     sub_gain = [
         sinfo["name"] for k, sinfo in sub_det_b.items()
-        if k not in sub_det_a and k not in covered_new_sub_keys
+        if k not in matched_b and k not in covered_new_sub_keys
     ]
     if sub_gain:
         rows.append((cur, "外交", f"{'、'.join(sub_gain)}成为附属国", 1))
