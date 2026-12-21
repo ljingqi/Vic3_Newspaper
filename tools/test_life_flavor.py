@@ -768,6 +768,44 @@ def main():
         food_security="severe_starvation")
     check("危机衣食住行同种子两次逐字节一致", c1, c2)
 
+    print("\n== 19. 工业化 groceries 替代 grain 恢复主食 + 非洲 veg 去叶子扎堆 ==")
+    groc_only = [{"key": "groceries", "name": "加工食品", "weight": 0.6},
+                 {"key": "coal", "name": "煤炭", "weight": 0.2}]
+    staple_ok = 0
+    leaf_hits = 0
+    for i, (ck, rk, sol) in enumerate(
+        [("hausa", "STATE_HAUSALAND", 5), ("ibo", "STATE_BENIN", 4),
+         ("equatorial_bantu", "STATE_NORTH_CAMEROON", 5),
+         ("hausa", "STATE_HAUSALAND", 10), ("yoruba", "STATE_YORUBA_STATES", 12),
+         ("equatorial_bantu", "STATE_SOUTH_CAMEROON", 8)] * 10
+    ):
+        fl = journal._food_flavor_lines(
+            groc_only, year=1870 + (i % 15), sol=sol, month=(i % 12) + 1,
+            seed_key=f"groc_afr|{i}", religion="sunni", culture_key=ck,
+            region_key=rk, tech_keys={"railways"}, food_security="moderate")
+        food_ln = next((x for x in fl if x.startswith("- 饭食：")), "")
+        if "主食" in food_ln:
+            staple_ok += 1
+        if "叶" in food_ln:
+            leaf_hits += 1
+    check("groceries 替代 grain 时 60次采样 100% 输出主食", staple_ok, 60)
+    check("非洲三大遗产 T1-T3 60次采样叶类占比 <= 35%", leaf_hits <= 21, True)
+
+    hi_main = 0
+    hi_pork = 0
+    for i in range(40):
+        fl = journal._food_flavor_lines(
+            groc_only, year=1882, sol=28, month=5, seed_key=f"groc_hi|{i}",
+            religion="sunni", culture_key="hausa", region_key="STATE_HAUSALAND",
+            tech_keys={"railways"}, food_security="secured")
+        food_ln = next((x for x in fl if x.startswith("- 饭食：")), "")
+        if "主菜" in food_ln or "暖胃" in food_ln:
+            hi_main += 1
+        if "猪" in food_ln or "酒" in food_ln:
+            hi_pork += 1
+    check("T3+ 仅买 groceries 时中上层可补主菜 (40次命中>=8)", hi_main >= 8, True)
+    check("T3+ groceries 补主菜仍严守逊尼派禁猪禁酒 (40次)", hi_pork, 0)
+
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 

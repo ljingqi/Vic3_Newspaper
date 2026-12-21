@@ -7270,16 +7270,32 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
         return out
 
     def pool(slot):
-        """三级查表: 民系专池 → 遗产共享池 (heritage_*) → 地理生态池。"""
+        """三级查表: 民系专池 → 遗产共享池 (heritage_*) → 地理生态池。
+        若民系/遗产池在当前档位高权匹配条目不足 2 条，则将生态池中无主料冲突的
+        合规条目以次级权重并入，防止单一槽位退化为单菜死循环。"""
+        primary = None
         if cbanks.get(slot):
-            out = _gate(cbanks.get(slot))
-            if out:
-                return out
-        if hbanks.get(slot):
-            out = _gate(hbanks.get(slot))
-            if out:
-                return out
-        return _gate(banks.get(slot))
+            primary = _gate(cbanks.get(slot)) or None
+        if primary is None and hbanks.get(slot):
+            primary = _gate(hbanks.get(slot)) or None
+        if primary is None:
+            return _gate(banks.get(slot))
+        tier_hits = [e for e in primary if _life_tier_weight(e, tier) >= 1.0]
+        if len(tier_hits) >= 2:
+            return primary
+        z_extra = _gate(banks.get(slot))
+        if not z_extra:
+            return primary
+        seen_b = {e.get("b") for e in primary if e.get("b")}
+        seen_d = {e.get("d") for e in primary if e.get("d")}
+        merged = list(primary)
+        for ze in z_extra:
+            if ze.get("d") in seen_d or (ze.get("b") and ze.get("b") in seen_b):
+                continue
+            z2 = dict(ze)
+            z2["w"] = max(0.5, float(z2.get("w") or 1) * 0.5)
+            merged.append(z2)
+        return merged
 
     lines = []
     # ---- 灶火 (档位 × 燃料 × 科技/电网 × 城乡分层 × 荒废降级) ----
@@ -7398,8 +7414,9 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
             used.add(e["b"])
         return e
 
-    # 主食
-    if "grain" in have:
+    # 主食: grain 优先; 工业化中后期 groceries (加工食品) 在 popneed_basic_food
+    # 中取代 grain 时同样开启主食槽，避免仅买加工食品的家庭沦为“无主食只剩一盘素菜”
+    if "grain" in have or "groceries" in have:
         e = take(pool("grain"))
         if e:
             d = e["d"]
@@ -7409,7 +7426,8 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
                 segs.append(rnd.choice([f"主食为{d}", f"以{d}为主食",
                                         f"{d}端上桌作主食"]))
 
-    # 主菜 (meat 优先; T4+ 且 meat+fish 并存时允双主菜, base 互异)
+    # 主菜 (meat 优先; T4+ 且 meat+fish 并存时允双主菜, base 互异;
+    # T3+ 仅买 groceries 且篮内无肉鱼时, 按 50% 概率补一道主菜反映加工食品中的熟食/罐头)
     mains = []
     if "meat" in have:
         e = take(pool("meat"))
@@ -7419,6 +7437,13 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
         e = take(pool("fish"))
         if e and e.get("b") not in used:
             mains.append(e)
+    if (not mains and "groceries" in have and tier >= 3
+            and rnd.random() < 0.5):
+        for _slot in (("meat", "fish") if rnd.random() < 0.65 else ("fish", "meat")):
+            e = take(pool(_slot))
+            if e:
+                mains.append(e)
+                break
     freq_pre = ""
     if tier <= 2 and (weights.get("meat") or weights.get("fish") or 0) < 0.25:
         freq_pre = "间或"
