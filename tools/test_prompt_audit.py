@@ -49,6 +49,8 @@ FORBIDDEN = {
         r"按国际位次排序|详见政界动态|可据人口与文化构成|国内政潮："),
     "E 现实特定报社品牌绑定": re.compile(
         r"新华报|新华电讯|新华时评|泰晤士报|泰晤士纪事"),
+    "F 游戏数值/元注释词": re.compile(
+        r"扣分|加分|加成|减成|debuff|buff|投入档位|掉分|得分|宗教分(?![布裂化支])|文化分(?![布裂化支])"),
 }
 FAIL = []
 
@@ -313,6 +315,24 @@ def main():
     for msg in journal.build_masthead_messages(d, st):
         m = leak_re.search(msg["content"] or "")
         check(not m, f"[F 报头占位符] masthead.{msg['role']}: 命中「{m.group(0) if m else ''}」")
+
+    print("[9] 法律/选民规则与杂志动态导引去游戏化门禁")
+    import journal_save as JS
+    for church_k in ("law_state_atheism", "law_state_religion", "law_freedom_of_conscience", "law_total_separation"):
+        scan(f"journal_save._pool_church_rule_text[{church_k}]",
+             JS._pool_church_rule_text(church_k, "sunni"))
+    scan("journal_save._pool_discrimination_reason[atheism]",
+         JS._pool_discrimination_reason(
+             {"religion": "sunni", "acceptance_data": {"culture_score": 20, "religion_score": -10}},
+             "law_racial_segregation", "law_state_atheism", "atheist"))
+    for ak, sk, body_txt in (
+        ("service", "classroom", "教育法律：私立学校；卫生法律：慈善医院。"),
+        ("service", "grassroots", "教育法律：私立学校；卫生法律：慈善医院。"),
+        ("turmoil", "institutions", "基层受访者：某甲。\n【官僚体制｜军事官僚】"),
+    ):
+        sig = prompt_engine.extract_magazine_signals(ak, sk, sample_mag_data, body_txt)
+        br = prompt_engine.compose_magazine_brief(ak, sk, sig)
+        scan(f"prompt_engine.{ak}.{sk}.dynamic_brief", br["dynamic_brief"])
 
     print()
     if FAIL:

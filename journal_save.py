@@ -11462,8 +11462,8 @@ def _pool_church_rule_text(church, state_religion=None):
     """政教关系法律的白话生效规则 (正向表述, 明确国家无神论的真实含义)。"""
     rel_zh = _religion_zh(state_religion) or "国教"
     if church == "law_state_atheism":
-        return ("国家以无神论为官方立场，无神论者享宗教完全接纳；"
-                "新教、天主教等各类传统宗教信徒在制度上承受宗教扣分")
+        return ("国家以无神论为官方立场，无神论者享宗教完全接纳，"
+                "各类宗教信徒在制度上遭受歧视")
     if church == "law_state_religion":
         return f"以{rel_zh}为法定国教，国教信徒享宗教优待，异教信徒在制度上受压制"
     if church == "law_freedom_of_conscience":
@@ -11487,11 +11487,11 @@ def _pool_discrimination_reason(pop, citizenship, church, state_religion,
         r_low = (religion_score is not None and religion_score < 0)
         if c_low and r_low:
             if church == "law_state_atheism" and rel != "atheist":
-                return "文化差异与传统宗教信仰（现行国家无神论对有神论信徒施加宗教扣分）"
+                return "文化差异与宗教信仰（现行国家无神论下宗教信徒遭受歧视）"
             return "文化与宗教"
         if r_low:
             if church == "law_state_atheism" and rel != "atheist":
-                return "传统宗教信仰（现行国家无神论仅完全接纳无神论者）"
+                return "宗教信仰（现行国家无神论仅完全接纳无神论者，宗教信徒遭受歧视）"
             return "宗教"
         if c_low:
             return "文化"
@@ -11506,11 +11506,11 @@ def _pool_discrimination_reason(pop, citizenship, church, state_religion,
         religion_cause = False
     if culture_cause and religion_cause:
         if church == "law_state_atheism":
-            return "文化差异与传统宗教信仰（现行国家无神论对有神论信徒施加宗教扣分）"
+            return "文化差异与宗教信仰（现行国家无神论下宗教信徒遭受歧视）"
         return "文化与宗教"
     if religion_cause:
         if church == "law_state_atheism":
-            return "传统宗教信仰（现行国家无神论仅完全接纳无神论者）"
+            return "宗教信仰（现行国家无神论仅完全接纳无神论者，宗教信徒遭受歧视）"
         return "宗教"
     if culture_cause:
         return "文化"

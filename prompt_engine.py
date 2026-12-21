@@ -1382,9 +1382,9 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
                 clauses.append("结合动乱州具体受访劳作者的境遇，写清生计挤压与身份际遇如何把普通人推向街头旗帜")
         elif section_key == "institutions" and s["turmoil_has_pop"]:
             if s.get("has_bureaucracy_card"):
-                clauses.append("结合现行官僚体制、当地基层经办人物与机构投入档位，写出坐堂官吏或堂区人员在既定法度与民间积怨之间的周旋与吃紧")
+                clauses.append("结合现行官僚体制、当地基层经办人物与机构覆盖及人力规模，写出坐堂官吏或堂区人员在既定法度与民间积怨之间的周旋与吃紧")
             else:
-                clauses.append("结合当地基层经办人物与机构投入档位，写出官署或堂区人员在现行法度与民间积怨之间的周旋与吃紧")
+                clauses.append("结合当地基层经办人物与机构覆盖及人力规模，写出官署或堂区人员在现行法度与民间积怨之间的周旋与吃紧")
         elif section_key == "clash" and s["turmoil_has_pop"]:
             clauses.append("交织街头抗争者、守着铺面叹息的生意人、心力交瘁只求温饱的沉默家庭，以及民间分化或邻里守望的复杂众生相")
     elif article_key == "migration_change":
@@ -1466,11 +1466,11 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
             clauses.append(focus)
         if section_key in ("classroom", "grassroots"):
             if has_h and has_s:
-                clauses.append("点出基层教员、医护或书吏在既定投入档位下的日常奔忙，以及普通家庭跨越识字与文书门槛时的真实冷暖")
+                clauses.append("点出基层教员、医护或书吏在现行机构覆盖与人力规模下的日常奔忙，以及普通家庭跨越识字与文书门槛时的真实冷暖")
             elif has_s:
-                clauses.append("点出基层教员与官署书吏在既定投入档位下的日常奔忙，以及普通家庭跨越识字与文书门槛时的真实冷暖")
+                clauses.append("点出基层教员与官署书吏在现行机构覆盖与人力规模下的日常奔忙，以及普通家庭跨越识字与文书门槛时的真实冷暖")
             elif has_h:
-                clauses.append("点出基层医护与官署书吏在既定投入档位下的日常奔忙，以及普通家庭就医办文的真实冷暖")
+                clauses.append("点出基层医护与官署书吏在现行机构覆盖与人力规模下的日常奔忙，以及普通家庭就医办文的真实冷暖")
             else:
                 clauses.append("点出官署书吏与民间街坊在国家公共服务尚未铺开时的日常周旋与冷暖")
             if s.get("has_bureaucracy_card"):
