@@ -489,7 +489,7 @@
     "law_subjecthood": {"group": "citizenship", "name": "臣民身份", "compact": "以效忠君主为臣民纽带，不强立单一国族同化，各族依旧俗自治而主体文化仍居尊位"},
     "law_ethnostate": {"group": "citizenship", "name": "族裔国家", "compact": "仅主体族裔享有完整公民身份与权利，其余各族纵然世居境内、操同一言语亦受严厉排斥"},
     "law_national_supremacy": {"group": "citizenship", "name": "民族至上", "compact": "主体民族及同血统同语言的近源族群获接纳，其余异族在参政、就职与待遇上皆受排斥"},
-    "law_racial_segregation": {"group": "citizenship", "name": "种族隔离", "compact": "公民接纳以血统祖源大类为界，同祖源文化获接纳，异祖源族群纵使同语同俗仍受隔离压制"},
+    "law_racial_segregation": {"group": "citizenship", "name": "种族隔离", "compact": "公民接纳以肤色为界，相同肤色受到接纳，长相不似本国人则受到歧视"},
     "law_cultural_exclusion": {"group": "citizenship", "name": "文化排斥", "compact": "凡与主体文化共有语言传统或血统源流之一的族群即获一定接纳，全无共源者受压制"},
     "law_multicultural": {"group": "citizenship", "name": "文化多元", "compact": "各族裔文化在法律面前一律平等接纳，出身与母语无碍参政、任官与日常生计"},
     "law_official_nationality": {"group": "citizenship", "name": "官方民族性", "compact": "以主体民族为皇权正统典范，强力鼓动同源异族同化归附，殊俗异族仍受制度差别对待"},
@@ -619,7 +619,7 @@
     "law_free_trade": {"group": "trade", "name": "自由贸易", "compact": "全面撤除关税壁垒、敞开关口任凭百货跨海流通，商行吞吐大增而国库放弃关税进项"},
     "law_isolationism": {"group": "trade", "name": "孤立主义", "compact": "断绝常规对外商贸往来，国内生产与消费全数闭环自足，民间无从经海路进出口大宗货品"},
     "law_canton_system": {"group": "trade", "name": "广州一口通商", "compact": "将一切外洋商船限定于广州单一通商口岸，由官定行商专司验货纳税与对外贸易"},
-    "law_sakoku": {"group": "trade", "name": "锁国", "compact": "严控海禁与对外交往，绝大部分口岸封闭谢客，仅留极窄官控窗口以维系旧秩序自给"},
+    "law_sakoku": {"group": "trade", "name": "锁国", "compact": "严控海禁与对外交往，绝大部分口岸封闭谢客，仅留长崎与外国人交流"},
 
     "law_consumption_based_taxation": {"group": "taxation", "name": "消费税制", "compact": "几乎不向百姓直征田赋或所得税，国库全靠对烟酒茶糖等日用商品加征消费税维系，官府稽征耗费颇重"},
     "law_land_based_taxation": {"group": "taxation", "name": "土地税制", "compact": "前工业农业税制，财政大宗取自乡间自给农的田赋与地税，工商业资本与高薪红利课税极轻"},
