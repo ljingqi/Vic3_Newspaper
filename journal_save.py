@@ -19096,6 +19096,7 @@ def _merge_prev_year_wars(snap, journal_dir, folder):
         cache_dirty = True
 
     prev_wars = []
+    prev_wgs = []
     prev_cn, prev_tn = {}, {}
     for rd in prev_dirs:
         p = os.path.join(rd, f"raw_{year - 1}.json")
@@ -19107,6 +19108,7 @@ def _merge_prev_year_wars(snap, journal_dir, folder):
         except Exception:
             continue
         prev_wars = prev.get("wars") or []
+        prev_wgs = prev.get("war_goals") or []
         prev_cn = _norm_country_names(prev.get("country_names"))
         prev_tn = prev.get("tag_names") or {}
         if prev_wars:
@@ -19152,6 +19154,10 @@ def _merge_prev_year_wars(snap, journal_dir, folder):
     # 本年仍在进行的战争 (war_manager 只保留进行中战争)
     ongoing_ids = {w.get("id") for w in (snap.get("wars") or [])
                    if w.get("id") is not None and not w.get("ended")}
+    prev_wg_by_war = {}
+    for g in prev_wgs:
+        if isinstance(g, dict) and g.get("war") is not None:
+            prev_wg_by_war.setdefault(str(g.get("war")), []).append(dict(g))
 
     def _as_merged(w):
         w2 = dict(w)
@@ -19160,7 +19166,23 @@ def _merge_prev_year_wars(snap, journal_dir, folder):
                 and not w2.get("ended")):
             w2["ended"] = True
             w2["peace_date"] = None
+            cwg = prev_wg_by_war.get(str(wid))
+            if cwg and not w2.get("carried_war_goals"):
+                w2["carried_war_goals"] = cwg
         return w2
+
+    # 同步把已结束战争缺失的战争目的补回 snap["war_goals"], 防停战后 war_goal_manager 清空导致丢失战果
+    cur_wgs = list(snap.get("war_goals") or [])
+    cur_wg_wars = {str(g.get("war")) for g in cur_wgs if isinstance(g, dict) and g.get("war") is not None}
+    for w in prev_wars:
+        wid = w.get("id")
+        if wid is None or wid in ongoing_ids:
+            continue
+        wkey = str(wid)
+        if wkey not in cur_wg_wars and prev_wg_by_war.get(wkey):
+            cur_wgs.extend(prev_wg_by_war[wkey])
+            cur_wg_wars.add(wkey)
+    snap["war_goals"] = cur_wgs
 
     lyw = list(snap.get("last_year_wars") or [])
     lyw_seen = {w.get("id") for w in lyw if w.get("id") is not None}
@@ -20647,6 +20669,7 @@ def build_journal_data(snap):
     data["last_year_wars"] = snap.get("last_year_wars")
     # 战争目的: 随快照解析一次, 供报纸战事专电与杂志共用
     data["war_goals"] = snap.get("war_goals") or []
+    data["game_version"] = snap.get("game_version")
     # 州情风味层 + 股市动态 (报纸板块消费)
     data["stock_market"] = snap.get("stock_market")
     # 价格指数/实际GDP/通胀率 (问题3, v4 2026): 游戏镑口径, 随 raw 持久化

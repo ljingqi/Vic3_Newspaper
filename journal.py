@@ -2485,6 +2485,10 @@ def render_overview(data, history=None):
         if w.get("ended"):
             pz = _v3_date_zh(w.get("peace_date"))
             suffix = f"，已于{pz}结束" if pz else "，已结束"
+            wg_ov = _resolve_war_goals_for_war(w, data, history)
+            oc_ov = _infer_ended_war_outcome(w, wg_ov, data, history)
+            if oc_ov and oc_ov.get("summary_short"):
+                suffix += f"；{oc_ov['summary_short']}"
         if opps:
             verb = "爆发内战" if is_civil_war else "交战"
             if is_civil_war and me_name and (
@@ -2662,6 +2666,243 @@ def _war_support_lines(w, modern):
     return out
 
 
+def _resolve_war_goals_for_war(w, data, history=None):
+    """按战争 id 查找战争目的: 优先当年 data['war_goals'], 其次战争自带 carried_war_goals,
+    最后倒序回溯 history 中该战争仍在进行的最近年份 (兼容存量 raw_*.json 无需重熔)。"""
+    wid = w.get("id") if isinstance(w, dict) else None
+    if wid is None:
+        return []
+    wkey = str(wid)
+    direct = [g for g in ((data or {}).get("war_goals") or [])
+              if isinstance(g, dict) and str(g.get("war")) == wkey]
+    if direct:
+        return direct
+    carried = [g for g in (w.get("carried_war_goals") or []) if isinstance(g, dict)]
+    if carried:
+        return carried
+    if isinstance(history, list):
+        for h in reversed(history):
+            if not isinstance(h, dict):
+                continue
+            hg = [g for g in (h.get("war_goals") or [])
+                  if isinstance(g, dict) and str(g.get("war")) == wkey]
+            if hg:
+                return hg
+    return []
+
+
+def _state_name_matches_goal(goal_state_nm, state_names):
+    """模糊匹配战争目标州名与快照州名 (兼容「索科托属尼日尔」与「尼日尔」分属前缀)。"""
+    if not goal_state_nm or not state_names:
+        return False
+    g_clean = strip_loc_formatting(str(goal_state_nm)).strip()
+    if not g_clean:
+        return False
+    g_tail = g_clean.split("属", 1)[-1] if "属" in g_clean else g_clean
+    for s in state_names:
+        s_clean = strip_loc_formatting(str(s)).strip()
+        if not s_clean:
+            continue
+        if s_clean == g_clean:
+            return True
+        s_tail = s_clean.split("属", 1)[-1] if "属" in s_clean else s_clean
+        if g_tail and s_tail == g_tail and ("属" in g_clean or "属" in s_clean):
+            return True
+    return False
+
+
+def _goal_realized_status(g, data, prev_data, player_id):
+    """核验已结束战争的某条战争目的是否实现并保全。
+
+    返回: 'executed_retained' / 'enforced_at_peace' / None (未达成或已回退)。
+    1.15 中战争目的可于战中执行 (status=='executed'), 随后余项白和停战;
+    此类战争实质上并非无条件白和, 必须核对已执行目标是否保全并据此给出战局结局。
+    """
+    if not isinstance(g, dict):
+        return None
+    status = g.get("status")
+    gtype = g.get("type") or ""
+    holder = g.get("holder")
+    target = g.get("target")
+    other = g.get("other")
+    involves_player = (player_id is not None and player_id in (holder, target, other))
+
+    if not involves_player:
+        return "executed_retained" if status == "executed" else None
+
+    cur_subjs = [s for s in ((data or {}).get("subjects") or []) if isinstance(s, dict)]
+    prev_subjs = [s for s in ((prev_data or {}).get("subjects") or []) if isinstance(s, dict)]
+    cur_subj_names = {strip_loc_formatting(s.get("name") or "") for s in cur_subjs if s.get("name")}
+    cur_subj_cids = {s.get("country_id") for s in cur_subjs if s.get("country_id") is not None}
+    prev_subj_names = {strip_loc_formatting(s.get("name") or "") for s in prev_subjs if s.get("name")}
+    prev_subj_cids = {s.get("country_id") for s in prev_subjs if s.get("country_id") is not None}
+
+    cur_states = [s for s in ((data or {}).get("states") or []) if isinstance(s, dict)]
+    prev_states = [s for s in ((prev_data or {}).get("states") or []) if isinstance(s, dict)]
+    cur_state_names = {s.get("name") for s in cur_states if s.get("name")}
+    cur_state_ids = {s.get("id") for s in cur_states if s.get("id") is not None}
+    prev_state_names = {s.get("name") for s in prev_states if s.get("name")}
+    prev_state_ids = {s.get("id") for s in prev_states if s.get("id") is not None}
+
+    subj_types = {
+        "release_as_subject", "transfer_subject", "make_protectorate",
+        "make_dominion", "make_tributary", "make_vassal", "make_puppet",
+    }
+    state_types = {"conquer_state", "return_state", "take_treaty_port"}
+
+    if gtype in subj_types:
+        cand_names = {strip_loc_formatting(x) for x in (g.get("liberated_zh"), g.get("target_zh")) if x}
+        in_cur = bool((cand_names & cur_subj_names) or (target in cur_subj_cids))
+        in_prev = bool((cand_names & prev_subj_names) or (target in prev_subj_cids))
+        if holder == player_id:
+            if status == "executed":
+                return "executed_retained" if in_cur else None
+            if in_cur and not in_prev:
+                return "enforced_at_peace"
+            return None
+        # 对手要求夺走/转让玩家属国: 只有当该属国确实从玩家名下消失才算对方达成
+        if in_prev and not in_cur:
+            return "enforced_at_peace"
+        return None
+
+    if gtype in state_types:
+        st_id = g.get("state")
+        st_nm = g.get("state_zh")
+        in_cur = (st_id in cur_state_ids) or _state_name_matches_goal(st_nm, cur_state_names)
+        in_prev = (st_id in prev_state_ids) or _state_name_matches_goal(st_nm, prev_state_names)
+        if holder == player_id:
+            if status == "executed":
+                return "executed_retained" if in_cur else None
+            if in_cur and not in_prev:
+                return "enforced_at_peace"
+            return None
+        # 对手要求割取/归还玩家州: 只有该州确实自玩家版图消失才算对方达成
+        if in_prev and not in_cur:
+            return "enforced_at_peace"
+        return None
+
+    if gtype == "annex_country":
+        t_nm = strip_loc_formatting(g.get("target_zh") or "")
+        # 若对手试图吞并玩家属国 (如法国要求吞并阿尔及利亚) 而该属国仍在玩家名下, 说明对方落空
+        if holder != player_id and ((t_nm and t_nm in cur_subj_names) or (target in cur_subj_cids)):
+            return None
+        return "executed_retained" if status == "executed" else None
+
+    return "executed_retained" if status == "executed" else None
+
+
+def _infer_ended_war_outcome(w, goals, data, history=None):
+    """基于战争目的与跨年快照, 确定性合成已结束战争的实质结局 (避免将已实现目标的停战误作白和)。"""
+    if not isinstance(w, dict) or not w.get("ended") or not goals:
+        return None
+    parts = w.get("participants") or []
+    side_by_cid = {}
+    side_names = {"initiator": [], "target": []}
+    for p in parts:
+        if not isinstance(p, dict):
+            continue
+        cid = p.get("id")
+        side = p.get("side")
+        if cid is not None and side in ("initiator", "target"):
+            side_by_cid[cid] = side
+        if side in ("initiator", "target") and p.get("primary"):
+            nm = country_display_name(p.get("name"), p.get("definition"))
+            if nm and nm not in side_names[side]:
+                side_names[side].append(nm)
+    for sk, dpk in (("initiator", "dp_initiator"), ("target", "dp_target")):
+        dcid = w.get(dpk)
+        if dcid is not None and dcid not in side_by_cid:
+            side_by_cid[dcid] = sk
+        if not side_names[sk]:
+            for p in parts:
+                if isinstance(p, dict) and p.get("side") == sk:
+                    nm = country_display_name(p.get("name"), p.get("definition"))
+                    if nm and nm not in side_names[sk]:
+                        side_names[sk].append(nm)
+
+    prev_data = None
+    if isinstance(history, list) and history:
+        prev_data = history[-1] if isinstance(history[-1], dict) else None
+    player_id = (data or {}).get("player_country_id")
+
+    achieved_by_side = {"initiator": [], "target": []}
+    for g in goals:
+        if not isinstance(g, dict):
+            continue
+        res = _goal_realized_status(g, data, prev_data, player_id)
+        if not res:
+            continue
+        side = side_by_cid.get(g.get("holder"))
+        if side in ("initiator", "target"):
+            achieved_by_side[side].append(g)
+
+    def _clean_goal_phrases(glist):
+        if not glist:
+            return []
+        raw_lines = war_goal_lines(glist, limit=6)
+        out = []
+        for ln in raw_lines:
+            txt = ln.replace("（已实现）", "").strip()
+            if txt and txt not in out:
+                out.append(txt)
+        return out
+
+    init_label = "、".join(side_names["initiator"]) or "发起方"
+    targ_label = "、".join(side_names["target"]) or "应战方"
+    init_ok = _clean_goal_phrases(achieved_by_side["initiator"])
+    targ_ok = _clean_goal_phrases(achieved_by_side["target"])
+
+    if init_ok and not targ_ok:
+        return {
+            "winner_side": "initiator",
+            "init_achieved": init_ok,
+            "targ_achieved": [],
+            "summary_long": (
+                f"战局结局：{init_label}既定战争目的已实现并得以保全"
+                f"（{'；'.join(init_ok[:4])}）；{targ_label}所提各项要求均未达成。"
+                f"战事虽以停火结案，实质以{init_label}获胜告终。"
+            ),
+            "summary_short": (
+                f"{init_label}既定战争目的已实现（{'、'.join(init_ok[:3])}），"
+                f"{targ_label}要求落空，战事以{init_label}实质获胜告终"
+            ),
+        }
+    if targ_ok and not init_ok:
+        return {
+            "winner_side": "target",
+            "init_achieved": [],
+            "targ_achieved": targ_ok,
+            "summary_long": (
+                f"战局结局：{targ_label}既定战争目的已实现并得以保全"
+                f"（{'；'.join(targ_ok[:4])}）；{init_label}所提各项要求均未达成。"
+                f"战事虽以停火结案，实质以{targ_label}获胜告终。"
+            ),
+            "summary_short": (
+                f"{targ_label}既定战争目的已实现（{'、'.join(targ_ok[:3])}），"
+                f"{init_label}要求落空，战事以{targ_label}实质获胜告终"
+            ),
+        }
+    if init_ok and targ_ok:
+        return {
+            "winner_side": "compromise",
+            "init_achieved": init_ok,
+            "targ_achieved": targ_ok,
+            "summary_long": (
+                f"战局结局：双方各有所得，达成妥协和约"
+                f"（{init_label}实现：{'；'.join(init_ok[:3])}；"
+                f"{targ_label}实现：{'；'.join(targ_ok[:3])}）。"
+            ),
+            "summary_short": "双方各有所得，达成妥协和约",
+        }
+    return {
+        "winner_side": "undecided",
+        "init_achieved": [],
+        "targ_achieved": [],
+        "summary_long": "战局结局：双方停战结案，战前各项目标未见兑现记录。",
+        "summary_short": "",
+    }
+
+
 def render_war(data, history=None):
     L = []
     # 只传去年发生的战争: 玩家参战或列强参战, 仅主要参加者; 不含当前交战状态
@@ -2670,10 +2911,6 @@ def render_war(data, history=None):
     if not wars:
         L.append("  (去年无相关战事记录)")
     unit = data.get("currency") or "英镑"
-    # 战争目的: 按战争 id 分组, 格式与杂志 _facts_front 一致
-    by_war = {}
-    for g in (data.get("war_goals") or []):
-        by_war.setdefault(str(g.get("war")), []).append(g)
     for w in wars:
         w_parts = disambiguate_war_participants(
             w.get("participants") or [],
@@ -2751,11 +2988,15 @@ def render_war(data, history=None):
         if tail:
             line += "。" + "；".join(tail)
         L.append(line)
-        wg = by_war.get(str(w.get("id"))) or []
+        wg = _resolve_war_goals_for_war(w, data, history)
         if wg:
             L.append("战争目的：")
-            for line in war_goal_lines(wg):
-                L.append(f"- {line}")
+            for gline in war_goal_lines(wg):
+                L.append(f"- {gline}")
+        if w.get("ended") and wg:
+            oc = _infer_ended_war_outcome(w, wg, data, history)
+            if oc and oc.get("summary_long"):
+                L.append(f"- {oc['summary_long']}")
     if wars:
         _chg = _changed_laws_this_year(data, history)
         _chg_act = [l for l in (data.get("active_laws") or []) if l in _chg]

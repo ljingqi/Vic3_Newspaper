@@ -122,7 +122,7 @@ def main():
 
     # ---- parse_wars: 僵局/迁延判定 ----
     orig_names = js.build_country_id_names
-    js.build_country_id_names = lambda data, index=None: {1: "俄罗斯", 2: "奥斯曼"}
+    js.build_country_id_names = lambda data, index=None, **kw: {1: "俄罗斯", 2: "奥斯曼"}
     try:
         wars = {
             "1": {
@@ -413,6 +413,72 @@ def main():
     with open(os.path.join(ROOT, "magazine.py"), encoding="utf-8") as f:
         mag_src = f.read()
     check("杂志支持行至少两处", mag_src.count("_war_support_lines("), 2)
+
+    # ---- 已结束战争: 跨年回溯 war_goals + 实质胜负判定 (索科托1884防误报白和) ----
+    ended_w = {
+        "id": "50331674",
+        "start_date": "1882.2.3",
+        "peace_date": None,
+        "ended": True,
+        "player_involved": True,
+        "dp_initiator": 479,
+        "dp_target": 5,
+        "participants": [
+            {"id": 479, "definition": "SOK", "name": "索科托", "side": "initiator", "primary": True},
+            {"id": 5, "definition": "FRA", "name": "法兰西共和国", "side": "target", "primary": True},
+        ],
+    }
+    prev_hist = [{
+        "year": 1883,
+        "subjects": [
+            {"name": "阿尔及利亚", "type": "protectorate", "country_id": 16777925},
+            {"name": "索科托属西非", "type": "colony", "country_id": 16777836},
+        ],
+        "states": [{"id": 701, "name": "索科托属廷巴克图"}],
+        "war_goals": [
+            {"war": 50331674, "holder": 479, "holder_zh": "索科托", "target": 5, "target_zh": "法兰西共和国",
+             "other": 5, "type": "release_as_subject", "liberated_zh": "阿尔及利亚",
+             "status": "executed", "nl": "索科托要求法兰西共和国释放阿尔及利亚为附属国"},
+            {"war": 50331674, "holder": 479, "holder_zh": "索科托", "target": 16777836, "target_zh": "索科托属西非",
+             "other": 5, "type": "transfer_subject",
+             "status": "executed", "nl": "索科托要求法兰西共和国转让属国索科托属西非"},
+            {"war": 50331674, "holder": 5, "holder_zh": "法兰西共和国", "target": 16777925, "target_zh": "阿尔及利亚",
+             "other": 16777925, "type": "annex_country",
+             "status": "active", "nl": "法兰西共和国要求吞并阿尔及利亚"},
+            {"war": 50331674, "holder": 5, "holder_zh": "法兰西共和国", "target": 479, "target_zh": "索科托",
+             "other": 479, "state": 701, "state_zh": "索科托属廷巴克图", "type": "return_state",
+             "status": "active", "nl": "法兰西共和国要求归还索科托的索科托属廷巴克图"},
+        ],
+    }]
+    cur_data = {
+        "year": 1884, "player": "索科托", "player_country_id": 479, "player_tag": "SOK",
+        "currency": "英镑", "wars": [], "war_goals": [],
+        "last_year_wars": [ended_w], "prev_year_wars": [ended_w],
+        "subjects": prev_hist[0]["subjects"],
+        "states": prev_hist[0]["states"],
+    }
+    rec_wgs = journal._resolve_war_goals_for_war(ended_w, cur_data, prev_hist)
+    check("停战年从 history 回溯 war_goals", len(rec_wgs), 4)
+    oc = journal._infer_ended_war_outcome(ended_w, rec_wgs, cur_data, prev_hist)
+    check("已实现两项目标判发起方实质获胜", oc["winner_side"], "initiator")
+    war_txt = journal.render_war(cur_data, history=prev_hist)
+    check("render_war 补出战争目的与已实现标注", "阿尔及利亚为附属国（已实现）" in war_txt, True)
+    check("render_war 写出实质获胜结局行", "实质以索科托获胜告终" in war_txt, True)
+    ov_txt = journal.render_overview(cur_data, history=prev_hist)
+    check("render_overview 头版同步实质获胜", "实质获胜告终" in ov_txt, True)
+
+    # 反向对照组: 双方均无已实现且领土属国无变化 → 不误判单方获胜
+    no_exec_hist = [{
+        "year": 1883, "subjects": [], "states": [{"id": 701, "name": "索科托属廷巴克图"}],
+        "war_goals": [
+            {"war": 50331674, "holder": 5, "holder_zh": "法兰西共和国", "target": 479, "target_zh": "索科托",
+             "other": 479, "state": 701, "state_zh": "索科托属廷巴克图", "type": "return_state",
+             "status": "active", "nl": "法兰西共和国要求归还索科托的索科托属廷巴克图"},
+        ],
+    }]
+    oc_wp = journal._infer_ended_war_outcome(ended_w, no_exec_hist[0]["war_goals"],
+                                             dict(cur_data, subjects=[]), no_exec_hist)
+    check("双方零目标兑现时不误判获胜", oc_wp["winner_side"], "undecided")
 
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
