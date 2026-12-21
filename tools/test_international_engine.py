@@ -269,6 +269,9 @@ def main():
     pk_nc = ie.build_international_news(d_non_cong)
     check("非大会母题不出现「代表团与会」违和措辞",
           all("代表团与会" not in x["text"] for x in pk_nc["politics_items"] if x["motif"] != "congress"), True)
+    check("国名与都城同名去重",
+          (ie._host_loc_paren("索科托", "索科托"), ie._host_loc_join("索科托", "索科托"), ie._host_capital_phrase("索科托", "索科托")),
+          ("索科托", "索科托", "索科托都城"))
 
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0

@@ -338,6 +338,27 @@ def _balance_phrase(ror):
     return base
 
 
+def _host_loc_paren(host_city, host_country):
+    """地名与国名同名时 (如索科托/新加坡/卢森堡) 不重复括号。"""
+    if not host_country or host_city == host_country:
+        return host_city
+    return f"{host_city}（{host_country}）"
+
+
+def _host_loc_join(host_city, host_country):
+    """地名与国名同名时不拼成「索科托索科托」。"""
+    if not host_country or host_city == host_country:
+        return host_city
+    return f"{host_country}{host_city}"
+
+
+def _host_capital_phrase(host_city, host_country):
+    """「{host_country}都城{host_city}」同名去重为「{host_city}都城」。"""
+    if not host_country or host_city == host_country:
+        return f"{host_city}都城"
+    return f"{host_country}都城{host_city}"
+
+
 def _build_second_intl_item(data, ror, pack, *, exclude_cities=None):
     year = _year_of(data)
     sec_pack = pack.get("second_international") or {}
@@ -404,6 +425,8 @@ def _build_second_intl_item(data, ror, pack, *, exclude_cities=None):
             session_label=session_label,
             host_city=host_city,
             host_country=host_country,
+            host_loc_paren=_host_loc_paren(host_city, host_country),
+            host_capital_phrase=_host_capital_phrase(host_city, host_country),
             involved_desc=involved_desc,
             involved_count=inv_count,
             agenda=agenda,
@@ -412,7 +435,7 @@ def _build_second_intl_item(data, ror, pack, *, exclude_cities=None):
         )
         title = f"第二国际{host_city}{session_label}"
         diplo_line = (
-            f"第二国际{session_label}在{host_country}{host_city}举行（{involved_desc}等{inv_count}国代表与会），"
+            f"第二国际{session_label}在{_host_loc_join(host_city, host_country)}举行（{involved_desc}等{inv_count}国代表与会），"
             f"议题直指{driver_short}，国际格局呈{balance_desc}。"
         )
         letter_hook = f"第二国际在{host_city}召开{session_label}并激辩{driver_short}，引来本国工农、商贾与教员热议"
@@ -498,6 +521,7 @@ def _build_reactionary_intl_item(data, reac, pack, *, exclude_cities=None, paire
         tone_label=tone_label,
         host_city=host_city,
         host_country=host_country,
+        host_capital_phrase=_host_capital_phrase(host_city, host_country),
         members_desc=members_desc,
         members_count=m_count,
         player_angle=player_angle_general,
@@ -511,7 +535,7 @@ def _build_reactionary_intl_item(data, reac, pack, *, exclude_cities=None, paire
     }
     title = title_map.get(motif, "国际法团与保守联盟动态")
     diplo_line = (
-        f"{title}在{host_country}{host_city}拉开帷幕（{members_desc}等{m_count}国法团与保守力量串联），"
+        f"{title}在{_host_loc_join(host_city, host_country)}拉开帷幕（{members_desc}等{m_count}国法团与保守力量串联），"
         f"力主以阶级协作与国家权威抵御激进浪潮。"
     )
     letter_hook = f"「{title}」提出以国家法团调解劳资、强化秩序，引发本国商界、工匠与知识界激烈争论"

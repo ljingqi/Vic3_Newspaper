@@ -30,8 +30,8 @@
     },
     "motifs": {
       "congress": [
-        "【{tone_label}】第二国际{session_label}在{host_city}（{host_country}）召开，来自{involved_desc}等{involved_count}国社会党与工会代表齐聚一堂。{agenda}；当前国际运动内部{balance_desc}。{player_angle}",
-        "【{tone_label}】{host_country}都城{host_city}近日举行第二国际{session_label}，{involved_count}国劳工与社会主义组织派出代表团列席（含{involved_desc}等）。{agenda}；会场测算显示{balance_desc}。{player_angle}"
+        "【{tone_label}】第二国际{session_label}在{host_loc_paren}召开，来自{involved_desc}等{involved_count}国社会党与工会代表齐聚一堂。{agenda}；当前国际运动内部{balance_desc}。{player_angle}",
+        "【{tone_label}】{host_capital_phrase}近日举行第二国际{session_label}，{involved_count}国劳工与社会主义组织派出代表团列席（含{involved_desc}等）。{agenda}；会场测算显示{balance_desc}。{player_angle}"
       ],
       "polemic": [
         "【{tone_label}】围绕「改良抑或革命」的跨国理论论战近日席卷{involved_desc}等国报刊与小册子书肆。改良派理论家论证议会立法与福利制度已足以改变工人处境，革命派笔杆子则逐条批驳为修正主义幻想；当前国际力量对比呈{balance_desc}。{player_angle}",
@@ -82,7 +82,7 @@
   "reactionary_international": {
     "motifs": {
       "congress": [
-        "【{tone_label}】国际法团与秩序联盟（政界俗称「反动国际」或「黑衣国际」）在{host_country}都城{host_city}举行代表大会，汇集{members_desc}等{members_count}国保守政客、法团主义理论家、教权人士与大实业家。大会高举「阶级协作、有机国家与捍卫传统秩序」大旗，痛斥议会党争与社会主义阶级斗争撕裂国本，倡议以国家统筹的职业法团取代对抗性工会。{player_angle}",
+        "【{tone_label}】国际法团与秩序联盟（政界俗称「反动国际」或「黑衣国际」）在{host_capital_phrase}举行代表大会，汇集{members_desc}等{members_count}国保守政客、法团主义理论家、教权人士与大实业家。大会高举「阶级协作、有机国家与捍卫传统秩序」大旗，痛斥议会党争与社会主义阶级斗争撕裂国本，倡议以国家统筹的职业法团取代对抗性工会。{player_angle}",
         "【{tone_label}】{host_city}近日召开跨国保守与法团主义者联席大会，来自{members_desc}等{members_count}国的右翼党团、传统贵族及商会代表出席。会议围绕「以职业法团调解劳资冲突、强化行政权威与守护信仰传统」发表联合宣言，被舆论普遍视为对抗国际左翼浪潮的「反动国际」正式合流。{player_angle}"
       ],
       "charter": [
