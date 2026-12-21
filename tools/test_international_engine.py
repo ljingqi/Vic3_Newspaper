@@ -273,6 +273,22 @@ def main():
           (ie._host_loc_paren("索科托", "索科托"), ie._host_loc_join("索科托", "索科托"), ie._host_capital_phrase("索科托", "索科托")),
           ("索科托", "索科托", "索科托都城"))
 
+    # 各国党派名接入与智能去重验证
+    sec_txt = [x["text"] for x in pk_a["politics_items"] if x["pool"] == "second_intl"][0]
+    reac_txt = [x["text"] for x in pk_a["politics_items"] if x["pool"] == "reactionary_intl"][0]
+    check("第二国际带出玩家实时政党名与列强党名",
+          all(tok in sec_txt for tok in ("索科托社会民主党", "英国社会党", "美国社会党")), True)
+    check("第二国际不出现西班牙西班牙工人社会党式重复",
+          "西班牙西班牙" not in sec_txt and "英国英国" not in sec_txt, True)
+    check("反动国际带出各国保守/法团党名",
+          all(tok in reac_txt for tok in ("奥地利基督教社会党", "法兰西共和国秩序党", "普鲁士天主教中央党")), True)
+    # 若存档直接给出了特化党名 (如祖国阵线), 优先采用存档特化党名而非 TAG 兜底
+    custom_reac = _sample_reac()
+    custom_reac["countries"][0]["party_name"] = "祖国阵线"
+    custom_reac["countries"][0]["party_specific"] = True
+    lbl_custom = ie._resolve_member_party_label(custom_reac["countries"][0], dual_data, "reactionary_intl", ie._load_pack())
+    check("存档特化党名优先于 TAG 兜底", lbl_custom, "奥地利祖国阵线")
+
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 

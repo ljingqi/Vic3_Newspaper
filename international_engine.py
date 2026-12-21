@@ -338,6 +338,114 @@ def _balance_phrase(ror):
     return base
 
 
+_COUNTRY_SHORT_ALIASES = {
+    "大不列颠": ("英国", "大不列颠", "英格兰"),
+    "美利坚合众国": ("美国", "美利坚"),
+    "法兰西共和国": ("法兰西", "法国"),
+    "法兰西": ("法兰西", "法国"),
+    "法兰西帝国": ("法兰西", "法国"),
+    "普鲁士": ("德意志", "普鲁士"),
+    "德意志帝国": ("德意志", "德国"),
+    "北德意志邦联": ("德意志",),
+    "奥地利": ("奥地利",),
+    "奥匈帝国": ("奥地利", "奥匈"),
+    "俄罗斯": ("俄罗斯", "俄国"),
+    "俄罗斯帝国": ("俄罗斯", "俄国"),
+    "意大利": ("意大利",),
+    "西班牙": ("西班牙",),
+    "比利时": ("比利时",),
+    "尼德兰": ("尼德兰", "荷兰"),
+    "尼德兰联省": ("尼德兰", "荷兰"),
+    "斯堪的纳维亚": ("斯堪的纳维亚",),
+    "芬兰": ("芬兰",),
+    "希腊": ("希腊",),
+    "葡萄牙": ("葡萄牙",),
+    "日本": ("日本", "大日本", "东洋"),
+    "德川幕府": ("日本", "大日本", "东洋"),
+    "巴西": ("巴西",),
+    "阿根廷": ("阿根廷",),
+    "保加利亚": ("保加利亚",),
+}
+
+
+def _player_live_party_name(data, camp):
+    """从玩家本国当期快照 (interest_groups / election.parties) 提取对应阵营的真实政党中文名。"""
+    if not isinstance(data, dict):
+        return None
+    if camp == "second_intl":
+        want_kw = ("社会民主", "社会党", "共产党", "工党", "无政府")
+    else:
+        want_kw = ("法西斯", "法团", "祖国阵线", "秩序党", "反革命", "托利", "保守", "天主教", "基督教", "爱国", "皇道", "帝政", "宗社", "信仰")
+    # 1. 优先从 interest_groups 找对应党派
+    cands = []
+    for g in (data.get("interest_groups") or []):
+        if not isinstance(g, dict):
+            continue
+        pnm = str(g.get("party_zh") or "").strip()
+        if pnm and any(k in pnm for k in want_kw):
+            cands.append((0 if g.get("in_government") else 1, pnm))
+    # 2. 再从 election.parties 找
+    el = data.get("election") or {}
+    for ep in (el.get("parties") or []):
+        if not isinstance(ep, dict):
+            continue
+        pnm = str(ep.get("name") or ep.get("party_zh") or "").strip()
+        if pnm and any(k in pnm for k in want_kw):
+            cands.append((2, pnm))
+    if cands:
+        cands.sort(key=lambda x: x[0])
+        return cands[0][1]
+    return None
+
+
+def _resolve_member_party_label(entry, data, camp, pack):
+    """把参与国条目格式化为「国名 + 党派名」自然中文称呼，避免「西班牙西班牙工人社会党」式重复。"""
+    if not isinstance(entry, dict):
+        return ""
+    cname = str(entry.get("name") or "").strip()
+    if not cname:
+        return ""
+    tag = str(entry.get("tag") or "").strip()
+    p_name = str(entry.get("party_name") or "").strip()
+    p_spec = bool(entry.get("party_specific"))
+
+    # 玩家国优先用本国实时快照里的政党名 (与 render_politics 100% 同步)
+    if entry.get("is_player"):
+        live_p = _player_live_party_name(data, camp)
+        if live_p:
+            p_name = live_p
+            p_spec = True
+
+    # 若存档未解析出特化党名 (如旧 raw 或未读取 game_dir), 按 TAG 补全 V3 官方史实党名
+    if (not p_name) or (not p_spec and not entry.get("is_player")):
+        fb = ((pack.get("tag_party_fallbacks") or {}).get(camp) or {}).get(tag)
+        if fb:
+            p_name = fb
+
+    if not p_name:
+        return cname
+
+    # 党名本身已带国名或常见简称时 (如「英国社会党」「美国社会党」「西班牙工人社会党」), 直接出党名
+    aliases = _COUNTRY_SHORT_ALIASES.get(cname) or (cname,)
+    if any(a and a in p_name for a in aliases):
+        return p_name
+    return f"{cname}{p_name}"
+
+
+def _format_party_roster(entries, data, camp, pack, limit=4):
+    """将前 N 个主要参与国格式化为含各国党派名的顿号串 (去重保序)。"""
+    out = []
+    seen = set()
+    for c in (entries or []):
+        lbl = _resolve_member_party_label(c, data, camp, pack)
+        if lbl and lbl not in seen:
+            seen.add(lbl)
+            out.append(lbl)
+        if len(out) >= limit:
+            break
+    return "、".join(out)
+
+
 def _host_loc_paren(host_city, host_country):
     """地名与国名同名时 (如索科托/新加坡/卢森堡) 不重复括号。"""
     if not host_country or host_city == host_country:
@@ -372,8 +480,7 @@ def _build_second_intl_item(data, ror, pack, *, exclude_cities=None):
 
     involved = ror.get("involved_countries") or []
     inv_count = int(ror.get("involved_count") or len(involved) or 1)
-    inv_names = [str(c.get("name")) for c in involved if isinstance(c, dict) and c.get("name")]
-    involved_desc = "、".join(inv_names[:4]) or "欧美及工业各国"
+    involved_desc = _format_party_roster(involved, data, "second_intl", pack, limit=4) or "欧美及工业各国社会党"
 
     start_yr = _extract_year(ror.get("date_added")) or year
     elapsed = max(0, year - start_yr)
@@ -435,7 +542,7 @@ def _build_second_intl_item(data, ror, pack, *, exclude_cities=None):
         )
         title = f"第二国际{host_city}{session_label}"
         diplo_line = (
-            f"第二国际{session_label}在{_host_loc_join(host_city, host_country)}举行（{involved_desc}等{inv_count}国代表与会），"
+            f"第二国际{session_label}在{_host_loc_join(host_city, host_country)}举行（{involved_desc}等{inv_count}国政党代表与会），"
             f"议题直指{driver_short}，国际格局呈{balance_desc}。"
         )
         letter_hook = f"第二国际在{host_city}召开{session_label}并激辩{driver_short}，引来本国工农、商贾与教员热议"
@@ -467,7 +574,7 @@ def _build_second_intl_item(data, ror, pack, *, exclude_cities=None):
             "police_watch": "列强警务联动监控国际工运",
         }
         title = title_map.get(motif, "第二国际动态")
-        diplo_line = f"{title}波及{involved_desc}等{inv_count}国，国际左翼运动内部呈{balance_desc}。"
+        diplo_line = f"{title}波及{involved_desc}等{inv_count}国左翼政党，国际左翼运动内部呈{balance_desc}。"
         letter_hook = f"「{title}」见诸报端，民间围绕工时福利与改良革命路线展开热议"
 
     return {
@@ -496,8 +603,7 @@ def _build_reactionary_intl_item(data, reac, pack, *, exclude_cities=None, paire
 
     members = reac.get("countries") or []
     m_count = int(reac.get("countries_count") or len(members) or 1)
-    m_names = [str(c.get("name")) for c in members if isinstance(c, dict) and c.get("name")]
-    members_desc = "、".join(m_names[:4]) or "多国保守列强"
+    members_desc = _format_party_roster(members, data, "reactionary_intl", pack, limit=4) or "多国保守与法团政党"
 
     seed_root = f"{(data or {}).get('playthrough_id') or (data or {}).get('player') or 'v3'}|reac_intl"
     host_city, host_country = _pick_host(
@@ -535,7 +641,7 @@ def _build_reactionary_intl_item(data, reac, pack, *, exclude_cities=None, paire
     }
     title = title_map.get(motif, "国际法团与保守联盟动态")
     diplo_line = (
-        f"{title}在{_host_loc_join(host_city, host_country)}拉开帷幕（{members_desc}等{m_count}国法团与保守力量串联），"
+        f"{title}在{_host_loc_join(host_city, host_country)}拉开帷幕（{members_desc}等{m_count}国保守与法团政党串联），"
         f"力主以阶级协作与国家权威抵御激进浪潮。"
     )
     letter_hook = f"「{title}」提出以国家法团调解劳资、强化秩序，引发本国商界、工匠与知识界激烈争论"

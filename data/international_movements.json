@@ -30,23 +30,23 @@
     },
     "motifs": {
       "congress": [
-        "【{tone_label}】第二国际{session_label}在{host_loc_paren}召开，来自{involved_desc}等{involved_count}国社会党与工会代表齐聚一堂。{agenda}；当前国际运动内部{balance_desc}。{player_angle}",
+        "【{tone_label}】第二国际{session_label}在{host_loc_paren}召开，{involved_desc}等{involved_count}国左翼政党与工会代表齐聚一堂。{agenda}；当前国际运动内部{balance_desc}。{player_angle}",
         "【{tone_label}】{host_capital_phrase}近日举行第二国际{session_label}，{involved_count}国劳工与社会主义组织派出代表团列席（含{involved_desc}等）。{agenda}；会场测算显示{balance_desc}。{player_angle}"
       ],
       "polemic": [
-        "【{tone_label}】围绕「改良抑或革命」的跨国理论论战近日席卷{involved_desc}等国报刊与小册子书肆。改良派理论家论证议会立法与福利制度已足以改变工人处境，革命派笔杆子则逐条批驳为修正主义幻想；当前国际力量对比呈{balance_desc}。{player_angle}",
-        "【{tone_label}】一批在{host_city}印行的社会主义论战小册子迅速流传入各国工矿城邑，引发{involved_count}国左翼阵营公开笔战：一派主张借选票、合作社与劳工法稳步推进，一派坚持唯阶级革命方能根除剥削，目前国际风向呈{balance_desc}。{player_angle}"
+        "【{tone_label}】围绕「改良抑或革命」的跨国理论论战近日席卷各国报刊与小册子书肆，{involved_desc}等{involved_count}国左翼政党均卷入激辩。改良派理论家论证议会立法与福利制度已足以改变工人处境，革命派笔杆子则逐条批驳为修正主义幻想；当前国际力量对比呈{balance_desc}。{player_angle}",
+        "【{tone_label}】一批在{host_city}印行的社会主义论战小册子迅速流传入各国工矿城邑，引发{involved_desc}等{involved_count}国左翼阵营公开笔战：一派主张借选票、合作社与劳工法稳步推进，一派坚持唯阶级革命方能根除剥削，目前国际风向呈{balance_desc}。{player_angle}"
       ],
       "mayday": [
-        "【{tone_label}】国际劳动节前后，{host_city}与{involved_desc}等国主要工业都会同步爆发跨国声援集会与游行，工人方阵高举「八小时工作制」「国际劳工团结」标语穿过厂区大道，各地工会并互致电报声援正在谈判的同行；国际思潮内部仍呈{balance_desc}。{player_angle}",
-        "【{tone_label}】在第二国际号召下，{involved_count}国工业重镇近日接连举行跨国工人示威与募捐声援，聚焦缩短工时、改善矿厂安全与保障结社自由；游行口号中议会改良诉求与激进革命呼声交织，总体态势为{balance_desc}。{player_angle}"
+        "【{tone_label}】国际劳动节前后，{host_city}与各国主要工业都会同步爆发跨国声援集会与游行，{involved_desc}等{involved_count}国工人政党与工会方阵高举「八小时工作制」「国际劳工团结」标语穿过厂区大道，并互致电报声援正在谈判的同行；国际思潮内部仍呈{balance_desc}。{player_angle}",
+        "【{tone_label}】在第二国际号召下，{involved_desc}等{involved_count}国工人政党近日接连在工业重镇组织跨国示威与募捐声援，聚焦缩短工时、改善矿厂安全与保障结社自由；游行口号中议会改良诉求与激进革命呼声交织，总体态势为{balance_desc}。{player_angle}"
       ],
       "bureau": [
         "【{tone_label}】设于{host_city}的国际社会主义执行局发布本年度常设通报，汇编{involved_desc}等{involved_count}国工人政党选情、工会会员增减与罢工互助账目，并协调各国代表团互访观摩议会辩论；通报折射出国际内部{balance_desc}。{player_angle}",
-        "【{tone_label}】国际社会主义执行局在{host_city}召集各国书记处联席磋商，就跨国工运通讯、流亡人士安置与下届大会议程交换意见，{involved_desc}等国代表团到会；席间围绕{driver_short}产生明显分歧，当前格局呈{balance_desc}。{player_angle}"
+        "【{tone_label}】国际社会主义执行局在{host_city}召集各国书记处联席磋商，{involved_desc}等{involved_count}国政党代表到会，就跨国工运通讯、流亡人士安置与下届大会议程交换意见；席间围绕{driver_short}产生明显分歧，当前格局呈{balance_desc}。{player_angle}"
       ],
       "police_watch": [
-        "【{tone_label}】随着第二国际在{involved_desc}等{involved_count}国声势日盛，多国内务与警务官署近日频频密电互通情报，重点追查经由{host_city}流转的跨国工运书刊、秘密募款与流亡鼓动者行踪；国际左翼阵营自身亦在{balance_desc}的张力下暗流涌动。{player_angle}"
+        "【{tone_label}】随着{involved_desc}等{involved_count}国第二国际成员党声势日盛，多国内务与警务官署近日频频密电互通情报，重点追查经由{host_city}流转的跨国工运书刊、秘密募款与流亡鼓动者行踪；国际左翼阵营自身亦在{balance_desc}的张力下暗流涌动。{player_angle}"
       ],
       "split_finale": {
         "reform": "【{tone_label}】震动各国政坛的「改革或革命」多年路线之争终告决裂：随着改良派在{involved_count}国议会与福利立法中占据主导，反议会斗争的革命派指责传统社会党日益与国家机器合流，愤然宣布决裂并另立革命组织，国际社会主义运动步入「社会民主主义危机」新阶段。{player_angle}",
@@ -82,24 +82,24 @@
   "reactionary_international": {
     "motifs": {
       "congress": [
-        "【{tone_label}】国际法团与秩序联盟（政界俗称「反动国际」或「黑衣国际」）在{host_capital_phrase}举行代表大会，汇集{members_desc}等{members_count}国保守政客、法团主义理论家、教权人士与大实业家。大会高举「阶级协作、有机国家与捍卫传统秩序」大旗，痛斥议会党争与社会主义阶级斗争撕裂国本，倡议以国家统筹的职业法团取代对抗性工会。{player_angle}",
-        "【{tone_label}】{host_city}近日召开跨国保守与法团主义者联席大会，来自{members_desc}等{members_count}国的右翼党团、传统贵族及商会代表出席。会议围绕「以职业法团调解劳资冲突、强化行政权威与守护信仰传统」发表联合宣言，被舆论普遍视为对抗国际左翼浪潮的「反动国际」正式合流。{player_angle}"
+        "【{tone_label}】国际法团与秩序联盟（政界俗称「反动国际」或「黑衣国际」）在{host_capital_phrase}举行代表大会，汇集{members_desc}等{members_count}国保守政党、法团主义理论家、教权人士与大实业家。大会高举「阶级协作、有机国家与捍卫传统秩序」大旗，痛斥议会党争与社会主义阶级斗争撕裂国本，倡议以国家统筹的职业法团取代对抗性工会。{player_angle}",
+        "【{tone_label}】{host_city}近日召开跨国保守与法团主义者联席大会，{members_desc}等{members_count}国右翼政党、传统贵族及商会代表出席。会议围绕「以职业法团调解劳资冲突、强化行政权威与守护信仰传统」发表联合宣言，被舆论普遍视为对抗国际左翼浪潮的「反动国际」正式合流。{player_angle}"
       ],
       "charter": [
-        "【{tone_label}】一份发端于{host_city}的《国际法团宪章》近日在{members_desc}等国保守报刊与商会广泛流传。宪章主张废除劳资对立的自由罢工机制，由国家设立涵盖雇主与工匠的统一行业法团仲裁工资与工时，宣称唯有「秩序、等级与职责」方能挽救工业社会免于无政府动乱。{player_angle}",
-        "【{tone_label}】法团主义学说经由{members_desc}等国学者与政要跨国串联，近日在{host_city}推出新版「劳资协作纲领」，呼吁以国家监护下的职业公会替代政党恶斗，令各国保守派官僚、教会领袖与大厂东主大为振奋，亦激起自由派与工会的强烈警觉。{player_angle}"
+        "【{tone_label}】一份发端于{host_city}的《国际法团宪章》近日经由{members_desc}等{members_count}国保守政党与商会广泛传布。宪章主张废除劳资对立的自由罢工机制，由国家设立涵盖雇主与工匠的统一行业法团仲裁工资与工时，宣称唯有「秩序、等级与职责」方能挽救工业社会免于无政府动乱。{player_angle}",
+        "【{tone_label}】法团主义学说经由{members_desc}等{members_count}国保守政党与学者跨国串联，近日在{host_city}推出新版「劳资协作纲领」，呼吁以国家监护下的职业公会替代政党恶斗，令各国保守派官僚、教会领袖与大厂东主大为振奋，亦激起自由派与工会的强烈警觉。{player_angle}"
       ],
       "anti_red_pact": [
-        "【{tone_label}】面对国际激进思潮涌动，{host_country}在{host_city}牵头举行多国保守政要与警务首脑联席会议（{members_desc}等国与会），商讨缔结「反赤化治安与报刊协查机制」，主张互通跨境流亡鼓动者名册、严查秘密印刷所并在边境协同驱逐革命分子。{player_angle}",
-        "【{tone_label}】由{members_desc}等国右翼政党与保安署倡议的「国际护序协定」磋商在{host_city}闭门举行，与会代表一致要求各国加强出版审定、取缔跨国罢工基金汇兑，并以法团纪律取代街头政治运动。{player_angle}"
+        "【{tone_label}】面对国际激进思潮涌动，{host_country}在{host_city}牵头举行多国保守政要与警务首脑联席会议（{members_desc}等{members_count}国右翼政党代表列席），商讨缔结「反赤化治安与报刊协查机制」，主张互通跨境流亡鼓动者名册、严查秘密印刷所并在边境协同驱逐革命分子。{player_angle}",
+        "【{tone_label}】由{members_desc}等{members_count}国右翼政党与保安署倡议的「国际护序协定」磋商在{host_city}闭门举行，与会代表一致要求各国加强出版审定、取缔跨国罢工基金汇兑，并以法团纪律取代街头政治运动。{player_angle}"
       ],
       "tradition_rally": [
-        "【{tone_label}】「王座、圣坛与法团秩序」跨国论坛在{host_city}揭幕，{members_desc}等{members_count}国的保守教会人士、旧贵族代表与民族主义实业家同台演说，猛烈抨击无神论、自由放任与激进共和思潮，呼吁重建以传统伦理、强权中枢与等级和谐为柱石的现代国家。{player_angle}",
-        "【{tone_label}】一场以「捍卫国粹与社会有机秩序」为旗号的国际保守派巡回集会近日在{host_city}掀起声势，{members_desc}等国法团主义者宣称现代工业文明须与传统权威结合，而非屈从于街头暴民或外国革命教条。{player_angle}"
+        "【{tone_label}】「王座、圣坛与法团秩序」跨国论坛在{host_city}揭幕，{members_desc}等{members_count}国保守政党、教会人士、旧贵族代表与民族主义实业家同台演说，猛烈抨击无神论、自由放任与激进共和思潮，呼吁重建以传统伦理、强权中枢与等级和谐为柱石的现代国家。{player_angle}",
+        "【{tone_label}】一场以「捍卫国粹与社会有机秩序」为旗号的国际保守派巡回集会近日在{host_city}掀起声势，{members_desc}等{members_count}国保守与法团派政客宣称现代工业文明须与传统权威结合，而非屈从于街头暴民或外国革命教条。{player_angle}"
       ],
       "employers_league": [
-        "【{tone_label}】来自{members_desc}等{members_count}国的大实业家联合会与保守行会代表在{host_city}集会，商议组建「跨国资方反罢工互助同盟」，提议通过统一雇主保险、替代技工调配与游说各国推行法团强制仲裁，以抵御席卷工业界的罢工浪潮。{player_angle}",
-        "【{tone_label}】{host_city}商界与右翼议员近日联合发起「国际产业秩序协进会」，串联{members_desc}等国矿厂与铁路大亨，力推以官方行会福利换取工人放弃罢工权，试图从根基上瓦解激进劳工组织的号召力。{player_angle}"
+        "【{tone_label}】{members_desc}等{members_count}国保守政党与大实业家联合会代表在{host_city}集会，商议组建「跨国资方反罢工互助同盟」，提议通过统一雇主保险、替代技工调配与游说各国推行法团强制仲裁，以抵御席卷工业界的罢工浪潮。{player_angle}",
+        "【{tone_label}】{host_city}商界与右翼议员近日联合发起「国际产业秩序协进会」，串联{members_desc}等{members_count}国保守党团与矿厂铁路大亨，力推以官方行会福利换取工人放弃罢工权，试图从根基上瓦解激进劳工组织的号召力。{player_angle}"
       ]
     },
     "perspectives": {
@@ -128,5 +128,58 @@
   "dual_clash_notes": [
     "左右两大国际思潮本年度罕见隔空交锋：一边是第二国际在{sec_city}激辩改良与革命，一边是法团保守阵营在{reac_city}高呼阶级协作与秩序反扑，工业化世界的意识形态裂缝正加速拉大。",
     "本年度国际舞台呈现鲜明对垒格局——社会主义国际在{sec_city}串联各国劳工政党，法团主义「反动国际」则在{reac_city}集结保守政商力量针锋相对，令各国朝野无不感受到山雨欲来的时代张力。"
-  ]
+  ],
+  "tag_party_fallbacks": {
+    "second_intl": {
+      "GBR": "英国社会党",
+      "USA": "美国社会党",
+      "FRA": "法兰西社会主义工人联合会",
+      "PRU": "德意志社会民主党",
+      "NGF": "德意志社会民主党",
+      "GER": "德意志社会民主党",
+      "AUS": "奥地利社会民主党",
+      "ITA": "意大利社会党",
+      "RUS": "俄罗斯社会民主工党",
+      "SPA": "西班牙工人社会党",
+      "BEL": "比利时工人党",
+      "NET": "社会民主工党",
+      "UNL": "社会民主工党",
+      "SCA": "社会民主工党",
+      "SWE": "社会民主工党",
+      "FIN": "芬兰工党",
+      "GRE": "希腊社会主义工人党",
+      "POR": "葡萄牙社会党",
+      "JAP": "东洋社会党",
+      "BUL": "保加利亚社会民主工党",
+      "BRZ": "巴西社会党",
+      "TUR": "社会民主党",
+      "CHI": "社会党"
+    },
+    "reactionary_intl": {
+      "GBR": "托利党",
+      "USA": "共和党",
+      "FRA": "秩序党",
+      "PRU": "天主教中央党",
+      "NGF": "天主教中央党",
+      "GER": "天主教中央党",
+      "AUS": "基督教社会党",
+      "HUN": "箭十字党",
+      "ITA": "国家法西斯党",
+      "RUS": "俄罗斯人民同盟",
+      "SPA": "爱国联盟",
+      "BEL": "天主教党",
+      "NET": "反革命党",
+      "UNL": "反革命党",
+      "SCA": "右翼党",
+      "SWE": "右翼党",
+      "FIN": "芬兰党",
+      "GRE": "国家党",
+      "POR": "再生党",
+      "JAP": "立宪帝政党",
+      "TUR": "传统教义派",
+      "CHI": "宗社党",
+      "BRZ": "保守党",
+      "ARG": "阿根廷爱国联盟"
+    }
+  }
 }

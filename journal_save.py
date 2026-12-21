@@ -5466,9 +5466,84 @@ def _countries_with_technology(data, tech_key):
     return out
 
 
+_INTL_PARTY_PRIORITY = {
+    "second_intl": (
+        "socialist_party", "social_democrats_party",
+        "communist_party", "anarchist_party",
+    ),
+    "reactionary_intl": (
+        "fascist_party", "conservative_party",
+        "religious_party", "military_party",
+    ),
+}
+_INTL_GENERIC_PARTY_NAMES = frozenset({
+    "社会党", "社会民主党", "共产党", "无政府主义社团",
+    "法西斯党", "保守党", "信仰党", "爱国党",
+})
+
+
+def _resolve_intl_country_party(cid, melted, *, camp, parties_by_cid=None,
+                                order=None, loc=None, govt=""):
+    """解析参与某国际思潮的国家对应阵营的政党中文名 (优先活跃政党, 回退潜在政党)。
+    返回 (party_name, party_template, party_active, is_specific)。"""
+    if not melted or not isinstance(cid, int) or isinstance(cid, bool):
+        return None, None, False, False
+    prio = _INTL_PARTY_PRIORITY.get(camp)
+    if not prio:
+        return None, None, False, False
+    if parties_by_cid is None:
+        pobj = _parties_object(melted) or {}
+        parties_by_cid = {
+            c.get("country"): c for c in (pobj.get("countries") or [])
+            if isinstance(c, dict) and isinstance(c.get("country"), int)
+        }
+    cent = parties_by_cid.get(cid)
+    if not isinstance(cent, dict):
+        return None, None, False, False
+    if order is None:
+        order = _party_template_order(melted)
+    pot = cent.get("potential") or []
+    act_set = set(cent.get("active") or [])
+    tmpl_to_pid = {}
+    for i, pid in enumerate(pot):
+        if i < len(order):
+            tmpl_to_pid[order[i]] = int(pid)
+
+    chosen_pid = None
+    chosen_tmpl = None
+    chosen_active = False
+    # 优先本国当前已激活的同阵营政党
+    for tmpl in prio:
+        pid = tmpl_to_pid.get(tmpl)
+        if pid is not None and pid in act_set:
+            chosen_pid, chosen_tmpl, chosen_active = pid, tmpl, True
+            break
+    # 无激活同阵营政党时 (如专制/无选举国), 回退潜在政党槽位
+    if chosen_pid is None:
+        pot_prio = prio
+        if camp == "reactionary_intl" and not any(k in str(govt or "") for k in ("corporate", "fascist", "falangist")):
+            pot_prio = ("conservative_party", "religious_party", "fascist_party", "military_party")
+        for tmpl in pot_prio:
+            pid = tmpl_to_pid.get(tmpl)
+            if pid is not None:
+                chosen_pid, chosen_tmpl, chosen_active = pid, tmpl, False
+                break
+    if chosen_pid is None:
+        return None, None, False, False
+    try:
+        nm = _party_name_zh(chosen_pid, melted, loc=loc)
+    except Exception:
+        nm = None
+    if not nm or not isinstance(nm, str) or "[" in nm:
+        return None, chosen_tmpl, chosen_active, False
+    is_specific = nm not in _INTL_GENERIC_PARTY_NAMES
+    return nm, chosen_tmpl, chosen_active, is_specific
+
+
 def _resolve_country_host_entries(cids, data, *, index=None, id_names=None, tag_names=None,
-                                  ctx=None, player_cid=None, war_cids=None, limit=14):
-    """将国家 id 集合转为按地位/威望排序的跨国会议参与国清单（含真实首都城市名）。"""
+                                  ctx=None, player_cid=None, war_cids=None, limit=14,
+                                  camp=None):
+    """将国家 id 集合转为按地位/威望排序的跨国会议参与国清单（含真实首都城市名与对应党派名）。"""
     index = index or {}
     id_names = id_names or {}
     tag_names = tag_names or {}
@@ -5477,7 +5552,7 @@ def _resolve_country_host_entries(cids, data, *, index=None, id_names=None, tag_
                 "minor_power": 3, "unrecognized_regional_power": 4}
     rows = []
     for cid in cids:
-        if not isinstance(cid, int):
+        if not isinstance(cid, int) or isinstance(cid, bool):
             continue
         ent = index.get(cid) or {}
         tag = ent.get("definition")
@@ -5509,7 +5584,25 @@ def _resolve_country_host_entries(cids, data, *, index=None, id_names=None, tag_
         rank_ord.get(r["rank"], 9),
         -r["prestige"],
     ))
-    return rows[:limit]
+    top_rows = rows[:limit]
+    if camp and data:
+        pobj = _parties_object(data) or {}
+        parties_by_cid = {
+            c.get("country"): c for c in (pobj.get("countries") or [])
+            if isinstance(c, dict) and isinstance(c.get("country"), int)
+        }
+        order = _party_template_order(data)
+        loc = _load_loc_all()
+        for r in top_rows:
+            p_nm, p_tmpl, p_act, p_spec = _resolve_intl_country_party(
+                r["id"], data, camp=camp, parties_by_cid=parties_by_cid,
+                order=order, loc=loc, govt=r.get("govt") or "")
+            if p_nm:
+                r["party_name"] = p_nm
+                r["party_template"] = p_tmpl
+                r["party_active"] = p_act
+                r["party_specific"] = p_spec
+    return top_rows
 
 
 def parse_reform_or_revolution(data, *, index=None, id_names=None, tag_names=None,
@@ -5628,7 +5721,8 @@ def parse_reform_or_revolution(data, *, index=None, id_names=None, tag_names=Non
 
     inv_entries = _resolve_country_host_entries(
         inv_ids, data, index=index, id_names=id_names, tag_names=tag_names,
-        ctx=ctx, player_cid=player_cid, war_cids=war_between_cids, limit=14)
+        ctx=ctx, player_cid=player_cid, war_cids=war_between_cids, limit=14,
+        camp="second_intl")
 
     return {
         "active": True,
@@ -5658,7 +5752,7 @@ def parse_corporatism_international(data, *, index=None, id_names=None, tag_name
         return None
     entries = _resolve_country_host_entries(
         corp_cids, data, index=index, id_names=id_names, tag_names=tag_names,
-        ctx=ctx, player_cid=player_cid, limit=14)
+        ctx=ctx, player_cid=player_cid, limit=14, camp="reactionary_intl")
     return {
         "active": True,
         "player_has_corporatism": bool(player_has),
