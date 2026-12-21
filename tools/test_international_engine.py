@@ -258,6 +258,18 @@ def main():
     pk_b = ie.build_international_news(dual_data)
     check("同输入两次调用逐字一致", pk_a, pk_b)
 
+    # 审计加固回归: 旧 raw 兜底不拼出「国名都城国名」; 非大会母题不出现「代表团与会」
+    d_old = _base_data(1888, tech_keys=["corporatism"])
+    d_old["powers"] = [{"id": 5, "name": "法兰西共和国", "definition": "FRA", "war": False}]
+    pk_old = ie.build_international_news(d_old)
+    check("旧 raw 兜底不产生国名冒充都城",
+          all(x["host_city"] != "法兰西共和国" for x in pk_old["politics_items"]), True)
+
+    d_non_cong = _base_data(1884, ror=_sample_ror())
+    pk_nc = ie.build_international_news(d_non_cong)
+    check("非大会母题不出现「代表团与会」违和措辞",
+          all("代表团与会" not in x["text"] for x in pk_nc["politics_items"] if x["motif"] != "congress"), True)
+
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 

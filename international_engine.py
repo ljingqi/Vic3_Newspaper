@@ -127,11 +127,12 @@ def _reactionary_intl_data(data):
                 continue
             nm = pw.get("name")
             if nm:
+                pw_cap = pw.get("capital")
                 countries.append({
                     "id": pw.get("id"),
                     "name": nm,
                     "tag": pw.get("definition"),
-                    "capital": pw.get("capital") or nm,
+                    "capital": pw_cap if (pw_cap and pw_cap != nm) else None,
                     "rank": "great_power",
                     "govt": "",
                     "is_player": False,
@@ -259,8 +260,8 @@ def _player_reactionary_perspective(data):
     return "balanced"
 
 
-def _pick_host(candidates, seed_str, step_idx, *, exclude_cities=None, prefer_peaceful=True):
-    """确定性按届次轮换不重复的东道国与真实首都城市名。"""
+def _pick_host(candidates, seed_str, step_idx, *, exclude_cities=None, prefer_peaceful=True, top_limit=8):
+    """确定性按届次轮换不重复的东道国与真实首都城市名（优先列强/重要强国及玩家都城）。"""
     excl = set(exclude_cities or ())
     clean = []
     for c in (candidates or []):
@@ -273,7 +274,9 @@ def _pick_host(candidates, seed_str, step_idx, *, exclude_cities=None, prefer_pe
         clean.append(c)
     if not clean:
         return None, None
-    pool = [c for c in clean if c["capital"] not in excl] or clean
+    # 候选已按玩家/列强地位/威望降序排列，优先取前 top_limit 个重要都城承办国际大会
+    major = clean[:top_limit] if len(clean) > top_limit else clean
+    pool = [c for c in major if c["capital"] not in excl] or [c for c in clean if c["capital"] not in excl] or major
     if prefer_peaceful:
         peaceful = [c for c in pool if not c.get("in_war_with_involved")]
         if peaceful:
@@ -343,7 +346,8 @@ def _build_second_intl_item(data, ror, pack, *, exclude_cities=None):
         "tone_label": "国际思潮纪要", "player_angle": ""
     }
     tone_label = persp["tone_label"]
-    player_angle = persp["player_angle"]
+    player_angle_congress = persp.get("player_angle_congress") or persp.get("player_angle") or ""
+    player_angle_general = persp.get("player_angle_general") or persp.get("player_angle") or ""
 
     involved = ror.get("involved_countries") or []
     inv_count = int(ror.get("involved_count") or len(involved) or 1)
@@ -372,7 +376,7 @@ def _build_second_intl_item(data, ror, pack, *, exclude_cities=None):
             tone_label=tone_label,
             involved_count=inv_count,
             involved_desc=involved_desc,
-            player_angle=player_angle,
+            player_angle=player_angle_general,
         )
         return {
             "pool": "second_intl",
@@ -404,7 +408,7 @@ def _build_second_intl_item(data, ror, pack, *, exclude_cities=None):
             involved_count=inv_count,
             agenda=agenda,
             balance_desc=balance_desc,
-            player_angle=player_angle,
+            player_angle=player_angle_congress,
         )
         title = f"第二国际{host_city}{session_label}"
         diplo_line = (
@@ -431,7 +435,7 @@ def _build_second_intl_item(data, ror, pack, *, exclude_cities=None):
             involved_count=inv_count,
             balance_desc=balance_desc,
             driver_short=driver_short,
-            player_angle=player_angle,
+            player_angle=player_angle_general,
         )
         title_map = {
             "polemic": "「改良与革命」跨国论战",
@@ -464,7 +468,8 @@ def _build_reactionary_intl_item(data, reac, pack, *, exclude_cities=None, paire
         "tone_label": "国际政潮纪要", "player_angle": ""
     }
     tone_label = persp["tone_label"]
-    player_angle = persp["player_angle"]
+    player_angle_congress = persp.get("player_angle_congress") or persp.get("player_angle") or ""
+    player_angle_general = persp.get("player_angle_general") or persp.get("player_angle") or ""
 
     members = reac.get("countries") or []
     m_count = int(reac.get("countries_count") or len(members) or 1)
@@ -495,7 +500,7 @@ def _build_reactionary_intl_item(data, reac, pack, *, exclude_cities=None, paire
         host_country=host_country,
         members_desc=members_desc,
         members_count=m_count,
-        player_angle=player_angle,
+        player_angle=player_angle_general,
     )
     title_map = {
         "congress": f"反动国际（国际法团联盟）{host_city}大会",

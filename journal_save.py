@@ -5451,13 +5451,14 @@ def _countries_with_technology(data, tech_key):
         ob2 = m.start() + len(m.group(0)) - 1
         raw, end = extract_json_object(data, ob2)
         if not raw:
-            break
+            j = m.end()
+            continue
         if needle in raw:
             try:
                 obj = json.loads(raw)
                 if isinstance(obj, dict) and tech_key in (obj.get("acquired_technologies") or ()):
                     cid = obj.get("country")
-                    if isinstance(cid, int):
+                    if isinstance(cid, int) and not isinstance(cid, bool):
                         out.add(cid)
             except Exception:
                 pass
@@ -5542,11 +5543,18 @@ def parse_reform_or_revolution(data, *, index=None, id_names=None, tag_names=Non
         return None
 
     if not active and prev_active:
-        # 刚结案当年: 依据上年进度条与参战状态推断结局
+        # 刚结案当年: 依据上年进度条极值与变动趋势推断结局
         prev_prog = prev_ror.get("progress")
+        prev_delta = prev_ror.get("progress_delta")
         if prev_ror.get("war_between_involved"):
             outcome = "war_split"
-        elif isinstance(prev_prog, (int, float)) and prev_prog >= 250.0:
+        elif isinstance(prev_prog, (int, float)) and prev_prog >= 350.0:
+            outcome = "revolution"
+        elif isinstance(prev_prog, (int, float)) and prev_prog <= 150.0:
+            outcome = "reform"
+        elif isinstance(prev_delta, (int, float)) and prev_delta > 0:
+            outcome = "revolution"
+        elif isinstance(prev_prog, (int, float)) and prev_prog > 250.0:
             outcome = "revolution"
         else:
             outcome = "reform"

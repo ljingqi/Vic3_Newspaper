@@ -2825,7 +2825,24 @@ def _infer_ended_war_outcome(w, goals, data, history=None):
 
     prev_data = None
     if isinstance(history, list) and history:
-        prev_data = history[-1] if isinstance(history[-1], dict) else None
+        cand_prev = history[-1] if isinstance(history[-1], dict) else None
+        # 仅当该战争确于上一年仍在活跃(或和约落在近一年内), 才允许用 cur vs prev 快照差判定 enforced_at_peace,
+        # 防止多年前旧战误把本年无关的置州/收附庸归作该战成果
+        if cand_prev is not None:
+            wid_str = str(w.get("id")) if w.get("id") is not None else None
+            prev_active_ids = {str(pw.get("id")) for pw in (cand_prev.get("wars") or [])
+                               if isinstance(pw, dict) and pw.get("id") is not None}
+            cur_yr = (data or {}).get("year")
+            pz_yr = None
+            pz = w.get("peace_date")
+            if pz and pz != "1.1.1":
+                parts_pz = str(pz).split(".")
+                if parts_pz and parts_pz[0].isdigit():
+                    pz_yr = int(parts_pz[0])
+            if (wid_str and wid_str in prev_active_ids) or (
+                isinstance(cur_yr, int) and isinstance(pz_yr, int) and cur_yr - 1 <= pz_yr <= cur_yr
+            ):
+                prev_data = cand_prev
     player_id = (data or {}).get("player_country_id")
 
     achieved_by_side = {"initiator": [], "target": []}
@@ -7559,11 +7576,17 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
         seen_d = {e.get("d") for e in primary if e.get("d")}
         merged = list(primary)
         for ze in z_extra:
-            if ze.get("d") in seen_d or (ze.get("b") and ze.get("b") in seen_b):
+            zd = ze.get("d")
+            zb = ze.get("b")
+            if zd in seen_d or (zb and zb in seen_b):
                 continue
             z2 = dict(ze)
             z2["w"] = max(0.5, float(z2.get("w") or 1) * 0.5)
             merged.append(z2)
+            if zd:
+                seen_d.add(zd)
+            if zb:
+                seen_b.add(zb)
         return merged
 
     lines = []
@@ -9579,13 +9602,14 @@ def render_letters(data, history=None, cfg=None):
         sc_pack = {}
     intl_hooks = intl_l3.get("letter_hooks") or []
     sc_summaries = sc_pack.get("summary_items") or []
-    if intl_hooks and (intl_l3.get("scandal_mode") == "suppressed_only" or not sc_summaries or (year % 2 == 0)):
+    sc_mode_l3 = intl_l3.get("scandal_mode")
+    if intl_hooks and (sc_mode_l3 == "suppressed_only" or not sc_summaries):
         l3_bits.append("本期国际思潮热议：" + intl_hooks[0])
         l3_has_intl = True
     elif sc_summaries:
         l3_bits.append("本期政坛/运动风闻：" + sc_summaries[0])
         if intl_hooks:
-            l3_bits.append("同时报端亦载：" + intl_hooks[0])
+            l3_bits.append("本期国际思潮热议：" + intl_hooks[0])
             l3_has_intl = True
     enacted = [law_zh(l) for l in (data.get("laws_enacted") or [])]
     repealed = [law_zh(l) for l in (data.get("laws_repealed") or [])]
