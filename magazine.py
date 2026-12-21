@@ -2376,7 +2376,8 @@ def _normalize_section(text, title, data=None, article_title=None):
     """板块正文规范化: 所有标题降为 ###, 表格转自然语言, 无标题时补 ### 板块名。
     加粗回显标题行 (**案件卷宗** / **案件卷宗：**) 归一化为 ### 标题, 已有时删除。
     编辑体例说明括号行 (如「（本刊所载均据官方发布，不加评断。）」) 与排版元指令回显
-    (如「空一行」「空一行后直切《…》正文：」) 整行剔除。"""
+    (如「空一行」「空一行后直切《…》正文：」) 及模型附带的围栏代码块/JSON 块整块剔除。"""
+    text = journal._strip_code_and_json_leaks(text or "")
     _bold = re.compile(r"^\*\*(.+?)[:：]?\*\*[:：]?\s*$")
     out = []
     saw_title = False
@@ -2625,6 +2626,7 @@ def generate_magazine(data, cfg, force=True):
     intro_cfg = dict(cfg)
     intro_cfg["max_tokens"] = min(cfg.get("max_tokens", 8000), 1500)
     intro = journal.call_deepseek(build_intro_messages(data), intro_cfg).strip()
+    intro = journal._strip_code_and_json_leaks(intro)
     intro = journal.strip_approx(
         journal._desinicize_text(
             journal._normalize_chinese_decimals(

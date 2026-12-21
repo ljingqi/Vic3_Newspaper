@@ -319,6 +319,55 @@ def main():
     check("htmlview 修复Number(null)===0判空",
           "if (rawF !== null && rawF !== \"\")" in htmlview.TEMPLATE, True)
 
+    # ---- 普鲁士 1837 来函照登 JSON / 代码块泄露清洗 ----
+    import magazine
+    json_leak_sample = (
+        "## 来函照登\n\n---\n\n"
+        "### 一、波默恩教席之函\n\n"
+        "编辑先生鉴：乡里米价平稳，谨此奉闻。\n\n"
+        "波默恩中学教员 恩斯特·哈根谨启\n\n"
+        "**编者复：** 已转呈有司参酌。\n\n"
+        "---\n\n"
+        "```json\n"
+        "{\n"
+        '  "date": "1837-10-12",\n'
+        '  "country": "普鲁士王国",\n'
+        '  "section": "来函照登",\n'
+        '  "letters": [{"author": "恩斯特·哈根"}]\n'
+        "}\n"
+        "```\n"
+    )
+    cleaned_json = norm(json_leak_sample, "来函照登")
+    check("围栏JSON块被彻底剥离", "```" not in cleaned_json and '"country"' not in cleaned_json, True)
+    check("剥离JSON后不残留尾部---", not cleaned_json.rstrip().endswith("---"), True)
+    check("标题后悬空---被清理", not cleaned_json.startswith("## 来函照登\n\n---"), True)
+    check("来信正文与编者复完整保留", "恩斯特·哈根谨启" in cleaned_json and "已转呈有司参酌" in cleaned_json, True)
+
+    raw_json_sample = (
+        "## 来函照登\n\n"
+        "正文内容一则，内含普通引号「如是」。\n\n"
+        "---\n\n"
+        '{\n  "date": "1837-10-12",\n  "section": "来函照登"\n}\n'
+    )
+    cleaned_raw = norm(raw_json_sample, "来函照登")
+    check("文末裸JSON对象被剥离", '"date"' not in cleaned_raw and "{" not in cleaned_raw, True)
+    check("裸JSON剥离后正文保留", "正文内容一则，内含普通引号「如是」。" in cleaned_raw, True)
+
+    unclosed_fence = "## 来函照登\n\n来信正文。\n\n```json\n{\"date\": \"1837-10-12\""
+    cleaned_unclosed = norm(unclosed_fence, "来函照登")
+    check("未闭合围栏JSON被剥离", "```" not in cleaned_unclosed and '"date"' not in cleaned_unclosed, True)
+    check("未闭合剥离后正文保留", "来信正文。" in cleaned_unclosed, True)
+
+    mag_json_clean = magazine._normalize_section(
+        "正文一段。\n\n```json\n{\"section\": \"lead\"}\n```", "铁轨上的州"
+    )
+    check("杂志板块同样剥离围栏JSON", "```" not in mag_json_clean and '"section"' not in mag_json_clean, True)
+    check("杂志板块正文保留", "正文一段。" in mag_json_clean, True)
+
+    hv_json = htmlview.md_to_html(json_leak_sample)
+    check("htmlview 存量渲染跳过围栏JSON块", '"country"' not in hv_json and "```" not in hv_json, True)
+    check("htmlview 存量渲染保留来信正文", "恩斯特·哈根谨启" in hv_json, True)
+
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 

@@ -193,6 +193,14 @@ def md_to_html(text):
         if not s or s.startswith("<!--"):
             i += 1
             continue
+        if s.startswith("```"):
+            # 跳过模型偶发泄露的围栏代码块 (如 ```json ... ```), 保障存量成稿阅读页洁净
+            i += 1
+            while i < n and not lines[i].strip().startswith("```"):
+                i += 1
+            if i < n:
+                i += 1
+            continue
         if re.fullmatch(r"-{3,}", s):
             out.append("<hr>")
             i += 1
@@ -247,7 +255,7 @@ def md_to_html(text):
         para = []
         while i < n:
             s2 = lines[i].strip()
-            if (not s2 or s2.startswith("<!--")
+            if (not s2 or s2.startswith("<!--") or s2.startswith("```")
                     or s2.startswith("#") or re.fullmatch(r"-{3,}", s2)
                     or _is_table_row(s2) or _is_ul(s2) or _is_ol(s2)
                     or s2.startswith(">")):

@@ -9703,8 +9703,8 @@ def render_letters(data, history=None, cfg=None):
     for i, lt in enumerate(letters, 1):
         reply_tag = f"；【本封附编者简复】{editor_reply_tone}" if i - 1 == reply_idx else ""
         lines.append(
-            f"  {i}. 来信主题「{lt['topic']}」｜写信人：{lt['writer']}｜立场：{lt['stance']}｜"
-            f"依托实情：{lt['facts']}{reply_tag}"
+            f"  {i}. 来信主题「{lt['topic']}」，写信人为{lt['writer']}，"
+            f"立场为{lt['stance']}，依托实情：{lt['facts']}{reply_tag}。"
         )
     return "\n".join(lines)
 
@@ -10461,9 +10461,61 @@ def _normalize_masthead(masthead, data):
     return f"{title_line}\n{meta_line}"
 
 
+_FENCED_CODE_BLOCK_RE = re.compile(
+    r"(?m)^[ \t]*```[^\n]*\r?\n[\s\S]*?^[ \t]*```[ \t]*\r?$"
+)
+_UNCLOSED_CODE_BLOCK_RE = re.compile(
+    r"(?m)^[ \t]*```[a-zA-Z0-9_-]*[ \t]*\r?\n[\s\S]*$"
+)
+_JSON_KV_LINE_RE = re.compile(r'^\s*"[^"\n]{1,48}"\s*:')
+
+
+def _strip_code_and_json_leaks(text):
+    """确定性剥离模型偶发附带的 Markdown 围栏代码块与文末裸 JSON 元数据块。
+
+    报纸/杂志正文不含任何合法代码块或 JSON 块；同时顺手清理被剥离块之前遗留的
+    悬空尾部 `---` 分隔线。"""
+    if not text:
+        return text
+    s = _FENCED_CODE_BLOCK_RE.sub("", text)
+    s = _UNCLOSED_CODE_BLOCK_RE.sub("", s)
+    # 剥离文末独立成块的裸 JSON 对象/数组 (无 ``` 围栏时兜底)
+    while True:
+        trimmed = s.rstrip()
+        if not trimmed or trimmed[-1] not in ("}", "]"):
+            break
+        open_ch = "{" if trimmed[-1] == "}" else "["
+        # 按空行或独立 --- 切分最后一块
+        m_sep = None
+        for m in re.finditer(r"(?:\r?\n[ \t]*\r?\n|\r?\n[ \t]*-{3,}[ \t]*\r?\n)", trimmed):
+            m_sep = m
+        start = m_sep.end() if m_sep else 0
+        tail = trimmed[start:].strip()
+        if not tail.startswith(open_ch):
+            break
+        is_json_leak = False
+        try:
+            parsed = json.loads(tail)
+            if isinstance(parsed, (dict, list)):
+                is_json_leak = True
+        except Exception:
+            kv_hits = sum(1 for ln in tail.splitlines() if _JSON_KV_LINE_RE.match(ln))
+            if kv_hits >= 2:
+                is_json_leak = True
+        if not is_json_leak:
+            break
+        s = trimmed[:m_sep.start()] if m_sep else ""
+    # 清理末尾悬空的独立 --- 分隔线
+    lines = s.splitlines()
+    while lines and (not lines[-1].strip() or re.fullmatch(r"-{3,}", lines[-1].strip())):
+        lines.pop()
+    return "\n".join(lines).strip()
+
+
 def _normalize_section_text(text, title, use_separators=False, paper_name=None,
                             data=None, source_cap=0, masthead_meta=None):
     """规范化板块正文的标题层级 (排版端确定性完成, 不依赖模型自觉):
+    - 剔除模型偶发附带的围栏代码块、文末裸 JSON 与悬空分隔线;
     - 剔除模型回显的报名(# 《报名》)与抬头信息行(国名：…｜都城：…｜年份：1843年);
     - 剔除模型自写的编辑体例说明括号行 (见 _is_editorial_note_line);
     - 加粗回显标题行 (**板块名** / **板块名导语：**) 归一化为 ## 板块名;
@@ -10471,6 +10523,7 @@ def _normalize_section_text(text, title, use_separators=False, paper_name=None,
       正文确有板块标题但不在首行时, 上提到首行, 保证标题唯一且在最前;
     - 板块内的一级标题一律降为二级(保证 # 只留给报名);
     - 正文没有标题时补上规范的 ## 板块名。"""
+    text = _strip_code_and_json_leaks(text or "")
     meta_norm = (masthead_meta or "").strip("* \t").strip()
     out = []
     for raw in (text or "").split("\n"):
@@ -10532,10 +10585,26 @@ def _normalize_section_text(text, title, use_separators=False, paper_name=None,
     body = clean_number_spaces(body)
     if use_separators:
         body = _insert_thousand_separators(body)
+    # 剔除首部紧接板块标题后的悬空独立 --- 分隔线 (板块之间由 generate_newspaper 统一加 ---)
+    lines_clean = body.split("\n")
+    idx_nonempty = 0
+    while idx_nonempty < len(lines_clean) and not lines_clean[idx_nonempty].strip():
+        idx_nonempty += 1
+    if idx_nonempty < len(lines_clean) and _HEAD_RE.match(lines_clean[idx_nonempty].strip()):
+        j = idx_nonempty + 1
+        while j < len(lines_clean) and (
+            not lines_clean[j].strip() or re.fullmatch(r"-{3,}", lines_clean[j].strip())
+        ):
+            j += 1
+        if any(re.fullmatch(r"-{3,}", ln.strip()) for ln in lines_clean[idx_nonempty + 1:j]):
+            lines_clean = lines_clean[:idx_nonempty + 1] + [""] + lines_clean[j:]
+            body = "\n".join(lines_clean).strip()
     if not body:
         return f"## {title}\n\n(本板块生成失败)"
     first = next((ln for ln in body.split("\n") if ln.strip()), "")
     if not _HEAD_RE.match(first):
+        # 剔除首行前悬空独立 --- 分隔线
+        body = re.sub(r"^(?:[ \t]*-{3,}[ \t]*\n+)+", "", body).strip()
         # 首行不是标题: 板块标题若出现在正文中段则上提到首行, 否则补一条
         if seen_title:
             body = "\n".join(ln for ln in body.split("\n")
