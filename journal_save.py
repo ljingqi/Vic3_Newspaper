@@ -5467,9 +5467,54 @@ def _extract_movement_leaders(obj, chars, loc):
     return out
 
 
+_OBSTINANCE_MOVEMENT_TYPES = frozenset({
+    "movement_cultural_minority",
+    "movement_religious_minority",
+})
+_OBSTINANCE_RADICALISM_THRESHOLD = 0.50
+_OBSTINANCE_MAX_PCT = 100.0
+
+
+def _compute_state_obstinance(movements):
+    """按官方 concept_obstinance 口径，从政治运动列表汇总各州消极抗拒比例与参与运动。"""
+    acc = {}
+    for mv in movements or ():
+        if not isinstance(mv, dict):
+            continue
+        obs = mv.get("obstinance")
+        if not isinstance(obs, dict) or not obs.get("active"):
+            continue
+        mv_name = mv.get("name") or mv.get("type") or ""
+        for st in obs.get("states") or ():
+            if not isinstance(st, dict):
+                continue
+            sid = st.get("state_id")
+            if sid is None or isinstance(sid, bool):
+                continue
+            key = str(sid)
+            rec = acc.setdefault(key, {
+                "state_id": sid,
+                "name": st.get("name") or "",
+                "pct": 0.0,
+                "supporters": 0,
+                "movements": [],
+            })
+            pct_v = st.get("pct")
+            if isinstance(pct_v, (int, float)) and not isinstance(pct_v, bool) and math.isfinite(pct_v):
+                rec["pct"] += max(0.0, float(pct_v))
+            sup_v = st.get("supporters")
+            if isinstance(sup_v, (int, float)) and not isinstance(sup_v, bool) and math.isfinite(sup_v):
+                rec["supporters"] += max(0, int(round(sup_v)))
+            if mv_name and mv_name not in rec["movements"]:
+                rec["movements"].append(mv_name)
+    for rec in acc.values():
+        rec["pct"] = round(min(_OBSTINANCE_MAX_PCT, rec["pct"]), 1)
+    return acc
+
+
 def _extract_political_movements(data, country_id, state_ids, pop_stats, player_tag=None,
                                  pops=None, primary_culture_keys=None,
-                                 chars=None, report_year=None):
+                                 chars=None, report_year=None, state_names=None):
     """提取玩家政治运动列表（按支持度降序）。
 
     存档字段口径（经实测校准，与游戏面板一致）：
@@ -5479,6 +5524,10 @@ def _extract_political_movements(data, country_id, state_ids, pop_stats, player_
         军人支持% = 军人支持数/(军队政治力量×10000)；
         财富支持% = Σ(财富×比例)×100000/(国家总财富×100000)。
       - 支持度 = 0.34×大众% + 0.33×军人% + 0.33×财富%。
+      - 分州支持分布与官方抗拒 (concept_obstinance):
+        单遍聚合各州总劳动力与各运动在各州的支持人数；对文化/宗教少数派运动
+        (movement_cultural_minority / movement_religious_minority) 且活跃度
+        >= 0.50 (抗议/武斗档)，按 支持人数 / 该州总劳动力 计算州级抗拒比例。
     """
     moves = []
     if not country_id:
@@ -5516,9 +5565,20 @@ def _extract_political_movements(data, country_id, state_ids, pop_stats, player_
     if not objs:
         return moves
     sums = {mid: [0.0, 0.0, 0.0] for mid in objs}  # [Σ比例, Σ军人比例, Σ财富×比例]
+    st_wf = {}  # {state_id: 总劳动力}
+    mov_st_sup = {mid: {} for mid in objs}  # {mid: {state_id: 支持人数}}
+    st_name_map = state_names if isinstance(state_names, dict) else {}
     pop_iter = (pops.values() if pops is not None
                 else _iter_pops_in_states(data, state_ids))
     for obj in pop_iter:
+        if not isinstance(obj, dict):
+            continue
+        sid = obj.get("location")
+        raw_wf = obj.get("workforce")
+        if (sid is not None and not isinstance(sid, bool)
+                and isinstance(raw_wf, (int, float)) and not isinstance(raw_wf, bool)
+                and math.isfinite(raw_wf) and raw_wf > 0):
+            st_wf[sid] = st_wf.get(sid, 0.0) + float(raw_wf)
         wl = obj.get("wealth") or 0
         ismil = obj.get("type") in ("officers", "soldiers")
         pms = obj.get("political_movement_support") or {}
@@ -5527,11 +5587,15 @@ def _extract_political_movements(data, country_id, state_ids, pop_stats, player_
                 mid = int(k)
             except (TypeError, ValueError):
                 continue
-            if mid in sums and isinstance(v, (int, float)):
+            if (mid in sums and isinstance(v, (int, float))
+                    and not isinstance(v, bool) and math.isfinite(v) and v > 0):
                 sums[mid][0] += v
                 if ismil:
                     sums[mid][1] += v
                 sums[mid][2] += wl * v
+                if sid is not None and not isinstance(sid, bool):
+                    ms = mov_st_sup[mid]
+                    ms[sid] = ms.get(sid, 0.0) + v * 100000.0
     participants = pop_stats.get("population_political_participants") or 0
     wealth_total = (pop_stats.get("total_wealth") or 0) * 100000
     army_total = (pop_stats.get("military_political_strength") or 0) * 10000
@@ -5570,6 +5634,55 @@ def _extract_political_movements(data, country_id, state_ids, pop_stats, player_
         managed_st = obj.get("managed_status")
         if managed_st not in ("promoted", "suppressed"):
             managed_st = None
+        # 分州支持分布 (按支持人数降序取前 3 个具名州)
+        st_map = mov_st_sup.get(mid) or {}
+        st_tot = sum(st_map.values())
+        top_states = []
+        if st_tot > 0 and st_name_map:
+            for st_id, cnt in sorted(st_map.items(), key=lambda kv: -kv[1]):
+                snm = st_name_map.get(st_id)
+                if not snm:
+                    continue
+                sh_mv = cnt / st_tot * 100.0
+                if cnt < 100 and sh_mv < 5.0:
+                    continue
+                wf_st = st_wf.get(st_id) or 0.0
+                sh_wf = (cnt / wf_st * 100.0) if wf_st > 0 else 0.0
+                top_states.append({
+                    "state_id": st_id,
+                    "name": snm,
+                    "supporters": int(round(cnt)),
+                    "share_of_movement_pct": round(sh_mv, 1),
+                    "state_workforce_pct": round(min(100.0, sh_wf), 1),
+                })
+                if len(top_states) >= 3:
+                    break
+        # 官方抗拒 (concept_obstinance): 文化/宗教少数派运动且活跃度 >= 0.50 (抗议/武斗档)
+        obstinance_obj = None
+        if mtype in _OBSTINANCE_MOVEMENT_TYPES and rad >= _OBSTINANCE_RADICALISM_THRESHOLD and st_map:
+            obs_states = []
+            for st_id, cnt in st_map.items():
+                snm = st_name_map.get(st_id)
+                wf_st = st_wf.get(st_id) or 0.0
+                if not snm or wf_st <= 0 or cnt <= 0:
+                    continue
+                pct_obs = min(_OBSTINANCE_MAX_PCT, cnt / wf_st * 100.0)
+                if pct_obs < 0.1:
+                    continue
+                obs_states.append({
+                    "state_id": st_id,
+                    "name": snm,
+                    "supporters": int(round(cnt)),
+                    "pct": round(pct_obs, 1),
+                })
+            obs_states.sort(key=lambda x: (-x["pct"], -x["supporters"]))
+            if obs_states:
+                obstinance_obj = {
+                    "active": True,
+                    "state_count": len(obs_states),
+                    "highest_pct": obs_states[0]["pct"],
+                    "states": obs_states[:5],
+                }
         moves.append({
             "id": mid,
             "type": mtype,
@@ -5592,6 +5705,8 @@ def _extract_political_movements(data, country_id, state_ids, pop_stats, player_
             "wealth_support": int(round(s[2] * 100000)),
             "wealth_pct": round(wealth_pct, 2) if wealth_pct is not None else None,
             "support_pct": round(support_pct, 2) if support_pct is not None else None,
+            "top_states": top_states,
+            "obstinance": obstinance_obj,
             "civil_war": mov_cw,
             "managed_status": managed_st,
             "start_date": obj.get("start_date"),
@@ -11368,6 +11483,9 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
                 f"大众支持率{round(top.get('popular_pct') or 0, 1)}%、"
                 f"军人支持率{round(top.get('military_pct') or 0, 1)}%、"
                 f"有产者支持率{round(top.get('wealth_pct') or 0, 1)}%。")
+        _top_st0 = (top.get("top_states") or [None])[0]
+        if isinstance(_top_st0, dict) and _top_st0.get("state_id") == sid:
+            movement_lines.append("该运动在全国的参与者正以本州最多。")
         _tension = _ms.describe_movement_tension(top)
         _yoy = _ms.describe_movement_yoy(top)
         _base = _ms.describe_movement_base(top)
@@ -11414,6 +11532,11 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
             {"state_decrees": _tm_decs}, label="该州现行治安与治理法令")
         if _tm_dl:
             law_lines.append(_tm_dl.lstrip("- ").rstrip("。") + "。")
+    _st_obs = (snap.get("state_obstinance") or {}).get(str(sid))
+    if isinstance(_st_obs, dict) and (_st_obs.get("pct") or 0) >= 10.0:
+        _obs_mvs = [m for m in (_st_obs.get("movements") or []) if m]
+        _obs_src = f"受{'、'.join(_obs_mvs[:2])}影响，" if _obs_mvs else ""
+        law_lines.append(f"当地{_obs_src}存在明显的消极抗拒，征税、征兵、文化同化与官署政令推行均受拖累。")
     unit = currency_unit(country_obj=country)
     st_pops = {pid: obj for pid, obj in pops.items()
                if obj.get("location") == sid} or pops
@@ -21668,6 +21791,7 @@ def build_journal_data(snap):
             break
     data["election"] = snap.get("election")
     data["political_movements"] = snap.get("political_movements") or []
+    data["state_obstinance"] = snap.get("state_obstinance") or {}
     data["states"] = snap.get("states") or []
     data["state_decrees"] = snap.get("state_decrees") or []
     _sf_map = snap.get("state_facts") or {}
@@ -21976,11 +22100,17 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
         index, snap, cid, gp_ids, names, id_names=id_names)
     primary_culture_keys = [c.get("key") for c in (snap.get("cultures") or [])
                             if isinstance(c, dict) and c.get("key")]
+    _pm_state_names = {
+        st["id"]: st["name"] for st in (snap.get("states") or [])
+        if isinstance(st, dict) and st.get("id") is not None and st.get("name")
+    }
     snap["political_movements"] = _extract_political_movements(
         melted, cid, state_ids, (country.get("pop_statistics") or {}),
         player_tag=player_tag, pops=ctx.player_pops(state_ids),
         primary_culture_keys=primary_culture_keys,
-        chars=chars, report_year=snap.get("year"))
+        chars=chars, report_year=snap.get("year"),
+        state_names=_pm_state_names)
+    snap["state_obstinance"] = _compute_state_obstinance(snap["political_movements"])
     try:
         import movement_slogans as _ms
         _ms.compute_movement_yoy_fields(
@@ -26374,7 +26504,9 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None,
 # regional household price differentiation across states.
 # Version 30: state famine manager extraction (`famines`, `famine_by_state`,
 # `state_facts.famine_*`) and famine-duration state flavor lines.
-SNAPSHOT_CACHE_VERSION = 30
+# Version 31: per-state movement support distribution (`top_states`), official
+# obstinance extraction (`obstinance`, `state_obstinance`), and region-scoped famine.
+SNAPSHOT_CACHE_VERSION = 31
 # raw/snapshot 携带国家名解析表版本: 跨年合并时若上一年 raw 无此表,
 # 只能沿用烘焙名, 提示用 tools/regen_data.py 重新生成。
 NAME_TABLE_VERSION = 1

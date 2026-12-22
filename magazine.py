@@ -1546,6 +1546,10 @@ def _facts_regime(m, data):
             if bits:
                 line += ("：" if tier == "消极" else "，") + "，".join(bits)
             if _ms:
+                _n_st = len(data.get("states") or []) or None
+                _geo = _ms.describe_movement_geography(mv, state_count=_n_st)
+                if _geo:
+                    line += f"；{_geo}"
                 g_stance = _ms.describe_govt_stance(mv, active_laws)
                 if g_stance:
                     line += f"；{g_stance}"

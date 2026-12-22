@@ -4918,6 +4918,12 @@ def render_politics(data, history=None):
                             line += "；街头冲突愈演愈烈"
                         else:
                             line += f"；分离进程约{prog * 100:.0f}%"
+            # 地理集中度与官方抗拒实态（简洁点出哪里参与最多，不堆砌括号数字）
+            if _ms:
+                _n_st = len(data.get("states") or []) or None
+                _geo = _ms.describe_movement_geography(mv, state_count=_n_st)
+                if _geo:
+                    line += f"；{_geo}"
             # 最多拼接 3 个高价值分句（政府手段 > 张力/同比/人群结构 > 领袖/近期事件），防信息过载
             extra_clauses = []
             if _ms:

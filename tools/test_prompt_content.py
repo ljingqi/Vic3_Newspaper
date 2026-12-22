@@ -1007,6 +1007,90 @@ def test_famine_duration_integration():
     check("已持续约5个半月" in fl_lead, f"杂志主场景 include_famine=True 应带当地饥荒: {fl_lead}")
 
 
+def test_movement_geography_and_obstinance():
+    """政治运动分州参与最多与官方抗拒 (concept_obstinance) 提取及简洁呈现校验。"""
+    import json
+    import journal_save as js
+    import movement_slogans as ms
+    import magazine as mag
+
+    fake_melt = json.dumps({
+        "political_movement_manager": {
+            "database": {
+                "101": {
+                    "country": 1, "radicalism": 0.95,
+                    "identity": {"type": "movement_cultural_minority", "culture": "english"},
+                    "ideology": "ideology_ethno_nationalist_movement",
+                },
+                "102": {
+                    "country": 1, "radicalism": 0.90,
+                    "identity": {"type": "movement_liberal"},
+                    "ideology": "ideology_liberal_movement",
+                },
+                "103": {
+                    "country": 1, "radicalism": 0.30,
+                    "identity": {"type": "movement_religious_minority", "religion": "protestant"},
+                    "ideology": "ideology_traditionalist_movement",
+                },
+            }
+        }
+    }, separators=(",", ":")).encode("utf-8")
+    pops = {
+        1: {"location": 428, "workforce": 100000, "wealth": 10, "type": "laborers",
+            "political_movement_support": {"101": 0.25, "102": 0.18, "103": 0.15}},
+        2: {"location": 424, "workforce": 80000, "wealth": 10, "type": "laborers",
+            "political_movement_support": {"101": 0.05, "102": 0.18, "103": 0.05}},
+        3: {"location": 422, "workforce": 50000, "wealth": 10, "type": "laborers",
+            "political_movement_support": {"101": 0.07, "102": 0.03}},
+    }
+    pop_stats = {
+        "population_political_participants": 200000,
+        "total_wealth": 20.0,
+        "military_political_strength": 10.0,
+    }
+    snames = {428: "北开普", 424: "开普殖民地", 422: "东开普"}
+    mvs = js._extract_political_movements(
+        fake_melt, 1, [428, 424, 422], pop_stats,
+        pops=pops, state_names=snames)
+    by_id = {m["id"]: m for m in mvs}
+    # 101: 文化少数派 + 武斗(0.95) -> 北开普参与最多 (25000/37000=67.6%) 且引发官方抗拒 (25.0%)
+    m101 = by_id[101]
+    check(m101["top_states"][0]["name"] == "北开普" and m101["top_states"][0]["supporters"] == 25000,
+          f"101 主参与州错误: {m101.get('top_states')}")
+    check(m101["obstinance"] and m101["obstinance"]["active"] and m101["obstinance"]["highest_pct"] == 25.0,
+          f"101 官方抗拒计算错误: {m101.get('obstinance')}")
+    g101 = ms.describe_movement_geography(m101, state_count=3)
+    check("参与人数以北开普最多" in g101 and "消极抗拒" in g101 and "（" not in g101 and "(" not in g101,
+          f"101 地理/抗拒文案应简洁无括号: {g101}")
+    # 102: 自由主义(意识形态类) -> 无官方抗拒，开普殖民地与北开普并重
+    m102 = by_id[102]
+    check(m102["obstinance"] is None, f"意识形态运动不应触发抗拒: {m102.get('obstinance')}")
+    g102 = ms.describe_movement_geography(m102, state_count=3)
+    check("主要集中于" in g102 and "北开普" in g102 and "开普殖民地" in g102 and "（" not in g102,
+          f"102 双州并重文案异常: {g102}")
+    # 103: 宗教少数派但活跃度 0.30 < 0.50 -> 不触发抗拒，但仍写出北开普参与最多
+    m103 = by_id[103]
+    check(m103["obstinance"] is None, f"低于50%抗议阈值的宗教运动不应触发抗拒: {m103.get('obstinance')}")
+    g103 = ms.describe_movement_geography(m103, state_count=3)
+    check(g103 == "参与人数以北开普最多", f"103 文案异常: {g103}")
+    # 单州国家无抗拒时返回空串
+    check(ms.describe_movement_geography(m103, state_count=1) == "", "单州国家非抗拒运动不应废话")
+    # 州级抗拒汇总
+    st_obs = js._compute_state_obstinance(mvs)
+    check(st_obs["428"]["pct"] == 25.0 and st_obs["422"]["pct"] == 14.0, f"州抗拒汇总异常: {st_obs}")
+    # 报纸政局与杂志体制板块均能正常输出地理句
+    fake_pol_data = {
+        "player": "祖鲁", "capital": "乌伦迪", "govt": "君主国", "year": 1854,
+        "states": [{"id": 428, "name": "北开普"}, {"id": 424, "name": "开普殖民地"}, {"id": 422, "name": "东开普"}],
+        "active_laws": ["law_monarchy", "law_autocracy", "law_state_religion"],
+        "political_movements": mvs,
+    }
+    pol_txt = journal.render_politics(fake_pol_data)
+    check("参与人数以北开普最多" in pol_txt and "消极抗拒" in pol_txt, f"报纸政局缺运动地理/抗拒: {pol_txt}")
+    reg_txt = mag._facts_regime({}, fake_pol_data)
+    check("参与人数以北开普最多" in reg_txt and "消极抗拒" in reg_txt, f"杂志体制缺运动地理/抗拒: {reg_txt}")
+
+
 def main():
     for fn in (test_empty_diplo, test_section_header_once, test_full_name_dedup,
                test_history_table, test_ownership_skip, test_migration_lines,
@@ -1028,7 +1112,8 @@ def main():
                test_macro_wan_formatting,
                test_marginal_ig_and_pop_fuzzy_quantifiers,
                test_civil_war_wartime_name_cache,
-               test_famine_duration_integration):
+               test_famine_duration_integration,
+               test_movement_geography_and_obstinance):
         print(f"[{fn.__name__}]")
         fn()
     if FAIL:

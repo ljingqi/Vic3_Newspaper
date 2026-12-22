@@ -1483,3 +1483,51 @@ def describe_movement_leaders(mv, *, compact=False):
     if compact:
         return f"代表人物：{'、'.join(bits)}"
     return f"运动代表人物（鼓动家）：{'；'.join(bits)}"
+
+
+def describe_movement_geography(mv, *, state_count=None):
+    """简洁描写政治运动在哪里参与最多，并在文化/宗教少数派达抗议档时附注地方消极抗拒。
+
+    不输出括号内人数/百分比堆砌；单州国家且无抗拒时返回空串。
+    """
+    if not isinstance(mv, dict):
+        return ""
+    top_states = [
+        st for st in (mv.get("top_states") or [])
+        if isinstance(st, dict) and st.get("name")
+    ]
+    obs = mv.get("obstinance") if isinstance(mv.get("obstinance"), dict) else None
+    obs_active = bool(obs and obs.get("active") and (obs.get("highest_pct") or 0) >= 5.0)
+    obs_states = [
+        st for st in ((obs or {}).get("states") or [])
+        if isinstance(st, dict) and st.get("name")
+    ] if obs_active else []
+    obs_top = obs_states[0]["name"] if obs_states else ""
+    obs_tail = "引发消极抗拒，拖累征税、征兵、同化与官署政令推行"
+
+    # 全国仅 1 个州时无需写「某某州参与最多」，仅当触发官方抗拒时点出抗拒实态
+    multi_state = (state_count is None) or (isinstance(state_count, int) and state_count >= 2)
+    where = ""
+    if multi_state and top_states:
+        s0 = top_states[0]
+        p0 = float(s0.get("share_of_movement_pct") or 0.0)
+        if len(top_states) == 1:
+            if p0 >= 45.0:
+                where = f"参与人数以{s0['name']}最多"
+        else:
+            s1 = top_states[1]
+            p1 = float(s1.get("share_of_movement_pct") or 0.0)
+            if (p0 >= 50.0 and (p0 - p1) >= 8.0) or (p0 >= 35.0 and (p0 - p1) >= 12.0):
+                where = f"参与人数以{s0['name']}最多"
+            elif (p0 + p1) >= 65.0:
+                where = f"参与者主要集中于{s0['name']}与{s1['name']}"
+
+    if where and obs_top:
+        if obs_top in where:
+            return f"{where}，并在当地{obs_tail}"
+        return f"{where}，并在{obs_top}等地{obs_tail}"
+    if where:
+        return where
+    if obs_top:
+        return f"在{obs_top}等地{obs_tail}"
+    return ""
