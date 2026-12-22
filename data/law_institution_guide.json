@@ -37,7 +37,7 @@
       "law_label": "福利法律",
       "default_zero_law": "law_no_social_security",
       "scope_incorporated": "覆盖已并入本土各州",
-      "scope_unincorporated": "本土救济名册限于已并入州，未并入领地沿用当地宗族与教会施济旧俗"
+      "scope_unincorporated": "本土救济名册限于已并入州，未并入领地沿用当地宗族与民间慈善施济旧俗"
     },
     "institution_workplace_safety": {
       "name": "工作场所安全部门",
@@ -59,10 +59,14 @@
       "institution": "institution_social_security",
       "name": "无社会保障",
       "is_zero": true,
-      "operator": "家族宗亲、教区慈善堂、行会互助箱与民间善绅",
-      "mechanism": "国家财政与官署专司军政，民间贫病失业由家族照应、教区施粥棚、行会互济与街头募捐承托；荒年或停工潮里，地方官仅偶作临时开仓赈济，无常设法定救济名册。",
-      "compact": "无常设国家救济，贫病失业全凭家族宗亲、教区施粥棚与行会互助箱承托",
-      "scene_anchors": ["教区施粥铜锅", "行会互助铁箱", "当铺柜台票据", "商绅临时赈粮告示"]
+      "operator": "家族宗亲、民间慈善堂、行会互助箱与民间善绅",
+      "operator_ctx": "家族宗亲、{REL_WELFARE_CHARITY}、行会互助箱与民间善绅",
+      "mechanism": "国家财政与官署专司军政，民间贫病失业由家族照应、慈善施粥棚、行会互济与街头募捐承托；荒年或停工潮里，地方官仅偶作临时开仓赈济，无常设法定救济名册。",
+      "mechanism_ctx": "国家财政与官署专司军政，民间贫病失业由家族照应、{REL_WELFARE_CHARITY}、行会互济与街头募捐承托；荒年或停工潮里，地方官仅偶作临时开仓赈济，无常设法定救济名册。",
+      "compact": "无常设国家救济，贫病失业全凭家族宗亲、慈善施粥棚与行会互助箱承托",
+      "compact_ctx": "无常设国家救济，贫病失业全凭家族宗亲、{REL_WELFARE_CHARITY}与行会互助箱承托",
+      "scene_anchors": ["慈善施粥铜锅", "行会互助铁箱", "当铺柜台票据", "商绅临时赈粮告示"],
+      "scene_anchors_ctx": ["{REL_WELFARE_ANCHOR}", "行会互助铁箱", "当铺柜台票据", "商绅临时赈粮告示"]
     },
     "law_chiefs_distribute_aid": {
       "institution": "institution_social_security",
@@ -77,7 +81,8 @@
       "institution": "institution_social_security",
       "name": "济贫法",
       "is_zero": false,
-      "operator": "地方教区救济委员会与官办济贫院监管员",
+      "operator": "地方救济委员会与官办济贫院监管员",
+      "operator_ctx": "{REL_POOR_OPERATOR}",
       "mechanism": "经严苛资产核查筛选赤贫失业者，多须迁入条件艰苦的济贫院从事敲石拆麻等苦役方得粗粮宿处；领救济者同时被剥夺部分政治与选民分量，意在保住糊口底线并倒逼健全劳力速返工坊。",
       "compact": "经严苛资产核查与苦役济贫院发放最低救济，领助者政治与选民分量受限，倒逼返工",
       "scene_anchors": ["济贫院灰褐粗布院服", "资产核查木柜台", "拆麻敲石苦役间", "领济除名选民簿"]
@@ -213,7 +218,7 @@
       "institution": "institution_schools",
       "name": "无学校",
       "is_zero": true,
-      "operator": "富绅聘请的家庭教师、民间零星私塾、教会经堂与作坊带徒师傅",
+      "operator": "富绅聘请的家庭教师、民间零星私塾、传统经堂与作坊带徒师傅",
       "mechanism": "国家未建学制亦无常设学务预算，子弟启蒙全凭家境自谋：富户延请家庭教师或送往私立名塾，匠人子弟在作坊口传心授，绝大多数佃农与劳工目不识丁，读信立契多请写信先生代笔。",
       "compact": "无国家常设学制，富户延师课子、匠户作坊带徒，寻常劳农多目不识丁，文书信件赖代笔先生",
       "scene_anchors": ["富家书房家庭教师", "巷口代写家书摊桌", "作坊学徒跟师记账", "工友围听大声念报"]
@@ -232,10 +237,14 @@
       "institution": "institution_schools",
       "name": "教会学校",
       "is_zero": false,
-      "operator": "教区神父、修女、阿訇或寺院教习主持的堂区学堂",
-      "mechanism": "依托既有教堂与宗教地产兴办小学，财政耗费较省，课本融合基础读写算与教义问答；在普及民众识字的同时强力推动异教子弟改信国教，并显著扩大教士与虔诚阵营的基层号召力。",
-      "compact": "依托教区教堂与神职人员办学，财政较省，教授读写算与教义问答，同步推动改宗并壮大教会声势",
-      "scene_anchors": ["教堂偏房木长凳课堂", "神父领诵教理问答", "石板练写圣训词句", "教区学堂募捐木匣"]
+      "operator": "神职人员、经师或寺院教习主持的宗教学校",
+      "operator_ctx": "{REL_SCHOOL_OPERATOR}",
+      "mechanism": "依托既有礼拜场所与宗教产业兴办小学，财政耗费较省，课本融合基础读写算与传统教义；在普及民众识字的同时强力推动异教子弟改信国教，并显著扩大神职与虔诚阵营的基层号召力。",
+      "mechanism_ctx": "依托{REL_VENUE}兴办基层蒙学，财政耗费较省，课程融合基础读写算及{REL_CANON}；在普及民众识字的同时强力推动{REL_OTHER}子弟改信{REL_NAME}，并显著扩大{REL_CLERGY}的基层号召力。",
+      "compact": "依托宗教场所与神职人员办学，财政较省，教授读写算与教义训诫，同步推动改宗并壮大宗教阵营声势",
+      "compact_ctx": "依托{REL_VENUE}由{REL_CLERGY}办学，财政较省，教授读写算及{REL_CANON}，同步推动改信{REL_NAME}并壮大{REL_ORG}声势",
+      "scene_anchors": ["宗教场所附设木凳课堂", "神职领诵经义问答", "石板练写经典词句", "宗教助学募捐木匣"],
+      "scene_anchors_ctx": "{REL_SCHOOL_ANCHORS}"
     },
     "law_private_schools": {
       "institution": "institution_schools",
@@ -252,8 +261,11 @@
       "is_zero": false,
       "operator": "国家教育部督学、公立小学校长与师范出身的世俗教员",
       "mechanism": "由国库与地方学税兴办免费世俗学堂，不问贫富广收适龄学童，统一采用审定课本与标准国语教授读写算及本国史地；在大规模抬升全民识字的同时加速方言与少数族群的文化同化，财政与文牍负荷最重。",
+      "mechanism_ctx": "由国库与地方学税兴办免费世俗学堂，不问贫富广收适龄学童，统一采用审定课本以{PUBLIC_SCHOOL_LANG}教授读写算及本国史地；在大规模抬升全民识字的同时加速各族群向{PUBLIC_SCHOOL_TARGET}的文化同化，财政与文牍负荷最重。",
       "compact": "国库兴办免费世俗学堂，不问贫富统一国语授课，大幅普及全民识字并加速文化同化，财政负荷最重",
-      "scene_anchors": ["悬有地图的免费教室", "统一印制标准国语课本", "黑板粉笔与石板石笔", "督学巡堂点名簿"]
+      "compact_ctx": "国库兴办免费世俗学堂，不问贫富统一以{PUBLIC_SCHOOL_LANG}授课，大幅普及全民识字并加速向{PUBLIC_SCHOOL_TARGET_SHORT}同化，财政负荷最重",
+      "scene_anchors": ["悬有地图的免费教室", "统一印制标准国语课本", "黑板粉笔与石板石笔", "督学巡堂点名簿"],
+      "scene_anchors_ctx": ["悬有地图的免费教室", "统一印制{PUBLIC_SCHOOL_LANG}课本", "黑板粉笔与石板石笔", "督学巡堂点名簿"]
     },
     "law_public_schools_only": {
       "institution": "institution_schools",
@@ -261,26 +273,37 @@
       "is_zero": false,
       "operator": "国家教育部督学、公立小学校长与师范出身的世俗教员",
       "mechanism": "由国库与地方学税兴办免费世俗学堂，不问贫富广收适龄学童，统一采用审定课本与标准国语教授读写算及本国史地；在大规模抬升全民识字的同时加速方言与少数族群的文化同化，财政与文牍负荷最重。",
+      "mechanism_ctx": "由国库与地方学税兴办免费世俗学堂，不问贫富广收适龄学童，统一采用审定课本以{PUBLIC_SCHOOL_LANG}教授读写算及本国史地；在大规模抬升全民识字的同时加速各族群向{PUBLIC_SCHOOL_TARGET}的文化同化，财政与文牍负荷最重。",
       "compact": "国库兴办免费世俗学堂，不问贫富统一国语授课，大幅普及全民识字并加速文化同化，财政负荷最重",
-      "scene_anchors": ["悬有地图的免费教室", "统一印制标准国语课本", "黑板粉笔与石板石笔", "督学巡堂点名簿"]
+      "compact_ctx": "国库兴办免费世俗学堂，不问贫富统一以{PUBLIC_SCHOOL_LANG}授课，大幅普及全民识字并加速向{PUBLIC_SCHOOL_TARGET_SHORT}同化，财政负荷最重",
+      "scene_anchors": ["悬有地图的免费教室", "统一印制标准国语课本", "黑板粉笔与石板石笔", "督学巡堂点名簿"],
+      "scene_anchors_ctx": ["悬有地图的免费教室", "统一印制{PUBLIC_SCHOOL_LANG}课本", "黑板粉笔与石板石笔", "督学巡堂点名簿"]
     },
     "law_no_health_system": {
       "institution": "institution_health_system",
       "name": "无卫生系统",
       "is_zero": true,
-      "operator": "街角挂牌私人医师、草药铺药师、教会善堂与病患亲眷",
-      "mechanism": "国家未设常设医卫官署与医保财政，民众生病全凭自费市场与地方慈善自理：富户重金延请私人医生出诊，寻常百姓赴药铺赊药、寻教会善堂义诊或居家硬扛，工矿浓烟与疫病全靠民间自防自渡。",
-      "compact": "无国家常设医卫官署，富户延请私医、平民靠街角药铺与教会善堂自理，烟尘疫病全凭民间自防",
-      "scene_anchors": ["私人医生出诊黑皮箱", "街角药铺玻璃药瓶", "教会慈善义诊长凳", "疫年商绅捐药告示"]
+      "operator": "街角挂牌私人医师、草药铺药师、民间善堂与病患亲眷",
+      "operator_ctx": "街角挂牌私人医师、草药铺药师、{REL_NO_HEALTH_CHARITY}与病患亲眷",
+      "mechanism": "国家未设常设医卫官署与医保财政，民众生病全凭自费市场与地方慈善自理：富户重金延请私人医生出诊，寻常百姓赴药铺赊药、寻民间善堂义诊或居家硬扛，工矿浓烟与疫病全靠民间自防自渡。",
+      "mechanism_ctx": "国家未设常设医卫官署与医保财政，民众生病全凭自费市场与地方慈善自理：富户重金延请私人医生出诊，寻常百姓赴药铺赊药、寻{REL_NO_HEALTH_CHARITY}救治或居家硬扛，工矿浓烟与疫病全靠民间自防自渡。",
+      "compact": "无国家常设医卫官署，富户延请私医、平民靠街角药铺与民间善堂自理，烟尘疫病全凭民间自防",
+      "compact_ctx": "无国家常设医卫官署，富户延请私医、平民靠街角药铺与{REL_NO_HEALTH_CHARITY}自理，烟尘疫病全凭民间自防",
+      "scene_anchors": ["私人医生出诊黑皮箱", "街角药铺玻璃药瓶", "民间善堂义诊长凳", "疫年商绅捐药告示"],
+      "scene_anchors_ctx": ["私人医生出诊黑皮箱", "街角药铺玻璃药瓶", "{REL_NO_HEALTH_ANCHOR}", "疫年商绅捐药告示"]
     },
     "law_charitable_health_system": {
       "institution": "institution_health_system",
       "name": "慈善医院",
       "is_zero": false,
-      "operator": "修会修女、教会善堂医师与慈善理事会义诊病房",
-      "mechanism": "依托教会地产、富商捐款与国家少量补贴开办慈善医院，行政花费较省；为穷苦病患提供基础包扎、汤药、产科与防疫隔离，有效压低贫民夭折与烟尘危害，同时深化底层对教会与教士的依赖。",
-      "compact": "由教会修会与善堂承建济贫病房，财政耗费较省，为穷人施医减疫并增强教士在民间的威望",
-      "scene_anchors": ["修女巡查的长条大病房", "教会善堂煎药铜锅", "慈善理事会捐款碑", "免费发药竹牌号"]
+      "operator": "宗教善堂医师、慈善医护与慈善理事会义诊病房",
+      "operator_ctx": "{REL_HEALTH_OPERATOR}",
+      "mechanism": "依托宗教善产、富商捐款与国家少量补贴开办慈善医院，行政花费较省；为穷苦病患提供基础包扎、汤药、产科与防疫隔离，有效压低贫民夭折与烟尘危害，同时深化底层对宗教善堂与神职的依赖。",
+      "mechanism_ctx": "依托{REL_CHARITY}并辅以民间捐助与国家少量补贴开办慈善医护，行政花费较省；为穷苦病患提供基础包扎、汤药、产科与防疫隔离，有效压低贫民夭折与烟尘危害，同时深化底层对{REL_CLERGY}的依赖。",
+      "compact": "由宗教善堂与慈善会承建济贫病房，财政耗费较省，为穷人施医减疫并增强神职在民间的威望",
+      "compact_ctx": "由{REL_HEALTH_OPERATOR}承建济贫施医，财政耗费较省，为穷人施医减疫并增强{REL_CLERGY}在民间的威望",
+      "scene_anchors": ["慈善医护巡查的长条病房", "善堂煎药铜锅", "慈善理事会捐款碑", "免费发药竹牌号"],
+      "scene_anchors_ctx": "{REL_HEALTH_ANCHORS}"
     },
     "law_private_health_insurance": {
       "institution": "institution_health_system",
@@ -384,7 +407,8 @@
   },
   "institution_levels": {
     "institution_social_security": {
-      "0": "当前无国家常设社保衙门，救济全由宗亲、教区施粥与民间慈善承托。",
+      "0": "当前无国家常设社保衙门，救济全由宗亲、善堂施粥与民间慈善承托。",
+      "0_ctx": "当前无国家常设社保衙门，救济全由宗亲、{REL_WELFARE_CHARITY}与民间慈善承托。",
       "1": "投入尚处起步：仅首都与少数大商埠设寥寥数处救济局或济贫院，经费捉襟见肘、核查严苛，广大乡镇与矿区难见官府救济员，救济仅够免于冻饿。",
       "2": "投入覆及主要城镇：各省会与工业市镇常驻救济委员与核账书吏，按季造册发款，能兜住短期失业工匠家庭，偏远农乡申领仍须奔波县城。",
       "3": "投入趋于县郡常态化：覆盖全国绝大多数县郡与工矿重镇，救济名册与户籍税务互核，社保成为财政固定大宗，每月初出纳窗口排起领款长队，失业震荡明显缓和。",
@@ -409,7 +433,7 @@
     },
     "institution_schools": {
       "0": "当前无国家常设教育官署，读书识字全凭家境延师、民间私塾或作坊带徒。",
-      "1": "学务尚处样板起步：仅首都与少数省城办起示范学堂或零星教区班，师资奇缺、几名孩童共翻一本旧课本，绝大多数农工子弟仍早早下地进厂。",
+      "1": "学务尚处样板起步：仅首都与少数省城办起示范学堂或零星蒙学班，师资奇缺、几名孩童共翻一本旧课本，绝大多数农工子弟仍早早下地进厂。",
       "2": "学务覆及主要城镇：大中城市各街区建成固定校舍与挂牌学监，市民、熟练工与殷实农户子弟普遍读完初级读写算，偏远乡村校舍尚稀且农忙出勤波动明显。",
       "3": "学务在县乡连片成网：全国县城与较大乡镇皆设学区并派驻专职教员，课本、黑板与期考走上正轨，青年劳工识字比例大幅攀升，教化同化或改宗在年轻一代肉眼可见。",
       "4": "学务迈向全面深耕：除极偏僻山区外，适龄孩童入学成常态，分龄分班与算术自然常识齐备，学务督学与课本印刷开销浩大，工厂不愁招到识图算账的技工文员。",
@@ -417,6 +441,7 @@
     },
     "institution_health_system": {
       "0": "当前无国家常设医卫官署，治病防疫全靠私人医师、街角药铺与民间善堂自理。",
+      "0_ctx": "当前无国家常设医卫官署，治病防疫全靠私人医师、街角药铺与{REL_NO_HEALTH_CHARITY}自理。",
       "1": "医卫尚处疫区急救起步：仅首都、大港与海运检疫站设少量病房与种痘点，逢烈疫方搭临时隔离棚，广大工矿区与乡镇依旧缺医少药。",
       "2": "医卫建成省城医院网：主要城市与工业枢纽建起正规综合病房、产科与检疫官，牛痘接种与净水宣导在城区推开，急性烈疫势头趋缓，乡间仍多赖赤脚郎中与游方药商。",
       "3": "医卫实现市镇诊所常态化：各县市普设医院或签约诊所，公卫督察开始整顿屠宰场、污水沟与厂区粉尘，寻常伤病可得近代医治，婴幼儿成活率显著抬升。",
@@ -467,7 +492,7 @@
     "law_colonial_administration": {"group": "governance", "name": "殖民政府", "compact": "不具独立主权，由宗主国委派总督代行治权，财政与商贸大计听命于宗主国"},
     "law_presidential_republic": {"group": "governance", "name": "总统共和制", "compact": "主权在民，民选总统兼任国家元首与最高行政长官，按宪制与议会分权制衡"},
     "law_parliamentary_republic": {"group": "governance", "name": "议会共和制", "compact": "主权在民，议会居国政中心，内阁由议会多数席位产生并对议会负责，执政随党派联盟更迭"},
-    "law_theocracy": {"group": "governance", "name": "神权制", "compact": "教门尊长即为国家元首，政权与教权合而为一，国政兴废与律令悉以教法为纲"},
+    "law_theocracy": {"group": "governance", "name": "神权制", "compact": "教门尊长即为国家元首，政权与教权合而为一，国政兴废与律令悉以教法为纲", "compact_ctx": "奉{REL_NAME}尊长（{REL_CLERGY}）为国家元首，政教合而为一并依托{REL_ORG}理政，国政兴废与律令悉以{REL_CANON}为纲"},
     "law_council_republic": {"group": "governance", "name": "委员会共和制", "compact": "政权归劳动平民，由各级工农代表委员会合议执政，工会与劳动阶层居国家政治核心"},
     "law_corporate_state": {"group": "governance", "name": "法团国家", "compact": "以国家统合的职业行业团体为治理骨架，强令劳资各界在国家纪纲下协同运作"},
 
@@ -486,21 +511,21 @@
     "law_anarchy": {"group": "voting", "name": "无政府", "compact": "废除常设中央政府与官僚选举，日常公共事务由基层村社与工坊自由公议自治"},
     "law_single_party_state": {"group": "voting", "name": "一党制国家", "compact": "选举依期举行但参选候选人悉由唯一合法执政党提出，党务与国家行政紧密一体"},
 
-    "law_subjecthood": {"group": "citizenship", "name": "臣民身份", "compact": "以效忠君主为臣民纽带，不强立单一国族同化，各族依旧俗自治而主体文化仍居尊位"},
-    "law_ethnostate": {"group": "citizenship", "name": "族裔国家", "compact": "仅主体族裔享有完整公民身份与权利，其余各族纵然世居境内、操同一言语亦受严厉排斥"},
-    "law_national_supremacy": {"group": "citizenship", "name": "民族至上", "compact": "主体民族及同血统同语言的近源族群获接纳，其余异族在参政、就职与待遇上皆受排斥"},
-    "law_racial_segregation": {"group": "citizenship", "name": "种族隔离", "compact": "公民是否被接纳以肤色为界，相同肤色受到接纳，长相不似本国人则受到歧视"},
-    "law_cultural_exclusion": {"group": "citizenship", "name": "文化排斥", "compact": "凡与主体文化共有语言传统或血统源流之一的族群即获一定接纳，全无共源者受压制"},
+    "law_subjecthood": {"group": "citizenship", "name": "臣民身份", "compact": "以效忠君主为臣民纽带，不强立单一国族同化，各族依旧俗自治而主体文化仍居尊位", "compact_ctx": "以效忠君主为臣民纽带，不强立单一国族同化，各族依旧俗自治而主体民族{PRIMARY_CULTURES}仍居尊位"},
+    "law_ethnostate": {"group": "citizenship", "name": "族裔国家", "compact": "仅主体族裔享有完整公民身份与权利，其余各族纵然世居境内、操同一言语亦受严厉排斥", "compact_ctx": "仅主体民族{PRIMARY_CULTURES}享有完整公民身份与权利，其余各族纵然世居境内、{ETHNOSTATE_LANG_CLAUSE}亦受严厉排斥"},
+    "law_national_supremacy": {"group": "citizenship", "name": "民族至上", "compact": "主体民族及同血统同语言的近源族群获接纳，其余异族在参政、就职与待遇上皆受排斥", "compact_ctx": "主体民族{PRIMARY_CULTURES}及{NAT_SUP_NEAR_CLAUSE}获接纳，其余异族在参政、就职与待遇上皆受排斥"},
+    "law_racial_segregation": {"group": "citizenship", "name": "种族隔离", "compact": "公民是否被接纳以肤色为界，相同肤色受到接纳，长相不似本国人则受到歧视", "compact_ctx": "{RACIAL_BOUNDARY}，同源者获公民接纳，其余异源族群受歧视"},
+    "law_cultural_exclusion": {"group": "citizenship", "name": "文化排斥", "compact": "凡与主体文化共有语言传统或血统源流之一的族群即获一定接纳，全无共源者受压制", "compact_ctx": "凡与主体民族{PRIMARY_CULTURES}{CULT_EXCL_CLAUSE}即获一定接纳，全无共源者受压制"},
     "law_multicultural": {"group": "citizenship", "name": "文化多元", "compact": "各族裔文化在法律面前一律平等接纳，出身与母语无碍参政、任官与日常生计"},
-    "law_official_nationality": {"group": "citizenship", "name": "官方民族性", "compact": "以主体民族为皇权正统典范，强力鼓动同源异族同化归附，殊俗异族仍受制度差别对待"},
+    "law_official_nationality": {"group": "citizenship", "name": "官方民族性", "compact": "以主体民族为皇权正统典范，强力鼓动同源异族同化归附，殊俗异族仍受制度差别对待", "compact_ctx": "以主体民族{PRIMARY_CULTURES}为皇权正统典范，强力鼓动同源异族同化归附，殊俗异族仍受制度差别对待"},
 
-    "law_state_religion": {"group": "church", "name": "国教", "compact": "法定单一国教，教会与国家紧密绑定，国教信徒享制度优待，其余异教信徒在公共生活与晋升中受压制"},
-    "law_millet_system": {"group": "church", "name": "米勒特制", "compact": "以伊斯兰为国教，同时准许境内有经异教各立自治教团自理婚丧教务，纳赋守法而不强迫改宗"},
-    "law_people_of_the_book": {"group": "church", "name": "有经人", "compact": "以教法立国，准许犹太教与基督教等有经人自治教务、免服兵役并缴纳宗教赋税，其余教派不享此例"},
-    "law_caesaropapism": {"group": "church", "name": "普世政教合一", "compact": "国教教会直接编为国家官署，神职任免尽听君命，国教至尊而异教信徒承受制度压制"},
-    "law_freedom_of_conscience": {"group": "church", "name": "信仰自由", "compact": "仍奉传统国教为主流，同时宽容同源教派合法礼拜并行，唯异源宗教信徒略受差别限制"},
+    "law_state_religion": {"group": "church", "name": "国教", "compact": "法定单一国教，官方宗教体系与国家紧密绑定，国教信徒享制度优待，其余异教信徒在公共生活与晋升中受压制", "compact_ctx": "法定以{REL_NAME}为单一国教，{REL_ORG}与国家紧密绑定，{REL_BELIEVER}在公共生活与晋升中享制度优待，其余{REL_OTHER}受压制"},
+    "law_millet_system": {"group": "church", "name": "米勒特制", "compact": "以伊斯兰为国教，同时准许境内有经异教各立自治教团自理婚丧教务，纳赋守法而不强迫改宗", "compact_ctx": "以{REL_NAME}为国教，同时准许境内有经异教各立自治教团自理婚丧教务，纳赋守法而不强迫改宗"},
+    "law_people_of_the_book": {"group": "church", "name": "有经人", "compact": "以教法立国，准许犹太教与基督教等有经人自治教务、免服兵役并缴纳宗教赋税，其余教派不享此例", "compact_ctx": "以{REL_NAME}教法立国，准许犹太教与基督教等有经人自治教务、免服兵役并缴纳宗教赋税，其余教派不享此例"},
+    "law_caesaropapism": {"group": "church", "name": "普世政教合一", "compact": "国教教团直接编为国家官署，神职任免尽听君命，国教至尊而异教信徒承受制度压制", "compact_ctx": "将{REL_ORG}直接编为国家官署，{REL_CLERGY}任免尽听君命，奉{REL_NAME}为至尊而{REL_OTHER}承受制度压制"},
+    "law_freedom_of_conscience": {"group": "church", "name": "信仰自由", "compact": "仍奉传统国教为主流，同时宽容同源教派合法礼拜并行，唯异源宗教信徒略受差别限制", "compact_ctx": "仍奉{REL_NAME}为官方主流，同时宽容同源教派合法礼拜并行，唯异源宗教信徒略受差别限制"},
     "law_total_separation": {"group": "church", "name": "完全分离", "compact": "政教彻底分家，国家不崇不抑任何宗教，各教信徒与无神论者在国法面前一律平等"},
-    "law_state_atheism": {"group": "church", "name": "国家无神论", "compact": "以无神论为官方立国立场，排斥教会干预公共事务，无神论者获宗教完全接纳而宗教信徒遭受歧视"},
+    "law_state_atheism": {"group": "church", "name": "国家无神论", "compact": "以无神论为官方立国立场，排斥宗教团体干预公共事务，无神论者获宗教完全接纳而宗教信徒遭受歧视"},
 
     "law_hereditary_bureaucrats": {
       "group": "bureaucracy",
@@ -662,7 +687,7 @@
     "law_womens_suffrage": {"group": "women", "name": "妇女选举权", "compact": "女性既可全面投身职场又依法享有与男性平等的选举投票权，标志近代两性平权步入新纪元"},
 
     "law_no_migration_controls": {"group": "migration", "name": "无移民控制", "compact": "国境对人口进出敞开无阻，无论何种族群信仰皆可自由迁入谋生或远赴海外，口岸与新辟省区移民流动极活"},
-    "law_migration_controls": {"group": "migration", "name": "移民控制", "compact": "口岸按文化与宗教接纳度筛查跨国移民，受本国法律接纳的族群可获准迁入，其余异族则被挡在国门之外"},
+    "law_migration_controls": {"group": "migration", "name": "移民控制", "compact": "口岸按文化与宗教接纳度筛查跨国移民，受本国法律接纳的族群可获准迁入，其余异族则被挡在国门之外", "compact_ctx": "口岸按{MIGRATION_FILTER}接纳度筛查跨国移民，受本国法律接纳的族群可获准迁入，其余异族则被挡在国门之外"},
     "law_closed_borders": {"group": "migration", "name": "关闭边境", "compact": "国境全面封控人口迁徙，既拒外来移民入境，也严控本国百姓出洋外迁与跨州流动"},
 
     "law_slavery_banned": {"group": "slavery", "name": "禁止蓄奴", "compact": "蓄奴与人口买卖在全境明文废绝，一切劳作均须以自由雇佣或自耕形式进行"},

@@ -949,7 +949,7 @@ def _facts_front(m, data):
         if sup:
             lines.append("- 战争支持：" + "；".join(sup) + "。")
     lines.extend(_law_guide.render_law_group_lines(
-        data["active_laws"], ("army", "navy"), prefix=""))
+        data["active_laws"], ("army", "navy"), prefix="", ctx=data))
     return "\n".join(lines)
 
 
@@ -1404,13 +1404,13 @@ def _facts_decrees(m, data):
         lines.append(coup_line)
     if data.get("laws_enacted"):
         lines.append("本年新施行法律：" + "；".join(
-            _law_guide.render_law_note(str(x)) for x in data["laws_enacted"]))
+            _law_guide.render_law_note(str(x), ctx=data) for x in data["laws_enacted"]))
     if data.get("laws_repealed"):
         lines.append("本年废除法律：" + "；".join(
-            _law_guide.render_law_note(str(x)) for x in data["laws_repealed"]))
+            _law_guide.render_law_note(str(x), ctx=data) for x in data["laws_repealed"]))
     if data.get("laws_in_progress"):
         lines.append("立法进行中：" + "；".join(
-            f"{_law_guide.render_law_note(str(x.get('law')))}（{x.get('phase_zh') or '进行中'}）"
+            f"{_law_guide.render_law_note(str(x.get('law')), ctx=data)}（{x.get('phase_zh') or '进行中'}）"
             for x in data["laws_in_progress"][:4]))
     ruler = m.get("ruler") or {}
     if ruler.get("activity"):
