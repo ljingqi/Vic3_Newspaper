@@ -902,6 +902,80 @@ def test_civil_war_wartime_name_cache():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def test_famine_duration_integration():
+    """饥荒持续时长提取、格式化及多板块 (头版/社会/访谈/来信) 接入校验。"""
+    import json
+    import journal_save as js
+    check(js._v3_days_between("1848.7.16", "1849.1.1") == 169, "V3 日差 1848.7.16->1849.1.1 应为 169")
+    check(js._v3_days_between("1848.2.12", "1849.1.1") == 323, "V3 日差 1848.2.12->1849.1.1 应为 323")
+    check(js._format_famine_duration_zh(10) == "约10天", "短饥荒天数格式化")
+    check(js._format_famine_duration_zh(28) == "约4周", "数周饥荒格式化")
+    check(js._format_famine_duration_zh(169) == "约5个半月", "5个半月饥荒格式化")
+    check(js._format_famine_duration_zh(323) == "约10个半月", "10个半月饥荒格式化")
+    check(js._format_famine_duration_zh(430) == "约1年2个月", "跨年饥荒格式化")
+    check(js._format_famine_duration_zh(True) == "", "bool 防御返回空串")
+
+    fake_melt = json.dumps({
+        "meta_data": {"game_date": "1849.1.1"},
+        "famine_manager": {
+            "database": {
+                "1": {"start_date": "1848.7.16", "state": 776, "num_births": -0.04432, "num_deaths": 0.05371},
+                "2": "none",
+                "3": {"start_date": "1848.2.12", "state": 780, "num_births": -0.02055, "num_deaths": 0.02331},
+                "4": {"start_date": "1840.1.1", "state": 999, "num_births": -0.1, "num_deaths": 0.1},
+            }
+        }
+    }).encode("utf-8")
+    pops_idx = {
+        776: [
+            {"workforce": 1000, "dependents": 3000, "food_security": {"value": 0.05}},
+            {"workforce": 500, "dependents": 500, "food_security": {"value": 0.30}},
+        ],
+        780: [
+            {"workforce": 500, "dependents": 500, "food_security": {"value": 0.10}},
+            {"workforce": 500, "dependents": 500, "food_security": {"value": 0.80}},
+        ],
+    }
+    class _FakeCtx:
+        def state_object(self, sid): return {"incorporation": 1.0}
+        def state_zh(self, sid): return {776: "祖鲁兰", 780: "外奥兰治"}.get(sid)
+        def state_region_key(self, sid): return {776: "STATE_ZULULAND", 780: "STATE_VRYSTAAT"}.get(sid)
+
+    fams, fmap = js._extract_famines(fake_melt, [776, 780], ctx=_FakeCtx(),
+                                      pops_index=pops_idx, save_date="1849.1.1", govt_key="gov_monarchy")
+    check(len(fams) == 2 and fams[0]["state_id"] == 776 and fams[0]["deaths"] == 5371, f"饥荒按死亡排序错误: {fams}")
+    check(fmap["776"]["missed_births"] == 4432 and fmap["776"]["severe_pct"] == 80.0 and fmap["776"]["starving_pct"] == 100.0,
+          f"祖鲁兰饥荒占比/少生异常: {fmap.get('776')}")
+    check(fmap["780"]["duration_days"] == 323 and fmap["780"]["duration_zh"] == "约10个半月",
+          f"外奥兰治时长异常: {fmap.get('780')}")
+
+    fake_data = {
+        "player": "祖鲁", "capital": "乌伦迪", "govt": "君主国", "date": "1849.5.1", "year": 1849,
+        "gdp": 5000000, "pop": 1000000, "sol": 5.0, "literacy": "20%",
+        "famines": fams,
+        "states": [{"id": 776, "name": "祖鲁兰", "region": "STATE_ZULULAND"},
+                   {"id": 780, "name": "外奥兰治", "region": "STATE_VRYSTAAT"}],
+        "family_interview": {
+            "location": 776, "region_name": "祖鲁兰", "region_key": "STATE_ZULULAND",
+            "division": "省", "pop_type": "peasants", "sol": 2, "food_security": "severe_starvation",
+        },
+        "top_sol_peer": {
+            "location": 776, "region_name": "祖鲁兰", "region_key": "STATE_ZULULAND",
+            "division": "省", "pop_type": "aristocrats", "sol": 20, "food_security": "secured",
+        },
+    }
+    ov = journal.render_overview(fake_data)
+    check("国家饥荒警讯" in ov and "约10个半月" in ov and "7,702" in ov, f"头版缺饥荒摘要: {ov}")
+    soc = journal.render_society(fake_data)
+    check("【各州饥荒与灾情】" in soc and "祖鲁兰：自1848年7月起陷入饥荒，已持续约5个半月" in soc, f"社会缺饥荒明细: {soc}")
+    fam_txt = journal.render_family(fake_data)
+    check("所在省自1848年7月起陷入饥荒，已持续约5个半月" in fam_txt, f"访谈缺饥荒时长附注: {fam_txt}")
+    peer_txt = journal.render_peer(fake_data)
+    check("当地灾情：所在省自1848年7月起正值饥荒，已持续约5个半月" in peer_txt, f"富室访谈缺当地灾情: {peer_txt}")
+    let_txt = journal.render_letters(fake_data)
+    check("祖鲁兰正遭受饥荒" in let_txt and "约5个半月" in let_txt, f"读者来信未优先写入饥荒: {let_txt}")
+
+
 def main():
     for fn in (test_empty_diplo, test_section_header_once, test_full_name_dedup,
                test_history_table, test_ownership_skip, test_migration_lines,
@@ -922,7 +996,8 @@ def main():
                test_mapi_state_local_prices,
                test_macro_wan_formatting,
                test_marginal_ig_and_pop_fuzzy_quantifiers,
-               test_civil_war_wartime_name_cache):
+               test_civil_war_wartime_name_cache,
+               test_famine_duration_integration):
         print(f"[{fn.__name__}]")
         fn()
     if FAIL:

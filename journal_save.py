@@ -4536,6 +4536,160 @@ def _harvest_conditions_for(data, region_key):
                 types.append(t)
     return types
 
+
+_V3_MONTH_DAYS = (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+
+
+def _v3_days_between(start_date, end_date):
+    """计算两个 V3 日期 ('Y.M.D' / 'Y.M.D.H') 之间的天数 (V3 365天无闰年历法); 无效返回 None。"""
+    s = _parse_v3_ymd(start_date)
+    e = _parse_v3_ymd(end_date)
+    if not s or not e:
+        return None
+    def _ord(ymd):
+        y, m, d = ymd
+        m = max(1, min(12, m))
+        d = max(1, min(_V3_MONTH_DAYS[m - 1], d))
+        return y * 365 + sum(_V3_MONTH_DAYS[:m - 1]) + d
+    return max(0, _ord(e) - _ord(s))
+
+
+def _format_famine_duration_zh(days):
+    """饥荒持续天数 → 自然中文时长 (对齐游戏 FAMINE_DESC 观感)。"""
+    if not isinstance(days, (int, float)) or isinstance(days, bool) or not math.isfinite(days) or days < 0:
+        return ""
+    d = int(round(days))
+    if d < 14:
+        return f"约{max(1, d)}天"
+    if d < 45:
+        return f"约{max(2, int(round(d / 7.0)))}周"
+    if d < 350:
+        half_m = max(2, int(round(d / 15.2)))
+        whole, rem = divmod(half_m, 2)
+        if whole >= 12:
+            return "约1年"
+        return f"约{whole}个半月" if rem else f"约{whole}个月"
+    years = d // 365
+    rem_m = int(round((d % 365) / 30.4))
+    if rem_m >= 12:
+        years += 1
+        rem_m = 0
+    if years <= 0:
+        years = 1
+        rem_m = 0
+    return f"约{years}年{rem_m}个月" if rem_m >= 1 else f"约{years}年"
+
+
+def _extract_famines(data, state_ids, ctx=None, pops_index=None, save_date=None,
+                     govt_key=None):
+    """从存档顶层 famine_manager.database 提取玩家各州的活跃饥荒记录。
+
+    返回 (famines_list, famine_by_state):
+      famines_list   : 按死亡数与持续天数降序排列的州级饥荒列表
+      famine_by_state: {str(state_id): record} 映射, 供州情速写与食谱层 O(1) 查询
+    字段: state_id, name, region_key, division, start_date, start_ym, start_zh,
+          duration_days, duration_zh, deaths, missed_births,
+          starving_pct, mild_pct, severe_pct, severe_pop, total_pop。
+    """
+    if not data or not state_ids:
+        return [], {}
+    idx = data.find(b'"famine_manager"')
+    if idx < 0:
+        return [], {}
+    ob = data.find(b'{', idx)
+    raw, _end = extract_json_object(data, ob)
+    if not raw:
+        return [], {}
+    try:
+        mgr = json.loads(raw)
+    except Exception:
+        return [], {}
+    db = mgr.get("database") if isinstance(mgr, dict) else None
+    if not isinstance(db, dict):
+        return [], {}
+    sids_set = {int(s) for s in state_ids if isinstance(s, int) and not isinstance(s, bool)}
+    if not sids_set:
+        return [], {}
+    if not save_date:
+        save_date = _extract_save_date_fast(data)
+
+    by_state = {}
+    for v in db.values():
+        if not isinstance(v, dict):
+            continue
+        sid = v.get("state")
+        if not isinstance(sid, int) or isinstance(sid, bool) or sid not in sids_set:
+            continue
+        start_norm = _norm_v3_date(v.get("start_date"))
+        ymd = _parse_v3_ymd(start_norm) if start_norm else None
+        start_ym = f"{ymd[0]}年{ymd[1]}月" if ymd else ""
+        start_zh = f"{ymd[0]}年{ymd[1]}月{ymd[2]}日" if ymd else ""
+        dur_days = _v3_days_between(start_norm, save_date) if (start_norm and save_date) else None
+        dur_zh = _format_famine_duration_zh(dur_days) if dur_days is not None else ""
+
+        nd_raw = v.get("num_deaths")
+        nb_raw = v.get("num_births")
+        deaths = (int(round(max(0.0, float(nd_raw)) * _POP_SCALE))
+                  if isinstance(nd_raw, (int, float)) and not isinstance(nd_raw, bool)
+                  and math.isfinite(nd_raw) else 0)
+        missed_births = (int(round(abs(float(nb_raw)) * _POP_SCALE))
+                         if isinstance(nb_raw, (int, float)) and not isinstance(nb_raw, bool)
+                         and math.isfinite(nb_raw) else 0)
+
+        sobj = ctx.state_object(sid) if ctx is not None else _state_object(data, sid)
+        name = (ctx.state_zh(sid) if ctx is not None else _state_zh_cached(data, sid)) or f"州{sid}"
+        region_key = (ctx.state_region_key(sid) if ctx is not None else _state_region_key(data, sid))
+        incorp = sobj.get("incorporation") if isinstance(sobj, dict) else None
+        if incorp is None and isinstance(sobj, dict):
+            incorp = 0.0
+        div = _state_division(incorp, govt_key)
+
+        tot_pop = mild_pop = severe_pop = 0
+        plist = (pops_index or {}).get(sid) or []
+        for p in plist:
+            if not isinstance(p, dict):
+                continue
+            n_p = (p.get("workforce") or 0) + (p.get("dependents") or 0)
+            if n_p <= 0:
+                continue
+            tot_pop += n_p
+            fst = _food_security_state(p.get("food_security"))
+            if fst == "severe_starvation":
+                severe_pop += n_p
+            elif fst == "starvation":
+                mild_pop += n_p
+        starving_pct = round((mild_pop + severe_pop) / tot_pop * 100.0, 1) if tot_pop > 0 else None
+        mild_pct = round(mild_pop / tot_pop * 100.0, 1) if tot_pop > 0 else None
+        severe_pct = round(severe_pop / tot_pop * 100.0, 1) if tot_pop > 0 else None
+
+        rec = {
+            "state_id": sid,
+            "name": name,
+            "region_key": region_key,
+            "division": div,
+            "start_date": start_norm,
+            "start_ym": start_ym,
+            "start_zh": start_zh,
+            "duration_days": dur_days,
+            "duration_zh": dur_zh,
+            "deaths": deaths,
+            "missed_births": missed_births,
+            "starving_pct": starving_pct,
+            "mild_pct": mild_pct,
+            "severe_pct": severe_pct,
+            "severe_pop": severe_pop,
+            "total_pop": tot_pop,
+        }
+        prev = by_state.get(str(sid))
+        if prev is None or (rec["deaths"], rec["duration_days"] or 0) > (prev["deaths"], prev["duration_days"] or 0):
+            by_state[str(sid)] = rec
+
+    famines = sorted(
+        by_state.values(),
+        key=lambda r: (-(r.get("deaths") or 0), -(r.get("duration_days") or 0), -(r.get("severe_pct") or 0.0)),
+    )
+    return famines, by_state
+
 # 利益集团支持数组的槽位顺序：与游戏内 8 大利益集团类型一致（存档按此顺序存储）
 IG_TYPE_ORDER = [
     "ig_armed_forces", "ig_devout", "ig_industrialists", "ig_intelligentsia",
@@ -21494,6 +21648,7 @@ def build_journal_data(snap):
     data["fiscal"] = snap.get("fiscal")
     data["bankruptcy"] = snap.get("bankruptcy")
     data["coup"] = snap.get("coup")
+    data["famines"] = snap.get("famines") or []
     data["partner_bankruptcies"] = snap.get("partner_bankruptcies") or []
     # 对外贸易: 当年各州进出口的商品占比与出超/入超 (封档总评贸易段用)
     data["trade"] = snap.get("trade")
@@ -21731,6 +21886,11 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     snap["interest_groups"] = _extract_interest_groups(melted, cid, chars=chars)
     snap["coup"] = _extract_country_coup(
         country, interest_groups=snap["interest_groups"], save_date=_save_date)
+    _fam_list, _fam_map = _extract_famines(
+        melted, state_ids, ctx=ctx, pops_index=pops_index,
+        save_date=_save_date, govt_key=snap.get("govt"))
+    snap["famines"] = _fam_list
+    snap["famine_by_state"] = _fam_map
     snap["election"] = _extract_election(melted, cid, snap["interest_groups"])
     # 外交关系与列强、政治运动均提前到元首活动拼装之前, 确保接见使节/危机处置拿到完整数据
     snap["powers"] = _extract_powers(melted, names, index=index, gp_ids=gp_ids,
@@ -24391,6 +24551,26 @@ def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
             dphrase = _STATE_DEVASTATION_PHRASES.get(dev_band, "")
             lines.append(f"- {div}情·荒废：{dphrase}，荒废度{dev_band}。"
                          if dphrase else f"- {div}情·荒废：荒废度{dev_band}。")
+    # 饥荒: 来自存档 famine_manager (含开始日期/持续时长/致死与饥饿占比)
+    _fam = (snap.get("famine_by_state") or {}).get(str(sid))
+    if isinstance(_fam, dict):
+        _f_bits = []
+        if _fam.get("start_ym") and _fam.get("duration_zh"):
+            _f_bits.append(f"{state_zh}自{_fam['start_ym']}起爆发饥荒，已持续{_fam['duration_zh']}")
+        elif _fam.get("duration_zh"):
+            _f_bits.append(f"{state_zh}正值饥荒，已持续{_fam['duration_zh']}")
+        else:
+            _f_bits.append(f"{state_zh}正遭受饥荒")
+        if (_fam.get("deaths") or 0) > 0:
+            _f_bits.append(f"累计饿死约{_fam['deaths']:,}人")
+        if (_fam.get("missed_births") or 0) >= 100:
+            _f_bits.append(f"约{_fam['missed_births']:,}人未按预计出生")
+        if isinstance(_fam.get("starving_pct"), (int, float)):
+            _sp_txt = f"当地约{_fam['starving_pct']:.1f}%民众挨饿"
+            if isinstance(_fam.get("severe_pct"), (int, float)) and _fam["severe_pct"] > 0:
+                _sp_txt += f"（其中严重饥饿占{_fam['severe_pct']:.1f}%）"
+            _f_bits.append(_sp_txt)
+        lines.append(f"- {div}情·饥荒：{'，'.join(_f_bits)}。")
     urban_lv = infra_f["urban_lv"]
     hubs = _hub_names(sobj) or []
     tram_txt = infra_f["tram_txt"]
@@ -24427,6 +24607,12 @@ def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
     _dev_f = (sobj or {}).get("devastation")
     facts["devastation"] = (round(float(_dev_f), 2)
                             if isinstance(_dev_f, (int, float)) else 0.0)
+    _fam_f = (snap.get("famine_by_state") or {}).get(str(sid))
+    facts["famine_active"] = isinstance(_fam_f, dict)
+    facts["famine_days"] = int(_fam_f.get("duration_days") or 0) if isinstance(_fam_f, dict) else 0
+    facts["famine_severe_pct"] = (round(float(_fam_f.get("severe_pct") or 0.0), 1)
+                                  if isinstance(_fam_f, dict) else 0.0)
+    facts["famine_deaths"] = int(_fam_f.get("deaths") or 0) if isinstance(_fam_f, dict) else 0
     return {"state": state_zh, "sid": sid, "lines": lines, "facts": facts}
 
 
@@ -26017,11 +26203,17 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None,
                     continue
                 _f = _state_infra_facts(_sobj, _sid, _bys, _bmap, _objs)
                 _dv = _sobj.get("devastation")
+                _fm = (snap.get("famine_by_state") or {}).get(str(_sid))
                 snap["state_facts"][str(_sid)] = {
                     **{k: _f[k] for k in ("road_key", "sat_key", "rail_key",
                                           "urban_lv", "tram")},
                     "devastation": (round(float(_dv), 2)
                                     if isinstance(_dv, (int, float)) else 0.0),
+                    "famine_active": isinstance(_fm, dict),
+                    "famine_days": int(_fm.get("duration_days") or 0) if isinstance(_fm, dict) else 0,
+                    "famine_severe_pct": (round(float(_fm.get("severe_pct") or 0.0), 1)
+                                          if isinstance(_fm, dict) else 0.0),
+                    "famine_deaths": int(_fm.get("deaths") or 0) if isinstance(_fm, dict) else 0,
                 }
         except Exception:
             snap["state_facts"] = {}
@@ -26160,7 +26352,7 @@ def _snapshot_cache_path(journal_dir, folder, year):
 MAGAZINE_DATA_CACHE_VERSION = 9
 _MAGAZINE_DATA_KEYS = ("country_id", "year", "save_date", "wars",
                        "last_year_wars", "prev_year_wars", "war_goals",
-                       "epidemic")
+                       "epidemic", "famines", "famine_by_state")
 
 
 def _magazine_data_cache_path(session_dir, year):
