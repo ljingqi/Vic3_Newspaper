@@ -5093,11 +5093,12 @@ def _famine_overview_line(data):
     longest = max(famines, key=lambda f: (f.get("duration_days") or 0, f.get("deaths") or 0))
     worst_sev = max(famines, key=lambda f: (f.get("severe_pct") or 0.0, f.get("deaths") or 0))
     bits = [f"全国当前有{n}个地区正遭受饥荒"]
-    if tot_deaths > 0:
-        d_txt = f"累计导致约{tot_deaths:,}人饿死"
-        if tot_missed >= 100:
-            d_txt += f"、约{tot_missed:,}人未按预计出生"
-        bits.append(d_txt)
+    if tot_deaths > 0 and tot_missed >= 100:
+        bits.append(f"累计导致约{tot_deaths:,}人饿死、约{tot_missed:,}人未按预计出生")
+    elif tot_deaths > 0:
+        bits.append(f"累计导致约{tot_deaths:,}人饿死")
+    elif tot_missed >= 100:
+        bits.append(f"累计导致约{tot_missed:,}人未按预计出生")
     if longest.get("name") and longest.get("duration_zh"):
         s_ym = longest.get("start_ym")
         span = f"自{s_ym}起，已持续{longest['duration_zh']}" if s_ym else f"已持续{longest['duration_zh']}"
@@ -5172,43 +5173,51 @@ def _food_crisis_extreme_prob(sol=None, dev_v=0.0, famine_days=0, famine_severe_
     return 0.12
 
 
+def _safe_nonneg_int(val, default=0):
+    if isinstance(val, bool) or val is None:
+        return default
+    if isinstance(val, (int, float)):
+        return max(0, int(val)) if math.isfinite(val) else default
+    if isinstance(val, str) and val.strip().isdigit():
+        return int(val.strip())
+    return default
+
+
 def _society_famine_extreme_rumor(famine_rec, data, extreme_enabled=None):
     """重度/长期饥荒州在「社会」板块的坊间极端惨闻通道 (同样严格受 food_crisis_extreme_enabled 总闸控制)。"""
     if not isinstance(famine_rec, dict) or not isinstance(data, dict):
         return ""
+    try:
+        cfg = load_config()
+    except Exception:
+        cfg = {}
     if extreme_enabled is None:
-        try:
-            cfg = load_config()
-            extreme_enabled = bool(cfg.get("food_crisis_extreme_enabled", True))
-            salt = str(cfg.get("food_flavor_salt") or "")
-        except Exception:
-            extreme_enabled = True
-            salt = ""
-    else:
-        try:
-            salt = str(load_config().get("food_flavor_salt") or "")
-        except Exception:
-            salt = ""
+        extreme_enabled = bool(cfg.get("food_crisis_extreme_enabled", True))
     if not bool(extreme_enabled):
         return ""
-    dur_days = famine_rec.get("duration_days")
-    sev_pct = famine_rec.get("severe_pct")
-    deaths = famine_rec.get("deaths") or 0
-    fd = (int(dur_days) if isinstance(dur_days, (int, float)) and not isinstance(dur_days, bool)
-          and math.isfinite(dur_days) else 0)
-    fsp = (float(sev_pct) if isinstance(sev_pct, (int, float)) and not isinstance(sev_pct, bool)
-           and math.isfinite(sev_pct) else 0.0)
-    if not (fd >= 150 or fsp >= 45.0 or (isinstance(deaths, (int, float)) and deaths >= 3000)):
+    salt = str(cfg.get("food_flavor_salt") or "")
+    fd = _safe_nonneg_int(famine_rec.get("duration_days"), 0)
+    raw_sp = famine_rec.get("severe_pct")
+    fsp = (max(0.0, float(raw_sp))
+           if isinstance(raw_sp, (int, float)) and not isinstance(raw_sp, bool)
+           and math.isfinite(raw_sp) else 0.0)
+    deaths = _safe_nonneg_int(famine_rec.get("deaths"), 0)
+    if not (fd >= 150 or fsp >= 45.0 or deaths >= 3000):
         return ""
     year = data.get("year")
-    year_v = year if isinstance(year, (int, float)) and not isinstance(year, bool) else 9999
+    year_v = (int(year) if isinstance(year, (int, float)) and not isinstance(year, bool)
+              and math.isfinite(year) else 9999)
     rk = famine_rec.get("region_key")
     nm = famine_rec.get("name") or ""
     rnd = random.Random(f"{year_v}|society_famine_extreme|{salt}|{rk or nm}")
     prob = _food_crisis_extreme_prob(sol=2, dev_v=0.0, famine_days=fd, famine_severe_pct=fsp)
+    if deaths >= 3000 and prob < 0.22:
+        prob = 0.22
     if rnd.random() >= prob:
         return ""
     facts = _food_state_facts(rk, nm)
+    fd_json = _load_food_json()
+    cuisine = fd_json.get("cuisine") or {}
     fc = _load_food_crisis_json()
     zid = ((facts or {}).get("zone")
            or _band_generic_zone((facts or {}).get("band") or "temperate"))
@@ -5218,9 +5227,39 @@ def _society_famine_extreme_rumor(famine_rec, data, extreme_enabled=None):
     season = _season_of(month, (facts or {}).get("hemisphere", "north"))
     tech_keys = data.get("tech_keys")
     religion = data.get("religion")
+    # 尝试从 data.states 匹配该州的荒废度/城邑信号，与 _food_flavor_lines 口径对齐
+    st_dev = 0.0
+    st_facts = None
+    sid = famine_rec.get("state_id")
+    for st in (data.get("states") or []):
+        if not isinstance(st, dict):
+            continue
+        if (sid is not None and st.get("id") == sid) or (rk and st.get("region") == rk):
+            dv = st.get("devastation")
+            if isinstance(dv, (int, float)) and not isinstance(dv, bool) and math.isfinite(dv):
+                st_dev = max(0.0, float(dv))
+            break
+    # 汇总主体文化/遗产禁忌词 (与 _food_flavor_lines._gate 保持一致)
+    avoid = []
+    for c_item in (data.get("pop_cultures") or [])[:1]:
+        ck = c_item.get("key") if isinstance(c_item, dict) else None
+        if not ck:
+            continue
+        cult = (cuisine.get("cultures") or {}).get(ck)
+        if isinstance(cult, dict):
+            for tok in cult.get("avoid") or []:
+                if tok not in avoid:
+                    avoid.append(tok)
+        hkey = culture_heritage_key(ck)
+        her_table = (fd_json.get("heritages") or {}).get("heritages") or cuisine.get("heritages") or {}
+        her_obj = her_table.get(hkey) if hkey else None
+        if isinstance(her_obj, dict):
+            for tok in her_obj.get("avoid") or []:
+                if tok not in avoid:
+                    avoid.append(tok)
     signals = _life_state_signals(
-        facts, None, tech_keys, set(),
-        devastation=0.0, food_security="severe_starvation")
+        facts, st_facts, tech_keys, set(),
+        devastation=st_dev, food_security="severe_starvation")
 
     def _ok_pool(raw_entries):
         out = []
@@ -5229,8 +5268,11 @@ def _society_famine_extreme_rumor(famine_rec, data, extreme_enabled=None):
                                   tech_keys=tech_keys, have_goods=set(),
                                   signals=signals):
                 continue
+            raw_d = str(e.get("d") or "")
+            if any(tok in raw_d for tok in avoid):
+                continue
             e2 = dict(e)
-            e2["d"] = _dish_display(str(e.get("d") or ""))
+            e2["d"] = _dish_display(raw_d)
             if e2["d"]:
                 out.append(e2)
         return out
@@ -5259,14 +5301,17 @@ def _famine_society_lines(data, extreme_enabled=None):
             bits.append(f"正值饥荒，已持续{f['duration_zh']}")
         else:
             bits.append("正遭受饥荒")
-        if (f.get("deaths") or 0) > 0:
-            d_s = f"饥荒期间致死约{int(f['deaths']):,}人"
-            if (f.get("missed_births") or 0) >= 100:
-                d_s += f"、未按预计出生约{int(f['missed_births']):,}人"
-            bits.append(d_s)
-        if isinstance(f.get("starving_pct"), (int, float)):
+        _fd = _safe_nonneg_int(f.get("deaths"), 0)
+        _fm = _safe_nonneg_int(f.get("missed_births"), 0)
+        if _fd > 0 and _fm >= 100:
+            bits.append(f"饥荒期间致死约{_fd:,}人、未按预计出生约{_fm:,}人")
+        elif _fd > 0:
+            bits.append(f"饥荒期间致死约{_fd:,}人")
+        elif _fm >= 100:
+            bits.append(f"饥荒期间未按预计出生约{_fm:,}人")
+        if isinstance(f.get("starving_pct"), (int, float)) and not isinstance(f.get("starving_pct"), bool) and math.isfinite(f["starving_pct"]):
             p_s = f"当前约{f['starving_pct']:.1f}%人口挨饿"
-            if isinstance(f.get("severe_pct"), (int, float)) and f["severe_pct"] > 0:
+            if isinstance(f.get("severe_pct"), (int, float)) and not isinstance(f.get("severe_pct"), bool) and math.isfinite(f["severe_pct"]) and f["severe_pct"] > 0:
                 p_s += f"（其中严重饥饿占{f['severe_pct']:.1f}%）"
             bits.append(p_s)
         out.append(f"  - {nm}：{'；'.join(bits)}")
@@ -5277,8 +5322,11 @@ def _famine_society_lines(data, extreme_enabled=None):
                 rumor_added = True
     if len(famines) > 5:
         rest = famines[5:]
-        rest_deaths = sum(int(x.get("deaths") or 0) for x in rest)
-        out.append(f"  - 其余{len(rest)}个受灾地区累计致死约{rest_deaths:,}人")
+        rest_deaths = sum(_safe_nonneg_int(x.get("deaths"), 0) for x in rest)
+        if rest_deaths > 0:
+            out.append(f"  - 其余{len(rest)}个受灾地区累计致死约{rest_deaths:,}人")
+        else:
+            out.append(f"  - 其余{len(rest)}个地区亦正遭受饥荒")
     return out
 
 
@@ -8760,13 +8808,19 @@ def _living_flavor_lines(goods, year=None, religion=None, seed_key="",
 def _interview_state_facts(obj, data):
     """合并受访者 state_flavor.facts 与 data.famines 州级饥荒信号 (兼容旧 raw regen)。"""
     base = dict(((obj or {}).get("state_flavor") or {}).get("facts") or {})
-    if not base.get("famine_days") and not base.get("famine_severe_pct"):
+    cur_days, cur_sev = _extract_famine_signals(base)
+    if cur_days == 0 and cur_sev == 0.0:
         fam = _famine_for_interview(obj, data)
         if isinstance(fam, dict):
             base["famine_active"] = True
-            base["famine_days"] = int(fam.get("duration_days") or 0)
-            base["famine_severe_pct"] = float(fam.get("severe_pct") or 0.0)
-            base["famine_deaths"] = int(fam.get("deaths") or 0)
+            base["famine_days"] = _safe_nonneg_int(fam.get("duration_days"), 0)
+            raw_sp = fam.get("severe_pct")
+            base["famine_severe_pct"] = (
+                max(0.0, float(raw_sp))
+                if isinstance(raw_sp, (int, float)) and not isinstance(raw_sp, bool)
+                and math.isfinite(raw_sp) else 0.0
+            )
+            base["famine_deaths"] = _safe_nonneg_int(fam.get("deaths"), 0)
     return base or None
 
 
@@ -8970,18 +9024,24 @@ def render_family(data, style=None):
     # 粮食安全: 「安全」(secure/secured) 状态无信息量, 不传输该行; 若所在州正值饥荒则附注持续时长
     fs = fi.get("food_security")
     _fi_fam = _famine_for_interview(fi, data)
-    _fi_div = fi.get("division") or "州"
+    _fi_div = fi.get("division") or _division_label(data.get("govt_key")) or "州"
     if fs and fs not in ("secure", "secured"):
         _fs_ln = f"- 粮食安全：{food_security_zh(fs)}"
-        if _fi_fam and _fi_fam.get("duration_zh"):
-            _s_ym = _fi_fam.get("start_ym")
-            _fs_ln += (f"；所在{_fi_div}自{_s_ym}起陷入饥荒，已持续{_fi_fam['duration_zh']}"
-                       if _s_ym else f"；所在{_fi_div}正值饥荒，已持续{_fi_fam['duration_zh']}")
+        if _fi_fam:
+            if _fi_fam.get("duration_zh"):
+                _s_ym = _fi_fam.get("start_ym")
+                _fs_ln += (f"；所在{_fi_div}自{_s_ym}起陷入饥荒，已持续{_fi_fam['duration_zh']}"
+                           if _s_ym else f"；所在{_fi_div}正值饥荒，已持续{_fi_fam['duration_zh']}")
+            else:
+                _fs_ln += f"；所在{_fi_div}正遭受饥荒"
         L.append(_fs_ln)
-    elif _fi_fam and _fi_fam.get("duration_zh"):
-        _s_ym = _fi_fam.get("start_ym")
-        L.append(f"- 当地灾情：所在{_fi_div}自{_s_ym}起正值饥荒，已持续{_fi_fam['duration_zh']}"
-                 if _s_ym else f"- 当地灾情：所在{_fi_div}正值饥荒，已持续{_fi_fam['duration_zh']}")
+    elif _fi_fam:
+        if _fi_fam.get("duration_zh"):
+            _s_ym = _fi_fam.get("start_ym")
+            L.append(f"- 当地灾情：所在{_fi_div}自{_s_ym}起正值饥荒，已持续{_fi_fam['duration_zh']}"
+                     if _s_ym else f"- 当地灾情：所在{_fi_div}正值饥荒，已持续{_fi_fam['duration_zh']}")
+        else:
+            L.append(f"- 当地灾情：所在{_fi_div}正遭受饥荒")
     _sf = _state_flavor_lines_for_tier(
         (fi.get("state_flavor") or {}).get("lines") or [], data)
     if _sf:
@@ -9163,20 +9223,27 @@ def render_peer(data, style=None):
     # 粮食安全: 「安全」(secure/secured) 状态无信息量, 不传输该行; 若所在州正值饥荒则附注持续时长
     fs = peer.get("food_security")
     _pr_fam = _famine_for_interview(peer, data)
-    _pr_div = peer.get("division") or "州"
+    _pr_div = peer.get("division") or _division_label(data.get("govt_key")) or "州"
     if fs and fs not in ("secure", "secured"):
         _fs_ln = f"- 粮食安全：{food_security_zh(fs)}"
-        if _pr_fam and _pr_fam.get("duration_zh"):
-            _s_ym = _pr_fam.get("start_ym")
-            _fs_ln += (f"；所在{_pr_div}自{_s_ym}起陷入饥荒，已持续{_pr_fam['duration_zh']}"
-                       if _s_ym else f"；所在{_pr_div}正值饥荒，已持续{_pr_fam['duration_zh']}")
+        if _pr_fam:
+            if _pr_fam.get("duration_zh"):
+                _s_ym = _pr_fam.get("start_ym")
+                _fs_ln += (f"；所在{_pr_div}自{_s_ym}起陷入饥荒，已持续{_pr_fam['duration_zh']}"
+                           if _s_ym else f"；所在{_pr_div}正值饥荒，已持续{_pr_fam['duration_zh']}")
+            else:
+                _fs_ln += f"；所在{_pr_div}正遭受饥荒"
         L.append(_fs_ln)
-    elif _pr_fam and _pr_fam.get("duration_zh"):
-        _s_ym = _pr_fam.get("start_ym")
+    elif _pr_fam:
         _sp = _pr_fam.get("starving_pct")
-        _sp_s = f"，约{_sp:.1f}%民众挨饿" if isinstance(_sp, (int, float)) else ""
-        L.append((f"- 当地灾情：所在{_pr_div}自{_s_ym}起正值饥荒，已持续{_pr_fam['duration_zh']}{_sp_s}"
-                  if _s_ym else f"- 当地灾情：所在{_pr_div}正值饥荒，已持续{_pr_fam['duration_zh']}{_sp_s}"))
+        _sp_s = (f"，约{_sp:.1f}%民众挨饿" if isinstance(_sp, (int, float))
+                 and not isinstance(_sp, bool) and math.isfinite(_sp) else "")
+        if _pr_fam.get("duration_zh"):
+            _s_ym = _pr_fam.get("start_ym")
+            L.append((f"- 当地灾情：所在{_pr_div}自{_s_ym}起正值饥荒，已持续{_pr_fam['duration_zh']}{_sp_s}"
+                      if _s_ym else f"- 当地灾情：所在{_pr_div}正值饥荒，已持续{_pr_fam['duration_zh']}{_sp_s}"))
+        else:
+            L.append(f"- 当地灾情：所在{_pr_div}正遭受饥荒{_sp_s}")
     _sf = _state_flavor_lines_for_tier(
         (peer.get("state_flavor") or {}).get("lines") or [], data)
     if _sf:
@@ -9352,18 +9419,24 @@ def render_unemployed(data, style=None):
     # 粮食安全: 「安全」(secure/secured) 状态无信息量, 不传输该行; 若所在州正值饥荒则附注持续时长
     fs = uni.get("food_security")
     _un_fam = _famine_for_interview(uni, data)
-    _un_div = uni.get("division") or "州"
+    _un_div = uni.get("division") or _division_label(data.get("govt_key")) or "州"
     if fs and fs not in ("secure", "secured"):
         _fs_ln = f"- 粮食安全：{food_security_zh(fs)}"
-        if _un_fam and _un_fam.get("duration_zh"):
-            _s_ym = _un_fam.get("start_ym")
-            _fs_ln += (f"；所在{_un_div}自{_s_ym}起陷入饥荒，已持续{_un_fam['duration_zh']}"
-                       if _s_ym else f"；所在{_un_div}正值饥荒，已持续{_un_fam['duration_zh']}")
+        if _un_fam:
+            if _un_fam.get("duration_zh"):
+                _s_ym = _un_fam.get("start_ym")
+                _fs_ln += (f"；所在{_un_div}自{_s_ym}起陷入饥荒，已持续{_un_fam['duration_zh']}"
+                           if _s_ym else f"；所在{_un_div}正值饥荒，已持续{_un_fam['duration_zh']}")
+            else:
+                _fs_ln += f"；所在{_un_div}正遭受饥荒"
         L.append(_fs_ln)
-    elif _un_fam and _un_fam.get("duration_zh"):
-        _s_ym = _un_fam.get("start_ym")
-        L.append(f"- 当地灾情：所在{_un_div}自{_s_ym}起正值饥荒，已持续{_un_fam['duration_zh']}"
-                 if _s_ym else f"- 当地灾情：所在{_un_div}正值饥荒，已持续{_un_fam['duration_zh']}")
+    elif _un_fam:
+        if _un_fam.get("duration_zh"):
+            _s_ym = _un_fam.get("start_ym")
+            L.append(f"- 当地灾情：所在{_un_div}自{_s_ym}起正值饥荒，已持续{_un_fam['duration_zh']}"
+                     if _s_ym else f"- 当地灾情：所在{_un_div}正值饥荒，已持续{_un_fam['duration_zh']}")
+        else:
+            L.append(f"- 当地灾情：所在{_un_div}正遭受饥荒")
     _sf = _state_flavor_lines_for_tier(
         (uni.get("state_flavor") or {}).get("lines") or [], data)
     if _sf:
@@ -10669,17 +10742,17 @@ def _heading_is_title(line, title):
     return name == title or name == title + "导语"
 
 
-_TITLE_SUB_SEP_RE = re.compile(r"^(?:[：:｜|·・]|——|—|\s+-\s+)\s*(.+)$")
+_TITLE_SUB_SEP_RE = re.compile(r"^(?:[：:｜|·・]|——|—|-\s+)\s*(.+)$")
 
 
 def _split_title_prefixed_heading(line, title):
-    """若标题行形如「## 本报访问｜xxx」或「## 富室访问：xxx」，返回拆分后的副标题；否则返回 None。"""
+    """若标题行形如「## 本报访问｜xxx」「## 《本报访问》｜xxx」或「## 本报访问 - xxx」，返回拆分后的副标题；否则返回 None。"""
     if not title or not _HEAD_RE.match(line or ""):
         return None
     name = _heading_name(line)
     if not name or not name.startswith(title) or len(name) <= len(title):
         return None
-    rest = name[len(title):].lstrip()
+    rest = name[len(title):].lstrip("》」 \t")
     m = _TITLE_SUB_SEP_RE.match(rest)
     if not m:
         return None
@@ -11011,6 +11084,8 @@ def _normalize_section_text(text, title, use_separators=False, paper_name=None,
     if title and not _heading_is_title(first, title):
         # 剔除首行前悬空独立 --- 分隔线
         body = re.sub(r"^(?:[ \t]*-{3,}[ \t]*\n+)+", "", body).strip()
+        if not body:
+            return f"## {title}\n\n(本板块生成失败)"
         # 首行不是本板块主标题(含省略主标题直出子标题或主标题在中段): 统一上提或补齐 ## {title}
         if seen_title:
             body = "\n".join(ln for ln in body.split("\n")

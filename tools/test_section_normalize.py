@@ -408,6 +408,17 @@ def main():
     check("存量来函内部---不重复补h2", hv_lhr.count("<h2>来函照登</h2>"), 1)
     check("存量来函内部---后信件子标题仍降h3",
           "<h3>市况商情与小股东议论</h3>" in hv_lhr and "<h2>市况商情与小股东议论</h2>" not in hv_lhr, True)
+    # 审计加固用例: 连字符/书名号副标题拆分、全风格前缀白名单与国际思潮来信主题、纯---正文占位
+    check("连字符副标题拆分", "### 乡里见闻" in norm("## 本报访问 - 乡里见闻\n\n正文。", "本报访问"), True)
+    check("书名号主标题副标题拆分", "### 账本实录" in norm("## 《本报访问》｜账本实录\n\n正文。", "本报访问"), True)
+    check("纯分隔线正文退回失败占位", norm("---\n\n---", "头版公告"), "## 头版公告\n\n(本板块生成失败)")
+    hv_ext = htmlview.md_to_html(
+        "## 本报专访｜矿工一家\n\n正文。\n\n---\n\n"
+        "## （一）国际思潮与政局新法反响\n\n来信。\n\n---\n\n"
+        "## 来函照登｜补遗\n\n来信二。", is_newspaper=True)
+    check("扩展风格前缀拆分本报专访", "<h2>本报专访</h2>" in hv_ext and "<h3>矿工一家</h3>" in hv_ext, True)
+    check("国际思潮来信补来函照登且后续不重复h2",
+          hv_ext.count("<h2>来函照登</h2>") == 1 and "<h3>补遗</h3>" in hv_ext, True)
 
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0

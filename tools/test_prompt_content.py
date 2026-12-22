@@ -908,6 +908,8 @@ def test_famine_duration_integration():
     import journal_save as js
     check(js._v3_days_between("1848.7.16", "1849.1.1") == 169, "V3 日差 1848.7.16->1849.1.1 应为 169")
     check(js._v3_days_between("1848.2.12", "1849.1.1") == 323, "V3 日差 1848.2.12->1849.1.1 应为 323")
+    check(js._v3_days_between("1849.5.1", "1849.1.1") is None, "倒挂日期应返回 None")
+    check(js._format_famine_duration_zh(0) == "不足1天", "0天饥荒格式化")
     check(js._format_famine_duration_zh(10) == "约10天", "短饥荒天数格式化")
     check(js._format_famine_duration_zh(28) == "约4周", "数周饥荒格式化")
     check(js._format_famine_duration_zh(169) == "约5个半月", "5个半月饥荒格式化")

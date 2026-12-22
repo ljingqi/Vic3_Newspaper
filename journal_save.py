@@ -4541,7 +4541,7 @@ _V3_MONTH_DAYS = (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
 
 
 def _v3_days_between(start_date, end_date):
-    """计算两个 V3 日期 ('Y.M.D' / 'Y.M.D.H') 之间的天数 (V3 365天无闰年历法); 无效返回 None。"""
+    """计算两个 V3 日期 ('Y.M.D' / 'Y.M.D.H') 之间的天数 (V3 365天无闰年历法); 无效或倒挂返回 None。"""
     s = _parse_v3_ymd(start_date)
     e = _parse_v3_ymd(end_date)
     if not s or not e:
@@ -4551,7 +4551,8 @@ def _v3_days_between(start_date, end_date):
         m = max(1, min(12, m))
         d = max(1, min(_V3_MONTH_DAYS[m - 1], d))
         return y * 365 + sum(_V3_MONTH_DAYS[:m - 1]) + d
-    return max(0, _ord(e) - _ord(s))
+    diff = _ord(e) - _ord(s)
+    return diff if diff >= 0 else None
 
 
 def _format_famine_duration_zh(days):
@@ -4559,22 +4560,22 @@ def _format_famine_duration_zh(days):
     if not isinstance(days, (int, float)) or isinstance(days, bool) or not math.isfinite(days) or days < 0:
         return ""
     d = int(round(days))
+    if d == 0:
+        return "不足1天"
     if d < 14:
-        return f"约{max(1, d)}天"
+        return f"约{d}天"
     if d < 45:
         return f"约{max(2, int(round(d / 7.0)))}周"
     if d < 350:
         half_m = max(2, int(round(d / 15.2)))
         whole, rem = divmod(half_m, 2)
-        if whole >= 12:
-            return "约1年"
         return f"约{whole}个半月" if rem else f"约{whole}个月"
     years = d // 365
     rem_m = int(round((d % 365) / 30.4))
     if rem_m >= 12:
         years += 1
         rem_m = 0
-    if years <= 0:
+    if years < 1:
         years = 1
         rem_m = 0
     return f"约{years}年{rem_m}个月" if rem_m >= 1 else f"约{years}年"
@@ -4632,7 +4633,7 @@ def _extract_famines(data, state_ids, ctx=None, pops_index=None, save_date=None,
         deaths = (int(round(max(0.0, float(nd_raw)) * _POP_SCALE))
                   if isinstance(nd_raw, (int, float)) and not isinstance(nd_raw, bool)
                   and math.isfinite(nd_raw) else 0)
-        missed_births = (int(round(abs(float(nb_raw)) * _POP_SCALE))
+        missed_births = (int(round(max(0.0, -float(nb_raw)) * _POP_SCALE))
                          if isinstance(nb_raw, (int, float)) and not isinstance(nb_raw, bool)
                          and math.isfinite(nb_raw) else 0)
 
@@ -4649,7 +4650,13 @@ def _extract_famines(data, state_ids, ctx=None, pops_index=None, save_date=None,
         for p in plist:
             if not isinstance(p, dict):
                 continue
-            n_p = (p.get("workforce") or 0) + (p.get("dependents") or 0)
+            wf_raw = p.get("workforce")
+            dp_raw = p.get("dependents")
+            wf_v = (float(wf_raw) if isinstance(wf_raw, (int, float))
+                    and not isinstance(wf_raw, bool) and math.isfinite(wf_raw) and wf_raw > 0 else 0.0)
+            dp_v = (float(dp_raw) if isinstance(dp_raw, (int, float))
+                    and not isinstance(dp_raw, bool) and math.isfinite(dp_raw) and dp_raw > 0 else 0.0)
+            n_p = int(round(wf_v + dp_v))
             if n_p <= 0:
                 continue
             tot_pop += n_p
@@ -7463,11 +7470,21 @@ def _pick_interview_building(pool, rnd, famine_by_state=None):
     famine_sids = set()
     if isinstance(famine_by_state, dict):
         for k in famine_by_state:
-            try:
-                famine_sids.add(int(k))
-            except (TypeError, ValueError):
-                pass
-    famine_pool = [item for item in pool if item[0] in famine_sids] if famine_sids else []
+            if isinstance(k, bool):
+                continue
+            if isinstance(k, int):
+                famine_sids.add(k)
+            elif isinstance(k, str) and k.strip().isdigit():
+                famine_sids.add(int(k.strip()))
+    def _sid_int(v):
+        if isinstance(v, bool):
+            return None
+        if isinstance(v, int):
+            return v
+        if isinstance(v, str) and v.strip().isdigit():
+            return int(v.strip())
+        return None
+    famine_pool = [item for item in pool if _sid_int(item[0]) in famine_sids] if famine_sids else []
     if not famine_pool:
         return rnd.choice(pool)
     # 若存在非饥荒州, 保留 30% 概率走全池等权随机, 70% 概率聚焦饥荒州 (全境饥荒时直接 100% 加权抽)
@@ -26359,7 +26376,9 @@ def _attach_snapshot_extras(melted, snap, ctx, country, cid, journal_dir=None,
 # Version 28: state decrees + pollution qualitative phrases.
 # Version 29: state-level MAPI local goods prices (`state_goods_prices`) for
 # regional household price differentiation across states.
-SNAPSHOT_CACHE_VERSION = 29
+# Version 30: state famine manager extraction (`famines`, `famine_by_state`,
+# `state_facts.famine_*`) and famine-duration state flavor lines.
+SNAPSHOT_CACHE_VERSION = 30
 # raw/snapshot 携带国家名解析表版本: 跨年合并时若上一年 raw 无此表,
 # 只能沿用烘焙名, 提示用 tools/regen_data.py 重新生成。
 NAME_TABLE_VERSION = 1

@@ -176,13 +176,16 @@ def _is_md_meta_echo_line(line):
 
 
 _NP_TITLE_PREFIX_RE = re.compile(
-    r"^(本报访问|民生访谈|富室访问|邻里富户|殷实之家访问|殷实之家|先富观察|邻里观察|"
-    r"来函照登|读者来信|读者来函|本报评论|社论)\s*[：:｜|]\s*(.+)$"
+    r"^(读者来信与争鸣|读者来信|读者来函|读者投书|民情投书|来函照登|"
+    r"本报访问|本报专访|民生访谈|乡里访谈|民生一线|人民生活|民间专访|"
+    r"富室访问|富户见闻|富室纪闻|邻里富户|殷实之家访问|殷实之家|先富观察|邻里观察|"
+    r"本报评论|本社时评|主编评论|社论|社评)\s*[：:｜|]\s*(.+)$"
 )
 _NP_LETTER_SUB_RE = re.compile(
-    r"^(?:[一二三四五六七八九十]+[、.．]\s*)?"
-    r"(?:跨期回响与追问|时局初评|政局新法与政坛风闻反响|物价、税负与灶台生计|"
-    r"地方公用与民情建言|市况商情与小股东议论|市况商情与商贾议论)(?:\s*[—\-：:].*)?$"
+    r"^(?:(?:[（(][一二三四五六七八九十]+[）)]|第[一二三四五六七八九十]+|[一二三四五六七八九十]+[、.．])\s*)?"
+    r"(?:跨期回响与追问|时局初评|政局新法与政坛风闻反响|国际思潮与政局新法反响|"
+    r"物价、税负与灶台生计|地方公用与民情建言|市况商情与小股东议论|市况商情与商贾议论)"
+    r"(?:\s*[—\-：:｜|].*)?$"
 )
 
 
@@ -251,11 +254,13 @@ def md_to_html(text, is_newspaper=False):
                         if m_pre:
                             p_title = m_pre.group(1).strip()
                             p_sub = m_pre.group(2).strip()
-                            out.append(f"<h2>{_inline(p_title)}</h2>")
+                            is_dup_let = bool(_NP_LETTERS_H2_RE.match(p_title) and seen_letters_h2)
+                            if p_title != last_h2 and not is_dup_let:
+                                out.append(f"<h2>{_inline(p_title)}</h2>")
+                                last_h2 = p_title
+                                if _NP_LETTERS_H2_RE.match(p_title):
+                                    seen_letters_h2 = True
                             block_has_h2 = True
-                            last_h2 = p_title
-                            if _NP_LETTERS_H2_RE.match(p_title):
-                                seen_letters_h2 = True
                             if p_sub:
                                 out.append(f"<h3>{_inline(p_sub)}</h3>")
                             i += 1
@@ -1289,7 +1294,11 @@ function enhanceArticleLayout(paperEl, art) {
       if (!cls) return;
       const bodyNodes = [];
       let cur = h.nextElementSibling;
-      while (cur && cur.tagName !== "HR" && cur.tagName !== "H2") {
+      while (cur && cur.tagName !== "H2") {
+        if (cur.tagName === "HR") {
+          const nxt = cur.nextElementSibling;
+          if (!nxt || nxt.tagName === "H2" || cls !== "section-letters-box") break;
+        }
         bodyNodes.push(cur);
         cur = cur.nextElementSibling;
       }
