@@ -1358,7 +1358,7 @@ def _facts_aftermath(m, data):
                             soldier=True)
     if blk:
         lines.append(blk)
-    _fl = _mag_flavor_block(m, [s.get("id") for s in ws[:4]], data)
+    _fl = _mag_flavor_block(m, [s.get("id") for s in ws[:4]], data, include_famine=True)
     if _fl:
         lines.append("【州情速写】")
         lines.extend(_fl)
@@ -1582,7 +1582,7 @@ def _facts_migrants(m, data):
         if blk:
             lines.append(blk)
         sids = [pkg.get("focus_state_id")] if pkg.get("focus_state_id") is not None else []
-        _fl = _mag_flavor_block(m, sids, data)
+        _fl = _mag_flavor_block(m, sids, data, include_famine=True)
         if _fl:
             lines.append("【州情速写】")
             lines.extend(_fl)
@@ -1647,9 +1647,10 @@ def _facts_newhome(m, data):
     return "（本年暂未见显著新家园移居记录。）"
 
 
-def _mag_flavor_block(m, sids, data=None):
+def _mag_flavor_block(m, sids, data=None, include_famine=False):
     """按州 id 列表取州情速写行 (去重), 压成单段。
-    data 提供时按文风档位现代化 (低档保留文言, 高档换现代白话)。"""
+    data 提供时按文风档位现代化 (低档保留文言, 高档换现代白话)。
+    include_famine=False (默认) 时过滤饥荒行，仅在写到该地区主场景时显式开启。"""
     out = []
     seen = set()
     sf = {str(k): v for k, v in (m.get("state_flavors") or {}).items()}
@@ -1666,7 +1667,9 @@ def _mag_flavor_block(m, sids, data=None):
         if out:
             break
     if out and data is not None:
-        out = journal._state_flavor_lines_for_tier(out, data)
+        out = journal._state_flavor_lines_for_tier(out, data, include_famine=include_famine)
+    elif out and not include_famine:
+        out = [ln for ln in out if not journal._STATE_FLAVOR_FAMINE_RE.match(str(ln or ""))]
     para = journal._state_flavor_paragraph(out) if out else ""
     return [para] if para else []
 
@@ -1709,8 +1712,10 @@ def render_facts(article_key, section_key, data):
                 or "（本板块数据不足，请据已知事实含蓄写作或略去。）")
         fl = ((art.get("state_flavor") or {}).get(section_key)) or []
         if fl:
-            # 州情速写按文风档位现代化 (低档保留文言, 高档换现代白话), 与报纸同口径
-            fl = journal._state_flavor_lines_for_tier(fl, data)
+            # 州情速写按文风档位现代化 (低档保留文言, 高档换现代白话), 与报纸同口径;
+            # 仅主定调首节 (lead) 附带当地饥荒背景，避免同一专题多小节重复刷屏。
+            fl = journal._state_flavor_lines_for_tier(
+                fl, data, include_famine=(section_key == "lead"))
             para = journal._state_flavor_paragraph(fl)
             if para:
                 base = base.rstrip("\n") + "\n\n【州情速写】\n" + para

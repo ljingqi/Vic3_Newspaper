@@ -957,25 +957,54 @@ def test_famine_duration_integration():
         "famines": fams,
         "states": [{"id": 776, "name": "祖鲁兰", "region": "STATE_ZULULAND"},
                    {"id": 780, "name": "外奥兰治", "region": "STATE_VRYSTAAT"}],
+        "migration_summary": {
+            "total_annual_in": 0, "total_annual_out": 8000,
+            "top_inbound_states": [],
+            "top_outbound_states": [{"state": "祖鲁兰", "annual_out": 8000}],
+        },
         "family_interview": {
             "location": 776, "region_name": "祖鲁兰", "region_key": "STATE_ZULULAND",
             "division": "省", "pop_type": "peasants", "sol": 2, "food_security": "severe_starvation",
+            "state_flavor": {"lines": [
+                "- 省情·路网：土路泥泞。",
+                "- 省情·饥荒：祖鲁兰自1848年7月起陷入饥荒，已持续约5个半月，当地约100%民众挨饿。",
+            ]},
         },
         "top_sol_peer": {
             "location": 776, "region_name": "祖鲁兰", "region_key": "STATE_ZULULAND",
             "division": "省", "pop_type": "aristocrats", "sol": 20, "food_security": "secured",
+            "state_flavor": {"lines": [
+                "- 省情·路网：土路泥泞。",
+                "- 省情·饥荒：祖鲁兰自1848年7月起陷入饥荒，已持续约5个半月，当地约100%民众挨饿。",
+            ]},
         },
     }
     ov = journal.render_overview(fake_data)
-    check("国家饥荒警讯" in ov and "约10个半月" in ov and "7,702" in ov, f"头版缺饥荒摘要: {ov}")
+    check("国家饥荒警讯" not in ov, f"头版不应无条件播报全国饥荒警讯: {ov}")
     soc = journal.render_society(fake_data)
-    check("【各州饥荒与灾情】" in soc and "祖鲁兰：自1848年7月起陷入饥荒，已持续约5个半月" in soc, f"社会缺饥荒明细: {soc}")
+    check("【各州饥荒与灾情】" not in soc, f"社会板块不应无条件铺陈全量各州饥荒清单: {soc}")
+    check("主要迁出州：祖鲁兰" in soc and "正值饥荒，已持续约5个半月" in soc, f"社会迁出州应附注当地饥荒: {soc}")
     fam_txt = journal.render_family(fake_data)
-    check("所在省自1848年7月起陷入饥荒，已持续约5个半月" in fam_txt, f"访谈缺饥荒时长附注: {fam_txt}")
+    check(fam_txt.count("饥荒") == 1 and "所在省自1848年7月起陷入饥荒，已持续约5个半月" in fam_txt,
+          f"访谈应仅输出一处当地饥荒且不从州情复读: {fam_txt}")
     peer_txt = journal.render_peer(fake_data)
-    check("当地灾情：所在省自1848年7月起正值饥荒，已持续约5个半月" in peer_txt, f"富室访谈缺当地灾情: {peer_txt}")
-    let_txt = journal.render_letters(fake_data)
-    check("祖鲁兰正遭受饥荒" in let_txt and "约5个半月" in let_txt, f"读者来信未优先写入饥荒: {let_txt}")
+    check(peer_txt.count("饥荒") == 1 and "当地灾情：所在省自1848年7月起正值饥荒，已持续约5个半月" in peer_txt,
+          f"富室访谈应仅轻提一处当地灾情: {peer_txt}")
+    # 非饥荒州访谈与非饥荒州来信不应提饥荒
+    non_fam_data = dict(fake_data, states=[{"id": 428, "name": "北开普", "region": "STATE_NORTHERN_CAPE"},
+                                           {"id": 422, "name": "东开普", "region": "STATE_EASTERN_CAPE"}])
+    let_non = journal.render_letters(non_fam_data)
+    check("饥荒" not in let_non, f"写信州均非饥荒州时来信不应强塞饥荒: {let_non}")
+    # 杂志州情速写默认过滤饥荒，仅主场景 include_famine=True 时才出现
+    import magazine as _mag
+    _mag_m = {"state_flavors": {"776": {"state": "祖鲁兰", "lines": [
+        "- 省情·路网：土路泥泞。",
+        "- 省情·饥荒：祖鲁兰自1848年7月起陷入饥荒，已持续约5个半月。",
+    ]}}}
+    fl_default = "\n".join(_mag._mag_flavor_block(_mag_m, [776], fake_data))
+    fl_lead = "\n".join(_mag._mag_flavor_block(_mag_m, [776], fake_data, include_famine=True))
+    check("饥荒" not in fl_default and "土路泥泞" in fl_default, f"杂志通用小节不应默认带饥荒: {fl_default}")
+    check("已持续约5个半月" in fl_lead, f"杂志主场景 include_famine=True 应带当地饥荒: {fl_lead}")
 
 
 def main():

@@ -2437,9 +2437,6 @@ def render_overview(data, history=None):
     coup_ov = coup_fact_line(data.get("coup"), style="overview")
     if coup_ov:
         L.append(coup_ov)
-    fam_ov = _famine_overview_line(data)
-    if fam_ov:
-        L.append(fam_ov)
     terr_lines = _render_territory_change(data, history)
     L.extend(terr_lines)
     # 列强之间的战事 = 国际背景, 与本国无关: 每场战争单独一行,
@@ -5009,6 +5006,22 @@ def _fmt_mig_people(n):
     return f"{int(round(n)):,}"
 
 
+def _famine_for_state_name(state_name, data):
+    """按州名查找活跃饥荒记录，返回简短括注（如「当地自1850年3月起正值饥荒，已持续约3年10个月」），无则空串。"""
+    if not state_name or not isinstance(data, dict):
+        return ""
+    for f in (data.get("famines") or []):
+        if not isinstance(f, dict):
+            continue
+        if f.get("name") == state_name:
+            if f.get("start_ym") and f.get("duration_zh"):
+                return f"当地自{f['start_ym']}起正值饥荒，已持续{f['duration_zh']}"
+            if f.get("duration_zh"):
+                return f"当地正值饥荒，已持续{f['duration_zh']}"
+            return "当地正遭受饥荒"
+    return ""
+
+
 def _migration_fact_lines(data):
     """移民动向: 输出大规模移民潮与年化全国/热门州真实流向。"""
     mass = data.get("mass_migrations") or []
@@ -5030,7 +5043,10 @@ def _migration_fact_lines(data):
                 dest = f"{tcountry}{tstate}" if tcountry and tcountry not in tstate else tstate
                 if dest:
                     n_s = f"，年迁入规模约{_fmt_mig_people(n_ann)}人" if n_ann >= 500 else ""
-                    lines.append(f"- 大规模移民外流：大批{cul}人正自我国涌往{dest}{n_s}。")
+                    ostate = strip_loc_formatting(mm.get("origin_state") or "")
+                    fam_note = _famine_for_state_name(ostate, data) if ostate else ""
+                    fam_s = f"（{fam_note}）" if fam_note else ""
+                    lines.append(f"- 大规模移民外流：大批{cul}人正自我国涌往{dest}{n_s}{fam_s}。")
             elif tstate:
                 mm_states.add(tstate)
                 src_s = f"自{ocountry}" if ocountry else ""
@@ -5076,7 +5092,9 @@ def _migration_fact_lines(data):
                 sname = strip_loc_formatting(st.get("state") or "")
                 n_out = st.get("annual_out") or 0
                 if sname and n_out >= 1000:
-                    lines.append(f"- 主要迁出州：{sname}全年迁出约{_fmt_mig_people(n_out)}人。")
+                    fam_note = _famine_for_state_name(sname, data)
+                    fam_s = f"（{fam_note}）" if fam_note else ""
+                    lines.append(f"- 主要迁出州：{sname}全年迁出约{_fmt_mig_people(n_out)}人{fam_s}。")
         if lines:
             return lines
     return []
@@ -5286,48 +5304,15 @@ def _society_famine_extreme_rumor(famine_rec, data, extreme_enabled=None):
 
 
 def _famine_society_lines(data, extreme_enabled=None):
-    """民族宗教与社会板块的各州饥荒与灾情明细行 (最多详列前 5 重灾州; 重灾州可触发至多1条绝境传闻)。"""
+    """民族宗教与社会板块的饥荒传闻通道：不再铺陈全国逐州饥荒明细，仅保留重灾州至多 1 条坊间绝境传闻。"""
     famines = [f for f in ((data or {}).get("famines") or []) if isinstance(f, dict)]
     if not famines:
         return []
-    out = ["- 【各州饥荒与灾情】"]
-    rumor_added = False
     for f in famines[:5]:
-        nm = f.get("name") or "未知地区"
-        bits = []
-        if f.get("start_ym") and f.get("duration_zh"):
-            bits.append(f"自{f['start_ym']}起陷入饥荒，已持续{f['duration_zh']}")
-        elif f.get("duration_zh"):
-            bits.append(f"正值饥荒，已持续{f['duration_zh']}")
-        else:
-            bits.append("正遭受饥荒")
-        _fd = _safe_nonneg_int(f.get("deaths"), 0)
-        _fm = _safe_nonneg_int(f.get("missed_births"), 0)
-        if _fd > 0 and _fm >= 100:
-            bits.append(f"饥荒期间致死约{_fd:,}人、未按预计出生约{_fm:,}人")
-        elif _fd > 0:
-            bits.append(f"饥荒期间致死约{_fd:,}人")
-        elif _fm >= 100:
-            bits.append(f"饥荒期间未按预计出生约{_fm:,}人")
-        if isinstance(f.get("starving_pct"), (int, float)) and not isinstance(f.get("starving_pct"), bool) and math.isfinite(f["starving_pct"]):
-            p_s = f"当前约{f['starving_pct']:.1f}%人口挨饿"
-            if isinstance(f.get("severe_pct"), (int, float)) and not isinstance(f.get("severe_pct"), bool) and math.isfinite(f["severe_pct"]) and f["severe_pct"] > 0:
-                p_s += f"（其中严重饥饿占{f['severe_pct']:.1f}%）"
-            bits.append(p_s)
-        out.append(f"  - {nm}：{'；'.join(bits)}")
-        if not rumor_added:
-            rumor = _society_famine_extreme_rumor(f, data, extreme_enabled=extreme_enabled)
-            if rumor:
-                out.append(rumor)
-                rumor_added = True
-    if len(famines) > 5:
-        rest = famines[5:]
-        rest_deaths = sum(_safe_nonneg_int(x.get("deaths"), 0) for x in rest)
-        if rest_deaths > 0:
-            out.append(f"  - 其余{len(rest)}个受灾地区累计致死约{rest_deaths:,}人")
-        else:
-            out.append(f"  - 其余{len(rest)}个地区亦正遭受饥荒")
-    return out
+        rumor = _society_famine_extreme_rumor(f, data, extreme_enabled=extreme_enabled)
+        if rumor:
+            return ["- " + rumor.lstrip(" -")]
+    return []
 
 
 def render_society(data):
@@ -6874,15 +6859,23 @@ def _flavor_sol_band_only(line):
                   r"生活水平\1", line or "")
 
 
-def _state_flavor_lines_for_tier(lines, data):
+_STATE_FLAVOR_FAMINE_RE = re.compile(r"^\s*-?\s*[^：]*情·饥荒：")
+
+
+def _state_flavor_lines_for_tier(lines, data, include_famine=False):
     """州情速写行按文风档位与文化圈切换措辞。
 
+    - include_famine=False (默认): 剔除「情·饥荒：」行，仅在显式写到该地区主场景时开启，避免跨板块/跨小节泛滥；
     - 档位 3~5 (现代时代): 文言措辞换成现代白话;
     - 非中华文化圈: 先换掉衙门/士绅/州县等中式制度词, 再按档位现代化;
     - 中华文化圈 1~2 档: 原样保留 (传统时代文言)。
     档位或文化圈解析失败时原样返回。"""
     if not lines:
         return lines
+    if not include_famine:
+        lines = [ln for ln in lines if not _STATE_FLAVOR_FAMINE_RE.match(str(ln or ""))]
+        if not lines:
+            return lines
     lines = [_flavor_sol_band_only(ln) for ln in lines]
     try:
         from style import style_tier_from_data, style_sphere_from_data
@@ -9235,15 +9228,12 @@ def render_peer(data, style=None):
                 _fs_ln += f"；所在{_pr_div}正遭受饥荒"
         L.append(_fs_ln)
     elif _pr_fam:
-        _sp = _pr_fam.get("starving_pct")
-        _sp_s = (f"，约{_sp:.1f}%民众挨饿" if isinstance(_sp, (int, float))
-                 and not isinstance(_sp, bool) and math.isfinite(_sp) else "")
         if _pr_fam.get("duration_zh"):
             _s_ym = _pr_fam.get("start_ym")
-            L.append((f"- 当地灾情：所在{_pr_div}自{_s_ym}起正值饥荒，已持续{_pr_fam['duration_zh']}{_sp_s}"
-                      if _s_ym else f"- 当地灾情：所在{_pr_div}正值饥荒，已持续{_pr_fam['duration_zh']}{_sp_s}"))
+            L.append((f"- 当地灾情：所在{_pr_div}自{_s_ym}起正值饥荒，已持续{_pr_fam['duration_zh']}"
+                      if _s_ym else f"- 当地灾情：所在{_pr_div}正值饥荒，已持续{_pr_fam['duration_zh']}"))
         else:
-            L.append(f"- 当地灾情：所在{_pr_div}正遭受饥荒{_sp_s}")
+            L.append(f"- 当地灾情：所在{_pr_div}正遭受饥荒")
     _sf = _state_flavor_lines_for_tier(
         (peer.get("state_flavor") or {}).get("lines") or [], data)
     if _sf:
@@ -10016,10 +10006,10 @@ def render_letters(data, history=None, cfg=None):
     # 构建 L2/L3/L4/L5 候选池
     secondary_cands = []
 
-    # ---- L2: 物价、税负与灶台生计 (有活跃饥荒时优先立足重灾州追问饥荒与赈济) ----
+    # ---- L2: 物价、税负与灶台生计 (仅当自然抽中的写信州正值饥荒时才附注当地饥荒) ----
     fiscal = data.get("fiscal") or {}
     pi = data.get("price_index") or {}
-    famines_l2 = [f for f in (data.get("famines") or []) if isinstance(f, dict)]
+    st_l2 = states_pick[1]
     l2_bits = []
     if isinstance(data.get("sol"), (int, float)):
         l2_bits.append(f"全国平均生活水平指数{data['sol']:.2f}")
@@ -10028,20 +10018,21 @@ def render_letters(data, history=None, cfg=None):
     if isinstance(fiscal.get("balance_pct_gdp"), (int, float)):
         bp = fiscal["balance_pct_gdp"]
         l2_bits.append(f"国家财政{'赤字' if bp < 0 else '盈余'}占GDP约{abs(bp):.1f}%")
-    if famines_l2:
-        _top_f = famines_l2[0]
-        _f_span = (f"自{_top_f['start_ym']}起，已持续{_top_f['duration_zh']}"
-                   if (_top_f.get("start_ym") and _top_f.get("duration_zh"))
-                   else (_top_f.get("duration_zh") or "持续至今"))
-        _f_deaths = f"，累计饿死约{int(_top_f['deaths']):,}人" if (_top_f.get("deaths") or 0) > 0 else ""
-        l2_bits.append(f"{_top_f.get('name') or '当地'}正遭受饥荒（{_f_span}{_f_deaths}）")
+    _st_l2_fam = next(
+        (f for f in (data.get("famines") or [])
+         if isinstance(f, dict) and (
+             (st_l2.get("id") is not None and f.get("state_id") == st_l2.get("id"))
+             or (st_l2.get("region") and f.get("region_key") == st_l2.get("region"))
+             or (st_l2.get("name") and f.get("name") == st_l2.get("name"))
+         )),
+        None,
+    )
+    if _st_l2_fam:
+        _f_span = (f"自{_st_l2_fam['start_ym']}起，已持续{_st_l2_fam['duration_zh']}"
+                   if (_st_l2_fam.get("start_ym") and _st_l2_fam.get("duration_zh"))
+                   else (_st_l2_fam.get("duration_zh") or "持续至今"))
+        l2_bits.append(f"{_st_l2_fam.get('name') or st_l2['name']}正遭受饥荒（{_f_span}）")
     if l2_bits:
-        st_l2 = states_pick[1]
-        if famines_l2:
-            _f_nm = famines_l2[0].get("name")
-            if _f_nm:
-                st_l2 = next((s for s in states_pick if s.get("name") == _f_nm),
-                             {"name": _f_nm, "region": famines_l2[0].get("region_key")})
         prof_l2 = _pick_letter_profession(rnd, _LETTER_PROF_L2, st_l2, data)
         secondary_cands.append({
             "pool": "L2_livelihood",
@@ -10149,11 +10140,10 @@ def render_letters(data, history=None, cfg=None):
             "facts": "；".join(l5_bits),
         })
 
-    # 若当年有活跃饥荒 (L2) 或命中人物花边/国际思潮大会 (L3)，优先纳入以强化联动；其余确定性轮选补足至共 3 封（2 封次选）
+    # 若命中人物花边/国际思潮大会 (L3)，优先纳入以强化联动；其余确定性轮选补足至共 3 封（2 封次选）
     rnd.shuffle(secondary_cands)
     secondary_cands.sort(key=lambda c: 0 if (
-        (c["pool"] == "L2_livelihood" and famines_l2)
-        or (c["pool"] == "L3_politics_scandal" and ("风闻" in c["facts"] or "国际思潮" in c["facts"]))
+        c["pool"] == "L3_politics_scandal" and ("风闻" in c["facts"] or "国际思潮" in c["facts"])
     ) else 1)
     for idx_s, c in enumerate(secondary_cands[:2]):
         c["stance"] = stance_slots[min(idx_s + 1, len(stance_slots) - 1)]

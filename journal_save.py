@@ -7487,10 +7487,13 @@ def _pick_interview_building(pool, rnd, famine_by_state=None):
     famine_pool = [item for item in pool if _sid_int(item[0]) in famine_sids] if famine_sids else []
     if not famine_pool:
         return rnd.choice(pool)
-    # 若存在非饥荒州, 保留 30% 概率走全池等权随机, 70% 概率聚焦饥荒州 (全境饥荒时直接 100% 加权抽)
-    use_famine = (len(famine_pool) == len(pool)) or (rnd.random() < 0.70)
+    # 跨州层面保持自然比例（不强行向饥荒州倾斜），仅当自然命中饥荒州或全境饥荒时，
+    # 在饥荒州内部按人口与重饥饿程度加权，避免灾区抽中极小规模庄园。
+    natural_famine_prob = len(famine_pool) / len(pool)
+    use_famine = (len(famine_pool) == len(pool)) or (rnd.random() < natural_famine_prob)
     if not use_famine:
-        return rnd.choice(pool)
+        non_famine = [item for item in pool if _sid_int(item[0]) not in famine_sids]
+        return rnd.choice(non_famine or pool)
     weights = []
     for _sid, _bid, cands in famine_pool:
         total_work = sum(max(0, c[1]) for c in cands)
@@ -24609,25 +24612,18 @@ def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
             dphrase = _STATE_DEVASTATION_PHRASES.get(dev_band, "")
             lines.append(f"- {div}情·荒废：{dphrase}，荒废度{dev_band}。"
                          if dphrase else f"- {div}情·荒废：荒废度{dev_band}。")
-    # 饥荒: 来自存档 famine_manager (含开始日期/持续时长/致死与饥饿占比)
+    # 饥荒: 来自存档 famine_manager (简明一句; 渲染层仅在写到该地区主场景时显式开启)
     _fam = (snap.get("famine_by_state") or {}).get(str(sid))
     if isinstance(_fam, dict):
         _f_bits = []
         if _fam.get("start_ym") and _fam.get("duration_zh"):
-            _f_bits.append(f"{state_zh}自{_fam['start_ym']}起爆发饥荒，已持续{_fam['duration_zh']}")
+            _f_bits.append(f"{state_zh}自{_fam['start_ym']}起陷入饥荒，已持续{_fam['duration_zh']}")
         elif _fam.get("duration_zh"):
             _f_bits.append(f"{state_zh}正值饥荒，已持续{_fam['duration_zh']}")
         else:
             _f_bits.append(f"{state_zh}正遭受饥荒")
-        if (_fam.get("deaths") or 0) > 0:
-            _f_bits.append(f"累计饿死约{_fam['deaths']:,}人")
-        if (_fam.get("missed_births") or 0) >= 100:
-            _f_bits.append(f"约{_fam['missed_births']:,}人未按预计出生")
         if isinstance(_fam.get("starving_pct"), (int, float)):
-            _sp_txt = f"当地约{_fam['starving_pct']:.1f}%民众挨饿"
-            if isinstance(_fam.get("severe_pct"), (int, float)) and _fam["severe_pct"] > 0:
-                _sp_txt += f"（其中严重饥饿占{_fam['severe_pct']:.1f}%）"
-            _f_bits.append(_sp_txt)
+            _f_bits.append(f"当地约{_fam['starving_pct']:.0f}%民众挨饿")
         lines.append(f"- {div}情·饥荒：{'，'.join(_f_bits)}。")
     urban_lv = infra_f["urban_lv"]
     hubs = _hub_names(sobj) or []
