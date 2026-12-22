@@ -175,11 +175,29 @@ def _is_md_meta_echo_line(line):
     )
 
 
-def md_to_html(text):
-    """整篇 Markdown → HTML 片段 (不含 <html> 外壳)。"""
+_NP_TITLE_PREFIX_RE = re.compile(
+    r"^(本报访问|民生访谈|富室访问|邻里富户|殷实之家访问|殷实之家|先富观察|邻里观察|"
+    r"来函照登|读者来信|读者来函|本报评论|社论)\s*[：:｜|]\s*(.+)$"
+)
+_NP_LETTER_SUB_RE = re.compile(
+    r"^(?:[一二三四五六七八九十]+[、.．]\s*)?"
+    r"(?:跨期回响与追问|时局初评|政局新法与政坛风闻反响|物价、税负与灶台生计|"
+    r"地方公用与民情建言|市况商情与小股东议论|市况商情与商贾议论)(?:\s*[—\-：:].*)?$"
+)
+
+
+_NP_LETTERS_H2_RE = re.compile(r"^(?:读者来信|读者来函|来函照登|读者投书|民情投书)")
+
+
+def md_to_html(text, is_newspaper=False):
+    """整篇 Markdown → HTML 片段 (不含 <html> 外壳)。
+    is_newspaper=True 时按 --- 分块兜底规范存量报纸标题层级:
+    每块仅首个 h2 作为一级板块标题, 同块后续 h2 自动降为 h3, 并拆分「板块名：/｜副标题」。"""
     lines = text.split("\n")
     out = []
     last_h2 = ""
+    block_has_h2 = False
+    seen_letters_h2 = False
     i, n = 0, len(lines)
     while i < n:
         ln = lines[i]
@@ -203,6 +221,7 @@ def md_to_html(text):
             continue
         if re.fullmatch(r"-{3,}", s):
             out.append("<hr>")
+            block_has_h2 = False
             i += 1
             continue
         m = re.match(r"^(#{1,6})\s+(.*)$", ln)
@@ -216,10 +235,44 @@ def md_to_html(text):
                 if not htxt or (level == 2 and htxt == last_h2):
                     i += 1
                     continue
+            if is_newspaper:
+                if level == 2:
+                    if block_has_h2:
+                        level = 3
+                    elif _NP_LETTER_SUB_RE.match(htxt):
+                        if not seen_letters_h2:
+                            out.append("<h2>来函照登</h2>")
+                            last_h2 = "来函照登"
+                            seen_letters_h2 = True
+                        block_has_h2 = True
+                        level = 3
+                    else:
+                        m_pre = _NP_TITLE_PREFIX_RE.match(htxt)
+                        if m_pre:
+                            p_title = m_pre.group(1).strip()
+                            p_sub = m_pre.group(2).strip()
+                            out.append(f"<h2>{_inline(p_title)}</h2>")
+                            block_has_h2 = True
+                            last_h2 = p_title
+                            if _NP_LETTERS_H2_RE.match(p_title):
+                                seen_letters_h2 = True
+                            if p_sub:
+                                out.append(f"<h3>{_inline(p_sub)}</h3>")
+                            i += 1
+                            continue
+                elif level == 3 and not block_has_h2 and _NP_LETTER_SUB_RE.match(htxt):
+                    if not seen_letters_h2:
+                        out.append("<h2>来函照登</h2>")
+                        last_h2 = "来函照登"
+                        seen_letters_h2 = True
+                    block_has_h2 = True
             cls = ' class="masthead"' if level == 1 else ""
             out.append(f"<h{level}{cls}>{_inline(htxt)}</h{level}>")
             if level == 2:
                 last_h2 = htxt
+                block_has_h2 = True
+                if _NP_LETTERS_H2_RE.match(htxt):
+                    seen_letters_h2 = True
             i += 1
             continue
         if _is_table_row(ln):
@@ -1659,7 +1712,8 @@ def _collect_entries(base_dir):
                     text = f.read()
             except OSError:
                 continue
-            rendered = render_movie_html(text) if kind == "电影剧本" else md_to_html(text)
+            rendered = (render_movie_html(text) if kind == "电影剧本"
+                        else md_to_html(text, is_newspaper=(kind == "报纸")))
             entry = {
                 "type": kind,
                 "year": year,

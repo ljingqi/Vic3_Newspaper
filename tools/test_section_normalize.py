@@ -78,10 +78,11 @@ def main():
     check("缺标题补齐", fixed.split("\n")[0], "## 头版公告")
     check("补齐后标题唯一", fixed.count("## 头版公告"), 1)
 
-    # ---- 非本板块副标题保留 (社论「本报评论 / 国运与民生之变迁」) ----
+    # ---- 非本板块副标题降为三级 (社论「本报评论 / 国运与民生之变迁」不冒充一级目录) ----
     sub = f"{HDR}\n\n## 本报评论\n\n## 国运与民生之变迁\n\n正文。"
     fixed = norm(sub, "本报评论")
-    check("副标题保留", "## 国运与民生之变迁" in fixed, True)
+    check("副标题降为三级保留", "### 国运与民生之变迁" in fixed, True)
+    check("副标题不留二级", [ln for ln in fixed.splitlines() if ln.startswith("## ")], ["## 本报评论"])
     check("板块标题唯一", fixed.count("## 本报评论"), 1)
 
     # ---- 正文内出现的抬头式句子原样保留 (行首锚定, 不误删正文) ----
@@ -89,9 +90,27 @@ def main():
     fixed = norm(legit, "外交通报")
     check("正文内抬头句保留", HDR in fixed, True)
 
-    # ---- 板块内一级标题降为二级 ----
+    # ---- 板块内一级标题(非主标题)一律降为三级 ----
     fixed = norm(f"{HDR}\n\n## 财政与商务\n\n# 岁入岁出\n\n正文。", "财政与商务")
-    check("一级标题降二级", "\n## 岁入岁出" in fixed, True)
+    check("非主标题一级标题降三级", "\n### 岁入岁出" in fixed, True)
+
+    # ---- 省略主标题直出子标题: 顶部自动补齐 ## {title} 且子标题降为 ### ----
+    omit_title = "## 跨期回响与追问\n\n信一。\n\n## 政局新法与政坛风闻反响\n\n信二。"
+    fixed_omit = norm(omit_title, "来函照登")
+    check("省主标题直出子标题补齐首行", fixed_omit.split("\n")[0], "## 来函照登")
+    check("省主标题时原二级子标题降三级", "### 跨期回响与追问" in fixed_omit and "### 政局新法与政坛风闻反响" in fixed_omit, True)
+    check("省主标题时无多余二级标题", [ln for ln in fixed_omit.splitlines() if ln.startswith("## ")], ["## 来函照登"])
+
+    # ---- 板块主标题拼接副标题 (## 本报访问｜xxx / ## 富室访问：xxx) 自动拆分 ----
+    prefixed = "## 本报访问｜金伯利庄园宅邸格里夸教士一家的月账\n\n正文。"
+    fixed_pre = norm(prefixed, "本报访问")
+    check("带竖线副标题拆出主标题", fixed_pre.split("\n")[0], "## 本报访问")
+    check("带竖线副标题拆出三级副标题", "### 金伯利庄园宅邸格里夸教士一家的月账" in fixed_pre, True)
+    prefixed2 = "## 富室访问：金伯利庄园贵族宅邸见闻\n\n## 家世来路\n\n正文。"
+    fixed_pre2 = norm(prefixed2, "富室访问")
+    check("带冒号副标题拆出主标题", fixed_pre2.split("\n")[0], "## 富室访问")
+    check("带冒号副标题与内部子标题均降三级",
+          "### 金伯利庄园贵族宅邸见闻" in fixed_pre2 and "### 家世来路" in fixed_pre2, True)
 
     # ---- 编辑体例说明括号行: 真实样本一律识别 (2026-09) ----
     note_samples = [
@@ -367,6 +386,28 @@ def main():
     hv_json = htmlview.md_to_html(json_leak_sample)
     check("htmlview 存量渲染跳过围栏JSON块", '"country"' not in hv_json and "```" not in hv_json, True)
     check("htmlview 存量渲染保留来信正文", "恩斯特·哈根谨启" in hv_json, True)
+
+    # ---- htmlview 存量报纸分块降级: 同 --- 块仅首个 h2 留一级, 其余降 h3; 缺失来函照登补齐 ----
+    legacy_np = (
+        "# 《乌伦迪王廷公报》\n\n---\n\n"
+        "## 本报访问｜金伯利庄园月账\n\n正文一。\n\n---\n\n"
+        "## 本报评论\n\n## 国势纵览\n\n正文二。\n\n## 结语\n\n收束。\n\n---\n\n"
+        "## 跨期回响与追问\n\n信一。\n\n## 地方公用与民情建言\n\n信二。"
+    )
+    hv_np = htmlview.md_to_html(legacy_np, is_newspaper=True)
+    check("存量报纸拆出本报访问主标题", "<h2>本报访问</h2>" in hv_np and "<h3>金伯利庄园月账</h3>" in hv_np, True)
+    check("存量报纸评论子标题降h3", "<h2>本报评论</h2>" in hv_np and "<h3>国势纵览</h3>" in hv_np and "<h3>结语</h3>" in hv_np, True)
+    check("存量报纸评论无多余h2", "<h2>国势纵览</h2>" not in hv_np and "<h2>结语</h2>" not in hv_np, True)
+    check("存量报纸缺失来函照登自动补齐", "<h2>来函照登</h2>" in hv_np and "<h3>跨期回响与追问</h3>" in hv_np and "<h3>地方公用与民情建言</h3>" in hv_np, True)
+    legacy_letters_hr = (
+        "## 来函照登\n\n## 跨期回响与追问\n\n信一。\n\n---\n\n"
+        "## 市况商情与小股东议论\n\n信二。\n\n---\n\n"
+        "### 政局新法与政坛风闻反响\n\n信三。\n\n---\n\n## 公告与告白\n\n启事。"
+    )
+    hv_lhr = htmlview.md_to_html(legacy_letters_hr, is_newspaper=True)
+    check("存量来函内部---不重复补h2", hv_lhr.count("<h2>来函照登</h2>"), 1)
+    check("存量来函内部---后信件子标题仍降h3",
+          "<h3>市况商情与小股东议论</h3>" in hv_lhr and "<h2>市况商情与小股东议论</h2>" not in hv_lhr, True)
 
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0

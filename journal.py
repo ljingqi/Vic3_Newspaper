@@ -10402,6 +10402,24 @@ def _heading_is_title(line, title):
     return name == title or name == title + "导语"
 
 
+_TITLE_SUB_SEP_RE = re.compile(r"^(?:[：:｜|·・]|——|—|\s+-\s+)\s*(.+)$")
+
+
+def _split_title_prefixed_heading(line, title):
+    """若标题行形如「## 本报访问｜xxx」或「## 富室访问：xxx」，返回拆分后的副标题；否则返回 None。"""
+    if not title or not _HEAD_RE.match(line or ""):
+        return None
+    name = _heading_name(line)
+    if not name or not name.startswith(title) or len(name) <= len(title):
+        return None
+    rest = name[len(title):].lstrip()
+    m = _TITLE_SUB_SEP_RE.match(rest)
+    if not m:
+        return None
+    sub = m.group(1).strip()
+    return sub if sub else None
+
+
 def _bold_echo_heading(line, title):
     """加粗回显行 → 规范的板块标题; 不是本板块标题的回显返回 None。
     兼容 `**头版导语：**`(去「导语」) 与 `**《乡里访谈》**`(去书名号)。"""
@@ -10647,10 +10665,10 @@ def _normalize_section_text(text, title, use_separators=False, paper_name=None,
     - 剔除模型回显的报名(# 《报名》)与抬头信息行(国名：…｜都城：…｜年份：1843年);
     - 剔除模型自写的编辑体例说明括号行 (见 _is_editorial_note_line);
     - 加粗回显标题行 (**板块名** / **板块名导语：**) 归一化为 ## 板块名;
-    - 板块标题只保留一条: 模型重复回显的 ## 板块名 / **板块名** 整行删除;
-      正文确有板块标题但不在首行时, 上提到首行, 保证标题唯一且在最前;
-    - 板块内的一级标题一律降为二级(保证 # 只留给报名);
-    - 正文没有标题时补上规范的 ## 板块名。"""
+    - 板块标题只保留一条且恒在首行: 模型重复回显的 ## 板块名 / **板块名** 整行删除;
+      形如「## 板块名：副标题 / ## 板块名｜副标题」拆为 ## 板块名 + ### 副标题;
+      板块标题不在首行时上提到首行, 正文缺失板块主标题(即便首行是子标题)时顶部补齐 ## 板块名;
+    - 板块内其余一切非主标题的 # / ## 子标题一律降为 ### (保证 ## 只留给板块主标题)。"""
     text = _strip_code_and_json_leaks(text or "")
     meta_norm = (masthead_meta or "").strip("* \t").strip()
     out = []
@@ -10671,16 +10689,23 @@ def _normalize_section_text(text, title, use_separators=False, paper_name=None,
             continue
         if _HEAD_RE.match(s):
             s_bare = re.sub(r"^(#{1,6})\s*【([^】]+)】\s*$", r"\1 \2", s)
+            if paper_name and s_bare.startswith("#"):
+                s_bare = re.sub(r"^(#{1,6})\s*《" + re.escape(paper_name) + r"》\s*",
+                                r"\1 ", s_bare).strip()
+                if re.fullmatch(r"#{1,6}", s_bare):
+                    continue
             if _heading_is_title(s_bare, title):
                 out.append(f"## {title}")   # 模型自写的板块标题归一化
                 continue
-            s = s_bare
-            if s.startswith("# "):
-                s = "## " + s[2:]
-            if paper_name and s.startswith("#"):
-                s = re.sub(r"^(#{1,6})\s*《" + re.escape(paper_name) + r"》",
-                           r"\1 ", s).strip()
-            out.append(s)
+            sub = _split_title_prefixed_heading(s_bare, title)
+            if sub is not None:
+                out.append(f"## {title}")
+                out.append("")
+                out.append(f"### {sub}")
+                continue
+            # 板块内非主标题的一级/二级标题统一降为三级 (###)，避免子标题冒充一级目录
+            s_demoted = re.sub(r"^#{1,2}\s+", "### ", s_bare)
+            out.append(s_demoted)
             continue
         if _BOLD_ECHO_RE.match(s):
             out.append(s)             # 非本板块标题的加粗行保留原样
@@ -10713,6 +10738,18 @@ def _normalize_section_text(text, title, use_separators=False, paper_name=None,
     body = clean_number_spaces(body)
     if use_separators:
         body = _insert_thousand_separators(body)
+    if not body:
+        return f"## {title}\n\n(本板块生成失败)" if title else "(本板块生成失败)"
+    first = next((ln for ln in body.split("\n") if ln.strip()), "")
+    if title and not _heading_is_title(first, title):
+        # 剔除首行前悬空独立 --- 分隔线
+        body = re.sub(r"^(?:[ \t]*-{3,}[ \t]*\n+)+", "", body).strip()
+        # 首行不是本板块主标题(含省略主标题直出子标题或主标题在中段): 统一上提或补齐 ## {title}
+        if seen_title:
+            body = "\n".join(ln for ln in body.split("\n")
+                             if not _heading_is_title(ln, title)).strip()
+            body = re.sub(r"\n{3,}", "\n\n", body)
+        body = f"## {title}\n\n{body}"
     # 剔除首部紧接板块标题后的悬空独立 --- 分隔线 (板块之间由 generate_newspaper 统一加 ---)
     lines_clean = body.split("\n")
     idx_nonempty = 0
@@ -10727,17 +10764,6 @@ def _normalize_section_text(text, title, use_separators=False, paper_name=None,
         if any(re.fullmatch(r"-{3,}", ln.strip()) for ln in lines_clean[idx_nonempty + 1:j]):
             lines_clean = lines_clean[:idx_nonempty + 1] + [""] + lines_clean[j:]
             body = "\n".join(lines_clean).strip()
-    if not body:
-        return f"## {title}\n\n(本板块生成失败)"
-    first = next((ln for ln in body.split("\n") if ln.strip()), "")
-    if not _HEAD_RE.match(first):
-        # 剔除首行前悬空独立 --- 分隔线
-        body = re.sub(r"^(?:[ \t]*-{3,}[ \t]*\n+)+", "", body).strip()
-        # 首行不是标题: 板块标题若出现在正文中段则上提到首行, 否则补一条
-        if seen_title:
-            body = "\n".join(ln for ln in body.split("\n")
-                             if not _heading_is_title(ln, title)).strip()
-        return f"## {title}\n\n{body}"
     return body
 
 def _insert_thousand_separators(text):
