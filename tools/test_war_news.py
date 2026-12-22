@@ -615,6 +615,37 @@ def main():
     check("内战互求吞并仅判存活方获胜", cw_oc["winner_side"], "initiator")
     check("内战胜方成果为吞并败方", cw_oc["init_achieved"], ["西班牙要求吞并卡洛斯派西班牙"])
 
+    # ---- 审计加固边界: dp 哨兵 4294967295 拒绝、int/str 混用对齐、非 annex_country 不忽略 state ----
+    sentinel_goals = [
+        {"war": 88, "diplomatic_play": 4294967295, "holder": 1, "target": 2, "state": 10,
+         "type": "conquer_state", "status": "active", "nl": "甲要求征服乙的州A"},
+        {"war": 88, "diplomatic_play": 12, "holder": "1", "target": "2", "state": None,
+         "type": "conquer_state", "status": "active", "nl": "甲要求征服乙的未知州"},
+        {"war": 88, "diplomatic_play": "0", "holder": "1", "target": "2", "state": "77",
+         "type": "annex_country", "status": "active", "nl": "甲要求吞并乙"},
+    ]
+    cur_detached = [
+        {"war": None, "diplomatic_play": 4294967295, "holder": 1, "target": 2, "state": 10,
+         "type": "conquer_state", "status": "executed"},
+        {"war": None, "diplomatic_play": 12, "holder": 1, "target": 2, "state": 99,
+         "type": "conquer_state", "status": "executed"},
+        {"war": None, "diplomatic_play": 0, "holder": 1, "target": 2, "state": None,
+         "type": "annex_country", "status": "executed"},
+    ]
+    synced = journal._sync_executed_war_goals_by_dp(sentinel_goals, cur_detached)
+    check("dp 哨兵 4294967295 不触发跨战误同步", synced[0]["status"], "active")
+    check("conquer_state state=None 不误匹配具体州 executed", synced[1]["status"], "active")
+    check("dp=0 且 int/str 混用的 annex_country 正常同步 executed", synced[2]["status"], "executed")
+    # holder/target 为 str 或 bool 的安全核验
+    g_str_id = {"type": "annex_country", "holder": "484", "target": "517", "status": "active"}
+    check("annex_country str 类型 id 正常判 enforced_at_peace",
+          journal._goal_realized_status(g_str_id, zulu_cur_37, zulu_hist_36[0], 484),
+          "enforced_at_peace")
+    g_bool_id = {"type": "annex_country", "holder": True, "target": False, "status": "active"}
+    check("annex_country bool 脏 id 不误判",
+          journal._goal_realized_status(g_bool_id, zulu_cur_37, zulu_hist_36[0], 484),
+          None)
+
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 

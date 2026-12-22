@@ -2628,12 +2628,14 @@ def _load_goods_chain():
                             outs.add(m.group(1))
                     except ValueError:
                         pass
-                tech_m = re.search(r"\bunlocking_technologies\s*=\s*\{(.*?)\}", body, re.S)
-                has_tech = bool(tech_m and re.findall(r"[a-z0-9_]+", tech_m.group(1)))
-                if ins or outs or has_tech:
-                    pm_io[name] = {"inputs": ins, "outputs": outs, "has_tech": has_tech}
+                has_unlock = any(
+                    bool(re.findall(r"[a-z0-9_]+", um.group(1)))
+                    for um in re.finditer(r"\bunlocking_[a-z_]+\s*=\s*\{([^}]*)\}", body, re.S)
+                )
+                if ins or outs or has_unlock:
+                    pm_io[name] = {"inputs": ins, "outputs": outs, "has_tech": has_unlock}
     chain = {}
-    for bname, b in building_groups.items():
+    for bname, b in sorted(building_groups.items()):
         if b["group"] not in INDUSTRIAL_BUILDING_GROUPS:
             continue
         ins, outs = set(), set()
@@ -11324,6 +11326,11 @@ def _pool_shelf_hub_zh(tsid, ctx):
     return None
 
 
+def _is_pos_finite(v):
+    """正有限数判定 (显式排除 bool 与 NaN/Inf)。"""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0
+
+
 def _pool_shelf_state_exports(sobj, order, cost, tq, prices):
     """提取贸易中心所在州的真实出口商品: [(good_key, gid, price, export_value)], 按出口额降序。
 
@@ -11344,32 +11351,41 @@ def _pool_shelf_state_exports(sobj, order, cost, tq, prices):
             except (TypeError, ValueError):
                 continue
             val = entry.get("value") if isinstance(entry, dict) else entry
-            if not isinstance(val, (int, float)) or val <= 0:
+            if not _is_pos_finite(val):
                 continue
             if not (0 <= gid < len(order)):
                 continue
             gk = order[gid]
             p = prices.get(gid)
-            eff_p = p if isinstance(p, (int, float)) and p > 0 else (cost.get(gk) or 0)
-            exp_val = val * (tq.get(gk) or 1.0) * eff_p
-            out.append((gk, gid, p, exp_val))
+            p_ok = p if _is_pos_finite(p) else None
+            c_ok = cost.get(gk)
+            eff_p = p_ok if p_ok is not None else (c_ok if _is_pos_finite(c_ok) else 0.0)
+            tq_v = tq.get(gk)
+            eff_tq = tq_v if _is_pos_finite(tq_v) else 1.0
+            exp_val = val * eff_tq * eff_p
+            if not math.isfinite(exp_val):
+                continue
+            out.append((gk, gid, p_ok, exp_val))
         out.sort(key=lambda x: (-x[3], x[0]))
         return out
     traded = sobj.get("traded_goods") or []
+    if not isinstance(traded, (list, tuple)):
+        return []
     out = []
     for gk in traded:
-        if gk not in order:
+        if not isinstance(gk, str) or gk not in order:
             continue
         gid = order.index(gk)
         p = prices.get(gid)
-        out.append((gk, gid, p, p if isinstance(p, (int, float)) else 0.0))
+        p_ok = p if _is_pos_finite(p) else None
+        out.append((gk, gid, p_ok, p_ok if p_ok is not None else 0.0))
     out.sort(key=lambda x: (-x[3], x[0]))
     return out
 
 
 def _pool_shelf_local_producers(objs, gid):
     """本地 (玩家各州) 产出该商品的非自给在职生产建筑; 无则返回空列表。"""
-    if gid is None:
+    if gid is None or isinstance(gid, bool):
         return []
     out = []
     for b, o in objs.items():
@@ -11378,11 +11394,11 @@ def _pool_shelf_local_producers(objs, gid):
         bt = o.get("building") or ""
         if bt.startswith("building_subsistence"):
             continue
-        if (o.get("staffing") or 0) <= 0:
+        if not _is_pos_finite(o.get("staffing")):
             continue
         og = ((o.get("output_goods") or {}).get("goods") or {}).get(str(gid))
         ov = og.get("value") if isinstance(og, dict) else og
-        if isinstance(ov, (int, float)) and ov > 0:
+        if _is_pos_finite(ov):
             out.append((b, o))
     return out
 
@@ -11419,7 +11435,8 @@ def _has_shelf_export_candidate(melted, ctx, country, btype_map, objs, prices=No
     if country is None:
         return False
     tcs = [(b, objs[b]) for b, t in btype_map.items()
-           if t == "building_trade_center" and (objs.get(b) or {}).get("staffing", 0) > 0]
+           if t == "building_trade_center" and b in objs
+           and _is_pos_finite((objs.get(b) or {}).get("staffing"))]
     if not tcs:
         return False
     gm = build_goods_map()
@@ -11451,7 +11468,8 @@ def _pool_shelf_data(melted, snap, ctx, rnd, country, cid, data):
     state_ids = _pool_state_ids(snap)
     by_state, btype_map, objs = ctx.buildings_index(state_ids)
     tcs = [(b, objs[b]) for b, t in btype_map.items()
-           if t == "building_trade_center" and (objs[b].get("staffing") or 0) > 0]
+           if t == "building_trade_center" and b in objs
+           and _is_pos_finite((objs.get(b) or {}).get("staffing"))]
     if not tcs:
         return None
     prices = _market_price_map(melted, country) or {}
@@ -11491,7 +11509,7 @@ def _pool_shelf_data(melted, snap, ctx, rnd, country, cid, data):
     chain_info = chain.get(good["key"]) or {}
     producers_zh = [loc.get(b, b) for b in sorted(chain_info.get("producers") or [])]
     base_in = chain_info.get("base_inputs")
-    static_in = base_in if base_in else (chain_info.get("inputs") or ())
+    static_in = base_in if base_in is not None else (chain_info.get("inputs") or ())
     inputs_zh = [zh.get(i, i) for i in sorted(static_in)]
     # 导读与上游兜底「主要原料」优先取本地生产建筑的实际投入 (与作坊段口径一致, 反映在用 PM);
     # 仅在实时投入为空时才回落静态默认 PM 原料 (base_inputs, 不含未启用的后期电力等)。
@@ -11501,7 +11519,7 @@ def _pool_shelf_data(melted, snap, ctx, rnd, country, cid, data):
         for _b, o in producers:
             for kg, kv in ((o.get("input_goods") or {}).get("goods") or {}).items():
                 iv = kv.get("value") if isinstance(kv, dict) else kv
-                if not isinstance(iv, (int, float)) or iv <= 0:
+                if not _is_pos_finite(iv):
                     continue
                 try:
                     kid = int(kg)
@@ -11605,7 +11623,7 @@ def _pool_shelf_data(melted, snap, ctx, rnd, country, cid, data):
         ig = (o.get("input_goods") or {}).get("goods") or {}
         for kg, _kv in ig.items():
             iv = _kv.get("value") if isinstance(_kv, dict) else _kv
-            if not isinstance(iv, (int, float)) or iv <= 0:
+            if not _is_pos_finite(iv):
                 continue
             try:
                 kid = int(kg)
@@ -11616,12 +11634,17 @@ def _pool_shelf_data(melted, snap, ctx, rnd, country, cid, data):
                 continue
             upb = []
             for b2, o2 in objs.items():
-                if not isinstance(o2, dict) or (o2.get("staffing") or 0) <= 0:
+                if not isinstance(o2, dict) or not _is_pos_finite(o2.get("staffing")):
                     continue
                 og2 = ((o2.get("output_goods") or {}).get("goods") or {}).get(str(kid))
                 ov2 = og2.get("value") if isinstance(og2, dict) else og2
-                if isinstance(ov2, (int, float)) and ov2 > 0:
+                if _is_pos_finite(ov2):
                     upb.append((b2, o2))
+            # 优先非自给上游建筑 (农场/矿场/林场), 其次高在职建筑
+            upb.sort(key=lambda bo: (
+                1 if (bo[1].get("building") or "").startswith("building_subsistence") else 0,
+                -(bo[1].get("staffing") or 0),
+            ))
             for b2, o2 in upb[:1]:
                 up_chain.append((zh.get(kkey, kkey), b2, o2))
     mine_sections = {}
@@ -19944,42 +19967,14 @@ def _merge_prev_year_wars(snap, journal_dir, folder):
     ongoing_ids = {w.get("id") for w in (snap.get("wars") or [])
                    if w.get("id") is not None and not w.get("ended")}
     cur_wgs = list(snap.get("war_goals") or [])
-    # 当年 war_goal_manager 中停战断链的 executed 记录 (war=None/4294967295, 保留 diplomatic_play)
-    cur_exec_dp_sigs = set()
-    cur_exec_dp_sigs_ns = set()
-    for cg in cur_wgs:
-        if not isinstance(cg, dict) or cg.get("status") != "executed":
-            continue
-        dp = cg.get("diplomatic_play")
-        if dp is None:
-            continue
-        cur_exec_dp_sigs.add((dp, cg.get("type"), cg.get("holder"), cg.get("target"), cg.get("state")))
-        cur_exec_dp_sigs_ns.add((dp, cg.get("type"), cg.get("holder"), cg.get("target")))
-
-    def _sync_carried_wgs(glist):
-        if not glist or not cur_exec_dp_sigs:
-            return [dict(g) for g in (glist or [])]
-        out = []
-        for g in glist:
-            g2 = dict(g)
-            if g2.get("status") != "executed":
-                dp = g2.get("diplomatic_play")
-                sig = (dp, g2.get("type"), g2.get("holder"), g2.get("target"), g2.get("state"))
-                sig_ns = (dp, g2.get("type"), g2.get("holder"), g2.get("target"))
-                if sig in cur_exec_dp_sigs or (
-                    (g2.get("state") is None or g2.get("type") == "annex_country")
-                    and sig_ns in cur_exec_dp_sigs_ns
-                ):
-                    g2["status"] = "executed"
-            out.append(g2)
-        return out
-
     prev_wg_by_war = {}
     for g in prev_wgs:
         if isinstance(g, dict) and g.get("war") is not None:
             prev_wg_by_war.setdefault(str(g.get("war")), []).append(dict(g))
     for wkey in list(prev_wg_by_war):
-        prev_wg_by_war[wkey] = _sync_carried_wgs(prev_wg_by_war[wkey])
+        prev_wg_by_war[wkey] = _journal._sync_executed_war_goals_by_dp(
+            prev_wg_by_war[wkey], cur_wgs
+        )
 
     def _as_merged(w):
         w2 = dict(w)

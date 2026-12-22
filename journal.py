@@ -2669,6 +2669,27 @@ def _war_support_lines(w, modern):
     return out
 
 
+def _norm_int_id(v):
+    """将国家/州/外交博弈 ID 规范化为 int (显式排除 bool/None/非数字)。"""
+    if v is None or isinstance(v, bool):
+        return None
+    if isinstance(v, int):
+        return v
+    if isinstance(v, str):
+        s = v.strip()
+        if s and (s.isdigit() or (s[0] == "-" and s[1:].isdigit())):
+            return int(s)
+    return None
+
+
+def _valid_dp_id(v):
+    """校验有效 diplomatic_play ID: 允许 0, 排除 None/bool/负值/32位哨兵 4294967295。"""
+    iv = _norm_int_id(v)
+    if iv is None or iv < 0 or iv >= 4294967295:
+        return None
+    return iv
+
+
 def _sync_executed_war_goals_by_dp(goals, all_cur_goals):
     """用当年 war_goals 中同 diplomatic_play 的 status=='executed' 记录回补已停战目标状态。
 
@@ -2678,38 +2699,50 @@ def _sync_executed_war_goals_by_dp(goals, all_cur_goals):
     同时保留搬回记录中完整的中文国名/州名/nl。
     """
     if not goals or not all_cur_goals:
-        return goals
-    dp_ids = {g.get("diplomatic_play") for g in goals
-              if isinstance(g, dict) and g.get("diplomatic_play") is not None}
+        return [dict(g) if isinstance(g, dict) else g for g in (goals or [])]
+    dp_ids = set()
+    for g in goals:
+        if isinstance(g, dict):
+            dp = _valid_dp_id(g.get("diplomatic_play"))
+            if dp is not None:
+                dp_ids.add(dp)
     if not dp_ids:
-        return goals
+        return [dict(g) if isinstance(g, dict) else g for g in goals]
     exec_sigs = set()
-    exec_sigs_nostate = set()
+    exec_annex_sigs = set()
     for cg in all_cur_goals:
         if not isinstance(cg, dict) or cg.get("status") != "executed":
             continue
-        dp = cg.get("diplomatic_play")
-        if dp not in dp_ids:
+        dp = _valid_dp_id(cg.get("diplomatic_play"))
+        if dp is None or dp not in dp_ids:
             continue
-        exec_sigs.add((dp, cg.get("type"), cg.get("holder"), cg.get("target"), cg.get("state")))
-        exec_sigs_nostate.add((dp, cg.get("type"), cg.get("holder"), cg.get("target")))
+        typ = cg.get("type")
+        h = _norm_int_id(cg.get("holder"))
+        t = _norm_int_id(cg.get("target"))
+        st = _norm_int_id(cg.get("state"))
+        exec_sigs.add((dp, typ, h, t, st))
+        if typ == "annex_country":
+            exec_annex_sigs.add((dp, h, t))
     if not exec_sigs:
-        return goals
+        return [dict(g) if isinstance(g, dict) else g for g in goals]
     out = []
     for g in goals:
-        if not isinstance(g, dict) or g.get("status") == "executed":
+        if not isinstance(g, dict):
             out.append(g)
             continue
-        dp = g.get("diplomatic_play")
-        sig = (dp, g.get("type"), g.get("holder"), g.get("target"), g.get("state"))
-        sig_ns = (dp, g.get("type"), g.get("holder"), g.get("target"))
-        if sig in exec_sigs or (
-            (g.get("state") is None or g.get("type") == "annex_country")
-            and sig_ns in exec_sigs_nostate
-        ):
-            out.append(dict(g, status="executed"))
-        else:
-            out.append(g)
+        g2 = dict(g)
+        if g2.get("status") != "executed":
+            dp = _valid_dp_id(g2.get("diplomatic_play"))
+            if dp is not None:
+                typ = g2.get("type")
+                h = _norm_int_id(g2.get("holder"))
+                t = _norm_int_id(g2.get("target"))
+                st = _norm_int_id(g2.get("state"))
+                if (dp, typ, h, t, st) in exec_sigs or (
+                    typ == "annex_country" and (dp, h, t) in exec_annex_sigs
+                ):
+                    g2["status"] = "executed"
+        out.append(g2)
     return out
 
 
@@ -2761,16 +2794,15 @@ def _state_name_matches_goal(goal_state_nm, state_names):
 
 
 def _country_name_ids(d):
-    """提取快照 country_names 中的存活国家 ID 集合 (兼容 int/str 键)。"""
+    """提取快照 country_names 中的存活国家 ID 集合 (兼容 int/str 键, 排除 bool)。"""
     cn = (d or {}).get("country_names")
     if not isinstance(cn, dict) or not cn:
         return set()
     out = set()
     for k in cn:
-        try:
-            out.add(int(k))
-        except (TypeError, ValueError):
-            pass
+        iv = _norm_int_id(k)
+        if iv is not None:
+            out.add(iv)
     return out
 
 
@@ -2786,20 +2818,21 @@ def _goal_realized_status(g, data, prev_data, player_id):
         return None
     status = g.get("status")
     gtype = g.get("type") or ""
-    holder = g.get("holder")
-    target = g.get("target")
-    other = g.get("other")
-    involves_player = (player_id is not None and player_id in (holder, target, other))
+    holder = _norm_int_id(g.get("holder"))
+    target = _norm_int_id(g.get("target"))
+    other = _norm_int_id(g.get("other"))
+    player_cid = _norm_int_id(player_id)
+    involves_player = (player_cid is not None and player_cid in (holder, target, other))
 
     cur_subjs = [s for s in ((data or {}).get("subjects") or []) if isinstance(s, dict)]
     cur_subj_names = {strip_loc_formatting(s.get("name") or "") for s in cur_subjs if s.get("name")}
-    cur_subj_cids = {s.get("country_id") for s in cur_subjs if s.get("country_id") is not None}
+    cur_subj_cids = {cid for cid in (_norm_int_id(s.get("country_id")) for s in cur_subjs) if cid is not None}
 
     if gtype == "annex_country":
         t_nm = strip_loc_formatting(g.get("target_zh") or "")
         # 若对手试图吞并玩家属国 (如法国要求吞并阿尔及利亚) 而该属国仍在玩家名下, 说明对方落空
-        if (player_id is not None and holder != player_id
-                and ((t_nm and t_nm in cur_subj_names) or (target in cur_subj_cids))):
+        if (player_cid is not None and holder != player_cid
+                and ((t_nm and t_nm in cur_subj_names) or (target is not None and target in cur_subj_cids))):
             return None
         cur_cids = _country_name_ids(data)
         prev_cids = _country_name_ids(prev_data)
@@ -2818,14 +2851,14 @@ def _goal_realized_status(g, data, prev_data, player_id):
 
     prev_subjs = [s for s in ((prev_data or {}).get("subjects") or []) if isinstance(s, dict)]
     prev_subj_names = {strip_loc_formatting(s.get("name") or "") for s in prev_subjs if s.get("name")}
-    prev_subj_cids = {s.get("country_id") for s in prev_subjs if s.get("country_id") is not None}
+    prev_subj_cids = {cid for cid in (_norm_int_id(s.get("country_id")) for s in prev_subjs) if cid is not None}
 
     cur_states = [s for s in ((data or {}).get("states") or []) if isinstance(s, dict)]
     prev_states = [s for s in ((prev_data or {}).get("states") or []) if isinstance(s, dict)]
     cur_state_names = {s.get("name") for s in cur_states if s.get("name")}
-    cur_state_ids = {s.get("id") for s in cur_states if s.get("id") is not None}
+    cur_state_ids = {sid for sid in (_norm_int_id(s.get("id")) for s in cur_states) if sid is not None}
     prev_state_names = {s.get("name") for s in prev_states if s.get("name")}
-    prev_state_ids = {s.get("id") for s in prev_states if s.get("id") is not None}
+    prev_state_ids = {sid for sid in (_norm_int_id(s.get("id")) for s in prev_states) if sid is not None}
 
     subj_types = {
         "release_as_subject", "transfer_subject", "make_protectorate",
@@ -2835,9 +2868,9 @@ def _goal_realized_status(g, data, prev_data, player_id):
 
     if gtype in subj_types:
         cand_names = {strip_loc_formatting(x) for x in (g.get("liberated_zh"), g.get("target_zh")) if x}
-        in_cur = bool((cand_names & cur_subj_names) or (target in cur_subj_cids))
-        in_prev = bool((cand_names & prev_subj_names) or (target in prev_subj_cids))
-        if holder == player_id:
+        in_cur = bool((cand_names & cur_subj_names) or (target is not None and target in cur_subj_cids))
+        in_prev = bool((cand_names & prev_subj_names) or (target is not None and target in prev_subj_cids))
+        if holder == player_cid:
             if status == "executed":
                 return "executed_retained" if in_cur else None
             if in_cur and not in_prev:
@@ -2849,11 +2882,11 @@ def _goal_realized_status(g, data, prev_data, player_id):
         return None
 
     if gtype in state_types:
-        st_id = g.get("state")
+        st_id = _norm_int_id(g.get("state"))
         st_nm = g.get("state_zh")
-        in_cur = (st_id in cur_state_ids) or _state_name_matches_goal(st_nm, cur_state_names)
-        in_prev = (st_id in prev_state_ids) or _state_name_matches_goal(st_nm, prev_state_names)
-        if holder == player_id:
+        in_cur = (st_id is not None and st_id in cur_state_ids) or _state_name_matches_goal(st_nm, cur_state_names)
+        in_prev = (st_id is not None and st_id in prev_state_ids) or _state_name_matches_goal(st_nm, prev_state_names)
+        if holder == player_cid:
             if status == "executed":
                 return "executed_retained" if in_cur else None
             if in_cur and not in_prev:

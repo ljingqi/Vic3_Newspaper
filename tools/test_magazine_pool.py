@@ -396,6 +396,37 @@ def main():
         mine_base = (sf_base or {}).get("sections", {}).get("mine", "")
         check("无实时投入时回落 base_inputs 仅含织物不含电力/铜",
               "织物" in mine_base and "电力" not in mine_base and "铜" not in mine_base, mine_base)
+
+        # 审计加固边界: base_inputs=set() (空集) 不回落全 PM 并集 inputs; bool/NaN/staffing=None 安全过滤
+        fake_chain_empty_base = {
+            "clothes": {
+                "producers": {"building_textile_mill"},
+                "inputs": {"copper", "electricity", "fabric"},
+                "base_inputs": set(),
+            }
+        }
+        S._load_goods_chain = lambda: (fake_chain_empty_base, {"clothes"})
+        sf_eb = S._pool_shelf_data({}, snap_t, ctx_empty_in, random.Random(1838), {"id": 1}, 1, {})
+        mine_eb = (sf_eb or {}).get("sections", {}).get("mine", "")
+        check("base_inputs 为空集时不回落全 PM 并集泄露电力/铜",
+              "电力" not in mine_eb and "铜" not in mine_eb, mine_eb)
+        S._load_goods_chain = lambda: (fake_chain, {"clothes"})
+
+        st_bad = {
+            "trade": {"goods": {
+                "2": {"value": True},
+                "3": {"value": float("nan")},
+                "4": {"value": float("inf")},
+            }}
+        }
+        check("出口提取拒绝 bool/NaN/Inf 脏值",
+              S._pool_shelf_state_exports(st_bad, order_t, cost_t, tq_t, prices_t) == [])
+        objs_null_staff = {
+            1: {"building": "building_trade_center", "state": 10, "staffing": None},
+        }
+        check("贸易中心 staffing=None 时资格校验不抛异常返回 False",
+              S._has_shelf_export_candidate({}, _ShelfCtx({10: st_mixed}, objs_null_staff),
+                                            {"id": 1}, {1: "building_trade_center"}, objs_null_staff) is False)
     finally:
         S.build_goods_map = orig_gm
         S._load_goods_chain = orig_chain
