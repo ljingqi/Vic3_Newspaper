@@ -1428,16 +1428,19 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
         if base_focus:
             clauses.append(base_focus)
         if section_key == "lead":
+            clauses.append("援引现行宪法选举条文中的法定年入、税额或职业标准，以及籍贯血统、宗教礼仪、品行记录与被选举权规定，写清制度框架下谁有选票、谁可参选")
             if s.get("has_election_parties"):
-                clauses.append("紧扣现行宪制条文、议院格局、执政联盟与在野党的得票及势头，写清制度框架下谁在掌舵、谁在争席")
+                clauses.append("紧扣议院格局、执政联盟与在野党的得票及势头，写清制度框架下谁在掌舵、谁在争席")
             if s.get("is_campaign_period"):
                 clauses.append("带出大选竞选期铺开时的演说、传单与街头议论氛围")
         elif section_key == "gate":
-            clauses.append("依据当地合格选民占比、分阶层接纳度与各族群或教派的政治话语权落差，写清名义权利与实际话语权之间的层次")
+            clauses.append("依据当地合格选民占比、法定门槛条件与各族群或教派的政治话语权落差，写清纸面法条与基层现实之间的层次")
         elif section_key == "ballot":
             vmode = s.get("voting_contrast_mode")
             if vmode == "gate_split":
-                clauses.append("以当地拥有选票者与被门槛挡在门外者并置对照，结合各自工作场所、衣食起居与投票日见闻展开现场切片")
+                clauses.append("以当地拥有选票者与被门槛挡在门外者并置对照，紧扣各自工作场所、实际年收入、籍贯信仰与衣食起居写出投票日现场切片")
+            elif vmode == "all_barred":
+                clauses.append("聚焦该省因法定门槛高悬而选民稀缺的冷清票站，借两位因不同法定要件（如自由民身份、财产数额或籍贯信仰）被拒于名册之外的当地居民，写出纸面选制与基层现实的巨大落差")
             elif vmode == "gender_gap":
                 clauses.append("以步入票站的男性选民与同城有产受教却尚无投票权的女性居民并置对照，写出性别门槛在投票日的具体回响")
             elif vmode == "single_party":

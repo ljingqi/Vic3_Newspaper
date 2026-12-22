@@ -2303,7 +2303,7 @@ def _infer_pop_acceptance(pop, active_laws=None, primary_culture_keys=None,
         r_score = 15 if pop_rel == "atheist" else -10
     elif church == "law_total_separation":
         r_score = 10
-    elif church == "law_state_religion":
+    elif church in ("law_state_religion", "law_caesaropapism"):
         if pop_rel and eff_state_rel and pop_rel == eff_state_rel:
             r_score = 25
         elif (pop_rel and eff_state_rel
@@ -2311,7 +2311,7 @@ def _infer_pop_acceptance(pop, active_laws=None, primary_culture_keys=None,
             r_score = 5
         else:
             r_score = -15
-    elif church == "law_freedom_of_conscience":
+    elif church in ("law_freedom_of_conscience", "law_millet_system"):
         if pop_rel and eff_state_rel and pop_rel == eff_state_rel:
             r_score = 15
         elif (pop_rel and eff_state_rel
@@ -2319,6 +2319,18 @@ def _infer_pop_acceptance(pop, active_laws=None, primary_culture_keys=None,
             r_score = 5
         else:
             r_score = -5
+    elif church == "law_people_of_the_book":
+        _abrahamic = {"christian", "jewish", "islamic"}
+        if pop_rel and eff_state_rel and pop_rel == eff_state_rel:
+            r_score = 15
+        elif pop_rel and (
+            rtraits.get(pop_rel) in _abrahamic
+            or pop_rel in ("protestant", "catholic", "orthodox", "oriental_orthodox",
+                           "jewish", "sunni", "shiite", "ibadi")
+        ):
+            r_score = 5
+        else:
+            r_score = -15
     else:
         r_score = 0
 
@@ -10780,8 +10792,18 @@ def _pool_pop_identity(culture, rel, pop_type, compact=False):
     return pop_type
 
 
+_LEGAL_STATUS_NAMES = {
+    "full_acceptance": "依法享有完全公民身份",
+    "second_rate_citizen": "依法属本土二等籍民",
+    "open_prejudice": "依法属受限附册籍民",
+    "cultural_erasure": "依法属无公民权之异籍居民",
+    "violent_hostility": "依法属无公民权之异籍居民",
+}
+
+
 def _pool_pop_text(pid, obj, ctx, loc, unit=None, literacy_band=False,
-                   snap=None, compact_identity=False, scale_mode="role"):
+                   snap=None, compact_identity=False, scale_mode="role",
+                   acceptance_style="default", show_annual_income=False):
     """一个 POP → 自然语言: 身份/州/现实规模定位/生活水平/识字/接受度/月收支。
     scale_mode="role" (默认, 个体/家庭切片) 省略抽象 POP 桶人数, 防止模型把全州桶人数
     误写成单户或单厂人数; scale_mode="community" (族群同化/改信专题) 明确标注为全省同族
@@ -10790,7 +10812,9 @@ def _pool_pop_text(pid, obj, ctx, loc, unit=None, literacy_band=False,
     snap 提供时金额按汇率换算为主辅币格式 (format_money)。
     literacy_band=True 时识字率显示为区间+档名 (罪案人物用),
     其余文章保持数字 (默认)。
-    compact_identity=True 时身份写成「瓦隆天主教贵族」。"""
+    compact_identity=True 时身份写成「瓦隆天主教贵族」。
+    acceptance_style="legal" 时以法制地位词替代游戏接受度档名；
+    show_annual_income=True 时同步给出折合年收支以便对照法定年入门槛。"""
     try:
         from journal import POP_TYPE_NAMES, sol_band
     except Exception:
@@ -10822,19 +10846,28 @@ def _pool_pop_text(pid, obj, ctx, loc, unit=None, literacy_band=False,
             bits.append(f"识字率约{min(100, int(round(nl / wf * 100)))}%")
     acc = (obj.get("acceptance_data") or {}).get("acceptance_status")
     if acc:
-        try:
-            from journal import ACCEPTANCE_NAMES
-        except Exception:
-            ACCEPTANCE_NAMES = {}
-        bits.append(f"当地接受度为{ACCEPTANCE_NAMES.get(acc, acc)}")
+        if acceptance_style == "legal":
+            l_st = _LEGAL_STATUS_NAMES.get(acc)
+            if l_st:
+                bits.append(l_st)
+        else:
+            try:
+                from journal import ACCEPTANCE_NAMES
+            except Exception:
+                ACCEPTANCE_NAMES = {}
+            bits.append(f"当地接受度为{ACCEPTANCE_NAMES.get(acc, acc)}")
     inc = _crime_pop_weekly_income(obj)
     if inc is not None:
         # weekly_budget 是 POP 总额 (非人均), 与家庭采访/州平均月薪同口径:
         # 展示时按劳动力均摊, 避免大 POP 被当成单人的千元月薪。
         rate = _fx_rate(snap, unit) if snap is not None else None
         if isinstance(wf, (int, float)) and wf > 0:
-            bits.append("人均月收支约" + format_money(
-                inc * 52 / 12 / wf, unit or DEFAULT_CURRENCY, rate))
+            m_txt = format_money(inc * 52 / 12 / wf, unit or DEFAULT_CURRENCY, rate)
+            if show_annual_income:
+                y_txt = format_money(inc * 52 / wf, unit or DEFAULT_CURRENCY, rate)
+                bits.append(f"人均月收支约{m_txt}（折合年收支约{y_txt}）")
+            else:
+                bits.append("人均月收支约" + m_txt)
         else:
             bits.append("该人群每月收支约" + format_money(
                 inc * 52 / 12, unit or DEFAULT_CURRENCY, rate))
@@ -12466,20 +12499,68 @@ def _state_eligible_voter_stats(ps):
     }
 
 
+def _pop_annual_income_pair(pop, unit=None, rate=None):
+    """估算 POP 人均年收入: 返回 (主币数值 float|None, 格式化文本 str|None)。"""
+    inc = _crime_pop_weekly_income(pop)
+    wf = pop.get("workforce")
+    if inc is None or not isinstance(wf, (int, float)) or wf <= 0:
+        return None, None
+    r = rate if isinstance(rate, (int, float)) and rate > 0 else 16.0
+    annual_game = inc * 52.0 / wf
+    annual_main = annual_game * r
+    txt = format_money(annual_game, unit or DEFAULT_CURRENCY, r)
+    return annual_main, txt
+
+
 def _pool_vote_verdict(pop, dop, citizenship, church=None, state_religion=None,
                        incorporation=1.0, active_laws=None,
                        primary_culture_keys=None, is_homeland=False,
-                       cc_delta=0):
-    """按 V3 1.15 真实机制检定 POP 是否拥有投票权。
+                       cc_delta=0, electoral_profile=None,
+                       pop_annual_income_val=None, pop_annual_income_text=None):
+    """按 V3 1.15 真实机制检定 POP 是否拥有投票权，并输出去游戏词的法条化判定语。
 
-    规则:
-    1) 未完全并入本土 (incorporation < 1) 无全国选举投票权;
-    2) 接受度: 仅「暴力敌视(0–19)」「文化抹除(20–39)」无投票权,
-       「公开歧视(40–59)」以上依法拥有投票权 (附注政治分量偏低);
-    3) 权力分配法: 普选制/一党制全员, 财产投票 wealth>=25, 资格选举 wealth>=15,
-       地产投票限显贵职业, 寡头/独裁等无选举。"""
+    严格优先级:
+    1) 非选举权力分配法直接拦截;
+    2) 未完全并入本土 (incorporation < 1) 无全国选举投票权;
+    3) 奴隶身份在一切选举法之前前置拦截 (不具自由民身份);
+    4) 籍贯与信仰门槛: 仅「暴力敌视(0–19)」「文化抹除(20–39)」无投票权,
+       按公民权/政教法条准确表述否决要件;
+    5) 权力分配法门槛: 普选制/一党制全员, 财产投票 wealth>=25, 资格选举 wealth>=15,
+       地产投票限显贵职业, 劳工普选限中下层劳动者 (法条表述全部使用法定币种年入/税额/职业)。"""
+    rule = _POOL_VOTE_RULES.get(dop)
+    if dop not in _POOL_VOTE_LAWS:
+        if rule:
+            return False, f"该居民不拥有投票权——{rule[1]}"
+        return False, "该居民不拥有投票权——现行权力分配法未提供代议选举程序"
+
     if incorporation is not None and incorporation < 1.0:
-        return False, "该人群位于尚未完全并入本土的领地，依法无全国选举投票权"
+        return False, "该居民所在地区尚未完全并入本土版图，依法无全国选举投票权"
+
+    # 构建/复用单一事实源 electoral_profile (确保单测直调也零游戏术语)
+    el_prof = electoral_profile
+    if not isinstance(el_prof, dict):
+        try:
+            import constitution as _const
+            _min_d = {
+                "dop_law": dop or "",
+                "citizenship_law": citizenship or "",
+                "church_law": church or "",
+                "religion": state_religion or "",
+                "state_religion": _religion_zh(state_religion) if state_religion else "",
+                "active_laws": [x for x in (list(active_laws or ()) + [dop, citizenship, church]) if x],
+            }
+            el_prof = _const.build_electoral_law_profile(_min_d)
+        except Exception:
+            el_prof = {}
+    excl = (el_prof.get("exclusion_phrases") or {})
+    dop_zh = el_prof.get("dop_zh") or (rule[0] if rule else "现行选举法")
+
+    # 3) 奴隶身份前置拦截 (覆盖全部 6 种选举法)
+    ptype = pop.get("type")
+    if ptype == "slaves":
+        return False, excl.get("slave") or f"该居民系在册奴隶，不具自由民身份，依现行《{dop_zh}》法典不得列入选民名册"
+
+    # 4) 公民籍贯与宗教信仰法定审查
     acc_data = pop.get("acceptance_data") or {}
     acc = acc_data.get("acceptance_status") or ""
     c_score = acc_data.get("culture_score")
@@ -12491,48 +12572,99 @@ def _pool_vote_verdict(pop, dop, citizenship, church=None, state_religion=None,
             state_religion=state_religion, is_homeland=is_homeland,
             cc_delta=cc_delta)
     if acc in ("violent_hostility", "cultural_erasure"):
-        reason = _pool_discrimination_reason(
-            pop, citizenship, church, state_religion,
-            culture_score=c_score, religion_score=r_score)
-        return False, f"该人群因{reason}接纳度过低（属受排斥群体），依法不拥有投票权"
-    open_note = ("（虽处于公开歧视档、政治分量偏低，依法仍保留投票资格）"
-                 if acc == "open_prejudice" else "")
+        c_low = (c_score is not None and c_score < 40)
+        r_low = (r_score is not None and r_score < 0)
+        rel = pop.get("religion")
+        if not c_low and not r_low:
+            # 缺少细分分时按法律推断
+            c_low = citizenship in (
+                "law_ethnostate", "law_national_supremacy",
+                "law_racial_segregation", "law_cultural_exclusion",
+                "law_official_nationality",
+            )
+            if church == "law_state_atheism":
+                r_low = bool(rel and rel != "atheist")
+            elif church in ("law_state_religion", "law_caesaropapism"):
+                r_low = bool(rel and state_religion and rel != state_religion)
+        _pop_cid = pop.get("culture")
+        pop_c_zh = (culture_id_to_name(_pop_cid) or "") if _pop_cid is not None else ""
+        pop_r_zh = (_religion_zh(rel) or "") if rel else ""
+        id_seg = ""
+        if pop_c_zh or pop_r_zh:
+            c_part = (
+                f"{pop_c_zh}{'裔' if not pop_c_zh.endswith(('人', '族', '裔')) else ''}"
+                if pop_c_zh else ""
+            )
+            if not pop_r_zh:
+                r_part = ""
+            elif pop_r_zh == "无神论":
+                r_part = "无神论者"
+            elif pop_r_zh.endswith("教"):
+                r_part = f"{pop_r_zh}徒"
+            elif pop_r_zh.endswith(("徒", "者")):
+                r_part = pop_r_zh
+            else:
+                r_part = f"{pop_r_zh}信徒"
+            id_seg = f"该居民系{c_part}{r_part}，"
+        if c_low and r_low:
+            base_fail = excl.get("origin_and_faith_fail") or "不符现行公民籍贯与宗教信仰法定要件"
+            return False, f"{base_fail}；{id_seg}不符法定籍贯与信仰要件，依法不得列入选民名册"
+        if r_low:
+            base_fail = excl.get("faith_fail") or "不符现行国家宗教公法审查要件"
+            return False, f"{base_fail}；{id_seg}不符法定信仰审查要件，依法不得列入选民名册"
+        base_fail = excl.get("origin_fail") or "不符现行公民籍贯与血统法定要件"
+        return False, f"{base_fail}；{id_seg}不符法定籍贯要件，依法不得列入选民名册"
+
+    open_note = (
+        excl.get("open_prejudice_note")
+        or "（虽因非主体籍贯或信仰在选权分量与被选举权上受限，依法仍列附册享有投票资格）"
+    ) if acc == "open_prejudice" else ""
+
+    # 5) 权力分配法经济/职业门槛
     if dop == "law_universal_suffrage":
-        return True, f"该人群拥有投票权——普选制下全体受接纳成年公民均可投票{open_note}"
+        return True, f"该居民合乎法定自由身、籍贯与信仰要件，依《普选制》法典列入选民名册并享平等一票{open_note}"
     if dop == "law_labour_suffrage":
         cls = _pool_pop_class(pop)
-        ptype = pop.get("type")
-        if ptype == "slaves":
-            return False, "该人群为奴隶身份，依法不拥有投票权"
         if cls == "upper_class" or ptype in ("aristocrats", "capitalists"):
-            return False, "该人群属上层阶层，在劳工普选法下不拥有投票权"
-        return True, f"该人群拥有投票权——劳工普选下中下层受接纳劳动者均可投票{open_note}"
-    if dop == "law_wealth_voting":
+            return False, excl.get("upper_class_fail") or "依现行《劳工普选》条款，贵族与资本家等上层食利阶层不得列入选民名册"
+        return True, f"该居民系在册中下层劳动者，依《劳工普选》法典列入选民名册并享有选举权{open_note}"
+    if dop in ("law_wealth_voting", "law_census_voting"):
         w = pop.get("wealth")
-        ok = (w >= 25) if isinstance(w, (int, float)) else (
+        w_need = 25 if dop == "law_wealth_voting" else 15
+        ok = (w >= w_need) if isinstance(w, (int, float)) else (
             _pool_pop_class(pop) in ("middle_class", "upper_class"))
+        req_short = excl.get("wealth_req_short") or (
+            f"年入满{el_prof.get('income_threshold_text') or '法定定额'}"
+        )
         if ok:
-            return True, f"该人群拥有投票权——财富达到财产投票门槛{open_note}"
-        return False, "该人群因财富未达财产投票门槛（需财富达到 25 以上）而不拥有投票权"
-    if dop == "law_census_voting":
-        w = pop.get("wealth")
-        ok = (w >= 15) if isinstance(w, (int, float)) else (
-            _pool_pop_class(pop) in ("middle_class", "upper_class"))
-        if ok:
-            return True, f"该人群拥有投票权——达到资格性选举门槛{open_note}"
-        return False, "该人群因财富未达资格性选举门槛（需财富达到 15 以上）而不拥有投票权"
+            inc_s = f"（核定年收入约{pop_annual_income_text}）" if pop_annual_income_text else ""
+            return True, f"该居民合乎法定自由身、籍贯与信仰要件{inc_s}，达到现行《{dop_zh}》法定门槛（{req_short}），依法列入选民名册{open_note}"
+        lit_note = ""
+        if dop == "law_census_voting":
+            wf_v = pop.get("workforce")
+            nl_v = pop.get("num_literate")
+            if isinstance(wf_v, (int, float)) and wf_v > 0 and isinstance(nl_v, (int, float)) and (nl_v / wf_v) < 0.30:
+                lit_note = "，且尚未通过识字读写核验"
+        thresh_ann = el_prof.get("income_threshold_annual")
+        if pop_annual_income_text and isinstance(pop_annual_income_val, (int, float)):
+            if isinstance(thresh_ann, (int, float)) and pop_annual_income_val < thresh_ann:
+                return False, f"该居民实测年收入约{pop_annual_income_text}，未达现行《{dop_zh}》法定门槛（{req_short}）{lit_note}，依法不得列入选民名册"
+            return False, f"该居民虽账面年收入约{pop_annual_income_text}，然扣减家口与物价开销后，核定可税净产与实缴直接税仍未足现行《{dop_zh}》法定标准（{req_short}）{lit_note}，依法不得列入选民名册"
+        return False, f"该居民核定家产与年收入未达现行《{dop_zh}》法定门槛（{req_short}）{lit_note}，依法不得列入选民名册"
     if dop == "law_landed_voting":
-        ok = pop.get("type") in ("aristocrats", "capitalists", "clergymen",
-                                 "officers")
+        ok = ptype in ("aristocrats", "capitalists", "clergymen", "officers")
         if ok:
-            return True, f"该人群拥有投票权——属于地产投票认可的显贵阶层{open_note}"
-        return False, "该人群因为职业不在地产投票显贵之列而不拥有投票权"
+            return True, f"该居民属现行《地产投票》法典认可之土地贵族、产业主、神职或授衔军官阶层，依法列入选民名册{open_note}"
+        try:
+            from journal import POP_TYPE_NAMES
+            pop_zh = POP_TYPE_NAMES.get(ptype, ptype or "一般从业者")
+        except Exception:
+            pop_zh = ptype or "一般从业者"
+        occ_fail = excl.get("occupation_fail") or "依现行《地产投票》条款，选民限于土地贵族、产业主、神职人员与授衔军官"
+        return False, f"{occ_fail}；该居民系{pop_zh}，不在法定恒产显贵阶层之列，依法不得列入选民名册"
     if dop == "law_single_party_state":
-        return True, f"该人群拥有投票权——一党制下选举照常举行，惟参选政党仅执政党一家{open_note}"
-    rule = _POOL_VOTE_RULES.get(dop)
-    if rule:
-        return False, f"该人群不拥有投票权——{rule[1]}"
-    return False, "该人群不拥有投票权——现行权力分配法未提供普选程序"
+        return True, f"该居民合乎法定自由身、籍贯与信仰要件，依一党宪政法典参与定期选举投票，惟参选候选人悉由唯一法定执政党审查提名{open_note}"
+    return False, "该居民不拥有投票权——现行权力分配法未提供代议选举程序"
 
 
 def _parse_sparse_float_map(raw):
@@ -12707,7 +12839,23 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
     igs = [g for g in (snap.get("interest_groups") or []) if not _is_marginal_ig(g)]
     ig_slots = _country_ig_slots(melted, cid)
     el = snap.get("election") or {}
-    const_corpus = _journal._load_constitution_corpus()
+    fx_rate = _fx_rate(snap, unit)
+
+    # 统一接入多文体宪法引擎与结构化选举资格法条包 (单一事实源)
+    raw_amends = [a for a in (snap.get("active_amendments") or []) if isinstance(a, dict) and a.get("name")]
+    dop_ams = [a for a in raw_amends if dop and a.get("law_key") == dop]
+    try:
+        import constitution as _const
+        _c_style = _const.resolve_constitution_style(snap)
+        _c_lex = _const.resolve_constitution_lexicon(snap, style_id=_c_style, active_amendments=raw_amends)
+        _el_prof = _c_lex.get("_electoral_profile") or _const.build_electoral_law_profile(
+            snap, style_id=_c_style, lex=_c_lex, amendments=raw_amends
+        )
+    except Exception:
+        _const = None
+        _c_style = None
+        _c_lex = None
+        _el_prof = {}
 
     state_pops = {}
     for pid, obj in pops.items():
@@ -12718,10 +12866,16 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
     cand_inc = [s for s in cand_all
                 if s.get("incorporation") is None or s.get("incorporation") >= 1.0]
     cand_pool = cand_inc or cand_all
-    # 优先挑选门槛张力或族群接纳落差明显的已并入州
-    scored = []
+
+    # 选州优先级: 1) 有票+无票并存且存在门槛/族群张力; 2) 任意有票+无票并存; 3) 有合格选民; 4) 张力州/全量兜底
+    tier_both_tension = []
+    tier_both = []
+    tier_has_elig = []
+    tier_tension = []
     for s in cand_pool:
-        _sobj = ctx.state_object(s.get("id")) or {}
+        _sid_c = s.get("id")
+        _sobj = ctx.state_object(_sid_c) or {}
+        _inc_c = _sobj.get("incorporation")
         _evs = _state_eligible_voter_stats(_sobj.get("pop_statistics"))
         _pct = _evs.get("pct_of_participants")
         _fa = _evs.get("fully_accepted_pct")
@@ -12729,10 +12883,27 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
             (_pct is not None and 20.0 <= _pct <= 95.0)
             or (_fa is not None and _fa < 75.0)
         )
-        scored.append((_has_tension, s, _evs))
-    tension_states = [s for t, s, _ in scored if t]
-    st = (rnd.choice(tension_states) if tension_states
-          else (rnd.choice(cand_pool) if cand_pool else (states[0] if states else {})))
+        _elig_cnt = 0
+        _inelig_cnt = 0
+        for _pid_c, _o_c in (state_pops.get(_sid_c) or ()):
+            _ok_c, _ = _pool_vote_verdict(
+                _o_c, dop, citizenship, church=church,
+                state_religion=snap.get("religion"),
+                incorporation=_inc_c, electoral_profile=_el_prof)
+            if _ok_c:
+                _elig_cnt += 1
+            else:
+                _inelig_cnt += 1
+        if _elig_cnt >= 1 and _inelig_cnt >= 1:
+            if _has_tension:
+                tier_both_tension.append(s)
+            tier_both.append(s)
+        if _elig_cnt >= 1:
+            tier_has_elig.append(s)
+        if _has_tension:
+            tier_tension.append(s)
+    picked_bucket = tier_both_tension or tier_both or tier_has_elig or tier_tension or cand_pool
+    st = rnd.choice(picked_bucket) if picked_bucket else (states[0] if states else {})
     sid = st.get("id")
     st_zh = ctx.state_zh(sid) or st.get("name") or "未知州"
     sobj = ctx.state_object(sid) or {}
@@ -12740,31 +12911,54 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
     incorp = sobj.get("incorporation")
     evs = _state_eligible_voter_stats(ps)
 
-    # ---------- 1. lead: 宪制与选战格局卡 ----------
-    rule = _POOL_VOTE_RULES.get(dop)
+    # ---------- 1. lead: 宪制与选战格局卡 (全同文体宪法条文) ----------
     lead = [f"记者本次探访{st_zh}。现行权力分配法：{loc.get(dop, dop) if dop else '未知'}。"]
-    if rule:
-        lead.append(rule[1] + "。")
+    fused_dop = ""
+    if _const and dop:
+        try:
+            fused_dop, _ = _const.render_law_clause(
+                dop, snap, amendments=dop_ams, style_id=_c_style, lex=_c_lex)
+        except Exception:
+            fused_dop = ""
+    if fused_dop:
+        lead.append(f"现行选举成文条文：{fused_dop}")
+    else:
+        rule = _POOL_VOTE_RULES.get(dop)
+        if rule:
+            lead.append(rule[1] + "。")
+
+    def _same_style_clause(lk):
+        if _const and lk:
+            try:
+                _cl, _ = _const.render_law_clause(lk, snap, style_id=_c_style, lex=_c_lex)
+                if _cl:
+                    return _cl.rstrip("。")
+            except Exception:
+                pass
+        return ""
+
     if citizenship:
-        c_rule = (_law_guide.render_law_note(citizenship, with_name=False, loc=loc, ctx=snap)
+        c_rule = (_same_style_clause(citizenship)
+                  or _law_guide.render_law_note(citizenship, with_name=False, loc=loc, ctx=snap)
                   or _POOL_CITIZENSHIP_RULES.get(citizenship))
         lead.append(f"公民权法律为{loc.get(citizenship, citizenship)}"
                     + (f"（{c_rule}）" if c_rule else "") + "。")
     if church:
-        ch_rule = (_law_guide.render_law_note(church, with_name=False, loc=loc, ctx=snap)
+        ch_rule = (_same_style_clause(church)
+                   or _law_guide.render_law_note(church, with_name=False, loc=loc, ctx=snap)
                    or _pool_church_rule_text(church, snap.get("religion")))
         lead.append(f"教会与国家关系法律为{loc.get(church, church)}"
                     + (f"（{ch_rule}）" if ch_rule else "") + "。")
     women_suffrage = (women_law == "law_womens_suffrage")
     if women_law:
         w_zh = loc.get(women_law, _journal.law_zh(women_law))
-        w_note = "妇女依法享有选举权" if women_suffrage else "妇女依法尚无选举权"
+        w_note = "妇女依法平等享有选举权与被选举权" if women_suffrage else "妇女依法尚无选举权"
         lead.append(f"妇女权利法律为{w_zh}（{w_note}）。")
     extra_laws = []
     for lk, lbl in ((speech_law, "言论与集会法"), (sec_law, "内务安全法")):
         if lk:
             lz = loc.get(lk, _journal.law_zh(lk))
-            cl = const_corpus.get(lk)
+            cl = _same_style_clause(lk) or _law_guide.render_law_note(lk, with_name=False, loc=loc, ctx=snap) or ""
             extra_laws.append(f"{lbl}为{lz}" + (f"（{cl.rstrip('。')}）" if cl else ""))
     if extra_laws:
         lead.append("；".join(extra_laws) + "。")
@@ -12838,22 +13032,15 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
             f"{o0.get('leader_ideology') or '温和'}，势力约{o0.get('clout_pct')}%）")
     if ldr_bits:
         lead.append("庙堂党争人物：" + "；".join(ldr_bits) + "。")
-    raw_amends = [a for a in (snap.get("active_amendments") or []) if isinstance(a, dict) and a.get("name")]
     if raw_amends:
-        dop_ams = [a for a in raw_amends if dop and a.get("law_key") == dop]
-        if dop_ams:
-            try:
-                import constitution as _const
-                fused_dop, _ = _const.render_law_clause(dop, snap, amendments=dop_ams)
-                if fused_dop:
-                    lead.append(f"现行选举成文条文：{fused_dop}")
-            except Exception:
-                pass
         am_names = [a.get("name") for a in raw_amends[:3]]
         lead.append("现行宪法附则：" + "、".join(am_names) + "。")
 
     # ---------- 2. gate: 选民门槛与族群政力卡 ----------
     gate = [f"记者本次探访{st_zh}。"]
+    el_summary = ((_el_prof.get("clauses") or {}).get("summary_line") or "").strip()
+    if el_summary:
+        gate.append(el_summary)
     _vt_off = _journal.official_languages_from_cultures(snap.get("cultures") or [])
     _vt_off_zh = "、".join(x["zh"] for x in _vt_off if x.get("zh"))
     if _vt_off_zh:
@@ -12871,7 +13058,7 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
     elif evs["participants"] is not None:
         gate.append(f"该州政治活跃人口约{format(evs['participants'], ',')}人。")
     if evs["fully_accepted_pct"] is not None:
-        fa_line = f"全州完全接纳人口占比约{evs['fully_accepted_pct']}%"
+        fa_line = f"全州享有完全公民资格人口占比约{evs['fully_accepted_pct']}%"
         sb = evs.get("fully_accepted_by_strata") or {}
         sb_bits = []
         for sk, slbl in (("population_lower_strata", "下层"),
@@ -12895,17 +13082,21 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
         gate.append("当地社会底色：" + "，".join(st_bits) + "。")
     gate.extend(_state_pol_str_contrast(sobj, loc))
 
-    # ---------- 3. ballot: 投票站双人对照卡 (4 模式自动分流) ----------
+    # ---------- 3. ballot: 投票站双人对照卡 (5 模式自动分流) ----------
     sps = state_pops.get(sid) or []
     ballot = [f"记者本次探访{st_zh}。"]
+    if el_summary:
+        ballot.append(el_summary)
     contrast_mode = "party_clash"
     if sps:
         evals = []
         for pid, o in sps:
+            _ann_val, _ann_txt = _pop_annual_income_pair(o, unit=unit, rate=fx_rate)
             ok, reason = _pool_vote_verdict(
                 o, dop, citizenship, church=church,
                 state_religion=snap.get("religion"),
-                incorporation=incorp)
+                incorporation=incorp, electoral_profile=_el_prof,
+                pop_annual_income_val=_ann_val, pop_annual_income_text=_ann_txt)
             ig_inf = _pop_ig_party_info(o, ig_slots, igs)
             evals.append((pid, o, ok, reason, ig_inf))
         elig_pool = [e for e in evals if e[2]]
@@ -12913,7 +13104,9 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
 
         def _describe_voter_card(tag_lbl, item, include_flavor=False):
             pid, o, ok, reason, ig_inf = item
-            out_l = [f"【{tag_lbl}】" + _pool_pop_text(pid, o, ctx, loc, unit=unit, snap=snap)]
+            out_l = [f"【{tag_lbl}】" + _pool_pop_text(
+                pid, o, ctx, loc, unit=unit, snap=snap,
+                acceptance_style="legal", show_annual_income=True)]
             wp = o.get("workplace")
             if wp is not None and wp in bobjs:
                 try:
@@ -12946,8 +13139,10 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
         elif elig_pool and inelig_pool:
             contrast_mode = "gate_split"
             primary = rnd.choice(elig_pool)
-            # 优先挑劳动力较大的无票群体作鲜明对照
-            inelig_sorted = sorted(inelig_pool, key=lambda e: -(e[1].get("workforce") or 0))
+            # 优先挑劳动力较大的自由民无票群体作鲜明门槛对照，若全为奴隶则直接从全池抽取
+            free_inelig = [e for e in inelig_pool if e[1].get("type") != "slaves"]
+            pick_inelig = free_inelig or inelig_pool
+            inelig_sorted = sorted(pick_inelig, key=lambda e: -(e[1].get("workforce") or 0))
             secondary = rnd.choice(inelig_sorted[:min(5, len(inelig_sorted))])
         elif (dop in ("law_universal_suffrage", "law_labour_suffrage")
               and not women_suffrage and elig_pool
@@ -12971,9 +13166,14 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
                 sec_cands = [e for e in elig_pool if e[0] != primary[0]]
                 secondary = rnd.choice(sec_cands) if sec_cands else None
         else:
-            contrast_mode = "gate_split"
-            primary = rnd.choice(evals)
-            sec_cands = [e for e in evals if e[0] != primary[0]]
+            # 极端全州无合格选民兜底: 诚实标注 all_barred，并尽量挑选不同排除维度的两位居民
+            contrast_mode = "all_barred"
+            ballot.append("当地选册概况：因现行法定门槛高悬，本州在册居民中暂无一人达标列入选民名册，票站门庭冷清。")
+            free_all = [e for e in evals if e[1].get("type") != "slaves"]
+            primary = rnd.choice(free_all or evals)
+            sec_cands = [e for e in evals if e[0] != primary[0] and e[3] != primary[3]] or [
+                e for e in evals if e[0] != primary[0]
+            ]
             secondary = rnd.choice(sec_cands) if sec_cands else None
 
         p_ck = culture_id_to_key(primary[1].get("culture"))
@@ -12988,8 +13188,17 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
             if secondary:
                 w_zh = loc.get(women_law, _journal.law_zh(women_law)) if women_law else "现行妇女法"
                 ballot.append(
-                    f"【{r2}】" + _pool_pop_text(secondary[0], secondary[1], ctx, loc, unit=unit, snap=snap)
+                    f"【{r2}】" + _pool_pop_text(
+                        secondary[0], secondary[1], ctx, loc, unit=unit, snap=snap,
+                        acceptance_style="legal", show_annual_income=True)
                     + f"现行{w_zh}下妇女尚未获授选举权，她可旁听演讲或参与家产经营，投票日只能立于票站门外。")
+        elif contrast_mode == "all_barred":
+            r1, r2 = "受访无票居民", "同城无票居民"
+            roles = [(r1, p_ck)]
+            ballot.extend(_describe_voter_card(r1, primary, include_flavor=True))
+            if secondary:
+                roles.append((r2, s_ck))
+                ballot.extend(_describe_voter_card(r2, secondary, include_flavor=False))
         else:
             r1 = "进站选民" if primary[2] else "受访居民"
             roles = [(r1, p_ck)]

@@ -4839,6 +4839,22 @@ def render_politics(data, history=None):
         if lower_seats and party_seats:
             L.append(f"- 执政各党在{names['lower']}共"
                      f"{_ruling_party_seats(data, party_seats)}席")
+        # 大选/竞选期附一行法定选举门槛摘要，使报纸政情与宪法选举条文口径一致
+        _el_yr = str(data.get("year") or "")
+        _last_el_s = str(election.get("last_election") or "")
+        _is_el_yr = bool(
+            election.get("campaign_period")
+            or (_el_yr and _last_el_s.startswith(_el_yr + "."))
+        )
+        if _is_el_yr:
+            try:
+                import constitution as _const_pol
+                _ep = _const_pol.build_electoral_law_profile(data)
+                _es = ((_ep.get("clauses") or {}).get("summary_line") or "").strip()
+                if _es:
+                    L.append(f"- 法定选举门槛：{_es}")
+            except Exception:
+                pass
     if scandal_pack.get("politicians"):
         L.append("- 政坛风闻与人物批评：")
         for sc in scandal_pack["politicians"]:
@@ -4979,14 +4995,27 @@ def render_politics(data, history=None):
     # 本年度新施行/废除并附运作实态; 无法律变化时不输出占位行
     enacted = data.get("laws_enacted") or []
     repealed = data.get("laws_repealed") or []
+
+    def _law_note_with_electoral(lk, *, with_name=True):
+        if lk in VOTING_LAWS:
+            try:
+                import constitution as _const_law
+                _ep = _const_law.build_electoral_law_profile(data, dop_override=lk)
+                _es = ((_ep.get("clauses") or {}).get("summary_line") or "").strip().rstrip("。")
+                if _es:
+                    return f"{law_zh(lk)}（{_es}）" if with_name else _es
+            except Exception:
+                pass
+        return _law_guide.render_law_note(lk, with_name=with_name, ctx=data)
+
     if enacted:
-        L.append("- 本年度新施行法律：" + "；".join(_law_guide.render_law_note(l, ctx=data) for l in enacted))
+        L.append("- 本年度新施行法律：" + "；".join(_law_note_with_electoral(l, with_name=True) for l in enacted))
     if repealed:
         L.append("- 本年度废除法律：" + "；".join(_law_guide.render_law_note(l, ctx=data) for l in repealed))
     for lp in (data.get("laws_in_progress") or []):
         lk = lp.get("law")
         law_nm = law_zh(lk)
-        law_brief = _law_guide.render_law_note(lk, with_name=False, ctx=data)
+        law_brief = _law_note_with_electoral(lk, with_name=False)
         phase = lp.get("phase_zh") or f"阶段{lp.get('phase')}"
         sub = _v3_date_zh(lp.get("start_date"))
         rep = lp.get("replace_law")

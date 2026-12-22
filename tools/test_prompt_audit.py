@@ -329,10 +329,33 @@ def main():
         ("service", "classroom", "教育法律：私立学校；卫生法律：慈善医院。"),
         ("service", "grassroots", "教育法律：私立学校；卫生法律：慈善医院。"),
         ("turmoil", "institutions", "基层受访者：某甲。\n【官僚体制｜军事官僚】"),
+        ("voting", "lead", "现行权力分配法：财产投票。"),
+        ("voting", "gate", "该州政治活跃人口70,411人。"),
+        ("voting", "ballot", "记者本次探访祖鲁兰。"),
+        ("voting", "future", "下届大选定于1862年4月7日。"),
     ):
         sig = prompt_engine.extract_magazine_signals(ak, sk, sample_mag_data, body_txt)
         br = prompt_engine.compose_magazine_brief(ak, sk, sig)
         scan(f"prompt_engine.{ak}.{sk}.dynamic_brief", br["dynamic_brief"])
+    for _vm in ("gate_split", "all_barred", "gender_gap", "single_party", "party_clash"):
+        _sig_v = prompt_engine.extract_magazine_signals(
+            "voting", "ballot", {"magazine": {"voting": {"contrast_mode": _vm}}}, "记者本次探访东开普。")
+        _br_v = prompt_engine.compose_magazine_brief("voting", "ballot", _sig_v)
+        scan(f"prompt_engine.voting.ballot.{_vm}", _br_v["dynamic_brief"])
+    # 投票判定去游戏术语防回退 (零财富达到15/25、零接纳度过低/受排斥群体)
+    _game_jargon_re = re.compile(r"财富达到\s*\d+|接纳度过低|受排斥群体|公开歧视档")
+    for _lbl, _pop_v, _dop_v in (
+        ("wealth_fail", {"type": "clerks", "wealth": 10, "acceptance_data": {"acceptance_status": "full_acceptance"}}, "law_wealth_voting"),
+        ("census_fail", {"type": "laborers", "wealth": 10, "acceptance_data": {"acceptance_status": "full_acceptance"}}, "law_census_voting"),
+        ("slave_fail", {"type": "slaves", "wealth": 5, "acceptance_data": {"acceptance_status": "second_rate_citizen"}}, "law_wealth_voting"),
+        ("origin_fail", {"type": "clerks", "wealth": 10, "religion": "protestant",
+                         "acceptance_data": {"acceptance_status": "violent_hostility", "culture_score": 0, "religion_score": -15}}, "law_wealth_voting"),
+        ("open_ok", {"type": "clerks", "wealth": 30,
+                     "acceptance_data": {"acceptance_status": "open_prejudice", "culture_score": 60, "religion_score": -15}}, "law_wealth_voting"),
+    ):
+        _, _vr = JS._pool_vote_verdict(
+            _pop_v, _dop_v, "law_racial_segregation", church="law_state_religion", state_religion="animist")
+        check(not _game_jargon_re.search(_vr), f"[投票判定去游戏化] {_lbl}: {_vr}")
 
     print()
     if FAIL:

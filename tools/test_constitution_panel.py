@@ -378,6 +378,66 @@ def main():
     check("德川1846单行法随科技与经济发展显著增多",
           pl_tok46["minor_law_count"] > pl_tok36["minor_law_count"], True)
 
+    # 9. 选举门槛法条化矩阵、本国币种年入换算、宗教礼仪与被选举权回归
+    zul_1859 = {
+        "year": 1859, "player": "祖鲁", "player_tag": "ZUL",
+        "govt": "立宪君主国", "govt_key": "gov_constitutional_monarchy",
+        "govt_law": "law_monarchy", "dop_law": "law_wealth_voting",
+        "women_law": "law_no_womens_rights", "ruler_title": "国王",
+        "religion": "animist", "state_religion": "泛灵信仰",
+        "primary_cultures": ["祖鲁"], "official_languages": [{"zh": "恩古尼语"}],
+        "currency": "英镑",
+        "tech_keys": ["rationalism", "democracy", "mass_communication", "egalitarianism"],
+        "active_laws": [
+            "law_monarchy", "law_wealth_voting", "law_racial_segregation",
+            "law_state_religion", "law_no_womens_rights", "law_slave_trade", "law_censorship",
+        ],
+    }
+    pl_zul = journal.constitution_payload(zul_1859)
+    el_zul = pl_zul.get("electoral_law") or {}
+    check("祖鲁1859财产投票年入门槛=350镑", el_zul.get("income_threshold_text"), "350镑")
+    check("祖鲁1859财产投票直接税门槛=35镑", el_zul.get("tax_threshold_text"), "35镑")
+    check("祖鲁1859被选举权年入门槛=700镑", el_zul.get("candidate_income_text"), "700镑")
+    zul_ch2 = pl_zul["chapters"][1]["clause"]
+    zul_ch4 = pl_zul["chapters"][3]["clause"]
+    check("祖鲁选举法条含年入/税额/品行/籍贯/祭祀/被选举权",
+          all(t in zul_ch2 for t in ("350镑", "35镑", "700镑", "品行端正", "祖鲁人", "非洲血统", "部族祖灵祭祀", "被选举权", "自由身")), True)
+    check("祖鲁选举法条零游戏数值词",
+          all(t not in zul_ch2 for t in ("SOL", "财富达到", "接纳度", "受排斥群体")), True)
+    check("祖鲁国教条文修复泛灵信仰误称国教教会",
+          "传统祭祀与祖灵崇拜体系" in zul_ch4 and "国教教会" not in zul_ch4, True)
+
+    # 多币种静态基准换算与妇女选举权/年龄修正案兼容
+    th_fra = constitution.compute_electoral_thresholds({"player_tag": "FRA", "currency": "法郎"})
+    th_chi = constitution.compute_electoral_thresholds({"player_tag": "CHI", "currency": "银两"})
+    th_usa = constitution.compute_electoral_thresholds({"player_tag": "USA", "currency": "美元"})
+    check("多币种静态门槛(法郎/银两/美元)",
+          (th_fra["w15_income_text"], th_fra["w25_income_text"],
+           th_chi["w15_income_text"], th_chi["w25_income_text"],
+           th_usa["w15_income_text"], th_usa["w25_income_text"]),
+          ("3,000法郎", "9,000法郎", "350两", "1,100两", "600美元", "1,700美元"))
+
+    age18_ws = {
+        "year": 1890, "player": "美利坚合众国", "player_tag": "USA",
+        "govt": "总统共和国", "govt_law": "law_presidential_republic",
+        "dop_law": "law_census_voting", "women_law": "law_womens_suffrage",
+        "religion": "protestant", "state_religion": "新教",
+        "primary_cultures": ["扬基"], "official_languages": [{"zh": "英语"}],
+        "currency": "美元",
+        "active_laws": ["law_presidential_republic", "law_census_voting",
+                        "law_multicultural", "law_total_separation", "law_womens_suffrage"],
+        "active_amendments": [
+            {"type": "amendment_voting_age_18", "name": "18岁投票权",
+             "law_key": "law_census_voting", "law_zh": "资格性选举制", "added_date": "1890.1.1"},
+        ],
+    }
+    pl_age18 = journal.constitution_payload(age18_ws)
+    ch2_a18 = pl_age18["chapters"][1]["clause"]
+    check("18岁投票年龄修正案无重复拼接且含被选举权",
+          ch2_a18.count("年满18周岁") == 1 and "600美元" in ch2_a18 and "被选举权" in ch2_a18, True)
+    check("妇女选举权下选举权与被选举权条文均零「男性」字样",
+          "男性" not in ch2_a18, True)
+
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 

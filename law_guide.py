@@ -86,6 +86,8 @@ _RELIGION_LEXICON = {
         "welfare_charity": "氏族公仓、长老施济",
         "welfare_anchor": "氏族公仓开仓分粮木斗",
         "poor_operator": "地方部族救济长老会与官办济贫院监管员",
+        "ritual": "定期参与部族祖灵祭祀与传统岁时祭礼",
+        "cert": "地方祭司或部族长老见证",
     },
     "protestant": {
         "believer": "新教信徒",
@@ -114,6 +116,8 @@ _RELIGION_LEXICON = {
         "welfare_charity": "堂区施粥棚",
         "welfare_anchor": "堂区施粥铜锅",
         "poor_operator": "地方堂区救济委员会与官办济贫院监管员",
+        "ritual": "定期参与堂区主日礼拜并遵守教规",
+        "cert": "堂区牧师或执事会登记为证",
     },
     "catholic": {
         "believer": "天主教信徒",
@@ -142,6 +146,8 @@ _RELIGION_LEXICON = {
         "welfare_charity": "教区施粥棚",
         "welfare_anchor": "教区施粥铜锅",
         "poor_operator": "地方教区救济委员会与官办济贫院监管员",
+        "ritual": "定期赴堂区参与主日弥撒与圣事礼仪",
+        "cert": "本堂神父出具教籍证明",
     },
     "orthodox": {
         "believer": "东正教信徒",
@@ -170,6 +176,8 @@ _RELIGION_LEXICON = {
         "welfare_charity": "圣堂施粥棚",
         "welfare_anchor": "圣堂施粥大铜锅",
         "poor_operator": "地方教区救济委员会与官办济贫院监管员",
+        "ritual": "定期赴圣堂参与圣礼拜与斋戒仪轨",
+        "cert": "教区司祭核验教籍名册",
     },
     "oriental_orthodox": {
         "believer": "东方正统教会信徒",
@@ -198,6 +206,8 @@ _RELIGION_LEXICON = {
         "welfare_charity": "圣堂施粥棚",
         "welfare_anchor": "圣堂施粥分饼铜锅",
         "poor_operator": "地方教区救济委员会与官办济贫院监管员",
+        "ritual": "定期赴圣堂参与古教圣礼拜与斋戒仪轨",
+        "cert": "教区司祭核验教籍名册",
     },
     "sunni": {
         "believer": "逊尼派信徒",
@@ -226,6 +236,8 @@ _RELIGION_LEXICON = {
         "welfare_charity": "天课施粮、清真寺施粥",
         "welfare_anchor": "清真寺天课施粥大锅",
         "poor_operator": "地方善产救济委员会与官办济贫院监管员",
+        "ritual": "定期赴清真寺履行主麻聚礼并恪守教法",
+        "cert": "地方伊玛目或教法长老出具证明",
     },
     "shiite": {
         "believer": "什叶派信徒",
@@ -254,6 +266,8 @@ _RELIGION_LEXICON = {
         "welfare_charity": "宗教善课、清真寺施粥",
         "welfare_anchor": "清真寺善课施粥大锅",
         "poor_operator": "地方善产救济委员会与官办济贫院监管员",
+        "ritual": "定期赴清真寺履行主麻聚礼并恪守教法",
+        "cert": "地方伊玛目或乌里玛出具证明",
     },
     "ibadi": {
         "believer": "伊巴德派信徒",
@@ -282,6 +296,8 @@ _RELIGION_LEXICON = {
         "welfare_charity": "天课施粮、清真寺施粥",
         "welfare_anchor": "清真寺天课施粥大锅",
         "poor_operator": "地方善产救济委员会与官办济贫院监管员",
+        "ritual": "定期赴清真寺履行聚礼并恪守教法",
+        "cert": "地方伊玛目或长老出具证明",
     },
     "mahayana": {
         "believer": "大乘佛教信徒",
@@ -310,6 +326,8 @@ _RELIGION_LEXICON = {
         "welfare_charity": "寺院施粥棚",
         "welfare_anchor": "寺院山门施粥铁锅",
         "poor_operator": "地方慈善救济局与官办济贫院监管员",
+        "ritual": "皈依三宝并定期参与寺院法会与供养仪轨",
+        "cert": "辖区寺院主持或僧录司登记",
     },
     "gelugpa": {
         "believer": "格鲁派信徒",
@@ -338,6 +356,8 @@ _RELIGION_LEXICON = {
         "welfare_charity": "寺院布施粮仓",
         "welfare_anchor": "寺院布施糌粑热茶铜锅",
         "poor_operator": "地方寺院救济司与官办济贫院监管员",
+        "ritual": "皈依三宝并定期参与大寺法会与诵经供养",
+        "cert": "辖区大寺主持或堪布登记",
     },
     "theravada": {
         "believer": "上座部佛教信徒",
@@ -366,6 +386,8 @@ _RELIGION_LEXICON = {
         "welfare_charity": "佛寺施饭棚",
         "welfare_anchor": "佛寺山门施饭大铜锅",
         "poor_operator": "地方慈善救济会与官办济贫院监管员",
+        "ritual": "皈依三宝并定期参与佛寺布萨法会与供养仪轨",
+        "cert": "辖区佛寺主持或僧伽长老登记",
     },
     "confucian": {
         "believer": "儒教信徒",
@@ -394,6 +416,8 @@ _RELIGION_LEXICON = {
         "welfare_charity": "义仓施粥厂、乡贤善堂",
         "welfare_anchor": "善堂粥厂大铁锅",
         "poor_operator": "地方善堂救济局与官办养济院监管员",
+        "ritual": "恪守先师礼教、定期参与宗庙乡饮与春秋祀典",
+        "cert": "地方儒学学官或乡绅礼官核证",
     },
     "shinto": {
         "believer": "神道教信徒",
@@ -422,6 +446,8 @@ _RELIGION_LEXICON = {
         "welfare_charity": "神社赈粮棚、町方善堂",
         "welfare_anchor": "神社前赈粥大铁釜",
         "poor_operator": "地方救济委员与官办济贫院监管员",
+        "ritual": "登记为氏子并定期参与神社祭礼与敬神仪式",
+        "cert": "辖区神社宫司或神官出具氏子证",
     },
     "hindu": {
         "believer": "印度教信徒",
@@ -450,6 +476,8 @@ _RELIGION_LEXICON = {
         "welfare_charity": "神庙施食堂",
         "welfare_anchor": "神庙施食大铜锅",
         "poor_operator": "地方救济委员会与官办济贫院监管员",
+        "ritual": "定期参与神庙祭仪并恪守圣典法度",
+        "cert": "神庙祭司或长老核证",
     },
     "sikh": {
         "believer": "锡克教信徒",
@@ -478,6 +506,8 @@ _RELIGION_LEXICON = {
         "welfare_charity": "谒师所免费公厨",
         "welfare_anchor": "谒师所公厨施食大铜锅",
         "poor_operator": "地方救济委员会与官办济贫院监管员",
+        "ritual": "定期赴谒师所参与诵经聚会并恪守教戒",
+        "cert": "谒师所长老或经师核证",
     },
     "jewish": {
         "believer": "犹太教信徒",
@@ -506,6 +536,8 @@ _RELIGION_LEXICON = {
         "welfare_charity": "会堂济贫施粥堂",
         "welfare_anchor": "会堂济贫施粥铜锅",
         "poor_operator": "地方社区救济委员会与官办济贫院监管员",
+        "ritual": "定期赴会堂参与安息日礼拜并恪守律法",
+        "cert": "会堂拉比或长老核证",
     },
     "atheist": {
         "believer": "无神论者",
@@ -534,6 +566,8 @@ _RELIGION_LEXICON = {
         "welfare_charity": "慈善施粥棚",
         "welfare_anchor": "民间施粥大铜锅",
         "poor_operator": "地方救济委员会与官办济贫院监管员",
+        "ritual": "公开宣誓恪守世俗理性纲领且不隶属任何教团组织",
+        "cert": "基层世俗公署登记备案",
     },
 }
 
@@ -642,6 +676,8 @@ def _build_unknown_religion_lexicon(religion_zh):
         "welfare_charity": f"{r}慈善施粥棚",
         "welfare_anchor": f"{r}慈善施粥铜锅",
         "poor_operator": "地方救济委员会与官办济贫院监管员",
+        "ritual": f"定期参与{r}教团礼仪活动并恪守教规",
+        "cert": f"{r}地方神职或教团长老核证",
     }
 
 
@@ -866,6 +902,8 @@ def build_law_context(data=None, *, religion=None, primary_cultures=None, loc=No
             "REL_WELFARE_CHARITY": lex["welfare_charity"],
             "REL_WELFARE_ANCHOR": lex["welfare_anchor"],
             "REL_POOR_OPERATOR": lex["poor_operator"],
+            "REL_RITUAL": lex.get("ritual") or f"定期参与{rel_zh}礼仪活动",
+            "REL_CERT": lex.get("cert") or "地方神职或长老核证",
         })
 
     if pc_zh:

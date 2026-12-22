@@ -5,13 +5,13 @@
       "tier": "rewrite",
       "action": "replace_clause",
       "templates": {
-        "modern_statute": "任何年满25周岁、年纳税额不少于200法郎的{FREE_QUAL}{GENDER_QUAL}{SUBJECT}{GENDER_SUFFIX}，均有权参加{LOWER_CHAMBER}选举投票；未达法定纳税门槛者不得列入选民名册。",
-        "classical_imperial": "凡年满25周岁、年纳税额不少于200法郎之{FREE_QUAL}{GENDER_QUAL}{SUBJECT}{GENDER_SUFFIX}，方得参加{LOWER_CHAMBER}选举投票；岁赋未足定额者概不得列名选籍。",
-        "royal_edict": "凡年满25周岁、年纳税额不少于200法郎的{FREE_QUAL}{GENDER_QUAL}{SUBJECT}{GENDER_SUFFIX}，蒙准行使{LOWER_CHAMBER}选举投票权；未达法定纳税门槛者不得登记入选民名册。",
-        "theocratic_canon": "凡年满25周岁、年纳税额不少于200法郎的{FREE_QUAL}{GENDER_QUAL}{SUBJECT}{GENDER_SUFFIX}，方得参与{LOWER_CHAMBER}选举表决；未足法定赋额者不得列入选民名录。",
-        "revolutionary_charter": "现行选举资格限定为年满25周岁、年纳税额不少于200法郎的{FREE_QUAL}{GENDER_QUAL}{SUBJECT}{GENDER_SUFFIX}，始得参加{LOWER_CHAMBER}选举投票；未达纳税门槛者暂不列入选民名册。",
-        "organic_state": "凡年满25周岁、年纳税额不少于200法郎的{FREE_QUAL}{GENDER_QUAL}{SUBJECT}{GENDER_SUFFIX}，依法享有{LOWER_CHAMBER}选举投票资格；未达法定纳税标准者不得编入选民名册。",
-        "tribal_custom": "凡年满25周岁、年纳税额不少于200法郎的{FREE_QUAL}{GENDER_QUAL}{SUBJECT}{GENDER_SUFFIX}，方得推举{LOWER_CHAMBER}议事代表；未足法定赋额者不列入选民名册。"
+        "modern_statute": "选举权：任何年满25周岁、年纳税额不少于200法郎的{FREE_QUAL}{GENDER_QUAL}{SUBJECT}{GENDER_SUFFIX}，{CONDUCT_QUAL}，{ORIGIN_QUAL}，{FAITH_QUAL}，均有权参加{LOWER_CHAMBER}选举投票；未达法定纳税门槛者不得列入选民名册。{CANDIDATE_200F_CLAUSE}。",
+        "classical_imperial": "选举权：凡年满25周岁、年纳税额不少于200法郎之{FREE_QUAL}{GENDER_QUAL}{SUBJECT}{GENDER_SUFFIX}，{CONDUCT_QUAL}，{ORIGIN_QUAL}，{FAITH_QUAL}，方得参加{LOWER_CHAMBER}选举投票；岁赋未足定额者概不得列名选籍。{CANDIDATE_200F_CLAUSE}。",
+        "royal_edict": "选举权：凡年满25周岁、年纳税额不少于200法郎的{FREE_QUAL}{GENDER_QUAL}{SUBJECT}{GENDER_SUFFIX}，{CONDUCT_QUAL}，{ORIGIN_QUAL}，{FAITH_QUAL}，蒙准行使{LOWER_CHAMBER}选举投票权；未达法定纳税门槛者不得登记入选民名册。{CANDIDATE_200F_CLAUSE}。",
+        "theocratic_canon": "选举权：凡年满25周岁、年纳税额不少于200法郎的{FREE_QUAL}{GENDER_QUAL}{SUBJECT}{GENDER_SUFFIX}，{CONDUCT_QUAL}，{ORIGIN_QUAL}，{FAITH_QUAL}，方得参与{LOWER_CHAMBER}选举表决；未足法定赋额者不得列入选民名录。{CANDIDATE_200F_CLAUSE}。",
+        "revolutionary_charter": "选举权：现行选举资格限定为年满25周岁、年纳税额不少于200法郎的{FREE_QUAL}{GENDER_QUAL}{SUBJECT}{GENDER_SUFFIX}，{CONDUCT_QUAL}，{ORIGIN_QUAL}，{FAITH_QUAL}，始得参加{LOWER_CHAMBER}选举投票；未达纳税门槛者暂不列入选民名册。{CANDIDATE_200F_CLAUSE}。",
+        "organic_state": "选举权：凡年满25周岁、年纳税额不少于200法郎的{FREE_QUAL}{GENDER_QUAL}{SUBJECT}{GENDER_SUFFIX}，{CONDUCT_QUAL}，{ORIGIN_QUAL}，{FAITH_QUAL}，依法享有{LOWER_CHAMBER}选举投票资格；未达法定纳税标准者不得编入选民名册。{CANDIDATE_200F_CLAUSE}。",
+        "tribal_custom": "选举权：凡年满25周岁、年纳税额不少于200法郎的{FREE_QUAL}{GENDER_QUAL}{SUBJECT}{GENDER_SUFFIX}，{CONDUCT_QUAL}，{ORIGIN_QUAL}，{FAITH_QUAL}，方得推举{LOWER_CHAMBER}议事代表；未足法定赋额者不列入选民名册。{CANDIDATE_200F_CLAUSE}。"
       }
     },
     "amendment_voting_age_18": {

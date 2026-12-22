@@ -74,7 +74,44 @@ _ACTIVE_SLAVERY_LAWS = frozenset({
     "law_slave_trade",
     "law_legacy_slavery",
     "law_debt_slavery",
+    "law_colonial_slavery",
 })
+
+_CITIZENSHIP_LAWS = frozenset({
+    "law_ethnostate",
+    "law_national_supremacy",
+    "law_racial_segregation",
+    "law_cultural_exclusion",
+    "law_official_nationality",
+    "law_subjecthood",
+    "law_multicultural",
+})
+
+_CHURCH_LAWS = frozenset({
+    "law_state_religion",
+    "law_caesaropapism",
+    "law_freedom_of_conscience",
+    "law_millet_system",
+    "law_people_of_the_book",
+    "law_total_separation",
+    "law_state_atheism",
+})
+
+_NON_ELECTORAL_DOPS = frozenset({
+    "law_autocracy",
+    "law_neo_absolutism",
+    "law_bakufu",
+    "law_oligarchy",
+    "law_technocracy",
+    "law_organic_regulation",
+    "law_elder_council",
+    "law_anarchy",
+})
+
+# 跨会话 150+ 快照实测标准 4 口户税前基准年入锚点 (游戏镑/年)
+_W15_GAME_ANNUAL_BASE = 7.5
+_W25_GAME_ANNUAL_BASE = 22.0
+_DEFAULT_CURRENCY_SCALE = 16.0
 
 _CN_NUM = ("", "一", "二", "三", "四", "五", "六", "七", "八", "九")
 
@@ -488,6 +525,586 @@ def _women_law_of(data):
     return str(data.get("women_law") or "")
 
 
+def _citizenship_law_of(data):
+    v = str((data or {}).get("citizenship_law") or "")
+    if v:
+        return v
+    for l in ((data or {}).get("active_laws") or ()):
+        if l in _CITIZENSHIP_LAWS:
+            return l
+    return ""
+
+
+def _church_law_of(data):
+    v = str((data or {}).get("church_law") or "")
+    if v:
+        return v
+    for l in ((data or {}).get("active_laws") or ()):
+        if l in _CHURCH_LAWS:
+            return l
+    return ""
+
+
+def _round_statutory(val):
+    """将换算金额优雅取整为成文法典常用整数阶梯。"""
+    v = float(val or 0.0)
+    if v <= 0:
+        return 1
+    if v < 20:
+        return max(1, int(round(v)))
+    if v < 50:
+        return max(5, int(round(v / 5.0)) * 5)
+    if v < 200:
+        return int(round(v / 10.0)) * 10
+    if v < 1000:
+        return int(round(v / 50.0)) * 50
+    if v < 5000:
+        return int(round(v / 100.0)) * 100
+    if v < 20000:
+        return int(round(v / 500.0)) * 500
+    return int(round(v / 1000.0)) * 1000
+
+
+def _fmt_statutory_money(amount, unit_short):
+    return f"{int(amount):,}{unit_short}"
+
+
+def compute_electoral_thresholds(data=None, *, currency_unit_override=None, scale=None):
+    """依静态铸币平价锚将 V3 财富门槛 (W=15 / W=25) 确定性折算为本国币种法条金额。
+
+    静态基准保证历年 constitution_<年>.json 条文不随年度汇率/CPI 波动而误触发修宪检测。
+    """
+    import currency as _cur
+
+    d = data if isinstance(data, dict) else {}
+    unit = (
+        currency_unit_override
+        or str(d.get("currency") or "").strip()
+        or _cur.currency_unit(
+            tag=d.get("player_tag"),
+        )
+        or _cur.DEFAULT_CURRENCY
+    )
+    unit_short = _cur._MAIN_SHORT.get(unit, unit)
+    sc = float(scale) if isinstance(scale, (int, float)) and scale > 0 else _DEFAULT_CURRENCY_SCALE
+    anchor = _cur.FX_ANCHOR.get(unit, _cur.FX_DEFAULT_RATE)
+    fx_base = anchor * sc
+
+    w15_inc = _round_statutory(_W15_GAME_ANNUAL_BASE * fx_base)
+    w15_tax = _round_statutory(w15_inc * 0.10)
+    w15_prop = _round_statutory(w15_inc * 5.0)
+    w15_cand_inc = _round_statutory(w15_inc * 2.0)
+    w15_cand_tax = _round_statutory(w15_cand_inc * 0.10)
+
+    w25_inc = _round_statutory(_W25_GAME_ANNUAL_BASE * fx_base)
+    w25_tax = _round_statutory(w25_inc * 0.10)
+    w25_prop = _round_statutory(w25_inc * 5.0)
+    w25_cand_inc = _round_statutory(w25_inc * 2.0)
+    w25_cand_tax = _round_statutory(w25_cand_inc * 0.10)
+
+    return {
+        "unit": unit,
+        "unit_short": unit_short,
+        "fx_base": fx_base,
+        "w15_income": w15_inc,
+        "w15_tax": w15_tax,
+        "w15_prop": w15_prop,
+        "w15_cand_income": w15_cand_inc,
+        "w15_cand_tax": w15_cand_tax,
+        "w15_income_text": _fmt_statutory_money(w15_inc, unit_short),
+        "w15_tax_text": _fmt_statutory_money(w15_tax, unit_short),
+        "w15_prop_text": _fmt_statutory_money(w15_prop, unit_short),
+        "w15_cand_income_text": _fmt_statutory_money(w15_cand_inc, unit_short),
+        "w15_cand_tax_text": _fmt_statutory_money(w15_cand_tax, unit_short),
+        "w25_income": w25_inc,
+        "w25_tax": w25_tax,
+        "w25_prop": w25_prop,
+        "w25_cand_income": w25_cand_inc,
+        "w25_cand_tax": w25_cand_tax,
+        "w25_income_text": _fmt_statutory_money(w25_inc, unit_short),
+        "w25_tax_text": _fmt_statutory_money(w25_tax, unit_short),
+        "w25_prop_text": _fmt_statutory_money(w25_prop, unit_short),
+        "w25_cand_income_text": _fmt_statutory_money(w25_cand_inc, unit_short),
+        "w25_cand_tax_text": _fmt_statutory_money(w25_cand_tax, unit_short),
+    }
+
+
+def _with_blood_suffix(s):
+    s = str(s or "").strip()
+    if not s:
+        return "主体血统"
+    return s if s.endswith("血统") else f"{s}血统"
+
+
+def _build_origin_clauses(citizenship, pc_zh, ph_zh, phg_zh, pl_zh, country_full, ruler, subject):
+    """7 种公民权法 → (选举权籍贯条款, 被选举权籍贯条款, 籍贯否决短语)。"""
+    pc = pc_zh or "主体民族"
+    ph = _with_blood_suffix(ph_zh) if ph_zh else "主体血统"
+    phg = _with_blood_suffix(phg_zh) if phg_zh else ph
+    pl = pl_zh or "官方语言"
+    cfull = country_full or "本国"
+    rl = ruler or "国家元首"
+    subj = subject or "公民"
+
+    if citizenship == "law_ethnostate":
+        return (
+            f"父母均为{pc}且载入主体民族户籍",
+            f"须三代祖籍均属{pc}且以{pl}为母语",
+            f"依现行《族裔国家》条款，选民须父母均为{pc}且入主体民族户籍",
+        )
+    if citizenship == "law_national_supremacy":
+        return (
+            f"属{pc}，或属同{ph}源流且世操{pl}之近源族群",
+            f"须属{pc}或经核准归化之同源同语上等籍民",
+            f"依现行《民族至上》条款，选民须属{pc}或同{ph}且操{pl}之近源族群",
+        )
+    if citizenship == "law_racial_segregation":
+        return (
+            f"属{pc}及同{phg}源流之族群",
+            f"须属{pc}或经审核具完全籍权之同{phg}源流籍民",
+            f"依现行《种族隔离》条款，选民须属{pc}及同{phg}源流之族群",
+        )
+    if citizenship == "law_cultural_exclusion":
+        return (
+            f"与{pc}同属{ph}源流，或世操{pl}并习本邦礼俗",
+            f"须属{pc}，或兼通{pl}且同源归化满十年",
+            f"依现行《文化排斥》条款，选民须与{pc}共有{ph}源流或世操{pl}",
+        )
+    if citizenship == "law_official_nationality":
+        return (
+            f"属{pc}，或已奉官方教化、操{pl}之同源归化{subj}",
+            f"须属{pc}或经官署核准彻底归化之近源籍民",
+            f"依现行《官方民族性》条款，选民须属{pc}或奉官定教化、操{pl}之同源归化籍民",
+        )
+    if citizenship == "law_subjecthood":
+        return (
+            f"载入{cfull}本土版籍并宣誓效忠{rl}",
+            f"须为宣誓效忠{rl}之本土世居籍民（主体{pc}及诸部显贵居优位）",
+            f"依现行《臣民身份》条款，选民须载入{cfull}本土版籍并宣誓效忠{rl}",
+        )
+    if citizenship == "law_multicultural":
+        return (
+            f"取得{cfull}法定国籍并在本土定居，不分血统、祖籍与母语",
+            "不分族裔与母语，在本土连续定居满五年",
+            f"须取得{cfull}法定国籍并在本土已整合省区定居",
+        )
+    return (
+        f"取得{cfull}法定籍贯并在本土在册定居",
+        f"须具{cfull}完全籍贯并在本土连续定居",
+        f"须符合{cfull}法定籍贯与本土定居要件",
+    )
+
+
+def _build_faith_clauses(church, rel_zh, rel_org, rel_ritual, rel_cert):
+    """7 种政教法 × 17 宗教语汇 → (选举权信仰条款, 同源异教附注, 被选举权信仰条款, 信仰否决短语)。"""
+    r = rel_zh or "国教"
+    ritual = rel_ritual or f"定期参与{r}礼仪活动"
+    cert = rel_cert or "地方神职或长老核证"
+
+    if church == "law_state_religion":
+        return (
+            f"笃信法定国教{r}且{ritual}（由{cert}）",
+            f"；非国教之同源籍民达法定要件者虽得附册投票，其选举权重与公职资格仍依法受限",
+            f"须笃信法定国教{r}并{ritual}",
+            f"依现行《国教》条款，选民须笃信{r}并{ritual}",
+        )
+    if church == "law_caesaropapism":
+        return (
+            f"隶属官辖{r}教籍且{ritual}（由{cert}）",
+            "；非正教之同源籍民虽得附册登记，其选举权重与公职资格仍受官署限制",
+            f"须隶属官辖{r}正教教籍且无违背教仪之记录",
+            f"依现行《普世政教合一》条款，选民须隶属官辖{r}教籍并{ritual}",
+        )
+    if church == "law_freedom_of_conscience":
+        return (
+            f"信奉{r}或同源受容教派（异源教派须宣誓守法并受限列册）",
+            "",
+            f"须信奉{r}或同源受容教派并宣誓恪守宪章",
+            f"依现行《信仰自由》条款，异源教派居民在公法选籍与参政上仍受限制",
+        )
+    if church == "law_millet_system":
+        return (
+            f"奉{r}正教，或属受认自治教团且按约纳赋守法",
+            "",
+            f"须奉{r}正教（受认自治教团代表仅依特例入席）",
+            f"依现行《米勒特制》条款，非正教且不属受认有经自治教团者不得列公法选籍",
+        )
+    if church == "law_people_of_the_book":
+        return (
+            f"奉{r}正教，或属按约缴纳宗教赋税之有经教团",
+            "",
+            f"须奉{r}正教并恪守教法",
+            f"依现行《有经人》条款，非正教且非受容有经教团者不得列公法选籍",
+        )
+    if church == "law_total_separation":
+        return (
+            "宗教信仰不作为选民审查条件，各教信徒与无信仰者一律平等",
+            "",
+            "不设宗教信仰限制",
+            "",
+        )
+    if church == "law_state_atheism":
+        return (
+            "公开认同国家世俗无神论立场、不隶属任何宗教神职组织",
+            "",
+            "须公开宣誓恪守国家无神论与世俗理性纲领",
+            "依现行《国家无神论》条款，公法选籍与公职仅向恪守世俗无神论立场者敞开，在册宗教信徒依法受限",
+        )
+    return (
+        "恪守国家法定教化与公共礼俗",
+        "",
+        "须恪守国家公共礼俗与宪制",
+        "须符合国家法定宗教与公法审查要件",
+    )
+
+
+def _build_conduct_clause(style_id):
+    """7 大宪政文体品行、无重罪记录与本土常住要件。"""
+    return {
+        "modern_statute": "品行端正、未曾因重罪受剥夺公权之刑事处分，且在本土已整合省区连续常住满一年",
+        "classical_imperial": "身家清白、品行端方、未犯重辟刑律，且隶本土正籍定居满岁",
+        "royal_edict": "操行端谨、未负重罪案底，且在本土王领常住登记在册",
+        "theocratic_canon": "德行端正、恪守圣戒且无重罪革除教籍之记录，在本土教区常住",
+        "revolutionary_charter": "政治清白、未因反革命或重大刑事犯罪受剥夺公权处分，且在公社辖区在册居住",
+        "organic_state": "品行恪谨、忠于国家秩序且无刑事犯罪记录，在本土法团辖区登记常住",
+        "tribal_custom": "品行端正、守约无大过且未遭部族放逐，在本部领地定居",
+    }.get(style_id, "品行端正、未曾因重罪受剥夺公权之刑事处分，且在本土连续常住满一年")
+
+
+def _build_candidate_clause(
+    dop, style_id, lower_ch, subject, free_qual, has_women_suffrage,
+    cand_age, cand_origin, cand_faith, pl_zh,
+    cand_income_txt, cand_tax_txt, cand_prop_txt,
+    ruling_party, rel_clergy, overridden_200f=False,
+):
+    """生成与选举权配套的被选举权成文条款（严格遵守男女平等时零「男性」字样）。"""
+    pl = pl_zh or "官方语言"
+    if has_women_suffrage:
+        cand_person = f"{free_qual}成年{subject}（男女平等）"
+    else:
+        cand_person = f"{free_qual}男性{subject}"
+    co = cand_origin.lstrip("须") if cand_origin else ""
+    cf = cand_faith.lstrip("须") if cand_faith else ""
+    faith_seg = f"，{cf}" if cf and cf != "不设宗教信仰限制" else ""
+
+    if overridden_200f:
+        return (
+            f"被选举权：凡竞选{lower_ch}议员者，须年满{cand_age}周岁，为{cand_person}，"
+            f"{co}{faith_seg}，通晓{pl}，品行清白无破产及刑事案底，且年缴直接税不少于500法郎。"
+        )
+    if dop == "law_landed_voting":
+        return (
+            f"被选举权：凡出任或竞选{lower_ch}议员者，须年满{cand_age}周岁，为{cand_person}，"
+            f"{co}{faith_seg}，属本国在册土地贵族、大型产业主、高级{rel_clergy}或校级以上军官，"
+            f"品行清白无刑事案底，且名下世袭恒产或实业估值不低于{cand_prop_txt}。"
+        )
+    if dop == "law_wealth_voting":
+        return (
+            f"被选举权：凡竞选{lower_ch}议员者，须年满{cand_age}周岁，为{cand_person}，"
+            f"{co}{faith_seg}，通晓{pl}读写，在本土连续常住满三年，品行清白无破产及刑事案底，"
+            f"且经核定年收入满{cand_income_txt}（或年缴直接税满{cand_tax_txt}）。"
+        )
+    if dop == "law_census_voting":
+        return (
+            f"被选举权：凡竞选{lower_ch}议员者，须年满{cand_age}周岁，为{cand_person}，"
+            f"{co}{faith_seg}，受过中等以上教育或通晓律例公文，在本土连续常住满三年，品行清白无刑事案底，"
+            f"且年收入满{cand_income_txt}（或年缴直接税满{cand_tax_txt}）。"
+        )
+    if dop == "law_universal_suffrage":
+        return (
+            f"被选举权：凡竞选{lower_ch}议员者，须年满{cand_age}周岁，为{cand_person}，"
+            f"{co}{faith_seg}，在本土连续常住满三年，通晓{pl}且品行清白、无剥夺公权之刑事案底。"
+        )
+    if dop == "law_labour_suffrage":
+        return (
+            f"被选举权：凡竞选{lower_ch}代表者，须年满{cand_age}周岁，为{cand_person}，"
+            f"{co}{faith_seg}，具满三年以上劳动工龄或经基层工农团体推举，无剥削食利及刑事案底。"
+        )
+    if dop == "law_single_party_state":
+        return (
+            f"被选举权：凡经推举出任{lower_ch}议员者，须年满{cand_age}周岁，为{cand_person}，"
+            f"{co}{faith_seg}，系{ruling_party}正式在册党员并经党务中央审查批准，忠于国家纲领且无刑事污点。"
+        )
+    return ""
+
+
+def _age_from_amendments(ams, dop):
+    """返回 (voter_min_age, has_explicit_age_amendment, local_age_prefix)。"""
+    cfg = load_lexicon_config()
+    age_map = cfg.get("voting_age_prefixes") or {}
+    age_num_map = {
+        "amendment_voting_age_18": 18,
+        "amendment_voting_age_21": 21,
+        "amendment_voting_age_25": 25,
+    }
+    for am in (ams or ()):
+        if not isinstance(am, dict):
+            continue
+        t = str(am.get("type") or "")
+        if t in age_num_map:
+            return age_num_map[t], True, age_map.get(t, f"年满{age_num_map[t]}周岁的")
+    if any(isinstance(am, dict) and am.get("type") == "amendment_200_franc_suffrage" for am in (ams or ())):
+        return 25, False, ""
+    default_age = 25 if dop in ("law_landed_voting", "law_wealth_voting") else 21
+    return default_age, False, ""
+
+
+def build_electoral_law_profile(data=None, *, style_id=None, lex=None, amendments=None, dop_override=None):
+    """构建结构化选举资格法条包 (ElectoralLawProfile) —— 宪法正文与报刊文章共用单一事实源。"""
+    import law_guide as _lg
+
+    d = data if isinstance(data, dict) else {}
+    active_set = set(d.get("active_laws") or ())
+    dop = dop_override or _dop_law_of(d)
+    if not dop:
+        for l in active_set:
+            if l in _ELECTORAL_DOPS or l == "law_single_party_state" or l in _NON_ELECTORAL_DOPS:
+                dop = l
+                break
+    citizenship = _citizenship_law_of(d)
+    church = _church_law_of(d)
+    women_law = _women_law_of(d)
+    has_women_suffrage = (women_law == "law_womens_suffrage")
+    has_slavery = bool(active_set & _ACTIVE_SLAVERY_LAWS)
+    has_elections = dop in _ELECTORAL_DOPS or dop == "law_single_party_state"
+
+    if style_id is None:
+        style_id = resolve_constitution_style(d)
+
+    ams = list(amendments) if amendments is not None else [
+        a for a in (d.get("active_amendments") or ()) if isinstance(a, dict)
+    ]
+    dop_ams = [a for a in ams if not a.get("law_key") or a.get("law_key") == dop]
+    overridden_200f = any(a.get("type") == "amendment_200_franc_suffrage" for a in dop_ams)
+
+    # 国家文化与宗教语汇复用 law_guide.build_law_context
+    try:
+        lctx = _lg.build_law_context(d)
+    except Exception:
+        lctx = {"slots": {}}
+    lslots = lctx.get("slots") or {}
+    pc_zh = lslots.get("PRIMARY_CULTURES") or ""
+    ph_zh = lslots.get("PRIMARY_HERITAGE") or ""
+    phg_zh = lslots.get("PRIMARY_HERITAGE_GROUP") or ""
+    pl_zh = lslots.get("PRIMARY_LANG") or ""
+    if not pl_zh:
+        off_langs = d.get("official_languages") or []
+        for x in off_langs:
+            if isinstance(x, dict) and x.get("zh"):
+                pl_zh = x["zh"]
+                break
+            if isinstance(x, str) and x.strip():
+                pl_zh = x.strip()
+                break
+
+    state_rel = lslots.get("REL_NAME") or str(d.get("state_religion") or "").strip() or "国教"
+    rel_org = lslots.get("REL_ORG") or (f"{state_rel}教团体系" if state_rel != "国教" else "国教教团体系")
+    rel_venue = lslots.get("REL_VENUE") or "礼拜与祭祀场所"
+    rel_clergy = lslots.get("REL_CLERGY") or "神职人员"
+    rel_ritual = lslots.get("REL_RITUAL") or f"定期参与{state_rel}礼仪活动"
+    rel_cert = lslots.get("REL_CERT") or "地方神职或长老核证"
+
+    # 基础称谓
+    country_full = (lex or {}).get("COUNTRY") or str(d.get("player_full") or d.get("player") or "本国")
+    ruler = (lex or {}).get("RULER") or _resolve_ruler_title(d)
+    subject = (lex or {}).get("SUBJECT") or "公民"
+    lower_ch = (lex or {}).get("LOWER_CHAMBER") or "下议院"
+    free_qual = "自由身" if has_slavery else ""
+    ruling_party = (lex or {}).get("RULING_PARTY") or "法定执政党"
+    cfg = load_lexicon_config()
+    party_map = cfg.get("party_dominance_names") or {}
+    for a in dop_ams:
+        if a.get("type") in party_map:
+            ruling_party = party_map[a["type"]]
+
+    # 法定金额门槛
+    th = compute_electoral_thresholds(d)
+    if dop == "law_census_voting":
+        wealth_game = 15
+        v_inc, v_tax, v_prop = th["w15_income"], th["w15_tax"], th["w15_prop"]
+        v_inc_txt, v_tax_txt, v_prop_txt = th["w15_income_text"], th["w15_tax_text"], th["w15_prop_text"]
+        c_inc_txt, c_tax_txt = th["w15_cand_income_text"], th["w15_cand_tax_text"]
+        c_prop_txt = th["w15_prop_text"]
+    elif dop == "law_wealth_voting":
+        wealth_game = 25
+        v_inc, v_tax, v_prop = th["w25_income"], th["w25_tax"], th["w25_prop"]
+        v_inc_txt, v_tax_txt, v_prop_txt = th["w25_income_text"], th["w25_tax_text"], th["w25_prop_text"]
+        c_inc_txt, c_tax_txt = th["w25_cand_income_text"], th["w25_cand_tax_text"]
+        c_prop_txt = th["w25_prop_text"]
+    elif dop == "law_landed_voting":
+        wealth_game = None
+        v_inc, v_tax, v_prop = None, None, th["w25_prop"]
+        v_inc_txt, v_tax_txt, v_prop_txt = th["w25_income_text"], th["w25_tax_text"], th["w25_prop_text"]
+        c_inc_txt, c_tax_txt = th["w25_cand_income_text"], th["w25_cand_tax_text"]
+        c_prop_txt = th["w25_prop_text"]
+    else:
+        wealth_game = None
+        v_inc, v_tax, v_prop = None, None, None
+        v_inc_txt, v_tax_txt, v_prop_txt = th["w15_income_text"], th["w15_tax_text"], th["w15_prop_text"]
+        c_inc_txt, c_tax_txt = th["w15_cand_income_text"], th["w15_cand_tax_text"]
+        c_prop_txt = th["w15_prop_text"]
+
+    if overridden_200f:
+        v_tax = 200
+        v_tax_txt = "200法郎"
+        c_tax_txt = "500法郎"
+
+    voter_age, has_age_am, _ = _age_from_amendments(dop_ams, dop)
+    cand_age = max(25, voter_age + 5)
+
+    origin_qual, cand_origin_qual, origin_fail = _build_origin_clauses(
+        citizenship, pc_zh, ph_zh, phg_zh, pl_zh, country_full, ruler, subject
+    )
+    faith_qual, faith_sub_note, cand_faith_qual, faith_fail = _build_faith_clauses(
+        church, state_rel, rel_org, rel_ritual, rel_cert
+    )
+    conduct_qual = _build_conduct_clause(style_id)
+
+    candidate_clause = _build_candidate_clause(
+        dop, style_id, lower_ch, subject, free_qual, has_women_suffrage,
+        cand_age, cand_origin_qual, cand_faith_qual, pl_zh,
+        c_inc_txt, c_tax_txt, c_prop_txt,
+        ruling_party, rel_clergy, overridden_200f=overridden_200f,
+    )
+    candidate_200f_clause = _build_candidate_clause(
+        dop or "law_wealth_voting", style_id, lower_ch, subject, free_qual, has_women_suffrage,
+        30, cand_origin_qual, cand_faith_qual, pl_zh,
+        c_inc_txt, "500法郎", c_prop_txt,
+        ruling_party, rel_clergy, overridden_200f=True,
+    )
+
+    # 权力分配法经济/职业短语与单行摘要
+    gender_desc = f"{free_qual}成年{subject}（男女平等）" if has_women_suffrage else f"{free_qual}成年男性{subject}"
+    if dop == "law_wealth_voting":
+        if overridden_200f:
+            econ_req = "年缴直接税不少于200法郎"
+            cand_econ_brief = "年缴直接税不少于500法郎"
+        else:
+            econ_req = f"年收入满{v_inc_txt}（或年缴直接税满{v_tax_txt}、核定不动产估值满{v_prop_txt}）"
+            cand_econ_brief = f"年收入满{c_inc_txt}（或年缴直接税满{c_tax_txt}）"
+        dop_zh = "财产投票"
+    elif dop == "law_census_voting":
+        econ_req = f"通晓{pl_zh or '官方语言'}读写且年收入满{v_inc_txt}（或年缴直接税满{v_tax_txt}）"
+        cand_econ_brief = f"受过中等教育且年收入满{c_inc_txt}（或年缴直接税满{c_tax_txt}）"
+        dop_zh = "资格性选举制"
+    elif dop == "law_landed_voting":
+        econ_req = f"系在册土地贵族、产业主、{rel_clergy}或授衔军官"
+        cand_econ_brief = f"属高级显贵阶层且恒产估值不低于{c_prop_txt}"
+        dop_zh = "地产投票"
+    elif dop == "law_universal_suffrage":
+        econ_req = "不论财产多寡与职业高低，平等享有一票"
+        cand_econ_brief = f"在本土连续常住满三年且通晓{pl_zh or '官方语言'}"
+        dop_zh = "普选制"
+    elif dop == "law_labour_suffrage":
+        econ_req = "系以自身劳动谋生之中下层在册劳动者（贵族与资本家除外）"
+        cand_econ_brief = "具满三年劳动工龄或经基层工农团体推举"
+        dop_zh = "劳工普选"
+    elif dop == "law_single_party_state":
+        econ_req = f"由唯一法定执政党{ruling_party}统一审查提名候选人"
+        cand_econ_brief = f"系{ruling_party}正式在册党员并经中央核准"
+        dop_zh = "一党制"
+    else:
+        econ_req = "不设代议民选投票程序"
+        cand_econ_brief = ""
+        dop_zh = dop or "现行权力分配法"
+
+    if has_elections:
+        summary_line = (
+            f"现行《{dop_zh}》法定门槛：选民须年满{voter_age}周岁、为{gender_desc}，{conduct_qual}，"
+            f"{origin_qual}，{faith_qual}，且{econ_req}；被选举人须年满{cand_age}周岁，{cand_econ_brief}。"
+        )
+    else:
+        summary_line = f"现行权力分配体制（{dop_zh}）不设代议民选投票程序。"
+
+    # 供 _pool_vote_verdict 直接复用的零游戏腔否决短语
+    origin_and_faith_fail = (
+        f"{origin_fail}；同时{faith_fail}" if faith_fail else origin_fail
+    )
+    exclusion_phrases = {
+        "slave": f"该居民系在册奴隶，不具自由民身份，依现行《{dop_zh}》法典不得列入选民名册",
+        "unincorporated": "该居民所在地区尚未完全并入本土版图，依法不列本土选民名册",
+        "origin_fail": origin_fail,
+        "faith_fail": faith_fail or "不符现行国家宗教公法审查要件",
+        "origin_and_faith_fail": origin_and_faith_fail,
+        "wealth_req_short": (
+            "年缴直接税不少于200法郎" if overridden_200f
+            else f"年入满{v_inc_txt}或年缴直接税满{v_tax_txt}"
+        ),
+        "occupation_fail": f"依现行《地产投票》条款，选民限于土地贵族、产业主、{rel_clergy}与授衔军官",
+        "upper_class_fail": "依现行《劳工普选》条款，选民限于中下层在册劳动者，贵族与资本食利阶层不列选册",
+        "open_prejudice_note": "（虽因非主体籍贯或信仰在选权分量与被选举权上受限，依法仍列附册享有投票资格）",
+    }
+
+    return {
+        "has_elections": has_elections,
+        "dop_key": dop,
+        "dop_zh": dop_zh,
+        "citizenship_key": citizenship,
+        "church_key": church,
+        "women_law": women_law,
+        "has_women_suffrage": has_women_suffrage,
+        "has_slavery": has_slavery,
+        "currency": th["unit"],
+        "currency_short": th["unit_short"],
+        "fx_base": th["fx_base"],
+        "wealth_threshold_game": wealth_game,
+        "income_threshold_annual": v_inc,
+        "income_threshold_text": v_inc_txt,
+        "tax_threshold_annual": v_tax,
+        "tax_threshold_text": v_tax_txt,
+        "property_threshold_text": v_prop_txt,
+        "candidate_income_text": c_inc_txt,
+        "candidate_tax_text": c_tax_txt,
+        "candidate_property_text": c_prop_txt,
+        "voter_min_age": voter_age,
+        "candidate_min_age": cand_age,
+        "has_age_amendment": has_age_am,
+        "overridden_by_200_franc": overridden_200f,
+        "official_language": pl_zh or "官方语言",
+        "primary_cultures": pc_zh or "主体民族",
+        "state_religion": state_rel,
+        "clauses": {
+            "franchise_requirement": econ_req,
+            "origin_requirement": origin_qual,
+            "candidate_origin_requirement": cand_origin_qual,
+            "faith_requirement": faith_qual,
+            "faith_sub_note": faith_sub_note,
+            "conduct_requirement": conduct_qual,
+            "candidate_clause": candidate_clause,
+            "candidate_200f_clause": candidate_200f_clause,
+            "summary_line": summary_line,
+        },
+        "exclusion_phrases": exclusion_phrases,
+        "slots": {
+            "VOTE_AGE": f"{voter_age}周岁",
+            "VOTE_AGE_PHRASE": "" if has_age_am else f"年满{voter_age}周岁、",
+            "CANDIDATE_AGE": f"{cand_age}周岁",
+            "VOTE_INCOME": v_inc_txt,
+            "VOTE_TAX": v_tax_txt,
+            "VOTE_PROP": v_prop_txt,
+            "CANDIDATE_INCOME": c_inc_txt,
+            "CANDIDATE_TAX": c_tax_txt,
+            "CANDIDATE_PROP": c_prop_txt,
+            "ORIGIN_QUAL": origin_qual,
+            "CANDIDATE_ORIGIN_QUAL": cand_origin_qual,
+            "FAITH_QUAL": faith_qual,
+            "FAITH_SUB_NOTE": faith_sub_note,
+            "CONDUCT_QUAL": conduct_qual,
+            "ELECTORAL_CANDIDATE_CLAUSE": candidate_clause.rstrip("。"),
+            "CANDIDATE_200F_CLAUSE": candidate_200f_clause.rstrip("。"),
+            "PRIMARY_CULTURES": pc_zh or "主体民族",
+            "PRIMARY_HERITAGE": _with_blood_suffix(ph_zh) if ph_zh else "主体血统",
+            "PRIMARY_HERITAGE_GROUP": _with_blood_suffix(phg_zh) if phg_zh else "主体血统",
+            "PRIMARY_LANG": pl_zh or "官方语言",
+            "REL_ORG": rel_org,
+            "REL_VENUE": rel_venue,
+            "REL_CLERGY": rel_clergy,
+            "REL_RITUAL": rel_ritual,
+            "REL_CERT": rel_cert,
+        },
+    }
+
+
 def resolve_constitution_style(data):
     """按 (sphere, govt_category, dop_law, tier, 一党意识形态) 确定性路由至 7 大宪政文体。"""
     data = data or {}
@@ -764,7 +1381,7 @@ def resolve_constitution_lexicon(data, style_id=None, active_amendments=None):
     voter_group = f"{min_age_prefix}{free_qual}{age_gender}{subject}{gender_suffix}"
     doc_title = _resolve_doc_title(country_full, state_short, style_id, cat, dop, govt_raw)
 
-    return {
+    base_lex = {
         "COUNTRY": country_full or "本国",
         "STATE": state_short,
         "RULER": ruler,
@@ -791,6 +1408,12 @@ def resolve_constitution_lexicon(data, style_id=None, active_amendments=None):
         "_sphere": sphere,
         "_cat": cat,
     }
+    el_profile = build_electoral_law_profile(
+        data, style_id=style_id, lex=base_lex, amendments=ams
+    )
+    base_lex.update(el_profile["slots"])
+    base_lex["_electoral_profile"] = el_profile
+    return base_lex
 
 
 def _safe_format(template, slots):
@@ -922,6 +1545,12 @@ def render_law_clause(law_key, data, *, amendments=None, style_id=None, lex=None
         f"{local_age}{local_slots['FREE_QUAL']}{local_age_gender}"
         f"{local_slots['SUBJECT']}{local_slots['GENDER_SUFFIX']}"
     )
+    # 针对挂在选举法上的局部年龄/主导党修正案同步刷新法定年龄与被选举权槽位
+    if canon_key in _ELECTORAL_DOPS or canon_key == "law_single_party_state":
+        loc_profile = build_electoral_law_profile(
+            data, style_id=style_id, lex=local_slots, amendments=ams, dop_override=canon_key
+        )
+        local_slots.update(loc_profile["slots"])
 
     # ---- 三层修正案分流 ----
     # Tier 1: rewrite (replace_clause / slot_only / append_primary)
@@ -1154,6 +1783,11 @@ def build_constitution_payload(data):
     )
     off_langs = data.get("official_languages") or []
     off_lang_zh = [x["zh"] for x in off_langs if isinstance(x, dict) and x.get("zh")]
+    el_prof = lex_full.get("_electoral_profile") or build_electoral_law_profile(
+        data, style_id=meta["style_id"], lex=lex_full, amendments=ams
+    )
+    # 去除内部 slots 冗余字典，保留对外稳定结构化选举法摘要
+    el_public = {k: v for k, v in el_prof.items() if k != "slots"}
     return {
         "year": data.get("year"),
         "country": meta["lexicon"]["country"] or (data.get("player") or ""),
@@ -1164,6 +1798,7 @@ def build_constitution_payload(data):
         "style_id": meta["style_id"],
         "style_name": meta["style_name"],
         "lexicon": meta["lexicon"],
+        "electoral_law": el_public,
         "law_count": sum(len(g["laws"]) for g in groups),
         "groups": groups,
         "chapters": chapters,
