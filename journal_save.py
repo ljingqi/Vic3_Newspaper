@@ -7456,13 +7456,52 @@ def _apply_interview_prev_filter(pool, prev_interview, state_ids):
     return filtered if filtered else pool
 
 
+def _pick_interview_building(pool, rnd, famine_by_state=None):
+    """从合格建筑候选池选 1 栋建筑; 若全国存在官方饥荒州, 适度向饥荒州与大人口重饥饿基层倾斜。"""
+    if not pool:
+        return None
+    famine_sids = set()
+    if isinstance(famine_by_state, dict):
+        for k in famine_by_state:
+            try:
+                famine_sids.add(int(k))
+            except (TypeError, ValueError):
+                pass
+    famine_pool = [item for item in pool if item[0] in famine_sids] if famine_sids else []
+    if not famine_pool:
+        return rnd.choice(pool)
+    # 若存在非饥荒州, 保留 30% 概率走全池等权随机, 70% 概率聚焦饥荒州 (全境饥荒时直接 100% 加权抽)
+    use_famine = (len(famine_pool) == len(pool)) or (rnd.random() < 0.70)
+    if not use_famine:
+        return rnd.choice(pool)
+    weights = []
+    for _sid, _bid, cands in famine_pool:
+        total_work = sum(max(0, c[1]) for c in cands)
+        rep = [c for c in cands if c[1] >= 100 or (total_work > 0 and c[1] / total_work >= 0.05)]
+        low_pop = (rep[0][2] if rep else cands[0][2]) if cands else None
+        fs = _food_security_state((low_pop or {}).get("food_security"))
+        fs_mult = 3.0 if fs == "severe_starvation" else (1.5 if fs == "starvation" else 1.0)
+        weights.append(math.sqrt(max(1, total_work)) * fs_mult)
+    total_w = sum(weights)
+    if total_w <= 0:
+        return rnd.choice(famine_pool)
+    r = rnd.random() * total_w
+    acc = 0.0
+    for item, w in zip(famine_pool, weights):
+        acc += w
+        if r <= acc:
+            return item
+    return famine_pool[-1]
+
+
 def _pick_interview_set(data, state_ids, ig_slots=None, building_map=None,
                         cid=None, player_tag=None,
                         preferred_state=None, ruler_visited=False,
                         pops_index=None, buildings_index=None,
                         forced_family=None, rnd=None, building_objs=None,
                         prev_interview=None, seed_year=None, govt_key=None,
-                        primary_culture_keys=None, state_prices=None):
+                        primary_culture_keys=None, state_prices=None,
+                        famine_by_state=None):
     """在全国候选池中随机选一栋建筑 → 取建筑内 SoL 最低与最高两个 POP
     (劳动力>MIN_POP_WORKFORCE, 与杂志各文章池同一门槛)
     分别作为「民生访谈」与「邻里富户」数据块。
@@ -7506,7 +7545,8 @@ def _pick_interview_set(data, state_ids, ig_slots=None, building_map=None,
         pool = _apply_interview_prev_filter(pool, prev_interview, state_ids)
         if not pool:
             return result
-        sid, bid, cands = rnd.choice(pool)
+        sid, bid, cands = _pick_interview_building(
+            pool, rnd, famine_by_state=famine_by_state)
         # SoL 升序; 基层样本优先从占该建筑劳动力>=5%或人数>=100的代表性POP中取最低SoL
         # (防止几千人现代工厂里仅15名新迁入赤贫碎片代表全厂基层), 无满足者回退 cands[0]
         total_work = sum(max(0, c[1]) for c in cands)
@@ -21987,7 +22027,8 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
                                     prev_interview=prev_interview,
                                     seed_year=snap.get("year"),
                                     govt_key=snap.get("govt"),
-                                    primary_culture_keys=primary_culture_keys)
+                                    primary_culture_keys=primary_culture_keys,
+                                    famine_by_state=snap.get("famine_by_state"))
     snap["family_interview"] = interview.get("family_interview")
     snap["top_sol_peer"] = interview.get("top_sol_peer")
     snap["unemployed_interview"] = interview.get("unemployed_interview")

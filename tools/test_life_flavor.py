@@ -806,6 +806,75 @@ def main():
     check("T3+ 仅买 groceries 时中上层可补主菜 (40次命中>=8)", hi_main >= 8, True)
     check("T3+ groceries 补主菜仍严守逊尼派禁猪禁酒 (40次)", hi_pork, 0)
 
+    print("\n== 20. 饥荒持续时长联动同类相食概率阶梯 + 社会绝境传闻 + 饥荒访谈倾斜 ==")
+    check("无饥荒无荒废基础概率=0.12", journal._food_crisis_extreme_prob(sol=2, dev_v=0.0, famine_days=0, famine_severe_pct=0.0), 0.12)
+    check("重荒废赤贫概率=0.20", journal._food_crisis_extreme_prob(sol=3, dev_v=30.0, famine_days=0, famine_severe_pct=0.0), 0.20)
+    check("初发饥荒60天概率=0.22", journal._food_crisis_extreme_prob(sol=5, dev_v=0.0, famine_days=60, famine_severe_pct=20.0), 0.22)
+    check("持续半年饥荒概率=0.35", journal._food_crisis_extreme_prob(sol=5, dev_v=0.0, famine_days=169, famine_severe_pct=30.0), 0.35)
+    check("长期大饥荒/极重饥饿概率=0.50", journal._food_crisis_extreme_prob(sol=5, dev_v=0.0, famine_days=323, famine_severe_pct=86.3), 0.50)
+    check("bool参数防御不越级", journal._food_crisis_extreme_prob(sol=True, dev_v=True, famine_days=True, famine_severe_pct=True), 0.12)
+
+    fam_ext_hits = fam_ext_off = 0
+    for i in range(200):
+        fl = journal._food_flavor_lines(
+            goods, year=1849, sol=2, month=5, seed_key=f"zulu_fam|{i}",
+            religion="animist", culture_key="zulu",
+            region_key="STATE_ZULULAND", region_name="祖鲁兰",
+            state_facts={"urban_lv": 2, "famine_active": True, "famine_days": 323, "famine_severe_pct": 86.3},
+            devastation=0.0, food_security="severe_starvation", extreme_enabled=True)
+        if extreme_kw.search("\n".join(fl)):
+            fam_ext_hits += 1
+        fl0 = journal._food_flavor_lines(
+            goods, year=1849, sol=2, month=5, seed_key=f"zulu_fam|{i}",
+            religion="animist", culture_key="zulu",
+            region_key="STATE_ZULULAND", region_name="祖鲁兰",
+            state_facts={"urban_lv": 2, "famine_active": True, "famine_days": 323, "famine_severe_pct": 86.3},
+            devastation=0.0, food_security="severe_starvation", extreme_enabled=False)
+        if extreme_kw.search("\n".join(fl0)):
+            fam_ext_off += 1
+    check("长期极重饥荒(323天/86%) 200次同类相食显著抬升 (65..135次)", 65 <= fam_ext_hits <= 135, True)
+    check("长期极重饥荒 extreme_enabled=False 200次零泄露", fam_ext_off, 0)
+
+    # 社会板块绝境传闻: 最多 1 条, 关闭总闸为 0 条
+    soc_hits = 0
+    soc_max_per_issue = 0
+    soc_off_hits = 0
+    for yr in range(1840, 1870):
+        fdata = {
+            "year": yr, "date": f"{yr}.5.1", "religion": "animist",
+            "famines": [
+                {"state_id": 776, "name": "祖鲁兰", "region_key": "STATE_ZULULAND",
+                 "start_ym": f"{yr-1}年7月", "duration_days": 169, "duration_zh": "约5个半月",
+                 "deaths": 5371, "missed_births": 4432, "starving_pct": 97.3, "severe_pct": 86.3},
+                {"state_id": 16778326, "name": "伊克瓦", "region_key": "STATE_TRANSVAAL",
+                 "start_ym": f"{yr-1}年7月", "duration_days": 169, "duration_zh": "约5个半月",
+                 "deaths": 7677, "missed_births": 6648, "starving_pct": 90.0, "severe_pct": 70.5},
+            ],
+        }
+        sl = journal._famine_society_lines(fdata, extreme_enabled=True)
+        rn = sum(1 for ln in sl if "绝境传闻" in ln)
+        if rn > 0:
+            soc_hits += 1
+        soc_max_per_issue = max(soc_max_per_issue, rn)
+        sl_off = journal._famine_society_lines(fdata, extreme_enabled=False)
+        soc_off_hits += sum(1 for ln in sl_off if "绝境传闻" in ln)
+    check("社会板块双极重饥荒州 30年中稳定触发绝境传闻 (>=15年)", soc_hits >= 15, True)
+    check("社会板块每期绝境传闻封顶 1 条", soc_max_per_issue <= 1, True)
+    check("社会板块 extreme_enabled=False 30年零泄露", soc_off_hits, 0)
+
+    # 大饥荒访谈抽样倾斜: 4.6万人重饥饿自给农场显著优先于10人庄园宅邸
+    import random as _rnd
+    import journal_save as js
+    tiny_manor = (428, 1, [(8, 10, {"food_security": {"value": 0.30}}), (30, 10, {"food_security": {"value": 0.90}})])
+    huge_farm = (776, 2, [(2, 46000, {"food_security": {"value": 0.05}}), (10, 500, {"food_security": {"value": 0.50}})])
+    pick_farm = 0
+    rng = _rnd.Random(2026)
+    for _ in range(200):
+        picked = js._pick_interview_building([tiny_manor, huge_farm], rng, famine_by_state={"428": {}, "776": {}})
+        if picked[1] == 2:
+            pick_farm += 1
+    check("大饥荒访谈采样显著倾斜向大人口重饥饿基层建筑 (200次>=180)", pick_farm >= 180, True)
+
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 

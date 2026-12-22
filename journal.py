@@ -5130,12 +5130,126 @@ def _famine_for_interview(obj, data):
     return None
 
 
-def _famine_society_lines(data):
-    """民族宗教与社会板块的各州饥荒与灾情明细行 (最多详列前 5 重灾州)。"""
+def _extract_famine_signals(state_facts=None):
+    """从 state_facts 提取州级饥荒持续天数与严重饥饿占比 (0, 0.0 为无饥荒)。"""
+    sf = state_facts if isinstance(state_facts, dict) else {}
+    raw_d = sf.get("famine_days")
+    raw_p = sf.get("famine_severe_pct")
+    days = (max(0, int(raw_d))
+            if isinstance(raw_d, (int, float)) and not isinstance(raw_d, bool)
+            and math.isfinite(raw_d) else 0)
+    sev_pct = (max(0.0, float(raw_p))
+               if isinstance(raw_p, (int, float)) and not isinstance(raw_p, bool)
+               and math.isfinite(raw_p) else 0.0)
+    return days, sev_pct
+
+
+def _food_crisis_extreme_prob(sol=None, dev_v=0.0, famine_days=0, famine_severe_pct=0.0):
+    """极端饥荒同类相食触发概率阶梯 (按饥荒持续时长 × 严重饥饿占比 × 战乱荒废度)。
+    - 长期大饥荒 (>=300天 或 州严重饥饿>=70%): 0.50
+    - 持续重饥荒 (>=150天 或 州严重饥饿>=45%): 0.35
+    - 初发饥荒 (>=60天): 0.22
+    - 战乱重荒废赤贫 (sol<=3 且 dev>25): 0.20 (保持历史回归口径)
+    - 偶发个体严重饥饿: 0.12"""
+    fd = (max(0, int(famine_days))
+          if isinstance(famine_days, (int, float)) and not isinstance(famine_days, bool)
+          and math.isfinite(famine_days) else 0)
+    fsp = (max(0.0, float(famine_severe_pct))
+           if isinstance(famine_severe_pct, (int, float)) and not isinstance(famine_severe_pct, bool)
+           and math.isfinite(famine_severe_pct) else 0.0)
+    dv = (max(0.0, float(dev_v))
+          if isinstance(dev_v, (int, float)) and not isinstance(dev_v, bool)
+          and math.isfinite(dev_v) else 0.0)
+    if fd >= 300 or fsp >= 70.0:
+        return 0.50
+    if fd >= 150 or fsp >= 45.0:
+        return 0.35
+    if fd >= 60:
+        return 0.22
+    if (isinstance(sol, (int, float)) and not isinstance(sol, bool)
+            and math.isfinite(sol) and sol <= 3 and dv > 25):
+        return 0.20
+    return 0.12
+
+
+def _society_famine_extreme_rumor(famine_rec, data, extreme_enabled=None):
+    """重度/长期饥荒州在「社会」板块的坊间极端惨闻通道 (同样严格受 food_crisis_extreme_enabled 总闸控制)。"""
+    if not isinstance(famine_rec, dict) or not isinstance(data, dict):
+        return ""
+    if extreme_enabled is None:
+        try:
+            cfg = load_config()
+            extreme_enabled = bool(cfg.get("food_crisis_extreme_enabled", True))
+            salt = str(cfg.get("food_flavor_salt") or "")
+        except Exception:
+            extreme_enabled = True
+            salt = ""
+    else:
+        try:
+            salt = str(load_config().get("food_flavor_salt") or "")
+        except Exception:
+            salt = ""
+    if not bool(extreme_enabled):
+        return ""
+    dur_days = famine_rec.get("duration_days")
+    sev_pct = famine_rec.get("severe_pct")
+    deaths = famine_rec.get("deaths") or 0
+    fd = (int(dur_days) if isinstance(dur_days, (int, float)) and not isinstance(dur_days, bool)
+          and math.isfinite(dur_days) else 0)
+    fsp = (float(sev_pct) if isinstance(sev_pct, (int, float)) and not isinstance(sev_pct, bool)
+           and math.isfinite(sev_pct) else 0.0)
+    if not (fd >= 150 or fsp >= 45.0 or (isinstance(deaths, (int, float)) and deaths >= 3000)):
+        return ""
+    year = data.get("year")
+    year_v = year if isinstance(year, (int, float)) and not isinstance(year, bool) else 9999
+    rk = famine_rec.get("region_key")
+    nm = famine_rec.get("name") or ""
+    rnd = random.Random(f"{year_v}|society_famine_extreme|{salt}|{rk or nm}")
+    prob = _food_crisis_extreme_prob(sol=2, dev_v=0.0, famine_days=fd, famine_severe_pct=fsp)
+    if rnd.random() >= prob:
+        return ""
+    facts = _food_state_facts(rk, nm)
+    fc = _load_food_crisis_json()
+    zid = ((facts or {}).get("zone")
+           or _band_generic_zone((facts or {}).get("band") or "temperate"))
+    z_crisis = (fc.get("zones") or {}).get(zid) or {}
+    u_crisis = fc.get("universal") or {}
+    month = _report_month_of(data.get("date"))
+    season = _season_of(month, (facts or {}).get("hemisphere", "north"))
+    tech_keys = data.get("tech_keys")
+    religion = data.get("religion")
+    signals = _life_state_signals(
+        facts, None, tech_keys, set(),
+        devastation=0.0, food_security="severe_starvation")
+
+    def _ok_pool(raw_entries):
+        out = []
+        for e in raw_entries or []:
+            if not _bank_entry_ok(e, year_v, 1, season, religion,
+                                  tech_keys=tech_keys, have_goods=set(),
+                                  signals=signals):
+                continue
+            e2 = dict(e)
+            e2["d"] = _dish_display(str(e.get("d") or ""))
+            if e2["d"]:
+                out.append(e2)
+        return out
+
+    pool = (_ok_pool((z_crisis.get("extreme") or {}).get("taboo"))
+            or _ok_pool((u_crisis.get("extreme") or {}).get("taboo")))
+    ee = _bank_choose(rnd, pool) if pool else None
+    if not ee or not ee.get("d"):
+        return ""
+    return f"  - 绝境传闻（{nm or '重灾地区'}）：{ee['d']}"
+
+
+def _famine_society_lines(data, extreme_enabled=None):
+    """民族宗教与社会板块的各州饥荒与灾情明细行 (最多详列前 5 重灾州; 重灾州可触发至多1条绝境传闻)。"""
     famines = [f for f in ((data or {}).get("famines") or []) if isinstance(f, dict)]
     if not famines:
         return []
     out = ["- 【各州饥荒与灾情】"]
+    rumor_added = False
     for f in famines[:5]:
         nm = f.get("name") or "未知地区"
         bits = []
@@ -5156,6 +5270,11 @@ def _famine_society_lines(data):
                 p_s += f"（其中严重饥饿占{f['severe_pct']:.1f}%）"
             bits.append(p_s)
         out.append(f"  - {nm}：{'；'.join(bits)}")
+        if not rumor_added:
+            rumor = _society_famine_extreme_rumor(f, data, extreme_enabled=extreme_enabled)
+            if rumor:
+                out.append(rumor)
+                rumor_added = True
     if len(famines) > 5:
         rest = famines[5:]
         rest_deaths = sum(int(x.get("deaths") or 0) for x in rest)
@@ -7874,12 +7993,11 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
                 c_segs.append(rnd.choice([
                     f"寻得{pe['d']}续命", f"锅里煮着{pe['d']}", f"勉强分食{pe['d']}",
                 ]))
-            # 极端底线 (同类相食): 仅 severe_starvation + 配置开关 + 赤贫或重荒废(>25)低概率解锁
+            # 极端底线 (同类相食): 仅 severe_starvation + 配置开关 + 赤贫/重荒废/州饥荒解锁, 概率随饥荒持续时长与重饥饿占比阶梯提升
             dev_v = _extract_devastation(devastation, state_facts)
-            if bool(extreme_enabled) and (tier <= 2 or dev_v > 25):
-                ext_prob = (0.20 if (isinstance(sol, (int, float))
-                                     and not isinstance(sol, bool)
-                                     and sol <= 3 and dev_v > 25) else 0.12)
+            fam_days, fam_sev_pct = _extract_famine_signals(state_facts)
+            if bool(extreme_enabled) and (tier <= 2 or dev_v > 25 or fam_days >= 60 or fam_sev_pct >= 45.0):
+                ext_prob = _food_crisis_extreme_prob(sol, dev_v, fam_days, fam_sev_pct)
                 if rnd.random() < ext_prob:
                     ee = _crisis_take(_crisis_pool("extreme", "taboo"))
                     if ee:
@@ -8639,6 +8757,19 @@ def _living_flavor_lines(goods, year=None, religion=None, seed_key="",
     return lines
 
 
+def _interview_state_facts(obj, data):
+    """合并受访者 state_flavor.facts 与 data.famines 州级饥荒信号 (兼容旧 raw regen)。"""
+    base = dict(((obj or {}).get("state_flavor") or {}).get("facts") or {})
+    if not base.get("famine_days") and not base.get("famine_severe_pct"):
+        fam = _famine_for_interview(obj, data)
+        if isinstance(fam, dict):
+            base["famine_active"] = True
+            base["famine_days"] = int(fam.get("duration_days") or 0)
+            base["famine_severe_pct"] = float(fam.get("severe_pct") or 0.0)
+            base["famine_deaths"] = int(fam.get("deaths") or 0)
+    return base or None
+
+
 def _interview_language_line(obj, data):
     """受访者母语不同于国家官方语言时返回语言注解行; 同语返回 None (零冗余)。"""
     ck = obj.get("culture_key")
@@ -8734,7 +8865,7 @@ def render_family(data, style=None):
                 region_key=fi.get("region_key"), region_name=fi.get("region_name"),
                 month=_report_month_of(data.get("date")),
                 tech_keys=data.get("tech_keys"),
-                state_facts=(fi.get("state_flavor") or {}).get("facts"),
+                state_facts=_interview_state_facts(fi, data),
                 grouped=gq,
                 devastation=fi.get("devastation"),
                 food_security=fi.get("food_security"),
@@ -8746,7 +8877,7 @@ def render_family(data, style=None):
                 region_key=fi.get("region_key"), region_name=fi.get("region_name"),
                 month=_report_month_of(data.get("date")),
                 tech_keys=data.get("tech_keys"),
-                state_facts=(fi.get("state_flavor") or {}).get("facts"),
+                state_facts=_interview_state_facts(fi, data),
                 devastation=fi.get("devastation"),
                 food_security=fi.get("food_security"),
                 seed_key=f"{data.get('year')}|food|family|{region}")
@@ -8769,7 +8900,7 @@ def render_family(data, style=None):
                 region_key=fi.get("region_key"), region_name=fi.get("region_name"),
                 month=_report_month_of(data.get("date")),
                 tech_keys=data.get("tech_keys"),
-                state_facts=(fi.get("state_flavor") or {}).get("facts"),
+                state_facts=_interview_state_facts(fi, data),
                 grouped={}, devastation=fi.get("devastation"),
                 food_security=fi.get("food_security"),
                 seed_key=f"{data.get('year')}|food|family|{region}"))
@@ -8780,7 +8911,7 @@ def render_family(data, style=None):
                 region_key=fi.get("region_key"), region_name=fi.get("region_name"),
                 month=_report_month_of(data.get("date")),
                 tech_keys=data.get("tech_keys"),
-                state_facts=(fi.get("state_flavor") or {}).get("facts"),
+                state_facts=_interview_state_facts(fi, data),
                 devastation=fi.get("devastation"),
                 food_security=fi.get("food_security"),
                 seed_key=f"{data.get('year')}|food|family|{region}") or [])
@@ -8950,7 +9081,7 @@ def render_peer(data, style=None):
                 region_key=peer.get("region_key"), region_name=peer.get("region_name"),
                 month=_report_month_of(data.get("date")),
                 tech_keys=data.get("tech_keys"),
-                state_facts=(peer.get("state_flavor") or {}).get("facts"),
+                state_facts=_interview_state_facts(peer, data),
                 grouped=gq,
                 devastation=peer.get("devastation"),
                 food_security=peer.get("food_security"),
@@ -8962,7 +9093,7 @@ def render_peer(data, style=None):
                 region_key=peer.get("region_key"), region_name=peer.get("region_name"),
                 month=_report_month_of(data.get("date")),
                 tech_keys=data.get("tech_keys"),
-                state_facts=(peer.get("state_flavor") or {}).get("facts"),
+                state_facts=_interview_state_facts(peer, data),
                 devastation=peer.get("devastation"),
                 food_security=peer.get("food_security"),
                 seed_key=f"{data.get('year')}|food|peer|{region}")
@@ -8985,7 +9116,7 @@ def render_peer(data, style=None):
                 region_key=peer.get("region_key"), region_name=peer.get("region_name"),
                 month=_report_month_of(data.get("date")),
                 tech_keys=data.get("tech_keys"),
-                state_facts=(peer.get("state_flavor") or {}).get("facts"),
+                state_facts=_interview_state_facts(peer, data),
                 grouped={}, devastation=peer.get("devastation"),
                 food_security=peer.get("food_security"),
                 seed_key=f"{data.get('year')}|food|peer|{region}"))
@@ -8996,7 +9127,7 @@ def render_peer(data, style=None):
                 region_key=peer.get("region_key"), region_name=peer.get("region_name"),
                 month=_report_month_of(data.get("date")),
                 tech_keys=data.get("tech_keys"),
-                state_facts=(peer.get("state_flavor") or {}).get("facts"),
+                state_facts=_interview_state_facts(peer, data),
                 devastation=peer.get("devastation"),
                 food_security=peer.get("food_security"),
                 seed_key=f"{data.get('year')}|food|peer|{region}") or [])
@@ -9126,7 +9257,7 @@ def render_unemployed(data, style=None):
                 region_key=uni.get("region_key"), region_name=uni.get("region_name"),
                 month=_report_month_of(data.get("date")),
                 tech_keys=data.get("tech_keys"),
-                state_facts=(uni.get("state_flavor") or {}).get("facts"),
+                state_facts=_interview_state_facts(uni, data),
                 grouped=gq,
                 devastation=uni.get("devastation"),
                 food_security=uni.get("food_security"),
@@ -9138,7 +9269,7 @@ def render_unemployed(data, style=None):
                 region_key=uni.get("region_key"), region_name=uni.get("region_name"),
                 month=_report_month_of(data.get("date")),
                 tech_keys=data.get("tech_keys"),
-                state_facts=(uni.get("state_flavor") or {}).get("facts"),
+                state_facts=_interview_state_facts(uni, data),
                 devastation=uni.get("devastation"),
                 food_security=uni.get("food_security"),
                 seed_key=f"{data.get('year')}|food|unemployed|{region}")
@@ -9161,7 +9292,7 @@ def render_unemployed(data, style=None):
                 region_key=uni.get("region_key"), region_name=uni.get("region_name"),
                 month=_report_month_of(data.get("date")),
                 tech_keys=data.get("tech_keys"),
-                state_facts=(uni.get("state_flavor") or {}).get("facts"),
+                state_facts=_interview_state_facts(uni, data),
                 grouped={}, devastation=uni.get("devastation"),
                 food_security=uni.get("food_security"),
                 seed_key=f"{data.get('year')}|food|unemployed|{region}"))
@@ -9172,7 +9303,7 @@ def render_unemployed(data, style=None):
                 region_key=uni.get("region_key"), region_name=uni.get("region_name"),
                 month=_report_month_of(data.get("date")),
                 tech_keys=data.get("tech_keys"),
-                state_facts=(uni.get("state_flavor") or {}).get("facts"),
+                state_facts=_interview_state_facts(uni, data),
                 devastation=uni.get("devastation"),
                 food_security=uni.get("food_security"),
                 seed_key=f"{data.get('year')}|food|unemployed|{region}") or [])
