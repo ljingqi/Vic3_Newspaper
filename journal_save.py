@@ -2628,23 +2628,53 @@ def _load_goods_chain():
                             outs.add(m.group(1))
                     except ValueError:
                         pass
-                if ins or outs:
-                    pm_io[name] = {"inputs": ins, "outputs": outs}
+                tech_m = re.search(r"\bunlocking_technologies\s*=\s*\{(.*?)\}", body, re.S)
+                has_tech = bool(tech_m and re.findall(r"[a-z0-9_]+", tech_m.group(1)))
+                if ins or outs or has_tech:
+                    pm_io[name] = {"inputs": ins, "outputs": outs, "has_tech": has_tech}
     chain = {}
     for bname, b in building_groups.items():
         if b["group"] not in INDUSTRIAL_BUILDING_GROUPS:
             continue
         ins, outs = set(), set()
+        pmg_list = []
         for pmg in b["pmgs"]:
-            for pm in pmg_to_pms.get(pmg, []):
+            pms = pmg_to_pms.get(pmg, [])
+            if pms:
+                pmg_list.append(pms)
+            for pm in pms:
                 io = pm_io.get(pm)
                 if io:
                     ins |= io["inputs"]
                     outs |= io["outputs"]
         for g in outs:
-            chain.setdefault(g, {"producers": set(), "inputs": set()})
-            chain[g]["producers"].add(bname)
-            chain[g]["inputs"] |= ins
+            # 默认/最低阶 PM 原料: 对每个 PMG, 若存在产出 g 的 PM 则取最早(优先无解锁科技)一个,
+            # 否则取该 PMG 首项默认 PM (pms[0]); 避免把后期电动/化学/mod 升级 PM 混入缺省原料。
+            b_base_ins = set()
+            for pms in pmg_list:
+                out_pms = [pm for pm in pms
+                           if g in (pm_io.get(pm) or {}).get("outputs", ())]
+                if out_pms:
+                    chosen = next(
+                        (pm for pm in out_pms if not (pm_io.get(pm) or {}).get("has_tech")),
+                        out_pms[0],
+                    )
+                else:
+                    chosen = pms[0]
+                io = pm_io.get(chosen)
+                if io:
+                    b_base_ins |= io["inputs"]
+            entry = chain.setdefault(
+                g, {"producers": set(), "inputs": set(), "base_inputs": None}
+            )
+            entry["producers"].add(bname)
+            entry["inputs"] |= ins
+            if b_base_ins:
+                if entry["base_inputs"] is None or len(b_base_ins) < len(entry["base_inputs"]):
+                    entry["base_inputs"] = set(b_base_ins)
+    for info in chain.values():
+        if info["base_inputs"] is None:
+            info["base_inputs"] = set()
     industrial = {g for g, info in chain.items() if info["inputs"]}
     _GOODS_CHAIN_CACHE = (chain, industrial)
     return _GOODS_CHAIN_CACHE
@@ -11294,26 +11324,76 @@ def _pool_shelf_hub_zh(tsid, ctx):
     return None
 
 
-def _pool_shelf_data(melted, snap, ctx, rnd, country, cid, data):
-    """从货架里长出来的: 贸易中心最大交易商品 → 生产链 POP → 顾客。"""
-    if country is None:
-        return None
-    loc = _load_loc_all()
-    gm = build_goods_map()
-    order, zh, cost = gm["order"], gm["zh"], gm["cost"]
-    state_ids = _pool_state_ids(snap)
-    by_state, btype_map, objs = ctx.buildings_index(state_ids)
-    tcs = [(b, objs[b]) for b, t in btype_map.items()
-           if t == "building_trade_center" and (objs[b].get("staffing") or 0) > 0]
-    if not tcs:
-        return None
-    prices = _market_price_map(melted, country) or {}
-    unit = currency_unit(country_obj=country)
+def _pool_shelf_state_exports(sobj, order, cost, tq, prices):
+    """提取贸易中心所在州的真实出口商品: [(good_key, gid, price, export_value)], 按出口额降序。
+
+    1.9+/1.15 存档以 state.trade.goods.<gid>.value > 0 为净出口 (与 _extract_trade_summary 同源);
+    仅当州对象不存在 trade 字典时才回退 state.traded_goods。
+    """
+    if not isinstance(sobj, dict):
+        return []
+    trade_obj = sobj.get("trade")
+    if isinstance(trade_obj, dict):
+        goods_map = trade_obj.get("goods") or {}
+        if not isinstance(goods_map, dict):
+            return []
+        out = []
+        for gid_s, entry in goods_map.items():
+            try:
+                gid = int(gid_s)
+            except (TypeError, ValueError):
+                continue
+            val = entry.get("value") if isinstance(entry, dict) else entry
+            if not isinstance(val, (int, float)) or val <= 0:
+                continue
+            if not (0 <= gid < len(order)):
+                continue
+            gk = order[gid]
+            p = prices.get(gid)
+            eff_p = p if isinstance(p, (int, float)) and p > 0 else (cost.get(gk) or 0)
+            exp_val = val * (tq.get(gk) or 1.0) * eff_p
+            out.append((gk, gid, p, exp_val))
+        out.sort(key=lambda x: (-x[3], x[0]))
+        return out
+    traded = sobj.get("traded_goods") or []
+    out = []
+    for gk in traded:
+        if gk not in order:
+            continue
+        gid = order.index(gk)
+        p = prices.get(gid)
+        out.append((gk, gid, p, p if isinstance(p, (int, float)) else 0.0))
+    out.sort(key=lambda x: (-x[3], x[0]))
+    return out
+
+
+def _pool_shelf_local_producers(objs, gid):
+    """本地 (玩家各州) 产出该商品的非自给在职生产建筑; 无则返回空列表。"""
+    if gid is None:
+        return []
+    out = []
+    for b, o in objs.items():
+        if not isinstance(o, dict):
+            continue
+        bt = o.get("building") or ""
+        if bt.startswith("building_subsistence"):
+            continue
+        if (o.get("staffing") or 0) <= 0:
+            continue
+        og = ((o.get("output_goods") or {}).get("goods") or {}).get(str(gid))
+        ov = og.get("value") if isinstance(og, dict) else og
+        if isinstance(ov, (int, float)) and ov > 0:
+            out.append((b, o))
+    return out
+
+
+def _pool_shelf_eligible_goods(gm, world_prices):
+    """返回 (chain, eligible_goods): 工业品 ∩ 消费品 ∩ 世界市场有效供应。"""
+    order, cost = gm["order"], gm["cost"]
     chain, industrial = _load_goods_chain()
     if not industrial:
         industrial = set(_POOL_SHELF_FALLBACK_GOODS)
     consumer = _load_consumer_goods()
-    world_prices = _pool_world_prices(melted)
 
     def _supply_ok(gk):
         """世界市场供应代理: 有世界市场价格通道且 价/基准价 < 1.6。
@@ -11330,76 +11410,99 @@ def _pool_shelf_data(melted, snap, ctx, rnd, country, cid, data):
             return False
         return p / c < _POOL_SUPPLY_PRICE_RATIO
 
-    eligible_goods = {g for g in industrial
-                      if g in consumer and _supply_ok(g)}
+    eligible = {g for g in industrial if g in consumer and _supply_ok(g)}
+    return chain, eligible
 
-    def _local_producers(gid):
-        """本地 (玩家各州) 产出该商品的生产建筑; 无则返回空列表。"""
-        if gid is None:
-            return []
-        return [(b, o) for b, o in objs.items()
-                if str(gid) in ((o.get("output_goods") or {}).get("goods") or {})]
 
-    def _rank(gk):
-        if gk not in zh:
-            return None
-        gid = order.index(gk) if gk in order else None
-        p = prices.get(gid) if gid is not None else None
-        return {"key": gk, "zh": zh[gk], "gid": gid, "price": p,
-                "cost": cost.get(gk)}
+def _has_shelf_export_candidate(melted, ctx, country, btype_map, objs, prices=None):
+    """真资格判定: 至少有一座在职贸易中心正在净出口某种由本地非自给工厂产出的合格工业消费品。"""
+    if country is None:
+        return False
+    tcs = [(b, objs[b]) for b, t in btype_map.items()
+           if t == "building_trade_center" and (objs.get(b) or {}).get("staffing", 0) > 0]
+    if not tcs:
+        return False
+    gm = build_goods_map()
+    order, zh, cost, tq = gm["order"], gm["zh"], gm["cost"], gm["tq"]
+    if prices is None:
+        prices = _market_price_map(melted, country) or {}
+    world_prices = _pool_world_prices(melted)
+    _chain, eligible_goods = _pool_shelf_eligible_goods(gm, world_prices)
+    if not eligible_goods:
+        return False
+    for _tb, tobj in tcs:
+        tsid = tobj.get("state")
+        exports = _pool_shelf_state_exports(
+            ctx.state_object(tsid), order, cost, tq, prices
+        )
+        for gk, gid, _p, _ev in exports:
+            if gk in eligible_goods and gk in zh and _pool_shelf_local_producers(objs, gid):
+                return True
+    return False
 
-    def _pick_qualified(cands):
-        """逐个检定「本地有生产建筑」: 不合格换下一种, 返回 (商品, 生产建筑列表)。"""
-        for c in cands:
-            prod = _local_producers(c["gid"])
-            if prod:
-                return c, prod
-        return None, []
 
-    # 贸易中心按年份种子打乱顺序逐个检定: 优先该州交易记录里的合格制成品
-    # (市价降序, 无本地生产建筑就换下一种), 全部不合格再换下一个贸易中心。
+def _pool_shelf_data(melted, snap, ctx, rnd, country, cid, data):
+    """从货架里长出来的: 贸易中心真实出口的本国工业消费品 → 非自给生产链 POP → 顾客。"""
+    if country is None:
+        return None
+    loc = _load_loc_all()
+    gm = build_goods_map()
+    order, zh, cost, tq = gm["order"], gm["zh"], gm["cost"], gm["tq"]
+    state_ids = _pool_state_ids(snap)
+    by_state, btype_map, objs = ctx.buildings_index(state_ids)
+    tcs = [(b, objs[b]) for b, t in btype_map.items()
+           if t == "building_trade_center" and (objs[b].get("staffing") or 0) > 0]
+    if not tcs:
+        return None
+    prices = _market_price_map(melted, country) or {}
+    unit = currency_unit(country_obj=country)
+    world_prices = _pool_world_prices(melted)
+    chain, eligible_goods = _pool_shelf_eligible_goods(gm, world_prices)
+
+    # 贸易中心按年份种子打乱顺序逐个检定: 仅认该州贸易中心真实净出口的合格工业消费品
+    # (按出口额降序, 须有本地非自给在职工厂产出); 全部无命中则直接返回 None 交文章池替补。
     tc_order = list(tcs)
     rnd.shuffle(tc_order)
     good = None
     producers = []
     tb = tobj = None
     tsid = tstate_zh = None
-    source = None
     for tb, tobj in tc_order:
         tsid = tobj.get("state")
         tstate_zh = ctx.state_zh(tsid) or "未知州"
-        traded = (ctx.state_object(tsid) or {}).get("traded_goods") or []
-        ranked = [r for r in (_rank(gk) for gk in traded if gk in eligible_goods) if r]
-        ranked.sort(key=lambda r: -(r["price"] if isinstance(r["price"], (int, float))
-                                    else 0))
-        good, producers = _pick_qualified(ranked)
+        exports = _pool_shelf_state_exports(
+            ctx.state_object(tsid), order, cost, tq, prices
+        )
+        for gk, gid, p, _ev in exports:
+            if gk not in eligible_goods or gk not in zh:
+                continue
+            prod = _pool_shelf_local_producers(objs, gid)
+            if prod:
+                good = {"key": gk, "zh": zh[gk], "gid": gid, "price": p,
+                        "cost": cost.get(gk)}
+                producers = prod
+                break
         if good:
-            source = "traded"
             break
-    if good is None and tc_order:
-        # 所有贸易中心都没有本地可产的交易商品 → 放宽到市场有价的制成品;
-        # 按商品名排序迭代, 避免 set 顺序跨进程随机导致同种子选出不同商品。
-        tb, tobj = tc_order[0]
-        tsid = tobj.get("state")
-        tstate_zh = ctx.state_zh(tsid) or "未知州"
-        ranked = [r for r in (_rank(gk) for gk in sorted(eligible_goods)) if r]
-        good, producers = _pick_qualified(ranked)
-        if good:
-            source = "fallback"
     if good is None:
-        # 本地确实没有任何可产出的合格制成品 → 数据不足, 交文章池兜底。
+        # 贸易中心未出口任何本地非自给工厂产出的合格制成品 → 交文章池替补。
         return None
     gid = good["gid"]
     chain_info = chain.get(good["key"]) or {}
     producers_zh = [loc.get(b, b) for b in sorted(chain_info.get("producers") or [])]
-    inputs_zh = [zh.get(i, i) for i in sorted(chain_info.get("inputs") or [])]
-    # 导读「主要原料」优先取本地生产建筑的实际投入 (与作坊段口径一致, 反映在用 PM);
-    # 本地无生产建筑时才回落静态产业链 (该建筑所有 PM 的并集, 含未启用的电力等)。
+    base_in = chain_info.get("base_inputs")
+    static_in = base_in if base_in else (chain_info.get("inputs") or ())
+    inputs_zh = [zh.get(i, i) for i in sorted(static_in)]
+    # 导读与上游兜底「主要原料」优先取本地生产建筑的实际投入 (与作坊段口径一致, 反映在用 PM);
+    # 仅在实时投入为空时才回落静态默认 PM 原料 (base_inputs, 不含未启用的后期电力等)。
     lead_inputs_zh = inputs_zh
     if producers:
         _real_input_keys = []
         for _b, o in producers:
-            for kg in ((o.get("input_goods") or {}).get("goods") or {}):
+            for kg, kv in ((o.get("input_goods") or {}).get("goods") or {}).items():
+                iv = kv.get("value") if isinstance(kv, dict) else kv
+                if not isinstance(iv, (int, float)) or iv <= 0:
+                    continue
                 try:
                     kid = int(kg)
                 except (TypeError, ValueError):
@@ -11427,16 +11530,10 @@ def _pool_shelf_data(melted, snap, ctx, rnd, country, cid, data):
 
     hub_zh = _pool_shelf_hub_zh(tsid, ctx)
     focus_zh = hub_zh or tstate_zh
-    if source == "traded":
-        active_line = (
-            f"这里交易最活跃的商品是{good['zh']}"
-            + (f"，{_fm_goods_unit_price(snap, good.get('key'), good['price'])}"
-               if isinstance(good["price"], (int, float)) else "") + "。")
-    else:
-        active_line = (
-            f"我国可自产的制成品中，{good['zh']}的市价居于前列"
-            + (f"，{_fm_goods_unit_price(snap, good.get('key'), good['price'])}"
-               if isinstance(good["price"], (int, float)) else "") + "。")
+    active_line = (
+        f"这里出口最活跃的制成品是{good['zh']}"
+        + (f"，{_fm_goods_unit_price(snap, good.get('key'), good['price'])}"
+           if isinstance(good["price"], (int, float)) else "") + "。")
     if importer:
         export_bits = [f"{good['zh']}经我国贸易中心出口至{importer['country']}"]
         if importer.get("state_zh"):
@@ -11491,8 +11588,8 @@ def _pool_shelf_data(melted, snap, ctx, rnd, country, cid, data):
         workshop_lines.append(
             "（该商品本地暂未设生产厂坊；按产业链，此类商品通常由"
             + ("、".join(producers_zh[:3]) if producers_zh else "工业建筑")
-            + (f"以{'、'.join(inputs_zh[:4])}为原料加工"
-               if inputs_zh else "") + "，可据此写外地输入与商路。）")
+            + (f"以{'、'.join(lead_inputs_zh[:4])}为原料加工"
+               if lead_inputs_zh else "") + "，可据此写外地输入与商路。）")
     _blk = person_names_block(f"{snap.get('year')}|{cid}|shelf",
                               [("车间工人代表", wk_ck)],
                               female_pct=women_law_female_pct(snap.get("women_law")))
@@ -11507,6 +11604,9 @@ def _pool_shelf_data(melted, snap, ctx, rnd, country, cid, data):
     for b, o in producers[:2]:
         ig = (o.get("input_goods") or {}).get("goods") or {}
         for kg, _kv in ig.items():
+            iv = _kv.get("value") if isinstance(_kv, dict) else _kv
+            if not isinstance(iv, (int, float)) or iv <= 0:
+                continue
             try:
                 kid = int(kg)
             except (TypeError, ValueError):
@@ -11514,8 +11614,14 @@ def _pool_shelf_data(melted, snap, ctx, rnd, country, cid, data):
             kkey = order[kid] if 0 <= kid < len(order) else None
             if kkey is None:
                 continue
-            upb = [(b2, o2) for b2, o2 in objs.items()
-                   if str(kid) in ((o2.get("output_goods") or {}).get("goods") or {})]
+            upb = []
+            for b2, o2 in objs.items():
+                if not isinstance(o2, dict) or (o2.get("staffing") or 0) <= 0:
+                    continue
+                og2 = ((o2.get("output_goods") or {}).get("goods") or {}).get(str(kid))
+                ov2 = og2.get("value") if isinstance(og2, dict) else og2
+                if isinstance(ov2, (int, float)) and ov2 > 0:
+                    upb.append((b2, o2))
             for b2, o2 in upb[:1]:
                 up_chain.append((zh.get(kkey, kkey), b2, o2))
     mine_sections = {}
@@ -11567,8 +11673,8 @@ def _pool_shelf_data(melted, snap, ctx, rnd, country, cid, data):
         mine_sections["mine"] = "\n".join([
             f"主线商品：{good['zh']}{price_txt}。",
             ("（本地暂未设上游生产厂坊；该商品的主要原料为"
-             + "、".join(inputs_zh[:4])
-             + "，多依赖外地输入。）" if inputs_zh
+             + "、".join(lead_inputs_zh[:4])
+             + "，多依赖外地输入。）" if lead_inputs_zh
              else "（本地暂未设上游生产厂坊，原料多依赖外地输入。）")])
         mine_titles["mine"] = "原料的来处"
         mine_flavor["mine"] = _fl
@@ -17608,8 +17714,11 @@ def _magazine_pool_eligibility(melted, snap, ctx, country, out_signals=None):
     by_state, btype_map, objs = ctx.buildings_index(state_ids)
     railway = any(t == "building_railway" and (objs.get(b) or {}).get("staffing", 0) > 0
                   for b, t in btype_map.items())
-    shelf = any(t == "building_trade_center" and (objs.get(b) or {}).get("staffing", 0) > 0
-                for b, t in btype_map.items())
+    price_map = _market_price_map(melted, country) if country is not None else None
+    prices = bool(price_map)
+    shelf = _has_shelf_export_candidate(
+        melted, ctx, country, btype_map, objs, prices=price_map or {}
+    )
     turmoil_rows = _collect_turmoil_states(snap, ctx)
     turmoil = bool(turmoil_rows)
     max_turmoil_pct = round(turmoil_rows[0]["pct"], 2) if turmoil_rows else 0.0
@@ -17625,9 +17734,6 @@ def _magazine_pool_eligibility(melted, snap, ctx, country, out_signals=None):
                 and any(p.get("location") == sid for p in pops.values())):
             letters = True
             break
-    prices = False
-    if country is not None:
-        prices = bool(_market_price_map(melted, country))
     # 罪案与法网: 有 POP 在国家建筑中工作即可 (成案细节构建期再判定, 失败走兜底)
     crime = any(obj.get("workplace") in objs
                 for obj in pops.values())
@@ -19837,10 +19943,43 @@ def _merge_prev_year_wars(snap, journal_dir, folder):
     # 本年仍在进行的战争 (war_manager 只保留进行中战争)
     ongoing_ids = {w.get("id") for w in (snap.get("wars") or [])
                    if w.get("id") is not None and not w.get("ended")}
+    cur_wgs = list(snap.get("war_goals") or [])
+    # 当年 war_goal_manager 中停战断链的 executed 记录 (war=None/4294967295, 保留 diplomatic_play)
+    cur_exec_dp_sigs = set()
+    cur_exec_dp_sigs_ns = set()
+    for cg in cur_wgs:
+        if not isinstance(cg, dict) or cg.get("status") != "executed":
+            continue
+        dp = cg.get("diplomatic_play")
+        if dp is None:
+            continue
+        cur_exec_dp_sigs.add((dp, cg.get("type"), cg.get("holder"), cg.get("target"), cg.get("state")))
+        cur_exec_dp_sigs_ns.add((dp, cg.get("type"), cg.get("holder"), cg.get("target")))
+
+    def _sync_carried_wgs(glist):
+        if not glist or not cur_exec_dp_sigs:
+            return [dict(g) for g in (glist or [])]
+        out = []
+        for g in glist:
+            g2 = dict(g)
+            if g2.get("status") != "executed":
+                dp = g2.get("diplomatic_play")
+                sig = (dp, g2.get("type"), g2.get("holder"), g2.get("target"), g2.get("state"))
+                sig_ns = (dp, g2.get("type"), g2.get("holder"), g2.get("target"))
+                if sig in cur_exec_dp_sigs or (
+                    (g2.get("state") is None or g2.get("type") == "annex_country")
+                    and sig_ns in cur_exec_dp_sigs_ns
+                ):
+                    g2["status"] = "executed"
+            out.append(g2)
+        return out
+
     prev_wg_by_war = {}
     for g in prev_wgs:
         if isinstance(g, dict) and g.get("war") is not None:
             prev_wg_by_war.setdefault(str(g.get("war")), []).append(dict(g))
+    for wkey in list(prev_wg_by_war):
+        prev_wg_by_war[wkey] = _sync_carried_wgs(prev_wg_by_war[wkey])
 
     def _as_merged(w):
         w2 = dict(w)
@@ -19855,7 +19994,6 @@ def _merge_prev_year_wars(snap, journal_dir, folder):
         return w2
 
     # 同步把已结束战争缺失的战争目的补回 snap["war_goals"], 防停战后 war_goal_manager 清空导致丢失战果
-    cur_wgs = list(snap.get("war_goals") or [])
     cur_wg_wars = {str(g.get("war")) for g in cur_wgs if isinstance(g, dict) and g.get("war") is not None}
     for w in prev_wars:
         wid = w.get("id")

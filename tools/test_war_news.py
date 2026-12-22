@@ -480,6 +480,141 @@ def main():
                                              dict(cur_data, subjects=[]), no_exec_hist)
     check("双方零目标兑现时不误判获胜", oc_wp["winner_side"], "undecided")
 
+    # ---- 灭国战争 (annex_country): 跨年清空 war_goal_manager + 目标国灭亡核验 (祖鲁1837巴苏陀兰) ----
+    zulu_w7 = {
+        "id": "7", "start_date": "1836.4.22", "peace_date": None,
+        "ended": True, "player_involved": True,
+        "dp_initiator": 484, "dp_target": 517,
+        "participants": [
+            {"id": 484, "definition": "ZUL", "name": "祖鲁", "side": "initiator", "primary": True},
+            {"id": 517, "definition": "BST", "name": "巴苏陀兰", "side": "target", "primary": True},
+        ],
+        "carried_war_goals": [
+            {"war": 7, "diplomatic_play": 7, "holder": 484, "holder_zh": "祖鲁",
+             "target": 517, "target_zh": "巴苏陀兰", "other": 517, "state": 777,
+             "state_zh": "巴苏陀兰属祖鲁兰", "type": "annex_country", "status": "active",
+             "nl": "祖鲁要求吞并巴苏陀兰"},
+            {"war": 7, "diplomatic_play": 7, "holder": 517, "holder_zh": "巴苏陀兰",
+             "target": 484, "target_zh": "祖鲁", "other": 484, "state": 776,
+             "state_zh": "祖鲁兰", "type": "conquer_state", "status": "active",
+             "nl": "巴苏陀兰要求征服祖鲁的祖鲁兰"},
+        ],
+    }
+    zulu_hist_36 = [{
+        "year": 1836,
+        "country_names": {"484": "祖鲁", "517": "巴苏陀兰", "477": "温堡"},
+        "states": [{"id": 776, "name": "祖鲁兰"}],
+        "subjects": [],
+        "wars": [{"id": "7", "ended": False, "player_involved": True}],
+        "war_goals": zulu_w7["carried_war_goals"],
+    }]
+    zulu_cur_37 = {
+        "year": 1837, "player": "祖鲁", "player_country_id": 484, "player_tag": "ZUL",
+        "currency": "英镑", "wars": [], "war_goals": [],
+        "last_year_wars": [zulu_w7], "prev_year_wars": [zulu_w7],
+        "country_names": {"484": "祖鲁", "477": "温堡"},
+        "states": [{"id": 776, "name": "祖鲁兰"}, {"id": 780, "name": "外奥兰治"}],
+        "subjects": [],
+    }
+    z_wg7 = journal._resolve_war_goals_for_war(zulu_w7, zulu_cur_37, zulu_hist_36)
+    z_oc7 = journal._infer_ended_war_outcome(zulu_w7, z_wg7, zulu_cur_37, zulu_hist_36)
+    check("灭国战争目标国消失判发起方获胜", z_oc7["winner_side"], "initiator")
+    check("灭国战争记录吞并成果", z_oc7["init_achieved"], ["祖鲁要求吞并巴苏陀兰"])
+    z_war_txt = journal.render_war(zulu_cur_37, history=zulu_hist_36)
+    check("灭国战争目的行补标已实现", "祖鲁要求吞并巴苏陀兰（已实现）" in z_war_txt, True)
+    check("灭国战争不误报停战结案未兑现", "未见兑现记录" not in z_war_txt, True)
+    check("灭国战争不写虽以停火结案", "虽以停火结案" not in z_war_txt, True)
+    check("灭国战争结局判祖鲁实质获胜", "实质以祖鲁获胜告终" in z_war_txt, True)
+    z_ov_txt = journal.render_overview(zulu_cur_37, history=zulu_hist_36)
+    check("灭国战争头版同步吞并获胜",
+          "祖鲁要求吞并巴苏陀兰" in z_ov_txt and "实质获胜告终" in z_ov_txt, True)
+
+    # 灭国战白和对照: 巴苏陀兰仍在 country_names 中存活 → 仍判 undecided
+    zulu_cur_37_alive = dict(zulu_cur_37, country_names={"484": "祖鲁", "517": "巴苏陀兰", "477": "温堡"})
+    z_oc7_alive = journal._infer_ended_war_outcome(zulu_w7, z_wg7, zulu_cur_37_alive, zulu_hist_36)
+    check("灭国战目标国存活时不误判获胜", z_oc7_alive["winner_side"], "undecided")
+
+    # ---- diplomatic_play 断链回补 (祖鲁1838温堡: war=None executed 同步回 carried_war_goals) ----
+    zulu_w11 = {
+        "id": "11", "start_date": "1836.11.24", "peace_date": None,
+        "ended": True, "player_involved": True,
+        "dp_initiator": 484, "dp_target": 477,
+        "participants": [
+            {"id": 484, "definition": "ZUL", "name": "祖鲁", "side": "initiator", "primary": True},
+            {"id": 477, "definition": "WIN", "name": "温堡", "side": "target", "primary": True},
+            {"id": 1, "definition": "GBR", "name": "大不列颠", "side": "target", "primary": True},
+        ],
+        "carried_war_goals": [
+            {"war": 11, "diplomatic_play": 16777217, "holder": 484, "holder_zh": "祖鲁",
+             "target": 478, "target_zh": "开普殖民地", "other": 478, "state": 422,
+             "state_zh": "东开普", "type": "conquer_state", "status": "active",
+             "nl": "祖鲁要求征服开普殖民地的东开普"},
+            {"war": 11, "diplomatic_play": 16777217, "holder": 484, "holder_zh": "祖鲁",
+             "target": 477, "target_zh": "温堡", "other": 477, "state": 778,
+             "state_zh": "自由邦", "type": "annex_country", "status": "active",
+             "nl": "祖鲁要求吞并温堡"},
+            {"war": 11, "diplomatic_play": 16777217, "holder": 477, "holder_zh": "温堡",
+             "target": 484, "target_zh": "祖鲁", "other": 484, "state": 776,
+             "state_zh": "祖鲁兰", "type": "conquer_state", "status": "active",
+             "nl": "温堡要求征服祖鲁的祖鲁兰"},
+        ],
+    }
+    zulu_cur_38 = {
+        "year": 1838, "player": "祖鲁", "player_country_id": 484, "player_tag": "ZUL",
+        "currency": "英镑", "wars": [],
+        "war_goals": [
+            # 1838 停战断链孤儿记录 (war=None, 温堡灭国导致 target_zh=None)
+            {"war": None, "diplomatic_play": 16777217, "holder": 484, "holder_zh": "祖鲁",
+             "target": 478, "target_zh": "开普殖民地", "state": 422, "state_zh": "东开普",
+             "type": "conquer_state", "status": "executed", "nl": "祖鲁要求征服开普殖民地的东开普"},
+            {"war": None, "diplomatic_play": 16777217, "holder": 484, "holder_zh": "祖鲁",
+             "target": 477, "target_zh": None, "state": 778, "state_zh": None,
+             "type": "annex_country", "status": "executed", "nl": "祖鲁要求吞并该国"},
+        ] + zulu_w11["carried_war_goals"],
+        "last_year_wars": [zulu_w11], "prev_year_wars": [zulu_w11],
+        "country_names": {"484": "祖鲁", "1": "大不列颠", "478": "开普殖民地"},
+        "states": [{"id": 776, "name": "祖鲁兰"}, {"id": 780, "name": "外奥兰治"}, {"id": 422, "name": "东开普"}],
+        "subjects": [],
+    }
+    zulu_hist_37 = [{
+        "year": 1837,
+        "country_names": {"484": "祖鲁", "477": "温堡", "1": "大不列颠", "478": "开普殖民地"},
+        "states": [{"id": 776, "name": "祖鲁兰"}, {"id": 780, "name": "外奥兰治"}],
+        "subjects": [],
+        "wars": [{"id": "11", "ended": False, "player_involved": True}],
+        "war_goals": zulu_w11["carried_war_goals"],
+    }]
+    z_wg11 = journal._resolve_war_goals_for_war(zulu_w11, zulu_cur_38, zulu_hist_37)
+    annex_11 = next(g for g in z_wg11 if g["type"] == "annex_country")
+    check("dp 断链 executed 同步回吞并温堡", annex_11["status"], "executed")
+    check("dp 同步保留原活国名不退化为该国", annex_11["nl"], "祖鲁要求吞并温堡")
+    z_oc11 = journal._infer_ended_war_outcome(zulu_w11, z_wg11, zulu_cur_38, zulu_hist_37)
+    check("1838 温堡之战双目标均判实现",
+          set(z_oc11["init_achieved"]),
+          {"祖鲁要求征服开普殖民地的东开普", "祖鲁要求吞并温堡"})
+
+    # ---- 内战互求吞并: 仅存活方获胜; 非玩家列强灭国战亦能判胜负 ----
+    cw = {
+        "id": "99", "start_date": "1840.2.1", "peace_date": None, "ended": True,
+        "player_involved": False, "dp_initiator": 10, "dp_target": 20,
+        "participants": [
+            {"id": 10, "definition": "SPA", "name": "西班牙", "side": "initiator", "primary": True},
+            {"id": 20, "definition": "SPA", "name": "卡洛斯派西班牙", "side": "target", "primary": True},
+        ],
+    }
+    cw_goals = [
+        {"war": 99, "holder": 10, "holder_zh": "西班牙", "target": 20, "target_zh": "卡洛斯派西班牙",
+         "type": "annex_country", "status": "active", "nl": "西班牙要求吞并卡洛斯派西班牙"},
+        {"war": 99, "holder": 20, "holder_zh": "卡洛斯派西班牙", "target": 10, "target_zh": "西班牙",
+         "type": "annex_country", "status": "active", "nl": "卡洛斯派西班牙要求吞并西班牙"},
+    ]
+    cw_hist = [{"year": 1840, "country_names": {"10": "西班牙", "20": "卡洛斯派西班牙"},
+                "wars": [{"id": "99", "ended": False}], "war_goals": cw_goals}]
+    cw_cur = {"year": 1841, "player_country_id": 484, "country_names": {"10": "西班牙", "484": "祖鲁"}}
+    cw_oc = journal._infer_ended_war_outcome(cw, cw_goals, cw_cur, cw_hist)
+    check("内战互求吞并仅判存活方获胜", cw_oc["winner_side"], "initiator")
+    check("内战胜方成果为吞并败方", cw_oc["init_achieved"], ["西班牙要求吞并卡洛斯派西班牙"])
+
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 

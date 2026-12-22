@@ -244,6 +244,261 @@ def main():
         S._building_object = orig_bobj
         S._company_asset_buildings = orig_assets
 
+    print("\n[7] 货架文 (shelf) 真实出口、非自给工厂与默认 PM 原料口径")
+    order_t = ["grain", "fabric", "clothes", "tea", "tobacco", "electricity", "copper", "dye"]
+    zh_t = {
+        "grain": "谷物", "fabric": "织物", "clothes": "衣物", "tea": "茶叶",
+        "tobacco": "烟草", "electricity": "电力", "copper": "铜", "dye": "染料",
+    }
+    cost_t = {k: 20.0 for k in order_t}
+    tq_t = {k: 1.0 for k in order_t}
+    prices_t = {i: 20.0 for i in range(len(order_t))}
+
+    # 7.1 出口方向过滤: 仅 value > 0 的净出口商品进入候选, 进口商品(value < 0)被剔除
+    st_mixed = {
+        "traded_goods": ["tobacco", "tea", "clothes"],
+        "trade": {"goods": {"4": {"value": -5.0}, "3": {"value": 2.0}, "2": {"value": 8.0}}},
+    }
+    exps = S._pool_shelf_state_exports(st_mixed, order_t, cost_t, tq_t, prices_t)
+    check("净出口提取剔除进口商品(烟草)", [x[0] for x in exps] == ["clothes", "tea"], str(exps))
+
+    # 7.2 本地生产者过滤: 排除自给农场、停工与零产出建筑
+    objs_sub_only = {
+        1: {"building": "building_trade_center", "state": 10, "staffing": 0.2},
+        2: {"building": "building_subsistence_farm", "state": 10, "staffing": 12.0,
+            "input_goods": {"goods": {}},
+            "output_goods": {"goods": {"2": {"value": 3.0}}}},
+        3: {"building": "building_textile_mill", "state": 10, "staffing": 0.0,
+            "output_goods": {"goods": {"2": {"value": 5.0}}}},
+        4: {"building": "building_textile_mill", "state": 10, "staffing": 1.0,
+            "output_goods": {"goods": {"2": {"value": 0.0}}}},
+    }
+    check("自给农场/零在职/零产出不计为本地工厂",
+          S._pool_shelf_local_producers(objs_sub_only, 2) == [])
+    objs_real_mill = dict(objs_sub_only)
+    objs_real_mill[5] = {
+        "building": "building_textile_mill", "state": 10, "staffing": 1.0,
+        "input_goods": {"goods": {"1": {"value": 10.0}}},
+        "output_goods": {"goods": {"2": {"value": 12.0}}},
+    }
+    check("在职有产出纺织厂计为本地工厂",
+          [b for b, _ in S._pool_shelf_local_producers(objs_real_mill, 2)] == [5])
+
+    # 7.3 _has_shelf_export_candidate & _pool_shelf_data 端到端隔离测试
+    orig_gm = S.build_goods_map
+    orig_chain = S._load_goods_chain
+    orig_cons = S._load_consumer_goods
+    orig_wp = S._pool_world_prices
+    orig_mp = S._market_price_map
+    orig_loc = S._load_loc_all
+    orig_cur = S.currency_unit
+    orig_btxt = S._pool_building_text
+    orig_fl = S._pool_flavor_lines
+    orig_imp = S._pool_shelf_importer
+    orig_all_laws = S._pool_all_laws
+    orig_c_objs = S._pool_country_objects
+    orig_lab = S._labor_union_line
+    orig_pnb = S.person_names_block
+    orig_hub = S._pool_shelf_hub_zh
+
+    class _ShelfCtx:
+        def __init__(self, st_map, b_objs):
+            self._st = st_map
+            self._objs = b_objs
+
+        def state_object(self, sid):
+            return self._st.get(sid)
+
+        def state_zh(self, sid):
+            return f"州{sid}"
+
+        def buildings_index(self, sids):
+            btype = {b: o["building"] for b, o in self._objs.items()}
+            by_s = {}
+            for b, o in self._objs.items():
+                by_s.setdefault(o["state"], []).append(b)
+            return by_s, btype, self._objs
+
+        def player_pops(self, sids):
+            return {}
+
+    try:
+        fake_gm = {"order": order_t, "zh": zh_t, "cost": cost_t, "tq": tq_t}
+        fake_chain = {
+            "clothes": {
+                "producers": {"building_textile_mill"},
+                "inputs": {"copper", "dye", "electricity", "fabric"},
+                "base_inputs": {"fabric"},
+            }
+        }
+        S.build_goods_map = lambda: fake_gm
+        S._load_goods_chain = lambda: (fake_chain, {"clothes"})
+        S._load_consumer_goods = lambda: {"clothes", "tea", "tobacco", "grain"}
+        S._pool_world_prices = lambda _m: {i: 20.0 for i in range(len(order_t))}
+        S._market_price_map = lambda _m, _c: prices_t
+        S._load_loc_all = lambda: {"building_textile_mill": "纺织厂"}
+        S.currency_unit = lambda **kw: "英镑"
+        S._pool_building_text = lambda *a, **kw: "建筑描述"
+        S._pool_flavor_lines = lambda *a, **kw: []
+        S._pool_shelf_importer = lambda *a, **kw: None
+        S._pool_all_laws = lambda _m: {}
+        S._pool_country_objects = lambda _m: ({}, {})
+        S._labor_union_line = lambda *a, **kw: None
+        S.person_names_block = lambda *a, **kw: ""
+        S._pool_shelf_hub_zh = lambda *a, **kw: "港城"
+
+        # 祖鲁型: 仅出口茶叶、进口烟草、衣物仅自给农场 → 资格为 False, _pool_shelf_data 返回 None
+        ctx_zulu = _ShelfCtx(
+            {10: {"traded_goods": ["tea", "tobacco"],
+                  "trade": {"goods": {"3": {"value": 1.0}, "4": {"value": -1.0}}}}},
+            objs_sub_only,
+        )
+        bmap_z = {b: o["building"] for b, o in objs_sub_only.items()}
+        check("纯农矿出口+自给农场时 shelf 资格为 False",
+              S._has_shelf_export_candidate({}, ctx_zulu, {"id": 1}, bmap_z, objs_sub_only) is False)
+        snap_t = {"year": 1838, "states": [{"id": 10, "name": "州10"}], "currency": "英镑"}
+        check("无合格出口制成品时 _pool_shelf_data 返回 None",
+              S._pool_shelf_data({}, snap_t, ctx_zulu, random.Random(1838), {"id": 1}, 1, {}) is None)
+
+        # 有纺织厂但仅进口衣物 (value < 0) → 资格仍为 False
+        ctx_imp_only = _ShelfCtx(
+            {10: {"traded_goods": ["clothes"], "trade": {"goods": {"2": {"value": -5.0}}}}},
+            objs_real_mill,
+        )
+        bmap_m = {b: o["building"] for b, o in objs_real_mill.items()}
+        check("仅进口衣物(value<0)时 shelf 资格为 False",
+              S._has_shelf_export_candidate({}, ctx_imp_only, {"id": 1}, bmap_m, objs_real_mill) is False)
+
+        # 有手工纺织厂 (input_goods 仅织物) 且真实出口衣物, 本地无织物上游 → mine 段仅报织物, 不泄露电力/铜
+        ctx_exp = _ShelfCtx(
+            {10: {"traded_goods": ["clothes"], "trade": {"goods": {"2": {"value": 6.0}}}}},
+            objs_real_mill,
+        )
+        check("真实出口衣物+在职纺织厂时 shelf 资格为 True",
+              S._has_shelf_export_candidate({}, ctx_exp, {"id": 1}, bmap_m, objs_real_mill) is True)
+        sf = S._pool_shelf_data({}, snap_t, ctx_exp, random.Random(1838), {"id": 1}, 1, {})
+        check("真实出口衣物时 _pool_shelf_data 正常生成", isinstance(sf, dict))
+        lead_txt = (sf or {}).get("sections", {}).get("lead", "")
+        mine_txt = (sf or {}).get("sections", {}).get("mine", "")
+        check("lead 段原料反映在用 PM 仅含织物且不含电力/铜",
+              "织物" in lead_txt and "电力" not in lead_txt and "铜" not in lead_txt, lead_txt)
+        check("mine 兜底段优先使用在用 PM 原料不含电力/铜",
+              "织物" in mine_txt and "电力" not in mine_txt and "铜" not in mine_txt, mine_txt)
+
+        # 实时 input_goods 为空时回落 base_inputs (默认 PM), 仍不泄露电力/铜
+        objs_empty_in = dict(objs_real_mill)
+        objs_empty_in[5] = dict(objs_real_mill[5], input_goods={"goods": {}})
+        ctx_empty_in = _ShelfCtx(
+            {10: {"traded_goods": ["clothes"], "trade": {"goods": {"2": {"value": 6.0}}}}},
+            objs_empty_in,
+        )
+        sf_base = S._pool_shelf_data({}, snap_t, ctx_empty_in, random.Random(1838), {"id": 1}, 1, {})
+        mine_base = (sf_base or {}).get("sections", {}).get("mine", "")
+        check("无实时投入时回落 base_inputs 仅含织物不含电力/铜",
+              "织物" in mine_base and "电力" not in mine_base and "铜" not in mine_base, mine_base)
+    finally:
+        S.build_goods_map = orig_gm
+        S._load_goods_chain = orig_chain
+        S._load_consumer_goods = orig_cons
+        S._pool_world_prices = orig_wp
+        S._market_price_map = orig_mp
+        S._load_loc_all = orig_loc
+        S.currency_unit = orig_cur
+        S._pool_building_text = orig_btxt
+        S._pool_flavor_lines = orig_fl
+        S._pool_shelf_importer = orig_imp
+        S._pool_all_laws = orig_all_laws
+        S._pool_country_objects = orig_c_objs
+        S._labor_union_line = orig_lab
+        S.person_names_block = orig_pnb
+        S._pool_shelf_hub_zh = orig_hub
+
+    # 7.4 _load_goods_chain() 真实解析测试: base_inputs 仅取默认/无科技 PM, 不混入电动/mod 原料
+    with tempfile.TemporaryDirectory() as td:
+        b_dir = os.path.join(td, "buildings")
+        pmg_dir = os.path.join(td, "pmg")
+        pm_dir = os.path.join(td, "pm")
+        os.makedirs(b_dir)
+        os.makedirs(pmg_dir)
+        os.makedirs(pm_dir)
+        with open(os.path.join(b_dir, "01.txt"), "w", encoding="utf-8") as f:
+            f.write("""
+building_textile_mill = {
+    building_group = bg_light_industry
+    production_method_groups = {
+        pmg_base_building_textile_mill
+        pmg_luxury_clothes
+    }
+}
+""")
+        with open(os.path.join(pmg_dir, "01.txt"), "w", encoding="utf-8") as f:
+            f.write("""
+pmg_base_building_textile_mill = {
+    production_methods = {
+        pm_handsewn_clothes
+        pm_electric_sewing_machines
+    }
+}
+pmg_luxury_clothes = {
+    production_methods = {
+        pm_no_luxury_clothes
+        pm_craftsman_sewing
+    }
+}
+""")
+        with open(os.path.join(pm_dir, "01.txt"), "w", encoding="utf-8") as f:
+            f.write("""
+pm_handsewn_clothes = {
+    building_modifiers = {
+        workforce_scaled = {
+            goods_input_fabric_add = 20
+            goods_output_clothes_add = 25
+        }
+    }
+}
+pm_electric_sewing_machines = {
+    unlocking_technologies = { electrical_generation }
+    building_modifiers = {
+        workforce_scaled = {
+            goods_input_fabric_add = 40
+            goods_input_dye_add = 10
+            goods_input_electricity_add = 15
+            goods_input_copper_add = 5
+            goods_output_clothes_add = 80
+        }
+    }
+}
+pm_no_luxury_clothes = {
+}
+pm_craftsman_sewing = {
+    building_modifiers = {
+        workforce_scaled = {
+            goods_input_silk_add = 10
+            goods_output_luxury_clothes_add = 15
+        }
+    }
+}
+""")
+        orig_gdirs = S._game_dirs
+        orig_cache = S._GOODS_CHAIN_CACHE
+        try:
+            S._GOODS_CHAIN_CACHE = None
+            S._game_dirs = lambda _base, sub: {
+                "common/buildings": [b_dir],
+                "common/production_method_groups": [pmg_dir],
+                "common/production_methods": [pm_dir],
+            }.get(sub, [])
+            ch, ind = S._load_goods_chain()
+            check("_load_goods_chain 识别衣物与高档衣物为工业品",
+                  {"clothes", "luxury_clothes"} <= ind, str(ind))
+            check("_load_goods_chain 衣物 base_inputs 仅含 fabric 不含电力/铜/染料",
+                  ch["clothes"]["base_inputs"] == {"fabric"}, str(ch["clothes"]))
+            check("_load_goods_chain 高档衣物 base_inputs 仅含 fabric 与 silk",
+                  ch["luxury_clothes"]["base_inputs"] == {"fabric", "silk"}, str(ch["luxury_clothes"]))
+        finally:
+            S._game_dirs = orig_gdirs
+            S._GOODS_CHAIN_CACHE = orig_cache
+
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     sys.exit(1 if FAIL else 0)
 
