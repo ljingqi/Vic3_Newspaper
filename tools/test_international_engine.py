@@ -289,6 +289,38 @@ def main():
     lbl_custom = ie._resolve_member_party_label(custom_reac["countries"][0], dual_data, "reactionary_intl", ie._load_pack())
     check("存档特化党名优先于 TAG 兜底", lbl_custom, "奥地利祖国阵线")
 
+    # 单国/全量列举/截断列举汉语语法校验（零「等1国」、零「保守党保守政党」重叠）
+    single_reac = {
+        "active": True,
+        "player_has_corporatism": False,
+        "countries_count": 1,
+        "countries": [{
+            "id": 16777448, "name": "英格兰政权", "tag": "D01", "capital": "伦敦",
+            "rank": "minor_power", "govt": "gov_anglo_parliamentary_provincial",
+            "is_player": False, "party_name": "保守党", "party_specific": False,
+        }],
+    }
+    for yr in (1858, 1859, 1860, 1861, 1862):
+        pk_s = ie.build_international_news(_base_data(yr, reac=single_reac))
+        reac_it = [x for x in pk_s["politics_items"] if x["pool"] == "reactionary_intl"][0]
+        check(f"{yr}年单国反动国际不含等1国或党名重复",
+              ("等1国" not in reac_it["text"]
+               and "等1国" not in reac_it["diplo_line"]
+               and "保守党保守政党" not in reac_it["text"]
+               and "保守党右翼政党" not in reac_it["text"]
+               and "英格兰政权保守党" in reac_it["text"]), True)
+    two_reac = {
+        "active": True, "player_has_corporatism": False, "countries_count": 2,
+        "countries": _sample_reac()["countries"][:2],
+    }
+    pk_2 = ie.build_international_news(_base_data(1859, reac=two_reac))
+    reac_2 = [x for x in pk_2["politics_items"] if x["pool"] == "reactionary_intl"][0]
+    check("两国全列举用「两国」而非「等2国」",
+          ("两国" in reac_2["text"] and "等2国" not in reac_2["text"]), True)
+    check("四舍全列举用「四国」而非「等4国」",
+          ("四国" in reac_txt and "等4国" not in reac_txt), True)
+    check("超额截断列举保留「等21国」", "等21国" in sec_txt, True)
+
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 

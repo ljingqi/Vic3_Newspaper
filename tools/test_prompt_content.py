@@ -768,30 +768,57 @@ def test_marginal_ig_and_pop_fuzzy_quantifiers():
     pol = journal.render_politics(d)
     check("地主" in pol and "军队" in pol, f"政界应保留非边缘 IG: {pol}")
     check("乡村民众" not in pol and "工会" not in pol, f"政界不应纳入边缘 IG: {pol}")
-    # 采样人群政治阵营保留边缘 IG，但百分比改为自然模糊量词
+    # 采样人群政治阵营保留边缘 IG，去除逐项「（一些）」并仅保留大多/主要主导表述
     pop_obj = {
         "sol": 8.1,
         "interest_groups": [
-            {"name": "ig_rural_folk", "pct_of_workforce": 6.0},
             {"name": "ig_trade_unions", "pct_of_workforce": 55.0},
             {"name": "ig_armed_forces", "pct_of_workforce": 15.0},
+            {"name": "ig_rural_folk", "pct_of_workforce": 6.0},
         ],
         "unaffiliated_pct": 24.0,
     }
     pop_lines = "\n".join(journal._render_pop_igs(pop_obj, d))
     check("乡村民众" in pop_lines and "工会" in pop_lines, f"采样人群应保留边缘 IG: {pop_lines}")
-    check("%" not in pop_lines, f"采样人群政治阵营应使用模糊量词而非百分比: {pop_lines}")
-    check("少数" in pop_lines and "过半" in pop_lines and "一些" in pop_lines,
-          f"模糊量词分档应生效: {pop_lines}")
-    # 极高无政治阵营与低占比分档
+    check("%" not in pop_lines and "（一些）" not in pop_lines and "（少数）" not in pop_lines,
+          f"采样人群政治阵营不应出现百分比或逐项括号量词: {pop_lines}")
+    check("大多支持工会" in pop_lines and "其余为军队和乡村民众" in pop_lines,
+          f"单一多数 IG 应突出大多支持: {pop_lines}")
+    # 极高无政治阵营分档
     pop_obj2 = {
         "sol": 8.0,
         "interest_groups": [{"name": "ig_rural_folk", "pct_of_workforce": 2.0}],
         "unaffiliated_pct": 90.0,
     }
     pop_lines2 = "\n".join(journal._render_pop_igs(pop_obj2, d))
-    check("极少数" in pop_lines2 and "绝大多数" in pop_lines2 and "%" not in pop_lines2,
-          f"低占比与高无阵营模糊量词异常: {pop_lines2}")
+    check("大多为无政治阵营" in pop_lines2 and "生计奔忙" in pop_lines2 and "乡村民众" in pop_lines2,
+          f"高无阵营表述异常: {pop_lines2}")
+    # 分散均衡分布 + 党派前置定语，不出现「（一些）」与「其余一些为无政治阵营」
+    d_party = {
+        "interest_groups": [
+            {"name": "ig_trade_unions", "party_zh": "自由党"},
+            {"name": "ig_petty_bourgeoisie", "party_zh": "保守党"},
+        ]
+    }
+    pop_obj3 = {
+        "sol": 10.0,
+        "interest_groups": [
+            {"name": "ig_intelligentsia", "pct_of_workforce": 21.8},
+            {"name": "ig_trade_unions", "pct_of_workforce": 20.2},
+            {"name": "ig_petty_bourgeoisie", "pct_of_workforce": 19.7},
+        ],
+        "unaffiliated_pct": 21.2,
+    }
+    pop_lines3 = "\n".join(journal._render_pop_igs(pop_obj3, d_party))
+    check(pop_lines3 == "- 政治阵营：该人群支持知识分子、自由党的工会和保守党的小市民",
+          f"分散均衡政治阵营表述异常: {pop_lines3}")
+    # _family_scale_lines 不再输出「群体家口负担」
+    scale_txt = "\n".join(journal._family_scale_lines({
+        "workforce": 193, "dependents": 367, "workplace": "贸易中心",
+        "region_name": "祖鲁兰", "pop_type": "clerks", "children_count": 3, "wife_works": False,
+    }))
+    check("群体家口负担" not in scale_txt and "受访家庭：户主夫妇＋子女3人" in scale_txt,
+          f"_family_scale_lines 不应含群体家口负担: {scale_txt}")
     # 存档角色 flags 女性识别验证 (含无模板随机女性与大写模板历史女性)
     import json
     import journal_save as js

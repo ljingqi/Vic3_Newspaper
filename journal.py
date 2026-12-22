@@ -5685,9 +5685,20 @@ def _pct_fuzzy_label(pct):
     return "极少数"
 
 
+def _join_zh_items(items):
+    """自然中文并列连接：1项「A」、2项「A和B」、3项及以上「A、B和C」。"""
+    if not items:
+        return ""
+    if len(items) == 1:
+        return items[0]
+    if len(items) == 2:
+        return f"{items[0]}和{items[1]}"
+    return "、".join(items[:-1]) + f"和{items[-1]}"
+
+
 def _render_pop_igs(obj, data=None):
-    """该 POP 的政治阵营: 吸引力前三的利益集团 (模糊量词，保留边缘 IG) + 无政治阵营。
-    data 提供时附各集团所属党派 (数据来自存档 parties 结构解析, 见 journal_save)。"""
+    """该 POP 的政治阵营：仅在明显占多数/主导时标注「大多/主要」，其余自然列举。
+    data 提供时将所属政党前置为定语（如「自由党的工会」）。"""
     L = []
     ig_map = {}
     if data:
@@ -5696,7 +5707,7 @@ def _render_pop_igs(obj, data=None):
                 ig_map[g.get("name")] = g["party_zh"]
     igs = obj.get("interest_groups") or []
     if igs:
-        segs = []
+        items = []
         for g in igs[:3]:
             if not isinstance(g, dict):
                 continue
@@ -5704,23 +5715,33 @@ def _render_pop_igs(obj, data=None):
             nm = ig_zh(key)
             pct = g.get("pct_of_workforce")
             party = ig_map.get(key)
-            party_s = f"，隶属{party}" if party else ""
-            if isinstance(pct, (int, float)):
-                segs.append(f"{nm}（{_pct_fuzzy_label(pct)}{party_s}）")
-            elif party:
-                segs.append(f"{nm}（隶属{party}）")
-            else:
-                segs.append(nm)
-        if segs:
-            line = "- 政治阵营：该人群前三利益集团为" + "、".join(segs)
+            label = f"{party}的{nm}" if party else nm
+            items.append((label, pct if isinstance(pct, (int, float)) else None))
+        if items:
+            labels = [lb for lb, _ in items]
             una = obj.get("unaffiliated_pct")
-            if isinstance(una, (int, float)) and una >= 0.5:
-                una_lbl = _pct_fuzzy_label(una)
-                sol_v = obj.get("sol")
-                if una >= 55 and isinstance(sol_v, (int, float)) and sol_v < 13:
-                    line += f"，其余{una_lbl}为无政治阵营（多数人为生计奔忙而未入党派）"
+            sol_v = obj.get("sol")
+            p0 = items[0][1]
+            p1 = items[1][1] if len(items) > 1 else None
+            if isinstance(una, (int, float)) and una >= 50:
+                livelihood = (
+                    "（多为生计奔忙而未入党派）"
+                    if isinstance(sol_v, (int, float)) and sol_v < 13
+                    else ""
+                )
+                line = f"- 政治阵营：该人群大多为无政治阵营{livelihood}，其余支持{_join_zh_items(labels)}"
+            elif p0 is not None and p0 >= 50:
+                if len(labels) == 1:
+                    line = f"- 政治阵营：该人群大多支持{labels[0]}"
                 else:
-                    line += f"，其余{una_lbl}为无政治阵营"
+                    line = f"- 政治阵营：该人群大多支持{labels[0]}，其余为{_join_zh_items(labels[1:])}"
+            elif p0 is not None and p0 >= 30 and (len(items) == 1 or (p1 is not None and p0 >= p1 * 1.5)):
+                if len(labels) == 1:
+                    line = f"- 政治阵营：该人群主要支持{labels[0]}"
+                else:
+                    line = f"- 政治阵营：该人群主要支持{labels[0]}，其余为{_join_zh_items(labels[1:])}"
+            else:
+                line = f"- 政治阵营：该人群支持{_join_zh_items(labels)}"
             L.append(line)
     return L
 
@@ -6137,9 +6158,8 @@ def _fmt_people_zh(n):
 
 
 def _family_scale_lines(fi):
-    """同业现实规模背景 + 群体抚养比 + 受访家庭构成 (替代抽象的 POP 桶规模)。"""
+    """同业现实规模背景 + 受访家庭构成 (替代抽象的 POP 桶规模)。"""
     workforce = fi.get("workforce") or 0
-    dependents = fi.get("dependents")
     workplace = fi.get("workplace")
     region = fi.get("region_name") or "当地"
     pop_zh = POP_TYPE_NAMES.get(fi.get("pop_type"), fi.get("pop_type") or "从业者")
@@ -6185,23 +6205,7 @@ def _family_scale_lines(fi):
         tier = "大宗" if workforce >= 5000 else ("常见" if workforce >= 500 else "小众")
         lines.append(f"- 群体背景：{region}同类{pop_zh}属当地{tier}阶层")
 
-    # 2. 社会抚养比 (替代抽象的「受抚养人口67502人」)
-    if workforce > 0 and isinstance(dependents, (int, float)) and dependents >= 0:
-        dep_ratio = dependents / workforce
-        if dep_ratio >= 2.7:
-            lines.append(
-                f"- 群体家口负担：该阶层平均每名在业者须独力抚养约{int(round(dep_ratio))}名家眷，家口负担偏重"
-            )
-        elif dep_ratio >= 1.7:
-            lines.append(
-                f"- 群体家口负担：该阶层平均每名在业者约抚养{dep_ratio:.1f}名家眷，家口负担中等"
-            )
-        else:
-            lines.append(
-                f"- 群体家口负担：该阶层平均每名在业者抚养约{dep_ratio:.1f}名家眷，家口负担较轻"
-            )
-
-    # 3. 具体受访家庭构成 (真实一户家庭口数)
+    # 2. 具体受访家庭构成 (真实一户家庭口数)
     n = int(fi.get("children_count") or 0)
     wife_works = bool(fi.get("wife_works"))
     workers = 1 + (1 if wife_works else 0)

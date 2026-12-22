@@ -432,8 +432,12 @@ def _resolve_member_party_label(entry, data, camp, pack):
     return f"{cname}{p_name}"
 
 
-def _format_party_roster(entries, data, camp, pack, limit=4):
-    """将前 N 个主要参与国格式化为含各国党派名的顿号串 (去重保序)。"""
+_PARTY_ORG_SUFFIXES = ("党", "派", "同盟", "联盟", "会", "阵线", "组织", "党团")
+_CN_SMALL_COUNT = {2: "两", 3: "三", 4: "四"}
+
+
+def _format_party_roster_items(entries, data, camp, pack, limit=4):
+    """将前 N 个主要参与国格式化为含各国党派名的顿号串并返回 (串, 展示数)。"""
     out = []
     seen = set()
     for c in (entries or []):
@@ -443,7 +447,44 @@ def _format_party_roster(entries, data, camp, pack, limit=4):
             out.append(lbl)
         if len(out) >= limit:
             break
-    return "、".join(out)
+    return "、".join(out), len(out)
+
+
+def _format_party_roster(entries, data, camp, pack, limit=4):
+    """将前 N 个主要参与国格式化为含各国党派名的顿号串 (去重保序)。"""
+    return _format_party_roster_items(entries, data, camp, pack, limit=limit)[0]
+
+
+def _fmt_intl_group(desc, total_count, shown_count, noun, *, single_suffix="", fallback=""):
+    """按参与国数量确定性拼装符合汉语语法的政党/国家群组短语：
+      - total_count <= 1：不输出「等1国」；desc 已以党派词结尾时不再重复拼接政党泛称；
+      - 2 <= total_count <= shown_count（已全量列出）：改写为「两国/三国/四国」去「等」；
+      - total_count > shown_count：输出「...等N国{noun}」。
+    """
+    if not desc:
+        return fallback or f"多国{noun}"
+    if total_count <= 1:
+        if any(desc.endswith(s) for s in _PARTY_ORG_SUFFIXES):
+            return f"{desc}{single_suffix}"
+        return f"{desc}{noun}"
+    if shown_count >= total_count and total_count in _CN_SMALL_COUNT:
+        return f"{desc}{_CN_SMALL_COUNT[total_count]}国{noun}"
+    return f"{desc}等{total_count}国{noun}"
+
+
+def _fmt_second_delegations(desc, total_count, shown_count):
+    """格式化第二国际 congress[1] 参会代表团短语，避免单国出现「1国……（含……等）」。"""
+    if not desc:
+        if total_count <= 1:
+            return "劳工与社会主义组织派出代表团列席"
+        return f"{total_count}国劳工与社会主义组织派出代表团列席"
+    if total_count <= 1:
+        if any(desc.endswith(s) for s in _PARTY_ORG_SUFFIXES):
+            return f"{desc}派出代表团列席"
+        return f"{desc}劳工与社会主义组织派出代表团列席"
+    if shown_count >= total_count and total_count in _CN_SMALL_COUNT:
+        return f"{_CN_SMALL_COUNT[total_count]}国劳工与社会主义组织派出代表团列席（{desc}）"
+    return f"{total_count}国劳工与社会主义组织派出代表团列席（含{desc}等）"
 
 
 def _host_loc_paren(host_city, host_country):
@@ -480,7 +521,15 @@ def _build_second_intl_item(data, ror, pack, *, exclude_cities=None):
 
     involved = ror.get("involved_countries") or []
     inv_count = int(ror.get("involved_count") or len(involved) or 1)
-    involved_desc = _format_party_roster(involved, data, "second_intl", pack, limit=4) or "欧美及工业各国社会党"
+    involved_raw, inv_shown = _format_party_roster_items(involved, data, "second_intl", pack, limit=4)
+    involved_desc = involved_raw or "欧美及工业各国社会党"
+    inv_left_parties = _fmt_intl_group(involved_raw, inv_count, inv_shown, "左翼政党", fallback="欧美及工业各国左翼政党")
+    inv_left_camp = _fmt_intl_group(involved_raw, inv_count, inv_shown, "左翼阵营", single_suffix="等左翼阵营", fallback="欧美及工业各国左翼阵营")
+    inv_worker_parties = _fmt_intl_group(involved_raw, inv_count, inv_shown, "工人政党", fallback="各国工人政党")
+    inv_party_reps = _fmt_intl_group(involved_raw, inv_count, inv_shown, "政党代表", single_suffix="代表", fallback="各国左翼政党代表")
+    inv_member_parties = _fmt_intl_group(involved_raw, inv_count, inv_shown, "第二国际成员党", fallback="各国第二国际成员党")
+    inv_delegations = _fmt_second_delegations(involved_raw, inv_count, inv_shown)
+    inv_parliaments = "相关议会" if inv_count <= 1 else f"{inv_count}国议会"
 
     start_yr = _extract_year(ror.get("date_added")) or year
     elapsed = max(0, year - start_yr)
@@ -504,8 +553,10 @@ def _build_second_intl_item(data, ror, pack, *, exclude_cities=None):
             tone_label=tone_label,
             involved_count=inv_count,
             involved_desc=involved_desc,
+            involved_parliaments=inv_parliaments,
             player_angle=player_angle_general,
         )
+        inv_scope_note = f"（涉及{inv_count}国）" if inv_count >= 2 else ""
         return {
             "pool": "second_intl",
             "motif": f"split_finale:{outcome}",
@@ -514,7 +565,7 @@ def _build_second_intl_item(data, ror, pack, *, exclude_cities=None):
             "host_country": host_country,
             "tone_label": tone_label,
             "text": text,
-            "diplo_line": f"第二国际「改革或革命」多年路线之争终告决裂（涉及{inv_count}国），各国左翼政党与工会格局随之一分为二。",
+            "diplo_line": f"第二国际「改革或革命」多年路线之争终告决裂{inv_scope_note}，各国左翼政党与工会格局随之一分为二。",
             "letter_hook": f"第二国际围绕「改革或革命」爆发历史性分裂，国内工坊与报馆议论纷纷",
         }
 
@@ -536,13 +587,15 @@ def _build_second_intl_item(data, ror, pack, *, exclude_cities=None):
             host_capital_phrase=_host_capital_phrase(host_city, host_country),
             involved_desc=involved_desc,
             involved_count=inv_count,
+            involved_left_parties=inv_left_parties,
+            involved_delegations_phrase=inv_delegations,
             agenda=agenda,
             balance_desc=balance_desc,
             player_angle=player_angle_congress,
         )
         title = f"第二国际{host_city}{session_label}"
         diplo_line = (
-            f"第二国际{session_label}在{_host_loc_join(host_city, host_country)}举行（{involved_desc}等{inv_count}国政党代表与会），"
+            f"第二国际{session_label}在{_host_loc_join(host_city, host_country)}举行（{inv_party_reps}与会），"
             f"议题直指{driver_short}，国际格局呈{balance_desc}。"
         )
         letter_hook = f"第二国际在{host_city}召开{session_label}并激辩{driver_short}，引来本国工农、商贾与教员热议"
@@ -563,6 +616,11 @@ def _build_second_intl_item(data, ror, pack, *, exclude_cities=None):
             host_country=host_country,
             involved_desc=involved_desc,
             involved_count=inv_count,
+            involved_left_parties=inv_left_parties,
+            involved_left_camp=inv_left_camp,
+            involved_worker_parties=inv_worker_parties,
+            involved_party_reps=inv_party_reps,
+            involved_member_parties=inv_member_parties,
             balance_desc=balance_desc,
             driver_short=driver_short,
             player_angle=player_angle_general,
@@ -574,7 +632,7 @@ def _build_second_intl_item(data, ror, pack, *, exclude_cities=None):
             "police_watch": "列强警务联动监控国际工运",
         }
         title = title_map.get(motif, "第二国际动态")
-        diplo_line = f"{title}波及{involved_desc}等{inv_count}国左翼政党，国际左翼运动内部呈{balance_desc}。"
+        diplo_line = f"{title}波及{inv_left_parties}，国际左翼运动内部呈{balance_desc}。"
         letter_hook = f"「{title}」见诸报端，民间围绕工时福利与改良革命路线展开热议"
 
     return {
@@ -603,7 +661,14 @@ def _build_reactionary_intl_item(data, reac, pack, *, exclude_cities=None, paire
 
     members = reac.get("countries") or []
     m_count = int(reac.get("countries_count") or len(members) or 1)
-    members_desc = _format_party_roster(members, data, "reactionary_intl", pack, limit=4) or "多国保守与法团政党"
+    members_raw, m_shown = _format_party_roster_items(members, data, "reactionary_intl", pack, limit=4)
+    members_desc = members_raw or "多国保守与法团政党"
+    m_cons_parties = _fmt_intl_group(members_raw, m_count, m_shown, "保守政党", fallback="多国保守政党")
+    m_right_parties = _fmt_intl_group(members_raw, m_count, m_shown, "右翼政党", fallback="多国右翼政党")
+    m_right_reps = _fmt_intl_group(members_raw, m_count, m_shown, "右翼政党代表", single_suffix="代表", fallback="多国右翼政党代表")
+    m_cons_politicians = _fmt_intl_group(members_raw, m_count, m_shown, "保守与法团派政客", single_suffix="及法团派政客", fallback="多国保守与法团派政客")
+    m_cons_caucus = _fmt_intl_group(members_raw, m_count, m_shown, "保守党团", fallback="多国保守党团")
+    m_corp_parties = _fmt_intl_group(members_raw, m_count, m_shown, "保守与法团政党", fallback="多国保守与法团政党")
 
     seed_root = f"{(data or {}).get('playthrough_id') or (data or {}).get('player') or 'v3'}|reac_intl"
     host_city, host_country = _pick_host(
@@ -630,6 +695,11 @@ def _build_reactionary_intl_item(data, reac, pack, *, exclude_cities=None, paire
         host_capital_phrase=_host_capital_phrase(host_city, host_country),
         members_desc=members_desc,
         members_count=m_count,
+        members_cons_parties=m_cons_parties,
+        members_right_parties=m_right_parties,
+        members_right_reps=m_right_reps,
+        members_cons_politicians=m_cons_politicians,
+        members_cons_caucus=m_cons_caucus,
         player_angle=player_angle_general,
     )
     title_map = {
@@ -641,7 +711,7 @@ def _build_reactionary_intl_item(data, reac, pack, *, exclude_cities=None, paire
     }
     title = title_map.get(motif, "国际法团与保守联盟动态")
     diplo_line = (
-        f"{title}在{_host_loc_join(host_city, host_country)}拉开帷幕（{members_desc}等{m_count}国保守与法团政党串联），"
+        f"{title}在{_host_loc_join(host_city, host_country)}拉开帷幕（{m_corp_parties}串联），"
         f"力主以阶级协作与国家权威抵御激进浪潮。"
     )
     letter_hook = f"「{title}」提出以国家法团调解劳资、强化秩序，引发本国商界、工匠与知识界激烈争论"
