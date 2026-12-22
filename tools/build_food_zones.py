@@ -51,12 +51,26 @@ _GEO_KEYWORD_ZONE = [
     ("caribbean", "caribbean_tropical"),
     ("antilles", "caribbean_tropical"),
     ("west_indies", "caribbean_tropical"),
+    # 撒哈拉以南非洲: 覆盖南部/中南/西非/东非/非洲之角; 避免写泛 "africa" 以免误伤北非
+    ("subsaharan_africa", "sub_saharan_africa"),
+    ("south_africa", "sub_saharan_africa"),
+    ("southern_africa", "sub_saharan_africa"),
+    ("angola", "sub_saharan_africa"),
+    ("mozambique", "sub_saharan_africa"),
+    ("zambezi", "sub_saharan_africa"),
+    ("ethiopia", "sub_saharan_africa"),
+    ("senegal", "sub_saharan_africa"),
+    ("niger", "sub_saharan_africa"),
+    ("congo", "sub_saharan_africa"),
 ]
 
 # 州级覆盖: 地理分组未覆盖的测试集州 / 需要精修的州 → zone
 # 南高加索五州: geographic_region_caucasus_old 未编目, 但 1836 年这五州属奥斯曼与
 # 波斯交界的安纳托利亚东缘食俗圈 (薄饼/碎麦/酸奶同主食), 故手工归入
 # rumelia_anatolia (与 tools/patch_food_zones.py 的州集合同源)。
+# 东非桑给巴尔/坦噶尼喀/肯尼亚/乌干达/马达加斯加八州: 06_old_strategic_regions.txt
+# 的 geographic_region_zanj_old 紧邻注释掉的印支/中国块, 不能靠关键词 "zanj" 匹配,
+# 故显式列出其余东非/马达加斯加州归入 sub_saharan_africa。
 _STATE_OVERRIDES = {
     "STATE_SAMARA": "volga_rye_wheat",
     "STATE_SARATOV": "volga_rye_wheat",
@@ -67,6 +81,14 @@ _STATE_OVERRIDES = {
     "STATE_AZERBAIJAN": "rumelia_anatolia",
     "STATE_GEORGIA": "rumelia_anatolia",
     "STATE_ELIZAVETPOL": "rumelia_anatolia",
+    "STATE_ZANZIBAR": "sub_saharan_africa",
+    "STATE_LINDI": "sub_saharan_africa",
+    "STATE_TANGANYIKA": "sub_saharan_africa",
+    "STATE_KENYA": "sub_saharan_africa",
+    "STATE_RIFT_VALLEY": "sub_saharan_africa",
+    "STATE_UGANDA": "sub_saharan_africa",
+    "STATE_NORTH_MADAGASCAR": "sub_saharan_africa",
+    "STATE_SOUTH_MADAGASCAR": "sub_saharan_africa",
 }
 
 _BAND_ZONE = {
@@ -168,7 +190,8 @@ def main():
         json.dump(doc, fp, ensure_ascii=False, indent=1, sort_keys=True)
     # 抽查
     for k in ("STATE_URALSK", "STATE_SAMARA", "STATE_KHIVA",
-              "STATE_AKTOBE", "STATE_SYRDARYA", "STATE_CHELYABINSK"):
+              "STATE_AKTOBE", "STATE_SYRDARYA", "STATE_CHELYABINSK",
+              "STATE_ZULULAND", "STATE_CAPE_COLONY", "STATE_VRYSTAAT"):
         if k in zones:
             print(f"  {k} -> {zones[k]}  ",
                   {kk: states[k].get(kk) for kk in

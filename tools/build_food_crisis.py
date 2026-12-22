@@ -119,7 +119,7 @@ def build_food_crisis():
             print("  -", e)
         return 1
 
-    # 展开到 11 个标准 zone + _universal，供运行时 O(1) 查表
+    # 展开到各标准 zone + _universal，供运行时 O(1) 查表
     zones_out = {}
     for gname, gobj in groups.items():
         if gname == "_universal":
