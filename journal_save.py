@@ -10232,7 +10232,7 @@ _DECREE_META = {
         "道路养护", "infra", "官府督修路网与驿道、加快工程营造"
     ),
     "decree_violent_suppression": (
-        "暴力镇压", "order", "官府派兵严厉弹压动乱以维持秩序，街头冲突死伤加重"
+        "暴力镇压", "order", "官府动用军警强力武力弹压动乱，封街搜捕、流血冲突频发，当地平民死伤与死亡率明显攀升"
     ),
     "decree_emergency_relief": (
         "紧急救济", "relief", "官府减免地方赋税、调运赈粮平抑市价"
@@ -11463,6 +11463,30 @@ def _pick_turmoil_state(rows, rnd, prev_sids=None):
     return pool[-1]
 
 
+def _suppression_enforcer(laws, incorporated):
+    """按现行警务/内务法与是否并入本土，确定性返回当地执行「暴力镇压」的真实武装/执法主体。"""
+    p_law = _law_guide.find_active_law(laws, "institution_police")
+    h_law = _law_guide.find_active_law(laws, "institution_home_affairs")
+    if not incorporated:
+        base = "防区驻军、总督府警备队与官署武装差役"
+    elif p_law == "law_militarized_police":
+        base = "武装宪兵警队与防区驻军"
+    elif p_law == "law_dedicated_police":
+        base = "当地专职警队与官府调派的弹压兵勇"
+    elif p_law == "law_local_police":
+        base = "地方警队、乡绅团练与官府调兵"
+    else:
+        base = "官府调派的防区驻军与武装差役"
+    if incorporated and h_law in (
+        "law_secret_police", "law_okhrana", "law_extraordinary_commission",
+        "law_third_section", "law_shinsengumi",
+    ):
+        h_zh = _law_guide.law_display_name(h_law)
+        if h_zh:
+            return f"{base}及{h_zh}"
+    return base
+
+
 def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
     """在光辉以外的地方: 动乱州(激进派占比≥25%) + 政治运动 + 机构法律。"""
     loc = _load_loc_all()
@@ -11474,8 +11498,16 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
     pick = _pick_turmoil_state(rows, rnd, prev_sids=prev_sids)
     sid, pct, tot, rad, ps = (pick["sid"], pick["pct"], pick["tot"],
                               pick["rad"], pick["ps"])
+    has_supp = bool(pick.get("has_suppression"))
     st = next((s for s in states if s.get("id") == sid), {})
     state_zh = ctx.state_zh(sid) or st.get("name") or "未知州"
+    state_ids = _pool_state_ids(snap)
+    pops = ctx.player_pops(state_ids)
+    laws = query_laws(melted, cid)
+    incorp = (ctx.state_object(sid) or {}).get("incorporation")
+    st_incorp = (incorp is None or incorp >= 1)
+    enforcer = _suppression_enforcer(laws, st_incorp)
+    admin_key = _admin_cover(melted, ctx, snap, cid, state_ids)["band"][0]
     lead = [
         f"记者本次探访{state_zh}（激进派占比约{pct:.1f}%，"
         f"州总人口约{format(int(round(tot)), ',')}人，"
@@ -11493,8 +11525,11 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
         lead.append(f"阶层构成：下层约{format(int(round(lower)), ',')}人、"
                     f"中层约{format(int(round(middle or 0)), ',')}人、"
                     f"上层约{format(int(round(upper or 0)), ',')}人。")
-    pops = ctx.player_pops(_pool_state_ids(snap))
-    laws = query_laws(melted, cid)
+    if has_supp:
+        lead.append(
+            f"当地现行弹压态势：官府在{state_zh}施行「暴力镇压」，{enforcer}严密戒严并武力驱散抗议人群，"
+            "街头流血冲突频发，当地平民死伤与死亡率明显攀升。"
+        )
     mov_info = {mv.get("id"): mv for mv in (snap.get("political_movements") or [])}
     top = _state_top_movement(pops, sid, mov_info)
     movement_lines = []
@@ -11541,9 +11576,17 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
             movement_lines.append(_sl)
     else:
         movement_lines.append("（该州当前暂无显著政治运动。）")
+    if has_supp:
+        movement_lines.append(
+            f"暴力镇压下的运动处境：官府在{state_zh}施行「暴力镇压」，{enforcer}强力清街、搜捕集会并施以武力驱散，"
+            "参与者伤亡、被捕与失踪时有发生，街头活动在高压流血阴影下转趋隐蔽或愈发激化。"
+        )
     law_lines = []
-    incorp = (ctx.state_object(sid) or {}).get("incorporation")
-    st_incorp = (incorp is None or incorp >= 1)
+    if has_supp:
+        law_lines.append(
+            f"【当地暴力镇压实况】官府在{state_zh}施行「暴力镇压」，{enforcer}奉命以强硬武力驱散聚众、"
+            "封锁街口、破门搜捕并严惩反抗，动乱引发的商税停滞虽被强行压低，代价却是街头流血不止、当地平民死亡率明显攀升。"
+        )
     grp_lines = _law_guide.render_law_group_lines(
         laws, ("citizenship", "church", "speech"), prefix="", loc=loc, ctx=snap)
     law_lines.extend(grp_lines)
@@ -11554,12 +11597,35 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
     for ik in ("institution_police", "institution_home_affairs"):
         lk = _law_guide.find_active_law(laws, ik)
         law_lines.append(_law_guide.render_institution_card(
-            ik, lk, insts.get(ik, 0), incorporated=st_incorp, compact=True, loc=loc, ctx=snap) + "。")
+            ik, lk, insts.get(ik, 0), incorporated=st_incorp, compact=True,
+            include_level=(not has_supp if ik == "institution_police" else True),
+            loc=loc, ctx=snap) + "。")
     if incorp is not None and incorp < 1:
-        law_lines.append(f"该州尚未完全并入本土（并入进度约{round(incorp * 100)}%），本土常设警政与内务机构覆及已并入州。")
+        law_lines.append(
+            f"该州尚未完全并入本土（并入进度约{round(incorp * 100)}%），"
+            "本土常设警政与内务体系尚未铺开，当地治安与防务由总督府警备、防区驻军及属地官署直接统辖。"
+        )
+    if admin_key in ("admin_none", "admin_local", "admin_strained"):
+        if has_supp:
+            law_lines.append(
+                "【政务与弹压失衡】当地常规行政能力吃紧，田赋清丈、户籍造册、民事词讼与寻常官署庶务大面积停摆积压；"
+                "官署将所能调动的官吏、差役、警备与驻军力量高度集中于弹压民变、设卡戒严与武力清街一线，"
+                "呈现「日常民政荒废、强力弹压倾巢而出」的局面。"
+            )
+        else:
+            law_lines.append(
+                "【政务与秩序界分】当地常规行政能力吃紧，主要体现为税册清丈、户籍文书与寻常民事经办滞缓脱节；"
+                "街面秩序与动乱处置则另依现行警务、内务与防区驻军体系运转。"
+            )
+    elif has_supp:
+        law_lines.append(
+            f"【政务与弹压协同】地方官署文牍体系尚能运转，同时倾力配合{enforcer}执行全城戒严、"
+            "逐巷搜捕与武力弹压，高压管控直抵街巷深处。"
+        )
     _tm_decs = [d for d in (snap.get("state_decrees") or [])
                 if d.get("state_id") == sid
-                and d.get("category") in ("order", "relief", "assimilation")]
+                and d.get("category") in ("order", "relief", "assimilation")
+                and not (has_supp and d.get("type") == "decree_violent_suppression")]
     if _tm_decs:
         _tm_dl = _journal.format_state_decrees_line(
             {"state_decrees": _tm_decs}, label="该州现行治安与治理法令", ctx=snap)
@@ -11632,6 +11698,11 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
         f"与言论法报道；该州激进派占比约{pct:.1f}%，"
         "执政集团直面街头抗争与议会压力。"
     ]
+    if has_supp:
+        clash_lines.append(
+            f"暴力镇压现场态势：{enforcer}正按「暴力镇压」令强力清拆街垒、荷枪持械驱散人群并破门拿人，"
+            "街头流血伤亡与平民丧葬渐多，铺户与寻常家庭在宵禁、盘查与死伤阴影下胆战心惊。"
+        )
     shop_cand = [
         (pid, obj) for pid, obj in sorted(st_pops.items())
         if obj.get("type") in ("shopkeepers", "clerks") and pid != rep_pid
@@ -11680,7 +11751,7 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
         "clash": "\n".join(clash_lines),
     }, "state_flavor": {
         "lead": _fl,
-    }, "state_id": sid, "turmoil_pct": round(pct, 1)}
+    }, "state_id": sid, "turmoil_pct": round(pct, 1), "has_suppression": has_supp}
 
 
 def _pool_shelf_hub_zh(tsid, ctx):
@@ -24848,10 +24919,24 @@ def build_state_flavor(melted, ctx, snap, sid, pops=None, buildings=None,
         admin_bits.append(f"该{div}并入进度约{round(incorp * 100)}%，政令多经殖民衙门中转")
     elif snap.get("capital_id") == sid:
         admin_bits.append("首府所在，衙门文书最为齐全")
-    n_admin = sum(1 for b in by_state.get(sid, [])
-                  if bmap.get(b) == "building_government_administration")
-    if n_admin:
-        admin_bits.append(f"{div}内设行政机构约{n_admin}处")
+    admin_lv = sum(
+        int((objs.get(b) or {}).get("levels") or 0)
+        for b in by_state.get(sid, [])
+        if bmap.get(b) == "building_government_administration"
+    )
+    if admin_lv >= 8:
+        admin_bits.append(f"{div}内行政公署规模宏大、分科设署")
+    elif admin_lv >= 3:
+        admin_bits.append(f"{div}内行政公署颇具规模")
+    elif admin_lv >= 1:
+        admin_bits.append(f"{div}内设有常规行政公署")
+    _st_has_supp = any(
+        isinstance(d, dict) and d.get("state_id") == sid
+        and d.get("type") == "decree_violent_suppression"
+        for d in (snap.get("state_decrees") or [])
+    )
+    if _st_has_supp and ab_key in ("admin_none", "admin_local", "admin_strained"):
+        admin_bits.append("日常民政与税册多所停摆，官署实有人手集中倾注于弹压民变")
     lines.append("；".join(admin_bits) + "。")
     # ---- 社会演进 ----
     lit_pct, unemp_pct = _crime_state_stats(pops, sid)

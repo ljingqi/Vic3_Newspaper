@@ -1177,7 +1177,7 @@ def _short_level_clause(text):
 
 def render_institution_card(inst_key, law_key=None, level=0, *,
                             incorporated=True, compact=False, loc=None,
-                            include_anchors=True, ctx=None):
+                            include_anchors=True, include_level=True, ctx=None):
     """渲染单个国家机构的运作实态卡片。
 
     - compact=False (完整版, ~100-140 字): 供《国家的触手》/《疫病》/《海外来信》等核心制度节;
@@ -1230,7 +1230,7 @@ def render_institution_card(inst_key, law_key=None, level=0, *,
                 or _render_str_field(info, "mechanism", resolved_ctx))
         short_lv = _short_level_clause(lv_txt)
         parts = [core.rstrip("。")]
-        if short_lv and not is_zero:
+        if short_lv and not is_zero and include_level and (incorporated or is_colonial):
             parts.append(short_lv)
         if not incorporated and not is_colonial:
             scope = meta.get("scope_unincorporated") or "本土常设机构限于已并入州"

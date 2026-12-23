@@ -1174,6 +1174,10 @@ def extract_magazine_signals(
         "price_hit": ("直接推高灶头开销" in facts) or ("采买痛点：" in facts) or ("涨价约" in facts),
         "has_street_voices": any(t in facts for t in ("街面铺户", "掌柜", "小店主")),
         "turmoil_has_pop": any(t in facts for t in ("受访样本", "当地运动支持者", "代表人物", "当地基层", "当地铺户")),
+        "has_violent_suppression": (
+            any(t in facts for t in ("暴力镇压", "武力弹压"))
+            or (article_key == "turmoil" and bool((m.get("turmoil") or {}).get("has_suppression")))
+        ),
         "has_mv_govt_action": any(
             k in facts for k in ("遭当局", "获当局", "转入打压", "解除了对该运动的打压", "公开扶持", "严厉打压")
         ),
@@ -1379,22 +1383,36 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
     elif article_key == "turmoil":
         if base_focus:
             clauses.append(base_focus)
-        if section_key == "movement":
+        if section_key == "lead":
+            if s.get("has_violent_suppression"):
+                clauses.append("点明当地「暴力镇压」令下戒严肃杀、街头冲突死伤与平民死亡率攀升的压抑气象")
+        elif section_key == "movement":
             if s.get("has_mv_leader"):
                 clauses.append("勾勒具名运动代表人物的言谈风貌与号召力")
             if s.get("has_mv_events"):
                 clauses.append("将传单、报刊、集会或查禁等具体动态细节化入街头现场")
             if s.get("has_mv_govt_action"):
                 clauses.append("写出官府对该运动的扶持或查禁举措与民间呼声之间的张力")
+            if s.get("has_violent_suppression"):
+                clauses.append("写清该运动在军警武力清街、搜捕与流血伤亡重压下的抗争姿态与街头惊惧")
             if s["turmoil_has_pop"]:
                 clauses.append("结合动乱州具体受访劳作者的境遇，写清生计挤压与身份际遇如何把普通人推向街头旗帜")
-        elif section_key == "institutions" and s["turmoil_has_pop"]:
-            if s.get("has_bureaucracy_card"):
-                clauses.append("结合现行官僚体制、当地基层经办人物与机构覆盖及人力规模，写出坐堂官吏或堂区人员在既定法度与民间积怨之间的周旋与吃紧")
-            else:
-                clauses.append("结合当地基层经办人物与机构覆盖及人力规模，写出官署或堂区人员在现行法度与民间积怨之间的周旋与吃紧")
-        elif section_key == "clash" and s["turmoil_has_pop"]:
-            clauses.append("交织街头抗争者、守着铺面叹息的生意人、心力交瘁只求温饱的沉默家庭，以及民间分化或邻里守望的复杂众生相")
+        elif section_key == "institutions":
+            if s.get("has_violent_suppression"):
+                if s.get("has_bureaucracy_card"):
+                    clauses.append("紧扣当地「暴力镇压」戒严实况，写清军警或警备力量如何以武力驱散、宵禁搜捕强力弹压民变并推高街区死伤与平民死亡率；同时结合现行官僚体制与当地基层经办人物，如实呈现常规民政运转与弹压倾注之间的真实格局")
+                else:
+                    clauses.append("紧扣当地「暴力镇压」戒严实况，写清军警或警备力量如何以武力驱散、宵禁搜捕强力弹压民变并推高街区死伤与平民死亡率，并如实呈现常规民政运转与弹压倾注之间的真实格局")
+            elif s["turmoil_has_pop"]:
+                if s.get("has_bureaucracy_card"):
+                    clauses.append("结合现行官僚体制、警务内务法度与当地基层经办人物，分清常规民政运转与治安处置两条线索，写出坐堂官吏或堂区人员在既定法度与民间积怨之间的周旋与吃紧")
+                else:
+                    clauses.append("结合警务内务法度与当地基层经办人物，分清常规民政运转与治安处置两条线索，写出官署或堂区人员在现行法度与民间积怨之间的周旋与吃紧")
+        elif section_key == "clash":
+            if s.get("has_violent_suppression"):
+                clauses.append("直面「暴力镇压」下的流血对峙、清街搜捕与死伤代价，交织街头抗争者、提心吊胆守着铺面的生意人以及在宵禁与枪声中求活的沉默家庭，沉着凝重地收束全篇")
+            elif s["turmoil_has_pop"]:
+                clauses.append("交织街头抗争者、守着铺面叹息的生意人、心力交瘁只求温饱的沉默家庭，以及民间分化或邻里守望的复杂众生相")
     elif article_key == "migration_change":
         if base_focus:
             clauses.append(base_focus)

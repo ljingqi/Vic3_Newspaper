@@ -465,6 +465,33 @@ def test_population_journalism_upgrade():
         if ak == "price" and sk == "household":
             check(sm["has_food_flavor"], "杂志 - 灶火： 信号漏检")
 
+    # 5) 动乱州暴力镇压四节信号 + 行政/治安解耦 (不诱导捏造警察人数)
+    for sk, ftxt, want in (
+        ("lead", "当地现行弹压态势：官府施行「暴力镇压」，平民死亡率明显攀升。", "死亡率攀升"),
+        ("movement", "暴力镇压下的运动处境：军警武力驱散。\n当地运动支持者：自给农。", "武力清街"),
+        ("institutions", "【当地暴力镇压实况】官府施行「暴力镇压」。\n官僚体制：军事官僚。\n当地基层经办人物：校尉。", "常规民政运转与弹压倾注"),
+        ("clash", "暴力镇压现场态势：防区驻军清拆街垒。\n当地困顿家庭代表：自给农。", "流血对峙"),
+    ):
+        sm = PE.extract_magazine_signals("turmoil", sk, {}, ftxt)
+        check(sm["has_violent_suppression"], f"turmoil.{sk} 未识别 has_violent_suppression")
+        bm = PE.compose_magazine_brief("turmoil", sk, sm, base_focus="基础导引")
+        audit_text(f"turmoil.supp.{sk}", bm["voice_guide"] + "\n" + bm["dynamic_brief"])
+        check(want in bm["dynamic_brief"], f"turmoil.{sk} 暴力镇压缺「{want}」: {bm['dynamic_brief']}")
+        check("人力规模" not in bm["dynamic_brief"], f"turmoil.{sk} 不应索要人力规模: {bm['dynamic_brief']}")
+    # 常规动乱 (无暴力镇压) 亦不索要「机构覆盖及人力规模」, 且区分民政与治安
+    sm_plain = PE.extract_magazine_signals(
+        "turmoil", "institutions", {}, "官僚体制：任命官僚制。\n当地基层经办人物：文官。"
+    )
+    check(not sm_plain["has_violent_suppression"], "常规动乱误触发 has_violent_suppression")
+    bm_plain = PE.compose_magazine_brief("turmoil", "institutions", sm_plain, base_focus="基础导引")
+    check("人力规模" not in bm_plain["dynamic_brief"] and "分清常规民政运转与治安处置" in bm_plain["dynamic_brief"],
+          f"常规动乱 institutions 导引未解耦行政与治安: {bm_plain['dynamic_brief']}")
+    # 非 turmoil 文章不误吃 turmoil.has_suppression 标记
+    sm_other = PE.extract_magazine_signals(
+        "price", "lead", {"magazine": {"turmoil": {"has_suppression": True}}}, "本年米价平稳。"
+    )
+    check(not sm_other["has_violent_suppression"], "非 turmoil 文章误触发 has_violent_suppression")
+
 
 def main():
     test_synthetic_epilogue_matrix()

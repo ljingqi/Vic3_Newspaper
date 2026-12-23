@@ -295,6 +295,59 @@ def main():
     br_dec = PE.compose_magazine_brief("court_household", "decrees", sig_dec)["dynamic_brief"]
     check("官僚体制" in br_dec, f"《政令与朝局》brief 未联动官僚体制: {br_dec}")
 
+    # 6b. 未并入州 compact 卡不灌本土 Lv1 警力单薄; 暴力镇压 enforcer 判定与 admin_lv 分档
+    uninc_pol = LG.render_institution_card(
+        "institution_police", "law_dedicated_police", 1, incorporated=False, compact=True
+    )
+    check("警力单薄" not in uninc_pol and "点状驻守" not in uninc_pol and "总督警备或驻军" in uninc_pol,
+          f"未并入州 compact 警务卡误灌本土 Lv1 警力单薄: {uninc_pol!r}")
+    supp_pol = LG.render_institution_card(
+        "institution_police", "law_dedicated_police", 1,
+        incorporated=True, compact=True, include_level=False
+    )
+    check("警力单薄" not in supp_pol and "专职警察部队" in supp_pol,
+          f"include_level=False 未隐藏本土 Lv1 警力单薄: {supp_pol!r}")
+
+    import journal_save as JS
+    check("专职警队" in JS._suppression_enforcer(["law_dedicated_police"], True),
+          "已并入专职警察暴力镇压主体异常")
+    check("武装宪兵" in JS._suppression_enforcer(["law_militarized_police"], True),
+          "已并入军事化警察暴力镇压主体异常")
+    check("秘密警察" in JS._suppression_enforcer(["law_dedicated_police", "law_secret_police"], True),
+          "已并入秘密警察协同主体缺失")
+    check("防区驻军" in JS._suppression_enforcer(["law_dedicated_police"], False)
+          and "专职警队" not in JS._suppression_enforcer(["law_dedicated_police"], False),
+          "未并入领地暴力镇压主体误含本土专职警队")
+
+    class _FakeStateCtx:
+        def state_object(self, sid):
+            return {"incorporation": 0.2, "infrastructure": 30, "infrastructure_usage": 10,
+                    "pop_statistics": {"population_lower_strata": 500000, "population_radicals": 250000}}
+        def state_zh(self, sid):
+            return "镇西城"
+        def buildings_index(self, sids):
+            return ({1: ["b1"]}, {"b1": "building_government_administration"},
+                    {"b1": {"levels": 5, "staffing": 5, "production_methods": []}})
+
+    _fk_ctx = _FakeStateCtx()
+    _fk_snap = {
+        "country_id": 1, "govt": "专制君主国", "states": [{"id": 1}],
+        "active_laws": ["law_military_bureaucrats"],
+        "state_decrees": [{
+            "state_id": 1, "type": "decree_violent_suppression",
+            "name": "暴力镇压", "category": "order",
+            "effect": "官府动用军警强力武力弹压动乱，封街搜捕、流血冲突频发，当地平民死伤与死亡率明显攀升",
+        }],
+        "_admin_cover": {"ratio": 0.1, "band": ("admin_none", "政令不出都门", "国家行政触角几乎不到州县，各地各行其是")},
+    }
+    _fl_txt = "\n".join(JS.build_state_flavor(
+        {}, _fk_ctx, _fk_snap, 1, pops={}, buildings=_fk_ctx.buildings_index([1])
+    )["lines"])
+    check("行政机构约1处" not in _fl_txt and "颇具规模" in _fl_txt,
+          f"build_state_flavor 行政建筑未按 levels 分档: {_fl_txt!r}")
+    check("日常民政与税册多所停摆，官署实有人手集中倾注于弹压民变" in _fl_txt,
+          f"build_state_flavor 低行政+暴力镇压缺政务/弹压失衡句: {_fl_txt!r}")
+
     print()
     if FAIL:
         print(f"共 {len(FAIL)} 项失败")
