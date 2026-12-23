@@ -2952,14 +2952,17 @@ def _infer_ended_war_outcome(w, goals, data, history=None):
     player_id = (data or {}).get("player_country_id")
 
     achieved_by_side = {"initiator": [], "target": []}
+    side_goals = {"initiator": [], "target": []}
     realized_indices = set()
     for idx, g in enumerate(goals):
         if not isinstance(g, dict):
             continue
+        side = side_by_cid.get(g.get("holder"))
+        if side in ("initiator", "target"):
+            side_goals[side].append(g)
         res = _goal_realized_status(g, data, prev_data, player_id)
         if not res:
             continue
-        side = side_by_cid.get(g.get("holder"))
         if side in ("initiator", "target"):
             achieved_by_side[side].append(g)
             realized_indices.add(idx)
@@ -2980,50 +2983,48 @@ def _infer_ended_war_outcome(w, goals, data, history=None):
     init_ok = _clean_goal_phrases(achieved_by_side["initiator"])
     targ_ok = _clean_goal_phrases(achieved_by_side["target"])
 
+    def _single_side_victory(win_side, lose_side, win_label, lose_label, win_ok):
+        has_annex = any(g.get("type") == "annex_country" for g in achieved_by_side[win_side])
+        total_win_goals = len(side_goals[win_side])
+        all_achieved = has_annex or (
+            total_win_goals > 0 and len(achieved_by_side[win_side]) >= total_win_goals
+        )
+        has_lose_goals = bool(side_goals[lose_side])
+        if all_achieved:
+            lose_long = f"；{lose_label}所提各项要求均告落空。" if has_lose_goals else "。"
+            lose_short = f"，{lose_label}要求落空" if has_lose_goals else ""
+            summary_long = (
+                f"战局结局：{win_label}大获全胜，既定战争目的悉数实现"
+                f"（{'；'.join(win_ok[:4])}）{lose_long}"
+            )
+            summary_short = (
+                f"{win_label}大获全胜，既定战争目的悉数实现"
+                f"（{'、'.join(win_ok[:3])}）{lose_short}"
+            )
+        else:
+            lose_long = f"；{lose_label}所提各项要求均未达成。" if has_lose_goals else "。"
+            lose_short = f"，{lose_label}要求落空" if has_lose_goals else ""
+            summary_long = (
+                f"战局结局：{win_label}获胜，实现战争目的"
+                f"（{'；'.join(win_ok[:4])}）{lose_long}"
+            )
+            summary_short = (
+                f"{win_label}获胜，实现战争目的"
+                f"（{'、'.join(win_ok[:3])}）{lose_short}"
+            )
+        return {
+            "winner_side": win_side,
+            "init_achieved": win_ok if win_side == "initiator" else [],
+            "targ_achieved": win_ok if win_side == "target" else [],
+            "realized_goal_indices": realized_indices,
+            "summary_long": summary_long,
+            "summary_short": summary_short,
+        }
+
     if init_ok and not targ_ok:
-        has_annex = any(g.get("type") == "annex_country" for g in achieved_by_side["initiator"])
-        tail_clause = (
-            f"战事实质以{init_label}获胜告终。"
-            if has_annex else
-            f"战事虽以停火结案，实质以{init_label}获胜告终。"
-        )
-        return {
-            "winner_side": "initiator",
-            "init_achieved": init_ok,
-            "targ_achieved": [],
-            "realized_goal_indices": realized_indices,
-            "summary_long": (
-                f"战局结局：{init_label}既定战争目的已实现并得以保全"
-                f"（{'；'.join(init_ok[:4])}）；{targ_label}所提各项要求均未达成。"
-                f"{tail_clause}"
-            ),
-            "summary_short": (
-                f"{init_label}既定战争目的已实现（{'、'.join(init_ok[:3])}），"
-                f"{targ_label}要求落空，战事以{init_label}实质获胜告终"
-            ),
-        }
+        return _single_side_victory("initiator", "target", init_label, targ_label, init_ok)
     if targ_ok and not init_ok:
-        has_annex = any(g.get("type") == "annex_country" for g in achieved_by_side["target"])
-        tail_clause = (
-            f"战事实质以{targ_label}获胜告终。"
-            if has_annex else
-            f"战事虽以停火结案，实质以{targ_label}获胜告终。"
-        )
-        return {
-            "winner_side": "target",
-            "init_achieved": [],
-            "targ_achieved": targ_ok,
-            "realized_goal_indices": realized_indices,
-            "summary_long": (
-                f"战局结局：{targ_label}既定战争目的已实现并得以保全"
-                f"（{'；'.join(targ_ok[:4])}）；{init_label}所提各项要求均未达成。"
-                f"{tail_clause}"
-            ),
-            "summary_short": (
-                f"{targ_label}既定战争目的已实现（{'、'.join(targ_ok[:3])}），"
-                f"{init_label}要求落空，战事以{targ_label}实质获胜告终"
-            ),
-        }
+        return _single_side_victory("target", "initiator", targ_label, init_label, targ_ok)
     if init_ok and targ_ok:
         return {
             "winner_side": "compromise",

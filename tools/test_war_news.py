@@ -463,9 +463,37 @@ def main():
     check("已实现两项目标判发起方实质获胜", oc["winner_side"], "initiator")
     war_txt = journal.render_war(cur_data, history=prev_hist)
     check("render_war 补出战争目的与已实现标注", "阿尔及利亚为附属国（已实现）" in war_txt, True)
-    check("render_war 写出实质获胜结局行", "实质以索科托获胜告终" in war_txt, True)
+    check("render_war 全目标完胜直写大获全胜", "索科托大获全胜，既定战争目的悉数实现" in war_txt, True)
+    check("render_war 单方完胜不写停火结案与实质", "停火结案" not in war_txt and "实质" not in war_txt, True)
     ov_txt = journal.render_overview(cur_data, history=prev_hist)
-    check("render_overview 头版同步实质获胜", "实质获胜告终" in ov_txt, True)
+    check("render_overview 头版同步大获全胜", "索科托大获全胜，既定战争目的悉数实现" in ov_txt, True)
+
+    # 部分目标达成单方获胜 (如 2 项中达成 1 项、对方落空) → 直写「获胜」而非「大获全胜」或「停火结案」
+    partial_hist = [{
+        "year": 1883,
+        "subjects": [{"country_id": 100, "name": "占巴塞"}],
+        "states": [{"id": 701, "name": "中圻"}],
+        "war_goals": [
+            {"war": 50331674, "holder": 479, "holder_zh": "大南", "target": 5, "target_zh": "暹罗",
+             "other": 100, "liberated_zh": "占巴塞", "type": "transfer_subject",
+             "status": "executed", "nl": "大南要求暹罗转让属国占巴塞"},
+            {"war": 50331674, "holder": 479, "holder_zh": "大南", "target": 5, "target_zh": "暹罗",
+             "type": "humiliation", "status": "active", "nl": "大南要求羞辱暹罗"},
+            {"war": 50331674, "holder": 5, "holder_zh": "暹罗", "target": 479, "target_zh": "大南",
+             "type": "humiliation", "status": "active", "nl": "暹罗要求羞辱大南"},
+        ],
+    }]
+    partial_w = dict(ended_w, participants=[
+        {"id": 479, "definition": "DAI", "name": "大南", "side": "initiator", "primary": True},
+        {"id": 5, "definition": "SIA", "name": "暹罗", "side": "target", "primary": True},
+    ])
+    partial_cur = dict(cur_data, player="大南", player_tag="DAI",
+                       last_year_wars=[partial_w], prev_year_wars=[partial_w],
+                       subjects=partial_hist[0]["subjects"], states=partial_hist[0]["states"])
+    p_oc = journal._infer_ended_war_outcome(partial_w, partial_hist[0]["war_goals"], partial_cur, partial_hist)
+    check("部分目标单方获胜直写获胜", "大南获胜，实现战争目的" in p_oc["summary_long"], True)
+    check("部分目标单方获胜不写大获全胜与停火结案",
+          "大获全胜" not in p_oc["summary_long"] and "停火结案" not in p_oc["summary_long"], True)
 
     # 反向对照组: 双方均无已实现且领土属国无变化 → 不误判单方获胜
     no_exec_hist = [{
@@ -523,11 +551,11 @@ def main():
     z_war_txt = journal.render_war(zulu_cur_37, history=zulu_hist_36)
     check("灭国战争目的行补标已实现", "祖鲁要求吞并巴苏陀兰（已实现）" in z_war_txt, True)
     check("灭国战争不误报停战结案未兑现", "未见兑现记录" not in z_war_txt, True)
-    check("灭国战争不写虽以停火结案", "虽以停火结案" not in z_war_txt, True)
-    check("灭国战争结局判祖鲁实质获胜", "实质以祖鲁获胜告终" in z_war_txt, True)
+    check("灭国战争不写停火结案", "停火结案" not in z_war_txt, True)
+    check("灭国战争结局直写祖鲁大获全胜", "祖鲁大获全胜，既定战争目的悉数实现" in z_war_txt, True)
     z_ov_txt = journal.render_overview(zulu_cur_37, history=zulu_hist_36)
-    check("灭国战争头版同步吞并获胜",
-          "祖鲁要求吞并巴苏陀兰" in z_ov_txt and "实质获胜告终" in z_ov_txt, True)
+    check("灭国战争头版同步吞并大获全胜",
+          "祖鲁要求吞并巴苏陀兰" in z_ov_txt and "祖鲁大获全胜" in z_ov_txt, True)
 
     # 灭国战白和对照: 巴苏陀兰仍在 country_names 中存活 → 仍判 undecided
     zulu_cur_37_alive = dict(zulu_cur_37, country_names={"484": "祖鲁", "517": "巴苏陀兰", "477": "温堡"})
