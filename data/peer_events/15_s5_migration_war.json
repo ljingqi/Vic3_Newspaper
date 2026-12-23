@@ -1,0 +1,1632 @@
+[
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "migx_port_hire",
+    "category": "migration",
+    "legal_domain": "migration",
+    "legal_mode": "independent",
+    "title": "赴商埠货栈受雇",
+    "chain_id": "C17",
+    "chain_stage": 1,
+    "severity": "light",
+    "age_range": [
+      18,
+      24
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [
+      "independent_move",
+      "wage_work"
+    ],
+    "work_context": [
+      "wage",
+      "shop"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "unmarried"
+    ],
+    "requires": {
+      "legal_status_in": [
+        "free",
+        "freed"
+      ],
+      "place_kind_in": [
+        "hometown"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 24,
+      "modifiers": [
+        {
+          "cond": "is_literate",
+          "mul": 1.3
+        },
+        {
+          "cond": "has_rail",
+          "mul": 1.2
+        }
+      ]
+    },
+    "effects": {
+      "move_to": "big_city",
+      "set_work_status": "wage",
+      "set_role_kind": "laborer",
+      "home_tenure_set": "employer",
+      "savings_mhc_delta": 0.3,
+      "add_tags": [
+        "port_worker"
+      ],
+      "mark_note": "{year}年离{from_place}赴{to_place}码头货栈做理货伙计，月工钱扣宿费后略有结余",
+      "schedule_chain": [
+        {
+          "next_event_id": "migx_port_layoff",
+          "min_delay": 1,
+          "max_delay": 3,
+          "trigger_cond": "always",
+          "priority_bonus": 58
+        }
+      ]
+    },
+    "node_template": {
+      "role": "货栈伙计",
+      "event": "同乡在{to_place}码头货栈缺人手，{age}岁这年辞别{from_place}搭船赴埠，凭能认货签、会算件数领了理货差事，月工钱按栈规扣除宿费后发放。",
+      "link": "{year}年{cur_state}商埠货栈增雇理货人手，{from_place}到{to_place}的船票花去半月工钱；{living_diff}",
+      "func": "迁徙"
+    },
+    "brief_cue": "写商埠码头货栈的清早点货、船票与宿费开销，呈现年轻人凭力气和眼力领到第一份月工钱的欣喜"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "migx_port_layoff",
+    "category": "migration",
+    "legal_domain": "labor",
+    "legal_mode": "independent",
+    "title": "货栈缩编遭裁员",
+    "chain_id": "C17",
+    "chain_stage": 2,
+    "severity": "heavy",
+    "age_range": [
+      18,
+      35
+    ],
+    "once": true,
+    "priority": "high",
+    "tone": "setback",
+    "capabilities": [
+      "independent_move",
+      "wage_work"
+    ],
+    "work_context": [
+      "wage",
+      "unemployed"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "unmarried"
+    ],
+    "requires": {
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 26,
+      "modifiers": [
+        {
+          "cond": "bankruptcy_active",
+          "mul": 1.5
+        }
+      ]
+    },
+    "effects": {
+      "set_work_status": "unemployed",
+      "set_role_kind": "unemployed",
+      "home_tenure_set": "rented",
+      "remove_tags": [
+        "port_worker"
+      ],
+      "savings_mhc_delta": -0.5,
+      "sol_temp_delta": -0.6,
+      "temp_years": 2,
+      "mark_note": "{year}年货栈缩编被裁，领得最后一月工钱，搬出栈房宿舍另租铺位",
+      "schedule_chain": [
+        {
+          "next_event_id": "migx_port_switch",
+          "min_delay": 1,
+          "max_delay": 4,
+          "trigger_cond": "always",
+          "priority_bonus": 58
+        }
+      ]
+    },
+    "node_template": {
+      "role": "待业伙计",
+      "event": "货栈生意转淡，掌柜裁去一半理货人手；{age}岁这年领了最后一月工钱和一张辞条，从栈房宿舍搬进码头后街的合租房，把船期表压在枕下。",
+      "link": "{year}年商埠货栈缩编裁员，同批伙计走了大半；{living_diff}",
+      "func": "失业"
+    },
+    "brief_cue": "写裁员消息传下时货栈里的错愕、结算工钱和搬出宿舍的窘迫，呈现年轻人第一次尝到市况转冷的滋味"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "migx_port_switch",
+    "category": "migration",
+    "legal_domain": "labor",
+    "legal_mode": "independent",
+    "title": "转做码头脚夫",
+    "chain_id": "C17",
+    "chain_stage": 3,
+    "severity": "medium",
+    "age_range": [
+      20,
+      42
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [
+      "independent_move",
+      "wage_work"
+    ],
+    "work_context": [
+      "wage"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "unmarried"
+    ],
+    "requires": {
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 24,
+      "modifiers": [
+        {
+          "cond": "age >= 30",
+          "mul": 1.15
+        }
+      ]
+    },
+    "effects": {
+      "set_work_status": "wage",
+      "set_role_kind": "laborer",
+      "home_tenure_set": "rented",
+      "add_tags": [
+        "port_worker"
+      ],
+      "savings_mhc_delta": -0.2,
+      "sol_temp_delta": -0.4,
+      "temp_years": 2,
+      "mark_note": "{year}年转码头脚行扛包推车，按件计钱，收入较货栈时薄了一截",
+      "schedule_chain": [
+        {
+          "next_event_id": "migx_port_rehire",
+          "min_delay": 1,
+          "max_delay": 5,
+          "trigger_cond": "always",
+          "priority_bonus": 56
+        }
+      ]
+    },
+    "node_template": {
+      "role": "码头脚夫",
+      "event": "货栈门槛高，一时寻不到账房差事；{age}岁这年先到{cur_place}码头脚行搭班，扛包、推板车，按件计钱，雨天便去船坞外等零活，夜里仍把旧账册翻两页。",
+      "link": "{year}年码头脚行缺人，按件计钱，一日扛包所得扣除房饭只余几十文；{living_diff}",
+      "func": "转业"
+    },
+    "brief_cue": "写码头脚行的号子、计件竹筹与雨天等活的焦虑，呈现年轻人从货栈伙计转做脚夫时的不甘和韧性"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "migx_port_rehire",
+    "category": "migration",
+    "legal_domain": "labor",
+    "legal_mode": "independent",
+    "title": "旧同事引荐，重入货栈",
+    "chain_id": "C17",
+    "chain_stage": 4,
+    "severity": "medium",
+    "age_range": [
+      25,
+      48
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [
+      "independent_move",
+      "wage_work"
+    ],
+    "work_context": [
+      "wage",
+      "shop"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "unmarried"
+    ],
+    "requires": {
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 24,
+      "modifiers": [
+        {
+          "cond": "is_literate",
+          "mul": 1.25
+        },
+        {
+          "cond": "age >= 35",
+          "mul": 1.15
+        }
+      ]
+    },
+    "effects": {
+      "set_work_status": "wage",
+      "set_role_kind": "light_job",
+      "home_tenure_set": "rented",
+      "add_tags": [
+        "port_worker"
+      ],
+      "savings_mhc_delta": 0.4,
+      "mark_note": "{year}年经旧同事引荐重回货栈照看仓单，工钱按月结算，比脚行时多出约三成",
+      "schedule_chain": [
+        {
+          "next_event_id": "migx_port_steady",
+          "min_delay": 2,
+          "max_delay": 6,
+          "trigger_cond": "always",
+          "priority_bonus": 56
+        }
+      ]
+    },
+    "node_template": {
+      "role": "仓栈伙计",
+      "event": "新开的转运栈由旧同事牵线，请{age}岁的这位老伙计回去照看仓单、点验进货；起薪虽只比脚行多几成，好歹重新有了按月发的工钱和一张靠窗的账桌。",
+      "link": "{year}年商埠新开转运栈，添设仓房招熟手，旧同事代为引荐；{living_diff}",
+      "func": "复业"
+    },
+    "brief_cue": "写旧同事在茶摊提起缺人、愿出面引荐的细节，呈现重回货栈后算盘声、仓单与按月工钱带来的安稳"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "migx_port_steady",
+    "category": "migration",
+    "legal_domain": "labor",
+    "legal_mode": "independent",
+    "title": "转任驳船押货，生计回稳",
+    "chain_id": "C17",
+    "chain_stage": 5,
+    "severity": "medium",
+    "age_range": [
+      27,
+      55
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [
+      "independent_move",
+      "wage_work"
+    ],
+    "work_context": [
+      "wage",
+      "shop"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "requires": {
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 22,
+      "modifiers": [
+        {
+          "cond": "age >= 38",
+          "mul": 1.2
+        }
+      ]
+    },
+    "effects": {
+      "set_work_status": "wage",
+      "set_role_kind": "light_job",
+      "home_tenure_set": "rented",
+      "add_tags": [
+        "port_worker"
+      ],
+      "savings_mhc_delta": 0.6,
+      "sol_perm_delta": 0.2,
+      "mark_note": "{year}年转任驳船押货，按月领薪并添了一成工钱，生活渐回稳当"
+    },
+    "node_template": {
+      "role": "押货人",
+      "event": "凭着几年码头与仓单的历练，{age}岁这年被货栈东家派去押运驳船，沿河点交货包、照看船工饮食；工钱添了一成，还能在冬月给{home_place}家中捎去一匹布。",
+      "link": "{year}年商埠水运复旺，货栈添雇押货人押运驳船，工钱按月支给；{living_diff}",
+      "func": "安身"
+    },
+    "brief_cue": "写沿河押货时清点货包、照应船工与寄钱捎布回家的细事，呈现经裁员转业后再站稳脚跟的踏实"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "migx_child_port_school",
+    "category": "migration",
+    "legal_domain": "education",
+    "legal_mode": "universal",
+    "title": "随家迁商埠，入巷口义塾",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      7,
+      13
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": [
+      "student",
+      "family"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "child"
+    ],
+    "requires": {},
+    "variants": [],
+    "weight": {
+      "base": 22,
+      "modifiers": [
+        {
+          "cond": "age >= 10",
+          "mul": 1.2
+        }
+      ]
+    },
+    "effects": {
+      "add_tags": [
+        "port_schooled"
+      ],
+      "savings_mhc_delta": -0.3,
+      "sol_temp_delta": -0.2,
+      "temp_years": 2,
+      "mark_note": "{year}年随家迁居商埠后街，入巷口义塾旁听识字，课余帮看弟妹"
+    },
+    "node_template": {
+      "role": "学童",
+      "event": "家乡遭了水患，家里随逃荒的人家搭船到通商口岸，在码头后街的善堂里落脚；{age}岁的孩子白天去巷口义塾旁听，学认货签上的字号和地名，放学回来帮着照看弟妹。",
+      "link": "{year}年商埠人口渐稠，巷口义塾添收贫家孩童，教识字数筹；{living_diff}",
+      "func": "启蒙"
+    },
+    "brief_cue": "写水患后随家迁到商埠、在义塾旁听识字与放学照看弟妹的日常，呈现孩子在动荡迁徙中慢慢扎下根"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "migx_child_left_behind",
+    "category": "migration",
+    "legal_domain": "family",
+    "legal_mode": "universal",
+    "title": "父母赴埠做工，随祖辈守家",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      6,
+      13
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "child",
+      "caregiver"
+    ],
+    "requires": {},
+    "variants": [],
+    "weight": {
+      "base": 22,
+      "modifiers": [
+        {
+          "cond": "inflation >= 4",
+          "mul": 1.15
+        }
+      ]
+    },
+    "effects": {
+      "home_tenure_set": "kin",
+      "add_tags": [
+        "left_behind"
+      ],
+      "sol_temp_delta": 0.2,
+      "temp_years": 2,
+      "mark_note": "{year}年父母赴商埠做活，随祖父母守家并照看弟妹，每月盼得一封平安字条"
+    },
+    "node_template": {
+      "role": "守家孩子",
+      "event": "家里日子紧，父母随东家去商埠做活，把{age}岁的孩子留在老屋跟祖父母过活；孩子学会挑水、喂鸡、照看弟妹，每月最盼的是同乡捎回来的口粮和一张报平安的字条。",
+      "link": "{year}年商埠活计日多，村里青壮多随东家外出，托人捎回口粮与家书；{living_diff}",
+      "func": "留守"
+    },
+    "brief_cue": "写老屋灶台、挑水扁担与每月盼来的字条，呈现父母远行后孩子与祖辈相守的懂事和想念"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "migx_child_kinship_care",
+    "category": "migration",
+    "legal_domain": "family",
+    "legal_mode": "mediated",
+    "title": "寄养商埠姑母家，学理货签",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      5,
+      12
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "child"
+    ],
+    "requires": {
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 20
+    },
+    "effects": {
+      "set_work_status": "family",
+      "home_tenure_set": "kin",
+      "savings_mhc_delta": -0.2,
+      "mark_note": "{year}年寄养商埠姑母家，白日照看货签炉火，学会埠上口音"
+    },
+    "node_template": {
+      "role": "寄养孩子",
+      "event": "乡下口多田少，父母托商埠的姑母带养{age}岁的孩子；孩子住进姑母家后屋，白天帮着理货签、择菜、看炉火，管饭之外，年节添一身新衣，也学会了几句埠上口音。",
+      "link": "{year}年商埠亲戚间寄养渐多，乡下托人带孩子进城，管饭添衣便是帮衬；{living_diff}",
+      "func": "寄养"
+    },
+    "brief_cue": "写姑母家后屋的货签、灶火和埠上口音，呈现寄养孩子在新家学着做事时的谨慎、勤快与思乡"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "migx_youth_apprentice",
+    "category": "migration",
+    "legal_domain": "labor",
+    "legal_mode": "mediated",
+    "title": "托同乡作保，入商埠货栈学徒",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      14,
+      17
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "shop"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "unmarried"
+    ],
+    "requires": {
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 20,
+      "modifiers": [
+        {
+          "cond": "has_rail",
+          "mul": 1.2
+        }
+      ]
+    },
+    "effects": {
+      "set_work_status": "family",
+      "home_tenure_set": "employer",
+      "savings_mhc_delta": -0.2,
+      "mark_note": "{year}年由父亲托同乡作保，入商埠货栈当学徒，头两年只管食宿零用"
+    },
+    "node_template": {
+      "role": "货栈学徒",
+      "event": "父亲托同乡叔伯在商埠货栈作保，把{age}岁的孩子送去当学徒；头两年只管食宿与年节零用，天不亮起身扫栈、抄货签、给账房研墨，满师后才有工钱可谈。",
+      "link": "{year}年商埠货栈添收学徒，同乡会馆出面作保，学徒头两年只管食宿；{living_diff}",
+      "func": "学艺"
+    },
+    "brief_cue": "写学徒清晨扫栈、抄货签、给账房研墨的日常，呈现由父亲托人作保进埠学艺的约束与盼头"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "migx_youth_shipyard",
+    "category": "migration",
+    "legal_domain": "migration",
+    "legal_mode": "independent",
+    "title": "随同乡赴船坞当练习生",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      16,
+      17
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [
+      "independent_move",
+      "wage_work"
+    ],
+    "work_context": [
+      "wage",
+      "factory"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "unmarried"
+    ],
+    "requires": {
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 20,
+      "modifiers": [
+        {
+          "cond": "has_rail",
+          "mul": 1.2
+        },
+        {
+          "cond": "age >= 17",
+          "mul": 1.1
+        }
+      ]
+    },
+    "effects": {
+      "move_to": "big_city",
+      "set_work_status": "wage",
+      "set_role_kind": "laborer",
+      "home_tenure_set": "employer",
+      "savings_mhc_delta": 0.2,
+      "mark_note": "{year}年随同乡赴{to_place}船坞当练习生，住工棚、领薄薪，开始学铆工手艺"
+    },
+    "node_template": {
+      "role": "船坞练习生",
+      "event": "同乡在{to_place}船坞做铆工，捎信说缺练习生；{age}岁的孩子征得家里同意，背着铺盖卷搭船赴埠，进船坞给师傅递工具、搬铆钉，工钱虽薄，却先住进了工棚。",
+      "link": "{year}年{cur_state}船坞添造新船，招募练习生，管住工棚并按月发薄薪；{living_diff}",
+      "func": "学艺"
+    },
+    "brief_cue": "写船坞铆钉、工棚通铺和第一次领到工钱的雀跃，呈现少年随同乡赴埠学艺的兴奋与拘谨"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "migx_family_follow_spouse",
+    "category": "migration",
+    "legal_domain": "migration",
+    "legal_mode": "mediated",
+    "title": "随夫家迁商埠，帮理货栈",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      25,
+      34
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "shop"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "married"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "marital_status_in": [
+        "married"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ],
+      "women_law_in": [
+        "law_no_womens_rights",
+        "law_women_in_the_fields"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 20
+    },
+    "effects": {
+      "set_work_status": "family",
+      "home_tenure_set": "spouse_family",
+      "savings_mhc_delta": 0.2,
+      "mark_note": "{year}年随夫家迁商埠货栈分号，管后院饭食、货签与零用账，对外画押由丈夫出面"
+    },
+    "node_template": {
+      "role": "货栈内眷",
+      "event": "夫家货栈要在商埠设分号，公婆商议后让{age}岁的媳妇随丈夫同去照应；她管栈房后院的饭食、货签与零用账，来往客商只认她是东家娘子，外头签字画押的事由丈夫去跑。",
+      "link": "{year}年夫家货栈在商埠设分号，家眷随行帮理内务，栈房后院另起炉灶；{living_diff}",
+      "func": "随迁"
+    },
+    "brief_cue": "写随夫家迁到商埠后，她在栈房后院管饭食、货签和零用账的能干，也点明对外画押归丈夫出面的界限"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "migx_widow_join_children",
+    "category": "migration",
+    "legal_domain": "migration",
+    "legal_mode": "mediated",
+    "title": "寡居后随子女迁居商埠",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      52,
+      68
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "widowed",
+      "has_children"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "marital_status_in": [
+        "widowed"
+      ],
+      "min_children": 1,
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 20,
+      "modifiers": [
+        {
+          "cond": "children >= 2",
+          "mul": 1.2
+        }
+      ]
+    },
+    "effects": {
+      "set_work_status": "family",
+      "home_tenure_set": "kin",
+      "savings_mhc_delta": 0.2,
+      "sol_perm_delta": 0.1,
+      "mark_note": "{year}年寡居后随子女迁居商埠同住，照看孙辈并操持家中针线饭食"
+    },
+    "node_template": {
+      "role": "随迁老母",
+      "event": "丈夫过世后，{age}岁的她把老屋钥匙交给长子，收拾两口旧箱，随在商埠做事的儿女同住，替他们照看孩子、腌菜、缝补，也用自己攒下的体己添置针线。",
+      "link": "{year}年商埠小家庭添丁，乡间寡母随子女迁来同住，带来一坛咸菜与两床旧被；{living_diff}",
+      "func": "倚亲"
+    },
+    "brief_cue": "写寡居母亲带着旧箱搬到商埠儿女家，照看孙辈、腌菜缝补的日常，呈现晚年迁徙里的亲情与新秩序"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "migx_retired_return",
+    "category": "migration",
+    "legal_domain": "migration",
+    "legal_mode": "independent",
+    "title": "老码头工携积蓄还乡",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      65,
+      78
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [
+      "independent_move"
+    ],
+    "work_context": [
+      "retired",
+      "wage"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "requires": {
+      "legal_status_in": [
+        "free",
+        "freed"
+      ],
+      "place_kind_in": [
+        "big_city"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 18,
+      "modifiers": [
+        {
+          "cond": "age >= 70",
+          "mul": 1.3
+        }
+      ]
+    },
+    "effects": {
+      "move_to": "hometown",
+      "set_work_status": "retired",
+      "home_tenure_set": "rented",
+      "savings_mhc_delta": -0.3,
+      "mark_note": "{year}年辞去商埠看仓差事，携积蓄搭船返归{home_place}，租屋种菜养老"
+    },
+    "node_template": {
+      "role": "返乡老工",
+      "event": "在商埠码头做了大半辈子，{age}岁这年把历年积蓄缝进腰带，辞了看仓的差事，搭船回到{home_place}，在旧街租两间瓦房，种些青菜，闲时替后生认货签、讲旧事。",
+      "link": "{year}年商埠码头旧人陆续还乡，船票与两间瓦房的定钱花去大半积蓄；{living_diff}",
+      "func": "归乡"
+    },
+    "brief_cue": "写老人带着旧箱与积蓄搭船还乡、租屋种菜的清简晚景，呈现离埠归里后既有安稳也有怅然"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "migx_emigrant_pioneer",
+    "category": "migration",
+    "legal_domain": "migration",
+    "legal_mode": "male_or_institution",
+    "title": "领垦照，携家赴外州垦荒",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      35,
+      49
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "field",
+      "self_employed"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "married"
+    ],
+    "requires": {
+      "gender": [
+        "male"
+      ],
+      "marital_status_in": [
+        "married"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ],
+      "macro": {
+        "has_emigration": true
+      }
+    },
+    "variants": [],
+    "weight": {
+      "base": 22,
+      "modifiers": [
+        {
+          "cond": "age >= 40",
+          "mul": 1.15
+        }
+      ]
+    },
+    "effects": {
+      "move_to": "emigration_dest",
+      "set_role_kind": "pioneer",
+      "set_work_status": "self_employed",
+      "savings_mhc_delta": -0.6,
+      "sol_temp_delta": -0.3,
+      "temp_years": 2,
+      "add_tags": [
+        "pioneer"
+      ],
+      "mark_note": "{year}年领垦照携家赴{to_place}垦荒，典当旧器凑路费，在荒坡搭草棚栖身"
+    },
+    "node_template": {
+      "role": "垦荒户",
+      "event": "本乡田少租重，闻得外州招垦，{age}岁的当家人递了垦照文书，典当两件旧器凑作路费，带着家眷随移民队赴{to_place}，跟着先到的同乡在荒坡上搭起草棚。",
+      "link": "{year}年官府贴出招垦告示，外州荒地租轻，官道上移民车马不绝；{living_diff}",
+      "func": "垦荒"
+    },
+    "brief_cue": "写领垦照、典当旧器凑路费与荒坡搭棚的细节，呈现当家人带着家眷赴外州垦荒的盼头与辛苦"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "migx_rent_rise",
+    "category": "migration",
+    "legal_domain": "migration",
+    "legal_mode": "universal",
+    "title": "房东加租，举家迁往巷底旧屋",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      35,
+      49
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "requires": {},
+    "variants": [],
+    "weight": {
+      "base": 24,
+      "modifiers": [
+        {
+          "cond": "inflation >= 4",
+          "mul": 1.3
+        }
+      ]
+    },
+    "effects": {
+      "home_tenure_set": "rented",
+      "savings_mhc_delta": -0.4,
+      "sol_temp_delta": -0.3,
+      "temp_years": 2,
+      "mark_note": "{year}年房东加租三成，退掉临街租房搬进巷底旧屋，省下租金添补米粮"
+    },
+    "node_template": {
+      "role": "租户",
+      "event": "房东见米价、柴价都涨，捎话来年房租加三成；{age}岁这年一家人算过夜账，退掉临街的屋子，搬进巷底两间旧房，把省下的房租添作米粮。",
+      "link": "{year}年米价、柴价齐涨，城里房租跟着加了三成，租户纷纷另觅旧屋；{living_diff}",
+      "func": "迁居"
+    },
+    "brief_cue": "写房东涨租、连夜算账、退掉临街屋搬进巷底旧房的琐碎，呈现普通租户在房租压力下的让步与盘算"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "migx_new_port_hire",
+    "category": "migration",
+    "legal_domain": "migration",
+    "legal_mode": "independent",
+    "title": "应邻埠商行延聘，迁居新埠",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      50,
+      64
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [
+      "independent_move",
+      "wage_work"
+    ],
+    "work_context": [
+      "wage",
+      "shop"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "requires": {
+      "legal_status_in": [
+        "free",
+        "freed"
+      ],
+      "place_kind_in": [
+        "big_city"
+      ],
+      "min_literacy": 20
+    },
+    "variants": [],
+    "weight": {
+      "base": 22,
+      "modifiers": [
+        {
+          "cond": "is_literate",
+          "mul": 1.25
+        }
+      ]
+    },
+    "effects": {
+      "move_to": "big_city",
+      "set_work_status": "wage",
+      "set_role_kind": "light_job",
+      "home_tenure_set": "rented",
+      "savings_mhc_delta": 0.5,
+      "sol_perm_delta": 0.2,
+      "add_tags": [
+        "port_worker"
+      ],
+      "mark_note": "{year}年应邻埠商行延聘，辞旧职迁往{to_place}管仓，月薪略增"
+    },
+    "node_template": {
+      "role": "商行管仓",
+      "event": "在{cur_place}货栈做了些年，邻埠新开的商行看中{age}岁的这位老手，许以管仓差事和略高月薪；谈定年后上工，辞了旧职，收拾行装迁往{to_place}，在商行后街赁屋安顿。",
+      "link": "{year}年邻埠商行新张，以略高月薪延聘仓栈熟手，许下安家银与年节假；{living_diff}",
+      "func": "受聘"
+    },
+    "brief_cue": "写老练货栈手与邻埠商行谈定月薪、携家再迁的场面，呈现靠多年口碑换来的一份体面差事与新生活"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "warx_conscription_lot",
+    "category": "war",
+    "legal_domain": "other",
+    "legal_mode": "male_or_institution",
+    "title": "抽丁签中签入伍",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      18,
+      38
+    ],
+    "once": true,
+    "priority": "high",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": [
+      "military"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "requires": {
+      "gender": [
+        "male"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ],
+      "tags_none": [
+        "conscripted"
+      ],
+      "health_none": [
+        "missing_leg",
+        "missing_arm",
+        "blind_one_eye"
+      ],
+      "macro": {
+        "player_war_active": true
+      }
+    },
+    "variants": [],
+    "weight": {
+      "base": 28,
+      "modifiers": [
+        {
+          "cond": "war_player_dead >= 2000",
+          "mul": 1.4
+        },
+        {
+          "cond": "law_present:law_mass_conscription",
+          "mul": 1.5
+        }
+      ]
+    },
+    "effects": {
+      "add_tags": [
+        "conscripted"
+      ],
+      "set_role_kind": "soldier",
+      "savings_mhc_delta": -0.3,
+      "sol_temp_delta": -0.6,
+      "temp_years": 3,
+      "mark_note": "{year}年抽丁签中签应征，领粗布军装离{cur_place}入营"
+    },
+    "node_template": {
+      "role": "新征壮丁",
+      "event": "战事吃紧，保长捧着签筒进了祠堂；{age}岁的他抽中红签，第二日就去乡公所按了手印，领下一身粗布军装，把积下的几串工钱塞给母亲，随着征召的队伍离了{cur_place}。",
+      "link": "{war_summary}；{year}年征兵告示贴到乡里，抽丁签定去留，中签者限期入伍；{living_diff}",
+      "func": "征兵"
+    },
+    "brief_cue": "写祠堂签筒、红签与辞家时塞给母亲的工钱，呈现普通青年被征入伍时的仓促、牵挂和复杂心绪"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "warx_homefront_ration",
+    "category": "war",
+    "legal_domain": "other",
+    "legal_mode": "universal",
+    "title": "战时粮价腾贵，老人改吃杂粮",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      65,
+      85
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": [
+      "retired",
+      "home"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "requires": {
+      "macro": {
+        "player_war_active": true
+      }
+    },
+    "variants": [],
+    "weight": {
+      "base": 26,
+      "modifiers": [
+        {
+          "cond": "war_player_dead >= 2000",
+          "mul": 1.3
+        },
+        {
+          "cond": "inflation >= 4",
+          "mul": 1.3
+        }
+      ]
+    },
+    "effects": {
+      "savings_mhc_delta": -0.5,
+      "sol_temp_delta": -0.4,
+      "temp_years": 2,
+      "mark_note": "{year}年战时粮价腾贵，改以杂粮红薯度日，把坛底积蓄细细盘算"
+    },
+    "node_template": {
+      "role": "城中老人",
+      "event": "战事一起，城里米价三个月涨了三成，杂粮铺前天天排长队；{age}岁的老人把白米换成红薯、南瓜与杂粮，咸菜切得细细的，灶上一顿饭也要算了又算。",
+      "link": "{war_summary}；{year}年城里粮价腾贵，杂粮铺前排队的人一日多过一日；{living_diff}",
+      "func": "后方"
+    },
+    "brief_cue": "写战时米价飞涨、杂粮铺前的长队与老人细算灶上口粮的日常，呈现后方人家共渡时艰的克制"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "warx_widow_pension",
+    "category": "war",
+    "legal_domain": "family",
+    "legal_mode": "mediated",
+    "title": "丈夫阵亡，携子请领恤米",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [
+      35,
+      49
+    ],
+    "once": true,
+    "priority": "high",
+    "tone": "setback",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "married",
+      "parent",
+      "widowed"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "marital_status_in": [
+        "married"
+      ],
+      "has_children": true,
+      "legal_status_in": [
+        "free",
+        "freed"
+      ],
+      "macro": {
+        "player_war_active": true
+      }
+    },
+    "variants": [],
+    "weight": {
+      "base": 30,
+      "modifiers": [
+        {
+          "cond": "war_player_dead >= 1000",
+          "mul": 1.3
+        }
+      ]
+    },
+    "effects": {
+      "set_married": false,
+      "set_marital_status": "widowed",
+      "add_tags": [
+        "widowed"
+      ],
+      "set_work_status": "family",
+      "savings_mhc_delta": -0.5,
+      "sol_perm_delta": -0.2,
+      "mark_note": "{year}年丈夫阵亡，由族老作保请领恤米，并接浆洗缝补活计撑持家计"
+    },
+    "node_template": {
+      "role": "新寡妇人",
+      "event": "阵亡讣告送到家，{age}岁的她抱着孩子听完保长念完名册，第二日请族老作保到乡公所递上抚恤呈子；头一笔恤米由族老代领，她则在巷口接些浆洗缝补的活计，把日子一寸寸撑起来。",
+      "link": "{war_summary}；{year}年乡里设局登记阵亡遗属，恤米按季核发，遗属呈请须有保人；{living_diff}",
+      "func": "守家"
+    },
+    "brief_cue": "写阵亡讣告、族老作保递呈与巷口浆洗缝补，呈现新寡妇人既受礼法约束又撑起家计的坚韧"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "warx_refugee_shelter",
+    "category": "war",
+    "legal_domain": "migration",
+    "legal_mode": "universal",
+    "title": "战火逼近，举家投亲暂避",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [
+      50,
+      72
+    ],
+    "once": true,
+    "priority": "high",
+    "tone": "setback",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "requires": {
+      "macro": {
+        "player_war_active": true
+      }
+    },
+    "variants": [],
+    "weight": {
+      "base": 30,
+      "modifiers": [
+        {
+          "cond": "war_player_dead >= 2000",
+          "mul": 1.4
+        }
+      ]
+    },
+    "effects": {
+      "home_tenure_set": "kin",
+      "savings_mhc_delta": -0.6,
+      "sol_temp_delta": -0.5,
+      "temp_years": 2,
+      "add_tags": [
+        "war_refugee"
+      ],
+      "mark_note": "{year}年战火逼近，锁旧屋携家投奔邻县亲戚，在柴房暂住"
+    },
+    "node_template": {
+      "role": "投亲难民",
+      "event": "战火逼近，炮声一夜近过一夜，保长敲锣催人疏散；{age}岁这年一家人锁了旧屋，背着铺盖、锅灶与半袋米，随同乡往邻县投亲，在亲戚家的柴房里搭起铺位。",
+      "link": "{war_summary}；{year}年兵锋逼近本乡，官道上尽是挑担推车的避难人家；{living_diff}",
+      "func": "避难"
+    },
+    "brief_cue": "写锁门辞屋、背锅带米与柴房搭铺的逃难路，呈现战火逼近时普通人家相互投靠的狼狈与情分"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "warx_veteran_return",
+    "category": "war",
+    "legal_domain": "other",
+    "legal_mode": "male_or_institution",
+    "title": "战事停歇，老兵解甲还乡",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      50,
+      70
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": [
+      "military",
+      "wage"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "requires": {
+      "gender": [
+        "male"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ],
+      "macro": {
+        "player_war_ended": true
+      }
+    },
+    "variants": [],
+    "weight": {
+      "base": 22,
+      "modifiers": [
+        {
+          "cond": "age >= 60",
+          "mul": 1.25
+        }
+      ]
+    },
+    "effects": {
+      "move_to": "hometown",
+      "set_role_kind": "craftsman",
+      "set_work_status": "wage",
+      "home_tenure_set": "kin",
+      "savings_mhc_delta": 0.2,
+      "sol_perm_delta": 0.2,
+      "add_tags": [
+        "veteran"
+      ],
+      "remove_tags": [
+        "conscripted"
+      ],
+      "mark_note": "{year}年战事停歇解甲还乡，凭军中修械手艺在镇上铁匠铺帮工，按日领得工钱"
+    },
+    "node_template": {
+      "role": "退伍老兵",
+      "event": "战事停歇，{age}岁的他领了退伍凭条与最后一份饷银，搭车回到{home_place}；靠着军中学来的修械、钉掌手艺，在镇口铁匠铺搭了手，工钱按日结算，虽不宽裕，晚间终能睡在自家老屋的土炕上。",
+      "link": "{war_summary}；{year}年战事止息，各地设站遣散兵勇，凭条发还饷银；{living_diff}",
+      "func": "还乡"
+    },
+    "brief_cue": "写领退伍凭条、搭车回籍与在铁匠铺重拾手艺的细节，呈现老兵卸甲后凭军中所学重新安顿生活的暖意"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "warx_woman_munitions",
+    "category": "war",
+    "legal_domain": "labor",
+    "legal_mode": "independent",
+    "title": "军需被服厂招女工，计件领薪",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      25,
+      34
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [
+      "wage_work"
+    ],
+    "work_context": [
+      "wage",
+      "factory"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ],
+      "macro": {
+        "player_war_active": true
+      }
+    },
+    "variants": [],
+    "weight": {
+      "base": 24,
+      "modifiers": [
+        {
+          "cond": "war_player_dead >= 2000",
+          "mul": 1.3
+        },
+        {
+          "cond": "is_literate",
+          "mul": 1.1
+        }
+      ]
+    },
+    "effects": {
+      "set_work_status": "wage",
+      "set_role_kind": "light_job",
+      "add_tags": [
+        "war_worker"
+      ],
+      "savings_mhc_delta": 0.5,
+      "sol_perm_delta": 0.2,
+      "mark_note": "{year}年应募入城里被服厂做计件女工，按件领薪，按月把工钱带回家"
+    },
+    "node_template": {
+      "role": "被服厂女工",
+      "event": "前线要的军衣被服一车车催，城里的被服厂贴出招工告示；{age}岁的她凭在绣坊练出的针脚应了工，领了工牌与计件筹子，白日缝衣、傍晚交件，头一回把工钱按月交到家里，也添了自己的体己。",
+      "link": "{war_summary}；{year}年城里被服厂昼夜赶工，按件计酬招女工，熟手月得工钱可抵家中半月米粮；{living_diff}",
+      "func": "女工"
+    },
+    "brief_cue": "写招工告示、工牌计件筹与交件领薪的忙碌，呈现战时女工靠针线活挣得工钱的自主与辛劳"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "warx_labor_requisition",
+    "category": "war",
+    "legal_domain": "labor",
+    "legal_mode": "male_or_institution",
+    "title": "被征民夫，修路运粮",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [
+      35,
+      52
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "setback",
+    "capabilities": [],
+    "work_context": [
+      "field",
+      "family"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "requires": {
+      "gender": [
+        "male"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ],
+      "macro": {
+        "player_war_active": true
+      }
+    },
+    "variants": [],
+    "weight": {
+      "base": 24,
+      "modifiers": [
+        {
+          "cond": "war_player_dead >= 2000",
+          "mul": 1.3
+        }
+      ]
+    },
+    "effects": {
+      "add_tags": [
+        "war_laborer"
+      ],
+      "savings_mhc_delta": -0.5,
+      "sol_temp_delta": -0.6,
+      "temp_years": 2,
+      "mark_note": "{year}年应征民夫修路运粮，自带口粮草鞋，家中农活只得托老小邻里"
+    },
+    "node_template": {
+      "role": "征发民夫",
+      "event": "战事急需修路运粮，乡里按丁抽夫；{age}岁的他带上自家扁担和两双草鞋，随民夫队去修运粮道，日头晒、雨水淋，夜里睡在祠堂稻草铺上，家中几亩薄田只靠老小抢种。",
+      "link": "{war_summary}；{year}年军前征发民夫修路运粮，按丁出工，口粮自带，工钱分文未见；{living_diff}",
+      "func": "民夫"
+    },
+    "brief_cue": "写按丁抽夫、自带扁担草鞋上路与祠堂稻草铺的苦役，呈现战时普通农家被征发后的劳力吃紧与无奈"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "warx_youth_school_evac",
+    "category": "war",
+    "legal_domain": "education",
+    "legal_mode": "universal",
+    "title": "战时学堂疏散，随班借读",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      14,
+      17
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "student"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "child"
+    ],
+    "requires": {
+      "work_status_in": [
+        "child",
+        "student"
+      ],
+      "macro": {
+        "player_war_active": true
+      }
+    },
+    "variants": [],
+    "weight": {
+      "base": 24,
+      "modifiers": [
+        {
+          "cond": "war_player_dead >= 1000",
+          "mul": 1.2
+        }
+      ]
+    },
+    "effects": {
+      "set_work_status": "student",
+      "savings_mhc_delta": -0.2,
+      "mark_note": "{year}年战事逼近，随学堂疏散至乡间祠堂借读，课余帮农家挑水劈柴"
+    },
+    "node_template": {
+      "role": "借读学生",
+      "event": "战事一起，城里的学堂停了课，先生带着一班学生往乡下疏散；{age}岁的少年背着课本和一小袋米随行，在祠堂里借读，傍晚帮借住的农家挑水劈柴，等着城里复课的消息。",
+      "link": "{war_summary}；{year}年城中学校奉令疏散，师生分批迁往乡间祠堂借读；{living_diff}",
+      "func": "借读"
+    },
+    "brief_cue": "写师生背着课本疏散、在祠堂借读与傍晚帮农家挑水的日子，呈现战火逼近时少年求学的坚持与不安"
+  }
+]

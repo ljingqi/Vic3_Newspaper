@@ -19,6 +19,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 import journal as J
+import legal_status as LS
 import peer_events as PEV
 import prompt_engine as PE
 import style
@@ -2592,6 +2593,21 @@ def person_of(camp):
     }
     person.update(_assimilation(camp, person))
     person.update(_compute_peer_trajectory(camp, person))
+    # 初始法权身份（与状态机同源）：仅作人物小传/约稿的事实起点；未成年人按出生年法况判定。
+    try:
+        laws0 = set((camp["facts"].get(birth_year) or {}).get("laws") or ())
+        wl0 = LS.women_law_key(laws0)
+        ident0 = LS.initial_identity(laws0, wl0, gender=gender,
+                                     pop_type=person.get("pop_type") or "",
+                                     is_newborn=True)
+        person.update(ident0)
+        person["women_law"] = wl0
+        person["slavery_mode"] = LS.slavery_mode(laws0)
+        person["initial_capabilities"] = LS.capabilities_for(
+            ident0, wl0, gender=gender, marital_status="unmarried", children=0)
+    except Exception as exc:
+        J.log(f"同龄人初始法权身份构建失败({folder}): {exc!r}")
+        person["_legal_error"] = repr(exc)
     # 接入生命事件库与逐年状态机模拟（借鉴 1in8b.life）
     try:
         bm = bio_mode_of(camp, person)
@@ -2627,8 +2643,15 @@ def person_of(camp):
             person["health_flags"] = sim.get("health_flags") or []
             if sim.get("final_tier"):
                 person["tier_end"] = sim["final_tier"]
-    except Exception:
-        pass
+            person["legal_transitions"] = sim.get("legal_transitions") or {}
+            person["final_legal_status"] = sim.get("final_legal_status")
+            person["final_savings_mhc"] = sim.get("final_savings_mhc")
+            person["final_home_tenure"] = sim.get("final_home_tenure")
+            person["final_guardian_kind"] = sim.get("final_guardian_kind")
+            person["final_capabilities"] = sim.get("final_capabilities")
+    except Exception as exc:
+        J.log(f"同龄人状态机模拟失败({folder}): {exc!r}")
+        person["_sim_error"] = repr(exc)
     return person
 
 
@@ -2961,7 +2984,7 @@ def _peer_synth_goods(sol, tech_keys):
     except Exception:
         tbl = {}
     anchors = tbl.get("anchors") or [4, 8, 12, 16, 20]
-    per_ae = tbl.get("per_ae_month") or {}
+    per_ae = tbl.get("per_ae") or {}
     caps = tbl.get("cap_month") or {}
     if not per_ae:
         return [
@@ -3048,6 +3071,31 @@ def _peer_living_at(camp, person, year, state_override=None):
         m = re.match(r"^-\s*(衣着|灶火|饭食|居所|出行)：(.+)$", ln.strip())
         if m:
             parsed[m.group(1)] = m.group(2).rstrip("。")
+    # 居住/出行事实门控：状态机未给自有庭院 + 仆役，就不能沿用高 SoL 风味里的宅邸/仆役/马。
+    # 只有 home_tenure=="owned_courtyard" 且 servant_count>=1 才保留原高 SoL 居所；出行只在
+    # 自有宅院/小店且确有牲畜时才保留“骑马/坐车”风味，否则写成与住居相符的实际出行。
+    if st and ("home_tenure" in st or "legal_status" in st):
+        ht = st.get("home_tenure") or "kin"
+        has_courtyard = (ht == "owned_courtyard" and int(st.get("servant_count") or 0) >= 1)
+        has_own_ride = (ht in ("owned_courtyard", "owned_small") and int(st.get("livestock") or 0) >= 1)
+        if not has_courtyard:
+            home_txt = {
+                "kin": "与父母同住旧家屋",
+                "spouse_family": "随夫家住进夫家屋舍",
+                "rented": "租住城郊一间窄屋",
+                "employer": "寄住雇主家偏房",
+                "owned_small": "守着自家小铺后屋",
+                "owned_courtyard": "住在自家庭院",
+            }.get(ht, "与家人同住旧屋")
+            place = st.get("place") or rn or ""
+            parsed["居所"] = (f"{home_txt}，在{place}" if place else home_txt)
+        if not has_own_ride:
+            if st.get("place_kind") == "colony":
+                parsed["出行"] = "出入靠双脚，远路搭移民车队或便船"
+            elif (f.get("has_tram") and tier_b >= 3):
+                parsed["出行"] = "近路步行，远路搭电车或公共马车"
+            else:
+                parsed["出行"] = "近处步行，远路搭渡船或乡邻的牛车"
     return parsed
 
 
@@ -3128,6 +3176,24 @@ def _compute_peer_trajectory(camp, person):
     birth_sol = (float(person["sol"])
                  if isinstance(person.get("sol"), (int, float))
                  else round(avg0 * _TIER_FACTOR[start_tier], 1))
+    # 自动阶级跨越必须以出生年的法权身份与能力为前提：
+    # 受监护/在册奴籍/农奴（无工资工作权）不自动升职置产；只有自由身且具备工资工作权者进入自动轨道，
+    # 其余人的职业与阶层变化交给事件库（事件自身再带能力门与账本/年龄约束）。
+    _gender = person.get("gender") or "male"
+    _laws0 = set((camp["facts"].get(fy) or {}).get("laws") or ())
+    _wl0 = LS.women_law_key(_laws0)
+    try:
+        _ident0 = LS.initial_identity(_laws0, _wl0, gender=_gender,
+                                      pop_type=person.get("pop_type") or "",
+                                      is_newborn=True)
+        _caps0 = LS.capabilities_for(_ident0, _wl0, gender=_gender,
+                                     marital_status="unmarried", children=0)
+    except Exception as exc:
+        J.log(f"同龄人自动跨越法权判定失败: {exc!r}")
+        _ident0 = {"legal_status": "free"}
+        _caps0 = {}
+    allow_auto = (_ident0.get("legal_status") in ("free", "freed")
+                  and bool(_caps0.get("wage_work")))
 
     # 预收集玩家参战年份与本州疫情年份
     war_years = set()
@@ -3187,14 +3253,18 @@ def _compute_peer_trajectory(camp, person):
                     start_tier == "middle" and avg_y >= 18.0):
                 up_score += 1
 
-            if start_tier == "lower" and age >= up_min_age_lm and up_score >= 3:
+            if allow_auto and start_tier == "lower" and age >= up_min_age_lm and up_score >= 3:
                 ptypes = _TIER_UP_POP_TYPES[("lower", "middle")]
+                if _gender == "female":
+                    ptypes = tuple(p for p in ptypes if p in ("machinists", "clerks", "shopkeepers", "engineers"))
+                if not ptypes:
+                    ptypes = ("clerks",) if _caps0.get("wage_work") else ()
                 new_pt = ptypes[seed % len(ptypes)]
                 new_role = J.POP_TYPE_NAMES.get(new_pt, new_pt)
                 new_wp = _pick_workplace_for_pop_type(camp, person, new_pt, y, seed)
-                reason = ("受惠于国民生活改善与教育普及，凭技艺与积蓄站稳脚跟"
+                reason = ("受惠于国民生活改善与教育普及，凭技艺与勤勉站稳脚跟"
                           if (has_school or lit_ok)
-                          else "乘实业扩张与市景走高之势，凭手艺与积蓄站稳脚跟")
+                          else "乘实业扩张与市景走高之势，凭手艺与勤勉站稳脚跟")
                 mobility = {
                     "year": y, "age": age, "direction": "up",
                     "from_tier": "lower", "to_tier": "middle",
@@ -3202,12 +3272,18 @@ def _compute_peer_trajectory(camp, person):
                     "workplace": new_wp, "reason": reason,
                 }
                 break
-            if start_tier == "middle" and age >= up_min_age_mu and up_score >= 4 and avg_y >= 16.0:
+            if allow_auto and start_tier == "middle" and age >= up_min_age_mu and up_score >= 4 and avg_y >= 16.0:
                 ptypes = _TIER_UP_POP_TYPES[("middle", "upper")]
+                if _gender == "female":
+                    ptypes = tuple(p for p in ptypes
+                                   if p == "capitalists" or (p == "officers" and _caps0.get("office"))
+                                   or (p == "aristocrats" and (_caps0.get("gentry") or _caps0.get("office"))))
+                if not ptypes:
+                    ptypes = ("capitalists",) if _caps0.get("finance") else ()
                 new_pt = ptypes[seed % len(ptypes)]
                 new_role = J.POP_TYPE_NAMES.get(new_pt, new_pt)
                 new_wp = _pick_workplace_for_pop_type(camp, person, new_pt, y, seed)
-                reason = "乘实业兴起与经济扩张之势，积资入股跻身地方上层"
+                reason = "乘实业兴起与经济扩张之势，经营有成而跻身地方上层"
                 mobility = {
                     "year": y, "age": age, "direction": "up",
                     "from_tier": "middle", "to_tier": "upper",
@@ -3217,13 +3293,17 @@ def _compute_peer_trajectory(camp, person):
                 break
 
             # 2) 向下跌落
-            if start_tier == "upper":
+            if allow_auto and start_tier == "upper":
                 regime_hit = bool(laws_y & {
                     "law_council_republic", "law_collectivized_agriculture",
                     "law_command_economy",
                 })
                 if regime_hit or sol_ratio <= 0.85 or (y in war_years and y in epi_years):
                     ptypes = _TIER_DOWN_POP_TYPES[("upper", "middle")]
+                    if _gender == "female" and not _caps0.get("office"):
+                        ptypes = tuple(p for p in ptypes if p != "bureaucrats")
+                    if not ptypes:
+                        ptypes = ("shopkeepers",) if _caps0.get("property") else ()
                     new_pt = ptypes[seed % len(ptypes)]
                     new_role = J.POP_TYPE_NAMES.get(new_pt, new_pt)
                     new_wp = _pick_workplace_for_pop_type(camp, person, new_pt, y, seed)
@@ -3236,7 +3316,7 @@ def _compute_peer_trajectory(camp, person):
                         "workplace": new_wp, "reason": reason,
                     }
                     break
-            elif start_tier == "middle":
+            elif allow_auto and start_tier == "middle":
                 if sol_ratio <= 0.85 or (y in war_years and y in epi_years):
                     ptypes = _TIER_DOWN_POP_TYPES[("middle", "lower")]
                     new_pt = ptypes[seed % len(ptypes)]
@@ -3306,7 +3386,7 @@ def _compute_peer_trajectory(camp, person):
 
 
 def life_nodes(camp, person, bio_mode=None):
-    """人生关键节点表: 6—12 行, 依阶层与实际史事生成, 严格不越过封档时间红线。"""
+    """人生关键节点表: 通常 8—16 行；婚育/法权/账本以状态机为唯一事实源，不越过封档时间红线。"""
     fy = person["birth_year"]
     end = camp["end"]
     mode = bio_mode or bio_mode_of(camp, person)
@@ -3366,6 +3446,20 @@ def life_nodes(camp, person, bio_mode=None):
         camp, person, pop_type or "laborers", fy, int(person.get("seed") or 0))
 
     sby = person.get("state_by_year") or {}
+    st0 = sby.get(fy) or {}
+    ls0 = st0.get("legal_status") or person.get("legal_status") or "free"
+    parent_mode0 = st0.get("parent_enslaved_mode") or person.get("parent_enslaved_mode")
+    hh_bond0 = bool(st0.get("household_debt_bonded") if "household_debt_bonded" in st0
+                    else person.get("household_debt_bonded"))
+    father_label = "债奴" if parent_mode0 == "debt" else person["father_job"]
+    if parent_mode0 == "debt" and ls0 == "free":
+        base_role = "债奴子女"
+    elif ls0 == "serf":
+        base_role = "农奴"
+    elif ls0 == "free" and pop_type == "slaves":
+        base_role = "自由民"
+    else:
+        base_role = J.POP_TYPE_NAMES.get(pop_type, person["father_job"])
 
     def place_at(age):
         st = sby.get(fy + age)
@@ -3387,18 +3481,30 @@ def life_nodes(camp, person, bio_mode=None):
             return mob["workplace"]
         return base_wp
 
+    if parent_mode0 == "debt" and ls0 == "free":
+        birth_ev = (f"出生在{person['place']}的债奴人家，父亲在{base_wp}做{father_label}抵债，"
+                    f"家中排行第{person['rank_in_family']}；依现行法，父辈债役不及子女，她生而自由，家中债契仍在")
+    elif ls0 == "enslaved":
+        birth_ev = (f"出生在{person['place']}的奴籍人家，父亲在{base_wp}做{father_label}，"
+                    f"家中排行第{person['rank_in_family']}；依现行法，身份随父母，生而为奴")
+    elif ls0 == "serf":
+        birth_ev = (f"出生在{person['place']}的农奴人家，父亲在{base_wp}做{father_label}，"
+                    f"家中排行第{person['rank_in_family']}；依现行法，身份附着于土地")
+    else:
+        birth_ev = (f"出生在{person['place']}的{person['father_job']}人家，父在{base_wp}谋生，"
+                    f"家中排行第{person['rank_in_family']}")
     add(0, person["place"], "初生",
-        f"出生在{person['place']}的{person['father_job']}人家，父在{base_wp}谋生，家中排行第{person['rank_in_family']}",
+        birth_ev,
         f"当年全国人口 {_fmt_pop(camp['first']['pop'])}；{living_at(0, initial=True)}",
         "family_interview", "立人物")
 
     if mode == "short":
-        if tier == "upper":
+        if tier == "upper" and ls0 in ("free", "freed"):
             child_ev = f"随父母居于{person['place']}府邸，家中账目与家产由管事与父亲打理"
-        elif tier == "middle":
+        elif tier == "middle" and ls0 in ("free", "freed"):
             child_ev = f"在{person['place']}的书案与铺面间长大，耳濡目染父辈在{base_wp}做{person['father_job']}的营生"
         else:
-            child_ev = f"在{person['place']}的街巷间长大，家里靠父亲在{base_wp}做{person['father_job']}过活，{_goods_line(person)}"
+            child_ev = f"在{person['place']}的街巷间长大，家里靠父亲在{base_wp}做{father_label}过活，{_goods_line(person)}"
         add(min(2, max_age), person["place"], "幼童",
             child_ev,
             f"全家 {person['children_count']} 个孩子，恩格尔系数 {person['engel'] or '—'}",
@@ -3421,41 +3527,47 @@ def life_nodes(camp, person, bio_mode=None):
             f"家庭识字率 {_pct_text(person['literacy'], 2)}",
             "literacy_pct", "转身份")
     else:
-        add(9, base_wp, "童工",
-            f"到{base_wp}帮工，工钱按日结算",
+        caps0 = st0.get("capabilities") or person.get("initial_capabilities") or {}
+        if ls0 == "enslaved":
+            child_ev = f"在{base_wp}随父母做零活，所得归主家，家中 {person['children_count']} 个孩子早早分担生计"
+            child_role = "奴籍孩童"
+        elif ls0 == "serf":
+            child_ev = f"在{base_wp}随父母做农活与家务，尚无独立工钱；家中 {person['children_count']} 个孩子"
+            child_role = "农奴孩童"
+        elif person.get("gender") == "female" and not caps0.get("wage_work"):
+            child_ev = (f"在{base_wp}帮父母做家务、送饭、看弟妹，学着插秧与炊煮；"
+                        f"家中 {person['children_count']} 个孩子，早早分担生计")
+            child_role = "家中帮手"
+        else:
+            child_ev = f"到{base_wp}帮工，工钱按日结算；家中 {person['children_count']} 个孩子，早早分担生计"
+            child_role = "童工"
+        add(9, base_wp, child_role, child_ev,
             f"家中 {person['children_count']} 个孩子，早早分担生计",
             "education_law", "立人物")
 
-    if tier == "upper":
+    st15 = sby.get(fy + 15) or {}
+    ls15 = st15.get("legal_status") or ls0
+    caps15 = st15.get("capabilities") or st0.get("capabilities") or person.get("initial_capabilities") or {}
+    if ls15 == "enslaved":
+        youth_ev = (f"在{base_wp}随父母做债役零活，工钱抵债，尚无独立工钱"
+                    if st15.get("enslaved_mode") == "debt"
+                    else f"在{base_wp}随父母做工，所得归主家，尚无独立工钱")
+    elif ls15 == "serf":
+        youth_ev = f"在{base_wp}随父母做农活，尚无独立工钱"
+    elif person.get("gender") == "female" and not caps15.get("wage_work"):
+        youth_ev = (f"在{base_wp}帮父母做家务、送饭、看弟妹，学着插秧与炊煮，尚无独立工钱"
+                    if not caps15.get("property")
+                    else f"在{base_wp}帮父母照看农事与账目，学着理账，尚无独立工钱")
+    elif tier == "upper" and ls15 in ("free", "freed"):
         youth_ev = f"开始接手家族在{person['place']}{base_wp}的产业事务或军政历练"
     elif tier == "middle":
         youth_ev = f"在{person['place']}的{base_wp}{_job_verb(pop_type)}{base_role}，初次独立领薪"
     else:
         youth_ev = f"在{person['place']}的{base_wp}做{base_role}，第一次自己领工钱"
-    add(15, person["place"], base_role,
+    add(15, person["place"], role_at(15),
         youth_ev,
         living_at(15),
         "professions", "转身份")
-
-    if tier == "upper":
-        spouse_desc = "门当户对的同教人家"
-    elif tier == "middle":
-        spouse_desc = "同教的商贾或职员人家"
-    else:
-        spouse_desc = "同教的寻常人家"
-    add(22, place_at(22), "丈夫" if person["gender"] == "male" else "妻子",
-        f"与{spouse_desc}结亲，另立门户",
-        f"当年全国出生率 {rate_at(22, 'birth_rate') or '—'}%，"
-        f"死亡率 {rate_at(22, 'death_rate') or '—'}%",
-        "birth_rate_pct", "转身份")
-
-    birth_mille = ""
-    if isinstance(rate_at(26, "birth_rate"), (int, float)):
-        birth_mille = f"，每千人约 {rate_at(26, 'birth_rate') * 10:.0f} 人"
-    add(26, place_at(26), "父亲" if person["gender"] == "male" else "母亲",
-        "长子或长女出生，家计添了一副碗筷",
-        f"当年全国出生率 {rate_at(26, 'birth_rate') or '—'}%{birth_mille}",
-        "children_count", "压时代")
 
     if mob and mob["age"] <= max_age:
         f_zh = _TIER_ZH[mob["from_tier"]]
@@ -3532,7 +3644,7 @@ def life_nodes(camp, person, bio_mode=None):
                 living_at(47),
                 "hazard_excess_pct", "收束")
         add(60, place_at(60), "祖母" if person["gender"] == "female" else "祖父",
-            "年届花甲，与子女同住或守着旧宅过日子",
+            "年届花甲，与子女同住或守着旧家屋过日子",
             living_at(60),
             "sol", "收束")
         add(person["death_age"], place_at(person["death_age"]), "终老",
@@ -3559,18 +3671,20 @@ def life_nodes(camp, person, bio_mode=None):
             if n.get("source") == "laws" and "law" in fired_cats:
                 continue
             clean_skel.append(n)
-        cap = 4 if mode == "short" else (14 if (limit - fy + 1) >= 30 else 12)
+        cap = 4 if mode == "short" else (16 if (limit - fy + 1) >= 25 else 12)
         return PEV.merge_skeleton_and_events(clean_skel, fired, fy, limit, max_nodes=cap)
 
     # 无事件库命中时的兜底去重（含错峰保护）
     by_year = {}
     for n in nodes:
+        if n.get("source") in ("birth_rate_pct", "children_count"):
+            continue
         old = by_year.get(n["year"])
         if old is None or n["func"] in ("阶级跨越", "压时代", "收尾", "收束"):
             if old is not None and old["func"] == "阶级跨越" and n["func"] != "收尾":
                 continue
             by_year[n["year"]] = n
-    return sorted(by_year.values(), key=lambda n: n["year"])[:12]
+    return sorted(by_year.values(), key=lambda n: n["year"])[:16]
 
 
 def bio_person_block(camp, person, bio_mode=None):
@@ -3583,6 +3697,23 @@ def bio_person_block(camp, person, bio_mode=None):
     t_start = _TIER_ZH.get(person.get("tier_start") or "lower", "下层")
     t_end = _TIER_ZH.get(person.get("tier_end") or "lower", t_start)
     end_ref_y = min(camp["end"], person["death_year"])
+    final_st = (person.get("state_by_year") or {}).get(end_ref_y) or {}
+    birth_st = (person.get("state_by_year") or {}).get(person["birth_year"]) or {}
+    ident0 = {
+        "legal_status": birth_st.get("legal_status") or person.get("legal_status") or "free",
+        "enslaved_mode": birth_st.get("enslaved_mode") or person.get("enslaved_mode"),
+        "ever_enslaved": birth_st.get("ever_enslaved", person.get("ever_enslaved", False)),
+        "freed_year": birth_st.get("freed_year") or person.get("freed_year"),
+        "freed_from": birth_st.get("freed_from") or person.get("freed_from") or "",
+        "household_debt_bonded": birth_st.get("household_debt_bonded", person.get("household_debt_bonded", False)),
+        "parent_enslaved_mode": birth_st.get("parent_enslaved_mode") or person.get("parent_enslaved_mode"),
+        "legal_origin": birth_st.get("legal_origin") or person.get("legal_origin") or "freeborn",
+        "serf_freed_year": birth_st.get("serf_freed_year") or person.get("serf_freed_year"),
+    }
+    wl0 = birth_st.get("women_law") or person.get("women_law") or LS.women_law_key(
+        set((camp["facts"].get(person["birth_year"]) or {}).get("laws") or ()))
+    work_status = birth_st.get("work_status") or "child"
+    home_tenure = birth_st.get("home_tenure") or "kin"
     birth_life = _peer_living_at(camp, person, person["birth_year"])
     end_life = _peer_living_at(camp, person, end_ref_y)
     birth_desc = _peer_life_summary(birth_life, ("衣着", "饭食", "居所", "出行"), max_items=3)
@@ -3592,7 +3723,6 @@ def bio_person_block(camp, person, bio_mode=None):
     has_ev_tier = any(e.get("tier_shifted") for e in (person.get("fired_events") or []))
     mob = person.get("mobility")
     if has_ev_tier:
-        final_st = (person.get("state_by_year") or {}).get(end_ref_y) or {}
         final_role = final_st.get("role") or person.get("father_job") or ""
         final_place = final_st.get("place") or person.get("place") or ""
         traj_line = (
@@ -3614,15 +3744,79 @@ def bio_person_block(camp, person, bio_mode=None):
             f"阶层与日常变迁：终身属{t_start}，随国势浮沉，"
             f"至{end_ref_y}年家境{end_band}，{end_diff}"
         )
+    father_status = "债奴" if ident0.get("parent_enslaved_mode") == "debt" and ident0.get("legal_status") == "free" else person["father_job"]
+    father_note = ""
+    if ident0.get("parent_enslaved_mode") == "debt" and ident0.get("legal_status") == "free":
+        father_note = "；父为在册债奴，家中债役在身；依现行法，债奴子女不世袭，本人本生而自由"
+    elif ident0.get("legal_status") == "enslaved":
+        father_note = f"；本人奴籍（{PEV._slavery_mode_label(camp['facts'].get(person['birth_year']) or {}, ident0)}），身份自出生取得"
+    elif ident0.get("legal_status") == "serf":
+        father_note = "；本人农奴身份附着于土地"
     lines = [
         f"{title}" + (f"（{change}）" if change else ""),
         f"姓名：{person['name']}（{person['gender_zh']}，{person['birth_year']} 年生，"
         f"生于{person['state'] or '—'}的{person['place']}，家中排行第{person['rank_in_family']}）",
-        f"家世：父为{person['father_job']}，{'供职于' if person['father_job'] in ('教士', '官僚', '军官', '学者') else '受雇于'}"
-        f"{person['workplace'] or '本地产业'}；"
+        f"家世：父为{father_status}，在{person['workplace'] or '本地产业'}谋生{father_note}；"
         f"全家 {person['children_count']} 个孩子；家庭识字率 {_pct_text(person['literacy'], 2)}；"
         f"出身家境{birth_band}（{t_start}）；恩格尔系数 {person['engel'] or '—'}",
     ]
+    # 法权、妇女法、账本、住居、工作状态：全部取自状态机逐年事实，不再由 tier 反推宅邸/仆役/马。
+    wp0 = LS.women_profile(wl0) or {}
+    g_kind = birth_st.get("guardian_kind") or "self"
+    cap_labels = {
+        "property": "以自己名义置产", "contract": "立约", "wage_work": "受雇领薪",
+        "field_work": "下田", "family_field_work": "帮家庭农活", "vote": "投票",
+        "independent_move": "独立迁徙", "office": "任公职", "gentry": "取得士绅身份",
+        "finance": "借贷理财",
+    }
+    caps0 = birth_st.get("capabilities") or person.get("initial_capabilities") or {}
+    allowed_caps = [zh for k, zh in cap_labels.items() if caps0.get(k)]
+    cap_txt = "、".join(allowed_caps) if allowed_caps else "无独立置产、立约、领薪或迁徙能力"
+    legal_bits = [
+        f"法权身份：{LS.status_label(ident0.get('legal_status') or 'free')}"
+        + (f"（父亲为在册债奴；家中债契在身，本人不具奴籍）"
+           if ident0.get("parent_enslaved_mode") == "debt" and ident0.get("legal_status") == "free" else ""),
+        f"妇女法：{wp0.get('name') or wl0}；监护：{PEV._guardian_label({'guardian_kind': g_kind, 'enslaved_mode': ident0.get('enslaved_mode')}) if g_kind != 'self' else '本人'}；可行使：{cap_txt}",
+    ]
+    # 法权转换（只写状态机真实发生的事件）
+    trans_bits = []
+    for ty in sorted((person.get("legal_transitions") or {}), key=lambda x: int(x)):
+        tr = (person.get("legal_transitions") or {})[ty]
+        kind = tr.get("kind") if isinstance(tr, dict) else str(tr)
+        if kind == "debt_household_released":
+            trans_bits.append(f"{ty}年父辈债役解除、家中债契作废（本人本生而自由，身份从未入奴籍）")
+        elif kind == "emancipated":
+            trans_bits.append(f"{ty}年获释，奴籍除名")
+        elif kind == "serf_emancipated":
+            trans_bits.append(f"{ty}年农奴解放，身份转自由")
+        elif kind == "enserfed":
+            trans_bits.append(f"{ty}年沦为农奴")
+        elif kind == "mode_changed":
+            trans_bits.append(f"{ty}年奴役制法律变轨")
+        else:
+            trans_bits.append(f"{ty}年法权状态变更（{kind}）")
+    if trans_bits:
+        legal_bits.append("法权转换：" + "；".join(trans_bits))
+    lines.append("法权与法况：" + "；".join(legal_bits))
+    salary = float(final_st.get("savings_mhc", person.get("final_savings_mhc")) or 0.0)
+    pos_years = int(final_st.get("years_positive_saving") or 0)
+    home_zh = {
+        "kin": "与父母同住旧家屋", "spouse_family": "随夫家居住", "rented": "租屋而居",
+        "employer": "寄住雇主家", "owned_small": "住自家小店后屋", "owned_courtyard": "自有庭院",
+    }.get(home_tenure, "与家人同住旧屋")
+    assets_bits = [f"居住：{home_zh}", f"账本：可支配储蓄 {salary:.1f} 个月家庭消费（正结余年份 {pos_years} 年）"]
+    if home_tenure not in ("owned_small", "owned_courtyard"):
+        assets_bits.append("名下未置房产")
+    if int(final_st.get("servant_count") or 0) > 0:
+        assets_bits.append(f"仆役 {int(final_st.get('servant_count'))} 人")
+    if int(final_st.get("livestock") or 0) > 0:
+        assets_bits.append(f"自养马匹 {int(final_st.get('livestock'))} 头")
+    lines.append("生计与账本：" + "；".join(assets_bits))
+    if final_st:
+        lines.append(f"年末状态：{end_ref_y}年在{final_st.get('place') or person['place']}，"
+                     f"身份{final_st.get('role') or person['father_job']}，"
+                     f"工作状态{final_st.get('work_status') or '—'}，"
+                     f"法权{LS.status_label(final_st.get('legal_status') or 'free')}")
     if birth_desc:
         lines.append(f"早年衣食住行：{birth_desc}")
     lines += [

@@ -1,0 +1,957 @@
+[
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "lawx_debt_child_school",
+    "category": "law",
+    "legal_domain": "education",
+    "legal_mode": "universal",
+    "title": "债户子女的义学名册",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [7, 13],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": ["child"],
+    "asset_context": ["none"],
+    "family_context": ["child"],
+    "requires": {
+      "legal_status_in": ["free", "freed"],
+      "household_debt_bonded": true,
+      "macro": {"any_laws": ["law_public_schools", "law_religious_schools", "law_terakoya"]}
+    },
+    "variants": [],
+    "weight": {"base": 24, "modifiers": [{"cond": "law_present:law_public_schools", "mul": 1.3}]},
+    "effects": {
+      "add_tags": ["debt_child_schooled"],
+      "sol_perm_delta": 0.1,
+      "mark_note": "{year}年债户家的孩子在义学名册上记了名，束脩免了，只自带一块石板"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "新颁的{law_name}给街口义学添了学额，先生挨户点学童。{age}岁的孩子跟着家里大人去报名，大人把债主家的债簿和孩子的户籍纸一并递上；先生看过，在名册上写下“父债在身者，子女自为良民”，免了束脩，只收一块石板钱。孩子坐进最后一排，跟着念了头一句《千字文》。",
+      "link": "{year}年义学在{law_name}下添额；债户子女凭自由身入册，家中仍按月往债主田里出工",
+      "func": "法权"
+    },
+    "brief_cue": "写义学先生查户籍纸、在名册上圈出债户子女的细节，呈现父辈劳役抵债而孩子以自由身坐进学堂的分寸感"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "lawx_school_board_girl",
+    "category": "law",
+    "legal_domain": "education",
+    "legal_mode": "universal",
+    "title": "学堂名册上添了女儿名",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [6, 13],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": ["child"],
+    "asset_context": ["small_savings"],
+    "family_context": ["child"],
+    "requires": {
+      "gender": ["female"],
+      "legal_status_in": ["free", "freed"],
+      "macro": {"any_laws": ["law_public_schools", "law_compulsory_primary_school"]}
+    },
+    "variants": [],
+    "weight": {"base": 22, "modifiers": [{"cond": "law_present:law_compulsory_primary_school", "mul": 1.3}]},
+    "effects": {
+      "add_tags": ["girl_schooled"],
+      "savings_mhc_delta": -0.2,
+      "mark_note": "{year}年{law_name}下学堂添了女童班，家中添了书本与石板开销"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "{law_name}下，镇上公立学堂头一回办起女童班，学董挨户点学龄儿童。{age}岁的女孩被记上名册，母亲却盯着那张要自备石板、课本与半日束脩的单子算了半晌；父亲说识几个字也好，将来替家里记账。开学那日，她背着旧布缝的书袋，和七八个女孩坐到了学堂东厢。",
+      "link": "{year}年{law_name}兴学，女童班添了八张课桌；家中省下半月灯油钱换回石板与字帖",
+      "func": "法权"
+    },
+    "brief_cue": "写母亲攥着学费单盘算、父亲说出识字的好处，呈现女童在公立学堂里争取到半张课桌的慎重与权衡"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "lawx_teen_apprentice_hours",
+    "category": "law",
+    "legal_domain": "labor",
+    "legal_mode": "mediated",
+    "title": "学徒簿上添了年岁",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [14, 17],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": ["shop", "family", "child"],
+    "asset_context": ["none"],
+    "family_context": ["child"],
+    "requires": {
+      "legal_status_in": ["free", "freed"],
+      "macro": {"any_laws": ["law_restricted_child_labor"]}
+    },
+    "variants": [],
+    "weight": {"base": 22},
+    "effects": {
+      "add_tags": ["bound_apprentice"],
+      "sol_perm_delta": 0.1,
+      "mark_note": "{year}年{law_name}下，{age}岁的学徒在簿上记了年岁与工时，掌柜被查过一回"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "靠亲戚作保，{age}岁的少年被送进{cur_place}的布庄当学徒。{law_name}贴出来之后，掌柜在学徒簿上添了年岁、每日工时与夜学时辰；查学的书办来点过名，把两个未满十四的杂役退回家，又把已满十四的学徒改做半日工、半日认字。工钱照旧由家长代领，活计却比从前松了些。",
+      "link": "{year}年{law_name}查验学徒名册，未满十四的杂役退回家中，十四岁以上改做半日工",
+      "func": "生计"
+    },
+    "brief_cue": "写掌柜翻出学徒簿补记年岁、书办逐一点名的场面，呈现限制童工法下少年半工半读、工钱仍归家长的真实安排"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "lawx_print_apprentice_censor",
+    "category": "law",
+    "legal_domain": "labor",
+    "legal_mode": "mediated",
+    "title": "排字房学徒送审校样",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [14, 17],
+    "once": true,
+    "priority": "normal",
+    "tone": "setback",
+    "capabilities": [],
+    "work_context": ["shop", "family"],
+    "asset_context": ["none"],
+    "family_context": ["child"],
+    "requires": {
+      "legal_status_in": ["free", "freed"],
+      "macro": {"any_laws": ["law_censorship"]}
+    },
+    "variants": [],
+    "weight": {"base": 20, "modifiers": [{"cond": "is_literate", "mul": 1.3}]},
+    "effects": {
+      "add_tags": ["print_apprentice"],
+      "sol_temp_delta": -0.2,
+      "temp_years": 1,
+      "mark_note": "{year}年排字房校样被审查公所勾去两栏，学徒白跑一趟，加班钱也没领到"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "依{law_name}，报馆新排的时评要先把校样送到审查公所。{age}岁的排字房学徒抱着字盘和校样，跟着掌柜跑了一趟；回来时，两栏议论米价的文字已被朱笔勾去，纸角批了“缓登”二字。掌柜把饭钱省下来换了一回排字，加班钱也没有发。学徒把废样纸叠好，夜里对着灯认那几个勾掉的句子。",
+      "link": "{year}年{law_name}下，报馆时评被勾去两栏，排字房连夜换稿；学徒的加班钱化作一叠废样纸",
+      "func": "生计"
+    },
+    "brief_cue": "写排字房学徒抱校样跑审查公所、看朱笔勾去两栏的细节，呈现出版物审查下报馆改稿与克扣工钱的生计代价"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "lawx_young_wife_dowry",
+    "category": "law",
+    "legal_domain": "property",
+    "legal_mode": "mediated",
+    "title": "嫁妆箱笼记在夫家名下",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [18, 24],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": ["family", "home"],
+    "asset_context": ["small_savings"],
+    "family_context": ["married"],
+    "requires": {
+      "gender": ["female"],
+      "legal_status_in": ["free", "freed"],
+      "marital_status_in": ["married"],
+      "women_law_in": ["law_no_womens_rights", "law_women_in_the_fields"]
+    },
+    "variants": [],
+    "weight": {"base": 24, "modifiers": [{"cond": "is_married", "mul": 1.2}]},
+    "effects": {
+      "savings_mhc_delta": 0.3,
+      "add_tags": ["dowry_ledger"],
+      "mark_note": "{year}年出嫁的箱笼与压箱银记在夫家账上，她只留下一只自己的小匣"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "新婚第三日，夫家把陪嫁的两只樟木箱笼、一对银镯与压箱的几串铜钱逐一登记。依现行妇法，{age}岁的新妇还不算能独立立契的人，单子上具名的是{guardian}；她看着自己的嫁妆被写进夫家的账册，只把母亲给的一对银耳钉和一本小账折子放进贴身的小匣，心里盘算着日后油盐针线从这里支。",
+      "link": "{year}年新妇的箱笼记入夫家账目，陪嫁折子只剩一只私匣；床头的银耳钉由她自己收着",
+      "func": "家产"
+    },
+    "brief_cue": "写新妇看嫁妆逐件记入夫家账册、悄悄留下私匣与银耳钉的动作，呈现受监护女性在婚产安排里有限的支配与念想"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "lawx_debt_child_contract",
+    "category": "law",
+    "legal_domain": "contract",
+    "legal_mode": "independent",
+    "title": "父债簿上没写我的名字",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [18, 24],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": ["contract", "wage_work"],
+    "work_context": ["wage", "bonded"],
+    "asset_context": ["none", "small_savings"],
+    "family_context": ["unmarried", "married"],
+    "requires": {
+      "legal_status_in": ["free", "freed"],
+      "household_debt_bonded": true
+    },
+    "variants": [],
+    "weight": {"base": 20, "modifiers": [{"cond": "always", "mul": 1.1}]},
+    "effects": {
+      "set_role_kind": "laborer",
+      "savings_mhc_delta": 0.3,
+      "sol_perm_delta": 0.2,
+      "add_tags": ["debt_child_contracted"],
+      "mark_note": "{year}年父辈仍在债主田里抵工，{age}岁的子女以自由身签下自己的雇工契"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "债主家的账房把父辈的欠条摊在桌上，{age}岁的人跟着父亲去对账。账房翻过户籍纸，说这债只追立契的本人，债户的子女是自由身；随后到货栈应募，掌柜验过户籍纸，在雇工契上写下名字、工钱与期限。回家路上，这人把契纸给家里人看，也看见父亲仍旧在债主田里做抵工。",
+      "link": "{year}年债户子女以自由身签下第一张雇工契，月钱归自己收管；父辈的欠条仍压在债主账房",
+      "func": "法权"
+    },
+    "brief_cue": "写账房摊开父债欠条、掌柜验户籍纸另立雇工契的对照，呈现债务奴役只及负债本人、子女以自由身独立签约的法权边界"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "lawx_property_wife_deed",
+    "category": "law",
+    "legal_domain": "property",
+    "legal_mode": "independent",
+    "title": "田契上写了她自己的名字",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [25, 34],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": ["property", "contract"],
+    "work_context": ["family", "field"],
+    "asset_context": ["land", "inheritance"],
+    "family_context": ["married", "unmarried", "widowed"],
+    "requires": {
+      "gender": ["female"],
+      "legal_status_in": ["free", "freed"],
+      "women_law_in": ["law_women_own_property", "law_women_in_the_workplace", "law_womens_suffrage"],
+      "macro": {"any_laws": ["law_women_own_property", "law_women_in_the_workplace", "law_womens_suffrage"]}
+    },
+    "variants": [],
+    "weight": {"base": 22, "modifiers": [{"cond": "law_present:law_women_own_property", "mul": 1.3}]},
+    "effects": {
+      "savings_mhc_delta": 0.3,
+      "sol_perm_delta": 0.1,
+      "add_tags": ["woman_deed"],
+      "mark_note": "{year}年娘家分产，{age}岁的她到田赋房把两亩薄田过户到自己名下"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "娘家分家，把坡上两亩薄田分给{age}岁的女儿。她揣着旧契与分家单去田赋房过户，书办翻出妇法看了又看，最后在田契上写了她的名字，让她自己按了手印。来帮忙的族亲在一旁看着，有人替她高兴，也有人低声说女儿家终究是别家的人。她把新契折好，锁进自己的樟木箱，又从箱底摸出从前的旧镯子看了半晌。",
+      "link": "{year}年娘家分出坡田两亩，田契过户到她本人名下；她头一回以自己名义收租、完税",
+      "func": "家产"
+    },
+    "brief_cue": "写田赋房书办翻妇法、在田契上写她名字的迟疑，呈现有产妇女能独立持有与继承田产、同时仍要面对族亲闲话的处境"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "lawx_widow_wage_earner",
+    "category": "law",
+    "legal_domain": "labor",
+    "legal_mode": "independent",
+    "title": "守寡后签下自己的工约",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [25, 34],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": ["wage_work", "contract"],
+    "work_context": ["wage", "shop"],
+    "asset_context": ["small_savings"],
+    "family_context": ["widowed"],
+    "requires": {
+      "gender": ["female"],
+      "legal_status_in": ["free", "freed"],
+      "marital_status_in": ["widowed"],
+      "women_law_in": ["law_women_in_the_workplace", "law_womens_suffrage"],
+      "macro": {"any_laws": ["law_women_in_the_workplace", "law_womens_suffrage"]}
+    },
+    "variants": [],
+    "weight": {"base": 22, "modifiers": [{"cond": "law_present:law_women_in_the_workplace", "mul": 1.3}]},
+    "effects": {
+      "set_work_status": "wage",
+      "savings_mhc_delta": 0.3,
+      "sol_perm_delta": 0.3,
+      "add_tags": ["woman_wage"],
+      "mark_note": "{year}年守寡的她自己与成衣坊立约领薪，工钱头一回直接收进自己的布包"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "丈夫走后，家里欠着棺材钱。{age}岁的寡妇把陪嫁的银簪当了，到{cur_place}的成衣坊应募。坊主先问有没有保人，她把自己的户籍纸和从前做针线的活计摊在案上；依现行妇法，她能自己立约领薪。工约上写着按件计工、十日一结，她签下名字，头一回把工钱直接收进自己的布包。",
+      "link": "{year}年成衣坊添了一名女工，按件计工、十日一结；她的名字写在工约上，工钱由她亲手收管",
+      "func": "谋生"
+    },
+    "brief_cue": "写成衣坊坊主问保人、寡妇拿户籍纸与针线活计应募的场面，呈现妇女工作权下她能自己立约、亲手领到工钱的踏实"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "lawx_suffrage_women_roll",
+    "category": "law",
+    "legal_domain": "voting",
+    "legal_mode": "independent",
+    "title": "花白头发头一回上选民册",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [50, 64],
+    "once": true,
+    "priority": "high",
+    "tone": "positive",
+    "capabilities": ["vote"],
+    "work_context": ["family", "shop", "home"],
+    "asset_context": ["small_savings"],
+    "family_context": ["married", "widowed", "has_children"],
+    "requires": {
+      "gender": ["female"],
+      "legal_status_in": ["free", "freed"],
+      "tiers": ["lower", "middle"],
+      "women_law_in": ["law_womens_suffrage"],
+      "macro": {"has_election": true, "any_laws": ["law_universal_suffrage"]}
+    },
+    "variants": [],
+    "weight": {"base": 24, "modifiers": [{"cond": "age >= 50", "mul": 1.2}]},
+    "effects": {
+      "add_tags": ["voter"],
+      "sol_perm_delta": 0.1,
+      "mark_note": "{year}年{law_name}下，{age}岁的她到公所登记，选民名册上添了她的名字"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "依{law_name}与{women_law_name}，{cur_place}公所重造选民名册。{age}岁的妇人把户籍折子与住址保结揣在怀里，排了半日队，书办逐项验过年岁与资格，在册上写下她的名字。旁边有人嘀咕女人家也来问政，她只把领到的凭单折好，回家路上又去布店问了选举日学堂放不放假，好把领票的时辰与家里的活计错开。",
+      "link": "{year}年{law_name}下，{cur_place}选民名册添了妇人的名字；她领到一张选举日凭单，压在灶王像后的木匣里",
+      "func": "选政"
+    },
+    "brief_cue": "写五十多岁的妇人揣着户籍与住址保结排队登记、书办在选民册上落笔的场景，呈现妇女选举权落到一位普通市民身上的分量"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "lawx_poor_law_widow",
+    "category": "law",
+    "legal_domain": "other",
+    "legal_mode": "mediated",
+    "title": "济贫名册上的半份口粮",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [35, 49],
+    "once": true,
+    "priority": "high",
+    "tone": "setback",
+    "capabilities": [],
+    "work_context": ["family", "home"],
+    "asset_context": ["none"],
+    "family_context": ["widowed"],
+    "requires": {
+      "gender": ["female"],
+      "legal_status_in": ["free", "freed"],
+      "marital_status_in": ["widowed"],
+      "tiers": ["lower"],
+      "max_savings_mhc": 1.0,
+      "macro": {"any_laws": ["law_poor_laws"]}
+    },
+    "variants": [],
+    "weight": {"base": 26, "modifiers": [{"cond": "is_widowed", "mul": 1.3}]},
+    "effects": {
+      "sol_perm_delta": 0.1,
+      "add_tags": ["relief_roll"],
+      "mark_note": "{year}年依{law_name}领到半份口粮与一张习艺所工票，在名册上按了手印"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "丈夫去后，租屋与柴米都压在{age}岁的妇人肩上。依{law_name}，她到公所账房递名册，管事来看过灶台与米缸，又问了街坊，批下半份口粮，另给一张到习艺所糊纸盒的工票。口粮只够半个月，工票上的时辰却从清晨排到掌灯。她按了手印，把那张名册折好收进箱底，第二日天没亮就去习艺所门口等开门。",
+      "link": "{year}年{law_name}下，寡妇名册获批半份口粮，另领一张习艺所工票；口粮只够半个月，工时从清晨排到掌灯",
+      "func": "法权"
+    },
+    "brief_cue": "写公所管事查看灶台米缸、批下名册与习艺所工票的过程，呈现济贫法救济有限、受助者仍要付出体面与工时的现实"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "lawx_emancipation_register",
+    "category": "law",
+    "legal_domain": "person",
+    "legal_mode": "universal",
+    "title": "废奴新法落地那日的名册",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [35, 49],
+    "once": true,
+    "priority": "critical",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": ["bonded", "family"],
+    "asset_context": ["none"],
+    "family_context": ["any"],
+    "requires": {
+      "legal_status_in": ["freed", "free"],
+      "ever_enslaved": true,
+      "legal_transition_in": ["emancipated"],
+      "macro": {"enacted_any": ["law_slavery_banned"]}
+    },
+    "variants": [],
+    "weight": {"base": 32, "modifiers": [{"cond": "always", "mul": 1.2}]},
+    "effects": {
+      "add_tags": ["freed_by_act"],
+      "sol_perm_delta": 0.2,
+      "mark_note": "{year}年废奴新法落地，在册之人排队核名领自由户籍纸，无田无钱先寻栖身与口粮"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "废奴新法落地的头一个集日，庄园账房前摆开长桌，在册的人挨个报名字、按手印、领一张自由户籍纸。契据不全的要留下待查，早年被卖去外乡或流落他乡的亲人一时寻不回来。轮到{age}岁的这人，纸是领到了，田无一分、钱无半串，先得找一处借住，再设法寻口饭吃；庄园门口另贴一张告示，说今年秋收的工钱按日结算。",
+      "link": "{year}年废奴新法落地，{cur_place}庄园前核名发纸；领到户籍者无田无钱，先得寻一处安身、一口饭吃，契据不全者留待查核",
+      "func": "法权"
+    },
+    "brief_cue": "写庄园账房前排队核名、按手印领自由户籍纸的长队，呈现废奴之后无田无钱、骨肉未聚与自谋口粮的现实起点"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "lawx_serf_tenancy_reform",
+    "category": "law",
+    "legal_domain": "property",
+    "legal_mode": "universal",
+    "title": "旧劳役簿换成按亩租契",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [35, 49],
+    "once": true,
+    "priority": "high",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": ["field", "family"],
+    "asset_context": ["land"],
+    "family_context": ["married", "parent", "has_children"],
+    "requires": {
+      "legal_status_in": ["free", "freed", "serf"],
+      "serf_origin": true,
+      "legal_transition_in": ["serf_emancipated"],
+      "pop_type_in": ["peasants"],
+      "tiers": ["lower", "middle"],
+      "macro": {"enacted_any": ["law_tenant_farmers"]}
+    },
+    "variants": [],
+    "weight": {"base": 28, "modifiers": [{"cond": "always", "mul": 1.2}]},
+    "effects": {
+      "sol_perm_delta": 0.3,
+      "add_tags": ["tenancy_contract"],
+      "mark_note": "{year}年{law_name}落地，庄头把旧劳役簿换成按亩计租的佃契，{age}岁的人家领到写明的租额"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "新颁的{law_name}贴到庄口，庄头把祖传的劳役簿搬出来，逐户换成按亩计租的佃契。{age}岁的这户人家分到一块写明的田，租额、荒年减免、退佃年限都上了纸，庄园的劳役也改成了按日给钱的短工。新法只理田土劳役这一层：债奴的欠条另归债主账房，不随佃契勾销；妇人画押能否自己具名，仍照现行妇法。户主把契纸收进灶间的瓦罐，说今年秋后先看租额能不能交齐。",
+      "link": "{year}年{law_name}落地，庄园旧劳役簿换成按亩计租的佃契；债奴欠条另归账房，妇人立契仍照现行妇法",
+      "func": "法权"
+    },
+    "brief_cue": "写庄头把劳役簿换成按亩佃契、户主把契纸收进瓦罐的场面，呈现废农奴只换田土劳役、债奴欠条另归账房、妇人立契仍照现行妇法的分寸"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "lawx_assembly_permit",
+    "category": "law",
+    "legal_domain": "movement",
+    "legal_mode": "universal",
+    "title": "仓房门口的集会许可",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [50, 64],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": ["family", "self_employed", "shop"],
+    "asset_context": ["small_savings", "property"],
+    "family_context": ["any"],
+    "requires": {
+      "legal_status_in": ["free", "freed"],
+      "macro": {"any_laws": ["law_right_of_assembly"]}
+    },
+    "variants": [],
+    "weight": {"base": 18, "modifiers": [{"cond": "is_literate", "mul": 1.2}]},
+    "effects": {
+      "add_tags": ["attended_assembly"],
+      "mark_note": "{year}年依{law_name}请得集会许可，在仓房听了一下午的桥捐与渡口章程"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "镇上的行会与街坊要议新颁的桥捐和渡口章程，依{law_name}向县署请了集会许可。盖着朱印的许可贴在仓房门口，{age}岁的人挤在后排听了一下午：有人拍桌说捐额太重，有人一条条记下修桥用度，也有人只来听个热闹。散会时，众人推了三位年长的去公所递话，又议定下月再开一次。",
+      "link": "{year}年{law_name}下，镇上请得集会许可，仓房议事一下午；桥捐与渡口章程交三位年长者赴公所递话",
+      "func": "公议"
+    },
+    "brief_cue": "写仓房门口贴出盖印集会许可、街坊逐条议桥捐与渡口用度的场面，呈现集会权落到地方公议上的秩序与分寸"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "lawx_land_tax_survey",
+    "category": "law",
+    "legal_domain": "property",
+    "legal_mode": "universal",
+    "title": "丈竿量到地头",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [50, 64],
+    "once": true,
+    "priority": "high",
+    "tone": "setback",
+    "capabilities": [],
+    "work_context": ["field", "family"],
+    "asset_context": ["land", "small_savings"],
+    "family_context": ["married", "parent", "has_children"],
+    "requires": {
+      "legal_status_in": ["free", "freed"],
+      "tiers": ["lower", "middle"],
+      "macro": {"any_laws": ["law_land_based_taxation"]}
+    },
+    "variants": [],
+    "weight": {"base": 24, "modifiers": [{"cond": "always", "mul": 1.1}]},
+    "effects": {
+      "sol_temp_delta": -0.5,
+      "temp_years": 2,
+      "savings_mhc_delta": -0.4,
+      "add_tags": ["tax_surveyed"],
+      "mark_note": "{year}年依{law_name}清丈田亩，定税按亩不按收成；秋雨多谷价低，卖了一口猪才凑齐"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "依{law_name}，县里派丈田员重新清丈田亩。{age}岁的人家把祖上留下的坡地、菜园与租来的水田一一报上；旧册少记的两分地补了税，定税按亩不按收成。那年秋雨多，谷价又低，只好卖了一口猪才凑齐。邻家把地挂到绅户名下，税照旧摊到佃户头上；丈田员收了尺杆，只说下月还有一回复核。",
+      "link": "{year}年{law_name}下清丈田亩，旧册少记的两分地补税，按亩定税不按收成；秋雨谷贱，卖猪凑银完税",
+      "func": "法权"
+    },
+    "brief_cue": "写丈田员扛尺杆量地、旧册补税与秋雨谷贱卖猪凑银的细节，呈现土地税制落到小户人家身上的不均与沉重"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "lawx_old_age_pension",
+    "category": "law",
+    "legal_domain": "other",
+    "legal_mode": "universal",
+    "title": "六十五岁领到养老钱",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [65, 88],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": ["retired", "home"],
+    "asset_context": ["small_savings"],
+    "family_context": ["married", "widowed", "has_children"],
+    "requires": {
+      "legal_status_in": ["free", "freed"],
+      "tiers": ["lower"],
+      "macro": {"any_laws": ["law_old_age_pension"]}
+    },
+    "variants": [],
+    "weight": {"base": 20, "modifiers": [{"cond": "is_disabled", "mul": 1.3}]},
+    "effects": {
+      "savings_mhc_delta": 0.2,
+      "sol_perm_delta": 0.2,
+      "add_tags": ["pensioner"],
+      "mark_note": "{year}年依{law_name}登记养老名册，按月领到几角银毫，够买盐、灯油与膏药"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "依{law_name}，镇上设了养老名册。{age}岁的人带着户籍纸与住址保结去登记，书办问过儿女是否能奉养，又看了两间屋与一口锅，才按月发下几角银毫。钱不多，够买盐、灯油与几贴膏药；领钱那日，老人把册子揣在内襟里，顺路称了二两红糖。",
+      "link": "{year}年{law_name}下，{cur_place}设养老名册；六十五岁以上者凭户籍与住址保结按月领几角银毫，够买盐、灯油与膏药",
+      "func": "生计"
+    },
+    "brief_cue": "写老人揣户籍与保结到公所登记、书办问儿女奉养与灶间米缸的场面，呈现养老钱有限却可买盐、灯油与膏药的晚年生计"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "lawx_appointment_clerk",
+    "category": "law",
+    "legal_domain": "public_office",
+    "legal_mode": "male_or_institution",
+    "title": "县署新招书办",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [25, 34],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": ["office"],
+    "work_context": ["office", "wage"],
+    "asset_context": ["small_savings"],
+    "family_context": ["unmarried", "married"],
+    "requires": {
+      "gender": ["male"],
+      "legal_status_in": ["free", "freed"],
+      "tiers": ["lower", "middle"],
+      "min_literacy": 35,
+      "macro": {"any_laws": ["law_appointed_bureaucrats"]}
+    },
+    "variants": [],
+    "weight": {"base": 18, "modifiers": [{"cond": "is_literate", "mul": 1.4}]},
+    "effects": {
+      "set_role_kind": "clerk",
+      "savings_mhc_delta": 0.2,
+      "sol_perm_delta": 0.3,
+      "add_tags": ["yamen_clerk"],
+      "mark_note": "{year}年依{law_name}考取县署书办，领到委任状，每日抄告示、登田粮册"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "县署依{law_name}开考书办，{age}岁的农家子弟凭一笔楷书与算盘过了试，领到一张委任状。头月差事是抄录告示、登录田粮册；遇上来问的佃户，得照着条文念，也得照着长官的意思办。月俸不高，案头却摆上了朱笔与官册，回家时他把委任状给父母看过，又小心收进布包。",
+      "link": "{year}年县署依{law_name}考取书办；农家子弟领到委任状，月俸不高，每日抄告示、登田粮册",
+      "func": "公职"
+    },
+    "brief_cue": "写农家子弟凭楷书算盘考取县署书办、领委任状与朱笔官册的场面，呈现任命官僚制下寒门入公职的体面与受俸禄约束的日常"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "polx_child_movement_rally",
+    "category": "politics",
+    "legal_domain": "movement",
+    "legal_mode": "universal",
+    "title": "随祖父去广场听演说",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [6, 13],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": ["child"],
+    "asset_context": ["none"],
+    "family_context": ["child"],
+    "requires": {
+      "legal_status_in": ["free", "freed"],
+      "macro": {"has_movement": true}
+    },
+    "variants": [],
+    "weight": {"base": 18, "modifiers": [{"cond": "has_movement", "mul": 1.2}]},
+    "effects": {
+      "add_tags": ["rally_child"],
+      "mark_note": "{year}年{movement_name}正盛，随祖父去广场听演说，记住了“众人齐心”四个字"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "{movement_name}正盛，镇上的广场搭起了临时木台，开明士绅与行会头面人物轮番演说。{age}岁的孩子被祖父架上肩头，看见人群举着布幡，听见台上喊减租、修堤、设义仓。散场时孩子只记住“众人齐心”四个字，回家还学着台上人的腔调念了一遍，逗得一家人忘了锅里的粥。",
+      "link": "{year}年{movement_name}席卷{cur_place}，广场连开三日演说；孩子骑在祖父肩头听会，记住了“众人齐心”四个字",
+      "func": "公议"
+    },
+    "brief_cue": "写广场木台、布幡与祖父肩头的小观众，呈现政治运动怎样以一个孩子的记忆落进寻常人家的饭桌闲话"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "polx_teen_petition_thumb",
+    "category": "politics",
+    "legal_domain": "movement",
+    "legal_mode": "mediated",
+    "title": "替病父在请开义仓的呈文上按印",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [14, 17],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": ["family", "home"],
+    "asset_context": ["none"],
+    "family_context": ["child"],
+    "requires": {
+      "legal_status_in": ["free", "freed"],
+      "min_literacy": 20,
+      "tiers": ["lower", "middle"]
+    },
+    "variants": [],
+    "weight": {"base": 18, "modifiers": [{"cond": "always", "mul": 1.1}]},
+    "effects": {
+      "add_tags": ["petition_thumb"],
+      "mark_note": "{year}年替卧病的父亲在请开义仓平粜的呈文上按了手印，呈子由保长送进县衙"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "连年歉收，米价一日贵过一日，合村公议请开义仓平粜。{age}岁的少年扶着卧病的父亲在油灯下听人念呈文，父亲识字不多，让他把存粮与户口数目再念一遍，才让他在名册上代按手印。保长把呈子收进布包，说明日送进县衙，成与不成要看仓里还有多少陈粮；孩子却把呈文里“仓开之日，先济孤寡”那一句背了下来。",
+      "link": "{year}年合村为开义仓平粜递呈，少年替病父按印，呈文由保长送入县衙；存粮与户口已先造册",
+      "func": "公议"
+    },
+    "brief_cue": "写油灯下少年替病父念呈文、按手印的场面，呈现乡里请愿由父辈与保长经手、少年在旁学着承担公共事务的分寸"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "polx_election_window",
+    "category": "politics",
+    "legal_domain": "voting",
+    "legal_mode": "mediated",
+    "title": "票站窗外听唱票",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [18, 24],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": ["family", "home"],
+    "asset_context": ["small_savings"],
+    "family_context": ["married"],
+    "requires": {
+      "gender": ["female"],
+      "legal_status_in": ["free", "freed"],
+      "marital_status_in": ["married"],
+      "women_law_in": ["law_no_womens_rights", "law_women_in_the_fields", "law_women_own_property", "law_women_in_the_workplace"],
+      "tiers": ["lower", "middle"],
+      "macro": {"has_election": true, "any_laws": ["law_universal_suffrage", "law_labour_suffrage"]}
+    },
+    "variants": [],
+    "weight": {"base": 20, "modifiers": [{"cond": "has_election", "mul": 1.2}]},
+    "effects": {
+      "add_tags": ["election_watcher"],
+      "mark_note": "{year}年大选开票，她进不了票站，只在窗外听唱票，回家把结果说给邻家听"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "大选开票这日，票站设在祠堂里，妇人进不去，只在窗外听唱票。{age}岁的新妇挎着菜篮站了半日，听见丈夫的名字被念到时，隔着窗格数了数票数，又把耳朵贴回窗棂。回到灶前，她把谁家投了谁、谁在门口争得脸红都学给邻家听；夜里丈夫回来，她只问了一句：新选的议员能不能把米价压下来。",
+      "link": "{year}年大选开票，祠堂窗外挤满听唱的妇人；她未领票，却把票数与米价一道记进了家里的账折",
+      "func": "选政"
+    },
+    "brief_cue": "写妇人进不了祠堂票站、隔窗听唱票并把选情学给邻家的画面，呈现无投票权女性仍以家属身份旁观政治的边缘位置"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "polx_voter_roll",
+    "category": "politics",
+    "legal_domain": "voting",
+    "legal_mode": "independent",
+    "title": "新造选民册上添了名字",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [25, 34],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": ["vote"],
+    "work_context": ["wage", "field", "family"],
+    "asset_context": ["none", "small_savings"],
+    "family_context": ["married", "unmarried"],
+    "requires": {
+      "legal_status_in": ["free", "freed"],
+      "tiers": ["lower", "middle"],
+      "macro": {"any_laws": ["law_universal_suffrage", "law_labour_suffrage"]}
+    },
+    "variants": [],
+    "weight": {"base": 26, "modifiers": [{"cond": "is_literate", "mul": 1.1}]},
+    "effects": {
+      "add_tags": ["voter"],
+      "sol_perm_delta": 0.05,
+      "mark_note": "{year}年依{law_name}造选民名册，{age}岁的人凭户籍与住址登记，书办在册上添了名字"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "依{law_name}，{cur_place}公所重造选民名册。{age}岁的人揣着户籍纸去登记，书办问过年岁、住址与营生，又在册上添了名字，叮嘱选举日到祠堂领票。一同排队的还有码头脚夫、作坊伙计与几个刚下工的匠人；有人把领到的凭单折成小方块塞进帽檐，有人已经在门口商量该选谁。",
+      "link": "{year}年{law_name}下，{cur_place}重造选民名册；脚夫、伙计与刚下工的匠人一同排队登记，凭单折进帽檐",
+      "func": "选政"
+    },
+    "brief_cue": "写公所前脚夫、伙计与刚下工的匠人一同排队登记选民名册的场面，呈现新选举法把投票资格落到年岁、住址与营生后普通人的郑重"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "polx_jury_service",
+    "category": "politics",
+    "legal_domain": "other",
+    "legal_mode": "male_or_institution",
+    "title": "陪审名册上抽中本乡男丁",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [35, 49],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": ["property", "vote"],
+    "work_context": ["self_employed", "shop", "field"],
+    "asset_context": ["small_savings", "property"],
+    "family_context": ["married", "has_children"],
+    "requires": {
+      "gender": ["male"],
+      "legal_status_in": ["free", "freed"],
+      "tiers": ["middle", "upper"],
+      "min_literacy": 25
+    },
+    "variants": [],
+    "weight": {"base": 22, "modifiers": [{"cond": "is_literate", "mul": 1.2}]},
+    "effects": {
+      "add_tags": ["juror"],
+      "sol_temp_delta": -0.2,
+      "temp_years": 1,
+      "savings_mhc_delta": -0.2,
+      "mark_note": "{year}年县署按田产与识字造陪审名册，{age}岁的他被抽中，在县衙坐了三日听讼"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "县署按田产与识字造陪审名册，{age}岁的{cur_place}男丁被抽中。他把手头活计交代给家人，到县衙坐了三日，听一桩水渠争讼：两家各执旧契，证人一个说东、一个说西。最后他跟着众人按手印画押，判了上游先开闸、下游补工。误下的工钱没处补，街坊却来打听他判得公不公。",
+      "link": "{year}年县署按田产与识字抽选陪审；{cur_place}男丁进县衙三日，听断一桩水渠争讼，按手印画押",
+      "func": "公议"
+    },
+    "brief_cue": "写男丁放下手头活计进县衙陪审、听水渠争讼与按手印画押的场面，呈现有产识字男丁承担公共审判的体面与误工代价"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "polx_village_bridge_petition",
+    "category": "politics",
+    "legal_domain": "movement",
+    "legal_mode": "mediated",
+    "title": "合村递呈请修石桥",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [50, 64],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": ["family", "field"],
+    "asset_context": ["small_savings", "none"],
+    "family_context": ["married", "widowed", "has_children"],
+    "requires": {
+      "legal_status_in": ["free", "freed"],
+      "tiers": ["lower", "middle"]
+    },
+    "variants": [],
+    "weight": {"base": 20, "modifiers": [{"cond": "always", "mul": 1.1}]},
+    "effects": {
+      "add_tags": ["petition_thumb"],
+      "mark_note": "{year}年合村请修石桥，{age}岁的人在族老代写的呈尾添了捐工三日的名字，按了手印"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "河上的木桥被春水冲歪了，合村请族老拟了呈文，递到县衙求拨工料。{age}岁的人不识字，请族老把自家捐工三日的名字添在呈尾，又按了手印；保长收了各户的份子，把呈文与捐册一并送进城。过了半月，回话来了：县里先拨一半木料，余下的要等秋后税银有余；这半个月里，过河的人照旧踩着两根旧船板。",
+      "link": "{year}年合村为修桥递呈，{age}岁者捐工三日、按印具名；县里先拨一半木料，余下等秋后税银",
+      "func": "公议"
+    },
+    "brief_cue": "写不识字的老人在族老代写的呈尾按手印、捐工三日的细节，呈现乡里请愿靠族老与保长经手、又要等官府拨银的缓慢"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "polx_gentry_memorial",
+    "category": "politics",
+    "legal_domain": "public_office",
+    "legal_mode": "independent",
+    "title": "联名士绅递呈修堤条陈",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [50, 64],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": ["gentry"],
+    "work_context": ["family", "self_employed", "shop"],
+    "asset_context": ["property", "land", "small_savings"],
+    "family_context": ["married", "has_children"],
+    "requires": {
+      "legal_status_in": ["free", "freed"],
+      "tiers": ["middle", "upper"],
+      "min_literacy": 30
+    },
+    "variants": [],
+    "weight": {"base": 20, "modifiers": [{"cond": "is_literate", "mul": 1.3}]},
+    "effects": {
+      "savings_mhc_delta": -0.3,
+      "add_tags": ["memorialist"],
+      "mark_note": "{year}年联名士绅与商会递呈修堤、减厘、设义仓条陈，领衔署名并垫了三成工料"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "本地士绅与商会联名，拟就修堤、减厘、设义仓的条陈。{age}岁的人被推为领衔，在呈文上第一个署名，由公所书办誊清递进官署；官长收了呈文，批了“候查”二字，嘱咐先自筹三成工料。回家路上，同行的人已经在算各户该摊多少，也有人抱怨这回头一个名字太扎眼。他把呈稿留了一份，压在账桌的砚台下。",
+      "link": "{year}年士绅与商会联名递呈修堤、减厘、设义仓条陈；{age}岁者领衔署名，官署批“候查”，先自筹三成工料",
+      "func": "公议"
+    },
+    "brief_cue": "写士绅与商会联名拟条陈、领衔署名与官署批“候查”的周旋，呈现有产识字者参与地方公议的体面与摊派压力"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "polx_campaign_lantern_rally",
+    "category": "politics",
+    "legal_domain": "voting",
+    "legal_mode": "universal",
+    "title": "竞选夜提灯游街",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [18, 24],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": ["wage", "family", "student"],
+    "asset_context": ["small_savings", "none"],
+    "family_context": ["unmarried", "married"],
+    "requires": {
+      "legal_status_in": ["free", "freed"],
+      "macro": {"has_election": true, "exclude_laws": ["law_single_party_state"]}
+    },
+    "variants": [],
+    "weight": {"base": 22, "modifiers": [{"cond": "has_election", "mul": 1.2}]},
+    "effects": {
+      "add_tags": ["campaign_watcher"],
+      "mark_note": "{year}年大选前夜两派提灯游街，{age}岁的人跟到公所前听演说，接了一张印头像的传单"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "大选前夜，镇上两派各抬出彩灯与布幡，沿街演说。{age}岁的人跟着人群走到公所前，听人念税则、修路与办学的主张，也接了一张印着候选人头像的传单。有人在街角争谁家旗子挂得高，有人只惦记灯会上的糖炒栗子。第二天票箱抬进祠堂，街上还在议论：新议员上任头一件事，会不会真把渡口的捐减下来。",
+      "link": "{year}年大选前夜两派提灯游街，{cur_place}公所前连开三场演说；票箱次日抬进祠堂，街谈仍绕着渡捐与米价",
+      "func": "选政"
+    },
+    "brief_cue": "写大选前夜彩灯布幡、街角争旗与印头像传单的热闹，呈现选举政治落进市镇夜晚的烟火气与普通人对减捐的期待"
+  }
+]

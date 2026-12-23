@@ -1,0 +1,370 @@
+{
+  "schema_version": 1,
+  "description": "同龄人法权身份的单一事实源：四类蓄奴制、农奴制、五档妇女法、十项法权能力、监护规则与身份转换。",
+  "slavery": {
+    "ban_law": "law_slavery_banned",
+    "ban_name": "禁止蓄奴",
+    "priority": ["legacy", "trade", "colonial", "debt"],
+    "laws": {
+      "law_legacy_slavery": "legacy",
+      "law_slave_trade": "trade",
+      "law_colonial_slavery": "colonial",
+      "law_debt_slavery": "debt"
+    },
+    "modes": {
+      "legacy": {
+        "mode": "legacy",
+        "law_key": "law_legacy_slavery",
+        "name": "遗留奴隶制",
+        "banned": false,
+        "hereditary": true,
+        "newborn_status": "enslaved",
+        "adult_status": "enslaved",
+        "legal_origin": "hereditary",
+        "summary": "现行蓄奴法为遗留奴隶制：奴籍世代相袭，子女出生即为奴隶；在册奴隶无薪劳作，人身归主人。",
+        "detail": "奴籍世代相袭，子女出生即为奴隶；在册奴隶无薪劳作，人身归主人。"
+      },
+      "trade": {
+        "mode": "trade",
+        "law_key": "law_slave_trade",
+        "name": "奴隶贸易",
+        "banned": false,
+        "hereditary": true,
+        "newborn_status": "enslaved",
+        "adult_status": "enslaved",
+        "legal_origin": "hereditary",
+        "summary": "现行蓄奴法为奴隶贸易：奴隶买卖合法，奴籍世代相袭，子女出生即为奴隶；在册奴隶无薪劳作，人身归主人。",
+        "detail": "奴隶买卖合法，奴籍世代相袭，子女出生即为奴隶；在册奴隶无薪劳作，人身归主人。"
+      },
+      "colonial": {
+        "mode": "colonial",
+        "law_key": "law_colonial_slavery",
+        "name": "殖民地奴隶制",
+        "banned": false,
+        "hereditary": true,
+        "newborn_status": "enslaved",
+        "adult_status": "enslaved",
+        "legal_origin": "hereditary",
+        "summary": "现行蓄奴法为殖民地奴隶制：殖民地奴籍世代相袭，子女出生即为奴隶；在册奴隶无薪劳作，人身归主人。",
+        "detail": "殖民地奴籍世代相袭，子女出生即为奴隶；在册奴隶无薪劳作，人身归主人。"
+      },
+      "debt": {
+        "mode": "debt",
+        "law_key": "law_debt_slavery",
+        "name": "债务奴隶制",
+        "banned": false,
+        "hereditary": false,
+        "newborn_status": "free",
+        "adult_status": "enslaved",
+        "legal_origin": "debt_bond",
+        "summary": "现行蓄奴法为债务奴隶制：仅债务人本人以身抵债、无薪服劳役；债务奴隶制不世袭，其子女出生即为自由民，不入奴籍，仅随户记有债户关系。",
+        "detail": "仅债务人本人以身抵债、无薪服劳役；债务奴隶制不世袭，其子女出生即为自由民，不入奴籍，仅随户记有债户关系。"
+      }
+    },
+    "banned": {
+      "mode": null,
+      "law_key": "law_slavery_banned",
+      "name": "禁止蓄奴",
+      "banned": true,
+      "hereditary": false,
+      "newborn_status": "free",
+      "adult_status": "free",
+      "legal_origin": "freeborn",
+      "summary": "现行法律为《禁止蓄奴》：蓄奴制度废止，原在册奴隶转为自由民，社会无合法奴隶身份。",
+      "detail": "《禁止蓄奴》生效，蓄奴制度废止，原在册奴隶转为自由民，社会无合法奴隶身份。"
+    },
+    "none": {
+      "mode": null,
+      "law_key": null,
+      "name": "无蓄奴法",
+      "banned": false,
+      "hereditary": false,
+      "newborn_status": "free",
+      "adult_status": "free",
+      "legal_origin": "freeborn",
+      "summary": "现行法律未设蓄奴制度，社会无合法奴隶身份。",
+      "detail": "现行法律未设蓄奴制度，社会无合法奴隶身份。"
+    }
+  },
+  "serfdom": {
+    "law_key": "law_serfdom",
+    "name": "农奴制",
+    "status": "serf",
+    "eligible_pop_types": ["peasants"],
+    "origin": "serf",
+    "freed_status": "free",
+    "freed_from": "law_serfdom_abolished",
+    "summary_active": "现行土地法组行农奴制：在册农户（peasants）为农奴（serf），人身依附庄园、无薪服劳役；农奴制与蓄奴法组分属两套制度。",
+    "detail_active": "在册农户（peasants）为农奴（serf），人身依附庄园、无薪服劳役；农奴制与蓄奴法组分属两套制度。",
+    "summary_inactive": "现行土地法组未行农奴制，无农奴身份。"
+  },
+  "women_laws": {
+    "default": "law_no_womens_rights",
+    "priority": [
+      "law_womens_suffrage",
+      "law_women_in_the_workplace",
+      "law_women_own_property",
+      "law_women_in_the_fields",
+      "law_no_womens_rights"
+    ],
+    "laws": {
+      "law_no_womens_rights": {
+        "law_key": "law_no_womens_rights",
+        "name": "法定监护",
+        "detail": "女性由父或夫监护，可从事家内田作；无独立财产权、契约权、领薪工作权、下田耕作权、理财权、投票权、公职与士绅资格及独立迁徙权。",
+        "summary": "现行妇女法为「法定监护」：女性由父或夫监护，可从事家内田作；无独立财产权、契约权、领薪工作权、下田耕作权、理财权、投票权、公职与士绅资格及独立迁徙权。",
+        "capabilities": {
+          "property": false,
+          "contract": false,
+          "wage_work": false,
+          "field_work": false,
+          "family_field_work": true,
+          "vote": false,
+          "independent_move": false,
+          "office": false,
+          "gentry": false,
+          "finance": false
+        }
+      },
+      "law_women_in_the_fields": {
+        "law_key": "law_women_in_the_fields",
+        "name": "女性耕作",
+        "detail": "女性可下田耕作及从事家内田作；无独立财产权、契约权、领薪工作权、理财权、投票权、公职与士绅资格及独立迁徙权。",
+        "summary": "现行妇女法为「女性耕作」：女性可下田耕作及从事家内田作；无独立财产权、契约权、领薪工作权、理财权、投票权、公职与士绅资格及独立迁徙权。",
+        "capabilities": {
+          "property": false,
+          "contract": false,
+          "wage_work": false,
+          "field_work": true,
+          "family_field_work": true,
+          "vote": false,
+          "independent_move": false,
+          "office": false,
+          "gentry": false,
+          "finance": false
+        }
+      },
+      "law_women_own_property": {
+        "law_key": "law_women_own_property",
+        "name": "有产妇女",
+        "detail": "女性可持有与经营财产、订立契约、理财、下田耕作及从事家内田作；无领薪工作权、投票权、公职与士绅资格及独立迁徙权。",
+        "summary": "现行妇女法为「有产妇女」：女性可持有与经营财产、订立契约、理财、下田耕作及从事家内田作；无领薪工作权、投票权、公职与士绅资格及独立迁徙权。",
+        "capabilities": {
+          "property": true,
+          "contract": true,
+          "wage_work": false,
+          "field_work": true,
+          "family_field_work": true,
+          "vote": false,
+          "independent_move": false,
+          "office": false,
+          "gentry": false,
+          "finance": true
+        }
+      },
+      "law_women_in_the_workplace": {
+        "law_key": "law_women_in_the_workplace",
+        "name": "女性工作",
+        "detail": "女性可持有财产、订立契约、领薪工作、下田耕作、从事家内田作、独立迁徙与理财；无投票权、公职与士绅资格。",
+        "summary": "现行妇女法为「女性工作」：女性可持有财产、订立契约、领薪工作、下田耕作、从事家内田作、独立迁徙与理财；无投票权、公职与士绅资格。",
+        "capabilities": {
+          "property": true,
+          "contract": true,
+          "wage_work": true,
+          "field_work": true,
+          "family_field_work": true,
+          "vote": false,
+          "independent_move": true,
+          "office": false,
+          "gentry": false,
+          "finance": true
+        }
+      },
+      "law_womens_suffrage": {
+        "law_key": "law_womens_suffrage",
+        "name": "妇女选举权",
+        "detail": "女性可持有财产、订立契约、领薪工作、下田耕作、从事家内田作、独立迁徙、理财、投票并担任公职与士绅。",
+        "summary": "现行妇女法为「妇女选举权」：女性可持有财产、订立契约、领薪工作、下田耕作、从事家内田作、独立迁徙、理财、投票并担任公职与士绅。",
+        "capabilities": {
+          "property": true,
+          "contract": true,
+          "wage_work": true,
+          "field_work": true,
+          "family_field_work": true,
+          "vote": true,
+          "independent_move": true,
+          "office": true,
+          "gentry": true,
+          "finance": true
+        }
+      }
+    }
+  },
+  "statuses": {
+    "free": {
+      "label": "自由民",
+      "description": "享有自由民身份；法权能力另按性别、妇女法与农奴制等规则计算。"
+    },
+    "freed": {
+      "label": "获释自由民",
+      "description": "曾经为奴、现已获释；法权能力与自由民相同，仍受妇女法矩阵约束。"
+    },
+    "enslaved": {
+      "label": "奴隶",
+      "description": "在册奴隶；法权能力仅保留下田耕作与家内田作。"
+    },
+    "serf": {
+      "label": "农奴",
+      "description": "依附庄园的农奴；与蓄奴法组的奴隶分属两套制度。"
+    }
+  },
+  "unknown_status_label": "未知身份",
+  "capabilities": {
+    "keys": [
+      "property",
+      "contract",
+      "wage_work",
+      "field_work",
+      "family_field_work",
+      "vote",
+      "independent_move",
+      "office",
+      "gentry",
+      "finance"
+    ],
+    "labels": {
+      "property": "财产",
+      "contract": "契约",
+      "wage_work": "领薪工作",
+      "field_work": "下田耕作",
+      "family_field_work": "家内田作",
+      "vote": "投票",
+      "independent_move": "独立迁徙",
+      "office": "公职",
+      "gentry": "士绅",
+      "finance": "理财"
+    },
+    "female_gender_values": ["female", "f", "woman", "girl", "女", "女性"],
+    "male_baseline": {
+      "property": true,
+      "contract": true,
+      "wage_work": true,
+      "field_work": true,
+      "family_field_work": true,
+      "vote": true,
+      "independent_move": true,
+      "office": true,
+      "gentry": true,
+      "finance": true
+    },
+    "status_baselines": {
+      "free": {
+        "property": true,
+        "contract": true,
+        "wage_work": true,
+        "field_work": true,
+        "family_field_work": true,
+        "vote": true,
+        "independent_move": true,
+        "office": true,
+        "gentry": true,
+        "finance": true
+      },
+      "freed": {
+        "property": true,
+        "contract": true,
+        "wage_work": true,
+        "field_work": true,
+        "family_field_work": true,
+        "vote": true,
+        "independent_move": true,
+        "office": true,
+        "gentry": true,
+        "finance": true
+      },
+      "enslaved": {
+        "property": false,
+        "contract": false,
+        "wage_work": false,
+        "field_work": true,
+        "family_field_work": true,
+        "vote": false,
+        "independent_move": false,
+        "office": false,
+        "gentry": false,
+        "finance": false
+      },
+      "serf": {
+        "property": true,
+        "contract": true,
+        "wage_work": false,
+        "field_work": true,
+        "family_field_work": true,
+        "vote": false,
+        "independent_move": false,
+        "office": false,
+        "gentry": false,
+        "finance": true
+      }
+    },
+    "women_matrix_ignored_statuses": ["enslaved"]
+  },
+  "guardian_rules": {
+    "enslaved": "owner",
+    "male": "self",
+    "female_autonomous_women_laws": [
+      "law_women_own_property",
+      "law_women_in_the_workplace",
+      "law_womens_suffrage"
+    ],
+    "female_dependent_women_laws": [
+      "law_no_womens_rights",
+      "law_women_in_the_fields"
+    ],
+    "female_dependent": {
+      "married": "husband",
+      "widowed_with_children": "adult_son",
+      "default": "father"
+    }
+  },
+  "transitions": {
+    "kinds": [
+      "emancipated",
+      "debt_household_released",
+      "serf_emancipated",
+      "enserfed",
+      "mode_changed"
+    ],
+    "freed_from": {
+      "banned": "law_slavery_banned",
+      "repealed": "law_repealed"
+    },
+    "freed_origin": "freed",
+    "freed_fallback_name": "蓄奴制",
+    "labels": {
+      "emancipated_banned_debt": "{when}：禁止蓄奴法生效，债务奴隶制废止；原在册债奴获释，身份转为自由民（freed）。",
+      "emancipated_banned": "{when}：禁止蓄奴法生效，{prev_name}废止；在册奴隶获释，身份转为自由民（freed）。",
+      "emancipated_repealed_debt": "{when}：债务奴隶制废止；原在册债奴获释，身份转为自由民（freed）。",
+      "emancipated_repealed": "{when}：{prev_name}废止；在册奴隶获释，身份转为自由民（freed）。",
+      "emancipated_replaced_by_debt": "{when}：{prev_name}废止，改行债务奴隶制；原在册奴隶获释，身份转为自由民（freed）。",
+      "debt_household_released_banned": "{when}：禁止蓄奴法生效，债务奴隶制废止；债户子女仍为自由民，债户关系解除。",
+      "debt_household_released_repealed": "{when}：债务奴隶制废止；债户子女仍为自由民，债户关系解除。",
+      "debt_household_released_other": "{when}：债务奴隶制废止，改行{new_name}；债户子女仍为自由民，债户关系解除。",
+      "serf_emancipated": "{when}：农奴制废止，原农奴转为自由民（free）。",
+      "enserfed": "{when}：农奴制颁行，在册农户（peasants）转为农奴（serf）。",
+      "mode_changed": "{when}：蓄奴法由{prev_name}改为{new_name}；在册奴隶身份延续，蓄奴模式由 {prev_mode} 改为 {new_mode}。"
+    }
+  },
+  "identity_rules": {
+    "slave_pop_type": "slaves",
+    "serf_pop_type": "peasants",
+    "origins": {
+      "free": "freeborn",
+      "debtor_household": "debtor_household",
+      "hereditary": "hereditary",
+      "debt_bond": "debt_bond",
+      "serf": "serf",
+      "freed": "freed"
+    }
+  }
+}

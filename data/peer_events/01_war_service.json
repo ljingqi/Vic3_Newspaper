@@ -6,14 +6,30 @@
     "chain_id": "C01",
     "chain_stage": 1,
     "severity": "medium",
-    "age_range": [17, 38],
+    "age_range": [
+      17,
+      38
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "gender": ["male"],
-      "tiers": ["lower", "middle"],
-      "health_none": ["missing_leg", "missing_arm", "blind_one_eye"],
-      "tags_none": ["conscripted", "draft_dodger", "former_pow"],
+      "gender": [
+        "male"
+      ],
+      "tiers": [
+        "lower",
+        "middle"
+      ],
+      "health_none": [
+        "missing_leg",
+        "missing_arm",
+        "blind_one_eye"
+      ],
+      "tags_none": [
+        "conscripted",
+        "draft_dodger",
+        "former_pow"
+      ],
       "macro": {
         "player_war_active": true
       }
@@ -21,14 +37,28 @@
     "weight": {
       "base": 36,
       "modifiers": [
-        {"cond": "war_player_dead >= 5000", "mul": 1.6},
-        {"cond": "law_present:law_mass_conscription", "mul": 1.8},
-        {"cond": "law_present:law_peasant_levies", "mul": 1.4},
-        {"cond": "law_present:law_national_militia", "mul": 1.3}
+        {
+          "cond": "war_player_dead >= 5000",
+          "mul": 1.6
+        },
+        {
+          "cond": "law_present:law_mass_conscription",
+          "mul": 1.8
+        },
+        {
+          "cond": "law_present:law_peasant_levies",
+          "mul": 1.4
+        },
+        {
+          "cond": "law_present:law_national_militia",
+          "mul": 1.3
+        }
       ]
     },
     "effects": {
-      "add_tags": ["conscripted"],
+      "add_tags": [
+        "conscripted"
+      ],
       "set_role_kind": "soldier",
       "sol_temp_delta": -0.9,
       "temp_years": 3,
@@ -63,7 +93,23 @@
       "link": "{war_summary}；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清{year}年接征兵令离乡入营时的仓促辞行与军旅初历"
+    "brief_cue": "写清{year}年接征兵令离乡入营时的仓促辞行与军旅初历",
+    "legal_mode": "male_or_institution",
+    "capabilities": [],
+    "legal_domain": "person",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "military",
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "war_lose_leg",
@@ -72,12 +118,19 @@
     "chain_id": "C01",
     "chain_stage": 2,
     "severity": "heavy",
-    "age_range": [17, 45],
+    "age_range": [
+      17,
+      45
+    ],
     "once": true,
     "priority": "critical",
     "requires": {
-      "tags_all": ["conscripted"],
-      "health_none": ["missing_leg"],
+      "tags_all": [
+        "conscripted"
+      ],
+      "health_none": [
+        "missing_leg"
+      ],
       "macro": {
         "player_war_active": true,
         "min_war_dead": 1000
@@ -86,14 +139,26 @@
     "weight": {
       "base": 30,
       "modifiers": [
-        {"cond": "war_player_dead >= 10000", "mul": 1.8},
-        {"cond": "war_player_dead >= 30000", "mul": 1.5}
+        {
+          "cond": "war_player_dead >= 10000",
+          "mul": 1.8
+        },
+        {
+          "cond": "war_player_dead >= 30000",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
-      "add_health": ["missing_leg"],
-      "add_tags": ["veteran"],
-      "remove_tags": ["conscripted"],
+      "add_health": [
+        "missing_leg"
+      ],
+      "add_tags": [
+        "veteran"
+      ],
+      "remove_tags": [
+        "conscripted"
+      ],
       "move_to": "hometown",
       "set_role_kind": "unemployed",
       "sol_perm_delta": -1.3,
@@ -123,7 +188,23 @@
       "link": "{war_summary}；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清{year}年战伤失腿返乡后的身体滞重与生计改辙，把木拐与旧军衣当作后半生的常设物件"
+    "brief_cue": "写清{year}年战伤失腿返乡后的身体滞重与生计改辙，把木拐与旧军衣当作后半生的常设物件",
+    "legal_mode": "male_or_institution",
+    "capabilities": [],
+    "legal_domain": "person",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "military",
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "war_lose_arm_or_eye",
@@ -132,12 +213,20 @@
     "chain_id": "C01",
     "chain_stage": 2,
     "severity": "heavy",
-    "age_range": [17, 45],
+    "age_range": [
+      17,
+      45
+    ],
     "once": true,
     "priority": "critical",
     "requires": {
-      "tags_all": ["conscripted"],
-      "health_none": ["missing_arm", "blind_one_eye"],
+      "tags_all": [
+        "conscripted"
+      ],
+      "health_none": [
+        "missing_arm",
+        "blind_one_eye"
+      ],
       "macro": {
         "player_war_active": true
       }
@@ -145,13 +234,22 @@
     "weight": {
       "base": 24,
       "modifiers": [
-        {"cond": "war_player_dead >= 5000", "mul": 1.6}
+        {
+          "cond": "war_player_dead >= 5000",
+          "mul": 1.6
+        }
       ]
     },
     "effects": {
-      "add_health": ["missing_arm"],
-      "add_tags": ["veteran"],
-      "remove_tags": ["conscripted"],
+      "add_health": [
+        "missing_arm"
+      ],
+      "add_tags": [
+        "veteran"
+      ],
+      "remove_tags": [
+        "conscripted"
+      ],
       "move_to": "hometown",
       "set_role_kind": "unemployed",
       "sol_perm_delta": -1.0,
@@ -181,7 +279,23 @@
       "link": "{war_summary}；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清{year}年战火伤臂返乡后的日常不便，以及家人照拂下重新摸索谋生办法的坚忍"
+    "brief_cue": "写清{year}年战火伤臂返乡后的日常不便，以及家人照拂下重新摸索谋生办法的坚忍",
+    "legal_mode": "male_or_institution",
+    "capabilities": [],
+    "legal_domain": "person",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "military",
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "war_disabled_reemploy",
@@ -190,18 +304,36 @@
     "chain_id": "C01",
     "chain_stage": 3,
     "severity": "medium",
-    "age_range": [19, 62],
+    "age_range": [
+      19,
+      62
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "tags_all": ["veteran"],
-      "health_any": ["missing_leg", "missing_arm", "blind_one_eye"]
+      "tags_all": [
+        "veteran"
+      ],
+      "health_any": [
+        "missing_leg",
+        "missing_arm",
+        "blind_one_eye"
+      ],
+      "capabilities_all": [
+        "wage_work"
+      ]
     },
     "weight": {
       "base": 35,
       "modifiers": [
-        {"cond": "is_literate", "mul": 1.6},
-        {"cond": "player_war_ended", "mul": 1.4}
+        {
+          "cond": "is_literate",
+          "mul": 1.6
+        },
+        {
+          "cond": "player_war_ended",
+          "mul": 1.4
+        }
       ]
     },
     "effects": {
@@ -215,7 +347,25 @@
       "link": "{year}年战后残兵生计流转；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清战伤之后由卖力气转为坐班抄录或看门守仓的生计转身，呼应早年从军留下的旧伤"
+    "brief_cue": "写清战伤之后由卖力气转为坐班抄录或看门守仓的生计转身，呼应早年从军留下的旧伤",
+    "legal_mode": "independent",
+    "capabilities": [
+      "wage_work"
+    ],
+    "legal_domain": "person",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "military",
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "war_pension_relief",
@@ -224,19 +374,37 @@
     "chain_id": "C01",
     "chain_stage": 3,
     "severity": "light",
-    "age_range": [19, 72],
+    "age_range": [
+      19,
+      72
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
-      "tags_all": ["veteran"],
-      "health_any": ["missing_leg", "missing_arm", "blind_one_eye"]
+      "tags_all": [
+        "veteran"
+      ],
+      "health_any": [
+        "missing_leg",
+        "missing_arm",
+        "blind_one_eye"
+      ]
     },
     "weight": {
       "base": 28,
       "modifiers": [
-        {"cond": "law_present:law_poor_laws", "mul": 1.6},
-        {"cond": "law_present:law_old_age_pension", "mul": 1.8},
-        {"cond": "law_present:law_wage_subsidies", "mul": 1.5}
+        {
+          "cond": "law_present:law_poor_laws",
+          "mul": 1.6
+        },
+        {
+          "cond": "law_present:law_old_age_pension",
+          "mul": 1.8
+        },
+        {
+          "cond": "law_present:law_wage_subsidies",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
@@ -249,7 +417,23 @@
       "link": "{year}年国家施恤与战后善后；{living_diff}",
       "func": "压时代"
     },
-    "brief_cue": "写清每逢领恤日在公署门前排队画押的细景，用微薄恤金映照战事落在个人身上的长久余波"
+    "brief_cue": "写清每逢领恤日在公署门前排队画押的细景，用微薄恤金映照战事落在个人身上的长久余波",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "person",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "military",
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "war_pow_missing",
@@ -258,12 +442,19 @@
     "chain_id": "C08",
     "chain_stage": 2,
     "severity": "heavy",
-    "age_range": [17, 45],
+    "age_range": [
+      17,
+      45
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "tags_all": ["conscripted"],
-      "tags_none": ["former_pow"],
+      "tags_all": [
+        "conscripted"
+      ],
+      "tags_none": [
+        "former_pow"
+      ],
       "macro": {
         "player_war_active": true
       }
@@ -271,12 +462,19 @@
     "weight": {
       "base": 22,
       "modifiers": [
-        {"cond": "war_player_dead >= 3000", "mul": 1.5}
+        {
+          "cond": "war_player_dead >= 3000",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
-      "add_tags": ["former_pow"],
-      "remove_tags": ["conscripted"],
+      "add_tags": [
+        "former_pow"
+      ],
+      "remove_tags": [
+        "conscripted"
+      ],
       "sol_temp_delta": -1.8,
       "temp_years": 4,
       "mark_note": "{year}年对{enemy}战事中被俘失联，音讯断绝数年",
@@ -296,7 +494,23 @@
       "link": "{war_summary}；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清战俘营中度日如年的失联处境，以及家乡亲人久候无音讯的悬心"
+    "brief_cue": "写清战俘营中度日如年的失联处境，以及家乡亲人久候无音讯的悬心",
+    "legal_mode": "male_or_institution",
+    "capabilities": [],
+    "legal_domain": "person",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "military",
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "war_pow_return",
@@ -305,21 +519,35 @@
     "chain_id": "C08",
     "chain_stage": 3,
     "severity": "medium",
-    "age_range": [19, 55],
+    "age_range": [
+      19,
+      55
+    ],
     "once": true,
     "priority": "critical",
     "requires": {
-      "tags_all": ["former_pow"]
+      "tags_all": [
+        "former_pow"
+      ],
+      "capabilities_all": [
+        "independent_move",
+        "wage_work"
+      ]
     },
     "weight": {
       "base": 45,
       "modifiers": [
-        {"cond": "player_war_ended", "mul": 2.5}
+        {
+          "cond": "player_war_ended",
+          "mul": 2.5
+        }
       ]
     },
     "effects": {
       "move_to": "hometown",
-      "add_tags": ["veteran"],
+      "add_tags": [
+        "veteran"
+      ],
       "set_role_kind": "laborer",
       "sol_perm_delta": -0.3,
       "mark_note": "{year}年战后换俘生还{home_place}，见旧院与亲人皆已沧桑"
@@ -330,7 +558,26 @@
       "link": "{year}年战事止息遣返战俘；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清失联数年后骤然归家的强烈时间错位感，突出门庭旧物与亲人容颜的变化"
+    "brief_cue": "写清失联数年后骤然归家的强烈时间错位感，突出门庭旧物与亲人容颜的变化",
+    "legal_mode": "independent",
+    "capabilities": [
+      "independent_move",
+      "wage_work"
+    ],
+    "legal_domain": "migration",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "military",
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "war_draft_dodge",
@@ -339,28 +586,54 @@
     "chain_id": "C09",
     "chain_stage": 1,
     "severity": "heavy",
-    "age_range": [17, 36],
+    "age_range": [
+      17,
+      36
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
-      "gender": ["male"],
-      "tiers": ["lower"],
-      "tags_none": ["conscripted", "draft_dodger", "veteran"],
+      "gender": [
+        "male"
+      ],
+      "tiers": [
+        "lower"
+      ],
+      "tags_none": [
+        "conscripted",
+        "draft_dodger",
+        "veteran"
+      ],
       "macro": {
         "player_war_active": true,
         "min_radicals": 8
-      }
+      },
+      "capabilities_all": [
+        "independent_move",
+        "wage_work"
+      ]
     },
     "weight": {
       "base": 18,
       "modifiers": [
-        {"cond": "radicals_pct >= 18", "mul": 1.8},
-        {"cond": "war_player_dead >= 8000", "mul": 1.6},
-        {"cond": "law_present:law_mass_conscription", "mul": 1.5}
+        {
+          "cond": "radicals_pct >= 18",
+          "mul": 1.8
+        },
+        {
+          "cond": "war_player_dead >= 8000",
+          "mul": 1.6
+        },
+        {
+          "cond": "law_present:law_mass_conscription",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
-      "add_tags": ["draft_dodger"],
+      "add_tags": [
+        "draft_dodger"
+      ],
       "move_to": "big_city",
       "set_role_kind": "laborer",
       "sol_temp_delta": -1.1,
@@ -382,7 +655,26 @@
       "link": "{war_summary}，国内民怨沸腾；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清小人物在苛重兵役下的求生本能，刻画逃亡途中隐姓埋名打散工的提心吊胆"
+    "brief_cue": "写清小人物在苛重兵役下的求生本能，刻画逃亡途中隐姓埋名打散工的提心吊胆",
+    "legal_mode": "independent",
+    "capabilities": [
+      "independent_move",
+      "wage_work"
+    ],
+    "legal_domain": "migration",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "military",
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "war_amnesty_return",
@@ -391,21 +683,37 @@
     "chain_id": "C09",
     "chain_stage": 2,
     "severity": "medium",
-    "age_range": [20, 58],
+    "age_range": [
+      20,
+      58
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "tags_all": ["draft_dodger"]
+      "tags_all": [
+        "draft_dodger"
+      ],
+      "capabilities_all": [
+        "independent_move"
+      ]
     },
     "weight": {
       "base": 35,
       "modifiers": [
-        {"cond": "player_war_ended", "mul": 2.0},
-        {"cond": "regime_changed", "mul": 2.2}
+        {
+          "cond": "player_war_ended",
+          "mul": 2.0
+        },
+        {
+          "cond": "regime_changed",
+          "mul": 2.2
+        }
       ]
     },
     "effects": {
-      "remove_tags": ["draft_dodger"],
+      "remove_tags": [
+        "draft_dodger"
+      ],
       "move_to": "hometown",
       "sol_perm_delta": 0.4,
       "mark_note": "{year}年借战后宽赦重办户籍，方得公开返乡"
@@ -416,7 +724,25 @@
       "link": "{year}年战后秩序重整；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清多年隐名漂泊后重新领回正身户籍的释然，以及重见乡邻时的复杂神情"
+    "brief_cue": "写清多年隐名漂泊后重新领回正身户籍的释然，以及重见乡邻时的复杂神情",
+    "legal_mode": "independent",
+    "capabilities": [
+      "independent_move"
+    ],
+    "legal_domain": "migration",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "military",
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "war_civil_flee",
@@ -425,7 +751,10 @@
     "chain_id": "C05",
     "chain_stage": 1,
     "severity": "heavy",
-    "age_range": [6, 62],
+    "age_range": [
+      6,
+      62
+    ],
     "once": true,
     "priority": "critical",
     "requires": {
@@ -436,12 +765,20 @@
     "weight": {
       "base": 50,
       "modifiers": [
-        {"cond": "devastation >= 5", "mul": 2.0},
-        {"cond": "devastation >= 15", "mul": 1.6}
+        {
+          "cond": "devastation >= 5",
+          "mul": 2.0
+        },
+        {
+          "cond": "devastation >= 15",
+          "mul": 1.6
+        }
       ]
     },
     "effects": {
-      "add_tags": ["civil_refugee"],
+      "add_tags": [
+        "civil_refugee"
+      ],
       "move_to": "big_city",
       "sol_temp_delta": -1.8,
       "temp_years": 3,
@@ -462,7 +799,23 @@
       "link": "{war_summary}；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清内战爆发时仓皇离家、沿途难民拥塞与栖身异乡的惶恐细节"
+    "brief_cue": "写清内战爆发时仓皇离家、沿途难民拥塞与栖身异乡的惶恐细节",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "migration",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "military",
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "war_civil_return_ruins",
@@ -471,22 +824,40 @@
     "chain_id": "C05",
     "chain_stage": 2,
     "severity": "medium",
-    "age_range": [8, 68],
+    "age_range": [
+      8,
+      68
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "tags_all": ["civil_refugee"]
+      "tags_all": [
+        "civil_refugee"
+      ],
+      "capabilities_all": [
+        "independent_move"
+      ]
     },
     "weight": {
       "base": 40,
       "modifiers": [
-        {"cond": "player_war_ended", "mul": 2.0},
-        {"cond": "regime_changed", "mul": 1.8}
+        {
+          "cond": "player_war_ended",
+          "mul": 2.0
+        },
+        {
+          "cond": "regime_changed",
+          "mul": 1.8
+        }
       ]
     },
     "effects": {
-      "remove_tags": ["civil_refugee"],
-      "add_tags": ["civil_survivor"],
+      "remove_tags": [
+        "civil_refugee"
+      ],
+      "add_tags": [
+        "civil_survivor"
+      ],
       "move_to": "hometown",
       "sol_perm_delta": -0.5,
       "mark_note": "{year}年内战平息返归{home_place}，清理断壁残垣重建家门",
@@ -506,7 +877,25 @@
       "link": "{year}年内战善后、乡里百废待兴；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清战后归乡面对断壁残垣与空荡院落的震撼，以修门补瓦的动作落笔劫后余生"
+    "brief_cue": "写清战后归乡面对断壁残垣与空荡院落的震撼，以修门补瓦的动作落笔劫后余生",
+    "legal_mode": "independent",
+    "capabilities": [
+      "independent_move"
+    ],
+    "legal_domain": "migration",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "military",
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "war_homefront_munitions",
@@ -515,11 +904,16 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "medium",
-    "age_range": [15, 58],
+    "age_range": [
+      15,
+      58
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
-      "tags_none": ["conscripted"],
+      "tags_none": [
+        "conscripted"
+      ],
       "macro": {
         "player_war_active": true
       }
@@ -527,8 +921,14 @@
     "weight": {
       "base": 32,
       "modifiers": [
-        {"cond": "war_player_dead >= 2000", "mul": 1.5},
-        {"cond": "is_disabled", "mul": 1.4}
+        {
+          "cond": "war_player_dead >= 2000",
+          "mul": 1.5
+        },
+        {
+          "cond": "is_disabled",
+          "mul": 1.4
+        }
       ]
     },
     "effects": {
@@ -541,6 +941,22 @@
       "link": "{war_summary}；{living_diff}",
       "func": "压时代"
     },
-    "brief_cue": "写清战时后方灯火通明赶制军衣或军需的紧张氛围，体现普通人在大后方的劳作与牵挂"
+    "brief_cue": "写清战时后方灯火通明赶制军衣或军需的紧张氛围，体现普通人在大后方的劳作与牵挂",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "person",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "neutral",
+    "work_context": [
+      "military",
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   }
 ]

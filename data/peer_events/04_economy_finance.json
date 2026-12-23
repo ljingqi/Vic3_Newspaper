@@ -6,26 +6,52 @@
     "chain_id": "C06",
     "chain_stage": 1,
     "severity": "medium",
-    "age_range": [22, 54],
+    "age_range": [
+      22,
+      54
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
-      "tiers": ["middle", "upper"],
-      "tags_none": ["bond_holder", "bankrupt_hit"],
+      "tiers": [
+        "middle",
+        "upper"
+      ],
+      "tags_none": [
+        "bond_holder",
+        "bankrupt_hit"
+      ],
       "macro": {
         "min_sol_ratio": 0.96
-      }
+      },
+      "min_savings_mhc": 0.2,
+      "capabilities_all": [
+        "property",
+        "contract",
+        "finance"
+      ]
     },
     "weight": {
       "base": 28,
       "modifiers": [
-        {"cond": "stock_open", "mul": 1.6},
-        {"cond": "tech_present:banking", "mul": 1.4},
-        {"cond": "tech_present:stock_exchange", "mul": 1.5}
+        {
+          "cond": "stock_open",
+          "mul": 1.6
+        },
+        {
+          "cond": "tech_present:banking",
+          "mul": 1.4
+        },
+        {
+          "cond": "tech_present:stock_exchange",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
-      "add_tags": ["bond_holder"],
+      "add_tags": [
+        "bond_holder"
+      ],
       "sol_perm_delta": 0.3,
       "mark_note": "{year}年将半生积蓄投入官债与{company_name}股单生息",
       "schedule_chain": [
@@ -36,7 +62,8 @@
           "trigger_cond": "bankruptcy_active or stock_chg <= -12",
           "priority_bonus": 90
         }
-      ]
+      ],
+      "savings_mhc_delta": -0.2
     },
     "node_template": {
       "role": "{role}",
@@ -44,7 +71,26 @@
       "link": "{year}年金融募资活跃；{living_diff}",
       "func": "压时代"
     },
-    "brief_cue": "写清把积蓄换成锁在箱底的官债息票或股单时的憧憬，为日后金融风暴埋下伏笔"
+    "brief_cue": "写清把积蓄换成锁在箱底的官债息票或股单时的憧憬，为日后金融风暴埋下伏笔",
+    "legal_mode": "independent",
+    "capabilities": [
+      "property",
+      "contract",
+      "finance"
+    ],
+    "legal_domain": "finance",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "finance"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "econ_bankruptcy_wipeout",
@@ -53,24 +99,40 @@
     "chain_id": "C06",
     "chain_stage": 2,
     "severity": "heavy",
-    "age_range": [23, 68],
+    "age_range": [
+      23,
+      68
+    ],
     "once": true,
     "priority": "critical",
     "requires": {
-      "tags_all": ["bond_holder"],
+      "tags_all": [
+        "bond_holder"
+      ],
       "macro": {
         "bankruptcy_active": true
-      }
+      },
+      "capabilities_all": [
+        "property",
+        "finance"
+      ]
     },
     "weight": {
       "base": 75,
       "modifiers": [
-        {"cond": "bankruptcy_active", "mul": 2.0}
+        {
+          "cond": "bankruptcy_active",
+          "mul": 2.0
+        }
       ]
     },
     "effects": {
-      "add_tags": ["bankrupt_hit"],
-      "remove_tags": ["bond_holder"],
+      "add_tags": [
+        "bankrupt_hit"
+      ],
+      "remove_tags": [
+        "bond_holder"
+      ],
       "tier_shift": -1,
       "sol_perm_delta": -1.4,
       "sol_temp_delta": -1.8,
@@ -92,7 +154,25 @@
       "link": "{year}年国家财政破产、信用崩塌；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清财政破产布告贴出当天，面对箱底一叠废纸债票的茫然与阶层滑落的骤痛"
+    "brief_cue": "写清财政破产布告贴出当天，面对箱底一叠废纸债票的茫然与阶层滑落的骤痛",
+    "legal_mode": "independent",
+    "capabilities": [
+      "property",
+      "finance"
+    ],
+    "legal_domain": "property",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "econ_austerity_recovery",
@@ -101,16 +181,24 @@
     "chain_id": "C06",
     "chain_stage": 3,
     "severity": "medium",
-    "age_range": [26, 74],
+    "age_range": [
+      26,
+      74
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "tags_all": ["bankrupt_hit"]
+      "tags_all": [
+        "bankrupt_hit"
+      ]
     },
     "weight": {
       "base": 38,
       "modifiers": [
-        {"cond": "always", "mul": 1.3}
+        {
+          "cond": "always",
+          "mul": 1.3
+        }
       ]
     },
     "effects": {
@@ -123,7 +211,22 @@
       "link": "{year}年破产后社会紧缩复元；{living_diff}",
       "func": "压时代"
     },
-    "brief_cue": "写清变卖旧家具、缩减饭食熬过紧缩岁月的节俭细节，与早年购债时的宽裕形成对照"
+    "brief_cue": "写清变卖旧家具、缩减饭食熬过紧缩岁月的节俭细节，与早年购债时的宽裕形成对照",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "property",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "econ_high_inflation_pinch",
@@ -132,11 +235,17 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "light",
-    "age_range": [6, 74],
+    "age_range": [
+      6,
+      74
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
-      "tiers": ["lower", "middle"],
+      "tiers": [
+        "lower",
+        "middle"
+      ],
       "macro": {
         "min_inflation": 6.0
       }
@@ -144,9 +253,18 @@
     "weight": {
       "base": 32,
       "modifiers": [
-        {"cond": "inflation >= 12", "mul": 1.8},
-        {"cond": "bankruptcy_active", "mul": 1.6},
-        {"cond": "player_war_active", "mul": 1.3}
+        {
+          "cond": "inflation >= 12",
+          "mul": 1.8
+        },
+        {
+          "cond": "bankruptcy_active",
+          "mul": 1.6
+        },
+        {
+          "cond": "player_war_active",
+          "mul": 1.3
+        }
       ]
     },
     "effects": {
@@ -159,7 +277,22 @@
       "link": "{year}年全国通胀{inflation_text}；{living_diff}",
       "func": "压时代"
     },
-    "brief_cue": "从菜市米斗、布价涨落与晚饭掺入粗粮的饭桌细节写出通胀对家庭荷包的挤压"
+    "brief_cue": "从菜市米斗、布价涨落与晚饭掺入粗粮的饭桌细节写出通胀对家庭荷包的挤压",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "property",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "econ_deflation_layoff",
@@ -168,20 +301,38 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "medium",
-    "age_range": [17, 58],
+    "age_range": [
+      17,
+      58
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "tiers": ["lower", "middle"],
+      "tiers": [
+        "lower",
+        "middle"
+      ],
       "macro": {
         "max_inflation": -6.0
-      }
+      },
+      "work_status_in": [
+        "wage"
+      ],
+      "capabilities_all": [
+        "wage_work"
+      ]
     },
     "weight": {
       "base": 30,
       "modifiers": [
-        {"cond": "inflation <= -10", "mul": 1.6},
-        {"cond": "bankruptcy_active", "mul": 1.6}
+        {
+          "cond": "inflation <= -10",
+          "mul": 1.6
+        },
+        {
+          "cond": "bankruptcy_active",
+          "mul": 1.6
+        }
       ]
     },
     "effects": {
@@ -196,7 +347,24 @@
       "link": "{year}年通缩{inflation_text}、工坊裁员；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清通缩停工后清早去厂门口等招工牌、家中数着余钱过日子的窘迫"
+    "brief_cue": "写清通缩停工后清早去厂门口等招工牌、家中数着余钱过日子的窘迫",
+    "legal_mode": "independent",
+    "capabilities": [
+      "wage_work"
+    ],
+    "legal_domain": "property",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "wage"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "econ_stock_boom_gain",
@@ -205,24 +373,39 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "medium",
-    "age_range": [22, 62],
+    "age_range": [
+      22,
+      62
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
-      "tiers": ["middle", "upper"],
+      "tiers": [
+        "middle",
+        "upper"
+      ],
       "macro": {
         "stock_open": true,
         "min_stock_chg": 12.0
-      }
+      },
+      "min_savings_mhc": 0.2,
+      "capabilities_all": [
+        "property",
+        "finance"
+      ]
     },
     "weight": {
       "base": 26,
       "modifiers": [
-        {"cond": "stock_chg >= 20", "mul": 1.6}
+        {
+          "cond": "stock_chg >= 20",
+          "mul": 1.6
+        }
       ]
     },
     "effects": {
-      "sol_perm_delta": 0.7
+      "sol_perm_delta": 0.7,
+      "savings_mhc_delta": 0.2
     },
     "node_template": {
       "role": "{role}",
@@ -230,7 +413,25 @@
       "link": "{year}年股市大涨{stock_text}；{living_diff}",
       "func": "压时代"
     },
-    "brief_cue": "写清行情大涨时交易所门前人头攒动的燥热，以及意外获利后家境转宽的喜气"
+    "brief_cue": "写清行情大涨时交易所门前人头攒动的燥热，以及意外获利后家境转宽的喜气",
+    "legal_mode": "independent",
+    "capabilities": [
+      "property",
+      "finance"
+    ],
+    "legal_domain": "finance",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "finance"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "econ_stock_crash_loss",
@@ -239,27 +440,42 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "heavy",
-    "age_range": [24, 65],
+    "age_range": [
+      24,
+      65
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "tiers": ["middle", "upper"],
+      "tiers": [
+        "middle",
+        "upper"
+      ],
       "macro": {
         "stock_open": true,
         "max_stock_chg": -12.0
-      }
+      },
+      "min_savings_mhc": 0.2,
+      "capabilities_all": [
+        "property",
+        "finance"
+      ]
     },
     "weight": {
       "base": 32,
       "modifiers": [
-        {"cond": "stock_chg <= -20", "mul": 1.7}
+        {
+          "cond": "stock_chg <= -20",
+          "mul": 1.7
+        }
       ]
     },
     "effects": {
       "sol_perm_delta": -0.9,
       "sol_temp_delta": -1.0,
       "temp_years": 3,
-      "mark_note": "{year}年股灾暴跌{stock_text}，多年积蓄赔去大半"
+      "mark_note": "{year}年股灾暴跌{stock_text}，多年积蓄赔去大半",
+      "savings_mhc_delta": -0.2
     },
     "node_template": {
       "role": "{role}",
@@ -267,7 +483,25 @@
       "link": "{year}年股市暴跌{stock_text}；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清股灾暴跌后攥着跌价股单的彻夜难眠，以及家庭开支骤然紧缩的冷清"
+    "brief_cue": "写清股灾暴跌后攥着跌价股单的彻夜难眠，以及家庭开支骤然紧缩的冷清",
+    "legal_mode": "independent",
+    "capabilities": [
+      "property",
+      "finance"
+    ],
+    "legal_domain": "finance",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "finance"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "econ_company_merger",
@@ -276,18 +510,30 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "medium",
-    "age_range": [18, 58],
+    "age_range": [
+      18,
+      58
+    ],
     "once": true,
     "priority": "high",
     "requires": {
       "macro": {
         "has_company_merger": true
-      }
+      },
+      "work_status_in": [
+        "wage"
+      ],
+      "capabilities_all": [
+        "wage_work"
+      ]
     },
     "weight": {
       "base": 36,
       "modifiers": [
-        {"cond": "urban_lv >= 12", "mul": 1.4}
+        {
+          "cond": "urban_lv >= 12",
+          "mul": 1.4
+        }
       ]
     },
     "effects": {
@@ -300,7 +546,24 @@
       "link": "{year}年商界并购潮起；{living_diff}",
       "func": "压时代"
     },
-    "brief_cue": "写清商号换匾、新管事查账点卯时普通雇员惴惴不安保饭碗的实感"
+    "brief_cue": "写清商号换匾、新管事查账点卯时普通雇员惴惴不安保饭碗的实感",
+    "legal_mode": "independent",
+    "capabilities": [
+      "wage_work"
+    ],
+    "legal_domain": "property",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "wage"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "econ_free_trade_shock",
@@ -309,18 +572,26 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "light",
-    "age_range": [18, 60],
+    "age_range": [
+      18,
+      60
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
       "macro": {
-        "any_laws": ["law_free_trade"]
+        "any_laws": [
+          "law_free_trade"
+        ]
       }
     },
     "weight": {
       "base": 24,
       "modifiers": [
-        {"cond": "tag_present:craftsman", "mul": 1.6}
+        {
+          "cond": "tag_present:craftsman",
+          "mul": 1.6
+        }
       ]
     },
     "effects": {
@@ -333,7 +604,22 @@
       "link": "{year}年施行{law_name}；{living_diff}",
       "func": "压时代"
     },
-    "brief_cue": "通过集市上廉价洋布洋器与本地手工作坊的价差对比，写出外贸放开对小户生计的冲击"
+    "brief_cue": "通过集市上廉价洋布洋器与本地手工作坊的价差对比，写出外贸放开对小户生计的冲击",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "property",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "econ_savings_shop",
@@ -342,27 +628,52 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "medium",
-    "age_range": [26, 54],
+    "age_range": [
+      26,
+      54
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
-      "tiers": ["lower", "middle"],
+      "tiers": [
+        "lower",
+        "middle"
+      ],
       "macro": {
         "min_sol_ratio": 1.05
-      }
+      },
+      "work_status_in": [
+        "wage",
+        "unemployed"
+      ],
+      "min_savings_mhc": 0.4,
+      "capabilities_all": [
+        "property",
+        "contract",
+        "finance"
+      ]
     },
     "weight": {
-      "base": 20,
+      "base": 120,
       "modifiers": [
-        {"cond": "is_literate", "mul": 1.4},
-        {"cond": "sol >= 11", "mul": 1.5}
-      ]
+        {
+          "cond": "is_literate",
+          "mul": 1.4
+        },
+        {
+          "cond": "sol >= 11",
+          "mul": 1.5
+        }
+      ],
+      "no_decay": true
     },
     "effects": {
       "set_role_kind": "shopkeeper",
       "tier_shift": 1,
       "sol_perm_delta": 0.9,
-      "mark_note": "{year}年趁市面景气攒足本钱，在{cur_place}盘下街角小铺自立门户"
+      "mark_note": "{year}年趁市面景气攒足本钱，在{cur_place}盘下街角小铺自立门户",
+      "savings_mhc_delta": -0.4,
+      "home_tenure_set": "owned_small"
     },
     "node_template": {
       "role": "{role}",
@@ -370,6 +681,37 @@
       "link": "{year}年民生景气、市井消费回暖；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清清晨卸下门板、亲自打算盘记账开张的欣喜，体现靠勤俭跻身小店主的阶层跨越"
+    "brief_cue": "写清清晨卸下门板、亲自打算盘记账开张的欣喜，体现靠勤俭跻身小店主的阶层跨越",
+    "legal_mode": "independent",
+    "capabilities": [
+      "property",
+      "contract",
+      "finance"
+    ],
+    "legal_domain": "property",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "wage"
+    ],
+    "asset_context": [
+      "shop"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "variants": [
+      {
+        "when": "work_status=unemployed",
+        "node_template": {
+          "role": "{role}",
+          "event": "遭东家辞退后没有坐吃山空，凭多年积蓄与识字数理的底子，在{cur_place}街口盘下一间杂货小铺，自此挂牌自营",
+          "link": "{year}年民生景气、市井消费回暖；{living_diff}",
+          "func": "命运转折"
+        },
+        "brief_cue": "写清失业后凭积蓄与算账本事盘下杂货小铺、亲自卸门板开张的欣喜，呈现由受雇转向自营的阶层跨越"
+      }
+    ]
   }
 ]

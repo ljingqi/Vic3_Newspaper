@@ -722,7 +722,7 @@ def test_derived_history_blocks():
 
 
 def test_peer_event_library():
-    print("[13] 《同龄人》事件库与逐年状态机引擎（96条事件 + 12条事件链 + 地域衣食住行联动）")
+    print("[13] 《同龄人》事件库与逐年状态机引擎（288条事件 = 旧96 + 新192；18条事件链 = 旧12 + C13–C18 + 地域衣食住行联动）")
     import peer_events as PEV
     import prompt_engine as PE
 
@@ -741,13 +741,15 @@ def test_peer_event_library():
         person = E.person_of(camp)
         bm = E.bio_mode_of(camp, person)
         nodes = E.life_nodes(camp, person, bio_mode=bm)
-        check(8 <= len(nodes) <= 14, f"德川节点数应在 8-14: {len(nodes)}")
+        check(8 <= len(nodes) <= 16, f"德川节点数应在 8-16: {len(nodes)}")
         check(all(n["year"] <= camp["end"] for n in nodes), "truncate 模式严禁越过封档年")
         if camp["span"] >= 40:
             late_nodes = [n for n in nodes if 1867 <= n["year"] <= 1881]
             check(len(late_nodes) >= 2, f"长跨度德川晚段 (1867-1881) 应至少保底 2 条事件: {late_nodes}")
-            check(any("杂货小铺" in n["event"] or "自营" in n["event"] for n in late_nodes),
-                  f"晚段关键阶层跃升事件 (盘下小铺) 应入选节点表: {late_nodes}")
+            # 新事件池会把“盘下小铺”提前到 1860 年代前半；它仍须入选节点表（不再限 1867 后），
+            # 同时晚段仍保底 2 条事件（由上面的 late_nodes 断言把关）。
+            check(any("杂货小铺" in n["event"] or "自营" in n["event"] for n in nodes),
+                  f"关键阶层跃升事件 (盘下小铺) 应入选节点表: {nodes}")
         tbl = E.bio_nodes_table(nodes)
         check("{" not in tbl and "}" not in tbl, f"节点表含未替换占位符: {tbl}")
         # 6岁幼童不得标为劳工
@@ -1026,4 +1028,3 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
-

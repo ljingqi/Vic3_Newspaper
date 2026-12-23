@@ -1,0 +1,1509 @@
+[
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_betrothal_match",
+    "category": "family",
+    "legal_domain": "marriage",
+    "legal_mode": "mediated",
+    "title": "亲邻作合，议定一门亲事",
+    "chain_id": "C14",
+    "chain_stage": 1,
+    "severity": "light",
+    "age_range": [
+      14,
+      19
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "unmarried"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "marital_status_in": [
+        "unmarried"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed",
+        "serf"
+      ]
+    },
+    "variants": [
+      {
+        "when": "legal_status=serf",
+        "node_template": {
+          "event": "庄户人家议亲，父母先向庄头递话，再请媒人合庚帖；她隔着门帘听着，把自己攒下的那块蓝布添进妆奁，两家换了庚帖，亲事便算说定。",
+          "link": "{year}年庄头点头，两家换了庚帖，亲事说定；{living_diff}"
+        },
+        "brief_cue": "写庄户人家议亲先向庄头递话、再合庚帖的次序，呈现少女添妆与听长辈掂量田亩人口时的心思"
+      }
+    ],
+    "weight": {
+      "base": 30
+    },
+    "effects": {
+      "add_tags": [
+        "betrothed"
+      ],
+      "savings_mhc_delta": -0.25,
+      "schedule_chain": [
+        {
+          "next_event_id": "famx_betrothal_wedding",
+          "min_delay": 1,
+          "max_delay": 4,
+          "trigger_cond": "always",
+          "priority_bonus": 56
+        }
+      ],
+      "mark_note": "{year}年由{guardian}与亲邻作合，与{cur_place}一户人家换了庚帖，亲事说定"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "由{guardian}出面，请舅父与族中婶娘一同掂量男方家的人口田亩；她隔着门帘听着，把自己攒下的那块蓝布添进妆奁。两家换了庚帖，亲事便算说定。",
+      "link": "{year}年两家换了庚帖，茶礼与妆奁一并说定；{living_diff}",
+      "func": "婚嫁"
+    },
+    "brief_cue": "写媒人登门、长辈与舅父婶娘围着庚帖议亲的场面，呈现少女添妆、听人掂量田亩人口时的判断与心事"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_betrothal_wedding",
+    "category": "family",
+    "legal_domain": "marriage",
+    "legal_mode": "mediated",
+    "title": "成婚入门，随夫家立户",
+    "chain_id": "C14",
+    "chain_stage": 2,
+    "severity": "light",
+    "age_range": [
+      16,
+      24
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "unmarried"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "marital_status_in": [
+        "unmarried"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed",
+        "serf"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 26
+    },
+    "effects": {
+      "set_married": true,
+      "set_marital_status": "married",
+      "add_tags": [
+        "new_bride",
+        "married_into_husband_family"
+      ],
+      "remove_tags": [
+        "betrothed"
+      ],
+      "home_tenure_set": "spouse_family",
+      "savings_mhc_delta": -0.35,
+      "schedule_chain": [
+        {
+          "next_event_id": "famx_betrothal_young_parents",
+          "min_delay": 1,
+          "max_delay": 4,
+          "trigger_cond": "always",
+          "priority_bonus": 56
+        }
+      ],
+      "mark_note": "{year}年成亲入门，族中记名在丈夫户下，自此随夫家同住"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "成亲那日，夫家借来一乘青布小轿，吹手从巷口接到门前。拜过天地与公婆，她把陪嫁的樟木箱抬进东厢；族中记名，她自此落在丈夫户下，随夫家同住。婆婆把米缸钥匙交到她手里，也把一家人的口味、田里的秧水与亲戚往来说给她听。",
+      "link": "{year}年成亲入门，族中把她记在丈夫户下，随夫家同住；{living_diff}",
+      "func": "婚嫁"
+    },
+    "brief_cue": "写成亲入门、陪嫁箱笼与灶上米盐的安排，呈现族中把她记在丈夫户下、新妇接过米缸钥匙的日常"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_betrothal_young_parents",
+    "category": "family",
+    "legal_domain": "family",
+    "legal_mode": "universal",
+    "title": "婚后添丁，共理一屋米盐",
+    "chain_id": "C14",
+    "chain_stage": 3,
+    "severity": "medium",
+    "age_range": [
+      18,
+      30
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "married"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "marital_status_in": [
+        "married"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 24
+    },
+    "effects": {
+      "children_delta": 1,
+      "savings_mhc_delta": -0.3,
+      "add_tags": [
+        "young_parents"
+      ],
+      "schedule_chain": [
+        {
+          "next_event_id": "famx_betrothal_widowed",
+          "min_delay": 2,
+          "max_delay": 10,
+          "trigger_cond": "always",
+          "priority_bonus": 56
+        }
+      ],
+      "mark_note": "{year}年婚后添丁，添了摇篮与奶香，也添了米盐账上的一笔开销"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "婚后添了孩子，屋里多出一只摇篮。夜里她起来喂奶，白天跟着婆婆学看米缸、腌菜、缝小衣；丈夫把田里的工与家里的柴火排开，夫妻俩把日子一笔一笔算着过。孩子满月，她收下亲友送来的鸡蛋与红糖，把还礼的单子记在心里。",
+      "link": "{year}年全国人口出生率{birth_rate_text}；家中添了孩子，米盐账上多出一笔；{living_diff}",
+      "func": "添丁"
+    },
+    "brief_cue": "写摇篮、夜奶与米盐账本同框的婚后日常，呈现年轻夫妻在长辈帮带下学着持家的细密分工"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_betrothal_widowed",
+    "category": "family",
+    "legal_domain": "family",
+    "legal_mode": "universal",
+    "title": "丈夫病故，她带儿女守寡",
+    "chain_id": "C14",
+    "chain_stage": 4,
+    "severity": "heavy",
+    "age_range": [
+      25,
+      40
+    ],
+    "once": true,
+    "priority": "high",
+    "tone": "setback",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "married",
+      "has_children"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "marital_status_in": [
+        "married"
+      ],
+      "has_children": true
+    },
+    "variants": [],
+    "weight": {
+      "base": 20
+    },
+    "effects": {
+      "set_married": false,
+      "add_tags": [
+        "widowed"
+      ],
+      "set_marital_status": "widowed",
+      "home_tenure_set": "spouse_family",
+      "sol_temp_delta": -0.8,
+      "temp_years": 3,
+      "savings_mhc_delta": -0.6,
+      "schedule_chain": [
+        {
+          "next_event_id": "famx_betrothal_remarry",
+          "min_delay": 4,
+          "max_delay": 8,
+          "trigger_cond": "always",
+          "priority_bonus": 56
+        }
+      ],
+      "mark_note": "{year}年丈夫病故，田契由夫兄代管，她带着儿女在{cur_place}守寡"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "丈夫一场急病没熬过冬天。丧事办完，夫家兄弟与族老坐在堂屋里商议：田契暂由夫兄收着，她带着儿女仍住原来的屋子；改嫁的事，得夫家与娘家一同点头。她把孝布叠好，第二天照旧起来生火、喂鸡、送孩子出门。",
+      "link": "{year}年全国死亡率{death_rate_text}；丈夫病故，田契由夫兄代管，她带儿女守寡；{living_diff}",
+      "func": "丧偶"
+    },
+    "brief_cue": "写丧事之后夫家兄弟与族老议定田契代管、居所与改嫁门槛的场面，呈现寡妇在礼俗与家计之间的冷静周旋"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_betrothal_remarry",
+    "category": "family",
+    "legal_domain": "marriage",
+    "legal_mode": "mediated",
+    "title": "服满再嫁，携子合户后夫",
+    "chain_id": "C14",
+    "chain_stage": 5,
+    "severity": "light",
+    "age_range": [
+      27,
+      48
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "widowed",
+      "has_children"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "marital_status_in": [
+        "widowed"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed",
+        "serf"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 22
+    },
+    "effects": {
+      "set_married": true,
+      "set_marital_status": "married",
+      "remove_tags": [
+        "widowed"
+      ],
+      "add_tags": [
+        "remarried"
+      ],
+      "home_tenure_set": "spouse_family",
+      "savings_mhc_delta": -0.25,
+      "schedule_chain": [],
+      "mark_note": "{year}年守过孝期，经夫家与娘家说定再嫁，带着儿女与妆奁合户后夫"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "守过孝期，夫家与娘家坐在一处议定再嫁。过门那日，她带着儿女与一只樟木箱进了邻村的后夫家；两家请族老作中，把前夫留下的田亩与箱笼中属于孩子的部分记在孩子名下，也写明孩子仍随她过活。新夫家收拾出两间偏屋，她把自己的纺车安在窗下，第二天便下灶生火。",
+      "link": "{year}年孝期满了，两家说定再嫁，孩子与薄田各有安顿；{living_diff}",
+      "func": "再醮"
+    },
+    "brief_cue": "写服满后两家议定再嫁、族老作中把孩子与薄田安顿清楚的场面，呈现寡妇携子再醮时的条件与分寸"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_child_sibling_swaddle",
+    "category": "family",
+    "legal_domain": "family",
+    "legal_mode": "universal",
+    "title": "添了弟妹，大孩子搭手照看",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      5,
+      13
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "child",
+      "home"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "child",
+      "caregiver"
+    ],
+    "requires": {},
+    "variants": [],
+    "weight": {
+      "base": 26
+    },
+    "effects": {
+      "add_tags": [
+        "sibling_care"
+      ],
+      "mark_note": "{year}年家中添了弟妹，大孩子学着摇摇篮、递尿布，替母亲分担一双手"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "家里添了弟妹，灶间与摇篮两头忙。大孩子学着把米汤晾温、把尿布叠齐；母亲洗衣做饭时，就搬个小凳坐在摇篮边，一边哄着，一边把晒干的布片收进来。弟妹一哭，孩子先探头去看，日子久了也摸出几分安稳的法子。",
+      "link": "{year}年家中添了弟妹，大孩子搭手照看摇篮与灶火；{living_diff}",
+      "func": "手足"
+    },
+    "brief_cue": "写摇篮边递尿布、晾米汤的细碎动作，呈现家中年长孩子在添丁后的懂事与笨拙，也写母亲如何分工"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_child_letters",
+    "category": "family",
+    "legal_domain": "education",
+    "legal_mode": "universal",
+    "title": "跟着邻家婶子认字，学写自家姓名",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      6,
+      13
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": [
+      "child",
+      "home"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "child"
+    ],
+    "requires": {},
+    "variants": [],
+    "weight": {
+      "base": 24
+    },
+    "effects": {
+      "add_tags": [
+        "learned_letters"
+      ],
+      "mark_note": "{year}年跟着邻家婶子认字，学会写自家姓名与几个常用字"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "邻家婶子认得几个字，闲时在纸片上写“米”“盐”“田”“家”教孩子们认。孩子把字照着描在沙盘里，也学会了写自己的姓名；年节时替家里看礼帖、认门联，回来一字一字念给母亲听。",
+      "link": "{year}年孩子跟着邻家婶子认字，能写姓名、认门联；{living_diff}",
+      "func": "识字"
+    },
+    "brief_cue": "写沙盘描字、认门联与念礼帖的画面，呈现普通人家孩子识字的欢喜，以及识字给家里带来的小小方便"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_debtbond_child_home",
+    "category": "family",
+    "legal_domain": "family",
+    "legal_mode": "universal",
+    "title": "父辈劳役抵债，子女保有自由身",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [
+      4,
+      13
+    ],
+    "once": true,
+    "priority": "high",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": [
+      "child",
+      "family"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "child"
+    ],
+    "requires": {
+      "household_debt_bonded": true,
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 22
+    },
+    "effects": {
+      "savings_mhc_delta": -0.2,
+      "add_tags": [
+        "debt_bond_family"
+      ],
+      "mark_note": "{year}年父亲在册以劳役抵债，子女仍是自由身，随母寄住舅家"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "父亲在册以劳役抵债，按律子女仍是自由身。母亲带着孩子寄住舅家，替人浆洗、晒场，换回几升米；孩子也提着竹篮去河边拾柴、挖野菜。舅母在灯下说：等父辈的债役了结，就送孩子去认字。",
+      "link": "{year}年父亲以劳役抵债，子女仍为自由身，随母寄住舅家；{living_diff}",
+      "func": "债役"
+    },
+    "brief_cue": "写父辈劳役抵债、子女保有自由身的家常：母亲浆洗晒场，孩子河边拾柴，舅家灯下议着来日识字"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_teen_family_field",
+    "category": "family",
+    "legal_domain": "family",
+    "legal_mode": "universal",
+    "title": "父兄外出帮工，她随母亲下田",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      14,
+      17
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "field",
+      "home"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "child",
+      "caregiver"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 28
+    },
+    "effects": {
+      "add_tags": [
+        "family_field_help"
+      ],
+      "savings_mhc_delta": 0.1,
+      "mark_note": "{year}年父兄外出帮工，她随母亲下田送饭、拔草、翻晒谷子，替家里省下一个短工的钱"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "父兄外出帮工，家中几亩田的活计落在母亲与她肩上。天不亮她就起来烧水送饭，跟着母亲下田拔草、扶苗；午后回来，又把晒场上的谷子翻匀，赶在落雨前收进苫席下。{age}岁的她手上磨出薄茧，心里已能把一季的活计排出个先后。",
+      "link": "{year}年父兄外出帮工，她随母亲下田、翻晒谷子；{living_diff}",
+      "func": "农事"
+    },
+    "brief_cue": "写天不亮送饭、下田拔草与抢收晒谷的劳作节奏，呈现少女作为家中半个劳力的担当，也写母女田头的默契"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_serf_daughter_leave",
+    "category": "family",
+    "legal_domain": "marriage",
+    "legal_mode": "mediated",
+    "title": "庄户嫁女，先向庄头告假",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      14,
+      19
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "field"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "unmarried"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "marital_status_in": [
+        "unmarried"
+      ],
+      "legal_status_in": [
+        "serf"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 24
+    },
+    "effects": {
+      "add_tags": [
+        "serf_marriage_noted"
+      ],
+      "savings_mhc_delta": -0.2,
+      "mark_note": "{year}年庄户嫁女，父母先向庄头告假，庄册上记下女婿姓名与过门日子"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "庄户人家嫁女，先由父母向庄头告假。庄头翻开庄册，问明女婿是哪庄人、过门后在哪块田上做活，才点头记下名字与日子。喜饼照发，嫁妆简省；她把自己绣的两方帕子包好，又随母亲去田头给父亲送了一趟饭。",
+      "link": "{year}年父母向庄头告假，庄册上添了女婿姓名与过门日子；{living_diff}",
+      "func": "婚嫁"
+    },
+    "brief_cue": "写庄头翻册问明女婿田亩来历、父母告假嫁女的次序，呈现农奴之家在田土依附下的婚嫁礼数与亲情"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_first_birth",
+    "category": "family",
+    "legal_domain": "family",
+    "legal_mode": "universal",
+    "title": "头胎落地，家中添了摇篮与米汤",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      18,
+      24
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "married"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "marital_status_in": [
+        "married"
+      ],
+      "has_children": false
+    },
+    "variants": [],
+    "weight": {
+      "base": 24
+    },
+    "effects": {
+      "children_delta": 1,
+      "savings_mhc_delta": -0.4,
+      "add_tags": [
+        "new_mother"
+      ],
+      "mark_note": "{year}年头胎落地，大人孩子平安；家里添了摇篮，也添了满月酒与米汤的开销"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "临盆那夜，稳婆与婆婆守在床前，灶上一直煨着热水。头胎落地，大人孩子都平安；满月时只摆了两桌素酒，亲友送来鸡蛋、红糖与几尺花布。她把孩子的旧衣一件件改小，心里开始盘算奶水、米汤与将来开蒙的束脩。",
+      "link": "{year}年全国人口出生率{birth_rate_text}；头胎落地，邻里送来鸡蛋与红糖；{living_diff}",
+      "func": "添丁"
+    },
+    "brief_cue": "写稳婆、热水与满月素酒的场面，呈现头胎落地后新母亲的欣喜、疲惫，以及盘算奶水与开蒙开销的细账"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_dowry_gifts",
+    "category": "family",
+    "legal_domain": "marriage",
+    "legal_mode": "mediated",
+    "title": "两家过礼，嫁妆单子写定",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      18,
+      24
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "unmarried"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "marital_status_in": [
+        "unmarried"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed",
+        "serf"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 24
+    },
+    "effects": {
+      "add_tags": [
+        "betrothed",
+        "dowry_agreed"
+      ],
+      "savings_mhc_delta": -0.5,
+      "mark_note": "{year}年两家过礼，母亲把嫁妆单子念给她听，她添上一台纺车与一对银耳环"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "两家过礼这日，由{guardian}与媒人把红帖与礼金摆在桌上；母亲展开嫁妆单子，一样样念给她听：樟木箱、两床被、一台纺车。她想了想，添上一对银耳环，又把平日纺线换来的钱交给母亲，说想再买一只铜脸盆。父亲在一旁核计还礼的酒席与米面，请舅父作中，把单子定下来。",
+      "link": "{year}年两家过礼，嫁妆单子写定，箱笼与纺车有了着落；{living_diff}",
+      "func": "嫁妆"
+    },
+    "brief_cue": "写过礼桌前的红帖、嫁妆单子与舅父作中，呈现姑娘添银耳环、交私房钱时的盘算，也写父母还礼的细账"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_heiress_uxorilocal_pact",
+    "category": "family",
+    "legal_domain": "marriage",
+    "legal_mode": "independent",
+    "title": "立约招赘，田产记在自己名下",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      18,
+      26
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [
+      "property",
+      "contract"
+    ],
+    "work_context": [
+      "family",
+      "home",
+      "field"
+    ],
+    "asset_context": [
+      "land",
+      "home",
+      "inheritance"
+    ],
+    "family_context": [
+      "unmarried",
+      "parent"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "marital_status_in": [
+        "unmarried"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 16
+    },
+    "effects": {
+      "set_married": true,
+      "set_marital_status": "married",
+      "add_tags": [
+        "uxorilocal_household",
+        "hearth_pact"
+      ],
+      "remove_tags": [
+        "betrothed"
+      ],
+      "home_tenure_set": "owned_small",
+      "savings_mhc_delta": -0.3,
+      "mark_note": "{year}年父母把三间瓦房与两亩水田记在她名下，她以自己名义立约招赘，约明承嗣与奉养"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "父母膝下只有她一个女儿，便把三间瓦房与两亩水田记在她名下。她请族老作中，与邻村一个识字的木匠立约招赘：婚后仍住她的屋，头一个孩子承继她家香火，两边父母一同奉养。男方带来一套木工家什，也带来几分闲话；她把契纸收进箱底，照旧下田、记账，只把院墙加高了一截。",
+      "link": "{year}年她以名下三间瓦房与两亩水田立约招赘，约明承嗣与奉养；{living_diff}",
+      "func": "招赘"
+    },
+    "brief_cue": "写田契记名、族老作中与招赘立约的场面，呈现有产女子的自主选择，也写两边父母奉养、承嗣与乡里闲话的分量"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_uxorilocal_husband",
+    "category": "family",
+    "legal_domain": "marriage",
+    "legal_mode": "male_or_institution",
+    "title": "入赘妻家，随妻门立户",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      19,
+      28
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "field"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "unmarried"
+    ],
+    "requires": {
+      "gender": [
+        "male"
+      ],
+      "marital_status_in": [
+        "unmarried"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 20
+    },
+    "effects": {
+      "set_married": true,
+      "set_marital_status": "married",
+      "add_tags": [
+        "uxorilocal_husband"
+      ],
+      "home_tenure_set": "spouse_family",
+      "savings_mhc_delta": -0.2,
+      "mark_note": "{year}年因兄弟多、田少，他经两家长辈说定入赘妻家，随妻门立户"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "家中兄弟多、田少，两家长辈说定让他入赘妻家。成亲后他住在岳父家的厢房，跟着岳父学理水田与山场；孩子随母姓，年节祭祖时先到岳家祠堂。有人在背后说闲话，他也不争辩，只把木工与犁田的活做得更细，慢慢让岳家叔伯点了头。",
+      "link": "{year}年他入赘妻家，随妻门立户，孩子随母姓；{living_diff}",
+      "func": "入赘"
+    },
+    "brief_cue": "写入赘当日的约议、随妻门立户与孩子随母姓的安排，呈现男子在田少家贫下的务实选择，也写他靠手艺赢得岳家认可"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_stepmother_hearth",
+    "category": "family",
+    "legal_domain": "family",
+    "legal_mode": "mediated",
+    "title": "嫁给丧妻人家，做起前房孩子的继母",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      25,
+      38
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "unmarried",
+      "widowed"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "marital_status_in": [
+        "unmarried",
+        "widowed"
+      ],
+      "max_children": 0,
+      "legal_status_in": [
+        "free",
+        "freed",
+        "serf"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 18
+    },
+    "effects": {
+      "set_married": true,
+      "set_marital_status": "married",
+      "remove_tags": [
+        "widowed"
+      ],
+      "add_tags": [
+        "stepmother"
+      ],
+      "children_delta": 1,
+      "home_tenure_set": "spouse_family",
+      "savings_mhc_delta": -0.25,
+      "mark_note": "{year}年她经亲邻说合，嫁入一户丧妻人家，做了前房孩子的继母"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "媒人来说一门亲：男方丧妻两年，家中有一个五岁的孩子，田里活计无人搭手。她思量了几夜，应下这门亲事。过门那天，孩子躲在门后不肯叫人；她也不急，先把灶火生起来，煮了一锅稠粥，盛出最热的一碗放在孩子面前。婆婆与夫家叔伯看在眼里，把米缸钥匙与孩子过冬的棉布一并交给她。",
+      "link": "{year}年她嫁入丧妻人家，做起五岁孩子的继母；{living_diff}",
+      "func": "继亲"
+    },
+    "brief_cue": "写继母过门第一日生火煮粥、孩子躲在门后的场面，呈现女子应下继亲婚事的思量与耐心，也写夫家托付钥匙的试探"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_care_inlaws_rotation",
+    "category": "family",
+    "legal_domain": "care",
+    "legal_mode": "universal",
+    "title": "公婆年迈，几房议定轮养",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      25,
+      42
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "married"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "marital_status_in": [
+        "married"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 22
+    },
+    "effects": {
+      "savings_mhc_delta": -0.4,
+      "add_tags": [
+        "elder_care_rotation"
+      ],
+      "mark_note": "{year}年公婆年迈，她与妯娌议定轮养：米粮、药钱与守夜各按房头分摊，轮值记在灶边粉牌上"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "公婆年纪大了，做饭、挑水、看大夫都要人。夫家兄弟与妯娌坐在一起商量：几房轮月供饭，药钱按房头分摊，夜里守病另排班次。她把轮值日子写在灶边的粉牌上，自己当值时多备一碟软烂小菜；轮到妯娌家，她就把公婆常吃的药、爱坐的竹椅一并送过去。",
+      "link": "{year}年公婆年迈，几房议定轮月供饭、药钱按房分摊；{living_diff}",
+      "func": "奉养"
+    },
+    "brief_cue": "写灶边粉牌、药包与软烂小菜这些轮养细节，呈现几房人家如何议定米粮药钱的摊派，以及媳妇在其中的操持"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_husband_illness_care",
+    "category": "family",
+    "legal_domain": "care",
+    "legal_mode": "universal",
+    "title": "丈夫久病，她当掉银簪撑起门户",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [
+      25,
+      39
+    ],
+    "once": true,
+    "priority": "high",
+    "tone": "setback",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home",
+      "field"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "married",
+      "caregiver"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "marital_status_in": [
+        "married"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 18
+    },
+    "effects": {
+      "savings_mhc_delta": -0.8,
+      "sol_temp_delta": -0.5,
+      "temp_years": 2,
+      "add_tags": [
+        "spouse_sick_care"
+      ],
+      "mark_note": "{year}年丈夫久病卧床，她请医抓药、典当银簪，与家里人轮班守夜，又独自照看田里的活计与租税"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "丈夫一场咳喘拖了整冬，请医、抓药、熬汤，钱像灶膛里的柴一样一把把填进去。她白天照看田里的活计与租税，夜里守在床边换帕子，与家里人轮班。药铺的账记了满满一页，她把陪嫁的银簪当了，换回两副药；等开春丈夫能坐起来时，田里的秧已经插下了。",
+      "link": "{year}年丈夫久病，药账记满一页，她把陪嫁的银簪当了；{living_diff}",
+      "func": "照护"
+    },
+    "brief_cue": "写药罐、当票与夜里换帕子的照护现场，呈现妻子在丈夫久病时撑起田里灶上的代价，也写一家人轮班的分工"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_widow_keep_hearth",
+    "category": "family",
+    "legal_domain": "family",
+    "legal_mode": "universal",
+    "title": "守寡持家，儿女渐长",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      35,
+      49
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home",
+      "field"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "widowed",
+      "has_children"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "marital_status_in": [
+        "widowed"
+      ],
+      "has_children": true
+    },
+    "variants": [],
+    "weight": {
+      "base": 22
+    },
+    "effects": {
+      "savings_mhc_delta": 0.2,
+      "add_tags": [
+        "widow_kept_household"
+      ],
+      "mark_note": "{year}年她守寡持家，把儿女与灶上田里一并撑住，婆家叔伯渐把家事放心交给她"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "丈夫走后，她守着原来的屋子与儿女，把田里的活计、家里的针线与菜园一样样接过来。婆家叔伯起初常来问一句，见她把账目记得清楚，也就渐渐放手。儿女陆续长成，帮她挑水、卖菜；逢年过节，她仍给亡夫添一副碗筷，说日子还要往前过。",
+      "link": "{year}年她守寡持家，把田里活计、灶上针线与儿女一并撑住；{living_diff}",
+      "func": "守家"
+    },
+    "brief_cue": "写寡妇把田里活计、针线菜园与儿女一样样接过来的日子，呈现婆家从旁照看到放心交托的变化，也写她守家的分寸"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_daughter_marriage_portion",
+    "category": "family",
+    "legal_domain": "marriage",
+    "legal_mode": "mediated",
+    "title": "为长女备嫁妆，把纺车添进箱笼",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      35,
+      49
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "parent",
+      "married"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "marital_status_in": [
+        "married"
+      ],
+      "has_children": true,
+      "legal_status_in": [
+        "free",
+        "freed",
+        "serf"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 22
+    },
+    "effects": {
+      "savings_mhc_delta": -0.7,
+      "add_tags": [
+        "daughter_betrothal_ready"
+      ],
+      "mark_note": "{year}年长女议亲，她与丈夫请媒人过礼，置办箱笼被褥与一台纺车作嫁妆"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "长女到了议亲的年纪，媒人前后来了两趟。她与丈夫把家中的存粮、布匹与积蓄盘算了几夜，定下嫁妆：一只樟木箱、两床新被、一台纺车，再添一对银镯。定礼那日，她把女儿叫到灶边，一样样交代嫁过去后如何看米缸、如何与公婆相处，也把自家当年添妆的旧帕子塞进箱角。",
+      "link": "{year}年长女议亲，箱笼、被褥与一台纺车备齐；{living_diff}",
+      "func": "嫁女"
+    },
+    "brief_cue": "写媒人两度登门、父母盘算存粮布匹与箱笼纺车的场面，呈现母亲为女儿备嫁妆时传授持家经验的不舍与郑重"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_brothers_divide_hearth",
+    "category": "family",
+    "legal_domain": "family",
+    "legal_mode": "male_or_institution",
+    "title": "兄弟分家，族老执笔定田亩与养老",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      35,
+      49
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "field"
+    ],
+    "asset_context": [
+      "land",
+      "home"
+    ],
+    "family_context": [
+      "married",
+      "parent"
+    ],
+    "requires": {
+      "gender": [
+        "male"
+      ],
+      "marital_status_in": [
+        "married"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 20
+    },
+    "effects": {
+      "savings_mhc_delta": -0.4,
+      "add_tags": [
+        "hearth_divided"
+      ],
+      "mark_note": "{year}年兄弟分家，族老执笔：老宅东厢两间归长房，薄田三亩均分，父母轮养；他这一房分得铁锅、被褥与半分菜园"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "这一年兄弟几个请族老与舅父到家，把田契、谷仓与旧债摆到桌上。从晌午争到掌灯，才议定：老宅东厢两间归长房，薄田三亩按房均分，父母由各房轮养，旧债按田亩摊还。他这一房分得一口铁锅、两床被与半分菜园，另担起每年两斗谷的养老粮。契纸写好，族老执笔，兄弟按了手印；他的媳妇在灶间温着酒，趁添菜的当口轻声提醒：母亲冬天用的炭也要写进去。他点头，请族老把这一条添在养老项下。",
+      "link": "{year}年兄弟分家，老宅两间与薄田三亩各有归属，父母轮养；{living_diff}",
+      "func": "分家"
+    },
+    "brief_cue": "写族老与舅父主持分家、从晌午争到掌灯的议产场面，呈现田亩、旧债与父母轮养如何摊定，也写妻子在灶间的一句提醒"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_widow_uxorilocal_pact",
+    "category": "family",
+    "legal_domain": "marriage",
+    "legal_mode": "independent",
+    "title": "立契招夫，田产仍归自己与子女",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      35,
+      49
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [
+      "property",
+      "contract"
+    ],
+    "work_context": [
+      "family",
+      "home",
+      "field"
+    ],
+    "asset_context": [
+      "land",
+      "home",
+      "property"
+    ],
+    "family_context": [
+      "widowed",
+      "has_children",
+      "parent"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "marital_status_in": [
+        "widowed"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ],
+      "min_children": 1
+    },
+    "variants": [],
+    "weight": {
+      "base": 18
+    },
+    "effects": {
+      "set_married": true,
+      "set_marital_status": "married",
+      "remove_tags": [
+        "widowed"
+      ],
+      "add_tags": [
+        "uxorilocal_household",
+        "remarried"
+      ],
+      "home_tenure_set": "owned_small",
+      "savings_mhc_delta": -0.3,
+      "mark_note": "{year}年她凭自己名下的田产与契约立约招夫，写明田产归己与子女，后夫只理田亩不管旧账"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "夫家叔伯想替她管田，她请娘家兄弟陪着，把亡夫留下的田契重新验过，又请镇上的书手与族老作中，立了一份招夫契：田产记在她与儿女名下，后夫入门后管田亩、修屋舍，旧日夫家的债不沾手；将来子女婚配，由她做主。邻村一个老实的佃户应了约，带着铺盖与锄头进门。她把契纸锁进箱里，钥匙挂在自己腰间，从此家里田里的主意都由她拿。",
+      "link": "{year}年她请书手作中立契招夫，田产仍归自己与子女；{living_diff}",
+      "func": "招夫"
+    },
+    "brief_cue": "写验田契、请书手作中与立招夫契的场面，呈现有产寡妇自主安排田产、后夫与子女前程的筹划，也写她把钥匙收在腰间的底气"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_children_settle",
+    "category": "family",
+    "legal_domain": "family",
+    "legal_mode": "universal",
+    "title": "儿女各自成家，老屋饭桌渐空",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      50,
+      64
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home",
+      "retired"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "parent",
+      "has_children",
+      "married"
+    ],
+    "requires": {
+      "marital_status_in": [
+        "married"
+      ],
+      "has_children": true
+    },
+    "variants": [],
+    "weight": {
+      "base": 24
+    },
+    "effects": {
+      "savings_mhc_delta": -0.2,
+      "add_tags": [
+        "children_settled"
+      ],
+      "mark_note": "{year}年儿女各自成家，老屋饭桌空出几副碗筷；老两口把旧织机与布头分给儿女，逢节再聚"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "孩子一个个成了家，老屋的饭桌空出几副碗筷。两口子把东屋收拾出来，把旧织机、木盆与攒下的布头分给儿女；逢年过节，儿女带着孙辈回来，灶上又重新热闹起来。夜里收了碗盏，老两口数着柜里剩下的粮与布，盘算着来年给孙辈添几件小衣。",
+      "link": "{year}年儿女各自成家，老屋饭桌空出几副碗筷；{living_diff}",
+      "func": "儿女"
+    },
+    "brief_cue": "写老屋饭桌空出碗筷、旧织机与布头分给儿女的画面，呈现儿女成家后父母的清静、欣慰与逢节团聚的热闹"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_widow_late_care",
+    "category": "family",
+    "legal_domain": "care",
+    "legal_mode": "mediated",
+    "title": "年岁渐长，子侄议定轮月奉养",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      50,
+      64
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home",
+      "retired"
+    ],
+    "asset_context": [
+      "land",
+      "small_savings"
+    ],
+    "family_context": [
+      "widowed",
+      "has_children"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "marital_status_in": [
+        "widowed"
+      ],
+      "has_children": true,
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 20
+    },
+    "effects": {
+      "home_tenure_set": "kin",
+      "savings_mhc_delta": -0.2,
+      "add_tags": [
+        "widow_kin_care"
+      ],
+      "mark_note": "{year}年她年岁渐长，子侄与女儿议定轮月接去同住，田租留作药钱零用，田契箱笼当面点清"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "她年岁渐长，独居老屋已有些吃力。儿女与侄辈坐下来商议，定下轮月接去同住：田里的进项留作她的药钱与零用，老屋隔月回来住几天，箱笼与田契当着族老的面点清，由子侄共同看管，她手里留一份清单。搬到儿女家的头一晚，她把带来的针线笸箩摆在窗边，第二天就替孙辈缝起了书包。",
+      "link": "{year}年子侄与女儿议定轮月奉养，田租留作药钱；{living_diff}",
+      "func": "奉养"
+    },
+    "brief_cue": "写子侄女儿围桌议定轮月奉养、田租药钱与箱笼田契清点的场面，呈现晚年寡妇的依靠、体面与手中那份清单"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "famx_grandchild_hearth",
+    "category": "family",
+    "legal_domain": "family",
+    "legal_mode": "universal",
+    "title": "孙辈绕膝，旧字帖又有了听的人",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      65,
+      90
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home",
+      "retired"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "parent",
+      "has_children"
+    ],
+    "requires": {
+      "has_children": true
+    },
+    "variants": [],
+    "weight": {
+      "base": 26
+    },
+    "effects": {
+      "add_tags": [
+        "grandparent_care"
+      ],
+      "mark_note": "{year}年孙辈绕膝，做祖辈的帮着接送、哄睡，把旧字帖与旧年故事一样样翻给孙辈看"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "孙辈绕膝，做祖辈的又忙起来：清早送大的去塾里，晌午哄小的睡午觉；旧木匣里收着儿女的开蒙字帖与当年的红头绳，闲时一样样翻给孙辈看。孩子问起从前闹荒与过年的旧事，老人只说一句“那时候一碗稀粥也要分着喝”，便把新蒸的米糕掰成两半，一人一半。",
+      "link": "{year}年孙辈绕膝，旧字帖与旧年故事又有了听的人；{living_diff}",
+      "func": "弄孙"
+    },
+    "brief_cue": "写接送孙辈、哄午睡与翻旧字帖讲往事的日常，呈现晚年含饴弄孙的暖意，也写一代人把节俭与记忆交给下一代"
+  }
+]

@@ -19,6 +19,7 @@ import os
 import re
 
 import journal as J
+import legal_status as LS
 
 EVENTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "peer_events")
 
@@ -28,6 +29,7 @@ ALLOWED_PLACEHOLDERS = frozenset({
     "job_verb", "law_name", "tech_name", "company_name", "merger_desc", "movement_name",
     "disease_name", "inflation_text", "stock_text", "living_diff", "new_govt", "capital",
     "birth_rate_text", "death_rate_text",
+    "guardian", "legal_status_label", "women_law_name", "slavery_mode_name",
 })
 
 ALLOWED_MACRO_KEYS = frozenset({
@@ -40,8 +42,64 @@ ALLOWED_MACRO_KEYS = frozenset({
     "min_radicals", "min_loyalists", "has_movement", "regime_changed", "has_election",
     "has_rail", "has_tram", "has_harvest_disaster", "any_laws", "exclude_laws",
     "enacted_any", "any_techs", "new_techs_any", "any_decrees", "women_rights_open",
+    "women_law_any", "women_law_not", "slavery_mode_any", "slavery_mode_not",
     "min_death_rate", "min_hazard", "min_sol_ratio", "max_sol_ratio",
 })
+
+ALLOWED_LEGAL_MODES = frozenset({"universal", "mediated", "independent", "male_or_institution"})
+ALLOWED_LEGAL_DOMAINS = frozenset({
+    "person", "family", "property", "contract", "labor", "migration", "voting",
+    "public_office", "movement", "health", "care", "education", "finance",
+    "inheritance", "marriage", "custody", "other",
+})
+ALLOWED_CAPABILITIES = frozenset({
+    "property", "contract", "wage_work", "field_work", "family_field_work", "vote",
+    "independent_move", "office", "gentry", "finance",
+})
+ALLOWED_WORK_CONTEXT = frozenset({
+    "any", "child", "student", "family", "bonded", "unemployed", "wage",
+    "self_employed", "field", "factory", "office", "shop", "home", "military", "retired",
+})
+ALLOWED_ASSET_CONTEXT = frozenset({
+    "any", "none", "small_savings", "shop", "land", "home", "property", "finance", "inheritance",
+})
+ALLOWED_FAMILY_CONTEXT = frozenset({
+    "any", "child", "unmarried", "married", "widowed", "parent", "has_children",
+    "caregiver", "orphan",
+})
+ALLOWED_TONES = frozenset({"positive", "neutral", "mixed", "setback"})
+ALLOWED_REQUIRES_KEYS = frozenset({
+    "gender", "tiers", "place_kind_in", "health_none", "health_any", "tags_all", "tags_none",
+    "married", "has_children", "min_literacy", "macro", "legal_status_in", "legal_status_not",
+    "ever_enslaved", "household_debt_bonded", "women_law_in", "women_law_not",
+    "marital_status_in", "min_children", "max_children", "min_savings_mhc", "max_savings_mhc",
+    "home_tenure_in", "work_status_in", "pop_type_in", "capabilities_all", "capabilities_any",
+    "serf_origin", "legal_transition_in",
+})
+ALLOWED_EFFECT_KEYS = frozenset({
+    "add_health", "add_tags", "children_delta", "mark_note", "move_to", "parent_lost",
+    "remove_tags", "schedule_chain", "set_married", "set_role_kind", "sol_perm_delta",
+    "sol_temp_delta", "temp_years", "tier_shift", "savings_mhc_delta", "set_savings_mhc",
+    "set_work_status", "home_tenure_set", "set_marital_status",
+    "set_household_debt_bonded", "set_legal_status",
+})
+ALLOWED_WORK_STATUS = frozenset({
+    "child", "student", "family", "wage", "self_employed", "bonded", "unemployed", "retired",
+})
+ALLOWED_HOME_TENURE = frozenset({
+    "kin", "spouse_family", "rented", "employer", "owned_small", "owned_courtyard",
+})
+_EXPANSION_PREFIXES = ("rts_", "famx_", "ecox_", "hlth_", "migx_", "warx_", "care_",
+                       "colx_", "lawx_", "polx_", "techx_", "persx_")
+_EXPANSION_CHAIN_IDS = ("C13", "C14", "C15", "C16", "C17", "C18")
+_EMPLOYMENT_ROLE_KINDS = frozenset({
+    "soldier", "officer", "clerk", "machinist", "shopkeeper", "pioneer",
+    "repatriate", "laborer", "craftsman", "light_job", "unemployed",
+})
+_WAGE_ROLE_KINDS = frozenset({
+    "soldier", "officer", "clerk", "machinist", "repatriate", "laborer", "light_job",
+})
+_SELF_ROLE_KINDS = frozenset({"shopkeeper", "pioneer", "craftsman"})
 
 _PLACEHOLDER_RE = re.compile(r"\{([a-zA-Z0-9_]+)\}")
 _EVENTS_CACHE = None
@@ -110,40 +168,315 @@ def load_event_library(events_dir=None, force_reload=False):
 
 
 def validate_event_library(events=None):
-    """离线校验事件库完整性：id 唯一、chain 目标存在、占位符白名单、macro 键白名单、零负向词。"""
+    """离线校验事件库完整性（schema v2 + 旧 96 兼容）。
+
+    基础检查对所有事件生效：必填键、链目标、占位符、macro 白名单、零负向词。
+    对 `generation=="expansion"` 的新事件追加 v2 约束：legal_mode/legal_domain/
+    capabilities/work_context/asset_context/family_context/tone、独立行为能力门、
+    禁止无条件 tier_shift、法权与职业/迁徙/居住效果一致、负向词全字段扫描。
+    """
     if events is None:
         events, by_id = load_event_library(force_reload=True)
     else:
         by_id = {e["id"]: e for e in events if isinstance(e, dict) and e.get("id")}
     errs = []
     neg_re = re.compile(r"不要|请勿|勿|禁止|避免|切勿|不得|别 |严禁|不可|不再|除非")
+    seen = set()
+
+    def _scan_text(eid, where, txt):
+        txt = str(txt or "")
+        for ph in _PLACEHOLDER_RE.findall(txt):
+            if ph not in ALLOWED_PLACEHOLDERS:
+                errs.append(f"{eid}.{where}: 越权占位符 {{{ph}}}")
+        if txt and neg_re.search(txt):
+            errs.append(f"{eid}.{where} 含负向词: {txt[:80]}")
+
     for ev in events:
         eid = ev.get("id", "?")
+        if eid in seen:
+            errs.append(f"{eid}: id 重复")
+        seen.add(eid)
         for req_k in ("category", "title", "age_range", "node_template"):
             if req_k not in ev:
                 errs.append(f"{eid}: 缺少必填键 {req_k}")
-        macro = (ev.get("requires") or {}).get("macro") or {}
+        req = ev.get("requires") or {}
+        if not isinstance(req, dict):
+            errs.append(f"{eid}: requires 必须是对象")
+            req = {}
+        macro = req.get("macro") or {}
+        if not isinstance(macro, dict):
+            errs.append(f"{eid}: macro 必须是对象")
+            macro = {}
         for mk in macro:
             if mk not in ALLOWED_MACRO_KEYS:
                 errs.append(f"{eid}: 非法 macro 键 {mk}")
         eff = ev.get("effects") or {}
+        if not isinstance(eff, dict):
+            errs.append(f"{eid}: effects 必须是对象")
+            eff = {}
         for ch in (eff.get("schedule_chain") or []):
             nid = ch.get("next_event_id")
             if nid not in by_id:
                 errs.append(f"{eid}: schedule_chain 目标不存在 {nid}")
         nt = ev.get("node_template") or {}
         for fld in ("role", "event", "link"):
-            txt = str(nt.get(fld) or "")
-            for ph in _PLACEHOLDER_RE.findall(txt):
-                if ph not in ALLOWED_PLACEHOLDERS:
-                    errs.append(f"{eid}.{fld}: 越权占位符 {{{ph}}}")
-        for fld in ("brief_cue", "mark_note"):
-            txt = str(ev.get(fld) or (eff.get(fld) if fld == "mark_note" else "") or "")
-            for ph in _PLACEHOLDER_RE.findall(txt):
-                if ph not in ALLOWED_PLACEHOLDERS:
-                    errs.append(f"{eid}.{fld}: 越权占位符 {{{ph}}}")
-            if fld == "brief_cue" and txt and neg_re.search(txt):
-                errs.append(f"{eid}.brief_cue 含负向词: {txt}")
+            _scan_text(eid, f"node_template.{fld}", nt.get(fld))
+        _scan_text(eid, "brief_cue", ev.get("brief_cue"))
+        _scan_text(eid, "mark_note", eff.get("mark_note"))
+        _scan_text(eid, "title", ev.get("title"))
+
+        expansion = (ev.get("generation") == "expansion"
+                     or str(eid).startswith(_EXPANSION_PREFIXES))
+        mode = ev.get("legal_mode")
+        if mode is not None and mode not in ALLOWED_LEGAL_MODES:
+            errs.append(f"{eid}: 非法 legal_mode {mode}")
+        if not expansion:
+            continue
+
+        required = ("schema_version", "generation", "legal_domain", "legal_mode",
+                    "severity", "priority", "tone", "capabilities", "work_context",
+                    "asset_context", "family_context", "requires", "weight", "effects",
+                    "brief_cue")
+        for rk in required:
+            if rk not in ev:
+                errs.append(f"{eid}: 缺少 v2 必填键 {rk}")
+        if ev.get("schema_version") != 2:
+            errs.append(f"{eid}: schema_version 应为 2")
+        if mode not in ALLOWED_LEGAL_MODES:
+            errs.append(f"{eid}: legal_mode 缺失或非法")
+        if ev.get("legal_domain") not in ALLOWED_LEGAL_DOMAINS:
+            errs.append(f"{eid}: 非法 legal_domain {ev.get('legal_domain')}")
+        if ev.get("severity") not in ("light", "medium", "heavy"):
+            errs.append(f"{eid}: 非法 severity {ev.get('severity')}")
+        if ev.get("priority") not in ("normal", "high", "critical"):
+            errs.append(f"{eid}: 非法 priority {ev.get('priority')}")
+        if ev.get("tone") not in ALLOWED_TONES:
+            errs.append(f"{eid}: 非法 tone {ev.get('tone')}")
+        if ev.get("category") not in ("war", "migration", "colony", "economy", "family",
+                                      "health", "law", "tech", "politics", "personal",
+                                      "rights", "care"):
+            errs.append(f"{eid}: 非法 category {ev.get('category')}")
+        caps = ev.get("capabilities")
+        if not isinstance(caps, list):
+            errs.append(f"{eid}: capabilities 必须是数组")
+            caps = []
+        for c in caps:
+            if c not in ALLOWED_CAPABILITIES:
+                errs.append(f"{eid}: 非法 capability {c}")
+        if mode == "independent" and not caps:
+            errs.append(f"{eid}: independent 事件必须至少声明一项 capability")
+        for field, allowed in (("work_context", ALLOWED_WORK_CONTEXT),
+                               ("asset_context", ALLOWED_ASSET_CONTEXT),
+                               ("family_context", ALLOWED_FAMILY_CONTEXT)):
+            val = ev.get(field)
+            if not isinstance(val, list) or not val:
+                errs.append(f"{eid}: {field} 必须是非空数组")
+                continue
+            for v in val:
+                if v not in allowed:
+                    errs.append(f"{eid}: 非法 {field} 值 {v}")
+        for rk in req:
+            if rk not in ALLOWED_REQUIRES_KEYS:
+                errs.append(f"{eid}: 非法 requires 键 {rk}")
+        # 独立事件的 legal_domain 与 capability 对齐
+        dom = ev.get("legal_domain")
+        need_caps = {
+            "property": {"property", "contract", "finance"},
+            "contract": {"contract", "property", "finance"},
+            "finance": {"finance", "property", "contract"},
+            "inheritance": {"property", "contract", "finance"},
+            "voting": {"vote"},
+            "public_office": {"office", "gentry"},
+            "migration": {"independent_move"},
+            "labor": {"wage_work", "contract", "property"},
+        }.get(dom)
+        if mode == "independent" and need_caps and not (set(caps) & need_caps):
+            errs.append(f"{eid}: 独立 {dom} 事件缺少匹配 capability {sorted(need_caps)}")
+        # effects 合法性 + 法权一致性
+        for ek in eff:
+            if ek not in ALLOWED_EFFECT_KEYS:
+                errs.append(f"{eid}: 非法 effect 键 {ek}")
+        if int(eff.get("tier_shift") or 0) != 0:
+            errs.append(f"{eid}: 新事件禁止 tier_shift")
+        if mode in ("universal", "mediated"):
+            if eff.get("move_to"):
+                errs.append(f"{eid}: {mode} 事件不可 move_to")
+            if eff.get("set_role_kind") in _EMPLOYMENT_ROLE_KINDS:
+                errs.append(f"{eid}: {mode} 事件不可设置受雇/独立角色 {eff.get('set_role_kind')}")
+            if eff.get("home_tenure_set") in ("owned_small", "owned_courtyard"):
+                errs.append(f"{eid}: {mode} 事件不可设置自有产权居住 {eff.get('home_tenure_set')}")
+        if mode == "independent":
+            if eff.get("move_to") and "independent_move" not in caps:
+                errs.append(f"{eid}: move_to 需要 independent_move capability")
+            rk0 = eff.get("set_role_kind")
+            if (rk0 in _WAGE_ROLE_KINDS or rk0 == "unemployed") and "wage_work" not in caps:
+                errs.append(f"{eid}: 设置受雇/失业状态需要 wage_work capability")
+            if rk0 in ("shopkeeper", "craftsman") and not (set(caps) & {"property", "contract", "finance"}):
+                errs.append(f"{eid}: 设置自营/手艺角色需要 property/contract/finance capability")
+            if rk0 in ("pioneer", "repatriate") and "independent_move" not in caps:
+                errs.append(f"{eid}: 迁徙/拓殖角色需要 independent_move capability")
+            if eff.get("home_tenure_set") in ("owned_small", "owned_courtyard") and not (
+                    set(caps) & {"property", "finance"}):
+                errs.append(f"{eid}: 自有产权居住需要 property/finance capability")
+        rk = eff.get("set_role_kind")
+        if rk and rk not in _ROLE_KIND_POP:
+            errs.append(f"{eid}: 非法 set_role_kind {rk}")
+        if eff.get("set_work_status") and eff["set_work_status"] not in ALLOWED_WORK_STATUS:
+            errs.append(f"{eid}: 非法 set_work_status {eff['set_work_status']}")
+        if eff.get("home_tenure_set") and eff["home_tenure_set"] not in ALLOWED_HOME_TENURE:
+            errs.append(f"{eid}: 非法 home_tenure_set {eff['home_tenure_set']}")
+        if eff.get("set_marital_status") and eff["set_marital_status"] not in ("unmarried", "married", "widowed"):
+            errs.append(f"{eid}: 非法 set_marital_status {eff['set_marital_status']}")
+        for nk in ("savings_mhc_delta", "set_savings_mhc"):
+            if nk in eff and not isinstance(eff[nk], (int, float)):
+                errs.append(f"{eid}: {nk} 必须是数字")
+        if "set_household_debt_bonded" in eff and not isinstance(eff["set_household_debt_bonded"], bool):
+            errs.append(f"{eid}: set_household_debt_bonded 必须是布尔")
+        # 扩展事件 references 的 laws 必须真实存在
+        for mk in ("any_laws", "exclude_laws", "enacted_any"):
+            for lk in (macro.get(mk) or []):
+                if lk not in J.LAW_NAMES:
+                    errs.append(f"{eid}: 未知法律 key {lk}")
+        # variants：只允许覆盖文案，不含 effects；占位符/负向词同样扫描
+        variants = ev.get("variants")
+        if variants is not None:
+            if not isinstance(variants, list):
+                errs.append(f"{eid}: variants 必须是数组")
+            else:
+                for vi, var in enumerate(variants):
+                    if not isinstance(var, dict) or not var.get("when"):
+                        errs.append(f"{eid}.variants[{vi}]: 缺少 when")
+                        continue
+                    if "effects" in var:
+                        errs.append(f"{eid}.variants[{vi}]: variant 不可覆盖 effects")
+                    vnt = var.get("node_template") or {}
+                    for fld in ("role", "event", "link"):
+                        _scan_text(eid, f"variants[{vi}].node_template.{fld}", vnt.get(fld))
+                    _scan_text(eid, f"variants[{vi}].brief_cue", var.get("brief_cue"))
+        if not (eff.get("mark_note") or any(k != "mark_note" for k in eff)):
+            errs.append(f"{eid}: effects 至少包含一项实际效果")
+
+    # 新链 C13–C18 结构校验（如果已出现）：5 阶段，stage k 的 schedule_chain 指向 stage k+1
+    for cid in _EXPANSION_CHAIN_IDS:
+        rows = [e for e in events if e.get("chain_id") == cid
+                and (e.get("generation") == "expansion" or str(e.get("id", "")).startswith(_EXPANSION_PREFIXES))]
+        if not rows:
+            continue
+        rows.sort(key=lambda e: int(e.get("chain_stage") or 0))
+        stages = [int(e.get("chain_stage") or 0) for e in rows]
+        if stages != [1, 2, 3, 4, 5]:
+            errs.append(f"{cid}: 新链应恰为 stage 1–5，当前 {stages}")
+            continue
+        for i, e in enumerate(rows[:-1]):
+            nxt = rows[i + 1]
+            nxt_ids = {ch.get("next_event_id") for ch in ((e.get("effects") or {}).get("schedule_chain") or [])}
+            if nxt["id"] not in nxt_ids:
+                errs.append(f"{cid}: {e['id']} 的 schedule_chain 未指向下一阶段 {nxt['id']}")
+        last_sched = {ch.get("next_event_id") for ch in ((rows[-1].get("effects") or {}).get("schedule_chain") or [])}
+        if last_sched:
+            errs.append(f"{cid}: 链尾 {rows[-1]['id']} 仍有 schedule_chain")
+    return errs
+
+
+def _expansion_shard_of(eid):
+    """按 ID 前缀把新增事件归入 8 个写手分片（用于配额审计）。"""
+    if eid.startswith("rts_"):
+        return "S1"
+    if eid.startswith("famx_"):
+        return "S2"
+    if eid.startswith("ecox_"):
+        return "S3"
+    if eid.startswith("hlth_"):
+        return "S4"
+    if eid.startswith(("migx_", "warx_")):
+        return "S5"
+    if eid.startswith(("care_", "colx_")):
+        return "S6"
+    if eid.startswith(("lawx_", "polx_")):
+        return "S7"
+    if eid.startswith(("techx_", "persx_")):
+        return "S8"
+    return None
+
+
+def _age_bucket_of(lo):
+    for lo_b, hi_b, label in ((0, 13, "0-13"), (14, 17, "14-17"), (18, 24, "18-24"),
+                              (25, 34, "25-34"), (35, 49, "35-49"), (50, 64, "50-64"),
+                              (65, 99, "65+")):
+        if lo_b <= int(lo) <= hi_b:
+            return label
+    return None
+
+
+def validate_expansion_quota(events=None):
+    """校验新增 192 条的 8×24 配额、年龄起点、legal_mode、类别与链；最终验收用。"""
+    if events is None:
+        events, _ = load_event_library(force_reload=True)
+    mf_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                           "data", "peer_events_manifest_v2.json")
+    try:
+        with open(mf_path, "r", encoding="utf-8") as fp:
+            mf = json.load(fp)
+    except (OSError, ValueError) as exc:
+        return [f"无法读取 manifest: {exc}"]
+    errs = []
+    exp = [e for e in events if _expansion_shard_of(str(e.get("id", ""))) is not None]
+    legacy = [e for e in events if e not in exp]
+    if len(exp) != int(mf.get("target_new_events", 192)):
+        errs.append(f"新增事件总数应为 {mf.get('target_new_events', 192)}，当前 {len(exp)}")
+    by_shard = {}
+    for e in exp:
+        by_shard.setdefault(_expansion_shard_of(e["id"]), []).append(e)
+    for sid, spec in (mf.get("shards") or {}).items():
+        rows = by_shard.get(sid) or []
+        if len(rows) != 24:
+            errs.append(f"{sid}: 应为 24 条，当前 {len(rows)}")
+        cats = {}
+        modes = {}
+        ages = {}
+        tones = {}
+        for e in rows:
+            cats[e.get("category")] = cats.get(e.get("category"), 0) + 1
+            modes[e.get("legal_mode")] = modes.get(e.get("legal_mode"), 0) + 1
+            tones[e.get("tone")] = tones.get(e.get("tone"), 0) + 1
+            lo = (e.get("age_range") or [None])[0]
+            b = _age_bucket_of(lo) if lo is not None else None
+            ages[b] = ages.get(b, 0) + 1
+        if cats != {k: v for k, v in (spec.get("category_counts") or {}).items() if v}:
+            errs.append(f"{sid}: 类别配额不符 {cats} != {spec.get('category_counts')}")
+        if {k: modes.get(k, 0) for k in ("universal", "mediated", "independent", "male_or_institution")} != spec.get("legal_mode"):
+            errs.append(f"{sid}: legal_mode 配额不符 {modes} != {spec.get('legal_mode')}")
+        if {k: ages.get(k, 0) for k in mf.get("age_buckets")} != spec.get("age_buckets"):
+            errs.append(f"{sid}: 年龄起点配额不符 {ages} != {spec.get('age_buckets')}")
+        if tones.get("setback", 0) < 1:
+            errs.append(f"{sid}: 缺少 setback 事件")
+        if tones.get("positive", 0) + tones.get("neutral", 0) < 1:
+            errs.append(f"{sid}: 缺少 positive/neutral 事件")
+        # 子类别数量（如 S5 migration/war）
+        for ck, cv in (spec.get("category_counts") or {}).items():
+            if cv and cats.get(ck) != cv:
+                errs.append(f"{sid}: {ck} 应为 {cv} 条，当前 {cats.get(ck)}")
+        # 指定新链
+        if spec.get("new_chain"):
+            cid = spec["new_chain"]
+            chain_rows = [e for e in rows if e.get("chain_id") == cid]
+            if len(chain_rows) != 5:
+                errs.append(f"{sid}: 新链 {cid} 应有 5 条，当前 {len(chain_rows)}")
+    totals_mode = {}
+    totals_age = {}
+    for e in exp:
+        totals_mode[e.get("legal_mode")] = totals_mode.get(e.get("legal_mode"), 0) + 1
+        lo = (e.get("age_range") or [None])[0]
+        b = _age_bucket_of(lo) if lo is not None else None
+        totals_age[b] = totals_age.get(b, 0) + 1
+    for k, want in (mf.get("legal_mode_total") or {}).items():
+        if totals_mode.get(k, 0) != want:
+            errs.append(f"新增 legal_mode 总数 {k}: 应 {want}，当前 {totals_mode.get(k, 0)}")
+    for k, want in (mf.get("age_total_min") or {}).items():
+        if totals_age.get(k, 0) < want:
+            errs.append(f"新增年龄起点 {k}: 应 ≥{want}，当前 {totals_age.get(k, 0)}")
+    if len(legacy) < 96:
+        errs.append(f"旧事件不足 96: {len(legacy)}")
     return errs
 
 
@@ -269,19 +602,34 @@ def build_campaign_signals(camp, urban_loader=None, all_wars_fn=None):
         # 家庭统计（出生率/死亡率/工伤风险）
         fam = f.get("family") or {}
         avg_sol = float(f.get("sol") or avg0)
+        active_laws = set(f.get("laws") or ())
+        women_law = LS.women_law_key(active_laws)
+        women_work_open = women_law in ("law_women_in_the_workplace", "law_womens_suffrage")
+        women_property_open = women_law in ("law_women_own_property", "law_women_in_the_workplace",
+                                            "law_womens_suffrage")
+        women_field_open = women_law != "law_no_womens_rights"
+        smodes = LS.active_slavery_modes(active_laws)
+        sprimary = LS.slavery_mode(active_laws)
 
         signals[y] = {
             "year": y,
             "avg_sol": avg_sol,
             "sol_ratio": avg_sol / avg0 if avg0 > 0 else 1.0,
-            "laws": set(f.get("laws") or ()),
+            "laws": active_laws,
             "enacted": list(f.get("enacted") or ()),
             "repealed": list(f.get("repealed") or ()),
             "tech_keys": cur_tkeys,
             "new_tech_keys": new_tkeys,
             "new_techs_zh": new_techs_zh,
-            "women_law": f.get("women_law") or "",
-            "women_rights_open": (f.get("women_law") or "") not in ("", "law_no_womens_rights"),
+            "women_law": women_law,
+            "women_rights_open": bool(women_work_open),
+            "women_work_open": bool(women_work_open),
+            "women_property_open": bool(women_property_open),
+            "women_field_open": bool(women_field_open),
+            "slavery_modes": list(smodes),
+            "slavery_mode": sprimary,
+            "slavery_banned": "law_slavery_banned" in active_laws,
+            "serfdom_active": "law_serfdom" in active_laws,
             "free_speech_law": f.get("free_speech_law") or "",
             "player_war_active": bool(ywars),
             "player_war_ended": bool(ended_wars_by_y.get(y)),
@@ -384,6 +732,12 @@ def _eval_atom_cond(expr, state, sig, m):
         return expr.split(":", 1)[1].strip() in state["tags"]
     if expr.startswith("tag_absent:"):
         return expr.split(":", 1)[1].strip() not in state["tags"]
+    if expr.startswith("legal_status:"):
+        return state.get("legal_status") == expr.split(":", 1)[1].strip()
+    if expr.startswith("has_capability:"):
+        return bool((state.get("capabilities") or {}).get(expr.split(":", 1)[1].strip()))
+    if expr.startswith("women_law:"):
+        return state.get("women_law") == expr.split(":", 1)[1].strip()
 
     cm = re.match(r"^([a-zA-Z0-9_]+)\s*(>=|<=|>|<)\s*(-?\d+(?:\.\d+)?)$", expr)
     if cm:
@@ -405,6 +759,8 @@ def _eval_atom_cond(expr, state, sig, m):
             "avg_sol": sig["avg_sol"],
             "age": state["age"],
             "literacy": state["literacy"],
+            "savings_mhc": state.get("savings_mhc", 0.0),
+            "children": state.get("children", 0),
         }
         lhs = num_map.get(k)
         if lhs is None:
@@ -443,6 +799,14 @@ def _eval_atom_cond(expr, state, sig, m):
         "is_literate": state["literacy"] >= 30.0,
         "is_disabled": bool(state["health"] & {"missing_leg", "missing_arm", "blind_one_eye"}),
         "is_married": bool(state["married"]),
+        "is_unmarried": not bool(state["married"]),
+        "is_widowed": (state.get("marital_status") == "widowed")
+                       or ("widowed" in state.get("tags", set())),
+        "household_debt_bonded": bool(state.get("household_debt_bonded")),
+        "ever_enslaved": bool(state.get("ever_enslaved")),
+        "has_savings": float(state.get("savings_mhc", 0.0) or 0.0) >= 1.0,
+        "women_property_open": bool(sig.get("women_property_open", False)),
+        "women_work_open": bool(sig.get("women_work_open", sig.get("women_rights_open", False))),
     }
     return bool(bool_map.get(expr, False))
 
@@ -488,6 +852,58 @@ def _match_requires(ev, state, sig, m):
         return False
     if req.get("min_literacy") is not None and state["literacy"] < float(req["min_literacy"]):
         return False
+    if req.get("legal_status_in") and state.get("legal_status") not in req["legal_status_in"]:
+        return False
+    if req.get("legal_status_not") and state.get("legal_status") in req["legal_status_not"]:
+        return False
+    if req.get("ever_enslaved") is not None and bool(state.get("ever_enslaved")) != bool(req["ever_enslaved"]):
+        return False
+    if req.get("household_debt_bonded") is not None and bool(state.get("household_debt_bonded")) != bool(req["household_debt_bonded"]):
+        return False
+    if req.get("serf_origin") is not None:
+        _serf_origin = (state.get("legal_status") == "serf"
+                        or bool(state.get("serf_freed_year")))
+        if _serf_origin != bool(req["serf_origin"]):
+            return False
+    if req.get("legal_transition_in") and state.get("legal_transition_kind") not in req["legal_transition_in"]:
+        return False
+    if req.get("women_law_in") and state.get("women_law") not in req["women_law_in"]:
+        return False
+    if req.get("women_law_not") and state.get("women_law") in req["women_law_not"]:
+        return False
+    if req.get("marital_status_in") and state.get("marital_status") not in req["marital_status_in"]:
+        return False
+    if req.get("min_children") is not None and state.get("children", 0) < int(req["min_children"]):
+        return False
+    if req.get("max_children") is not None and state.get("children", 0) > int(req["max_children"]):
+        return False
+    if req.get("min_savings_mhc") is not None and float(state.get("savings_mhc", 0.0) or 0.0) < float(req["min_savings_mhc"]):
+        return False
+    if req.get("max_savings_mhc") is not None and float(state.get("savings_mhc", 0.0) or 0.0) > float(req["max_savings_mhc"]):
+        return False
+    if req.get("home_tenure_in") and state.get("home_tenure") not in req["home_tenure_in"]:
+        return False
+    if req.get("work_status_in") and state.get("work_status") not in req["work_status_in"]:
+        return False
+    if req.get("pop_type_in") and state.get("pop_type") not in req["pop_type_in"]:
+        return False
+    # capability gates：顶层 capabilities 与 requires.capabilities_all 合并；_any 至少一项
+    caps_now = state.get("capabilities") or {}
+    need_caps = list(ev.get("capabilities") or []) + list(req.get("capabilities_all") or [])
+    for c in need_caps:
+        if not caps_now.get(c):
+            return False
+    any_caps = req.get("capabilities_any") or []
+    if any_caps and not any(caps_now.get(c) for c in any_caps):
+        return False
+    # 法权模式的通用最低约束（新事件主要靠 capabilities/显式 requires 精确约束）
+    ev_mode = ev.get("legal_mode")
+    if ev_mode == "independent" and state.get("legal_status") == "enslaved":
+        return False
+    if ev_mode == "male_or_institution" and state.get("legal_status") == "enslaved":
+        req_status = req.get("legal_status_in") or []
+        if "enslaved" not in req_status:
+            return False
 
     mac = req.get("macro") or {}
     if mac.get("player_war_active") and not sig["player_war_active"]:
@@ -574,6 +990,14 @@ def _match_requires(ev, state, sig, m):
             return False
     if mac.get("women_rights_open") and not sig["women_rights_open"]:
         return False
+    if mac.get("women_law_any") and state.get("women_law") not in mac["women_law_any"]:
+        return False
+    if mac.get("women_law_not") and state.get("women_law") in mac["women_law_not"]:
+        return False
+    if mac.get("slavery_mode_any") and (sig.get("slavery_mode") or "") not in mac["slavery_mode_any"]:
+        return False
+    if mac.get("slavery_mode_not") and (sig.get("slavery_mode") or "") in mac["slavery_mode_not"]:
+        return False
     if mac.get("min_death_rate") is not None:
         if sig["death_rate"] is None or float(sig["death_rate"]) < float(mac["min_death_rate"]):
             return False
@@ -595,7 +1019,7 @@ def _calc_weight(ev, state, sig, m, cat_counts, bonus=0.0):
             w *= float(mod.get("mul", 1.0))
     cat = ev.get("category") or ""
     cnt = cat_counts.get(cat, 0)
-    if cnt > 0 and bonus <= 0:
+    if cnt > 0 and bonus <= 0 and not wcfg.get("no_decay"):
         w *= (0.45 ** cnt)
     return max(0.1, w + bonus)
 
@@ -675,6 +1099,28 @@ def _render_template(tpl, ctx):
     return out.strip()
 
 
+_GUARDIAN_LABELS = {
+    "self": "本人", "father": "父亲", "mother": "母亲", "husband": "丈夫",
+    "adult_son": "成年子女", "owner": "主家", "lord": "领主",
+}
+
+
+def _guardian_label(state):
+    kind = state.get("guardian_kind") or "self"
+    if kind == "owner" and state.get("enslaved_mode") == "debt":
+        return "债主"
+    return _GUARDIAN_LABELS.get(kind, "家中长辈")
+
+
+def _slavery_mode_label(sig, state):
+    if sig.get("slavery_banned"):
+        return "禁止蓄奴"
+    mode = sig.get("slavery_mode") or state.get("enslaved_mode")
+    if not mode:
+        return "无蓄奴法"
+    return (LS.slavery_info(mode) or {}).get("name") or mode
+
+
 def _build_event_ctx(ev, state, sig, from_place, to_place, living_diff_txt):
     w = sig.get("top_war")
     enemy = _join(w.get("opponents"), 2) if w else "敌军"
@@ -737,6 +1183,8 @@ def _build_event_ctx(ev, state, sig, from_place, to_place, living_diff_txt):
         age_role = "幼童"
     elif state["age"] < 14:
         age_role = "学童"
+    women_law = state.get("women_law") or sig.get("women_law") or "law_no_womens_rights"
+    women_name = (LS.women_profile(women_law) or {}).get("name") or "现行妇女法"
     return {
         "year": sig["year"],
         "age": state["age"],
@@ -765,7 +1213,57 @@ def _build_event_ctx(ev, state, sig, from_place, to_place, living_diff_txt):
         "capital": sig.get("capital") or state["place"],
         "birth_rate_text": f"{br}%" if br is not None else "—",
         "death_rate_text": f"{dr}%" if dr is not None else "—",
+        "guardian": _guardian_label(state),
+        "legal_status_label": LS.status_label(state.get("legal_status") or "free"),
+        "women_law_name": women_name,
+        "slavery_mode_name": _slavery_mode_label(sig, state),
     }
+
+
+_IDENTITY_KEYS = (
+    "legal_status", "enslaved_mode", "ever_enslaved", "freed_year", "freed_from",
+    "household_debt_bonded", "household_debt_released_year", "parent_enslaved_mode",
+    "legal_origin", "serf_freed_year",
+)
+
+
+def _identity_view(state):
+    return {k: state.get(k) for k in _IDENTITY_KEYS}
+
+
+def _sync_legal_state(state, sig=None):
+    """根据当前法况/婚姻/子女状态重算 capabilities 与 guardian_kind，写回 state。"""
+    sig = sig or {}
+    wl = sig.get("women_law") or state.get("women_law") or "law_no_womens_rights"
+    state["women_law"] = wl
+    marital = state.get("marital_status") or ("married" if state.get("married") else "unmarried")
+    state["marital_status"] = marital
+    ident = _identity_view(state)
+    caps = LS.capabilities_for(ident, wl, gender=state.get("gender") or "male",
+                               marital_status=marital, children=int(state.get("children") or 0))
+    state["capabilities"] = caps
+    state["guardian_kind"] = LS.guardian_kind(
+        ident, wl, gender=state.get("gender") or "male",
+        marital_status=marital, children=int(state.get("children") or 0))
+    return state
+
+
+def _ledger_seed(person, tier):
+    """用家庭访谈的年收入/年支出比（MHC=月均家庭消费当量）初始化账本。
+
+    数据缺失或为零时一律 0，不凭空给穷人存款；有净结余才按年积累。
+    """
+    inc = person.get("income")
+    exp = person.get("expense")
+    try:
+        inc_f, exp_f = float(inc), float(exp)
+    except (TypeError, ValueError):
+        inc_f, exp_f = 0.0, 0.0
+    if exp_f <= 0.0 or inc_f <= 0.0:
+        return 0.0, 0.0, 0.0
+    income_mhc = inc_f / exp_f
+    saving_rate = min(0.5, max(0.0, (inc_f - exp_f) / exp_f))
+    return round(income_mhc, 3), round(saving_rate, 4), 0.0
 
 
 def simulate_peer_life(
@@ -788,8 +1286,10 @@ def simulate_peer_life(
     fy = person["birth_year"]
     seed = int(person.get("seed") or 0)
     span = max(1, limit - fy)
-    # 现实重创预算：每 30 年至多 2 条 heavy 事件链（克制现实档）
-    heavy_budget = max(1, min(3, int(math.ceil(span / 20.0))))
+    # 现实重创预算：按 29 年上限 3 条 heavy；长跨度最多 4 条，避免整段童年/晚年被重创占满
+    heavy_budget = max(2, min(4, int(math.ceil(span / 12.0))))
+    target_min = 16 if span >= 22 else max(6, span - 2)
+    target_max = 22 if span >= 22 else max(8, span - 1)
 
     init_pop = person.get("pop_type") or "laborers"
     init_tier = person.get("tier_start") or "lower"
@@ -798,11 +1298,32 @@ def simulate_peer_life(
     avg0 = float((camp.get("first") or {}).get("sol") or 10.0) or 10.0
     birth_sol = float(person.get("sol") if isinstance(person.get("sol"), (int, float))
                       else avg0 * _TIER_FACTOR[init_tier])
+    sig0 = signals.get(fy) or signals.get(camp["end"]) or {}
+    gender0 = person.get("gender") or "male"
+    wl0 = sig0.get("women_law") or "law_no_womens_rights"
+    ident0 = LS.initial_identity(sig0.get("laws") or (), wl0, gender=gender0,
+                                 pop_type=init_pop, is_newborn=True)
+    # 债务奴役只及负债本人，子女是自由身；但家庭 pop_type 仍是 origin 的 "slaves"。
+    # 此时不能用“奴隶”作人物角色，改记为“债奴子女”，法权状态仍由 legal_status=free 表达。
+    if ident0.get("legal_status") == "free" and ident0.get("household_debt_bonded") \
+            and ident0.get("parent_enslaved_mode") == "debt":
+        init_role = "债奴子女"
+    elif ident0.get("legal_status") == "serf":
+        init_role = "农奴"
+    elif ident0.get("legal_status") == "free" and init_pop == "slaves":
+        init_role = "自由民"
+    income_mhc, saving_rate_mhc, savings_mhc = _ledger_seed(person, init_tier)
+    work_status0 = "child"
+    if ident0.get("legal_status") == "enslaved":
+        work_status0 = "bonded"
+    elif ident0.get("legal_status") == "serf":
+        work_status0 = "family"
+    home_tenure0 = person.get("home_tenure") or "kin"
 
     state = {
         "year": fy,
         "age": 0,
-        "gender": person.get("gender") or "male",
+        "gender": gender0,
         "birth_state": person.get("state") or "",
         "birth_region_key": person.get("region_key") or "",
         "birth_place": person.get("place") or person.get("state") or "故乡",
@@ -826,9 +1347,32 @@ def simulate_peer_life(
         "health": set(),
         "tags": set(),
         "married": False,
+        "marital_status": "unmarried",
         "children": 0,
         "parents_alive": True,
+        "women_law": wl0,
+        "slavery_mode": sig0.get("slavery_mode"),
+        "slavery_banned": bool(sig0.get("slavery_banned")),
+        "legal_status": ident0.get("legal_status") or "free",
+        "enslaved_mode": ident0.get("enslaved_mode"),
+        "ever_enslaved": bool(ident0.get("ever_enslaved")),
+        "freed_year": ident0.get("freed_year"),
+        "freed_from": ident0.get("freed_from") or "",
+        "household_debt_bonded": bool(ident0.get("household_debt_bonded")),
+        "parent_enslaved_mode": ident0.get("parent_enslaved_mode"),
+        "legal_origin": ident0.get("legal_origin") or "freeborn",
+        "serf_freed_year": ident0.get("serf_freed_year"),
+        "work_status": work_status0,
+        "home_tenure": home_tenure0,
+        "savings_mhc": round(savings_mhc, 2),
+        "income_mhc": income_mhc,
+        "saving_rate_mhc": saving_rate_mhc,
+        "years_positive_saving": 0,
+        "servant_count": 0,
+        "livestock": 0,
+        "legal_transition_kind": None,
     }
+    _sync_legal_state(state, sig0)
 
     fired_ids = set()
     fired_events = []
@@ -839,8 +1383,10 @@ def simulate_peer_life(
     family_marks = []
     heavy_used = 0
     last_event_year = fy - 10
+    last_by_sev = {"heavy": fy - 10, "medium": fy - 10, "light": fy - 10}
     state_by_year = {}
     sol_by_year = {}
+    legal_transitions = {}
 
     # 若原 mobility 存在，作为温和参考，事件库有升/降则以状态机为准
     orig_mob = person.get("mobility")
@@ -852,6 +1398,49 @@ def simulate_peer_life(
         sig = signals.get(y) or signals.get(camp["end"]) or {}
         if not sig:
             continue
+
+        # 0. 年初先按 prev_laws→cur_laws 应用法权转换，再进入本年度事件匹配
+        #    (债务奴役只及负债本人；1862 废债奴时，债奴家庭子女仍是 free，只解除家中债役)
+        if y > fy:
+            prev_sig = signals.get(y - 1) or {}
+            new_ident, trans = LS.advance_identity(
+                _identity_view(state), prev_sig.get("laws") or set(), sig.get("laws") or set(),
+                year=y, gender=state["gender"], pop_type=state["pop_type"], age=age,
+            )
+            state.update(new_ident)
+            if trans:
+                legal_transitions[y] = trans
+            state["legal_transition_kind"] = (trans.get("kind") if isinstance(trans, dict)
+                                              else (str(trans) if trans else None))
+        if y == fy:
+            state["legal_transition_kind"] = None
+        state["women_law"] = sig.get("women_law") or state.get("women_law") or "law_no_womens_rights"
+        state["slavery_mode"] = sig.get("slavery_mode")
+        state["slavery_banned"] = bool(sig.get("slavery_banned"))
+        _sync_legal_state(state, sig)
+
+        # 年度账本：只有家庭年收入大于年支出时，才按净结余累积储蓄（MHC 月数）
+        if y > fy and state.get("saving_rate_mhc", 0.0) > 0:
+            state["savings_mhc"] = round(float(state.get("savings_mhc") or 0.0)
+                                         + float(state["saving_rate_mhc"]), 2)
+            state["years_positive_saving"] = int(state.get("years_positive_saving") or 0) + 1
+        # 16 岁起由“孩童”过渡到家庭/受雇/债役等工作状态（受法权与家计约束）
+        if age == 16 and state.get("work_status") == "child":
+            caps16 = state.get("capabilities") or {}
+            if state.get("legal_status") == "enslaved":
+                state["work_status"] = "bonded"
+            elif state.get("legal_status") == "serf":
+                state["work_status"] = "family"
+            elif state.get("pop_type") == "shopkeepers":
+                state["work_status"] = "self_employed"
+            elif state.get("gender") == "female":
+                state["work_status"] = "wage" if caps16.get("wage_work") else "family"
+            elif state.get("pop_type") in ("clerks", "machinists", "engineers", "officers"):
+                state["work_status"] = "wage"
+            elif state.get("pop_type") in ("laborers", "farmers", "peasants", "slaves"):
+                state["work_status"] = "wage"
+            else:
+                state["work_status"] = "family"
 
         # 1. 更新当年个人 SoL
         avg_y = sig["avg_sol"]
@@ -882,7 +1471,22 @@ def simulate_peer_life(
 
         m = _cur_state_metrics(state, sig)
 
-        # 2. 扫描到期事件链 + 常规候选池
+        # 2. 扫描到期事件链 + 常规候选池（main 槽）
+        # 若名下仍有将要在未来被废除的奴役/农奴身份，预留 1 席给法权转折节点：
+        # 普通事件（含链式后续）在 21 条即收手，1862 废奴/废农奴法（critical）仍可在 22 条上限内出现。
+        pending_liberation = False
+        if y < limit and (state.get("legal_status") in ("enslaved", "serf")
+                          or state.get("slavery_mode")
+                          or state.get("household_debt_bonded")):
+            for ty in range(y + 1, limit + 1):
+                laws2 = (signals.get(ty) or {}).get("laws") or set()
+                if ("law_slavery_banned" in laws2
+                        or any(l in laws2 for l in ("law_tenant_farmers", "law_homesteading",
+                                                    "law_commercialized_agriculture",
+                                                    "law_collectivized_agriculture"))):
+                    pending_liberation = True
+                    break
+        chain_cap = target_max - 1 if pending_liberation else target_max
         chain_due = []
         still_pending = []
         for ch in pending_chains:
@@ -895,19 +1499,46 @@ def simulate_peer_life(
             if not ev:
                 continue
             if y >= ch["earliest"] and eval_cond(ch.get("trigger_cond"), state, sig, m) and _match_requires(ev, state, sig, m):
-                chain_due.append((ev, float(ch.get("priority_bonus", 50.0))))
+                # 到量上限后，非 critical 的链式后续暂缓一年；仍留在 pending 中等待下一窗口。
+                if len(fired_events) >= chain_cap and ev.get("priority") != "critical":
+                    still_pending.append(ch)
+                else:
+                    chain_due.append((ev, float(ch.get("priority_bonus", 50.0))))
             else:
                 still_pending.append(ch)
         pending_chains = still_pending
 
         chosen = None
         if chain_due:
-            # 事件链到期优先触发（确保前因必有后果）
-            chain_due.sort(key=lambda x: -x[1])
-            chosen = chain_due[0][0]
+            # 命运级 critical 事件（废奴、废农奴制等法权转折）优先于普通链式后续，
+            # 避免同年的旧链收尾把历史性法权事件挤掉。
+            crits = []
+            for ev in events:
+                if ev.get("priority") != "critical":
+                    continue
+                if ev.get("once", True) and ev["id"] in fired_ids:
+                    continue
+                if int(ev.get("chain_stage") or 0) >= 2:
+                    continue
+                if _match_requires(ev, state, sig, m):
+                    crits.append(ev)
+            if crits:
+                # 法权转折节点优先于其他 critical（同一年可能有疫病/战争节点）。
+                crits.sort(key=lambda e: 0 if e["id"] in (
+                    "law_slavery_emancipated", "law_serfdom_abolished", "rts_emancipation_notice") else 1)
+                chosen = crits[0]
+                # 被命运节点挤后的链式后续放回待办，下一年再触发。
+                for cev, cbonus in chain_due:
+                    if cev["id"] not in fired_ids:
+                        pending_chains.append({
+                            "next_event_id": cev["id"], "earliest": y + 1, "latest": y + 2,
+                            "trigger_cond": "always", "priority_bonus": cbonus,
+                        })
+            else:
+                # 事件链到期优先触发（确保前因必有后果）
+                chain_due.sort(key=lambda x: -x[1])
+                chosen = chain_due[0][0]
         elif age >= 2 and events:
-            # 检查是否有 critical 级历史冲击可突破冷却
-            in_cooldown = (y - last_event_year) < (2 if span <= 35 else 3)
             cands = []
             for ev in events:
                 eid = ev["id"]
@@ -916,36 +1547,66 @@ def simulate_peer_life(
                 # 链条中继/收尾事件（stage >= 2）仅由 pending_chains 驱动，不凭空裸抽
                 if int(ev.get("chain_stage") or 0) >= 2:
                     continue
-                if bio_mode == "short" and ev.get("severity") == "heavy":
+                if bio_mode == "short" and ev.get("severity") == "heavy" and ev.get("priority") != "critical":
                     continue
-                if ev.get("severity") == "heavy" and heavy_used >= heavy_budget:
+                if ev.get("severity") == "heavy" and heavy_used >= heavy_budget and ev.get("priority") != "critical":
                     continue
-                if in_cooldown and ev.get("priority") != "critical":
+                sev = ev.get("severity") or "light"
+                cooldown = {"heavy": 3, "medium": 2, "light": 1}.get(sev, 1)
+                if (ev.get("priority") != "critical"
+                        and (y - last_by_sev.get(sev, fy - 10)) < cooldown):
                     continue
                 if not _match_requires(ev, state, sig, m):
                     continue
                 w = _calc_weight(ev, state, sig, m, cat_counts)
                 cands.append((ev, w))
             if cands:
-                # 决定本年是否触发事件：有 critical 或超过冷却即较高概率触发
+                # 决定本年是否触发事件：critical 高概率；否则按事件间隔提高概率
                 has_crit = any(e.get("priority") == "critical" for e, _ in cands)
                 roll = (_seed(camp["folder"], "peer_roll", y, seed) % 100) / 100.0
-                fire_prob = 0.92 if has_crit else (0.58 if (y - last_event_year) >= 3 else 0.38)
-                if roll < fire_prob:
-                    total_w = sum(w for _, w in cands)
-                    pick_r = (_seed(camp["folder"], "peer_pick", y, seed, len(fired_events)) % 100000) / 100000.0 * total_w
-                    acc = 0.0
-                    for ev, w in cands:
-                        acc += w
-                        if pick_r <= acc:
-                            chosen = ev
-                            break
-                    if chosen is None:
-                        chosen = cands[-1][0]
+                # 事件密度按跨度自适应：29 年目标约 17–20 条，46 年也不超过约 22–24 条。
+                base_fire = min(0.62, max(0.28, 20.0 / max(1, span)))
+                fire_prob = 1.0 if has_crit else (
+                    base_fire if (y - last_event_year) >= 2 else base_fire * 0.67)
+                # 总量护栏：目标 16–22 条。最后几年若离下限还差，就逐步提高概率；
+                # 达到上限后仅允许 critical 命运节点（如废奴/废农奴法）继续触发。
+                fired_now = len(fired_events)
+                cap_now = target_max - 1 if pending_liberation else target_max
+                can_fire = (fired_now < cap_now) or (
+                    has_crit and fired_now < target_max and not pending_liberation)
+                if fired_now < target_min:
+                    need = target_min - fired_now
+                    years_left = max(1, camp["end"] - y + 1)
+                    if need >= years_left:
+                        fire_prob = 1.0
+                    elif need >= years_left - 2:
+                        fire_prob = max(fire_prob, 0.9)
+                    elif need >= years_left - 4:
+                        fire_prob = max(fire_prob, 0.75)
+                if can_fire and roll < fire_prob:
+                    if has_crit:
+                        # critical 命运节点必选，不参与普通加权抽取（否则仍可能被生活事件挤掉）。
+                        crit_list = [e for e, _ in cands if e.get("priority") == "critical"]
+                        crit_list.sort(key=lambda e: 0 if e["id"] in (
+                            "law_slavery_emancipated", "law_serfdom_abolished", "rts_emancipation_notice") else 1)
+                        chosen = crit_list[0] if crit_list else None
+                    else:
+                        total_w = sum(w for _, w in cands)
+                        pick_r = (_seed(camp["folder"], "peer_pick", y, seed, len(fired_events)) % 100000) / 100000.0 * total_w
+                        acc = 0.0
+                        for ev, w in cands:
+                            acc += w
+                            if pick_r <= acc:
+                                chosen = ev
+                                break
+                        if chosen is None:
+                            chosen = cands[-1][0]
 
-        if chosen is not None:
+        def _apply_and_record(ev):
+            """应用一条事件并记账；返回是否成功。"""
+            nonlocal heavy_used, last_event_year
             ok_rec = _apply_event(
-                chosen, state, sig, camp, person, seed,
+                ev, state, sig, camp, person, seed,
                 pick_workplace_fn=pick_workplace_fn,
                 job_verb_fn=job_verb_fn,
                 living_diff_fn=living_diff_fn,
@@ -955,17 +1616,63 @@ def simulate_peer_life(
                 pending_chains=pending_chains,
             )
             if ok_rec is not None:
-                fired_ids.add(chosen["id"])
+                fired_ids.add(ev["id"])
                 fired_events.append(ok_rec)
-                cat = chosen.get("category") or ""
+                cat = ev.get("category") or ""
                 cat_counts[cat] = cat_counts.get(cat, 0) + 1
-                if chosen.get("severity") == "heavy":
+                sev = ev.get("severity") or "light"
+                last_by_sev[sev] = y
+                if sev == "heavy":
                     heavy_used += 1
                 last_event_year = y
+                return True
+            return False
+
+        if chosen is not None:
+            _apply_and_record(chosen)
+
+        # 3. minor 槽：同年可再触发 1 条 light 生活纹理事件（等价 fate+texture 双槽）。
+        #    只抽 light、不抽链中继/收尾、不抽重复事件；heavy/medium 仍走 main 槽与预算。
+        minor_chosen = None
+        if bio_mode != "short" and age >= 2 and events and (y - last_by_sev.get("light", fy - 10)) >= 1:
+            minor_cands = []
+            for ev in events:
+                eid = ev["id"]
+                if ev.get("severity") != "light" or ev.get("priority") == "critical":
+                    continue
+                if ev.get("once", True) and eid in fired_ids:
+                    continue
+                if int(ev.get("chain_stage") or 0) >= 2:
+                    continue
+                if eid == (chosen or {}).get("id"):
+                    continue
+                if not _match_requires(ev, state, sig, m):
+                    continue
+                w = _calc_weight(ev, state, sig, m, cat_counts)
+                minor_cands.append((ev, w))
+            if minor_cands:
+                mroll = (_seed(camp["folder"], "peer_minor_roll", y, seed) % 100) / 100.0
+                minor_prob = min(0.22, max(0.06, 3.0 / max(1, span)))
+                minor_cap = target_max - 1 if pending_liberation else target_max
+                if mroll < minor_prob and len(fired_events) < minor_cap:
+                    total_w = sum(w for _, w in minor_cands)
+                    mpick = (_seed(camp["folder"], "peer_minor_pick", y, seed,
+                                   len(fired_events)) % 100000) / 100000.0 * total_w
+                    acc = 0.0
+                    for ev, w in minor_cands:
+                        acc += w
+                        if mpick <= acc:
+                            minor_chosen = ev
+                            break
+                    if minor_chosen is None:
+                        minor_chosen = minor_cands[-1][0]
+                    _apply_and_record(minor_chosen)
 
         # 同步原有阶级跨越（仅当人物尚未由事件库发生阶层升降或遣返时）
         if orig_mob and y == orig_mob.get("year") and not any(
-                e.get("tier_shifted") for e in fired_events) and "repatriated" not in state["tags"]:
+                e.get("tier_shifted") for e in fired_events) and "repatriated" not in state["tags"] \
+                and state.get("legal_status") in ("free", "freed") \
+                and (state.get("capabilities") or {}).get("wage_work"):
             state["tier"] = orig_mob["to_tier"]
             state["pop_type"] = orig_mob.get("new_pop_type") or state["pop_type"]
             state["role"] = orig_mob.get("new_role") or state["role"]
@@ -974,6 +1681,7 @@ def simulate_peer_life(
             if job_verb_fn:
                 state["job_verb"] = job_verb_fn(state["pop_type"])
 
+        _sync_legal_state(state, sig)
         state_by_year[y] = _snapshot_state(state)
 
     return {
@@ -989,6 +1697,13 @@ def simulate_peer_life(
         "final_state": state["state"],
         "final_role": state["role"],
         "final_workplace": state["workplace"],
+        "legal_transitions": legal_transitions,
+        "initial_legal_status": ident0.get("legal_status") or "free",
+        "final_legal_status": state.get("legal_status"),
+        "final_capabilities": dict(state.get("capabilities") or {}),
+        "final_guardian_kind": state.get("guardian_kind"),
+        "final_savings_mhc": state.get("savings_mhc"),
+        "final_home_tenure": state.get("home_tenure"),
     }
 
 
@@ -996,6 +1711,7 @@ def _snapshot_state(state):
     return {
         "year": state["year"],
         "age": state["age"],
+        "gender": state.get("gender") or "male",
         "state": state["state"],
         "region_key": state["region_key"],
         "place": state["place"],
@@ -1007,7 +1723,72 @@ def _snapshot_state(state):
         "sol": state["sol"],
         "health": sorted(state["health"]),
         "tags": sorted(state["tags"]),
+        "married": bool(state.get("married")),
+        "marital_status": state.get("marital_status") or ("married" if state.get("married") else "unmarried"),
+        "children": int(state.get("children") or 0),
+        "parents_alive": bool(state.get("parents_alive", True)),
+        "literacy": round(float(state.get("literacy") or 0.0), 1),
+        "legal_status": state.get("legal_status") or "free",
+        "enslaved_mode": state.get("enslaved_mode"),
+        "ever_enslaved": bool(state.get("ever_enslaved")),
+        "freed_year": state.get("freed_year"),
+        "freed_from": state.get("freed_from") or "",
+        "household_debt_bonded": bool(state.get("household_debt_bonded")),
+        "household_debt_released_year": state.get("household_debt_released_year"),
+        "parent_enslaved_mode": state.get("parent_enslaved_mode"),
+        "legal_origin": state.get("legal_origin") or "freeborn",
+        "serf_freed_year": state.get("serf_freed_year"),
+        "women_law": state.get("women_law") or "law_no_womens_rights",
+        "slavery_mode": state.get("slavery_mode"),
+        "legal_transition_kind": state.get("legal_transition_kind"),
+        "capabilities": dict(state.get("capabilities") or {}),
+        "guardian_kind": state.get("guardian_kind") or "self",
+        "work_status": state.get("work_status") or "child",
+        "home_tenure": state.get("home_tenure") or "kin",
+        "savings_mhc": round(float(state.get("savings_mhc") or 0.0), 2),
+        "income_mhc": state.get("income_mhc", 0.0),
+        "saving_rate_mhc": state.get("saving_rate_mhc", 0.0),
+        "years_positive_saving": int(state.get("years_positive_saving") or 0),
+        "servant_count": int(state.get("servant_count") or 0),
+        "livestock": int(state.get("livestock") or 0),
     }
+
+
+def _variant_atom(cond, state):
+    """极简 variant 条件原子：legal_status=free / women_law=... / has_capability:x / not:..."""
+    cond = str(cond or "").strip()
+    neg = False
+    if cond.startswith("not:"):
+        neg = True
+        cond = cond[4:].strip()
+    ok = False
+    if cond.startswith("has_capability:"):
+        ok = bool((state.get("capabilities") or {}).get(cond.split(":", 1)[1].strip()))
+    elif "=" in cond:
+        k, v = cond.split("=", 1)
+        k, v = k.strip(), v.strip()
+        if k in ("legal_status", "women_law", "gender", "marital_status",
+                 "enslaved_mode", "home_tenure", "legal_transition_kind", "work_status"):
+            ok = str(state.get(k) or "") == v
+        elif k in ("household_debt_bonded", "ever_enslaved"):
+            ok = bool(state.get(k)) == (v.lower() == "true")
+    return (not ok) if neg else ok
+
+
+def _pick_variant(ev, state):
+    """返回 (node_template, brief_cue)；匹配第一个 when 全为 and 的 variant。"""
+    nt = dict(ev.get("node_template") or {})
+    cue = ev.get("brief_cue") or ""
+    for var in (ev.get("variants") or []):
+        when = str(var.get("when") or "")
+        parts = [p.strip() for p in when.split(" and ") if p.strip()]
+        if parts and all(_variant_atom(p, state) for p in parts):
+            for k, v in (var.get("node_template") or {}).items():
+                nt[k] = v
+            if var.get("brief_cue"):
+                cue = var["brief_cue"]
+            break
+    return nt, cue
 
 
 def _apply_event(
@@ -1016,12 +1797,20 @@ def _apply_event(
     migration_trail, life_marks, family_marks, pending_chains,
 ):
     eff = ev.get("effects") or {}
+    state_before = dict(state)
     from_place = state["place"]
     to_place = state["place"]
     y = sig["year"]
+    caps_now = state.get("capabilities") or {}
+    lmode = ev.get("legal_mode")
+    if state.get("legal_status") == "enslaved" and lmode == "male_or_institution" \
+            and "enslaved" not in ((ev.get("requires") or {}).get("legal_status_in") or []):
+        return None
 
     # 1. 迁徙效果
     move_to = eff.get("move_to")
+    if move_to and lmode == "independent" and not caps_now.get("independent_move"):
+        return None
     prev_colony_name = state.get("colony_name")
     if move_to:
         dest = _pick_destination(move_to, state, sig, seed + y * 31)
@@ -1046,6 +1835,9 @@ def _apply_event(
 
     # 2. 阶层、职业与场所变更
     tshift = int(eff.get("tier_shift") or 0)
+    if tshift and not (state.get("legal_status") in ("free", "freed")
+                       and (caps_now.get("wage_work") or caps_now.get("property"))):
+        return None
     if tshift != 0:
         cur_i = _TIER_ORDER.index(state["tier"]) if state["tier"] in _TIER_ORDER else 0
         new_i = max(0, min(len(_TIER_ORDER) - 1, cur_i + tshift))
@@ -1053,6 +1845,16 @@ def _apply_event(
 
     rk_kind = eff.get("set_role_kind")
     if rk_kind and rk_kind in _ROLE_KIND_POP:
+        if state.get("legal_status") == "enslaved" and rk_kind in _EMPLOYMENT_ROLE_KINDS:
+            return None
+        if lmode == "independent":
+            if (rk_kind in _WAGE_ROLE_KINDS or rk_kind == "unemployed") and not caps_now.get("wage_work"):
+                return None
+            if rk_kind in ("shopkeeper", "craftsman") and not (
+                    caps_now.get("property") or caps_now.get("contract") or caps_now.get("finance")):
+                return None
+            if rk_kind in ("pioneer", "repatriate") and not caps_now.get("independent_move"):
+                return None
         new_pt, fallback_role = _ROLE_KIND_POP[rk_kind]
         state["pop_type"] = new_pt
         state["role"] = fallback_role
@@ -1070,6 +1872,12 @@ def _apply_event(
         state["workplace"] = picked_wp
         if rk_kind in ("repatriate", "laborer", "unemployed") and tshift == 0 and "repatriated" in state["tags"]:
             state["tier"] = "lower"
+        if rk_kind == "unemployed":
+            state["work_status"] = "unemployed"
+        elif rk_kind in ("shopkeeper", "pioneer", "craftsman"):
+            state["work_status"] = "self_employed"
+        elif rk_kind in _EMPLOYMENT_ROLE_KINDS:
+            state["work_status"] = "wage"
 
     # 3. 标签、健康、家庭、SoL 调整
     for t in (eff.get("add_tags") or []):
@@ -1080,8 +1888,13 @@ def _apply_event(
         state["health"].add(h)
     if eff.get("set_married") is True:
         state["married"] = True
+        state["marital_status"] = "married"
     elif eff.get("set_married") is False:
         state["married"] = False
+        state["marital_status"] = "widowed" if "widowed" in state["tags"] else "unmarried"
+    if eff.get("set_marital_status"):
+        state["marital_status"] = eff["set_marital_status"]
+        state["married"] = (eff["set_marital_status"] == "married")
     if eff.get("children_delta"):
         state["children"] = max(0, state["children"] + int(eff["children_delta"]))
     if eff.get("parent_lost"):
@@ -1091,6 +1904,25 @@ def _apply_event(
     if eff.get("sol_temp_delta"):
         state["sol_temp_delta"] = float(eff["sol_temp_delta"])
         state["sol_temp_until"] = y + int(eff.get("temp_years") or 2)
+    if eff.get("set_work_status"):
+        state["work_status"] = eff["set_work_status"]
+    if "set_savings_mhc" in eff:
+        state["savings_mhc"] = round(max(0.0, float(eff["set_savings_mhc"] or 0.0)), 2)
+    if "savings_mhc_delta" in eff:
+        delta = float(eff.get("savings_mhc_delta") or 0.0)
+        state["savings_mhc"] = round(max(0.0, float(state.get("savings_mhc") or 0.0) + delta), 2)
+        if delta > 0:
+            state["years_positive_saving"] = int(state.get("years_positive_saving") or 0) + 1
+    if eff.get("home_tenure_set"):
+        ht = eff["home_tenure_set"]
+        if ht in ("owned_small", "owned_courtyard") and not (caps_now.get("property") or caps_now.get("finance")):
+            pass
+        else:
+            state["home_tenure"] = ht
+    if "set_household_debt_bonded" in eff:
+        state["household_debt_bonded"] = bool(eff["set_household_debt_bonded"])
+    # 事件可能改变工作/婚姻/债务状态：渲染前重算法权能力与监护人（供 {guardian} 等上下文使用）
+    _sync_legal_state(state, sig)
 
     # 4. 构造模板上下文并渲染
     living_txt = living_diff_fn(y, state) if living_diff_fn else ""
@@ -1098,14 +1930,16 @@ def _apply_event(
     if prev_colony_name and not state.get("colony_name"):
         ctx["colony_name"] = prev_colony_name
 
-    nt = ev.get("node_template") or {}
+    # 变体按事件发生前的法况/工作状态选（例如“失业后盘下小铺”不能因本事件已把 work_status
+    # 改为 self_employed 而退回默认文案）。
+    nt, cue_src = _pick_variant(ev, state_before)
     r_role = _render_template(nt.get("role") or state["role"], ctx)
     r_event = _render_template(nt.get("event") or "", ctx)
     r_link = _render_template(nt.get("link") or "", ctx)
     if r_role is None or r_event is None or r_link is None or not r_event:
         return None
 
-    r_cue = _render_template(ev.get("brief_cue") or "", ctx) or ""
+    r_cue = _render_template(cue_src or "", ctx) or ""
     r_mark = _render_template(eff.get("mark_note") or "", ctx) or ""
     if r_mark:
         if ev.get("category") == "family":
@@ -1143,10 +1977,14 @@ def _apply_event(
         "source": f"event_{ev.get('category') or 'life'}",
         "func": nt.get("func") or "命运转折",
         "brief_cue": r_cue,
+        "legal_mode": lmode,
+        "legal_status": state.get("legal_status"),
+        "tone": ev.get("tone") or "neutral",
+        "savings_mhc": state.get("savings_mhc"),
     }
 
 
-def merge_skeleton_and_events(skeleton_nodes, fired_events, fy, limit, max_nodes=12):
+def merge_skeleton_and_events(skeleton_nodes, fired_events, fy, limit, max_nodes=16):
     """协同编排骨架节点与事件库命运节点：
     - 必留出生（fy）与收束/终老（limit）；
     - 事件库命运节点按优先级保留 4–7 条（完整事件链优先保底）；
@@ -1174,7 +2012,8 @@ def merge_skeleton_and_events(skeleton_nodes, fired_events, fy, limit, max_nodes
             sc += 8
         return sc
 
-    # 若事件库已经触发了婚恋/生子/阶层变动，保持时序一致并去掉重复静态骨架
+    # 婚育骨架不能再凭空写死：22 岁成婚/26 岁生子必须由状态机事件给出；
+    # 状态机没有婚姻/子女事件时，静态婚育节点一律不落。事件库已发生阶层变动时同步移除旧移动骨架。
     marriage_evs = [e for e in fired_events
                     if e["id"] in ("fam_ordinary_marriage", "fam_wartime_hasty_marriage", "fam_delayed_marriage")]
     has_ev_marriage = bool(marriage_evs)
@@ -1183,9 +2022,8 @@ def merge_skeleton_and_events(skeleton_nodes, fired_events, fy, limit, max_nodes
     has_ev_tier = any(e.get("tier_shifted") for e in fired_events)
     filtered_skel = []
     for s in mid_skel:
-        if has_ev_marriage and s.get("source") == "birth_rate_pct":
-            continue
-        if has_ev_child and s.get("source") == "children_count":
+        # 静态婚育节点与状态机离婚育状态必须同源：状态机无对应事件时不再生成
+        if s.get("source") in ("birth_rate_pct", "children_count"):
             continue
         if has_ev_tier and s.get("source") == "mobility":
             continue
@@ -1197,41 +2035,77 @@ def merge_skeleton_and_events(skeleton_nodes, fired_events, fy, limit, max_nodes
                 continue
         filtered_skel.append(s)
 
-    ev_cap = max(3, min(9, max_nodes - 4))
+    # 16 行满编时最多 14 条事件节点 + 出生 + 收束；跨年同月事件合并后空位再由学龄/职业骨架补。
+    ev_cap = max(4, min(14, max_nodes - 2))
     span_len = max(1, limit - fy)
     if len(fired_events) <= ev_cap:
         picked_evs = list(fired_events)
-    elif span_len >= 20:
-        # 三段式时间保底（早/中/晚）：每段先锁高分事件（晚段保底 2 席防后十余年空白），余席按全局高分补齐
-        t1 = fy + span_len / 3.0
-        t2 = fy + (span_len * 2.0) / 3.0
-        bands = ([], [], [])
-        for e in fired_events:
-            ey = e["year"]
-            if ey <= t1:
-                bands[0].append(e)
-            elif ey <= t2:
-                bands[1].append(e)
-            else:
-                bands[2].append(e)
+    else:
         picked_evs = []
         picked_ids = set()
+        cat_taken = {}
+
+        def _cat(e):
+            return e.get("category") or "other"
 
         def _take(ev_item):
             if ev_item["id"] not in picked_ids and len(picked_evs) < ev_cap:
                 picked_ids.add(ev_item["id"])
                 picked_evs.append(ev_item)
+                cat_taken[_cat(ev_item)] = cat_taken.get(_cat(ev_item), 0) + 1
 
-        band_quotas = (1, 1, 2)
-        for band_evs, quota in zip(bands, band_quotas):
-            for e in sorted(band_evs, key=_ev_score, reverse=True)[:quota]:
+        # 1) 必保：critical 命运节点与阶层跃升（不得被多样性裁掉）
+        for e in sorted([e for e in fired_events
+                         if e.get("priority") == "critical" or e.get("tier_shifted")],
+                        key=_ev_score, reverse=True):
+            _take(e)
+
+        if span_len >= 20:
+            # 2) 三段式时间保底（早/中/晚）：晚段保底 2 席防后十余年空白
+            t1 = fy + span_len / 3.0
+            t2 = fy + (span_len * 2.0) / 3.0
+            bands = ([], [], [])
+            for e in fired_events:
+                ey = e["year"]
+                if ey <= t1:
+                    bands[0].append(e)
+                elif ey <= t2:
+                    bands[1].append(e)
+                else:
+                    bands[2].append(e)
+            for band_evs, quota in zip(bands, (1, 1, 2)):
+                for e in sorted(band_evs, key=_ev_score, reverse=True)[:quota]:
+                    _take(e)
+
+        # 3) 类别多样性：每个有命中事件的类别至少补到 2 条（最多 2 条），
+        #    让 14–16 行的节点表不只被一条链/一个类别包场；其余名额仍按高分补齐。
+        by_cat = {}
+        for e in fired_events:
+            by_cat.setdefault(_cat(e), []).append(e)
+        cats_sorted = sorted(by_cat.items(), key=lambda kv: -max(_ev_score(x) for x in kv[1]))
+        # 优先把“命中 ≥2 条”的类别补到各 2 条（凑出 ≥6 个贡献双节点的类别），
+        # 再给只有 1 条命中的类别留 1 席；余席按高分补齐。
+        for cat, rows in cats_sorted:
+            if len(rows) < 2:
+                continue
+            for e in sorted(rows, key=_ev_score, reverse=True):
+                if cat_taken.get(cat, 0) >= 2 or len(picked_evs) >= ev_cap:
+                    break
                 _take(e)
+        for cat, rows in cats_sorted:
+            if len(rows) >= 2 or cat_taken.get(cat, 0) >= 1:
+                continue
+            for e in sorted(rows, key=_ev_score, reverse=True):
+                if len(picked_evs) >= ev_cap:
+                    break
+                _take(e)
+                break
+
+        # 4) 余席按全局高分补齐
         for e in sorted(fired_events, key=_ev_score, reverse=True):
             if len(picked_evs) >= ev_cap:
                 break
             _take(e)
-    else:
-        picked_evs = sorted(fired_events, key=_ev_score, reverse=True)[:ev_cap]
     picked_evs.sort(key=lambda e: e["year"])
 
     by_year = {}
@@ -1240,18 +2114,30 @@ def merge_skeleton_and_events(skeleton_nodes, fired_events, fy, limit, max_nodes
     if end_node:
         by_year[end_node["year"]] = end_node
 
-    # 先落命运事件（若正好撞上末年，允许命运事件占该年并把收束信息融入其 link）
+    # 先落命运事件；同年多事件合并为一行（保留 all-fired 的 brief/摘要仍由 fired_events 提供）；
+    # 若正好撞上末年，把收束信息融入该年节点。
     for e in picked_evs:
         ey = e["year"]
         if ey == fy:
             continue
-        if ey == limit and end_node is not None and ey in by_year:
-            merged_end = dict(e)
-            merged_end["event"] = e["event"].rstrip("。") + "；" + end_node["event"]
-            by_year[ey] = merged_end
+        if ey in by_year:
+            existing = by_year[ey]
+            if existing is end_node or existing.get("func") in ("收尾", "收束"):
+                merged_end = dict(e)
+                merged_end["event"] = e["event"].rstrip("。") + "；" + existing["event"]
+                merged_end["link"] = e["link"].rstrip("。") + "；" + existing["link"]
+                merged_end["event_ids"] = list(e.get("event_ids") or [e["id"]]) + [existing.get("id")]
+                by_year[ey] = merged_end
+            else:
+                merged = dict(existing)
+                merged["event"] = existing["event"].rstrip("。") + "；" + e["event"]
+                merged["link"] = existing["link"].rstrip("。") + "；" + e["link"]
+                merged["event_ids"] = list(existing.get("event_ids") or [existing["id"]]) + [e["id"]]
+                merged["brief_cue"] = "；".join(x for x in (existing.get("brief_cue"), e.get("brief_cue")) if x)
+                merged["tier_shifted"] = bool(existing.get("tier_shifted") or e.get("tier_shifted"))
+                by_year[ey] = merged
             continue
-        if ey not in by_year:
-            by_year[ey] = e
+        by_year[ey] = dict(e)
 
     # 再落骨架节点：个人里程碑遇同年撞车可错峰 ±1~2 岁；绑定确切国史年份的旧骨架不挪年
     flex_sources = {"professions", "birth_rate_pct", "children_count", "education_law", "literacy_pct"}

@@ -1,0 +1,1634 @@
+[
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_birth_register",
+    "category": "rights",
+    "legal_domain": "person",
+    "legal_mode": "universal",
+    "title": "重造户籍册，孩子的名字落在一页上",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      2,
+      10
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "child",
+      "family"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "child"
+    ],
+    "requires": {},
+    "variants": [
+      {
+        "when": "legal_status=enslaved",
+        "node_template": {
+          "event": "公署重造户籍册，保甲与主家把孩子的名字写进奴籍册：按{slavery_mode_name}的旧例，孩子随父母落籍为奴，记明主家与年岁。母亲在廊下看着那页册子，把孩子的名字在心里默念了两遍。",
+          "link": "{year}年重造户籍册，孩子的名字随父母写进奴籍册，记明主家与年岁"
+        },
+        "brief_cue": "写主家与保甲清点丁口、孩子随父母落进奴籍册的场面，呈现母亲在廊下把名字默念两遍的细节"
+      },
+      {
+        "when": "legal_status=freed",
+        "node_template": {
+          "event": "公署重造户籍册，家人带孩子去换登新册：旧籍上那一行注了注销，新页写明{legal_status_label}身份，随家人新立的户头落籍。书吏把新户签递出来，母亲把它贴在门楣上。",
+          "link": "{year}年换登新户籍，旧注注销，新页写明{legal_status_label}身份"
+        },
+        "brief_cue": "写旧籍注销、新页写明获释自由民身份的换册场面，呈现母亲收好新户签的郑重"
+      },
+      {
+        "when": "household_debt_bonded=true and legal_status=free",
+        "node_template": {
+          "event": "公署重造户籍册，书吏翻到这一户，在户主名字旁注明父辈以劳役抵债，又在孩子那栏写下‘自由民’：依{slavery_mode_name}，债户子女出生即为自由身，随户记有债户关系，不入奴籍。母亲指着孩子那栏，请书吏把‘自由民’三个字念了一遍。",
+          "link": "{year}年重造户籍册，孩子那栏写着‘自由民’，只随户记下债户关系"
+        },
+        "brief_cue": "写书吏在债户子女那栏写下‘自由民’、只随户记债户关系的场面，呈现母亲请书吏念明这三个字的细致"
+      },
+      {
+        "when": "legal_status=serf",
+        "node_template": {
+          "event": "公署重造户籍册，书吏把这一户注在庄田册上：依农奴制，孩子随父母落籍为在册农户，人身附着庄园，年岁与来年该服的劳役都记在册里。母亲把新户签收进怀里，又把册上那一行念了两遍。",
+          "link": "{year}年重造户籍册，孩子随父母注在庄田册上，列在册农户"
+        },
+        "brief_cue": "写孩子随父母落入庄田册、注明附着庄园与劳役的场面，呈现母亲把册上那行念了两遍的心思"
+      }
+    ],
+    "weight": {
+      "base": 22
+    },
+    "effects": {
+      "mark_note": "{year}年重造户籍册，孩子的名字随父母写进册页",
+      "savings_mhc_delta": -0.1
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "公署重造户籍册，保甲挨户问明姓名、年岁、父母与住址，把孩子的名字写进户册：依现行法，注明自由民身份，随父母落在一户之下。母亲把那页新册上的名字看了又看，顺手把户签贴在门楣上。",
+      "link": "{year}年公署重造户籍册，孩子的名字写进户册，随父母落籍",
+      "func": "户籍"
+    },
+    "brief_cue": "写保甲挨户问明姓名年岁、把孩子名字写进户册的场面，呈现母亲把新户签贴在门楣上的郑重"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_lineage_scroll",
+    "category": "rights",
+    "legal_domain": "family",
+    "legal_mode": "universal",
+    "title": "冬至续谱，名字写入族册",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      4,
+      12
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "child",
+      "family"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "child"
+    ],
+    "requires": {},
+    "variants": [
+      {
+        "when": "legal_status=enslaved",
+        "node_template": {
+          "event": "冬至前后，主家清点丁口，依{slavery_mode_name}把孩子的名字随父母记进奴籍附册，记明父母年岁与所执劳役；族中续谱的谱页上，没有这一房的名字。母亲在灶间把孩子的生辰另记在一块旧布上。",
+          "link": "{year}年冬至前后，主家清点丁口，孩子的名字随父母记进奴籍附册"
+        },
+        "brief_cue": "写主家清点丁口、孩子名字随父母入奴籍附册的场面，呈现族谱之外母亲另记生辰的细致"
+      },
+      {
+        "when": "legal_status=serf",
+        "node_template": {
+          "event": "冬至前后，庄头清点在册农户，把孩子的名字随父母写入庄田丁册，记明所佃田亩与来年该服的劳役；族中续谱的长桌上，本族男丁的名字一行行添下去，庄户的丁口另记在庄册里。",
+          "link": "{year}年冬至前后，庄头清点在册农户，孩子的名字随父母写入庄田丁册"
+        },
+        "brief_cue": "写庄头清点在册农户、孩子名字随父母入庄田丁册的场面，呈现庄册与族谱两套册页的分别"
+      },
+      {
+        "when": "legal_status=freed",
+        "node_template": {
+          "event": "冬至祭祖后，族老在族谱新页上添了孩子名字，旁注‘新附自由民籍’；父母把新领的户籍凭据与谱页的抄样叠在一处，收进木匣。",
+          "link": "{year}年冬至续谱，新附自由民籍的孩子名字添在谱末"
+        },
+        "brief_cue": "写族谱新页添名、旁注‘新附自由民籍’的场面，呈现父母把户籍凭据与谱页抄样并收的郑重"
+      },
+      {
+        "when": "gender=female",
+        "node_template": {
+          "event": "冬至祭祖后，族老把新添丁口的名字写进族谱：女孩的名字附在父兄行末，旁注‘待字’。她踮脚在长桌边找到自己那一小行，把名字默念了两遍；母亲在灶间添了一把柴，说这一笔写下了，就算入了祖宗的册页。",
+          "link": "{year}年冬至续谱，她的名字附在父兄行末，旁注‘待字’"
+        },
+        "brief_cue": "写女孩名字附在父兄行末、旁注‘待字’的细节，呈现她踮脚寻到自己那一行时的心思"
+      }
+    ],
+    "weight": {
+      "base": 18
+    },
+    "effects": {
+      "mark_note": "{year}年冬至前后清点丁口，孩子的名字添进册页",
+      "savings_mhc_delta": -0.1
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "冬至祭祖后，族老把新添丁口的名字写进族谱：男孩另起一行，记明排行辈分；女孩的名字附在父兄行末，旁注‘待字’。墨迹晾在祠堂的长桌上，父亲站在檐下，等那一页干透。",
+      "link": "{year}年冬至续谱，族老把新添丁口的名字写进族谱",
+      "func": "谱系"
+    },
+    "brief_cue": "写冬至祭祖后族老在长桌上续谱、男孩另起一行记排行辈分的场面，呈现墨迹与檐下等候的郑重"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_womens_property_law_notice",
+    "category": "rights",
+    "legal_domain": "property",
+    "legal_mode": "universal",
+    "title": "公署贴出告示，女子可自持田契",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      14,
+      50
+    ],
+    "once": true,
+    "priority": "high",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "field"
+    ],
+    "asset_context": [
+      "land",
+      "property",
+      "inheritance"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "requires": {
+      "macro": {
+        "enacted_any": [
+          "law_women_own_property"
+        ]
+      }
+    },
+    "variants": [
+      {
+        "when": "legal_status=enslaved",
+        "node_template": {
+          "event": "公署贴出{law_name}告示，墟日书吏逐条宣讲：女子可自持田契、继承产业、立约交易。围听的多是自由人家的男女；有人低声说，这纸告示上的好处，要先有自由身才轮得到。",
+          "link": "{year}年{law_name}颁行，告示贴在公署墙外，围听的多是自由人家的男女"
+        },
+        "brief_cue": "写告示前围听的多是自由人家男女、人群外有人听了一会儿的场面，呈现这纸权利须先有自由身的分寸"
+      },
+      {
+        "when": "gender=female",
+        "node_template": {
+          "event": "公署贴出{law_name}告示，墟日书吏逐条宣讲：女子可自持田契、继承产业、立约交易，中人画押后送公署盖印。她挤到前排，把‘可自持田契’几个字在心里念了两遍，又向书吏讨了一张抄本，折好收进袖中。",
+          "link": "{year}年{law_name}颁行，她挤在告示前把‘可自持田契’念了两遍，讨了一张抄本"
+        },
+        "brief_cue": "写她挤到告示前把‘可自持田契’念两遍、向书吏讨抄本的细节，呈现新法落到纸面上的分量"
+      }
+    ],
+    "weight": {
+      "base": 26
+    },
+    "effects": {
+      "mark_note": "{year}年{law_name}颁行，公署贴出告示：女子可自持田契、继承产业、立约交易",
+      "sol_perm_delta": 0.1
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "公署贴出{law_name}告示，墟日书吏逐条宣讲：女子可自持田契、继承产业、立约交易，中人画押后送公署盖印。围听的人里，他替家中姐妹抄了一份条款，回家念给母亲听，又盘算起家里那几亩田与姊妹的婚事。",
+      "link": "{year}年{law_name}颁行，公署贴出告示：女子可自持田契、继承产业、立约交易",
+      "func": "法权"
+    },
+    "brief_cue": "写墟日书吏在告示前逐条宣讲、他替家中姐妹抄条款的场面，呈现田契继承与立约交易的新例"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_emancipation_notice",
+    "category": "rights",
+    "legal_domain": "person",
+    "legal_mode": "universal",
+    "title": "废奴新法颁行，旧契当众注销",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [
+      14,
+      64
+    ],
+    "once": true,
+    "priority": "critical",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "requires": {
+      "legal_transition_in": [
+        "emancipated",
+        "debt_household_released"
+      ],
+      "macro": {
+        "enacted_any": [
+          "law_slavery_banned"
+        ]
+      }
+    },
+    "variants": [
+      {
+        "when": "legal_transition_kind=debt_household_released",
+        "node_template": {
+          "event": "废奴新法颁行，乡里敲锣宣读：在册奴籍与债役契据当众注销。家里的债户名册被书吏翻到末页，父辈以劳役抵债的那条注了销；本人的户籍上原本就写着自由身，只随家人把住址与田场改注了一遍，领回一张新户签。",
+          "link": "{year}年废奴新法颁行，父辈债役契据注销，本人自由户籍随家改注住址田场"
+        },
+        "brief_cue": "写书吏把父辈债役契据翻到末页注销、本人自由户籍随家改注的场面，呈现债户子女原就凭自由身立户的事实"
+      },
+      {
+        "when": "legal_transition_kind=emancipated",
+        "node_template": {
+          "event": "废奴新法颁行，乡里敲锣宣读：在册奴籍与债役契据当众注销。书吏在册上把旧注划去，换发一张写有自由民身份的户籍凭据；领到凭据的人把它贴身收好，转头仍要去码头寻一份扛活。",
+          "link": "{year}年废奴新法颁行，旧注划去，换领自由民户籍凭据"
+        },
+        "brief_cue": "写书吏划去旧注、换发自由民户籍凭据的场面，呈现领到凭据的人贴身收好又去码头寻活的现实"
+      },
+      {
+        "when": "legal_status=serf",
+        "node_template": {
+          "event": "废奴新法颁行，乡里敲锣宣读：在册奴籍与债役契据当众注销。在册农户随庄头听罢，回庄照旧在庄田册上记下本年该服的劳役；废奴新法销的是蓄奴契据，庄田旧例仍依农奴制。",
+          "link": "{year}年废奴新法颁行，奴籍与债役契据注销，庄田旧例仍依农奴制"
+        },
+        "brief_cue": "写庄户听罢废奴新法仍回庄记劳役的场面，呈现蓄奴契据与农奴制两套册子各管各的分别"
+      }
+    ],
+    "weight": {
+      "base": 30
+    },
+    "effects": {
+      "mark_note": "{year}年废奴新法颁行，奴籍与债役契据当众注销",
+      "sol_perm_delta": 0.2
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "废奴新法颁行，乡里敲锣宣读：在册奴籍与债役契据当众注销，债户子女的户籍原就写着自由身，随家人改注住址田场。祠堂前挤满人，有人捧着旧契来销，有人只是来听个明白。",
+      "link": "{year}年废奴新法颁行，奴籍与债役契据当众注销，债户子女仍凭自由民户籍立户",
+      "func": "法权"
+    },
+    "brief_cue": "写祠堂前宣读废奴新法、旧契当众注销的场面，呈现债户子女的户籍原就写着自由身的事实"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_household_census",
+    "category": "rights",
+    "legal_domain": "person",
+    "legal_mode": "universal",
+    "title": "公署重造丁口册，挨户清查",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      25,
+      55
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "requires": {},
+    "variants": [
+      {
+        "when": "legal_status=enslaved",
+        "node_template": {
+          "event": "公署重造丁口册，保甲与主家清点奴籍册上的人名、年岁与所执劳役，另注主家姓名；在廊下听主家报出自己年岁，那几行字不列在自由户口里。",
+          "link": "{year}年公署重造丁口册，奴籍册上的人名、年岁与所执劳役逐一核对，另注主家姓名"
+        },
+        "brief_cue": "写保甲与主家清点奴籍册上人名年岁与劳役的场面，呈现廊下听主家报出自己年岁的那一层分别"
+      },
+      {
+        "when": "legal_status=serf",
+        "node_template": {
+          "event": "公署重造丁口册，保甲与庄头清查在册农户，把庄田丁口、所佃田亩与本年劳役逐项写入庄册；本人名字写在户主名下，旁注‘在册农户’，与自由户口的册页分开装订。",
+          "link": "{year}年公署重造丁口册，保甲与庄头清查在册农户，庄田丁口、田亩与劳役逐项入庄册"
+        },
+        "brief_cue": "写保甲与庄头清查在册农户、把丁口田亩与劳役写入庄册的场面，呈现庄册与自由户口分开装订的分别"
+      }
+    ],
+    "weight": {
+      "base": 22
+    },
+    "effects": {
+      "mark_note": "{year}年公署重造丁口册，家中名字逐项写进册页",
+      "savings_mhc_delta": -0.1
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "公署重造丁口册，保甲挨户清查：户主报明姓名、年岁与业艺，家中眷口、未成丁子弟与寄居亲眷逐项列在户主名下。册页摊在桌上，墨迹未干，一家人围过来找自己那栏，有人数着口数，有人惦记来年的丁税与差役。",
+      "link": "{year}年公署重造丁口册，保甲挨户清查，户主姓名、年岁业艺与家中眷口逐项列入",
+      "func": "户籍"
+    },
+    "brief_cue": "写保甲挨户清查、户主报明姓名年岁与业艺、眷口逐项列入户册的场面，呈现一家人围找自己那栏的细致"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_deed_formality_notice",
+    "category": "rights",
+    "legal_domain": "property",
+    "legal_mode": "universal",
+    "title": "公署贴出立契告示，旧契限期送验",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      35,
+      55
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "field",
+      "shop"
+    ],
+    "asset_context": [
+      "land",
+      "home",
+      "property"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "requires": {},
+    "variants": [
+      {
+        "when": "legal_status=enslaved",
+        "node_template": {
+          "event": "公署贴出告示：田房典卖、分关析产立契，一律用官契纸、请中人画押、送公署盖印。主家叫人去抄回一份，贴在大门外的墙上；奴籍册上的人没有田房可典卖，只在挑水歇脚时听人逐条念过，记住官契纸上要见中人画押与公署的印。",
+          "link": "{year}年公署贴出立契告示：田房典卖与分关析产一律用官契纸、请中人画押、送公署盖印"
+        },
+        "brief_cue": "写主家派人抄回立契告示贴在庄口、奴籍册上的人歇脚时听人逐条念过的场面，呈现官契纸与中人画押的规矩"
+      },
+      {
+        "when": "not:has_capability:property",
+        "node_template": {
+          "event": "公署贴出告示：田房典卖、分关析产立契，一律用官契纸、请中人画押、送公署盖印。她随家人到告示前听书吏逐条念过，知道田契上写谁的名字、由谁画押都有规矩；回家后她照旧把家中旧契的匣子收好，又请识字的邻人把告示抄了一份压在匣底。",
+          "link": "{year}年公署贴出立契告示：田房典卖与分关析产一律用官契纸、请中人画押、送公署盖印"
+        },
+        "brief_cue": "写她随家人到告示前听书吏逐条念过、回家把旧契匣子收好并请邻人抄回告示的场面，呈现她替家中留底的心思"
+      }
+    ],
+    "weight": {
+      "base": 20
+    },
+    "effects": {
+      "mark_note": "{year}年公署贴出立契告示，田房典卖与分关析产一律用官契纸、请中人画押、送公署盖印",
+      "savings_mhc_delta": -0.1
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "公署贴出告示：田房典卖、分关析产立契，一律用官契纸、请中人画押、送公署盖印；旧年私下立的契纸限期送验，验明后换发官契，日后涉讼以盖印契纸为凭。街坊围在告示前逐条议论，回家各自翻出木匣里的旧契，对着日头看纸上的指印与中人的画押。",
+      "link": "{year}年公署贴出立契告示：田房典卖与分关析产一律用官契纸、请中人画押、送公署盖印，旧契限期送验",
+      "func": "契据"
+    },
+    "brief_cue": "写公署贴出田房立契告示、街坊围看并回家翻旧契的场面，呈现官契纸、中人画押与公署盖印的程序及旧契限期送验"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_guardian_apprentice",
+    "category": "rights",
+    "legal_domain": "contract",
+    "legal_mode": "mediated",
+    "title": "家中请中人与师傅立下学徒字据",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      11,
+      16
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "child",
+      "family"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "child"
+    ],
+    "requires": {
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 20
+    },
+    "effects": {
+      "mark_note": "{year}年家中请中人与师傅立下三年学徒字据，孩子随师学艺",
+      "savings_mhc_delta": -0.2
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "托族亲说合，家中长辈请中人与师傅立下字据：孩子随师学三年手艺，帮工抵学费，吃住随师家，逢年过节可回家。字据按了手印，孩子给师傅磕头奉茶，师傅回赠一把磨得发亮的旧尺。",
+      "link": "{year}年家中托族亲说合，请中人与师傅立下学徒字据，孩子随师学艺三年",
+      "func": "学徒"
+    },
+    "brief_cue": "写族亲说合、家中请中人与师傅立下学徒字据的场面，呈现按手印、磕头奉茶与师傅回赠旧尺的郑重"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_betrothal_guardian",
+    "category": "rights",
+    "legal_domain": "marriage",
+    "legal_mode": "mediated",
+    "title": "媒人登门，她把条款写在红纸上",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      15,
+      22
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "none",
+      "small_savings"
+    ],
+    "family_context": [
+      "child",
+      "unmarried"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "marital_status_in": [
+        "unmarried"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [
+      {
+        "when": "has_capability:property",
+        "node_template": {
+          "event": "媒人登门说合，{guardian}与对方长辈在堂前议聘礼与过门日子。她把名下田产的契纸与嫁妆单摆在桌上，请中人逐条念明：田产归小两口过日子，不与夫家公账相混；嫁妆逐件列单，逢年过节回门的日子也写明。端茶出来时，她把条款又看了一遍才点头。",
+          "link": "{year}年媒人登门，她将名下田契与嫁妆单摆上桌，请中人念明条款后才点头"
+        },
+        "brief_cue": "写她把名下田契与嫁妆单摆在桌上、请中人逐条念明后才点头的场面，呈现有产少女在定亲桌上的从容与细致"
+      }
+    ],
+    "weight": {
+      "base": 22
+    },
+    "effects": {
+      "mark_note": "{year}年媒人登门说合，聘礼、嫁妆与过门日子议定，亲事说定",
+      "savings_mhc_delta": -0.1
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "媒人登门说合，{guardian}与对方长辈在堂前议聘礼、过门日子与将来分产；她隔着屏门听得清楚，把要问的话写在红纸上托媒人带过去：田产归小两口过日子，嫁妆逐件列单，逢年过节回门的日子也写明。端茶出来时，她点头应下这门亲事。",
+      "link": "{year}年媒人登门，{guardian}与对方长辈议定聘礼与过门日子，她托媒人带去写好的条款",
+      "func": "婚约"
+    },
+    "brief_cue": "写媒人登门、屏门内外议聘礼与过门日子的场面，呈现她把田产、嫁妆与回门日子写在红纸上托媒人传话的分寸"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_mediated_light_work",
+    "category": "rights",
+    "legal_domain": "labor",
+    "legal_mode": "mediated",
+    "title": "族亲作保，她进布庄做帮工",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      14,
+      20
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "shop"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "child",
+      "unmarried",
+      "married"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ],
+      "capabilities_all": [
+        "wage_work"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 22
+    },
+    "effects": {
+      "mark_note": "{year}年家里托族亲作保，她进街口布庄做帮工，工钱由保人代领、年节交家",
+      "savings_mhc_delta": 0.2,
+      "set_work_status": "wage"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "家里托族亲作保，送她到街口布庄做帮工：讲明三年为期，管两顿饭，工钱由保人代领、年节交家；她在柜台后认布样、记尺码，手脚渐渐麻利，逢节还能从保人手里领回一小串零用钱。",
+      "link": "{year}年家里托族亲作保，她进街口布庄做帮工，工钱由保人代领、年节交家",
+      "func": "帮工"
+    },
+    "brief_cue": "写家中托族亲作保、送她进布庄做帮工的场面，呈现认布样记尺码的灵巧与工钱由保人代领、年节交家的规矩"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_inh_share",
+    "category": "rights",
+    "legal_domain": "inheritance",
+    "legal_mode": "mediated",
+    "title": "族老主持析产，分关字据写清份额",
+    "chain_id": "C16",
+    "chain_stage": 1,
+    "severity": "medium",
+    "age_range": [
+      18,
+      34
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "field"
+    ],
+    "asset_context": [
+      "land",
+      "inheritance"
+    ],
+    "family_context": [
+      "unmarried",
+      "married",
+      "widowed"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [
+      {
+        "when": "has_capability:property",
+        "node_template": {
+          "event": "族老主持析产，{guardian}与各房长辈围坐，把田契、铺股与债项一项项摊在桌上。她把自己的田粮簿与分关草稿摆出来，请族老把她的名字写进田契‘受分人’一栏，注明奉养与租税的分担；契纸上墨迹未干，她已把自己的那份数目核对了两遍。",
+          "link": "{year}年族老主持析产，她的名字写进田契‘受分人’一栏，分关字据立定"
+        },
+        "brief_cue": "写她把田粮簿与分关草稿摆到桌上、请族老把自己名字写进田契‘受分人’一栏的场面，呈现有产女性在族议中守住份额的分寸"
+      }
+    ],
+    "weight": {
+      "base": 24
+    },
+    "effects": {
+      "savings_mhc_delta": 0.3,
+      "mark_note": "{year}年族老主持析产，分关字据写清她的田产份额",
+      "schedule_chain": [
+        {
+          "next_event_id": "rts_inh_dispute",
+          "min_delay": 1,
+          "max_delay": 3,
+          "trigger_cond": "always",
+          "priority_bonus": 56
+        }
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "族老主持析产，{guardian}与各房长辈围坐，把田契、铺股与债项一项项摊在桌上。她那份田产写进分关字据，契名落在{guardian}名下代管，租谷与年节贴补由她支用；她看过数目，请族老把奉养与租税的分担一并写清。",
+      "link": "{year}年族老主持析产，她的份额写进分关字据，田产挂在{guardian}名下代管",
+      "func": "分产"
+    },
+    "brief_cue": "写族老与各房长辈摊开田契、铺股、债项逐项议分的场面，呈现她的份额写在监护人代管名下的分寸与她自己核对数目的细致"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_inh_dispute",
+    "category": "rights",
+    "legal_domain": "inheritance",
+    "legal_mode": "mediated",
+    "title": "兄嫂翻旧账，她带字据请里正核明",
+    "chain_id": "C16",
+    "chain_stage": 2,
+    "severity": "medium",
+    "age_range": [
+      18,
+      55
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "setback",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "field"
+    ],
+    "asset_context": [
+      "land",
+      "inheritance"
+    ],
+    "family_context": [
+      "unmarried",
+      "married",
+      "widowed"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [
+      {
+        "when": "has_capability:property",
+        "node_template": {
+          "event": "兄嫂翻出旧账，称她那份田产只是借名挂产，租谷一向归公中；族亲里也有人跟着附和。她把分关字据、田粮簿与四邻签押的田界图一一摊在里正案前，逐条对明受分亩数、历年租谷与代管账目，请里正与族老当堂核断。",
+          "link": "{year}年兄嫂争产，她把分关字据、田粮簿与田界图摊在里正案前逐条对质"
+        },
+        "brief_cue": "写她把分关字据、田粮簿与田界图摊在里正案前逐条对质的场面，呈现有产女性面对族亲争产时的准备与据理"
+      }
+    ],
+    "weight": {
+      "base": 22
+    },
+    "effects": {
+      "savings_mhc_delta": -0.2,
+      "mark_note": "{year}年兄嫂翻旧账争产，她请里正与族老对照田粮簿核明份额",
+      "schedule_chain": [
+        {
+          "next_event_id": "rts_inh_settle",
+          "min_delay": 1,
+          "max_delay": 8,
+          "trigger_cond": "always",
+          "priority_bonus": 56
+        }
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "兄嫂翻出旧账，称她那份田产只是借名挂产，租谷一向归公中；族亲里也有人跟着附和。她带上分关字据与田粮簿到里正案前，请里正和族老把当年的份额、租谷与代管账目逐条对明，又请当年作中的老人到场。",
+      "link": "{year}年兄嫂翻旧账争她那份田产，她带分关字据与田粮簿请里正、族老逐条对明",
+      "func": "争产"
+    },
+    "brief_cue": "写兄嫂翻旧账称她借名挂产、族亲附和的场面，呈现她带分关字据与田粮簿请里正族老逐条对账的分寸与压力"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_inh_settle",
+    "category": "rights",
+    "legal_domain": "inheritance",
+    "legal_mode": "mediated",
+    "title": "里正与族老会断，旧分关属实",
+    "chain_id": "C16",
+    "chain_stage": 3,
+    "severity": "medium",
+    "age_range": [
+      25,
+      65
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "field"
+    ],
+    "asset_context": [
+      "land",
+      "inheritance"
+    ],
+    "family_context": [
+      "unmarried",
+      "married",
+      "widowed"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [
+      {
+        "when": "has_capability:property",
+        "node_template": {
+          "event": "里正与族老会断：旧分关字据属实。田界与她的名字写进新契、盖了公署印；她领回契纸，请族老作中与兄嫂另立租佃约，议定租谷、修缮与年限，又添一条‘养老送终各房同担’，各房画押。",
+          "link": "{year}年里正与族老断明旧分关属实，田界与她的名字写进新契盖印，她与兄嫂另立租佃约"
+        },
+        "brief_cue": "写田界与她的名字写进新契盖印、她请族老作中与兄嫂另立租佃约的场面，呈现有产女性把纸面份额落成租谷与修缮约定的周详"
+      }
+    ],
+    "weight": {
+      "base": 24
+    },
+    "effects": {
+      "savings_mhc_delta": 0.4,
+      "mark_note": "{year}年里正与族老断明分关份额，田产归属与养老分担写进新据",
+      "schedule_chain": [
+        {
+          "next_event_id": "rts_inh_operate",
+          "min_delay": 1,
+          "max_delay": 4,
+          "trigger_cond": "always",
+          "priority_bonus": 56
+        }
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "里正与族老会断：当年分关字据上的份额属实，田亩由兄嫂继续耕作，折成每年谷米与一笔贴补银，由家中尊长代管，供她日常支用；新立的字据添上‘养老送终各房同担’一句，各房画了押。",
+      "link": "{year}年里正与族老断明旧分关属实，田归兄嫂耕作，折谷米与贴补银由家中尊长代管",
+      "func": "断产"
+    },
+    "brief_cue": "写里正与族老会断旧分关属实的场面，呈现田归兄嫂耕作、折谷米与贴补银由尊长代管并添养老条款的分寸"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_widow_dower",
+    "category": "rights",
+    "legal_domain": "inheritance",
+    "legal_mode": "mediated",
+    "title": "亡夫身后，田产与口粮各有安排",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [
+      50,
+      85
+    ],
+    "once": true,
+    "priority": "high",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "land",
+      "home",
+      "inheritance"
+    ],
+    "family_context": [
+      "widowed"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ],
+      "marital_status_in": [
+        "widowed"
+      ]
+    },
+    "variants": [
+      {
+        "when": "has_capability:property",
+        "node_template": {
+          "event": "丈夫病故后，她把陪嫁田契、嫁资单与陪嫁器物清单摊在族老面前，请公署把属于她的那份田产、铺股复登在自己名下；夫家兄长仍掌着祖屋祭田，她另立户头，请中人议定租谷与彼此的赡养分担。",
+          "link": "{year}年亡夫身后，她把陪嫁田契与嫁资单摊在族老面前，请公署把属于她的田产铺股复登自己名下"
+        },
+        "brief_cue": "写她把陪嫁田契与器物清单摊在族老面前、请公署复登自己名下并另议租谷赡养的场面，呈现有产寡妇守住产权的分寸"
+      }
+    ],
+    "weight": {
+      "base": 24
+    },
+    "effects": {
+      "savings_mhc_delta": -0.4,
+      "sol_perm_delta": -0.3,
+      "mark_note": "{year}年亡夫身后议定田产归属，她守住一份安身产业"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "丈夫病故后，夫家族亲召集议定：田亩、铺股由族中代管，她仍住旧屋，按月领一份口粮。她请族老把这条写进字据，又把自己的织机、银簪与陪嫁被褥逐件点清，注明归她养老；逢年过节，她仍照旧给族中晚辈分些糕饼。",
+      "link": "{year}年亡夫身后田产与铺股由夫家族亲代管，她仍住旧屋、按月领口粮，点清陪嫁器物",
+      "func": "孀产"
+    },
+    "brief_cue": "写夫家族亲议定田亩铺股代管、按月支给口粮的场面，呈现她把织机银簪逐件点清并请族老写进字据的细致"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_old_will",
+    "category": "rights",
+    "legal_domain": "inheritance",
+    "legal_mode": "mediated",
+    "title": "暮年立分产单，请族老与中人作证",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      65,
+      90
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "retired",
+      "family"
+    ],
+    "asset_context": [
+      "land",
+      "home",
+      "inheritance"
+    ],
+    "family_context": [
+      "married",
+      "widowed",
+      "has_children"
+    ],
+    "requires": {
+      "legal_status_in": [
+        "free",
+        "freed"
+      ],
+      "min_children": 1
+    },
+    "variants": [
+      {
+        "when": "has_capability:property",
+        "node_template": {
+          "event": "族老与中人被请到榻前，老人自己报明薄田、旧屋、积蓄与几件旧物，请中人执笔写成分产单；老人逐项念过，按了指印，又请族老与在场晚辈作证，特别指明给家中女孩留的一对银镯与给孙辈的读书钱。",
+          "link": "{year}年暮年自立分产单，老人亲口报明田亩旧物、按指印请族老作证"
+        },
+        "brief_cue": "写老人亲口报明田亩旧屋、按指印请中人执笔作证的场面，呈现有产者按自己心意安排身后事的从容"
+      }
+    ],
+    "weight": {
+      "base": 18
+    },
+    "effects": {
+      "savings_mhc_delta": -0.1,
+      "mark_note": "{year}年暮年立分产单，请族老与中人作证，田亩旧物各有归属"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "族老与中人被请到榻前，由{guardian}执笔，把老人名下的薄田、旧屋、积蓄与几件旧物逐条写成分产单；老人逐项口述，请族老与在场晚辈作证，特别指明给家中女孩留的一对银镯与给孙辈的读书钱。",
+      "link": "{year}年暮年立分产单，由{guardian}执笔，族老与中人作证，薄田旧屋与器物各有归属",
+      "func": "遗嘱"
+    },
+    "brief_cue": "写榻前请族老与中人、由监护人执笔立分产单的场面，呈现老人逐项口述并把银镯与读书钱交代清楚的牵挂"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_woman_wage_hire",
+    "category": "rights",
+    "legal_domain": "labor",
+    "legal_mode": "independent",
+    "title": "纱厂招工，她按手印领到木工牌",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      18,
+      28
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [
+      "wage_work"
+    ],
+    "work_context": [
+      "wage",
+      "factory"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "unmarried",
+      "married"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 26
+    },
+    "effects": {
+      "set_role_kind": "laborer",
+      "set_work_status": "wage",
+      "savings_mhc_delta": 0.5,
+      "sol_perm_delta": 0.3,
+      "mark_note": "{year}年纱厂招工，她按手印立雇约，领木工牌，按件计工、半月一结"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "纱厂在墟口摆出招工桌，她递上名帖，报了年岁与住处；管事看过她的手，让她在雇约上按指印：按件计工、半月一结，领一块木工牌。头半个月她跟着师傅接线头、看锭子，手指磨红了，月底数着第一次领到的工钱，先留出房租与饭钱，再把余下的用手帕包好。",
+      "link": "{year}年纱厂招工，她递名帖、按手印立下雇约，领木工牌，按件计工、半月一结",
+      "func": "受雇"
+    },
+    "brief_cue": "写纱厂招工桌前递名帖、按指印立雇约、领木工牌的场面，呈现她头回数自己工钱并先留房租饭钱的盘算"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_woman_move_city",
+    "category": "rights",
+    "legal_domain": "migration",
+    "legal_mode": "independent",
+    "title": "凭一张迁徙凭照，她独自搭船进大城",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      18,
+      30
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [
+      "independent_move",
+      "wage_work"
+    ],
+    "work_context": [
+      "wage",
+      "shop"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "unmarried",
+      "married"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 24
+    },
+    "effects": {
+      "move_to": "big_city",
+      "set_role_kind": "light_job",
+      "set_work_status": "wage",
+      "home_tenure_set": "rented",
+      "savings_mhc_delta": -0.3,
+      "sol_perm_delta": 0.2,
+      "mark_note": "{year}年她凭迁徙凭照到{to_place}，在布行受雇、租屋安身"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "她拿着公署发的迁徙凭照与身份纸，从{from_place}搭客船到{to_place}。布行的柜上看了她的保结与字迹，留她管布样、记流水，月薪按时发；她在货栈后街租了一间窄屋，把月租、饭钱与寄回家的钱分作三份，写信报平安时，把这笔账也抄了一份。",
+      "link": "{year}年她凭迁徙凭照从{from_place}搭船到{to_place}，在布行管布样、记流水，租下货栈后街一间窄屋",
+      "func": "迁居"
+    },
+    "brief_cue": "写她凭迁徙凭照独自搭船到{to_place}、在布行柜上受雇并租下窄屋的场面，呈现月薪分成房租饭钱与寄家三份的盘算"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_woman_mutual_credit",
+    "category": "rights",
+    "legal_domain": "finance",
+    "legal_mode": "independent",
+    "title": "钱会立约，她以自己的名义入会",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      25,
+      38
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [
+      "contract",
+      "finance"
+    ],
+    "work_context": [
+      "self_employed",
+      "home",
+      "family"
+    ],
+    "asset_context": [
+      "small_savings",
+      "finance"
+    ],
+    "family_context": [
+      "unmarried",
+      "married",
+      "widowed"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 22,
+      "modifiers": [
+        {
+          "cond": "has_savings",
+          "mul": 1.3
+        }
+      ]
+    },
+    "effects": {
+      "savings_mhc_delta": 0.2,
+      "sol_perm_delta": 0.2,
+      "mark_note": "{year}年她以自己名义入钱会，立会单按指印，轮到自己使钱"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "街坊合起一个钱会，按月出钱、轮流使钱；她以自己的名义立一份会单，写清每期出钱数、轮到自己使钱的月份与逾期的赔付，按了指印。几个月后轮到她使钱，她把银钱数了两遍，先还布钱，再留出继续织布的本。",
+      "link": "{year}年街坊合起钱会，她以自己的名义立下会单，写清每期出钱数与使钱月份",
+      "func": "钱会"
+    },
+    "brief_cue": "写街坊合起钱会、她以自己的名义立会单并按指印的场面，呈现女性独立立约、按股使钱并留出织布本钱的盘算"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_woman_office",
+    "category": "rights",
+    "legal_domain": "public_office",
+    "legal_mode": "independent",
+    "title": "公署田籍房招考女书吏",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      35,
+      49
+    ],
+    "once": true,
+    "priority": "high",
+    "tone": "positive",
+    "capabilities": [
+      "office",
+      "wage_work"
+    ],
+    "work_context": [
+      "wage",
+      "office"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "unmarried",
+      "married",
+      "widowed"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ],
+      "women_law_in": [
+        "law_womens_suffrage"
+      ],
+      "min_literacy": 25
+    },
+    "variants": [],
+    "weight": {
+      "base": 28,
+      "modifiers": [
+        {
+          "cond": "is_literate",
+          "mul": 1.3
+        }
+      ]
+    },
+    "effects": {
+      "set_role_kind": "clerk",
+      "set_work_status": "wage",
+      "savings_mhc_delta": 0.4,
+      "sol_perm_delta": 0.5,
+      "mark_note": "{year}年公署田籍房招考女书吏，她过试领工牌，按季支俸"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "依{women_law_name}新例，公署田籍房新招女书吏，考抄录、算学与田契格式；她凭一笔小楷与算盘过了试，领到工牌、按季支俸。头一件差事是把各乡送来的田契与丁口册逐页核对，遇着名字、亩数与印鉴对不上的，便退回补正；下值后她把工牌收进布包，路过书铺又买了一刀便宜纸回家练字。",
+      "link": "依{women_law_name}新例，{year}年公署田籍房招考女书吏，她凭小楷与算盘过试，领工牌按季支俸",
+      "func": "公职"
+    },
+    "brief_cue": "写公署田籍房招考女书吏、她凭小楷与算盘过试领工牌按季支俸的场面，呈现妇女选举权下女性进入公职、逐页核对田契丁口册的日常"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_woman_petition",
+    "category": "rights",
+    "legal_domain": "property",
+    "legal_mode": "independent",
+    "title": "堤岸失修，她与田主联名具呈",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      35,
+      60
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [
+      "property"
+    ],
+    "work_context": [
+      "family",
+      "field"
+    ],
+    "asset_context": [
+      "land",
+      "property"
+    ],
+    "family_context": [
+      "unmarried",
+      "married",
+      "widowed"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 22,
+      "modifiers": [
+        {
+          "cond": "has_harvest_disaster",
+          "mul": 1.5
+        }
+      ]
+    },
+    "effects": {
+      "savings_mhc_delta": -0.4,
+      "sol_temp_delta": -0.2,
+      "temp_years": 1,
+      "mark_note": "{year}年她与几户田主联名具呈请修堤缓征，准缓一季，修堤工料各户先垫"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "堤岸失修，田赋却仍按旧额催征。她与几户田主联名具呈，把各户田亩、受灾情形与修堤工费逐项列明，请公署缓征一季并拨夫兴修；半月后批文下来，准缓征一季，修堤的工料先由各户垫付。她回家把摊派的数目算进账本，又把请来帮工的饭钱记在页边。",
+      "link": "{year}年堤岸失修、田赋按旧额催征，她与几户田主联名具呈，请得缓征一季，修堤工料先由各户垫付",
+      "func": "请愿"
+    },
+    "brief_cue": "写她与几户田主把田亩、灾情、修堤工费逐项列明联名具呈的场面，呈现缓征一季的有限成效与各户先垫工料、把饭钱记在账本页边的代价"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_woman_vote",
+    "category": "rights",
+    "legal_domain": "voting",
+    "legal_mode": "independent",
+    "title": "妇女选举权下的头场大选，她投下票纸",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      50,
+      75
+    ],
+    "once": true,
+    "priority": "high",
+    "tone": "positive",
+    "capabilities": [
+      "vote"
+    ],
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ],
+      "women_law_in": [
+        "law_womens_suffrage"
+      ],
+      "macro": {
+        "has_election": true,
+        "any_laws": [
+          "law_landed_voting",
+          "law_wealth_voting",
+          "law_census_voting",
+          "law_universal_suffrage",
+          "law_labour_suffrage"
+        ]
+      }
+    },
+    "variants": [],
+    "weight": {
+      "base": 26,
+      "modifiers": [
+        {
+          "cond": "law_present:law_universal_suffrage",
+          "mul": 1.4
+        }
+      ]
+    },
+    "effects": {
+      "sol_perm_delta": 0.1,
+      "mark_note": "{year}年依{women_law_name}新例，头场大选她到{cur_place}票站投票"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "依{women_law_name}新例，头场大选开锣。她换上压箱的青布衫，揣着户籍纸到{cur_place}票站；书吏按名册核过姓名、年岁与住址，递给她一张印着候选人名号的票纸。她走到木屏风后，照墙上贴的样张画了记号，折好投进木箱，又在门外站了一会儿，听人报票数。",
+      "link": "{year}年依{women_law_name}新例，头场大选她到{cur_place}票站核名、画票、投进木箱",
+      "func": "选政"
+    },
+    "brief_cue": "写她换上压箱青布衫到票站核名册、在木屏风后画记号、把票纸投进木箱的场面，呈现妇女选举权落到头场大选上的庄重与新鲜"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_inh_operate",
+    "category": "rights",
+    "legal_domain": "property",
+    "legal_mode": "independent",
+    "title": "分得田产，她把田分作自种与出租两片",
+    "chain_id": "C16",
+    "chain_stage": 4,
+    "severity": "medium",
+    "age_range": [
+      25,
+      75
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [
+      "property",
+      "contract"
+    ],
+    "work_context": [
+      "self_employed",
+      "field"
+    ],
+    "asset_context": [
+      "land",
+      "property",
+      "inheritance"
+    ],
+    "family_context": [
+      "unmarried",
+      "married",
+      "widowed"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 26
+    },
+    "effects": {
+      "set_work_status": "self_employed",
+      "savings_mhc_delta": 0.6,
+      "sol_perm_delta": 0.3,
+      "mark_note": "{year}年她把分得的田分作自种与出租两片，立契经营，秋后对账添牛",
+      "schedule_chain": [
+        {
+          "next_event_id": "rts_inh_loss",
+          "min_delay": 2,
+          "max_delay": 10,
+          "trigger_cond": "always",
+          "priority_bonus": 56
+        }
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "她拿着盖了印的分关契纸与田界图，请族老作中到田头看界：把田分作两片，一片自种稻蔬，一片租给邻村佃户，另立租佃字据写明租谷、修缮与年限。秋后她对着账本逐笔收租、付修渠钱，又添了一头耕牛与来年的种子。",
+      "link": "{year}年她在分得与佃出的两片田上立契经营，秋后对账、修渠、添牛留种",
+      "func": "经营"
+    },
+    "brief_cue": "写她与族老到田头看界、把田分作自种与出租两片并另立租佃字据的场面，呈现秋后对账、修渠、添牛留种的经营细节"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_inh_loss",
+    "category": "rights",
+    "legal_domain": "property",
+    "legal_mode": "independent",
+    "title": "水旱欠租，她把半片田典给邻村富户",
+    "chain_id": "C16",
+    "chain_stage": 5,
+    "severity": "heavy",
+    "age_range": [
+      35,
+      85
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "setback",
+    "capabilities": [
+      "property",
+      "contract"
+    ],
+    "work_context": [
+      "self_employed",
+      "field"
+    ],
+    "asset_context": [
+      "land",
+      "property"
+    ],
+    "family_context": [
+      "unmarried",
+      "married",
+      "widowed"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 26,
+      "modifiers": [
+        {
+          "cond": "has_harvest_disaster",
+          "mul": 1.6
+        }
+      ]
+    },
+    "effects": {
+      "savings_mhc_delta": -0.8,
+      "sol_temp_delta": -0.7,
+      "temp_years": 2,
+      "mark_note": "{year}年水旱欠租，她把半片田典给邻村富户完税，契上写下三年赎期"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "连年水旱，租户拖欠，田赋与修渠钱又催得紧。她翻出账本，请族老与中人作保，把租不出去的那片田典给邻村富户换现银完税，留下自种的一片；契上写明三年内可赎，她把赎期与典价抄在账本扉页，又去地里看了一遍来年的庄稼。",
+      "link": "{year}年连年水旱、租户拖欠，她把半片田典给邻村富户完税，留自种一片，契上写三年内可赎",
+      "func": "典田"
+    },
+    "brief_cue": "写她翻账本、请族老与中人作保，把租不出去那片田典给邻村富户换现银完税的场面，呈现赎期抄在账本扉页与留下自种一片的取舍"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_male_household_head",
+    "category": "rights",
+    "legal_domain": "person",
+    "legal_mode": "male_or_institution",
+    "title": "分家立户，户帖上写下自己的名字",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      18,
+      30
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "field"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "unmarried",
+      "married"
+    ],
+    "requires": {
+      "gender": [
+        "male"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 20
+    },
+    "effects": {
+      "sol_perm_delta": 0.1,
+      "mark_note": "{year}年分家立户，户帖户主一栏写下自己的名字，田亩家口注在名下"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "分家之后，他随族老到公署立户：户帖上户主一栏写下自己的名字，田亩、住屋与家口逐项注在名下；书吏盖了戳，他接过户帖，回家把门牌钉在门楣上，又请族老喝了立户酒。",
+      "link": "{year}年分家立户，户帖上户主一栏写下自己的名字，田亩家口逐项注在名下",
+      "func": "立户"
+    },
+    "brief_cue": "写他随族老到公署立户、户帖上户主姓名与田亩家口逐项登明的场面，呈现成年男丁自立门户的法定位置"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "rts_deed_clerk",
+    "category": "rights",
+    "legal_domain": "property",
+    "legal_mode": "male_or_institution",
+    "title": "契房书吏核验田房过户",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      25,
+      55
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "wage",
+      "office"
+    ],
+    "asset_context": [
+      "small_savings"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "requires": {
+      "pop_type_in": [
+        "clerks"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ],
+      "capabilities_all": [
+        "office"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 20
+    },
+    "effects": {
+      "savings_mhc_delta": 0.2,
+      "sol_perm_delta": 0.1,
+      "mark_note": "{year}年在{cur_place}公署书吏房当差，核验田房契纸、誊册盖印"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "在{cur_place}公署书吏房当差，每日核验田房过户：看旧契、对户册、问中人画押、比四至田界，再把新契誊入档册、盖上官印。遇着字迹模糊或界址不清的契纸，便发回补正，请两造与中人到堂说明；遇着妇人持分关来立契的，照现行妇法核她能否自己具名，把缘由注在契尾。午后的案头，茶凉了，印泥还是湿的。",
+      "link": "{year}年在{cur_place}公署书吏房当差，核验田房契纸、比户册、誊档盖印；妇人立契照现行妇法核名",
+      "func": "书吏"
+    },
+    "brief_cue": "写公署书吏房核旧契、对户册、问中人画押与四至田界、誊册盖印的日常，呈现遇妇人持分关立契时照现行妇法核其能否自己具名的谨慎"
+  }
+]

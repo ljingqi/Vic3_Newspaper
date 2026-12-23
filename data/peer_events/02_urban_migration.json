@@ -6,31 +6,63 @@
     "chain_id": "C04",
     "chain_stage": 1,
     "severity": "medium",
-    "age_range": [16, 36],
+    "age_range": [
+      16,
+      36
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "place_kind_in": ["hometown"],
-      "tiers": ["lower", "middle"],
-      "tags_none": ["urban_migrant", "conscripted", "colony_pioneer"],
+      "place_kind_in": [
+        "hometown"
+      ],
+      "tiers": [
+        "lower",
+        "middle"
+      ],
+      "tags_none": [
+        "urban_migrant",
+        "conscripted",
+        "colony_pioneer"
+      ],
       "macro": {
         "has_higher_urban_state": true,
         "min_target_urban_lv": 8,
-        "exclude_laws": ["law_serfdom"]
-      }
+        "exclude_laws": [
+          "law_serfdom"
+        ]
+      },
+      "capabilities_all": [
+        "independent_move",
+        "wage_work"
+      ]
     },
     "weight": {
       "base": 34,
       "modifiers": [
-        {"cond": "tech_present:railways", "mul": 1.6},
-        {"cond": "target_urban_lv >= 20", "mul": 1.5},
-        {"cond": "has_emigration", "mul": 1.4},
-        {"cond": "law_absent:law_serfdom", "mul": 1.3}
+        {
+          "cond": "tech_present:railways",
+          "mul": 1.6
+        },
+        {
+          "cond": "target_urban_lv >= 20",
+          "mul": 1.5
+        },
+        {
+          "cond": "has_emigration",
+          "mul": 1.4
+        },
+        {
+          "cond": "law_absent:law_serfdom",
+          "mul": 1.3
+        }
       ]
     },
     "effects": {
       "move_to": "big_city",
-      "add_tags": ["urban_migrant"],
+      "add_tags": [
+        "urban_migrant"
+      ],
       "set_role_kind": "machinist",
       "sol_perm_delta": 0.5,
       "mark_note": "{year}年离{from_place}赴大邑{to_place}进厂谋生",
@@ -64,7 +96,25 @@
       "link": "{year}年{cur_state}城镇工坊扩张；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清{year}年由乡间初入大邑{to_place}时对街市喧嚣、房租与工坊钟点的直观冲击"
+    "brief_cue": "写清{year}年由乡间初入大邑{to_place}时对街市喧嚣、房租与工坊钟点的直观冲击",
+    "legal_mode": "independent",
+    "capabilities": [
+      "independent_move",
+      "wage_work"
+    ],
+    "legal_domain": "migration",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "urban_capital_relocate_follow",
@@ -73,7 +123,10 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "medium",
-    "age_range": [15, 52],
+    "age_range": [
+      15,
+      52
+    ],
     "once": true,
     "priority": "high",
     "requires": {
@@ -84,12 +137,17 @@
     "weight": {
       "base": 45,
       "modifiers": [
-        {"cond": "is_literate", "mul": 1.4}
+        {
+          "cond": "is_literate",
+          "mul": 1.4
+        }
       ]
     },
     "effects": {
       "move_to": "capital",
-      "add_tags": ["urban_migrant"],
+      "add_tags": [
+        "urban_migrant"
+      ],
       "sol_perm_delta": 0.4,
       "mark_note": "{year}年随迁都大潮移居新都{capital}"
     },
@@ -99,7 +157,22 @@
       "link": "{year}年国家定都{capital}；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清迁都热潮下新都工地林立、车马杂沓的景象与随潮安家的辛劳"
+    "brief_cue": "写清迁都热潮下新都工地林立、车马杂沓的景象与随潮安家的辛劳",
+    "legal_mode": "mediated",
+    "capabilities": [],
+    "legal_domain": "migration",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "urban_domestic_emig_wave",
@@ -108,27 +181,49 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "medium",
-    "age_range": [16, 42],
+    "age_range": [
+      16,
+      42
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
-      "place_kind_in": ["hometown", "big_city"],
-      "tags_none": ["conscripted"],
+      "place_kind_in": [
+        "hometown",
+        "big_city"
+      ],
+      "tags_none": [
+        "conscripted"
+      ],
       "macro": {
         "has_emigration": true,
-        "exclude_laws": ["law_serfdom", "law_closed_borders"]
-      }
+        "exclude_laws": [
+          "law_serfdom",
+          "law_closed_borders"
+        ]
+      },
+      "capabilities_all": [
+        "independent_move"
+      ]
     },
     "weight": {
       "base": 24,
       "modifiers": [
-        {"cond": "tech_present:railways", "mul": 1.5},
-        {"cond": "inflation >= 5", "mul": 1.3}
+        {
+          "cond": "tech_present:railways",
+          "mul": 1.5
+        },
+        {
+          "cond": "inflation >= 5",
+          "mul": 1.3
+        }
       ]
     },
     "effects": {
       "move_to": "emigration_dest",
-      "add_tags": ["urban_migrant"],
+      "add_tags": [
+        "urban_migrant"
+      ],
       "sol_perm_delta": 0.3,
       "mark_note": "{year}年随国内人口迁徙潮由{from_place}转往{to_place}"
     },
@@ -138,7 +233,24 @@
       "link": "{year}年国内跨州迁徙活跃；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清随大队同乡跨州迁徙的旅途风霜，以及抵达{to_place}后的口音与水土差异"
+    "brief_cue": "写清随大队同乡跨州迁徙的旅途风霜，以及抵达{to_place}后的口音与水土差异",
+    "legal_mode": "independent",
+    "capabilities": [
+      "independent_move"
+    ],
+    "legal_domain": "migration",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "urban_tenement_crowd",
@@ -147,18 +259,32 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "light",
-    "age_range": [16, 50],
+    "age_range": [
+      16,
+      50
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
-      "place_kind_in": ["big_city"],
-      "tiers": ["lower", "middle"]
+      "place_kind_in": [
+        "big_city"
+      ],
+      "tiers": [
+        "lower",
+        "middle"
+      ]
     },
     "weight": {
       "base": 26,
       "modifiers": [
-        {"cond": "urban_lv >= 15", "mul": 1.5},
-        {"cond": "inflation >= 4", "mul": 1.3}
+        {
+          "cond": "urban_lv >= 15",
+          "mul": 1.5
+        },
+        {
+          "cond": "inflation >= 4",
+          "mul": 1.3
+        }
       ]
     },
     "effects": {
@@ -171,7 +297,22 @@
       "link": "{year}年大城人口稠密、房租趋紧；{living_diff}",
       "func": "生活切片"
     },
-    "brief_cue": "用大杂院井台、晾衣绳与各处乡音白描大城市底层合租生活的拥挤与人情"
+    "brief_cue": "用大杂院井台、晾衣绳与各处乡音白描大城市底层合租生活的拥挤与人情",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "migration",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "urban_factory_expand",
@@ -180,22 +321,42 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "medium",
-    "age_range": [18, 48],
+    "age_range": [
+      18,
+      48
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
-      "tiers": ["lower"],
-      "place_kind_in": ["big_city", "hometown"],
+      "tiers": [
+        "lower"
+      ],
+      "place_kind_in": [
+        "big_city",
+        "hometown"
+      ],
       "macro": {
         "min_target_urban_lv": 10
-      }
+      },
+      "capabilities_all": [
+        "wage_work"
+      ]
     },
     "weight": {
       "base": 24,
       "modifiers": [
-        {"cond": "urban_lv >= 12", "mul": 1.6},
-        {"cond": "tech_present:mechanical_tools", "mul": 1.4},
-        {"cond": "tech_present:manufacturies", "mul": 1.3}
+        {
+          "cond": "urban_lv >= 12",
+          "mul": 1.6
+        },
+        {
+          "cond": "tech_present:mechanical_tools",
+          "mul": 1.4
+        },
+        {
+          "cond": "tech_present:manufacturies",
+          "mul": 1.3
+        }
       ]
     },
     "effects": {
@@ -208,7 +369,24 @@
       "link": "{year}年{cur_state}制造业扩产；{living_diff}",
       "func": "压时代"
     },
-    "brief_cue": "写清由打杂短工升为看管机台的熟练技工后，手艺底气与月薪稳当带来的底色变化"
+    "brief_cue": "写清由打杂短工升为看管机台的熟练技工后，手艺底气与月薪稳当带来的底色变化",
+    "legal_mode": "independent",
+    "capabilities": [
+      "wage_work"
+    ],
+    "legal_domain": "migration",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "urban_tram_commute",
@@ -217,7 +395,10 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "light",
-    "age_range": [16, 65],
+    "age_range": [
+      16,
+      65
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
@@ -228,7 +409,10 @@
     "weight": {
       "base": 30,
       "modifiers": [
-        {"cond": "urban_lv >= 18", "mul": 1.5}
+        {
+          "cond": "urban_lv >= 18",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
@@ -240,7 +424,22 @@
       "link": "{year}年{cur_state}建成城市电车交通；{living_diff}",
       "func": "生活切片"
     },
-    "brief_cue": "用清晨电车铃声、车票铜板与沿街橱窗勾勒近代都市通勤生活的鲜活节拍"
+    "brief_cue": "用清晨电车铃声、车票铜板与沿街橱窗勾勒近代都市通勤生活的鲜活节拍",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "migration",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "urban_hometown_visit",
@@ -249,18 +448,31 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "light",
-    "age_range": [26, 60],
+    "age_range": [
+      26,
+      60
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
-      "place_kind_in": ["big_city"],
-      "tags_all": ["urban_migrant"]
+      "place_kind_in": [
+        "big_city"
+      ],
+      "tags_all": [
+        "urban_migrant"
+      ]
     },
     "weight": {
       "base": 22,
       "modifiers": [
-        {"cond": "has_rail", "mul": 1.6},
-        {"cond": "age >= 32", "mul": 1.4}
+        {
+          "cond": "has_rail",
+          "mul": 1.6
+        },
+        {
+          "cond": "age >= 32",
+          "mul": 1.4
+        }
       ]
     },
     "effects": {},
@@ -270,7 +482,22 @@
       "link": "{year}年城乡风貌渐分；{living_diff}",
       "func": "生活切片"
     },
-    "brief_cue": "写清久居大城后回乡省亲时的微妙隔阂，在旧街窄巷与乡音里照见自身已经被城市重塑"
+    "brief_cue": "写清久居大城后回乡省亲时的微妙隔阂，在旧街窄巷与乡音里照见自身已经被城市重塑",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "migration",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "neutral",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "urban_suburb_upgrade",
@@ -279,26 +506,47 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "medium",
-    "age_range": [26, 56],
+    "age_range": [
+      26,
+      56
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
-      "place_kind_in": ["big_city"],
-      "tiers": ["lower", "middle"],
+      "place_kind_in": [
+        "big_city"
+      ],
+      "tiers": [
+        "lower",
+        "middle"
+      ],
       "macro": {
         "min_sol_ratio": 1.04
-      }
+      },
+      "min_savings_mhc": 0.4,
+      "capabilities_all": [
+        "property",
+        "finance"
+      ]
     },
     "weight": {
       "base": 20,
       "modifiers": [
-        {"cond": "is_literate", "mul": 1.4},
-        {"cond": "sol >= 12", "mul": 1.5}
+        {
+          "cond": "is_literate",
+          "mul": 1.4
+        },
+        {
+          "cond": "sol >= 12",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
       "sol_perm_delta": 0.7,
-      "mark_note": "{year}年攒足积蓄，在{cur_place}搬离棚户迁入体面街区"
+      "mark_note": "{year}年攒足积蓄，在{cur_place}搬离棚户迁入体面街区",
+      "savings_mhc_delta": -0.4,
+      "home_tenure_set": "owned_courtyard"
     },
     "node_template": {
       "role": "{role}",
@@ -306,7 +554,25 @@
       "link": "{year}年全国生活水准走高；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清搬离狭巷工棚、点亮新居灯火时的踏实感，用厨灶器皿映衬多年积攒的不易"
+    "brief_cue": "写清搬离狭巷工棚、点亮新居灯火时的踏实感，用厨灶器皿映衬多年积攒的不易",
+    "legal_mode": "independent",
+    "capabilities": [
+      "property",
+      "finance"
+    ],
+    "legal_domain": "property",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "property"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "urban_return_old",
@@ -315,24 +581,46 @@
     "chain_id": "C04",
     "chain_stage": 3,
     "severity": "medium",
-    "age_range": [36, 75],
+    "age_range": [
+      36,
+      75
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "place_kind_in": ["big_city"],
-      "tags_all": ["urban_migrant"]
+      "place_kind_in": [
+        "big_city"
+      ],
+      "tags_all": [
+        "urban_migrant"
+      ],
+      "capabilities_all": [
+        "independent_move",
+        "wage_work"
+      ]
     },
     "weight": {
       "base": 35,
       "modifiers": [
-        {"cond": "age >= 48", "mul": 1.8},
-        {"cond": "is_disabled", "mul": 1.6},
-        {"cond": "pollution >= 20", "mul": 1.5}
+        {
+          "cond": "age >= 48",
+          "mul": 1.8
+        },
+        {
+          "cond": "is_disabled",
+          "mul": 1.6
+        },
+        {
+          "cond": "pollution >= 20",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
       "move_to": "hometown",
-      "remove_tags": ["urban_migrant"],
+      "remove_tags": [
+        "urban_migrant"
+      ],
       "set_role_kind": "light_job",
       "sol_perm_delta": -0.2,
       "mark_note": "{year}年辞去大城重活，带着多年积蓄与旧疾返归{home_place}"
@@ -343,7 +631,25 @@
       "link": "{year}年工业城务工生涯收束；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清半生漂泊大城后重回故里养老的平静与沧桑，把年轻进城与暮年归乡首尾呼应"
+    "brief_cue": "写清半生漂泊大城后重回故里养老的平静与沧桑，把年轻进城与暮年归乡首尾呼应",
+    "legal_mode": "independent",
+    "capabilities": [
+      "independent_move",
+      "wage_work"
+    ],
+    "legal_domain": "migration",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "urban_overseas_port_clerk",
@@ -352,30 +658,61 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "medium",
-    "age_range": [18, 40],
+    "age_range": [
+      18,
+      40
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
-      "place_kind_in": ["hometown"],
-      "tiers": ["middle", "lower"],
+      "place_kind_in": [
+        "hometown"
+      ],
+      "tiers": [
+        "middle",
+        "lower"
+      ],
       "min_literacy": 25,
-      "tags_none": ["conscripted", "urban_migrant"],
+      "tags_none": [
+        "conscripted",
+        "urban_migrant"
+      ],
       "macro": {
         "has_higher_urban_state": true,
-        "any_laws": ["law_free_trade", "law_mercantilism", "law_protectionism"]
-      }
+        "any_laws": [
+          "law_free_trade",
+          "law_mercantilism",
+          "law_protectionism"
+        ]
+      },
+      "capabilities_all": [
+        "independent_move",
+        "wage_work",
+        "contract"
+      ]
     },
     "weight": {
       "base": 22,
       "modifiers": [
-        {"cond": "law_present:law_free_trade", "mul": 1.8},
-        {"cond": "tech_present:international_trade", "mul": 1.4},
-        {"cond": "is_literate", "mul": 1.5}
+        {
+          "cond": "law_present:law_free_trade",
+          "mul": 1.8
+        },
+        {
+          "cond": "tech_present:international_trade",
+          "mul": 1.4
+        },
+        {
+          "cond": "is_literate",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
       "move_to": "big_city",
-      "add_tags": ["urban_migrant"],
+      "add_tags": [
+        "urban_migrant"
+      ],
       "set_role_kind": "clerk",
       "sol_perm_delta": 0.6,
       "mark_note": "{year}年凭算账识字赴商埠{to_place}做商行报关伙计"
@@ -386,6 +723,25 @@
       "link": "{year}年{law_name}下口岸商贸兴起；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清在商埠码头验货登账、接触远洋来船与外地客商的开阔见闻"
+    "brief_cue": "写清在商埠码头验货登账、接触远洋来船与外地客商的开阔见闻",
+    "legal_mode": "independent",
+    "capabilities": [
+      "independent_move",
+      "wage_work",
+      "contract"
+    ],
+    "legal_domain": "migration",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   }
 ]

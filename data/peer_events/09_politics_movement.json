@@ -6,25 +6,49 @@
     "chain_id": "C11",
     "chain_stage": 1,
     "severity": "medium",
-    "age_range": [18, 45],
+    "age_range": [
+      18,
+      45
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "tags_none": ["activist", "jailed"],
+      "tags_none": [
+        "activist",
+        "jailed"
+      ],
       "macro": {
         "has_movement": true
-      }
+      },
+      "legal_status_not": [
+        "enslaved"
+      ],
+      "work_status_in": [
+        "wage",
+        "self_employed"
+      ]
     },
     "weight": {
       "base": 28,
       "modifiers": [
-        {"cond": "radicals_pct >= 12", "mul": 1.7},
-        {"cond": "is_literate", "mul": 1.5},
-        {"cond": "urban_lv >= 10", "mul": 1.3}
+        {
+          "cond": "radicals_pct >= 12",
+          "mul": 1.7
+        },
+        {
+          "cond": "is_literate",
+          "mul": 1.5
+        },
+        {
+          "cond": "urban_lv >= 10",
+          "mul": 1.3
+        }
       ]
     },
     "effects": {
-      "add_tags": ["activist"],
+      "add_tags": [
+        "activist"
+      ],
       "mark_note": "{year}年卷入{movement_name}，赴广场听讲并在请愿书上按印",
       "schedule_chain": [
         {
@@ -49,7 +73,22 @@
       "link": "{year}年{movement_name}风潮高涨；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清年轻时受{movement_name}激荡去广场听讲、签下请愿名字时的热忱与不安"
+    "brief_cue": "写清年轻时受{movement_name}激荡去广场听讲、签下请愿名字时的热忱与不安",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "movement",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "neutral",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "pol_strike_wave",
@@ -58,25 +97,47 @@
     "chain_id": "C04",
     "chain_stage": 2,
     "severity": "medium",
-    "age_range": [18, 52],
+    "age_range": [
+      18,
+      52
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "tags_all": ["urban_migrant"],
+      "tags_all": [
+        "urban_migrant"
+      ],
       "macro": {
         "min_radicals": 10
-      }
+      },
+      "work_status_in": [
+        "wage"
+      ],
+      "capabilities_all": [
+        "wage_work"
+      ]
     },
     "weight": {
       "base": 32,
       "modifiers": [
-        {"cond": "radicals_pct >= 18", "mul": 1.7},
-        {"cond": "inflation >= 5", "mul": 1.4},
-        {"cond": "bankruptcy_active", "mul": 1.5}
+        {
+          "cond": "radicals_pct >= 18",
+          "mul": 1.7
+        },
+        {
+          "cond": "inflation >= 5",
+          "mul": 1.4
+        },
+        {
+          "cond": "bankruptcy_active",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
-      "add_tags": ["activist"],
+      "add_tags": [
+        "activist"
+      ],
       "sol_temp_delta": -0.7,
       "temp_years": 1,
       "mark_note": "{year}年在{cur_place}卷入厂矿工潮停工数日",
@@ -103,7 +164,24 @@
       "link": "{year}年国内激进派高企、工潮迭起；{living_diff}",
       "func": "压时代"
     },
-    "brief_cue": "写清厂门紧锁、工友围聚商议薪资与担心断薪的矛盾心理，落地工业化时代的劳资摩擦"
+    "brief_cue": "写清厂门紧锁、工友围聚商议薪资与担心断薪的矛盾心理，落地工业化时代的劳资摩擦",
+    "legal_mode": "independent",
+    "capabilities": [
+      "wage_work"
+    ],
+    "legal_domain": "movement",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "wage"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "pol_arrested_or_fired",
@@ -112,21 +190,40 @@
     "chain_id": "C11",
     "chain_stage": 2,
     "severity": "heavy",
-    "age_range": [19, 55],
+    "age_range": [
+      19,
+      55
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "tags_all": ["activist"]
+      "tags_all": [
+        "activist"
+      ],
+      "work_status_in": [
+        "wage"
+      ],
+      "capabilities_all": [
+        "wage_work"
+      ]
     },
     "weight": {
       "base": 36,
       "modifiers": [
-        {"cond": "law_present:law_secret_police", "mul": 1.8},
-        {"cond": "law_present:law_outlawed_dissent", "mul": 1.7}
+        {
+          "cond": "law_present:law_secret_police",
+          "mul": 1.8
+        },
+        {
+          "cond": "law_present:law_outlawed_dissent",
+          "mul": 1.7
+        }
       ]
     },
     "effects": {
-      "add_tags": ["jailed"],
+      "add_tags": [
+        "jailed"
+      ],
       "set_role_kind": "unemployed",
       "sol_temp_delta": -1.5,
       "temp_years": 2,
@@ -147,7 +244,24 @@
       "link": "{year}年当局弹压政治风潮；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清拘留所冷炕、家人奔走保释以及回家后丢掉差事的沉重代价，让政治参与有血有肉"
+    "brief_cue": "写清拘留所冷炕、家人奔走保释以及回家后丢掉差事的沉重代价，让政治参与有血有肉",
+    "legal_mode": "independent",
+    "capabilities": [
+      "wage_work"
+    ],
+    "legal_domain": "movement",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "wage"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "pol_movement_victory",
@@ -156,17 +270,28 @@
     "chain_id": "C11",
     "chain_stage": 2,
     "severity": "light",
-    "age_range": [22, 62],
+    "age_range": [
+      22,
+      62
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
-      "tags_all": ["activist"]
+      "tags_all": [
+        "activist"
+      ]
     },
     "weight": {
       "base": 30,
       "modifiers": [
-        {"cond": "loyalists_pct >= 10", "mul": 1.4},
-        {"cond": "has_election", "mul": 1.5}
+        {
+          "cond": "loyalists_pct >= 10",
+          "mul": 1.4
+        },
+        {
+          "cond": "has_election",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
@@ -187,7 +312,22 @@
       "link": "{year}年制度呼应民间风潮；{living_diff}",
       "func": "压时代"
     },
-    "brief_cue": "写清站在街头细读新法布告时的百感交集，既见理想落地又慨叹旧友散落各处"
+    "brief_cue": "写清站在街头细读新法布告时的百感交集，既见理想落地又慨叹旧友散落各处",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "movement",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "pol_regime_reregister",
@@ -196,16 +336,24 @@
     "chain_id": "C05",
     "chain_stage": 3,
     "severity": "light",
-    "age_range": [10, 74],
+    "age_range": [
+      10,
+      74
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "tags_all": ["civil_survivor"]
+      "tags_all": [
+        "civil_survivor"
+      ]
     },
     "weight": {
       "base": 45,
       "modifiers": [
-        {"cond": "regime_changed", "mul": 2.2}
+        {
+          "cond": "regime_changed",
+          "mul": 2.2
+        }
       ]
     },
     "effects": {
@@ -217,7 +365,22 @@
       "link": "{year}年政局更迭、{new_govt}重整地方；{living_diff}",
       "func": "压时代"
     },
-    "brief_cue": "用换挂的新旗、公署新匾与新盖红印的户籍册，具象写出小民亲历改制易帜的平常与敬畏"
+    "brief_cue": "用换挂的新旗、公署新匾与新盖红印的户籍册，具象写出小民亲历改制易帜的平常与敬畏",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "movement",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "neutral",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "pol_loyalist_rally",
@@ -226,7 +389,10 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "light",
-    "age_range": [12, 68],
+    "age_range": [
+      12,
+      68
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
@@ -237,8 +403,14 @@
     "weight": {
       "base": 22,
       "modifiers": [
-        {"cond": "loyalists_pct >= 22", "mul": 1.6},
-        {"cond": "player_war_ended", "mul": 1.5}
+        {
+          "cond": "loyalists_pct >= 22",
+          "mul": 1.6
+        },
+        {
+          "cond": "player_war_ended",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {},
@@ -248,7 +420,22 @@
       "link": "{year}年国内忠诚情绪高涨；{living_diff}",
       "func": "生活切片"
     },
-    "brief_cue": "用满街纸灯、锣鼓鞭炮与街坊齐声欢呼的夜色，写出盛世或胜仗时刻的民间热潮"
+    "brief_cue": "用满街纸灯、锣鼓鞭炮与街坊齐声欢呼的夜色，写出盛世或胜仗时刻的民间热潮",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "movement",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "neutral",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "pol_disillusioned_middle",
@@ -257,21 +444,34 @@
     "chain_id": "C11",
     "chain_stage": 3,
     "severity": "light",
-    "age_range": [30, 68],
+    "age_range": [
+      30,
+      68
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
-      "tags_all": ["activist"]
+      "tags_all": [
+        "activist"
+      ]
     },
     "weight": {
       "base": 36,
       "modifiers": [
-        {"cond": "age >= 36", "mul": 1.6},
-        {"cond": "is_married", "mul": 1.4}
+        {
+          "cond": "age >= 36",
+          "mul": 1.6
+        },
+        {
+          "cond": "is_married",
+          "mul": 1.4
+        }
       ]
     },
     "effects": {
-      "remove_tags": ["activist"],
+      "remove_tags": [
+        "activist"
+      ],
       "sol_perm_delta": 0.3,
       "mark_note": "{year}年步入中年见政争反复，收起旧传单专心顾守家计"
     },
@@ -281,7 +481,22 @@
       "link": "{year}年岁月沉淀、立场趋于务实；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清把早年泛黄传单焚于灶底的克制动作，呼应青年热血与中年务实之间的立场转变"
+    "brief_cue": "写清把早年泛黄传单焚于灶底的克制动作，呼应青年热血与中年务实之间的立场转变",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "movement",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "pol_local_gentry_petition",
@@ -290,18 +505,33 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "light",
-    "age_range": [28, 66],
+    "age_range": [
+      28,
+      66
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
-      "tiers": ["middle", "upper"],
-      "min_literacy": 30
+      "tiers": [
+        "middle",
+        "upper"
+      ],
+      "min_literacy": 30,
+      "capabilities_all": [
+        "gentry"
+      ]
     },
     "weight": {
       "base": 20,
       "modifiers": [
-        {"cond": "has_movement", "mul": 1.4},
-        {"cond": "urban_lv >= 10", "mul": 1.3}
+        {
+          "cond": "has_movement",
+          "mul": 1.4
+        },
+        {
+          "cond": "urban_lv >= 10",
+          "mul": 1.3
+        }
       ]
     },
     "effects": {},
@@ -311,6 +541,23 @@
       "link": "{year}年地方绅商参议实务；{living_diff}",
       "func": "压时代"
     },
-    "brief_cue": "写清地方商绅在公所议事联署呈文的体面与算计，呈现中上层与官府周旋的实务姿态"
+    "brief_cue": "写清地方商绅在公所议事联署呈文的体面与算计，呈现中上层与官府周旋的实务姿态",
+    "legal_mode": "independent",
+    "capabilities": [
+      "gentry"
+    ],
+    "legal_domain": "public_office",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "neutral",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "property"
+    ],
+    "family_context": [
+      "any"
+    ]
   }
 ]

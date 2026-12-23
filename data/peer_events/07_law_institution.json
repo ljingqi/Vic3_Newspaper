@@ -6,19 +6,36 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "medium",
-    "age_range": [12, 65],
+    "age_range": [
+      12,
+      65
+    ],
     "once": true,
     "priority": "critical",
     "requires": {
-      "tiers": ["lower"],
+      "tiers": [
+        "lower"
+      ],
+      "serf_origin": true,
+      "legal_transition_in": [
+        "serf_emancipated"
+      ],
       "macro": {
-        "enacted_any": ["law_tenant_farmers", "law_homesteading", "law_commercialized_agriculture", "law_collectivized_agriculture"]
+        "any_laws": [
+          "law_tenant_farmers",
+          "law_homesteading",
+          "law_commercialized_agriculture",
+          "law_collectivized_agriculture"
+        ]
       }
     },
     "weight": {
       "base": 55,
       "modifiers": [
-        {"cond": "always", "mul": 1.5}
+        {
+          "cond": "always",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
@@ -31,41 +48,98 @@
       "link": "{year}年颁行{law_name}；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清村口宣读新法布告、旧身契失效后普通农户手握自由身与谋生去留的复杂心境"
+    "brief_cue": "写清村口宣读新法布告、旧身契失效后普通农户手握自由身与谋生去留的复杂心境",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "person",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "law_slavery_emancipated",
     "category": "law",
-    "title": "废奴令下登记自由新籍",
+    "title": "废奴令下旧债役解除",
     "chain_id": null,
     "chain_stage": 0,
     "severity": "heavy",
-    "age_range": [8, 65],
+    "age_range": [
+      8,
+      65
+    ],
     "once": true,
     "priority": "critical",
     "requires": {
-      "tiers": ["lower"],
+      "tiers": [
+        "lower"
+      ],
+      "legal_transition_in": [
+        "emancipated",
+        "debt_household_released"
+      ],
       "macro": {
-        "enacted_any": ["law_slavery_banned"]
+        "any_laws": [
+          "law_slavery_banned"
+        ]
       }
     },
     "weight": {
       "base": 65,
       "modifiers": [
-        {"cond": "always", "mul": 1.5}
+        {
+          "cond": "always",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
       "sol_perm_delta": 0.8,
-      "mark_note": "{year}年废奴法施行，获释立户重登自由民籍"
+      "mark_note": "{year}年废奴法施行，旧债役解除；本生而自由者只解除家中旧债契，在册奴籍者除籍立户",
+      "set_household_debt_bonded": false
     },
     "node_template": {
       "role": "{role}",
-      "event": "{law_name}正式生效，随同乡赴{cur_place}公署登记自由人户籍，头一回凭己力议定工钱",
+      "event": "{law_name}正式生效，在册奴籍者随同乡赴{cur_place}公署登记自由人户籍，头一回凭己力议定工钱",
       "link": "{year}年全国颁行{law_name}；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清公署门前领到自由户籍凭证时的激动，以及徒手从零讨生活的现实艰辛"
+    "brief_cue": "写清废奴法施行后在册奴籍者获释、赴公署登记自由户籍时的激动，以及徒手从零讨生活的现实艰辛",
+    "variants": [
+      {
+        "when": "legal_transition_kind=debt_household_released",
+        "node_template": {
+          "role": "{role}",
+          "event": "{law_name}正式生效，父辈债役解除、家中债契作废，{cur_place}的债主收回旧债簿；她本生而自由，从此以自由身安排自己的工钱与日子",
+          "link": "{year}年全国颁行{law_name}；家中旧债一笔勾销；{living_diff}",
+          "func": "命运转折"
+        },
+        "brief_cue": "写清废奴令下家中旧债契作废、父亲卸下债役后一家人的轻省，明确传主本生而自由、身份从未入奴籍，只以自由身重新安排日常营生"
+      }
+    ],
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "person",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "law_night_school",
@@ -74,26 +148,51 @@
     "chain_id": "C07",
     "chain_stage": 1,
     "severity": "medium",
-    "age_range": [14, 34],
+    "age_range": [
+      14,
+      34
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "tiers": ["lower", "middle"],
-      "tags_none": ["night_school"],
+      "tiers": [
+        "lower",
+        "middle"
+      ],
+      "tags_none": [
+        "night_school"
+      ],
       "macro": {
-        "any_laws": ["law_public_schools", "law_religious_schools", "law_private_schools", "law_terakoya", "law_compulsory_primary_school"]
+        "any_laws": [
+          "law_public_schools",
+          "law_religious_schools",
+          "law_private_schools",
+          "law_terakoya",
+          "law_compulsory_primary_school"
+        ]
       }
     },
     "weight": {
       "base": 28,
       "modifiers": [
-        {"cond": "law_present:law_public_schools", "mul": 1.6},
-        {"cond": "law_present:law_compulsory_primary_school", "mul": 1.6},
-        {"cond": "urban_lv >= 10", "mul": 1.3}
+        {
+          "cond": "law_present:law_public_schools",
+          "mul": 1.6
+        },
+        {
+          "cond": "law_present:law_compulsory_primary_school",
+          "mul": 1.6
+        },
+        {
+          "cond": "urban_lv >= 10",
+          "mul": 1.3
+        }
       ]
     },
     "effects": {
-      "add_tags": ["night_school"],
+      "add_tags": [
+        "night_school"
+      ],
       "sol_perm_delta": 0.2,
       "mark_note": "{year}年趁工余入{cur_place}夜校学堂苦学识字算学",
       "schedule_chain": [
@@ -112,7 +211,22 @@
       "link": "{year}年{law_name}普及初等与成人识字；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清收工后在昏黄灯下挟着旧书与算盘苦学识字的毅力，为日后改行晋升埋下引线"
+    "brief_cue": "写清收工后在昏黄灯下挟着旧书与算盘苦学识字的毅力，为日后改行晋升埋下引线",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "person",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "law_woman_enter_work",
@@ -121,26 +235,48 @@
     "chain_id": "C07",
     "chain_stage": 1,
     "severity": "medium",
-    "age_range": [16, 42],
+    "age_range": [
+      16,
+      42
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "gender": ["female"],
-      "tags_none": ["night_school"],
+      "gender": [
+        "female"
+      ],
+      "tags_none": [
+        "night_school"
+      ],
       "macro": {
         "women_rights_open": true
-      }
+      },
+      "capabilities_all": [
+        "wage_work",
+        "contract"
+      ]
     },
     "weight": {
       "base": 45,
       "modifiers": [
-        {"cond": "law_present:law_women_in_the_workplace", "mul": 1.8},
-        {"cond": "law_present:law_womens_suffrage", "mul": 1.8},
-        {"cond": "is_literate", "mul": 1.4}
+        {
+          "cond": "law_present:law_women_in_the_workplace",
+          "mul": 1.8
+        },
+        {
+          "cond": "law_present:law_womens_suffrage",
+          "mul": 1.8
+        },
+        {
+          "cond": "is_literate",
+          "mul": 1.4
+        }
       ]
     },
     "effects": {
-      "add_tags": ["night_school"],
+      "add_tags": [
+        "night_school"
+      ],
       "set_role_kind": "clerk",
       "sol_perm_delta": 0.6,
       "mark_note": "{year}年女权放宽后走出内宅，在{cur_place}独立受雇领薪",
@@ -160,7 +296,25 @@
       "link": "{year}年妇女权益法制开放；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清女性走出家门挂上工牌、亲手领到独立薪俸时的挺直腰杆与街坊议论"
+    "brief_cue": "写清女性走出家门挂上工牌、亲手领到独立薪俸时的挺直腰杆与街坊议论",
+    "legal_mode": "independent",
+    "capabilities": [
+      "wage_work",
+      "contract"
+    ],
+    "legal_domain": "person",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "law_merit_promotion",
@@ -169,18 +323,35 @@
     "chain_id": "C07",
     "chain_stage": 2,
     "severity": "medium",
-    "age_range": [20, 52],
+    "age_range": [
+      20,
+      52
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "tags_all": ["night_school"],
-      "tiers": ["lower", "middle"]
+      "tags_all": [
+        "night_school"
+      ],
+      "tiers": [
+        "lower",
+        "middle"
+      ],
+      "capabilities_all": [
+        "wage_work"
+      ]
     },
     "weight": {
       "base": 40,
       "modifiers": [
-        {"cond": "is_literate", "mul": 1.6},
-        {"cond": "urban_lv >= 10", "mul": 1.3}
+        {
+          "cond": "is_literate",
+          "mul": 1.6
+        },
+        {
+          "cond": "urban_lv >= 10",
+          "mul": 1.3
+        }
       ]
     },
     "effects": {
@@ -195,7 +366,24 @@
       "link": "{year}年科职考选与社会流动开启；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清凭早年夜校苦读或女工历练考入公署账房的因果回响，用换穿体面衣衫与案头笔墨落笔阶层跃升"
+    "brief_cue": "写清凭早年夜校苦读或女工历练考入公署账房的因果回响，用换穿体面衣衫与案头笔墨落笔阶层跃升",
+    "legal_mode": "independent",
+    "capabilities": [
+      "wage_work"
+    ],
+    "legal_domain": "person",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "law_first_vote",
@@ -204,20 +392,38 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "light",
-    "age_range": [21, 72],
+    "age_range": [
+      21,
+      72
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
       "macro": {
         "has_election": true,
-        "any_laws": ["law_landed_voting", "law_wealth_voting", "law_census_voting", "law_universal_suffrage", "law_labour_suffrage"]
-      }
+        "any_laws": [
+          "law_landed_voting",
+          "law_wealth_voting",
+          "law_census_voting",
+          "law_universal_suffrage",
+          "law_labour_suffrage"
+        ]
+      },
+      "capabilities_all": [
+        "vote"
+      ]
     },
     "weight": {
       "base": 34,
       "modifiers": [
-        {"cond": "law_present:law_universal_suffrage", "mul": 1.7},
-        {"cond": "is_literate", "mul": 1.4}
+        {
+          "cond": "law_present:law_universal_suffrage",
+          "mul": 1.7
+        },
+        {
+          "cond": "is_literate",
+          "mul": 1.4
+        }
       ]
     },
     "effects": {},
@@ -227,7 +433,24 @@
       "link": "{year}年依{law_name}举行选举；{living_diff}",
       "func": "压时代"
     },
-    "brief_cue": "用选民名册、木制票箱与街坊议论政纲的细节，写出普通人头一次行使选票时的庄重与新鲜"
+    "brief_cue": "用选民名册、木制票箱与街坊议论政纲的细节，写出普通人头一次行使选票时的庄重与新鲜",
+    "legal_mode": "independent",
+    "capabilities": [
+      "vote"
+    ],
+    "legal_domain": "voting",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "neutral",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "law_labor_protection",
@@ -236,20 +459,37 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "light",
-    "age_range": [15, 62],
+    "age_range": [
+      15,
+      62
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
-      "tiers": ["lower", "middle"],
+      "tiers": [
+        "lower",
+        "middle"
+      ],
       "macro": {
-        "any_laws": ["law_worker_protections", "law_rights_of_workers", "law_restricted_child_labor", "law_child_labor_forbidden"]
+        "any_laws": [
+          "law_worker_protections",
+          "law_rights_of_workers",
+          "law_restricted_child_labor",
+          "law_child_labor_forbidden"
+        ]
       }
     },
     "weight": {
       "base": 26,
       "modifiers": [
-        {"cond": "law_present:law_worker_protections", "mul": 1.6},
-        {"cond": "urban_lv >= 10", "mul": 1.4}
+        {
+          "cond": "law_present:law_worker_protections",
+          "mul": 1.6
+        },
+        {
+          "cond": "urban_lv >= 10",
+          "mul": 1.4
+        }
       ]
     },
     "effects": {
@@ -261,7 +501,22 @@
       "link": "{year}年{law_name}落地；{living_diff}",
       "func": "压时代"
     },
-    "brief_cue": "用提前响起的下工哨声与天色尚明时归家的饭桌细节，写出劳工保护法对日常体力的喘息"
+    "brief_cue": "用提前响起的下工哨声与天色尚明时归家的饭桌细节，写出劳工保护法对日常体力的喘息",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "person",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "law_welfare_relief",
@@ -270,21 +525,39 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "light",
-    "age_range": [32, 76],
+    "age_range": [
+      32,
+      76
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
-      "tiers": ["lower"],
+      "tiers": [
+        "lower"
+      ],
       "macro": {
-        "any_laws": ["law_poor_laws", "law_old_age_pension", "law_wage_subsidies"]
+        "any_laws": [
+          "law_poor_laws",
+          "law_old_age_pension",
+          "law_wage_subsidies"
+        ]
       }
     },
     "weight": {
       "base": 26,
       "modifiers": [
-        {"cond": "age >= 50", "mul": 1.7},
-        {"cond": "is_disabled", "mul": 1.6},
-        {"cond": "sol <= 10", "mul": 1.5}
+        {
+          "cond": "age >= 50",
+          "mul": 1.7
+        },
+        {
+          "cond": "is_disabled",
+          "mul": 1.6
+        },
+        {
+          "cond": "sol <= 10",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
@@ -296,7 +569,22 @@
       "link": "{year}年施行{law_name}；{living_diff}",
       "func": "压时代"
     },
-    "brief_cue": "写清揣着盖红印的救济单领回米面津贴的复杂神色，既有松一口气的实惠也有几分自尊折损"
+    "brief_cue": "写清揣着盖红印的救济单领回米面津贴的复杂神色，既有松一口气的实惠也有几分自尊折损",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "person",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "law_citizenship_assim",
@@ -305,19 +593,33 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "light",
-    "age_range": [12, 55],
+    "age_range": [
+      12,
+      55
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
       "macro": {
-        "any_laws": ["law_ethnostate", "law_national_supremacy", "law_racial_segregation", "law_cultural_exclusion"]
+        "any_laws": [
+          "law_ethnostate",
+          "law_national_supremacy",
+          "law_racial_segregation",
+          "law_cultural_exclusion"
+        ]
       }
     },
     "weight": {
       "base": 18,
       "modifiers": [
-        {"cond": "law_present:law_ethnostate", "mul": 1.6},
-        {"cond": "law_present:law_national_supremacy", "mul": 1.4}
+        {
+          "cond": "law_present:law_ethnostate",
+          "mul": 1.6
+        },
+        {
+          "cond": "law_present:law_national_supremacy",
+          "mul": 1.4
+        }
       ]
     },
     "effects": {},
@@ -327,7 +629,22 @@
       "link": "{year}年施行{law_name}；{living_diff}",
       "func": "压时代"
     },
-    "brief_cue": "通过随身户籍牌、公署盘问与学说官话的日常摩擦，写清严格公民权法下的身份束缚"
+    "brief_cue": "通过随身户籍牌、公署盘问与学说官话的日常摩擦，写清严格公民权法下的身份束缚",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "person",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "neutral",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "law_police_censorship",
@@ -336,20 +653,38 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "light",
-    "age_range": [16, 68],
+    "age_range": [
+      16,
+      68
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
       "macro": {
-        "any_laws": ["law_censorship", "law_outlawed_dissent", "law_secret_police", "law_dedicated_police", "law_militarized_police"]
+        "any_laws": [
+          "law_censorship",
+          "law_outlawed_dissent",
+          "law_secret_police",
+          "law_dedicated_police",
+          "law_militarized_police"
+        ]
       }
     },
     "weight": {
       "base": 20,
       "modifiers": [
-        {"cond": "radicals_pct >= 12", "mul": 1.7},
-        {"cond": "law_present:law_secret_police", "mul": 1.6},
-        {"cond": "law_present:law_outlawed_dissent", "mul": 1.5}
+        {
+          "cond": "radicals_pct >= 12",
+          "mul": 1.7
+        },
+        {
+          "cond": "law_present:law_secret_police",
+          "mul": 1.6
+        },
+        {
+          "cond": "law_present:law_outlawed_dissent",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {},
@@ -359,6 +694,21 @@
       "link": "{year}年{law_name}收紧舆论治安；{living_diff}",
       "func": "压时代"
     },
-    "brief_cue": "写清巡警皮靴声、茶馆壁上告示与熟人交谈戛然而止的压抑日常，落笔言论收紧的时代气压"
+    "brief_cue": "写清巡警皮靴声、茶馆壁上告示与熟人交谈戛然而止的压抑日常，落笔言论收紧的时代气压",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "person",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "neutral",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   }
 ]

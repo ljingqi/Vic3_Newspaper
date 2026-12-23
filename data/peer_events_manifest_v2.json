@@ -1,0 +1,276 @@
+{
+ "schema_version": 2,
+ "target_new_events": 192,
+ "categories_total": {
+  "war": 20,
+  "migration": 26,
+  "colony": 18,
+  "economy": 34,
+  "family": 34,
+  "health": 34,
+  "law": 26,
+  "tech": 16,
+  "politics": 16,
+  "personal": 24,
+  "rights": 24,
+  "care": 16
+ },
+ "age_buckets": [
+  "0-13",
+  "14-17",
+  "18-24",
+  "25-34",
+  "35-49",
+  "50-64",
+  "65+"
+ ],
+ "age_total_min": {
+  "0-13": 24,
+  "14-17": 28,
+  "18-24": 36,
+  "25-34": 36,
+  "35-49": 32,
+  "50-64": 24,
+  "65+": 12
+ },
+ "legal_mode_total": {
+  "universal": 72,
+  "mediated": 56,
+  "independent": 48,
+  "male_or_institution": 16
+ },
+ "shards": {
+  "S1": {
+   "file": "data/peer_events/11_s1_rights.json",
+   "prefixes": [
+    "rts_"
+   ],
+   "category_counts": {
+    "rights": 24
+   },
+   "legal_mode": {
+    "universal": 6,
+    "mediated": 8,
+    "independent": 8,
+    "male_or_institution": 2
+   },
+   "age_buckets": {
+    "0-13": 3,
+    "14-17": 4,
+    "18-24": 5,
+    "25-34": 5,
+    "35-49": 4,
+    "50-64": 2,
+    "65+": 1
+   },
+   "new_chain": "C16",
+   "chain_prefix": "rts_inh_",
+   "chain_stages": 5,
+   "chain_theme": "继承/分家→产权争议→经营或失去"
+  },
+  "S2": {
+   "file": "data/peer_events/12_s2_family.json",
+   "prefixes": [
+    "famx_"
+   ],
+   "category_counts": {
+    "family": 24
+   },
+   "legal_mode": {
+    "universal": 12,
+    "mediated": 8,
+    "independent": 2,
+    "male_or_institution": 2
+   },
+   "age_buckets": {
+    "0-13": 3,
+    "14-17": 4,
+    "18-24": 5,
+    "25-34": 5,
+    "35-49": 4,
+    "50-64": 2,
+    "65+": 1
+   },
+   "new_chain": "C14",
+   "chain_prefix": "famx_betrothal_",
+   "chain_stages": 5,
+   "chain_theme": "定亲→婚姻/监护→丧偶→再婚或守寡"
+  },
+  "S3": {
+   "file": "data/peer_events/13_s3_economy.json",
+   "prefixes": [
+    "ecox_"
+   ],
+   "category_counts": {
+    "economy": 24
+   },
+   "legal_mode": {
+    "universal": 4,
+    "mediated": 7,
+    "independent": 11,
+    "male_or_institution": 2
+   },
+   "age_buckets": {
+    "0-13": 3,
+    "14-17": 4,
+    "18-24": 5,
+    "25-34": 5,
+    "35-49": 4,
+    "50-64": 2,
+    "65+": 1
+   },
+   "new_chain": "C15",
+   "chain_prefix": "ecox_stall_",
+   "chain_stages": 5,
+   "chain_theme": "储蓄→小摊/租铺→失火或倒闭→重建"
+  },
+  "S4": {
+   "file": "data/peer_events/14_s4_health.json",
+   "prefixes": [
+    "hlth_"
+   ],
+   "category_counts": {
+    "health": 24
+   },
+   "legal_mode": {
+    "universal": 16,
+    "mediated": 7,
+    "independent": 0,
+    "male_or_institution": 1
+   },
+   "age_buckets": {
+    "0-13": 3,
+    "14-17": 4,
+    "18-24": 5,
+    "25-34": 5,
+    "35-49": 4,
+    "50-64": 2,
+    "65+": 1
+   },
+   "new_chain": null,
+   "chain_prefix": null,
+   "chain_stages": 0,
+   "chain_theme": null
+  },
+  "S5": {
+   "file": "data/peer_events/15_s5_migration_war.json",
+   "prefixes": [
+    "migx_",
+    "warx_"
+   ],
+   "category_counts": {
+    "migration": 16,
+    "war": 8
+   },
+   "legal_mode": {
+    "universal": 6,
+    "mediated": 5,
+    "independent": 9,
+    "male_or_institution": 4
+   },
+   "age_buckets": {
+    "0-13": 3,
+    "14-17": 3,
+    "18-24": 4,
+    "25-34": 4,
+    "35-49": 4,
+    "50-64": 4,
+    "65+": 2
+   },
+   "new_chain": "C17",
+   "chain_prefix": "migx_port_",
+   "chain_stages": 5,
+   "chain_theme": "港口/商埠受雇→裁员或转业→再就业"
+  },
+  "S6": {
+   "file": "data/peer_events/16_s6_care_colony.json",
+   "prefixes": [
+    "care_",
+    "colx_"
+   ],
+   "category_counts": {
+    "care": 16,
+    "colony": 8
+   },
+   "legal_mode": {
+    "universal": 12,
+    "mediated": 7,
+    "independent": 3,
+    "male_or_institution": 2
+   },
+   "age_buckets": {
+    "0-13": 3,
+    "14-17": 4,
+    "18-24": 5,
+    "25-34": 4,
+    "35-49": 4,
+    "50-64": 3,
+    "65+": 1
+   },
+   "new_chain": "C18",
+   "chain_prefix": "care_aid_",
+   "chain_stages": 5,
+   "chain_theme": "照护/病灾→互助或负债→恢复"
+  },
+  "S7": {
+   "file": "data/peer_events/17_s7_law_politics.json",
+   "prefixes": [
+    "lawx_",
+    "polx_"
+   ],
+   "category_counts": {
+    "law": 16,
+    "politics": 8
+   },
+   "legal_mode": {
+    "universal": 9,
+    "mediated": 7,
+    "independent": 6,
+    "male_or_institution": 2
+   },
+   "age_buckets": {
+    "0-13": 3,
+    "14-17": 3,
+    "18-24": 4,
+    "25-34": 4,
+    "35-49": 4,
+    "50-64": 5,
+    "65+": 1
+   },
+   "new_chain": null,
+   "chain_prefix": null,
+   "chain_stages": 0,
+   "chain_theme": null
+  },
+  "S8": {
+   "file": "data/peer_events/18_s8_tech_personal.json",
+   "prefixes": [
+    "techx_",
+    "persx_"
+   ],
+   "category_counts": {
+    "tech": 8,
+    "personal": 16
+   },
+   "legal_mode": {
+    "universal": 7,
+    "mediated": 7,
+    "independent": 9,
+    "male_or_institution": 1
+   },
+   "age_buckets": {
+    "0-13": 3,
+    "14-17": 2,
+    "18-24": 3,
+    "25-34": 4,
+    "35-49": 4,
+    "50-64": 4,
+    "65+": 4
+   },
+   "new_chain": "C13",
+   "chain_prefix": "persx_apprentice_",
+   "chain_stages": 5,
+   "chain_theme": "学徒/夜校→受雇或家庭作坊→稳定或再转行"
+  }
+ }
+}

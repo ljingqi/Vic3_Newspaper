@@ -6,30 +6,64 @@
     "chain_id": "C02",
     "chain_stage": 1,
     "severity": "medium",
-    "age_range": [17, 38],
+    "age_range": [
+      17,
+      38
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "place_kind_in": ["hometown", "big_city"],
-      "tiers": ["lower", "middle"],
-      "tags_none": ["conscripted", "colony_pioneer", "colony_settled"],
+      "place_kind_in": [
+        "hometown",
+        "big_city"
+      ],
+      "tiers": [
+        "lower",
+        "middle"
+      ],
+      "tags_none": [
+        "conscripted",
+        "colony_pioneer",
+        "colony_settled"
+      ],
       "macro": {
         "has_colony_target": true,
-        "exclude_laws": ["law_closed_borders", "law_serfdom"]
-      }
+        "exclude_laws": [
+          "law_closed_borders",
+          "law_serfdom"
+        ]
+      },
+      "capabilities_all": [
+        "independent_move",
+        "wage_work"
+      ]
     },
     "weight": {
       "base": 28,
       "modifiers": [
-        {"cond": "law_present:law_colonial_resettlement", "mul": 1.8},
-        {"cond": "law_present:law_colonial_exploitation", "mul": 1.5},
-        {"cond": "law_present:law_frontier_colonization", "mul": 1.7},
-        {"cond": "has_emigration", "mul": 1.4}
+        {
+          "cond": "law_present:law_colonial_resettlement",
+          "mul": 1.8
+        },
+        {
+          "cond": "law_present:law_colonial_exploitation",
+          "mul": 1.5
+        },
+        {
+          "cond": "law_present:law_frontier_colonization",
+          "mul": 1.7
+        },
+        {
+          "cond": "has_emigration",
+          "mul": 1.4
+        }
       ]
     },
     "effects": {
       "move_to": "colony",
-      "add_tags": ["colony_pioneer"],
+      "add_tags": [
+        "colony_pioneer"
+      ],
       "set_role_kind": "pioneer",
       "sol_temp_delta": -0.6,
       "temp_years": 3,
@@ -57,7 +91,25 @@
       "link": "{year}年国内向边疆属地拓殖；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清{year}年离乡远赴{colony_name}的水土异俗、简陋营棚与初到边疆的垦殖艰辛"
+    "brief_cue": "写清{year}年离乡远赴{colony_name}的水土异俗、简陋营棚与初到边疆的垦殖艰辛",
+    "legal_mode": "independent",
+    "capabilities": [
+      "independent_move",
+      "wage_work"
+    ],
+    "legal_domain": "migration",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "colony_admin_post",
@@ -66,29 +118,58 @@
     "chain_id": "C02",
     "chain_stage": 1,
     "severity": "medium",
-    "age_range": [20, 46],
+    "age_range": [
+      20,
+      46
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "place_kind_in": ["hometown", "big_city"],
-      "tiers": ["middle", "upper"],
+      "place_kind_in": [
+        "hometown",
+        "big_city"
+      ],
+      "tiers": [
+        "middle",
+        "upper"
+      ],
       "min_literacy": 35,
-      "tags_none": ["conscripted", "colony_pioneer", "colony_settled"],
+      "tags_none": [
+        "conscripted",
+        "colony_pioneer",
+        "colony_settled"
+      ],
       "macro": {
         "has_colony_target": true
-      }
+      },
+      "capabilities_all": [
+        "independent_move",
+        "office",
+        "wage_work"
+      ]
     },
     "weight": {
       "base": 24,
       "modifiers": [
-        {"cond": "law_present:law_colonial_administration", "mul": 1.7},
-        {"cond": "law_present:law_colonial_exploitation", "mul": 1.4},
-        {"cond": "is_literate", "mul": 1.3}
+        {
+          "cond": "law_present:law_colonial_administration",
+          "mul": 1.7
+        },
+        {
+          "cond": "law_present:law_colonial_exploitation",
+          "mul": 1.4
+        },
+        {
+          "cond": "is_literate",
+          "mul": 1.3
+        }
       ]
     },
     "effects": {
       "move_to": "colony",
-      "add_tags": ["colony_pioneer"],
+      "add_tags": [
+        "colony_pioneer"
+      ],
       "set_role_kind": "clerk",
       "sol_perm_delta": 0.5,
       "mark_note": "{year}年奉调离{from_place}赴{colony_name}公署任职",
@@ -115,7 +196,26 @@
       "link": "{year}年边疆属地设署征管；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清驻外官吏或职员在{colony_name}公署理政的体面薪俸与异乡孤寂"
+    "brief_cue": "写清驻外官吏或职员在{colony_name}公署理政的体面薪俸与异乡孤寂",
+    "legal_mode": "independent",
+    "capabilities": [
+      "independent_move",
+      "office",
+      "wage_work"
+    ],
+    "legal_domain": "migration",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "colony_frontier_mine_farm",
@@ -124,17 +224,27 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "medium",
-    "age_range": [18, 54],
+    "age_range": [
+      18,
+      54
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
-      "place_kind_in": ["colony"],
-      "tags_all": ["colony_pioneer"]
+      "place_kind_in": [
+        "colony"
+      ],
+      "tags_all": [
+        "colony_pioneer"
+      ]
     },
     "weight": {
       "base": 26,
       "modifiers": [
-        {"cond": "death_rate >= 2.0", "mul": 1.4}
+        {
+          "cond": "death_rate >= 2.0",
+          "mul": 1.4
+        }
       ]
     },
     "effects": {
@@ -147,7 +257,22 @@
       "link": "{year}年边疆垦区开发初起；{living_diff}",
       "func": "生活切片"
     },
-    "brief_cue": "用气候严酷、补给稀疏与简陋工棚白描边疆垦殖者的日常苦熬"
+    "brief_cue": "用气候严酷、补给稀疏与简陋工棚白描边疆垦殖者的日常苦熬",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "migration",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "colony_expelled_repatriate",
@@ -156,26 +281,44 @@
     "chain_id": "C02",
     "chain_stage": 2,
     "severity": "heavy",
-    "age_range": [18, 70],
+    "age_range": [
+      18,
+      70
+    ],
     "once": true,
     "priority": "critical",
     "requires": {
-      "place_kind_in": ["colony"],
-      "tags_all": ["colony_pioneer"],
+      "place_kind_in": [
+        "colony"
+      ],
+      "tags_all": [
+        "colony_pioneer"
+      ],
       "macro": {
         "colony_lost_or_independent": true
-      }
+      },
+      "capabilities_all": [
+        "independent_move",
+        "wage_work"
+      ]
     },
     "weight": {
       "base": 80,
       "modifiers": [
-        {"cond": "always", "mul": 2.0}
+        {
+          "cond": "always",
+          "mul": 2.0
+        }
       ]
     },
     "effects": {
       "move_to": "repatriate_dest",
-      "add_tags": ["repatriated"],
-      "remove_tags": ["colony_pioneer"],
+      "add_tags": [
+        "repatriated"
+      ],
+      "remove_tags": [
+        "colony_pioneer"
+      ],
       "set_role_kind": "repatriate",
       "sol_perm_delta": -1.1,
       "sol_temp_delta": -1.8,
@@ -197,7 +340,25 @@
       "link": "{year}年{colony_name}{colony_loss_reason}；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清{year}年{colony_name}易帜后仓皇撤离、只携细软搭船返归本土的巨大落差"
+    "brief_cue": "写清{year}年{colony_name}易帜后仓皇撤离、只携细软搭船返归本土的巨大落差",
+    "legal_mode": "independent",
+    "capabilities": [
+      "independent_move",
+      "wage_work"
+    ],
+    "legal_domain": "migration",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "colony_repatriate_rebuild",
@@ -206,16 +367,27 @@
     "chain_id": "C02",
     "chain_stage": 3,
     "severity": "medium",
-    "age_range": [20, 74],
+    "age_range": [
+      20,
+      74
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "tags_all": ["repatriated"]
+      "tags_all": [
+        "repatriated"
+      ],
+      "capabilities_all": [
+        "wage_work"
+      ]
     },
     "weight": {
       "base": 40,
       "modifiers": [
-        {"cond": "always", "mul": 1.3}
+        {
+          "cond": "always",
+          "mul": 1.3
+        }
       ]
     },
     "effects": {
@@ -229,7 +401,24 @@
       "link": "{year}年遣返侨民融入本土市井；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清从边疆半生心血归零到在本土寄人篱下重头立户的坚韧，与早年赴边垦殖形成呼应"
+    "brief_cue": "写清从边疆半生心血归零到在本土寄人篱下重头立户的坚韧，与早年赴边垦殖形成呼应",
+    "legal_mode": "independent",
+    "capabilities": [
+      "wage_work"
+    ],
+    "legal_domain": "migration",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "colony_settled_incorporated",
@@ -238,24 +427,41 @@
     "chain_id": "C03",
     "chain_stage": 2,
     "severity": "medium",
-    "age_range": [20, 62],
+    "age_range": [
+      20,
+      62
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "place_kind_in": ["colony"],
-      "tags_all": ["colony_pioneer"],
+      "place_kind_in": [
+        "colony"
+      ],
+      "tags_all": [
+        "colony_pioneer"
+      ],
       "macro": {
         "colony_incorporated": true
-      }
+      },
+      "min_savings_mhc": 0.2,
+      "capabilities_all": [
+        "property",
+        "contract"
+      ]
     },
     "weight": {
       "base": 45,
       "modifiers": [
-        {"cond": "colony_incorporated", "mul": 2.0}
+        {
+          "cond": "colony_incorporated",
+          "mul": 2.0
+        }
       ]
     },
     "effects": {
-      "add_tags": ["colony_settled"],
+      "add_tags": [
+        "colony_settled"
+      ],
       "sol_perm_delta": 0.8,
       "mark_note": "{year}年{colony_name}正式并入本土行政，领得永业地契落地生根",
       "schedule_chain": [
@@ -266,7 +472,9 @@
           "trigger_cond": "is_married or age >= 30",
           "priority_bonus": 50
         }
-      ]
+      ],
+      "savings_mhc_delta": -0.2,
+      "home_tenure_set": "owned_courtyard"
     },
     "node_template": {
       "role": "{role}",
@@ -274,7 +482,25 @@
       "link": "{year}年{colony_name}纳入本土州治；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清手里握住正式地契、从客居开荒客变为边疆老户的安定心境"
+    "brief_cue": "写清手里握住正式地契、从客居开荒客变为边疆老户的安定心境",
+    "legal_mode": "independent",
+    "capabilities": [
+      "property",
+      "contract"
+    ],
+    "legal_domain": "migration",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "property"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "colony_second_gen",
@@ -283,17 +509,27 @@
     "chain_id": "C03",
     "chain_stage": 3,
     "severity": "light",
-    "age_range": [28, 70],
+    "age_range": [
+      28,
+      70
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
-      "place_kind_in": ["colony"],
-      "tags_all": ["colony_settled"]
+      "place_kind_in": [
+        "colony"
+      ],
+      "tags_all": [
+        "colony_settled"
+      ]
     },
     "weight": {
       "base": 30,
       "modifiers": [
-        {"cond": "age >= 38", "mul": 1.5}
+        {
+          "cond": "age >= 38",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
@@ -305,7 +541,22 @@
       "link": "{year}年新垦州镇代际扎根；{living_diff}",
       "func": "家庭变故"
     },
-    "brief_cue": "通过孩子口中的边疆新音与愈发稀少的故乡来信，写清籍贯与居地永久分离的岁月感"
+    "brief_cue": "通过孩子口中的边疆新音与愈发稀少的故乡来信，写清籍贯与居地永久分离的岁月感",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "migration",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "colony_native_friction",
@@ -314,11 +565,16 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "medium",
-    "age_range": [18, 60],
+    "age_range": [
+      18,
+      60
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
-      "place_kind_in": ["colony"],
+      "place_kind_in": [
+        "colony"
+      ],
       "macro": {
         "min_radicals": 10
       }
@@ -326,8 +582,14 @@
     "weight": {
       "base": 26,
       "modifiers": [
-        {"cond": "devastation >= 5", "mul": 1.8},
-        {"cond": "radicals_pct >= 18", "mul": 1.5}
+        {
+          "cond": "devastation >= 5",
+          "mul": 1.8
+        },
+        {
+          "cond": "radicals_pct >= 18",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
@@ -340,7 +602,22 @@
       "link": "{year}年边疆治理动荡、激进派走高；{living_diff}",
       "func": "压时代"
     },
-    "brief_cue": "写清边疆突发骚乱时连夜迁入兵站避险的紧张气氛，映照殖民开拓背后的尖锐摩擦"
+    "brief_cue": "写清边疆突发骚乱时连夜迁入兵站避险的紧张气氛，映照殖民开拓背后的尖锐摩擦",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "migration",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "colony_trade_boom",
@@ -349,25 +626,43 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "medium",
-    "age_range": [22, 56],
+    "age_range": [
+      22,
+      56
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
-      "place_kind_in": ["colony"],
+      "place_kind_in": [
+        "colony"
+      ],
       "macro": {
         "min_sol_ratio": 1.0
-      }
+      },
+      "min_savings_mhc": 0.2,
+      "capabilities_all": [
+        "property",
+        "contract",
+        "finance"
+      ]
     },
     "weight": {
       "base": 24,
       "modifiers": [
-        {"cond": "is_literate", "mul": 1.4},
-        {"cond": "law_present:law_free_trade", "mul": 1.4}
+        {
+          "cond": "is_literate",
+          "mul": 1.4
+        },
+        {
+          "cond": "law_present:law_free_trade",
+          "mul": 1.4
+        }
       ]
     },
     "effects": {
       "set_role_kind": "shopkeeper",
-      "sol_perm_delta": 0.7
+      "sol_perm_delta": 0.7,
+      "savings_mhc_delta": -0.2
     },
     "node_template": {
       "role": "{role}",
@@ -375,7 +670,27 @@
       "link": "{year}年边疆特产贸易兴旺；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清在边疆货栈收货装船、把荒僻出产运回本土换钱的精明营生"
+    "brief_cue": "写清在边疆货栈收货装船、把荒僻出产运回本土换钱的精明营生",
+    "legal_mode": "independent",
+    "capabilities": [
+      "property",
+      "contract",
+      "finance"
+    ],
+    "legal_domain": "migration",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "property",
+      "shop"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "colony_lost_property_claim",
@@ -384,21 +699,39 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "heavy",
-    "age_range": [24, 65],
+    "age_range": [
+      24,
+      65
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "tiers": ["middle", "upper"],
-      "place_kind_in": ["hometown", "big_city"],
+      "tiers": [
+        "middle",
+        "upper"
+      ],
+      "place_kind_in": [
+        "hometown",
+        "big_city"
+      ],
       "macro": {
         "any_state_lost": true
-      }
+      },
+      "capabilities_all": [
+        "property"
+      ]
     },
     "weight": {
       "base": 36,
       "modifiers": [
-        {"cond": "any_subject_lost", "mul": 1.6},
-        {"cond": "player_war_ended", "mul": 1.4}
+        {
+          "cond": "any_subject_lost",
+          "mul": 1.6
+        },
+        {
+          "cond": "player_war_ended",
+          "mul": 1.4
+        }
       ]
     },
     "effects": {
@@ -412,6 +745,23 @@
       "link": "{year}年国家失地割让；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清端坐本土家中却因国境变迁顿失外地田契与股单的剧震，落笔家境下滑的体面难支"
+    "brief_cue": "写清端坐本土家中却因国境变迁顿失外地田契与股单的剧震，落笔家境下滑的体面难支",
+    "legal_mode": "independent",
+    "capabilities": [
+      "property"
+    ],
+    "legal_domain": "property",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   }
 ]

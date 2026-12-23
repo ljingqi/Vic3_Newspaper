@@ -1,0 +1,938 @@
+[
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "persx_apprentice_night_class",
+    "category": "personal",
+    "legal_domain": "education",
+    "legal_mode": "mediated",
+    "title": "夜校识字算账，领到结业凭条",
+    "chain_id": "C13",
+    "chain_stage": 1,
+    "severity": "light",
+    "age_range": [14, 22],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": ["student", "family"],
+    "asset_context": ["small_savings"],
+    "family_context": ["unmarried"],
+    "requires": {"legal_status_in": ["free", "freed"]},
+    "variants": [
+      {
+        "when": "household_debt_bonded=true",
+        "node_template": {
+          "event": "父辈在债主家以劳役抵债，按现行法，子女仍是自由民。夜校先生来巷里劝学，{guardian}与家中长辈合计后点头，让白天在作坊帮工的{age}岁年轻人夜里去识字、学算盘；一季学费从家用里匀出，结业时先生发下一张写着姓名、字课与算式的凭条。",
+          "link": "{year}年夜校添了识字算账班，债户子女以自由民身份入学，一季结业发下凭条；{living_diff}"
+        },
+        "brief_cue": "写债户以劳役抵债、子女仍为自由民的法理，呈现夜校先生劝学与家中匀出学费供孩子识字算账的安排"
+      }
+    ],
+    "weight": {"base": 26},
+    "effects": {
+      "savings_mhc_delta": -0.2,
+      "add_tags": ["night_school_done"],
+      "mark_note": "{year}年由{guardian}点头，白天帮工的夜里进夜校识字算账，结业时领到一张凭条",
+      "schedule_chain": [
+        {"next_event_id": "persx_apprentice_hired", "min_delay": 1, "max_delay": 4, "trigger_cond": "always", "priority_bonus": 58}
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "夜校先生来巷里劝学，说识字算账不误白天上工。{guardian}与家中长辈合计后点头，让白天在作坊帮工的{age}岁年轻人夜里去夜校识字、学算盘；一季学费从家用里匀出，结业时先生发下一张写着姓名、字课与算式的凭条。",
+      "link": "{year}年街口夜校添了识字算账班，白天下工的年轻人夜里来听课，一季结业发下凭条；{living_diff}",
+      "func": "学艺"
+    },
+    "brief_cue": "写夜校先生劝学、家中长辈合计与夜校识字算账的场面，呈现年轻学徒从工坊下工后点灯认字、领到结业凭条的一步"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "persx_apprentice_hired",
+    "category": "personal",
+    "legal_domain": "labor",
+    "legal_mode": "independent",
+    "title": "凭夜校凭条，受雇做记账伙计",
+    "chain_id": "C13",
+    "chain_stage": 2,
+    "severity": "light",
+    "age_range": [16, 23],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": ["wage_work"],
+    "work_context": ["wage", "office"],
+    "asset_context": ["small_savings"],
+    "family_context": ["unmarried"],
+    "requires": {"legal_status_in": ["free", "freed"]},
+    "variants": [],
+    "weight": {"base": 24},
+    "effects": {
+      "set_work_status": "wage",
+      "set_role_kind": "clerk",
+      "home_tenure_set": "employer",
+      "savings_mhc_delta": 0.2,
+      "add_tags": ["ledger_clerk"],
+      "mark_note": "{year}年凭夜校结业凭条受雇进工坊做记账伙计，按月领工钱，住进账台旁的铺位",
+      "schedule_chain": [
+        {"next_event_id": "persx_apprentice_steady", "min_delay": 2, "max_delay": 6, "trigger_cond": "always", "priority_bonus": 58}
+      ]
+    },
+    "node_template": {
+      "role": "记账伙计",
+      "event": "凭夜校发下的识字算账凭条，{age}岁这年受雇进工坊做记账伙计：白天对货单、记流水，晚上把算盘收进布套。掌柜按月发工钱，管一顿晌午饭；账台旁边搭起一张铺，夜里就歇在店里，省下一笔租房钱。",
+      "link": "{year}年城中工坊添了出货账房，识得字、打得算盘的年轻人受雇做记账伙计；{living_diff}",
+      "func": "谋生"
+    },
+    "brief_cue": "写账台对货单、记流水、收算盘与铺位安在店里的日常，呈现年轻学徒凭夜校凭条受雇做记账伙计、按月领工钱的踏实"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "persx_apprentice_steady",
+    "category": "personal",
+    "legal_domain": "labor",
+    "legal_mode": "independent",
+    "title": "考出技工凭照，升作领班带徒",
+    "chain_id": "C13",
+    "chain_stage": 3,
+    "severity": "medium",
+    "age_range": [19, 30],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": ["wage_work"],
+    "work_context": ["wage", "factory"],
+    "asset_context": ["small_savings"],
+    "family_context": ["any"],
+    "requires": {"legal_status_in": ["free", "freed"]},
+    "variants": [],
+    "weight": {"base": 22},
+    "effects": {
+      "set_work_status": "wage",
+      "set_role_kind": "machinist",
+      "home_tenure_set": "rented",
+      "savings_mhc_delta": 0.4,
+      "sol_perm_delta": 0.2,
+      "add_tags": ["skilled_machinist"],
+      "remove_tags": ["ledger_clerk"],
+      "mark_note": "{year}年考出技工凭照，升作机修领班，带两名学徒，从工坊后屋搬进巷里租屋",
+      "schedule_chain": [
+        {"next_event_id": "persx_apprentice_pivot", "min_delay": 2, "max_delay": 6, "trigger_cond": "always", "priority_bonus": 58}
+      ]
+    },
+    "node_template": {
+      "role": "领班技工",
+      "event": "在账台上磨了几年，又跟着机修师傅学画图、拆装、校车床；{age}岁这年考出技工凭照，升作领班，带两名学徒。工钱涨了一截，从工坊后屋搬进巷里的租屋，窗下添了一张自己的书桌，夜里把图纸摊开再算一遍料。",
+      "link": "{year}年城中工坊添了新车床，识得图、动得手的账房转学机修，考出凭照后升作领班；{living_diff}",
+      "func": "学艺"
+    },
+    "brief_cue": "写账房转学画图、拆装车床与考出技工凭照的经过，呈现升作领班、带徒并搬进租屋的安稳一步"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "persx_apprentice_pivot",
+    "category": "personal",
+    "legal_domain": "labor",
+    "legal_mode": "independent",
+    "title": "东家关张，领了工钱另寻门路",
+    "chain_id": "C13",
+    "chain_stage": 4,
+    "severity": "heavy",
+    "age_range": [22, 38],
+    "once": true,
+    "priority": "high",
+    "tone": "setback",
+    "capabilities": ["wage_work"],
+    "work_context": ["wage", "unemployed"],
+    "asset_context": ["small_savings"],
+    "family_context": ["any"],
+    "requires": {"legal_status_in": ["free", "freed"]},
+    "variants": [],
+    "weight": {
+      "base": 20,
+      "modifiers": [
+        {"cond": "bankruptcy_active", "mul": 1.35}
+      ]
+    },
+    "effects": {
+      "set_work_status": "unemployed",
+      "set_role_kind": "unemployed",
+      "home_tenure_set": "rented",
+      "savings_mhc_delta": -0.6,
+      "sol_temp_delta": -0.6,
+      "temp_years": 2,
+      "add_tags": ["between_jobs"],
+      "mark_note": "{year}年东家关张，领了最后一笔工钱，把工具搬回租屋另寻门路，闲时替人修锁校钟",
+      "schedule_chain": [
+        {"next_event_id": "persx_apprentice_settled", "min_delay": 2, "max_delay": 6, "trigger_cond": "always", "priority_bonus": 58}
+      ]
+    },
+    "node_template": {
+      "role": "待业技工",
+      "event": "东家周转不开，工坊关了门，账台上的流水最后记到月底。{age}岁这年领了最后一笔工钱，把工具与铺盖卷回租屋，托同乡四处打听哪家还在招机修；闲时替人修锁、校钟，先换些米钱。",
+      "link": "{year}年城中几家小工坊先后歇业，机修领班也领了散伙钱；{living_diff}",
+      "func": "转折"
+    },
+    "brief_cue": "写工坊关张、结清账目、把工具搬回租屋的场面，呈现领班在歇业年头靠零活和同乡消息撑住家计"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "persx_apprentice_settled",
+    "category": "personal",
+    "legal_domain": "labor",
+    "legal_mode": "independent",
+    "title": "换一家机坊做机修，日子重新稳住",
+    "chain_id": "C13",
+    "chain_stage": 5,
+    "severity": "medium",
+    "age_range": [25, 52],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": ["wage_work"],
+    "work_context": ["wage", "factory"],
+    "asset_context": ["small_savings"],
+    "family_context": ["any"],
+    "requires": {"legal_status_in": ["free", "freed"]},
+    "variants": [],
+    "weight": {"base": 22},
+    "effects": {
+      "set_work_status": "wage",
+      "set_role_kind": "machinist",
+      "home_tenure_set": "rented",
+      "savings_mhc_delta": 0.5,
+      "sol_perm_delta": 0.3,
+      "add_tags": ["steady_craft"],
+      "remove_tags": ["between_jobs"],
+      "mark_note": "{year}年邻街机坊缺熟手，凭机修凭照换一家机坊做技师，管车床与账目，日子重新稳住",
+      "schedule_chain": []
+    },
+    "node_template": {
+      "role": "机修技工",
+      "event": "歇了几个月，邻街一家机坊缺熟手，掌柜看了凭照，让{age}岁的技师照旧管车床与账目，工钱按件另加底薪。铺盖搬进机坊后巷的租屋，墙角重新支起书架，日子又稳了下来；逢年过节，还能给家里添两斤肉、扯几尺布。",
+      "link": "{year}年邻街机坊添了车床，缺熟手，凭机修凭照的技师换了东家；{living_diff}",
+      "func": "生计"
+    },
+    "brief_cue": "写机坊看凭照、谈工钱与搬进后巷租屋的经过，呈现技师换一家机坊重新安稳、节下还能添肉扯布的日子"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "techx_child_illustrated_reader",
+    "category": "tech",
+    "legal_domain": "education",
+    "legal_mode": "universal",
+    "title": "义学添了新印画报，看图认字",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [5, 13],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": ["child", "student"],
+    "asset_context": ["none"],
+    "family_context": ["child"],
+    "requires": {},
+    "variants": [
+      {
+        "when": "household_debt_bonded=true",
+        "node_template": {
+          "event": "父亲在债主家以劳役抵债，按现行法，子女仍是自由民。街口义学新到一批石印画报，先生把耕田、纺线、行船一张张钉在墙上；{age}岁的孩子挤在窗边看，跟着念图下的短句，回家还把认得的字比给家里人看。",
+          "link": "{year}年义学墙上添了新印蒙学画报，债户子女以自由民身份跟读图下短句，{living_diff}"
+        },
+        "brief_cue": "写债户子女以自由民身份看新印画报、跟着念图下短句的场面，呈现父辈劳役抵债与孩子照常识字的法理分寸"
+      }
+    ],
+    "weight": {"base": 26},
+    "effects": {
+      "savings_mhc_delta": -0.05,
+      "add_tags": ["picture_reader"],
+      "mark_note": "{year}年义学墙上添了新印蒙学画报，{age}岁的孩子看图认字，把图下的短句念给家里人听"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "街口义学新到一批石印画报，先生把耕田、纺线、行船一张张钉在墙上。{age}岁的孩子挤在窗边看，跟着念图下的短句，回家还把认得的字比给家里人看；隔日再去，便能把整页的图名念下来了。",
+      "link": "{year}年城中书坊添印蒙学画报，义学墙上换上新图，{living_diff}",
+      "func": "识字"
+    },
+    "brief_cue": "写义学墙上新钉石印画报、孩子挤在窗边念图下短句的场面，呈现寻常人家孩子看图认字、把新词带回家的新鲜"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "techx_child_clock_gears",
+    "category": "tech",
+    "legal_domain": "education",
+    "legal_mode": "universal",
+    "title": "修表摊前看齿轮，学认发条",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [5, 13],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": ["child", "home"],
+    "asset_context": ["none"],
+    "family_context": ["child"],
+    "requires": {},
+    "variants": [],
+    "weight": {"base": 24},
+    "effects": {
+      "add_tags": ["saw_clockwork"],
+      "mark_note": "{year}年街口修表摊拆开怀表，{age}岁的孩子头一回看清齿轮、发条与螺丝，回家把旧弹簧收进布袋"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "街口修表摊支起一张小桌，师傅把拆开的怀表摆在绒布上：齿轮、发条、小螺丝一样样排开。{age}岁的孩子踮着脚看了半晌，师傅递过一只旧表壳让拿在耳边听响，又指着轮子讲哪只管走时、哪只管打点。回家路上，孩子把捡来的小弹簧收进布袋，学着比划齿轮怎么咬合。",
+      "link": "{year}年镇上修表摊添了玻璃罩与新式小工具，围看的孩子头一回看清表里的齿轮",
+      "func": "见识"
+    },
+    "brief_cue": "写修表摊绒布上排开的齿轮发条、师傅让听表响与孩子收小弹簧的细节，呈现新工具引来的最初好奇"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "techx_youth_print_shop",
+    "category": "tech",
+    "legal_domain": "labor",
+    "legal_mode": "mediated",
+    "title": "托族叔作保，进印刷所学排字",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [18, 24],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": ["shop", "family"],
+    "asset_context": ["small_savings"],
+    "family_context": ["unmarried"],
+    "requires": {"legal_status_in": ["free", "freed"]},
+    "variants": [
+      {
+        "when": "household_debt_bonded=true",
+        "node_template": {
+          "event": "父辈在债主家以劳役抵债，按现行法，子女仍是自由民。由{guardian}托族叔作保，送进印刷所学排字：先认字盘、理铅字，再学着上版、校清样；师傅管食宿，月给几百文零用。",
+          "link": "{year}年印刷所添了印机，债户子女以自由民身份托保进所学排字；{living_diff}"
+        },
+        "brief_cue": "写排字房认字盘、理铅字与上版校对的工序，呈现债户子女以自由民身份托保进印刷所学手艺的分寸"
+      }
+    ],
+    "weight": {
+      "base": 24,
+      "modifiers": [
+        {"cond": "is_literate", "mul": 1.3}
+      ]
+    },
+    "effects": {
+      "savings_mhc_delta": 0.1,
+      "add_tags": ["print_apprentice"],
+      "mark_note": "{year}年由{guardian}托族叔作保，进印刷所学排字，先认字盘、理铅字，管食宿并领零用"
+    },
+    "node_template": {
+      "role": "排字学徒",
+      "event": "由{guardian}托族叔作保，送进印刷所学排字：先认字盘、理铅字，再学着上版、校清样。师傅管食宿，月给几百文零用；赶上报纸加印，排字房灯火点到深夜，手上沾的墨洗两遍才掉。",
+      "link": "{year}年城中报馆添了印机，排字房多招学徒，托保进所的年轻人先认字盘后上版；{living_diff}",
+      "func": "学艺"
+    },
+    "brief_cue": "写排字房里认字盘、理铅字、校清样的工序，呈现托亲作保进印刷所学手艺的日常与灯下加班"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "techx_adult_machinist_cert",
+    "category": "tech",
+    "legal_domain": "labor",
+    "legal_mode": "independent",
+    "title": "夜课考出机修凭照，调管车床",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [25, 38],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": ["wage_work"],
+    "work_context": ["wage", "factory"],
+    "asset_context": ["small_savings"],
+    "family_context": ["any"],
+    "requires": {"legal_status_in": ["free", "freed"]},
+    "variants": [],
+    "weight": {
+      "base": 20,
+      "modifiers": [
+        {"cond": "is_literate", "mul": 1.2}
+      ]
+    },
+    "effects": {
+      "set_work_status": "wage",
+      "set_role_kind": "machinist",
+      "savings_mhc_delta": -0.2,
+      "sol_perm_delta": 0.2,
+      "add_tags": ["machinist_cert"],
+      "mark_note": "{year}年夜课考出机修凭照，从铁厂料房调去管车床，工钱按技术等级加了一档"
+    },
+    "node_template": {
+      "role": "机修技工",
+      "event": "白天在铁厂看炉、搬料，夜里去工友办的机修夜课学画图、算料、拆装车床；{age}岁这年考出机修凭照，掌柜把车床钥匙交过来，调去管一台车床，工钱按技术等级另加一档。夜课先生把那本翻卷了边的图册留在案上，说往后带徒弟还用得上。",
+      "link": "{year}年城中铁厂添了新车床，机修夜课里考出凭照的工人调去管车床；{living_diff}",
+      "func": "学艺"
+    },
+    "brief_cue": "写白天看炉搬料、夜里上机修夜课与考出凭照调管车床的经过，呈现工人凭技术等级涨工钱的踏实"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "techx_adult_photo_portrait",
+    "category": "tech",
+    "legal_domain": "other",
+    "legal_mode": "mediated",
+    "title": "进城照相馆，拍一张全家福",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [28, 90],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": ["any", "home"],
+    "asset_context": ["small_savings"],
+    "family_context": ["any"],
+    "requires": {"legal_status_in": ["free", "freed", "serf"]},
+    "variants": [],
+    "weight": {"base": 24},
+    "effects": {
+      "savings_mhc_delta": -0.3,
+      "add_tags": ["family_photo"],
+      "mark_note": "{year}年由{guardian}做主，全家进城进照相馆拍了一张合影，老人坐中间，孩子靠前站"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "由{guardian}做主，全家换上浆洗干净的衣裳，趁节下进城进照相馆。玻璃棚里亮得晃眼，师傅把头蒙在黑布后头，让老人坐中间、孩子靠前站定；快门一响，一家人的模样留在了那张薄薄的小照上。取相那日，掌柜还多送了一张硬纸底板，说拿回去可以嵌在镜框里。",
+      "link": "{year}年城里照相馆添了日光棚，节下拍全家福的人排起队；{living_diff}",
+      "func": "留影"
+    },
+    "brief_cue": "写换干净衣裳、玻璃棚里坐定与快门一响的场面，呈现普通人家进城拍全家福、把一家人模样留进小照的郑重"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "techx_adult_sewing_machine",
+    "category": "tech",
+    "legal_domain": "labor",
+    "legal_mode": "mediated",
+    "title": "裁缝铺添缝纫机，领料回家计件",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [35, 60],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": ["family", "home", "shop"],
+    "asset_context": ["small_savings"],
+    "family_context": ["any"],
+    "requires": {"gender": ["female"], "legal_status_in": ["free", "freed"]},
+    "variants": [],
+    "weight": {"base": 22},
+    "effects": {
+      "savings_mhc_delta": 0.2,
+      "add_tags": ["sewing_machine_hands"],
+      "mark_note": "{year}年裁缝铺添了脚踏缝纫机，由{guardian}与铺东说定，领料回家缝制，按件交活计钱"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "裁缝铺添了一台脚踏缝纫机，机声哒哒，比手缝快出好几倍。铺东按件计活，由{guardian}与铺东说定，领回衣料在家缝，锁边、缉线、钉扣各按件算钱；工钱比纯手缝时薄了些，胜在活计接连不断，能把灯油与米钱挣出来。",
+      "link": "{year}年城中裁缝铺添了脚踏缝纫机，计件活计多了，手缝工价随之压低；{living_diff}",
+      "func": "生计"
+    },
+    "brief_cue": "写脚踏缝纫机哒哒作响、领料回家锁边缉线按件算钱的细节，呈现新机子来了以后手缝工价变薄而活计不断"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "techx_midlife_machine_yarn",
+    "category": "tech",
+    "legal_domain": "labor",
+    "legal_mode": "universal",
+    "title": "机纱行开张，手纺车收进柴房",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [50, 80],
+    "once": true,
+    "priority": "high",
+    "tone": "setback",
+    "capabilities": [],
+    "work_context": ["family", "home"],
+    "asset_context": ["small_savings"],
+    "family_context": ["any"],
+    "requires": {"gender": ["female"], "tiers": ["lower", "middle"], "legal_status_in": ["free", "freed", "serf"]},
+    "variants": [],
+    "weight": {"base": 20},
+    "effects": {
+      "savings_mhc_delta": -0.4,
+      "sol_temp_delta": -0.3,
+      "temp_years": 2,
+      "add_tags": ["handspun_displaced"],
+      "mark_note": "{year}年机纱行开张，手纺土纱价落，把手摇纺车收进柴房，改替裁缝铺锁边补衣"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "镇上的机纱行开张，机纺的棉纱又匀又便宜，一绞的价钱压过了手纺土纱。家里那架手摇纺车转得再勤，也换不回灯油钱；{age}岁这年，她把纺车收进柴房，把存下的几绞土纱换成盐，改替裁缝铺锁边、补衣，挣些零用。",
+      "link": "{year}年机纱行开张，手纺土纱价落，镇上不少人家收起纺车改做缝补；{living_diff}",
+      "func": "应变"
+    },
+    "brief_cue": "写机纱价低压过手纺土纱、把纺车收进柴房的场面，呈现寻常人家改做锁边缝补、以零碎活计补家用的应变"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "techx_guild_master_exam",
+    "category": "tech",
+    "legal_domain": "labor",
+    "legal_mode": "male_or_institution",
+    "title": "行会开考，考取机修技师凭照",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [50, 64],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": ["wage", "self_employed"],
+    "asset_context": ["small_savings"],
+    "family_context": ["any"],
+    "requires": {"gender": ["male"], "legal_status_in": ["free", "freed"], "min_literacy": 20},
+    "variants": [],
+    "weight": {
+      "base": 18,
+      "modifiers": [
+        {"cond": "is_literate", "mul": 1.3}
+      ]
+    },
+    "effects": {
+      "savings_mhc_delta": 0.3,
+      "sol_perm_delta": 0.2,
+      "add_tags": ["guild_master_cert"],
+      "mark_note": "{year}年行会按新章开考，实操修机、画图与算料，考中授机修技师凭照，可带徒接官厂活计"
+    },
+    "node_template": {
+      "role": "行会技师",
+      "event": "行会按新章开考，考的是修机、画图与算料三样实操，报名者要能看懂图纸、写得清工单。{age}岁的男匠人把多年做惯的活计摆上案，拆装、量尺、记数一气做完；榜上有了名字，行会发下机修技师凭照，自此可带徒、可接官厂修造活。",
+      "link": "{year}年城中行会按新章开考，实操画图与修机，考中者授技师凭照；{living_diff}",
+      "func": "考工"
+    },
+    "brief_cue": "写行会考场拆装、量尺、算料的实操，呈现男匠人凭手上功夫考取机修技师凭照、可带徒接官厂活计的场面"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "persx_child_mending_kit",
+    "category": "personal",
+    "legal_domain": "education",
+    "legal_mode": "universal",
+    "title": "学穿针引线，攒下第一只针线笸箩",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [5, 13],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": ["child", "home", "family"],
+    "asset_context": ["none"],
+    "family_context": ["child"],
+    "requires": {},
+    "variants": [],
+    "weight": {"base": 26},
+    "effects": {
+      "add_tags": ["mending_hands"],
+      "mark_note": "{year}年跟着母亲学穿针、锁边、打补丁，把一只旧铁盒改成针线笸箩，收着剪刀、顶针与线团"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "母亲与邻家婶娘坐在门槛上补衣裳，{age}岁的孩子搬个小凳坐在旁边，学着认针脚、穿线、锁边；头一块补丁缝得歪歪扭扭，拆了重来，末了终于把袖口收齐。母亲把一只旧铁盒改作针线笸箩，里头放进剪刀、顶针与各色线团，交给孩子收着。",
+      "link": "{year}年入秋换季，巷里人家拆洗缝补，孩子搬个小凳跟着学穿针锁边",
+      "func": "针线"
+    },
+    "brief_cue": "写门槛边认针脚、穿线、打补丁与旧铁盒改作针线笸箩的细节，呈现孩子学做家常针线活的耐心与母亲的手把手"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "persx_adult_household_ledger",
+    "category": "personal",
+    "legal_domain": "finance",
+    "legal_mode": "mediated",
+    "title": "立一本家用账，米盐有数",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [25, 90],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": ["family", "home"],
+    "asset_context": ["small_savings"],
+    "family_context": ["any"],
+    "requires": {"legal_status_in": ["free", "freed"]},
+    "variants": [],
+    "weight": {"base": 24},
+    "effects": {
+      "savings_mhc_delta": 0.2,
+      "add_tags": ["kept_household_ledger"],
+      "mark_note": "{year}年经{guardian}点头，家里添了一本新式账簿，米盐柴炭与人情往来一笔笔记清，月底余钱卷好压在米缸盖下"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "经{guardian}点头，家里添了一本新式账簿：米盐、柴炭、人情往来与年节添衣，一笔笔记清；赶集前翻一翻，哪项花得松了，心里先有数。月底把余下的铜钱用纸卷包好，压在米缸盖下，来年的种子与灯油便有了着落。",
+      "link": "{year}年镇上书坊印了新式账本，纸格分明，人家买来记柴米流水；{living_diff}",
+      "func": "持家"
+    },
+    "brief_cue": "写新式账簿上米盐、柴炭、人情往来的格子与月底纸卷包钱的细节，呈现人家把家用记清、量入为出的踏实"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "persx_adult_craft_passed",
+    "category": "personal",
+    "legal_domain": "education",
+    "legal_mode": "universal",
+    "title": "把手艺教给晚辈，旧工具有了传人",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [35, 90],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": ["family", "home"],
+    "asset_context": ["small_savings"],
+    "family_context": ["any"],
+    "requires": {},
+    "variants": [],
+    "weight": {"base": 24},
+    "effects": {
+      "savings_mhc_delta": 0.1,
+      "add_tags": ["craft_passed_on"],
+      "mark_note": "{year}年把认料、使工具、收边与赶节前交货的手艺一样样教给晚辈，第一件成器摆上了案头"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "把做了半辈子的手艺一样样教给家里晚辈：怎么认料、怎么使工具、怎么收边、怎么赶在节前交货。晚辈头一件成器做得歪歪扭扭，也照样摆在案头；遇上挑剔的活，就在旁边看着改，改到针脚齐整、接口平顺才点头。赶集那天，两件新做的成品换了钱，晚辈把铜钱一枚枚数给长辈看。",
+      "link": "{year}年入冬前赶活，家里晚辈开始上手，老手艺有了帮手；{living_diff}",
+      "func": "传艺"
+    },
+    "brief_cue": "写认料、使工具、收边与赶节前交货的传授细节，呈现长辈把半辈子手艺交给晚辈时的严格与耐心"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "persx_midlife_credit_line",
+    "category": "personal",
+    "legal_domain": "finance",
+    "legal_mode": "independent",
+    "title": "钱庄立折，凭信用借到周转本钱",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [35, 49],
+    "once": true,
+    "priority": "high",
+    "tone": "mixed",
+    "capabilities": ["finance", "contract"],
+    "work_context": ["wage", "self_employed"],
+    "asset_context": ["small_savings", "finance"],
+    "family_context": ["any"],
+    "requires": {"legal_status_in": ["free", "freed"]},
+    "variants": [],
+    "weight": {"base": 18},
+    "effects": {
+      "savings_mhc_delta": 0.5,
+      "add_tags": ["credit_line"],
+      "mark_note": "{year}年在钱庄立折，凭多年按时还账的信用借到一笔周转本钱，把零散旧账并作一笔，按月归还"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "这些年替人做工、按时还账，钱庄掌柜认得这个人，也认得账本上从不拖欠的记号。{age}岁这年立了折子，凭自家信用借到一笔周转本钱：先还清利钱重的旧账，再添置工具、备些料；按月归还，心里盘算着哪个月能多还一笔。",
+      "link": "{year}年城中钱庄放宽小额借贷，按时还账的熟客可凭折子周转；{living_diff}",
+      "func": "借贷"
+    },
+    "brief_cue": "写钱庄柜台上立折、对账与把零散旧账并作一笔的盘算，呈现普通人家靠多年信用借到周转本钱的分量"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "persx_midlife_workshop_open",
+    "category": "personal",
+    "legal_domain": "contract",
+    "legal_mode": "independent",
+    "title": "盘下临街旧屋，前店后坊开张",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [35, 49],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": ["property", "contract"],
+    "work_context": ["self_employed", "shop", "home"],
+    "asset_context": ["small_savings", "shop"],
+    "family_context": ["any"],
+    "requires": {"legal_status_in": ["free", "freed"]},
+    "variants": [],
+    "weight": {"base": 18},
+    "effects": {
+      "home_tenure_set": "owned_small",
+      "set_role_kind": "craftsman",
+      "set_work_status": "self_employed",
+      "savings_mhc_delta": -0.8,
+      "sol_perm_delta": 0.2,
+      "add_tags": ["own_workshop"],
+      "mark_note": "{year}年攒下工钱又向亲友凑了些，盘下临街两间旧屋，前店后坊挂起木牌开张"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "攒了多年的工钱，又向亲友凑了一些，盘下临街两间旧屋：前头接活、后头做坊，门口挂起自家手写的木牌。开张头一年，活计时多时少，赊账的也多；到年根把账一拢，扣除料钱与灯油钱，只剩薄薄一叠。好在手艺立得住，老主顾开始回头，开春又添了两个长主顾的定单。",
+      "link": "{year}年临街两间旧屋挂出转手牌，攒下本钱的手艺人盘下做前店后坊；{living_diff}",
+      "func": "开张"
+    },
+    "brief_cue": "写盘下旧屋、挂木牌、前店后坊与年根拢账的细节，呈现手艺人自立门户头一年的辛劳与盼头"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "persx_midlife_consignment_trade",
+    "category": "personal",
+    "legal_domain": "other",
+    "legal_mode": "mediated",
+    "title": "酱菜装坛托货郎代卖，换些油盐",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [50, 90],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": ["family", "home"],
+    "asset_context": ["small_savings"],
+    "family_context": ["any"],
+    "requires": {"legal_status_in": ["free", "freed"]},
+    "variants": [],
+    "weight": {"base": 22},
+    "effects": {
+      "savings_mhc_delta": 0.2,
+      "add_tags": ["consignment_trade"],
+      "mark_note": "{year}年家里做惯的酱菜腌萝卜装了两坛，经{guardian}点头托货郎捎去集市代卖，换回油盐钱"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "家里做惯的酱菜、腌萝卜，挑出脆生生的装了两坛；经{guardian}点头，托走街的货郎捎到集市代卖。隔几日货郎回来，递上兑回的铜钱与空坛，说哪家媳妇尝了还要再买；这点进项不多，添油盐、买灯油却正好。",
+      "link": "{year}年走街货郎替人家捎带酱菜腌货，集上换回油盐钱；{living_diff}",
+      "func": "副业"
+    },
+    "brief_cue": "写酱菜装坛、托货郎捎去集市代卖与空坛换回铜钱的细节，呈现人家拿家常手艺贴补油盐的细水长流"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "persx_midlife_bookkeeping",
+    "category": "personal",
+    "legal_domain": "labor",
+    "legal_mode": "independent",
+    "title": "年过半百上簿记夜校，考出凭照",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [50, 64],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": ["wage_work"],
+    "work_context": ["wage", "office"],
+    "asset_context": ["small_savings"],
+    "family_context": ["any"],
+    "requires": {"legal_status_in": ["free", "freed"], "min_literacy": 25},
+    "variants": [],
+    "weight": {
+      "base": 18,
+      "modifiers": [
+        {"cond": "is_literate", "mul": 1.2}
+      ]
+    },
+    "effects": {
+      "set_work_status": "wage",
+      "set_role_kind": "clerk",
+      "savings_mhc_delta": -0.3,
+      "sol_perm_delta": 0.2,
+      "add_tags": ["bookkeeping_cert"],
+      "mark_note": "{year}年年过半百进簿记夜校，头一回没考过，第二回考出凭照，受聘商行管进出货流水"
+    },
+    "node_template": {
+      "role": "账房先生",
+      "event": "年过半百又进了簿记夜校：新式账簿分借贷两栏，比旧式流水难学，头一回考没过，第二回才把凭照拿到手。商行正缺会记账的，让{age}岁的新账房管起进出货的流水，月薪按时发，桌角添了一副新算盘。头一天对账，把上月错记的一笔找了出来，掌柜当场添了半吊钱。",
+      "link": "{year}年商行改用新式账簿，簿记夜校里考出凭照的熟手被请去管账；{living_diff}",
+      "func": "簿记"
+    },
+    "brief_cue": "写簿记夜校借贷两栏的账簿与两回考试才拿凭照的经过，呈现半百之年重当学生、受聘管账的吃力与认真"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "persx_elder_family_chronicle",
+    "category": "personal",
+    "legal_domain": "education",
+    "legal_mode": "universal",
+    "title": "把旧事讲给晚辈，订成一本家史",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [65, 90],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": ["retired", "home"],
+    "asset_context": ["any"],
+    "family_context": ["any"],
+    "requires": {},
+    "variants": [],
+    "weight": {"base": 26},
+    "effects": {
+      "savings_mhc_delta": -0.1,
+      "add_tags": ["family_chronicle"],
+      "mark_note": "{year}年翻开旧木匣，把迁居、借米、添锅的旧事讲给晚辈听，一句句记下，订成一本家史"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "家里的旧木匣翻出来：发黄的庚帖、磨亮的铜钱、几封旧信。{age}岁这年，晚辈围坐着把老人讲的家史一句句记在本子上：祖上从哪里搬来、哪年借过谁家的米、哪年添了第一口铁锅。讲到难处，老人停一停，又把后来怎么撑过去说清楚；本子订成厚厚一册，压在匣底。",
+      "link": "{year}年冬闲夜长，家里晚辈把老人讲的家史记录成册；{living_diff}",
+      "func": "家史"
+    },
+    "brief_cue": "写翻旧木匣、口述迁居与借米旧事、晚辈逐句记下的场景，呈现老人把一家人的来处交到下一代手里"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "persx_elder_kitchen_garden",
+    "category": "personal",
+    "legal_domain": "other",
+    "legal_mode": "universal",
+    "title": "屋后开出一方菜畦，鸡蛋换油盐",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [65, 90],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": ["retired", "home"],
+    "asset_context": ["none"],
+    "family_context": ["any"],
+    "requires": {},
+    "variants": [],
+    "weight": {"base": 24},
+    "effects": {
+      "savings_mhc_delta": 0.15,
+      "add_tags": ["kitchen_garden"],
+      "mark_note": "{year}年屋后空地翻成菜畦，栽葱种蒜、墙根搭豆角，鸡蛋攒够一篮换油盐，吃不完的分给邻家"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "屋后那块空地翻了土，栽上葱、蒜、小白菜，墙根搭一架豆角。清早浇水、傍晚捉虫，鸡蛋攒够一小篮就换油盐；吃不完的菜分给邻家，邻家蒸了糕也送一块过来。{age}岁这年，菜畦成了一天里最叫人惦记的去处。",
+      "link": "{year}年春上屋后空地被翻成菜畦，早起浇水、傍晚捉虫成了日课；{living_diff}",
+      "func": "菜畦"
+    },
+    "brief_cue": "写翻土栽葱、墙根豆角、鸡蛋换油盐与邻里互送菜糕的日常，呈现老人守着一方菜畦的踏实与热络"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "persx_elder_reading_group",
+    "category": "personal",
+    "legal_domain": "education",
+    "legal_mode": "mediated",
+    "title": "读报组里听新闻，也认得几个字",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [65, 90],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": ["retired", "home"],
+    "asset_context": ["none"],
+    "family_context": ["any"],
+    "requires": {"legal_status_in": ["free", "freed"]},
+    "variants": [],
+    "weight": {"base": 24},
+    "effects": {
+      "savings_mhc_delta": -0.05,
+      "add_tags": ["reading_group"],
+      "mark_note": "{year}年街口识字班添了读报组，经{guardian}点头，每晚搬张矮凳去听新闻，也认下几十个字"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "街口识字班新办了读报组，每晚拢一盆炭火，由识字的先生念报上的米价、船期与远近新闻。经{guardian}点头，{age}岁的老人每晚搬张矮凳去听；听多了，自己也认下几十个字，轮着念一小段时，声音慢些，却一句一句念得清楚。",
+      "link": "{year}年街口识字班添了读报组，炭火边每晚有人念报；{living_diff}",
+      "func": "读报"
+    },
+    "brief_cue": "写炭火边听报、认下几十个字到轮着念一段的细节，呈现老人晚年开始识字的认真与新鲜"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "persx_elder_craft_stall",
+    "category": "personal",
+    "legal_domain": "contract",
+    "legal_mode": "independent",
+    "title": "巷口支起手艺摊，老来添些零用",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [65, 90],
+    "once": true,
+    "priority": "normal",
+    "tone": "setback",
+    "capabilities": ["property", "contract"],
+    "work_context": ["self_employed", "retired"],
+    "asset_context": ["small_savings"],
+    "family_context": ["any"],
+    "requires": {"legal_status_in": ["free", "freed"]},
+    "variants": [],
+    "weight": {"base": 18},
+    "effects": {
+      "set_role_kind": "craftsman",
+      "set_work_status": "self_employed",
+      "savings_mhc_delta": 0.1,
+      "add_tags": ["elder_craft_stall"],
+      "mark_note": "{year}年眼力不比从前，只在巷口支一张小手艺桌，修伞缝补、配钥匙，按件收几文添些零用"
+    },
+    "node_template": {
+      "role": "手艺摊主",
+      "event": "眼力不比从前，远处细活接得少了；{age}岁这年，只在巷口支一张小桌，摆上锥子、针线、旧零件，替人修伞、缝补、配钥匙。摊子一周摆三四个上午，来了熟人便坐下说几句闲话；挣的钱不多，够买米、买油，也够添一包茶叶末。",
+      "link": "{year}年巷口空地上摆了张手艺桌，修伞缝补按件收几文；{living_diff}",
+      "func": "摆摊"
+    },
+    "brief_cue": "写巷口小桌、锥子针线与按件收几文的营生，呈现老人量力出摊、靠老手艺挣些零用并与熟人闲话的日常"
+  }
+]

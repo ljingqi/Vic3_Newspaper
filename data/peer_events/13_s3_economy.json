@@ -1,0 +1,983 @@
+[
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_stall_save_first",
+    "category": "economy",
+    "legal_domain": "finance",
+    "legal_mode": "independent",
+    "title": "月钱里攒出小摊本钱",
+    "chain_id": "C15",
+    "chain_stage": 1,
+    "severity": "light",
+    "age_range": [20, 32],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": ["wage_work", "finance"],
+    "work_context": ["wage", "shop"],
+    "asset_context": ["small_savings"],
+    "family_context": ["unmarried", "married"],
+    "requires": {
+      "tiers": ["lower", "middle"],
+      "legal_status_in": ["free", "freed"],
+      "work_status_in": ["wage"]
+    },
+    "variants": [],
+    "weight": {"base": 26},
+    "effects": {
+      "savings_mhc_delta": 0.6,
+      "mark_note": "{year}年把柜上工钱省下一份，攒出小摊本钱",
+      "schedule_chain": [
+        {
+          "next_event_id": "ecox_stall_first_mat",
+          "min_delay": 1,
+          "max_delay": 3,
+          "trigger_cond": "always",
+          "priority_bonus": 60
+        }
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "在布庄柜上帮工，月钱一发到手，先数出家用，再把余下的铜板与银角子用油纸包好，压在箱底旧衣下面。夜里就着油灯把攒下的数目记在纸角上，一年下来，薄薄一叠银钱终于有了支摊的底气。",
+      "link": "{year}年把零碎月钱攒成一笔小本钱；{living_diff}",
+      "func": "储蓄"
+    },
+    "brief_cue": "写清发月钱夜里就着油灯数铜板、把本钱分作三处压在箱底的动作，呈现靠工钱一点点攒出小摊本钱的踏实"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_stall_first_mat",
+    "category": "economy",
+    "legal_domain": "contract",
+    "legal_mode": "independent",
+    "title": "街口支起第一副小摊",
+    "chain_id": "C15",
+    "chain_stage": 2,
+    "severity": "medium",
+    "age_range": [21, 36],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": ["contract", "finance"],
+    "work_context": ["self_employed", "shop"],
+    "asset_context": ["shop", "small_savings"],
+    "family_context": ["unmarried", "married", "parent"],
+    "requires": {
+      "legal_status_in": ["free", "freed"]
+    },
+    "variants": [],
+    "weight": {"base": 24},
+    "effects": {
+      "savings_mhc_delta": -0.7,
+      "set_work_status": "self_employed",
+      "mark_note": "{year}年在街口租下摊板，支起第一副自家小摊",
+      "schedule_chain": [
+        {
+          "next_event_id": "ecox_stall_fire_loss",
+          "min_delay": 1,
+          "max_delay": 4,
+          "trigger_cond": "always",
+          "priority_bonus": 60
+        }
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "在城隍庙街口租下一副两丈长的摊板，先交押租，再按月给庙管交地租。头一天摆出针线、草纸与粗陶碗，支起蓝布遮阳，把攒了许久的本钱一枚枚换成货，做起自家的小买卖。",
+      "link": "{year}年在街口立下摊板租约；{living_diff}",
+      "func": "开摊"
+    },
+    "brief_cue": "写清清晨扛着摊板去街口占位、先交押租再一样样摆货的忙碌，呈现有契约在手的普通人第一次自立门户的喜与怯"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_stall_fire_loss",
+    "category": "economy",
+    "legal_domain": "other",
+    "legal_mode": "universal",
+    "title": "街口失火，摊棚烧成焦木",
+    "chain_id": "C15",
+    "chain_stage": 3,
+    "severity": "heavy",
+    "age_range": [23, 42],
+    "once": true,
+    "priority": "high",
+    "tone": "setback",
+    "capabilities": [],
+    "work_context": ["self_employed", "shop"],
+    "asset_context": ["shop", "small_savings"],
+    "family_context": ["unmarried", "married", "parent"],
+    "requires": {},
+    "variants": [],
+    "weight": {"base": 20},
+    "effects": {
+      "savings_mhc_delta": -0.8,
+      "sol_temp_delta": -0.6,
+      "temp_years": 2,
+      "set_work_status": "unemployed",
+      "mark_note": "{year}年街口失火，摊棚与存货烧成焦木",
+      "schedule_chain": [
+        {
+          "next_event_id": "ecox_stall_debt_rebuild",
+          "min_delay": 1,
+          "max_delay": 4,
+          "trigger_cond": "always",
+          "priority_bonus": 60
+        }
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "邻铺的油灯打翻在柴堆上，半夜风紧，半条街的摊棚接连烧着。抢出来的只有半袋铜钱和一口铁锅，摊板与没卖完的货都成了焦木；天亮后站在还冒烟的街口，才想起赊来的货账还没还清。",
+      "link": "{year}年街口一场大火，烧尽摊棚存货；{living_diff}",
+      "func": "失火"
+    },
+    "brief_cue": "写清半夜被锣声惊醒、抢出钱匣却只能眼看摊棚烧塌的场面，呈现小户人家一场火就赔掉一年心血的钝痛"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_stall_debt_rebuild",
+    "category": "economy",
+    "legal_domain": "finance",
+    "legal_mode": "independent",
+    "title": "立据告贷，重搭炉灶",
+    "chain_id": "C15",
+    "chain_stage": 4,
+    "severity": "medium",
+    "age_range": [25, 48],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": ["finance", "contract"],
+    "work_context": ["self_employed", "shop", "wage"],
+    "asset_context": ["finance", "small_savings", "shop"],
+    "family_context": ["unmarried", "married", "parent"],
+    "requires": {
+      "legal_status_in": ["free", "freed"]
+    },
+    "variants": [],
+    "weight": {"base": 22},
+    "effects": {
+      "savings_mhc_delta": -0.3,
+      "sol_temp_delta": -0.3,
+      "temp_years": 2,
+      "set_work_status": "self_employed",
+      "mark_note": "{year}年立据告贷，借邻家灶屋重做零活攒本钱",
+      "schedule_chain": [
+        {
+          "next_event_id": "ecox_stall_rise_again",
+          "min_delay": 2,
+          "max_delay": 5,
+          "trigger_cond": "always",
+          "priority_bonus": 60
+        }
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "向米行掌柜与两位亲戚各立下一张借据，言明分两年还清；又把没烧坏的铁锅、秤杆擦亮，借了邻家半间灶屋，先做熟食与修补的零活。每天收摊把铜板倒进瓦罐，欠账与进项都记在墙上的粉笔道里。",
+      "link": "{year}年立据告贷，借灶屋重做零活；{living_diff}",
+      "func": "重建"
+    },
+    "brief_cue": "写清在油灯下按手印立借据、把焦黑秤杆擦亮的细处，呈现失火后靠信用与零活一步步攒回本钱的韧性"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_stall_rise_again",
+    "category": "economy",
+    "legal_domain": "contract",
+    "legal_mode": "independent",
+    "title": "还清旧账，再挂摊招",
+    "chain_id": "C15",
+    "chain_stage": 5,
+    "severity": "medium",
+    "age_range": [27, 55],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": ["contract", "finance"],
+    "work_context": ["self_employed", "shop"],
+    "asset_context": ["shop", "small_savings"],
+    "family_context": ["unmarried", "married", "parent"],
+    "requires": {
+      "legal_status_in": ["free", "freed"]
+    },
+    "variants": [],
+    "weight": {"base": 20},
+    "effects": {
+      "savings_mhc_delta": 0.5,
+      "sol_temp_delta": 0.3,
+      "temp_years": 2,
+      "set_work_status": "self_employed",
+      "mark_note": "{year}年还清旧账，重开摊子挂起新布招",
+      "schedule_chain": []
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "两年零工与熟食摊的进项，终于把借据一笔笔勾销。还是城隍庙街口，这回换了一副结实的木摊板，蓝布新缝，招牌按自家姓氏写了字号；开张那日，街坊提着鸡蛋与青菜来捧场，炉上的热气又冒了起来。",
+      "link": "{year}年还清旧账重开摊子，街口又见自家布招；{living_diff}",
+      "func": "重张"
+    },
+    "brief_cue": "写清勾销最后一笔借据、重新漆好摊板挂上布招的仪式感，呈现小摊在灰烬里重新冒起热气的平常胜利"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_child_market_mat",
+    "category": "economy",
+    "legal_domain": "labor",
+    "legal_mode": "universal",
+    "title": "赶集日替家里看摊",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [7, 13],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": ["child", "family", "shop"],
+    "asset_context": ["shop", "small_savings"],
+    "family_context": ["child", "parent"],
+    "requires": {
+      "tiers": ["lower", "middle"]
+    },
+    "variants": [],
+    "weight": {"base": 24},
+    "effects": {
+      "savings_mhc_delta": 0.15,
+      "mark_note": "{year}年跟着家里人赶集看摊，学会认秤记价"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "逢五赶集，天没亮就跟着家里人把菜蔬与草鞋挑到集口，铺一块旧席，按堆论价。收摊时把铜板按面值一串串穿好，记着哪样好卖、哪样剩得多；回家路上，怀里还揣着两块卖剩的麦饼。",
+      "link": "{year}年跟着家里赶集看摊，识得秤星与行情；{living_diff}",
+      "func": "看摊"
+    },
+    "brief_cue": "写清天未亮占摊位、蹲在旧席边按堆论价的集市气味与算盘声，呈现孩子在自家摊边学会认秤、记账的日常"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_child_pawn_errand",
+    "category": "economy",
+    "legal_domain": "finance",
+    "legal_mode": "mediated",
+    "title": "荒月跟母亲进当铺",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [10, 13],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": ["child", "family"],
+    "asset_context": ["small_savings"],
+    "family_context": ["child", "parent"],
+    "requires": {
+      "tiers": ["lower", "middle"],
+      "legal_status_in": ["free", "freed", "serf"]
+    },
+    "variants": [],
+    "weight": {"base": 22},
+    "effects": {
+      "savings_mhc_delta": -0.3,
+      "sol_temp_delta": -0.2,
+      "temp_years": 1,
+      "mark_note": "{year}年荒月随母亲进当铺，典当棉衣银饰换米"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "青黄不接的月份，家里米缸见了底。母亲把陪嫁的银耳挖与一件旧棉袄包进包袱，带着{age}岁的孩子走进当铺；柜台高过头顶，当票上的字由掌柜念一遍，换回几百文钱，先籴回半袋米。",
+      "link": "{year}年春荒米贵，家中典当旧物换粮；{living_diff}",
+      "func": "典当"
+    },
+    "brief_cue": "写清当铺高柜台、当票上被念出的字与半袋米的分量，呈现荒月里一家人典当度日的无奈与互相照应"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_child_shop_errand",
+    "category": "economy",
+    "legal_domain": "labor",
+    "legal_mode": "mediated",
+    "title": "在姑父铺里帮着添货",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [9, 13],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": ["child", "family", "shop"],
+    "asset_context": ["small_savings"],
+    "family_context": ["child", "parent"],
+    "requires": {
+      "tiers": ["lower", "middle"],
+      "legal_status_in": ["free", "freed"]
+    },
+    "variants": [],
+    "weight": {"base": 22},
+    "effects": {
+      "savings_mhc_delta": 0.15,
+      "mark_note": "{year}年闲时在姑父铺里添货收摊，认得秤星与赊账"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "{guardian}托姑父在油盐铺里留个位置，闲时去帮着添货、收摊，管一顿晌午饭，年节给几十文压岁钱。姑父教认秤星，也教把赊账记在粉板上；收摊时，把撒落的盐粒扫回缸里，把空油篓码齐。",
+      "link": "{year}年铺里添了个小帮手；{living_diff}",
+      "func": "帮工"
+    },
+    "brief_cue": "写清油盐铺里添货、扫盐粒、在粉板上记赊账的琐碎，呈现孩子经由亲戚照应第一次接触铺面生意的暖意"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_teen_apprentice_terms",
+    "category": "economy",
+    "legal_domain": "labor",
+    "legal_mode": "mediated",
+    "title": "托人作保进布庄当学徒",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [14, 17],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": ["family", "shop", "wage"],
+    "asset_context": ["small_savings"],
+    "family_context": ["child", "parent", "unmarried"],
+    "requires": {
+      "tiers": ["lower", "middle"],
+      "legal_status_in": ["free", "freed"]
+    },
+    "variants": [],
+    "weight": {"base": 24},
+    "effects": {
+      "savings_mhc_delta": 0.2,
+      "mark_note": "{year}年由长辈作保立字据，进布庄当学徒"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "布庄招学徒，{guardian}备了两封点心托人说情，在字据上按了手印：三年包吃住，年节给几百文零用，满师后工钱另议。头一年只在柜后理布头、扫柜台，闲时看师兄量布算账，晚上把当天认得的字记在手心。",
+      "link": "{year}年布庄收学徒，家中托人说情立下字据；{living_diff}",
+      "func": "学徒"
+    },
+    "brief_cue": "写清长辈备点心托人、在学徒字据上按手印的场景，呈现少年在铺后理布头、学量布的学徒日常与家里托举"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_teen_delivery_wage",
+    "category": "economy",
+    "legal_domain": "labor",
+    "legal_mode": "independent",
+    "title": "货栈跑腿按趟领工钱",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [15, 17],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": ["wage_work"],
+    "work_context": ["wage", "shop"],
+    "asset_context": ["small_savings"],
+    "family_context": ["child", "parent", "unmarried"],
+    "requires": {
+      "tiers": ["lower", "middle"],
+      "legal_status_in": ["free", "freed"]
+    },
+    "variants": [],
+    "weight": {"base": 24},
+    "effects": {
+      "savings_mhc_delta": 0.4,
+      "set_work_status": "wage",
+      "mark_note": "{year}年在码头货栈跑腿送货，按趟领到工钱"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "十五岁开外，在码头货栈领了块木牌，替客商跑腿送布包与药匣。送一趟记一趟，日头落山到账房按趟结铜板；留出午饭钱，余下的交给家里添米，自己攒下的一小串用红绳系着挂在裤腰上。",
+      "link": "{year}年货栈缺跑腿的短工，按趟计钱；{living_diff}",
+      "func": "跑腿"
+    },
+    "brief_cue": "写清腰间木牌、货栈账房按趟点铜板的动作，呈现少年凭脚力挣下第一份工钱并贴补家用的劲头"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_teen_home_handicraft",
+    "category": "economy",
+    "legal_domain": "labor",
+    "legal_mode": "mediated",
+    "title": "堂屋里糊纸盒贴补家用",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [14, 17],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": ["family", "home"],
+    "asset_context": ["small_savings"],
+    "family_context": ["child", "parent", "unmarried"],
+    "requires": {
+      "tiers": ["lower", "middle"],
+      "legal_status_in": ["free", "freed", "serf"]
+    },
+    "variants": [],
+    "weight": {"base": 22},
+    "effects": {
+      "savings_mhc_delta": 0.2,
+      "mark_note": "{year}年在家糊纸盒编草鞋，交货贴补家用"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "家里从杂货铺接了些糊纸盒、编草鞋的零活，白天跟着家里人在堂屋刷浆、摺纸、搓草绳，傍晚由长辈挑去铺里交货。月底结回几百文，添了一床棉被，余下的留给弟妹添冬衣。",
+      "link": "{year}年家中接糊纸盒编草鞋的零活；{living_diff}",
+      "func": "副业"
+    },
+    "brief_cue": "写清堂屋桌上浆糊味、草绳屑和傍晚挑担交货的细节，呈现少年在家庭副业里出力气、帮家里添衣被的分工"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_teen_grain_price",
+    "category": "economy",
+    "legal_domain": "other",
+    "legal_mode": "universal",
+    "title": "米价抬头，干饭改稀粥",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [14, 17],
+    "once": true,
+    "priority": "normal",
+    "tone": "setback",
+    "capabilities": [],
+    "work_context": ["any", "family"],
+    "asset_context": ["small_savings"],
+    "family_context": ["child", "parent", "unmarried"],
+    "requires": {
+      "tiers": ["lower", "middle"],
+      "macro": {"min_inflation": 4.0}
+    },
+    "variants": [],
+    "weight": {
+      "base": 22,
+      "modifiers": [
+        {"cond": "inflation >= 10", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "savings_mhc_delta": -0.2,
+      "sol_temp_delta": -0.4,
+      "temp_years": 1,
+      "mark_note": "{year}年粮价随通胀抬头，家中干饭改稀粥"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "粮行的牌价较上年涨了{inflation_text}，一斗米贵出几十文。家里把干饭换成稀粥，掺上麸皮与野菜，灶上省下的口粮装进瓦罐，预备青黄不接时再动。",
+      "link": "{year}年市面通胀{inflation_text}，粮价跟着抬头；{living_diff}",
+      "func": "物价"
+    },
+    "brief_cue": "写清粮行牌价、米斗刮平与灶上稀粥掺麸皮的细节，呈现通胀落到少年饭碗里的分量"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_youth_shop_clerk",
+    "category": "economy",
+    "legal_domain": "labor",
+    "legal_mode": "independent",
+    "title": "在布店站柜领第一份月钱",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [18, 24],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": ["wage_work"],
+    "work_context": ["wage", "shop"],
+    "asset_context": ["small_savings"],
+    "family_context": ["unmarried", "married"],
+    "requires": {
+      "tiers": ["lower", "middle"],
+      "legal_status_in": ["free", "freed"]
+    },
+    "variants": [],
+    "weight": {
+      "base": 24,
+      "modifiers": [
+        {"cond": "is_literate", "mul": 1.2}
+      ]
+    },
+    "effects": {
+      "savings_mhc_delta": 0.5,
+      "set_work_status": "wage",
+      "mark_note": "{year}年出师后在布店站柜，按月领到工钱"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "满师后在布店站柜，量布、算账、招呼客人。月钱按季调整，年底还有花红；头一回把工钱自己收着，先给家里扯了两身布，余下的放进瓦罐，盘算着往后是继续站柜还是学裁衣。",
+      "link": "{year}年布店添了站柜伙计；{living_diff}",
+      "func": "站柜"
+    },
+    "brief_cue": "写清站在柜台后量布算账、收工后把月钱包好带回家的细节，呈现青年靠手艺与识字吃上安稳工饭的踏实"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_youth_money_house",
+    "category": "economy",
+    "legal_domain": "finance",
+    "legal_mode": "independent",
+    "title": "街坊钱会里占下一股",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [20, 28],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": ["finance", "contract"],
+    "work_context": ["wage", "self_employed", "home"],
+    "asset_context": ["small_savings", "finance"],
+    "family_context": ["unmarried", "married"],
+    "requires": {
+      "tiers": ["lower", "middle"],
+      "legal_status_in": ["free", "freed"],
+      "min_savings_mhc": 0.4
+    },
+    "variants": [],
+    "weight": {"base": 20},
+    "effects": {
+      "savings_mhc_delta": 0.4,
+      "mark_note": "{year}年在街坊钱会里占下一股，按月存本钱"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "街坊十二户结成一个钱会，每月各出五百文，抽签轮着支用。会簿上按了各家的印，头一回以自己的名义占下一股，盘算着轮到本钱时添一架织机，接些成衣零活。",
+      "link": "{year}年街坊合起钱会，按月轮本；{living_diff}",
+      "func": "钱会"
+    },
+    "brief_cue": "写清在会簿上按印、抽签轮本与十二户凑钱的规矩，呈现普通人家靠小额钱会攒出添置工具本钱的门道"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_widow_shop_title",
+    "category": "economy",
+    "legal_domain": "property",
+    "legal_mode": "independent",
+    "title": "亡夫铺面改立自己名下",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [28, 45],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": ["property", "contract"],
+    "work_context": ["self_employed", "shop"],
+    "asset_context": ["shop", "property", "small_savings"],
+    "family_context": ["widowed"],
+    "requires": {
+      "gender": ["female"],
+      "marital_status_in": ["widowed"],
+      "legal_status_in": ["free", "freed"],
+      "women_law_in": ["law_women_own_property", "law_women_in_the_workplace", "law_womens_suffrage"],
+      "tiers": ["lower", "middle"]
+    },
+    "variants": [],
+    "weight": {"base": 18},
+    "effects": {
+      "savings_mhc_delta": 0.3,
+      "set_work_status": "self_employed",
+      "mark_note": "{year}年把亡夫留下的铺面立契到自己名下，独力经营"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "亡夫走后，那间临街的杂货铺一直由她守着。开春请来铺保与代书，把旧契重新立过：税册、门牌一并改在自己名下。头一天以自己名义进货、赊账，算盘珠子拨得比从前更仔细。",
+      "link": "{year}年铺契改立自己名下，独自撑起门面；{living_diff}",
+      "func": "立契"
+    },
+    "brief_cue": "写清请铺保与代书重立契纸、把税册门牌改名的场面，呈现妇女获得财产权后以自己名义立契、理账、进货的郑重与底气"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_adult_street_levy",
+    "category": "economy",
+    "legal_domain": "other",
+    "legal_mode": "mediated",
+    "title": "修街捐按门头摊派",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [25, 40],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": ["any", "family"],
+    "asset_context": ["home", "small_savings"],
+    "family_context": ["unmarried", "married", "widowed", "has_children"],
+    "requires": {
+      "tiers": ["lower", "middle"]
+    },
+    "variants": [],
+    "weight": {"base": 22},
+    "effects": {
+      "savings_mhc_delta": -0.3,
+      "sol_temp_delta": -0.2,
+      "temp_years": 1,
+      "mark_note": "{year}年街坊修路派捐，家中按门头摊出几百文"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "街口要翻修石板路，街坊主事人与各户议定按门头与人口派捐。{guardian}去公所听了章程，回来把该摊的几百文记在墙上；柴米钱里先扣出这一笔，余下的再盘算买油买盐。",
+      "link": "{year}年街面翻修，按门头摊派捐钱；{living_diff}",
+      "func": "摊捐"
+    },
+    "brief_cue": "写清公所里议定捐额、回家把数目记在墙上的场面，呈现小户人家在公共摊派前盘算柴米钱的仔细"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_adult_buy_small_house",
+    "category": "economy",
+    "legal_domain": "property",
+    "legal_mode": "independent",
+    "title": "攒够钱买下两间旧瓦屋",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [28, 42],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": ["property", "finance"],
+    "work_context": ["wage", "self_employed", "home"],
+    "asset_context": ["home", "property", "small_savings"],
+    "family_context": ["unmarried", "married", "has_children"],
+    "requires": {
+      "tiers": ["lower", "middle"],
+      "legal_status_in": ["free", "freed"],
+      "min_savings_mhc": 1.8
+    },
+    "variants": [],
+    "weight": {
+      "base": 18,
+      "modifiers": [
+        {"cond": "savings_mhc >= 2.5", "mul": 1.4}
+      ]
+    },
+    "effects": {
+      "savings_mhc_delta": -1.5,
+      "home_tenure_set": "owned_small",
+      "mark_note": "{year}年用积蓄买下城郊两间旧瓦屋，屋契写了自己名字"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "看了大半年，终于在城郊买下两间旧瓦屋：墙根潮气重，梁上有一处漏雨，胜在屋契落的是自己的名字，门前还能圈出一小块菜地。搬家那天，把旧门板擦洗干净，先安好灶台。",
+      "link": "{year}年攒够屋价，在城郊置下两间旧瓦屋；{living_diff}",
+      "func": "置屋"
+    },
+    "brief_cue": "写清看屋、点屋契、擦旧门板与安灶台的细处，呈现普通人靠多年积蓄置下一处漏雨旧屋的安心与精打细算"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_adult_home_theft",
+    "category": "economy",
+    "legal_domain": "other",
+    "legal_mode": "universal",
+    "title": "夜里遭贼，床底钱匣被摸走",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [35, 52],
+    "once": true,
+    "priority": "high",
+    "tone": "setback",
+    "capabilities": [],
+    "work_context": ["any", "home"],
+    "asset_context": ["home", "small_savings"],
+    "family_context": ["any"],
+    "requires": {
+      "tiers": ["lower", "middle"]
+    },
+    "variants": [],
+    "weight": {"base": 22},
+    "effects": {
+      "savings_mhc_delta": -0.9,
+      "sol_temp_delta": -0.4,
+      "temp_years": 1,
+      "mark_note": "{year}年夜里遭贼，床底钱匣与两匹细布被窃"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "入秋夜里，院墙根被掏了个洞，压着床脚的钱匣与两匹细布被摸走。天亮报了官，差役在巷口问了几户，只记下一纸失单；家里把余下的铜板重新数了一遍，紧着给门窗加了横木。",
+      "link": "{year}年巷中夜盗频发，家中失窃；{living_diff}",
+      "func": "失窃"
+    },
+    "brief_cue": "写清墙根新洞、空了的钱匣和报官后只回来的失单，呈现攒下的余钱一夜失窃后重新上紧门窗的谨慎与心疼"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_adult_lend_neighbor",
+    "category": "economy",
+    "legal_domain": "finance",
+    "legal_mode": "independent",
+    "title": "立据匀钱，借给邻家小子",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [35, 52],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": ["finance", "contract"],
+    "work_context": ["wage", "self_employed", "home"],
+    "asset_context": ["finance", "small_savings"],
+    "family_context": ["unmarried", "married", "has_children"],
+    "requires": {
+      "tiers": ["lower", "middle"],
+      "legal_status_in": ["free", "freed"],
+      "min_savings_mhc": 1.0
+    },
+    "variants": [],
+    "weight": {"base": 18},
+    "effects": {
+      "savings_mhc_delta": -0.4,
+      "mark_note": "{year}年立据匀出几块银元，借给邻家小子作摊本"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "邻家小子要支个馄饨摊，短了几块银元的本钱，上门来求。看过他平日为人，请账房写了一张借据，言明半年归还、按月二分利，钱从自家本钱里匀出；借据收在箱底，家里也跟着紧了一阵。",
+      "link": "{year}年邻家小子支摊缺本，立据来借；{living_diff}",
+      "func": "借贷"
+    },
+    "brief_cue": "写清在灯下看借据、按手印与匀出本钱时掂量的神色，呈现普通人既想帮邻人又要顾住自家米缸的谨慎"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_male_guild_warden",
+    "category": "economy",
+    "legal_domain": "contract",
+    "legal_mode": "male_or_institution",
+    "title": "被推举为行会董事",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [35, 55],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": ["contract", "property"],
+    "work_context": ["self_employed", "shop", "office"],
+    "asset_context": ["shop", "small_savings"],
+    "family_context": ["married", "has_children"],
+    "requires": {
+      "gender": ["male"],
+      "legal_status_in": ["free", "freed"],
+      "tiers": ["middle", "upper"],
+      "pop_type_in": ["shopkeepers", "machinists"]
+    },
+    "variants": [],
+    "weight": {"base": 16},
+    "effects": {
+      "savings_mhc_delta": 0.2,
+      "sol_perm_delta": 0.2,
+      "mark_note": "{year}年被同行推举为行会董事，掌管公秤与行规"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "同行三十余户推举他做行会董事，管着街口公秤的校验、行规的议定与摊捐的分派。每月朔望，各铺主事人带着账本到会馆议事；他把新校的秤砣摆上桌，当众验过，再议来年的进货与工价。",
+      "link": "{year}年行会改选董事，公秤与行规交到他手上；{living_diff}",
+      "func": "行会"
+    },
+    "brief_cue": "写清会馆里当众验秤、摊开账本议行规与工价的场面，呈现男性店主在行会里担起公断责任的分量"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_adult_debt_bonded_parent",
+    "category": "economy",
+    "legal_domain": "labor",
+    "legal_mode": "mediated",
+    "title": "父辈抵债，儿女自由帮工",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [35, 49],
+    "once": true,
+    "priority": "high",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": ["wage", "family", "home"],
+    "asset_context": ["none"],
+    "family_context": ["parent", "unmarried", "married"],
+    "requires": {
+      "household_debt_bonded": true,
+      "tiers": ["lower", "middle"]
+    },
+    "variants": [],
+    "weight": {"base": 16},
+    "effects": {
+      "savings_mhc_delta": -0.3,
+      "sol_temp_delta": -0.2,
+      "temp_years": 2,
+      "mark_note": "{year}年父亲仍以劳役抵债，儿女自由身，按月送口粮到磨坊"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "父亲当年为修屋借下的债，利滚利抵成了劳役，在债主家的磨坊里做到第五个年头。在册的只有父亲一人，儿女都是自由身，能在外头帮工挣钱；只是每月要把口粮与工钱匀出一份，送到磨坊的偏屋去。",
+      "link": "{year}年父亲以劳役抵债，儿女自由帮工贴补；{living_diff}",
+      "func": "债役"
+    },
+    "brief_cue": "写清磨坊里父亲推磨的背影与每月送口粮的包袱，呈现债务劳役只及负债本人、儿女仍为自由身却要分担家计的现实"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_adult_serf_rent",
+    "category": "economy",
+    "legal_domain": "labor",
+    "legal_mode": "mediated",
+    "title": "秋收后庄头按册核租",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [50, 64],
+    "once": true,
+    "priority": "high",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": ["field", "family", "bonded"],
+    "asset_context": ["land", "small_savings"],
+    "family_context": ["married", "has_children"],
+    "requires": {
+      "legal_status_in": ["serf"],
+      "tiers": ["lower", "middle"]
+    },
+    "variants": [],
+    "weight": {"base": 14},
+    "effects": {
+      "savings_mhc_delta": -0.2,
+      "sol_temp_delta": -0.4,
+      "temp_years": 2,
+      "mark_note": "{year}年秋收后庄头按册核租，一季谷子先交了庄田租"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "秋收后庄头把租册摊在打谷场上，按户核租：先缴庄田的谷子，再留自家的口粮。一家老小把簸箕里的谷子筛了又筛，瘪谷留给自己，成实的装进庄上的麻袋；忙到掌灯，才把来年的种子从口粮里分出来。",
+      "link": "{year}年庄头按册核租，庄田租先于口粮；{living_diff}",
+      "func": "庄租"
+    },
+    "brief_cue": "写清打谷场上摊开租册、筛谷交租与瘪谷留自家吃的场面，呈现农奴附着田土、按庄田劳役交租的沉重与精打细算"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_male_grain_pingtiao",
+    "category": "economy",
+    "legal_domain": "contract",
+    "legal_mode": "male_or_institution",
+    "title": "受商会委托承办官仓平粜",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [50, 64],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": ["contract", "finance"],
+    "work_context": ["wage", "shop", "office"],
+    "asset_context": ["shop", "small_savings"],
+    "family_context": ["married", "has_children"],
+    "requires": {
+      "gender": ["male"],
+      "legal_status_in": ["free", "freed"],
+      "tiers": ["middle", "upper"],
+      "pop_type_in": ["shopkeepers", "capitalists", "clerks"]
+    },
+    "variants": [],
+    "weight": {
+      "base": 14,
+      "modifiers": [
+        {"cond": "has_harvest_disaster", "mul": 1.5}
+      ]
+    },
+    "effects": {
+      "savings_mhc_delta": 0.2,
+      "mark_note": "{year}年受商会委托承办官仓平粜，按官价出米记账"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "青黄不接，官仓开平粜，商会推他承办：按官定牌价出米，逐日登记粜出的斗数，月底与仓书对账。铺前支起长桌，买米的街坊排到巷尾，他一边看秤一边唱数，把多出的零头记在账页边角；自家的米铺也跟着这个价走。",
+      "link": "{year}年官仓平粜，商会推他承办出米；{living_diff}",
+      "func": "平粜"
+    },
+    "brief_cue": "写清官仓平粜时铺前长桌、看秤唱数与月底对账的忙乱，呈现男性商人受商会之托在粮价抬头时按官价出米的担当"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "ecox_elder_annuity",
+    "category": "economy",
+    "legal_domain": "finance",
+    "legal_mode": "independent",
+    "title": "把养老钱存进钱庄生息",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [65, 90],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": ["finance"],
+    "work_context": ["retired", "home"],
+    "asset_context": ["finance", "small_savings"],
+    "family_context": ["any"],
+    "requires": {
+      "legal_status_in": ["free", "freed"],
+      "min_savings_mhc": 1.0
+    },
+    "variants": [],
+    "weight": {
+      "base": 18,
+      "modifiers": [
+        {"cond": "savings_mhc >= 2.0", "mul": 1.3}
+      ]
+    },
+    "effects": {
+      "savings_mhc_delta": 0.2,
+      "sol_temp_delta": 0.2,
+      "temp_years": 2,
+      "mark_note": "{year}年把半生积蓄存入钱庄，立折按月取息养老"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "年过六十五，手脚渐渐慢下来，把攒了半辈子的银钱送到城里钱庄，立一份按月取息的存单。掌柜写明本银与息钱，每月到柜上支取，够籴米、买炭与抓几帖药；余下的仍存在柜上，以备来年。",
+      "link": "{year}年把半生积蓄存进钱庄，按月取息养老；{living_diff}",
+      "func": "养老"
+    },
+    "brief_cue": "写清在钱庄柜前数银元、接过写明本息存单的细处，呈现老人把半生积蓄换成每月米炭药钱的稳妥盘算"
+  }
+]

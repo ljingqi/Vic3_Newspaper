@@ -6,18 +6,29 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "medium",
-    "age_range": [20, 29],
+    "age_range": [
+      20,
+      29
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
       "married": false,
-      "tags_none": ["conscripted"]
+      "tags_none": [
+        "conscripted"
+      ]
     },
     "weight": {
       "base": 36,
       "modifiers": [
-        {"cond": "age >= 22", "mul": 1.5},
-        {"cond": "age >= 25", "mul": 1.4}
+        {
+          "cond": "age >= 22",
+          "mul": 1.5
+        },
+        {
+          "cond": "age >= 25",
+          "mul": 1.4
+        }
       ]
     },
     "effects": {
@@ -30,7 +41,23 @@
       "link": "{year}年全国人口出生率{birth_rate_text}；{living_diff}",
       "func": "家庭变故"
     },
-    "brief_cue": "写清简朴婚席与新起炉灶的烟火气，体现两代人交接家计的踏实节点"
+    "brief_cue": "写清简朴婚席与新起炉灶的烟火气，体现两代人交接家计的踏实节点",
+    "legal_mode": "mediated",
+    "capabilities": [],
+    "legal_domain": "family",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "neutral",
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "unmarried"
+    ]
   },
   {
     "id": "fam_wartime_hasty_marriage",
@@ -39,7 +66,10 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "medium",
-    "age_range": [19, 32],
+    "age_range": [
+      19,
+      32
+    ],
     "once": true,
     "priority": "high",
     "requires": {
@@ -51,7 +81,10 @@
     "weight": {
       "base": 30,
       "modifiers": [
-        {"cond": "tag_present:conscripted", "mul": 1.6}
+        {
+          "cond": "tag_present:conscripted",
+          "mul": 1.6
+        }
       ]
     },
     "effects": {
@@ -64,7 +97,23 @@
       "link": "{war_summary}；{living_diff}",
       "func": "家庭变故"
     },
-    "brief_cue": "写清战时简陋匆促的婚礼细节，突出乱世中相依为命的克制情意"
+    "brief_cue": "写清战时简陋匆促的婚礼细节，突出乱世中相依为命的克制情意",
+    "legal_mode": "mediated",
+    "capabilities": [],
+    "legal_domain": "family",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "neutral",
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "unmarried"
+    ]
   },
   {
     "id": "fam_delayed_marriage",
@@ -73,7 +122,10 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "light",
-    "age_range": [28, 37],
+    "age_range": [
+      28,
+      37
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
@@ -82,9 +134,18 @@
     "weight": {
       "base": 40,
       "modifiers": [
-        {"cond": "age >= 30", "mul": 1.6},
-        {"cond": "tag_present:bankrupt_hit", "mul": 1.4},
-        {"cond": "tag_present:repatriated", "mul": 1.4}
+        {
+          "cond": "age >= 30",
+          "mul": 1.6
+        },
+        {
+          "cond": "tag_present:bankrupt_hit",
+          "mul": 1.4
+        },
+        {
+          "cond": "tag_present:repatriated",
+          "mul": 1.4
+        }
       ]
     },
     "effects": {
@@ -97,7 +158,23 @@
       "link": "{year}年民生起伏牵动婚龄；{living_diff}",
       "func": "家庭变故"
     },
-    "brief_cue": "写清年过而立终于安顿成家的沉静心绪，呼应早年奔波与晚婚的现实缘由"
+    "brief_cue": "写清年过而立终于安顿成家的沉静心绪，呼应早年奔波与晚婚的现实缘由",
+    "legal_mode": "mediated",
+    "capabilities": [],
+    "legal_domain": "family",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "neutral",
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "unmarried"
+    ]
   },
   {
     "id": "fam_first_child",
@@ -106,7 +183,10 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "light",
-    "age_range": [21, 39],
+    "age_range": [
+      21,
+      39
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
@@ -116,7 +196,10 @@
     "weight": {
       "base": 42,
       "modifiers": [
-        {"cond": "age >= 24", "mul": 1.4}
+        {
+          "cond": "age >= 24",
+          "mul": 1.4
+        }
       ]
     },
     "effects": {
@@ -129,7 +212,23 @@
       "link": "{year}年全国人口出生率{birth_rate_text}；{living_diff}",
       "func": "家庭变故"
     },
-    "brief_cue": "用襁褓、熬米汤与添碗筷的日常细节写清初为人父母的欣喜与肩头重担"
+    "brief_cue": "用襁褓、熬米汤与添碗筷的日常细节写清初为人父母的欣喜与肩头重担",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "family",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "neutral",
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "married"
+    ]
   },
   {
     "id": "fam_child_mortality",
@@ -138,7 +237,10 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "heavy",
-    "age_range": [22, 46],
+    "age_range": [
+      22,
+      46
+    ],
     "once": true,
     "priority": "high",
     "requires": {
@@ -150,9 +252,18 @@
     "weight": {
       "base": 24,
       "modifiers": [
-        {"cond": "epidemic_active", "mul": 2.0},
-        {"cond": "death_rate >= 3.0", "mul": 1.7},
-        {"cond": "sol <= 9", "mul": 1.4}
+        {
+          "cond": "epidemic_active",
+          "mul": 2.0
+        },
+        {
+          "cond": "death_rate >= 3.0",
+          "mul": 1.7
+        },
+        {
+          "cond": "sol <= 9",
+          "mul": 1.4
+        }
       ]
     },
     "effects": {
@@ -167,7 +278,23 @@
       "link": "{year}年全国死亡率达{death_rate_text}；{living_diff}",
       "func": "家庭变故"
     },
-    "brief_cue": "以克制白描写出痛失幼子后的静默悲恸，将旧时代的高幼夭率落在具体家庭的缺口上"
+    "brief_cue": "以克制白描写出痛失幼子后的静默悲恸，将旧时代的高幼夭率落在具体家庭的缺口上",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "family",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "married"
+    ]
   },
   {
     "id": "fam_parent_passing",
@@ -176,16 +303,28 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "medium",
-    "age_range": [17, 46],
+    "age_range": [
+      17,
+      46
+    ],
     "once": true,
     "priority": "normal",
     "requires": {},
     "weight": {
       "base": 22,
       "modifiers": [
-        {"cond": "epidemic_active", "mul": 1.6},
-        {"cond": "age >= 28", "mul": 1.4},
-        {"cond": "death_rate >= 2.5", "mul": 1.4}
+        {
+          "cond": "epidemic_active",
+          "mul": 1.6
+        },
+        {
+          "cond": "age >= 28",
+          "mul": 1.4
+        },
+        {
+          "cond": "death_rate >= 2.5",
+          "mul": 1.4
+        }
       ]
     },
     "effects": {
@@ -200,7 +339,23 @@
       "link": "{year}年全国死亡率{death_rate_text}；{living_diff}",
       "func": "家庭变故"
     },
-    "brief_cue": "写清送终丧事后的骤然长大，以及独自接过柴米账本的沉甸甸分量"
+    "brief_cue": "写清送终丧事后的骤然长大，以及独自接过柴米账本的沉甸甸分量",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "family",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "married"
+    ]
   },
   {
     "id": "fam_spouse_widowed",
@@ -209,7 +364,10 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "heavy",
-    "age_range": [26, 56],
+    "age_range": [
+      26,
+      56
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
@@ -218,14 +376,25 @@
     "weight": {
       "base": 16,
       "modifiers": [
-        {"cond": "epidemic_active", "mul": 1.9},
-        {"cond": "player_war_active", "mul": 1.6},
-        {"cond": "death_rate >= 2.6", "mul": 1.5}
+        {
+          "cond": "epidemic_active",
+          "mul": 1.9
+        },
+        {
+          "cond": "player_war_active",
+          "mul": 1.6
+        },
+        {
+          "cond": "death_rate >= 2.6",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
       "set_married": false,
-      "add_tags": ["widowed"],
+      "add_tags": [
+        "widowed"
+      ],
       "sol_perm_delta": -0.6,
       "sol_temp_delta": -0.9,
       "temp_years": 3,
@@ -237,7 +406,23 @@
       "link": "{year}年死亡率{death_rate_text}；{living_diff}",
       "func": "家庭变故"
     },
-    "brief_cue": "用空出的饭碗与深夜缝补的灯影克制地写出中年丧偶后的孤苦与硬撑"
+    "brief_cue": "用空出的饭碗与深夜缝补的灯影克制地写出中年丧偶后的孤苦与硬撑",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "family",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "married"
+    ]
   },
   {
     "id": "fam_remarry",
@@ -246,22 +431,32 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "light",
-    "age_range": [29, 58],
+    "age_range": [
+      29,
+      58
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
       "married": false,
-      "tags_all": ["widowed"]
+      "tags_all": [
+        "widowed"
+      ]
     },
     "weight": {
       "base": 32,
       "modifiers": [
-        {"cond": "age <= 48", "mul": 1.5}
+        {
+          "cond": "age <= 48",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
       "set_married": true,
-      "remove_tags": ["widowed"],
+      "remove_tags": [
+        "widowed"
+      ],
       "sol_perm_delta": 0.4,
       "mark_note": "{year}年为照料家计续弦合户，重得扶持"
     },
@@ -271,7 +466,23 @@
       "link": "{year}年市井家庭互助过活；{living_diff}",
       "func": "家庭变故"
     },
-    "brief_cue": "写清中年再组家庭时的务实相扶与淡然温情，呼应早年丧偶的孤寂岁月"
+    "brief_cue": "写清中年再组家庭时的务实相扶与淡然温情，呼应早年丧偶的孤寂岁月",
+    "legal_mode": "mediated",
+    "capabilities": [],
+    "legal_domain": "family",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "married"
+    ]
   },
   {
     "id": "fam_sibling_far_away",
@@ -280,7 +491,10 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "light",
-    "age_range": [14, 52],
+    "age_range": [
+      14,
+      52
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
@@ -291,7 +505,10 @@
     "weight": {
       "base": 22,
       "modifiers": [
-        {"cond": "tech_present:railways", "mul": 1.3}
+        {
+          "cond": "tech_present:railways",
+          "mul": 1.3
+        }
       ]
     },
     "effects": {},
@@ -301,7 +518,23 @@
       "link": "{year}年人口跨州流动渐繁；{living_diff}",
       "func": "家庭变故"
     },
-    "brief_cue": "通过手足远行与岁末薄薄一纸家信，写出大迁徙年代骨肉分散的绵长牵挂"
+    "brief_cue": "通过手足远行与岁末薄薄一纸家信，写出大迁徙年代骨肉分散的绵长牵挂",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "family",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "neutral",
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "unmarried"
+    ]
   },
   {
     "id": "fam_children_grown",
@@ -310,7 +543,10 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "light",
-    "age_range": [44, 74],
+    "age_range": [
+      44,
+      74
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
@@ -319,7 +555,10 @@
     "weight": {
       "base": 30,
       "modifiers": [
-        {"cond": "age >= 50", "mul": 1.6}
+        {
+          "cond": "age >= 50",
+          "mul": 1.6
+        }
       ]
     },
     "effects": {},
@@ -329,6 +568,22 @@
       "link": "{year}年代际更替、新辈自立；{living_diff}",
       "func": "家庭变故"
     },
-    "brief_cue": "用饭桌收去几副碗筷的安静画面，写出儿女自立后步入晚年的欣慰与空落"
+    "brief_cue": "用饭桌收去几副碗筷的安静画面，写出儿女自立后步入晚年的欣慰与空落",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "family",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "neutral",
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "married"
+    ]
   }
 ]

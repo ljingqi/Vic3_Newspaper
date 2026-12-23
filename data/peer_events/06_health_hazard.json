@@ -6,7 +6,10 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "heavy",
-    "age_range": [4, 75],
+    "age_range": [
+      4,
+      75
+    ],
     "once": true,
     "priority": "critical",
     "requires": {
@@ -17,8 +20,14 @@
     "weight": {
       "base": 48,
       "modifiers": [
-        {"cond": "death_rate >= 2.5", "mul": 1.6},
-        {"cond": "law_present:law_no_health_system", "mul": 1.4}
+        {
+          "cond": "death_rate >= 2.5",
+          "mul": 1.6
+        },
+        {
+          "cond": "law_present:law_no_health_system",
+          "mul": 1.4
+        }
       ]
     },
     "effects": {
@@ -32,7 +41,22 @@
       "link": "{year}年{disease_name}流行、死亡率{death_rate_text}；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清大疫期间高热煎熬、药煎满屋与病愈推门见到冷清街巷的劫后余生感"
+    "brief_cue": "写清大疫期间高热煎熬、药煎满屋与病愈推门见到冷清街巷的劫后余生感",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "health",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "health_epidemic_quarantine",
@@ -41,7 +65,10 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "medium",
-    "age_range": [12, 70],
+    "age_range": [
+      12,
+      70
+    ],
     "once": true,
     "priority": "high",
     "requires": {
@@ -52,7 +79,10 @@
     "weight": {
       "base": 34,
       "modifiers": [
-        {"cond": "urban_lv >= 10", "mul": 1.5}
+        {
+          "cond": "urban_lv >= 10",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
@@ -65,7 +95,22 @@
       "link": "{year}年{disease_name}防控封市；{living_diff}",
       "func": "压时代"
     },
-    "brief_cue": "写清疫期封街撒石灰、市肆闭户与手停口停之下盘算米缸余粮的焦灼"
+    "brief_cue": "写清疫期封街撒石灰、市肆闭户与手停口停之下盘算米缸余粮的焦灼",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "health",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "health_workplace_accident",
@@ -74,24 +119,52 @@
     "chain_id": "C10",
     "chain_stage": 1,
     "severity": "heavy",
-    "age_range": [16, 52],
+    "age_range": [
+      16,
+      52
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "tiers": ["lower"],
-      "health_none": ["work_scar", "missing_leg", "missing_arm"],
-      "tags_none": ["conscripted"]
+      "tiers": [
+        "lower"
+      ],
+      "health_none": [
+        "work_scar",
+        "missing_leg",
+        "missing_arm"
+      ],
+      "tags_none": [
+        "conscripted"
+      ],
+      "work_status_in": [
+        "wage"
+      ],
+      "capabilities_all": [
+        "wage_work"
+      ]
     },
     "weight": {
       "base": 22,
       "modifiers": [
-        {"cond": "hazard >= 2.0", "mul": 1.9},
-        {"cond": "law_present:law_no_workers_rights", "mul": 1.6},
-        {"cond": "law_present:law_worker_protections", "mul": 0.5}
+        {
+          "cond": "hazard >= 2.0",
+          "mul": 1.9
+        },
+        {
+          "cond": "law_present:law_no_workers_rights",
+          "mul": 1.6
+        },
+        {
+          "cond": "law_present:law_worker_protections",
+          "mul": 0.5
+        }
       ]
     },
     "effects": {
-      "add_health": ["work_scar"],
+      "add_health": [
+        "work_scar"
+      ],
       "sol_perm_delta": -0.7,
       "sol_temp_delta": -1.2,
       "temp_years": 2,
@@ -119,7 +192,24 @@
       "link": "{year}年工业高危作业频发；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清高危工场突遭砸伤的惊险瞬间、医药花费的沉重与伤后留下的永久身体印记"
+    "brief_cue": "写清高危工场突遭砸伤的惊险瞬间、医药花费的沉重与伤后留下的永久身体印记",
+    "legal_mode": "independent",
+    "capabilities": [
+      "wage_work"
+    ],
+    "legal_domain": "health",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "wage"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "health_pollution_lung",
@@ -128,25 +218,46 @@
     "chain_id": "C04",
     "chain_stage": 2,
     "severity": "heavy",
-    "age_range": [20, 62],
+    "age_range": [
+      20,
+      62
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "tags_all": ["urban_migrant"],
-      "health_none": ["chronic_lung"],
+      "tags_all": [
+        "urban_migrant"
+      ],
+      "health_none": [
+        "chronic_lung"
+      ],
       "macro": {
         "min_pollution": 15
-      }
+      },
+      "work_status_in": [
+        "wage"
+      ],
+      "capabilities_all": [
+        "wage_work"
+      ]
     },
     "weight": {
       "base": 36,
       "modifiers": [
-        {"cond": "pollution >= 25", "mul": 1.8},
-        {"cond": "pollution >= 40", "mul": 1.5}
+        {
+          "cond": "pollution >= 25",
+          "mul": 1.8
+        },
+        {
+          "cond": "pollution >= 40",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
-      "add_health": ["chronic_lung"],
+      "add_health": [
+        "chronic_lung"
+      ],
       "sol_perm_delta": -0.6,
       "mark_note": "{year}年久居烟尘工业城染上常年咳喘肺疾",
       "schedule_chain": [
@@ -172,7 +283,24 @@
       "link": "{year}年{cur_state}工业污染加剧；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清煤烟灰尘笼罩的厂区空气与冬夜咳喘声，把工业化的肉身代价落成持久的咳嗽细节"
+    "brief_cue": "写清煤烟灰尘笼罩的厂区空气与冬夜咳喘声，把工业化的肉身代价落成持久的咳嗽细节",
+    "legal_mode": "independent",
+    "capabilities": [
+      "wage_work"
+    ],
+    "legal_domain": "health",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "wage"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "health_modern_clinic",
@@ -181,17 +309,29 @@
     "chain_id": "C10",
     "chain_stage": 2,
     "severity": "light",
-    "age_range": [16, 72],
+    "age_range": [
+      16,
+      72
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "health_any": ["work_scar", "chronic_lung"]
+      "health_any": [
+        "work_scar",
+        "chronic_lung"
+      ]
     },
     "weight": {
       "base": 40,
       "modifiers": [
-        {"cond": "law_present:law_public_health_insurance", "mul": 1.8},
-        {"cond": "tech_present:pharmaceuticals", "mul": 1.5}
+        {
+          "cond": "law_present:law_public_health_insurance",
+          "mul": 1.8
+        },
+        {
+          "cond": "tech_present:pharmaceuticals",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
@@ -213,7 +353,22 @@
       "link": "{year}年近代医疗与卫生制度落地；{living_diff}",
       "func": "压时代"
     },
-    "brief_cue": "用消毒药水味、洁白纱布与新式诊室细节，对照近代医学进步对普通人生命的托举"
+    "brief_cue": "用消毒药水味、洁白纱布与新式诊室细节，对照近代医学进步对普通人生命的托举",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "health",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "health_vaccine_rollout",
@@ -222,19 +377,32 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "light",
-    "age_range": [4, 65],
+    "age_range": [
+      4,
+      65
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
       "macro": {
-        "any_techs": ["vaccination", "pharmaceuticals", "modern_nursing"]
+        "any_techs": [
+          "vaccination",
+          "pharmaceuticals",
+          "modern_nursing"
+        ]
       }
     },
     "weight": {
       "base": 24,
       "modifiers": [
-        {"cond": "law_present:law_public_health_insurance", "mul": 1.6},
-        {"cond": "epidemic_active", "mul": 1.5}
+        {
+          "cond": "law_present:law_public_health_insurance",
+          "mul": 1.6
+        },
+        {
+          "cond": "epidemic_active",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
@@ -246,7 +414,22 @@
       "link": "{year}年近代防疫技术推广；{living_diff}",
       "func": "生活切片"
     },
-    "brief_cue": "写清街口种痘棚前邻里排队的喧闹与臂上痘疤，用小物件记录公共卫生的普及"
+    "brief_cue": "写清街口种痘棚前邻里排队的喧闹与臂上痘疤，用小物件记录公共卫生的普及",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "health",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "health_shift_light_job",
@@ -255,17 +438,34 @@
     "chain_id": "C10",
     "chain_stage": 3,
     "severity": "medium",
-    "age_range": [20, 70],
+    "age_range": [
+      20,
+      70
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "health_any": ["work_scar", "chronic_lung", "missing_leg", "missing_arm"]
+      "health_any": [
+        "work_scar",
+        "chronic_lung",
+        "missing_leg",
+        "missing_arm"
+      ],
+      "capabilities_all": [
+        "wage_work"
+      ]
     },
     "weight": {
       "base": 38,
       "modifiers": [
-        {"cond": "is_literate", "mul": 1.5},
-        {"cond": "age >= 40", "mul": 1.4}
+        {
+          "cond": "is_literate",
+          "mul": 1.5
+        },
+        {
+          "cond": "age >= 40",
+          "mul": 1.4
+        }
       ]
     },
     "effects": {
@@ -279,7 +479,24 @@
       "link": "{year}年伤病劳工转业安身；{living_diff}",
       "func": "命运转折"
     },
-    "brief_cue": "写清退出重体力劳作转做守门记账后的节奏变化，呼应早年工伤或肺疾的肉身印记"
+    "brief_cue": "写清退出重体力劳作转做守门记账后的节奏变化，呼应早年工伤或肺疾的肉身印记",
+    "legal_mode": "independent",
+    "capabilities": [
+      "wage_work"
+    ],
+    "legal_domain": "health",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "health_famine_malnutrition",
@@ -288,11 +505,17 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "medium",
-    "age_range": [4, 70],
+    "age_range": [
+      4,
+      70
+    ],
     "once": true,
     "priority": "high",
     "requires": {
-      "tiers": ["lower", "middle"],
+      "tiers": [
+        "lower",
+        "middle"
+      ],
       "macro": {
         "has_harvest_disaster": true
       }
@@ -300,8 +523,14 @@
     "weight": {
       "base": 32,
       "modifiers": [
-        {"cond": "inflation >= 5", "mul": 1.7},
-        {"cond": "sol <= 9", "mul": 1.5}
+        {
+          "cond": "inflation >= 5",
+          "mul": 1.7
+        },
+        {
+          "cond": "sol <= 9",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
@@ -314,7 +543,22 @@
       "link": "{year}年农事遭灾、民生承压；{living_diff}",
       "func": "压时代"
     },
-    "brief_cue": "从稀薄米汤、野菜糠饼与家人的面色消瘦写清灾荒年景压在饭碗里的分量"
+    "brief_cue": "从稀薄米汤、野菜糠饼与家人的面色消瘦写清灾荒年景压在饭碗里的分量",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "health",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "health_sewer_clean",
@@ -323,19 +567,31 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "light",
-    "age_range": [8, 72],
+    "age_range": [
+      8,
+      72
+    ],
     "once": true,
     "priority": "normal",
     "requires": {
       "macro": {
-        "any_techs": ["modern_sewerage", "urban_planning"]
+        "any_techs": [
+          "modern_sewerage",
+          "urban_planning"
+        ]
       }
     },
     "weight": {
       "base": 20,
       "modifiers": [
-        {"cond": "urban_lv >= 12", "mul": 1.6},
-        {"cond": "law_present:law_public_health_insurance", "mul": 1.4}
+        {
+          "cond": "urban_lv >= 12",
+          "mul": 1.6
+        },
+        {
+          "cond": "law_present:law_public_health_insurance",
+          "mul": 1.4
+        }
       ]
     },
     "effects": {
@@ -347,7 +603,22 @@
       "link": "{year}年近代市政卫生设施兴建；{living_diff}",
       "func": "生活切片"
     },
-    "brief_cue": "通过暗沟排水与街角公用水管的细节，写出近代市政卫生改善日常起居的实感"
+    "brief_cue": "通过暗沟排水与街角公用水管的细节，写出近代市政卫生改善日常起居的实感",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "health",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "positive",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   },
   {
     "id": "health_old_age_ailment",
@@ -356,15 +627,24 @@
     "chain_id": null,
     "chain_stage": 0,
     "severity": "light",
-    "age_range": [50, 78],
+    "age_range": [
+      50,
+      78
+    ],
     "once": true,
     "priority": "normal",
     "requires": {},
     "weight": {
       "base": 28,
       "modifiers": [
-        {"cond": "age >= 58", "mul": 1.6},
-        {"cond": "is_disabled", "mul": 1.5}
+        {
+          "cond": "age >= 58",
+          "mul": 1.6
+        },
+        {
+          "cond": "is_disabled",
+          "mul": 1.5
+        }
       ]
     },
     "effects": {
@@ -376,6 +656,21 @@
       "link": "{year}年岁月催老、体衰渐显；{living_diff}",
       "func": "生活切片"
     },
-    "brief_cue": "以阴雨天隐隐作痛的关节与慢下来的步履，写清劳作一生留给晚年身躯的真实印痕"
+    "brief_cue": "以阴雨天隐隐作痛的关节与慢下来的步履，写清劳作一生留给晚年身躯的真实印痕",
+    "legal_mode": "universal",
+    "capabilities": [],
+    "legal_domain": "health",
+    "schema_version": 2,
+    "generation": "legacy",
+    "tone": "setback",
+    "work_context": [
+      "any"
+    ],
+    "asset_context": [
+      "any"
+    ],
+    "family_context": [
+      "any"
+    ]
   }
 ]

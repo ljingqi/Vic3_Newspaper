@@ -1,0 +1,1278 @@
+[
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_child_measles_watch",
+    "category": "health",
+    "legal_domain": "health",
+    "legal_mode": "universal",
+    "title": "幼儿出疹高热，全家轮守",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      1,
+      7
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": [
+      "child",
+      "home"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "child",
+      "parent"
+    ],
+    "requires": {},
+    "variants": [],
+    "weight": {
+      "base": 22
+    },
+    "effects": {
+      "savings_mhc_delta": -0.3,
+      "sol_temp_delta": -0.3,
+      "temp_years": 1,
+      "mark_note": "{year}年出麻疹高热七日，家中轮守，疹透而愈"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "那年出麻疹，高热三日不退，母亲与祖母轮班用湿巾敷额、喂米汤；到第七日疹子出透，烧也退了，才又肯下地跑。",
+      "link": "{year}年出麻疹高热七日，家中轮守，疹透而愈；{living_diff}",
+      "func": "健康"
+    },
+    "brief_cue": "写幼儿出疹高热时家人轮守、湿巾换水与忌口米汤的细碎照护，呈现小儿过疹关的忧与喜"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_child_night_blindness",
+    "category": "health",
+    "legal_domain": "health",
+    "legal_mode": "universal",
+    "title": "入冬夜盲，添食猪肝野菜",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      6,
+      13
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": [
+      "child",
+      "student"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "child",
+      "parent"
+    ],
+    "requires": {},
+    "variants": [],
+    "weight": {
+      "base": 16
+    },
+    "effects": {
+      "savings_mhc_delta": -0.2,
+      "sol_temp_delta": 0.1,
+      "temp_years": 1,
+      "mark_note": "{year}年入冬夜盲，家中添食猪肝与菜蔬，入春眼神渐好"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "入冬后菜蔬稀少，天一黑就辨不清门槛与字纸，老郎中说肝血不足；家里隔三差五煮猪肝汤、蒸胡萝卜，开春后眼神渐渐亮起来。",
+      "link": "{year}年入冬夜盲，添食猪肝菜蔬一冬，入春眼神渐好；{living_diff}",
+      "func": "健康"
+    },
+    "brief_cue": "写冬夜灯下认不清字、看台阶踩空的窘迫，以及家中添猪肝胡萝卜野菜后眼神转亮的细小变化"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_child_debt_household_fever",
+    "category": "health",
+    "legal_domain": "health",
+    "legal_mode": "mediated",
+    "title": "父辈债役，东家请医",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      3,
+      10
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": [
+      "child",
+      "home"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "child",
+      "parent"
+    ],
+    "requires": {
+      "household_debt_bonded": true,
+      "legal_status_in": [
+        "free",
+        "freed"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 18
+    },
+    "effects": {
+      "savings_mhc_delta": -0.4,
+      "sol_temp_delta": -0.3,
+      "temp_years": 1,
+      "mark_note": "{year}年高热不退，家中长辈以劳役抵债，东家请医，药钱记入长辈抵债账"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "家中长辈在册以劳役抵债，孩子的名字不在债册上。那年高热不退，东家遣人请来郎中；药钱记在长辈的抵债账上，往后多出几身汗来还。",
+      "link": "{year}年债役人家幼儿高热，东家请医，药钱记入长辈抵债账，往后多出几身汗；{living_diff}",
+      "func": "家计"
+    },
+    "brief_cue": "写债役人家孩子高热、长辈劳役折债的处境：药钱记在长辈账上，孩子名字不在债册，呈现东家延医与家计加重并存的复杂一面"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_teen_anemia_menarche",
+    "category": "health",
+    "legal_domain": "health",
+    "legal_mode": "universal",
+    "title": "少女月事不调，血亏头晕",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      14,
+      18
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "unmarried",
+      "child"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 16
+    },
+    "effects": {
+      "savings_mhc_delta": -0.25,
+      "sol_temp_delta": -0.2,
+      "temp_years": 1,
+      "mark_note": "{year}年月事不调、血亏头晕，母亲煮汤药调养，重活分给兄弟"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "这几年月事不调，面黄头晕；母亲按老方煮红枣猪肝汤，又到药铺抓了四副药，把挑水劈柴的重活分给了兄弟。",
+      "link": "{year}年月事不调、血亏头晕，抓药四副、调养一季；{living_diff}",
+      "func": "健康"
+    },
+    "brief_cue": "写少女月事不调、面黄头晕的难言不适，以及母亲煮红枣猪肝汤、抓药、分走重活的家庭照护"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_teen_summer_sunstroke",
+    "category": "health",
+    "legal_domain": "health",
+    "legal_mode": "universal",
+    "title": "三伏割麦，田中中暑",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      14,
+      17
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "field"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "child",
+      "unmarried"
+    ],
+    "requires": {},
+    "variants": [],
+    "weight": {
+      "base": 18
+    },
+    "effects": {
+      "savings_mhc_delta": -0.15,
+      "sol_temp_delta": -0.3,
+      "temp_years": 1,
+      "mark_note": "{year}年三伏割麦中暑，田埂上歇到天黑才缓过来"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "三伏天随家人下地割麦，日头毒辣，眼前一黑栽在田埂上；家里人抬到树荫下，灌绿豆汤、拿铜钱刮痧，躺到天黑才缓过来。",
+      "link": "{year}年三伏割麦中暑，灌绿豆汤、刮痧，歇到天黑才缓过来；{living_diff}",
+      "func": "健康"
+    },
+    "brief_cue": "写三伏田埂上眼前发黑的骤然一刻，以及树荫下灌绿豆汤、铜钱刮痧、傍晚才缓过劲的乡间急救"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_teen_beriberi_edema",
+    "category": "health",
+    "legal_domain": "health",
+    "legal_mode": "universal",
+    "title": "青黄不接，腿脚浮肿",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      14,
+      17
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "setback",
+    "capabilities": [],
+    "work_context": [
+      "child",
+      "family",
+      "field"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "child",
+      "unmarried"
+    ],
+    "requires": {},
+    "variants": [],
+    "weight": {
+      "base": 15
+    },
+    "effects": {
+      "savings_mhc_delta": -0.4,
+      "sol_temp_delta": -0.4,
+      "temp_years": 2,
+      "mark_note": "{year}年青黄不接，腿脚浮肿，添食糙米豆菜月余渐消"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "青黄不接时顿顿喝稀粥，入夏后两腿发肿、走几步就喘，郎中说这是脚气；家里设法换了糙米、豆子和青菜，个把月才慢慢消肿。",
+      "link": "{year}年青黄不接，腿脚浮肿，换食糙米豆菜月余才消肿；{living_diff}",
+      "func": "健康"
+    },
+    "brief_cue": "写青黄不接时稀粥度日、两腿发肿走几步就喘的困顿，以及换糙米豆菜、个把月慢慢消肿的调养过程"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_teen_oil_shop_scald",
+    "category": "health",
+    "legal_domain": "health",
+    "legal_mode": "mediated",
+    "title": "油坊帮工，热油烫伤脚背",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      14,
+      17
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "shop"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "unmarried",
+      "child"
+    ],
+    "requires": {
+      "health_none": [
+        "work_scar"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 16
+    },
+    "effects": {
+      "add_health": [
+        "work_scar"
+      ],
+      "savings_mhc_delta": -0.3,
+      "sol_temp_delta": -0.3,
+      "temp_years": 1,
+      "mark_note": "{year}年随叔父在油坊帮工，热油烫伤脚背，歇了半月留疤"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "随叔父在油坊帮工，搬油锅时失手烫伤脚背；叔父作主请来郎中敷药，歇了半月，脚背上留了一片疤，走远路仍有些拉扯。",
+      "link": "{year}年油坊帮工烫伤脚背，叔父请医，歇工半月留疤；{living_diff}",
+      "func": "健康"
+    },
+    "brief_cue": "写油坊里搬锅失手烫伤脚背的慌乱，以及叔父作主请郎中敷药、歇上半月、脚背留疤的经过"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_young_first_birth",
+    "category": "health",
+    "legal_domain": "health",
+    "legal_mode": "universal",
+    "title": "头胎临盆，稳婆守夜",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      18,
+      30
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "married"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "married": true,
+      "has_children": false
+    },
+    "variants": [],
+    "weight": {
+      "base": 20
+    },
+    "effects": {
+      "children_delta": 1,
+      "savings_mhc_delta": -0.5,
+      "sol_temp_delta": -0.2,
+      "temp_years": 1,
+      "mark_note": "{year}年头胎临盆，请稳婆守了一夜，大人孩子都平安"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "头胎发动，家里请来接生婆，烧热水、备草纸，从半夜折腾到天亮；听见婴儿啼哭，大人孩子都平安。",
+      "link": "{year}年头胎临盆，稳婆守了一夜，大人孩子都平安；{living_diff}",
+      "func": "健康"
+    },
+    "brief_cue": "写头胎临盆时烧水备纸、稳婆守夜的忙碌与紧张，以及天亮听见第一声啼哭、大人孩子俱安的松弛"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_young_postpartum_recovery",
+    "category": "health",
+    "legal_domain": "care",
+    "legal_mode": "universal",
+    "title": "产后血亏，婆母母亲轮护",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      18,
+      34
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "married",
+      "has_children",
+      "caregiver"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "married": true,
+      "has_children": true
+    },
+    "variants": [],
+    "weight": {
+      "base": 22
+    },
+    "effects": {
+      "savings_mhc_delta": -0.6,
+      "sol_temp_delta": -0.3,
+      "temp_years": 1,
+      "mark_note": "{year}年产后血亏，婆母与母亲轮护半月，气色渐复"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "产后起身眼前发黑，奶水也少；婆母炖鸡汤、煮红糖小米粥，母亲赶来帮衬半月，才慢慢缓过气来。",
+      "link": "{year}年产后血亏，婆母与母亲轮护半月，气色渐复；{living_diff}",
+      "func": "照护"
+    },
+    "brief_cue": "写产后起身发黑、奶水不足的虚弱，以及婆母炖鸡汤煮小米粥、母亲赶来帮衬半月的两家照护"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_young_epidemic_nursing",
+    "category": "health",
+    "legal_domain": "health",
+    "legal_mode": "universal",
+    "title": "时疫照护，自己也染病",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [
+      18,
+      30
+    ],
+    "once": true,
+    "priority": "high",
+    "tone": "setback",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "caregiver"
+    ],
+    "requires": {
+      "macro": {
+        "epidemic_active": true
+      }
+    },
+    "variants": [],
+    "weight": {
+      "base": 20
+    },
+    "effects": {
+      "savings_mhc_delta": -0.8,
+      "sol_temp_delta": -0.7,
+      "temp_years": 2,
+      "mark_note": "{year}年{disease_name}流行，照护病亲也染病，高热二十来日方退"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "{disease_name}流行，家中先病倒一人；端汤送药、洗涮秽物，自己也发起高热。邻里送来的草药煎了一罐又一罐，熬了二十来天才退烧。",
+      "link": "{year}年{disease_name}流行，照护病亲也染病，高热二十来日；{living_diff}",
+      "func": "健康"
+    },
+    "brief_cue": "写时疫中端汤送药、洗涮秽物的连轴照护，以及自己也发起高热、邻里送草药相帮的二十来日"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_young_consumption",
+    "category": "health",
+    "legal_domain": "health",
+    "legal_mode": "universal",
+    "title": "秋咳带血，痨病将息",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [
+      18,
+      35
+    ],
+    "once": true,
+    "priority": "high",
+    "tone": "setback",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "requires": {
+      "tiers": [
+        "lower",
+        "middle"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 16
+    },
+    "effects": {
+      "sol_perm_delta": -0.6,
+      "savings_mhc_delta": -1.1,
+      "sol_temp_delta": -0.4,
+      "temp_years": 2,
+      "mark_note": "{year}年入秋久咳带血，诊为痨病，抓药静养，家计渐紧"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "入秋后咳嗽不止，痰里带血丝，午后潮热；郎中说这是痨病，要静养、吃好些，可家中拿不出闲钱，只能抓些百合、川贝慢慢将息。",
+      "link": "{year}年入秋咳嗽带血，诊为痨病，抓药静养，家计渐紧；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写入秋久咳、痰中带血丝与午后潮热的消耗，以及郎中叮嘱静养、家中只能抓百合川贝慢慢将息的窘迫"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_young_midwife_helper",
+    "category": "health",
+    "legal_domain": "health",
+    "legal_mode": "mediated",
+    "title": "婆母引荐，跟稳婆学帮手",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      18,
+      24
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "married"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "married": true
+    },
+    "variants": [],
+    "weight": {
+      "base": 14
+    },
+    "effects": {
+      "savings_mhc_delta": 0.2,
+      "mark_note": "{year}年婆母引荐跟稳婆学帮手，一年搭手十来回，得些红蛋布头贴补"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "婆母引荐，跟着巷尾的稳婆打下手：烧热水、递剪刀、记产期，也学着辨认产兆。邻里生产时去搭把手，人家送些红蛋、几尺布，贴补了一点家用。",
+      "link": "{year}年婆母引荐跟稳婆学帮手，一年搭手十来回；{living_diff}",
+      "func": "学艺"
+    },
+    "brief_cue": "写婆母引荐、稳婆带教的日常：烧水递剪、辨认产兆，邻里以红蛋布头相谢，呈现受监护女性在家庭许可下学手艺、帮邻里的正面一面"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_mother_child_fever_night",
+    "category": "health",
+    "legal_domain": "care",
+    "legal_mode": "universal",
+    "title": "孩子夜热抽风，守到天明",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      25,
+      39
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "has_children",
+      "caregiver"
+    ],
+    "requires": {
+      "has_children": true
+    },
+    "variants": [],
+    "weight": {
+      "base": 20
+    },
+    "effects": {
+      "savings_mhc_delta": -0.5,
+      "sol_temp_delta": -0.3,
+      "temp_years": 1,
+      "mark_note": "{year}年孩子夜里高热抽风，守到天明请医，孩子退烧，大人累倒"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "孩子夜里突发高热、抽风，抱着坐到天明，用烧酒擦手心脚心；天亮请来郎中，孩子退了烧，自己却哑了嗓子、头晕了几天。",
+      "link": "{year}年孩子夜里高热抽风，守到天明，孩子退烧，大人累倒几日；{living_diff}",
+      "func": "照护"
+    },
+    "brief_cue": "写孩子夜里高热抽风、抱着守到天明并用烧酒擦手脚的焦灼，以及天亮请医、孩子退烧后大人累哑嗓子的后劲"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_woman_uterine_bleeding",
+    "category": "health",
+    "legal_domain": "health",
+    "legal_mode": "universal",
+    "title": "月事淋漓不止，血虚头晕",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      25,
+      45
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 16
+    },
+    "effects": {
+      "savings_mhc_delta": -0.5,
+      "sol_temp_delta": -0.3,
+      "temp_years": 1,
+      "mark_note": "{year}年月事淋漓半月不止，延医服药十余剂，炖鸡补身渐止"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "月事淋漓半月不止，脸色蜡黄、起身就发晕；请来懂妇科的老医，说是血虚，连服十余剂，家中还炖了一只老母鸡补身子。",
+      "link": "{year}年月事淋漓半月不止，延医连服十余剂，炖鸡补身渐止；{living_diff}",
+      "func": "健康"
+    },
+    "brief_cue": "写月事淋漓半月不止、脸色蜡黄起身发晕的虚弱，以及请老医开方、连服十余剂、家中炖鸡补身的调养"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_young_malaria_shivers",
+    "category": "health",
+    "legal_domain": "health",
+    "legal_mode": "universal",
+    "title": "打摆子隔日寒热，月余方止",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      25,
+      49
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "requires": {},
+    "variants": [],
+    "weight": {
+      "base": 16
+    },
+    "effects": {
+      "savings_mhc_delta": -0.4,
+      "sol_temp_delta": -0.4,
+      "temp_years": 2,
+      "mark_note": "{year}年打摆子隔日寒热，服药、支蚊帐，月余才断根"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "夏秋之交忽冷忽热，盖两床被子还打颤，隔日发作一回；郎中开了青蒿、常山，家里支起蚊帐，折腾一个多月才断根。",
+      "link": "{year}年打摆子隔日寒热，服药、支蚊帐，折腾月余才断根；{living_diff}",
+      "func": "健康"
+    },
+    "brief_cue": "写夏秋之交忽冷忽热、盖两床被子还打颤的隔日发作，以及青蒿常山煎药、家中支蚊帐、月余方才断根的熬煎"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_bound_mother_childbed",
+    "category": "health",
+    "legal_domain": "health",
+    "legal_mode": "mediated",
+    "title": "在册产妇临盆，主家请稳婆",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      25,
+      34
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": [
+      "bonded",
+      "home"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "has_children"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "legal_status_in": [
+        "enslaved"
+      ]
+    },
+    "variants": [
+      {
+        "when": "household_debt_bonded=true",
+        "node_template": {
+          "event": "临盆那夜，东家请来稳婆，烧热水、备布，折腾到五更；孩子落地，大人孩子都平安。孩子生来是自由身，名字不在债册上。东家添了半袋米，准歇上半月，劳役折债的账上添了几日。",
+          "link": "{year}年债役人家添丁，东家请稳婆守夜，孩子不入债册；{living_diff}"
+        },
+        "brief_cue": "写债役人家临盆时东家请稳婆、烧水备布的夜里，以及新生孩子不入债册、添半袋米、准歇半月的细节，呈现母亲劳役折债、子女自由身的法理"
+      }
+    ],
+    "weight": {
+      "base": 16
+    },
+    "effects": {
+      "children_delta": 1,
+      "sol_temp_delta": -0.2,
+      "temp_years": 1,
+      "mark_note": "{year}年在册产妇临盆，主家请稳婆守夜，大人孩子平安"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "临盆那夜，主家请来稳婆，烧热水、备布，折腾到五更；孩子落地，大人孩子都活了下来。按旧例，孩子落地便入奴籍。主家添了半袋米，准歇上半月，同院女伴替着分担了这几日的活计。",
+      "link": "{year}年在册产妇临盆，主家请稳婆守夜，大人孩子平安，孩子落地入奴籍；{living_diff}",
+      "func": "健康"
+    },
+    "brief_cue": "写在册产妇临盆时主家请稳婆、烧水备布的夜里，以及孩子落地入奴籍、添半袋米、准歇半月、同院女伴分担活计的照料，呈现世袭奴籍之下由主家经手生育照护的一面"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_piecework_eye_strain",
+    "category": "health",
+    "legal_domain": "health",
+    "legal_mode": "mediated",
+    "title": "托姑母作保，领织坊活计",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [
+      25,
+      45
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "requires": {
+      "gender": [
+        "female"
+      ],
+      "tiers": [
+        "lower",
+        "middle"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 16
+    },
+    "effects": {
+      "savings_mhc_delta": 0.2,
+      "sol_temp_delta": -0.2,
+      "temp_years": 1,
+      "mark_note": "{year}年托姑母作保领织坊缝边活计，熬夜两月，眼涩肩酸，放缓活计"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "托姑母作保，{guardian}点头，从织坊领回缝边的活计；白天做饭、洗衣、照看老小，夜里就着油灯赶工，交活时领些贴补。熬了两个月，眼睛干涩流泪、颈肩酸得抬不起，抓药、热敷，活计也只得放缓。",
+      "link": "{year}年托姑母作保领织坊活计，熬夜两月，眼涩肩酸，只好放缓；{living_diff}",
+      "func": "家计"
+    },
+    "brief_cue": "写托姑母作保、经家人点头领回缝边活计、白天操持家务夜里就灯赶工的辛劳，以及眼涩流泪、颈肩酸痛后抓药热敷、放缓活计的调适"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_elder_stroke_care",
+    "category": "health",
+    "legal_domain": "care",
+    "legal_mode": "universal",
+    "title": "老人中风，家中轮班照护",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [
+      35,
+      49
+    ],
+    "once": true,
+    "priority": "high",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "married",
+      "parent",
+      "caregiver"
+    ],
+    "requires": {},
+    "variants": [],
+    "weight": {
+      "base": 16
+    },
+    "effects": {
+      "savings_mhc_delta": -1.0,
+      "sol_temp_delta": -0.5,
+      "temp_years": 2,
+      "mark_note": "{year}年老人中风卧床，家中轮班照护大半年，才勉强能扶墙挪步"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "家中老人忽然中风，半边身子僵住、翻不了身；请郎中针灸、抓药，家里人轮班喂饭、擦身、翻身，照看了大半年，才勉强能扶着墙挪几步。",
+      "link": "{year}年老人中风卧床，家中轮班照护大半年，才勉强扶墙挪步；{living_diff}",
+      "func": "照护"
+    },
+    "brief_cue": "写老人中风后半边身子僵住、家中轮班喂饭擦身翻身的半年照护，以及针灸抓药、终于能扶墙挪几步的缓慢起色"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_midlife_back_strain",
+    "category": "health",
+    "legal_domain": "health",
+    "legal_mode": "universal",
+    "title": "挑担闪腰，阴雨旧痛",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      35,
+      49
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "field"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "requires": {},
+    "variants": [],
+    "weight": {
+      "base": 18
+    },
+    "effects": {
+      "sol_perm_delta": -0.2,
+      "savings_mhc_delta": -0.2,
+      "sol_temp_delta": -0.2,
+      "temp_years": 1,
+      "mark_note": "{year}年秋收挑稻担闪腰，此后阴雨腰背常酸，改挑轻担"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "这年{age}岁，秋收时挑稻担闪了腰，当时只当歇两天就好；此后腰背常酸，阴雨天更甚，贴了膏药、改挑轻担，重活渐渐落到旁人肩上。",
+      "link": "{year}年挑稻担闪腰，此后阴雨腰背常酸，改挑轻担；{living_diff}",
+      "func": "健康"
+    },
+    "brief_cue": "写秋收挑稻担闪腰后一时大意，以及此后阴雨天腰背酸沉、贴膏药、改挑轻担的真实代价"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_elder_medicine_credit",
+    "category": "health",
+    "legal_domain": "health",
+    "legal_mode": "mediated",
+    "title": "老人咳喘，赊药度冬",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      35,
+      49
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "parent",
+      "caregiver"
+    ],
+    "requires": {
+      "tiers": [
+        "lower",
+        "middle"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 16
+    },
+    "effects": {
+      "savings_mhc_delta": -1.0,
+      "sol_temp_delta": -0.4,
+      "temp_years": 2,
+      "mark_note": "{year}年老人咳喘卧床，托族老说合向药铺赊药，折卖鸡米，秋后卖粮还账"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "家中老人咳喘卧床，请医抓药都要现钱；托族老说合，向镇上药铺赊下药账，又把两只老母鸡和半袋黍米折了现，说好秋后卖粮归还。这一冬总算熬过去了，账本上却多了一笔要还的。",
+      "link": "{year}年老人咳喘卧床，托族老说合赊药，折卖两只鸡、半袋黍米，秋后卖粮还账；{living_diff}",
+      "func": "家计"
+    },
+    "brief_cue": "写老人咳喘卧床、请医抓药都缺现钱的窘迫，以及托族老说合赊药、折卖鸡米、约定秋后卖粮还账的家计盘算"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_miner_collapse_leg",
+    "category": "health",
+    "legal_domain": "health",
+    "legal_mode": "male_or_institution",
+    "title": "矿井塌方，截去伤腿",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [
+      35,
+      50
+    ],
+    "once": true,
+    "priority": "high",
+    "tone": "setback",
+    "capabilities": [],
+    "work_context": [
+      "wage"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "requires": {
+      "gender": [
+        "male"
+      ],
+      "legal_status_in": [
+        "free",
+        "freed"
+      ],
+      "tiers": [
+        "lower",
+        "middle"
+      ],
+      "health_none": [
+        "missing_leg",
+        "missing_arm"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 15
+    },
+    "effects": {
+      "add_health": [
+        "work_scar"
+      ],
+      "sol_perm_delta": -1.0,
+      "sol_temp_delta": -0.8,
+      "temp_years": 2,
+      "savings_mhc_delta": -1.2,
+      "mark_note": "{year}年矿井塌方，伤腿截去，重活从此干不了"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "在{cur_place}的矿上凿石，顶板忽然塌落，一条腿被大石压断；同伴把人抬出来，郎中说伤腿保不住，只能截去。命捡回来了，重活却从此干不了。",
+      "link": "{year}年矿井塌方，伤腿截去，命虽保住，重活从此干不了；{living_diff}",
+      "func": "命运转折"
+    },
+    "brief_cue": "写矿井顶板塌落、同伴抬人出井与伤腿截去的沉重一日，以及命保住后重活从此干不了的漫长代价"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_spouse_illness_son",
+    "category": "health",
+    "legal_domain": "care",
+    "legal_mode": "mediated",
+    "title": "老伴咳喘卧床，儿女请医",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      50,
+      64
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "married",
+      "has_children",
+      "caregiver"
+    ],
+    "requires": {
+      "married": true,
+      "has_children": true
+    },
+    "variants": [],
+    "weight": {
+      "base": 18
+    },
+    "effects": {
+      "savings_mhc_delta": -0.3,
+      "sol_temp_delta": -0.4,
+      "temp_years": 2,
+      "mark_note": "{year}年老伴咳喘卧床，成年儿女赶回请医垫药钱，家中日夜照护"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "老伴入冬咳喘加重，下不了炕；在外做工的成年儿女赶回来，请郎中、抓药、垫了药钱，自己则日夜端汤喂药、擦身换褥。",
+      "link": "{year}年老伴咳喘卧床，成年儿女赶回请医垫药钱，家中日夜照护；{living_diff}",
+      "func": "照护"
+    },
+    "brief_cue": "写老伴入冬咳喘卧床、成年儿女赶回请医垫药钱的安排，以及日夜端汤喂药、擦身换褥的老年照护"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_cataract_dimming_eyes",
+    "category": "health",
+    "legal_domain": "health",
+    "legal_mode": "universal",
+    "title": "眼生白翳，细活渐难",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [
+      50,
+      70
+    ],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": [
+      "family",
+      "home"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "any"
+    ],
+    "requires": {
+      "health_none": [
+        "blind_one_eye"
+      ]
+    },
+    "variants": [],
+    "weight": {
+      "base": 20
+    },
+    "effects": {
+      "add_health": [
+        "blind_one_eye"
+      ],
+      "sol_perm_delta": -0.2,
+      "savings_mhc_delta": -0.3,
+      "mark_note": "{year}年眼生白翳，左目失明，细针线活改由晚辈接手"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "上了年纪，眼前像蒙了层薄纱，穿针引线要凑到灯前；郎中说眼生白翳，点药、熏眼都只缓得一时，左眼渐渐只剩一点光感，家里的细针线活改由晚辈接手。",
+      "link": "{year}年眼生白翳，点药熏眼只缓一时，左眼渐昏，细针线活改由晚辈接手；{living_diff}",
+      "func": "健康"
+    },
+    "brief_cue": "写上了年纪眼前如蒙薄纱、穿针要凑灯前的吃力，以及点药熏眼只缓一时、左眼渐昏后把细针线活交给晚辈的退让"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "hlth_old_fall_hip",
+    "category": "health",
+    "legal_domain": "care",
+    "legal_mode": "universal",
+    "title": "冬日滑倒，卧床三月",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [
+      65,
+      88
+    ],
+    "once": true,
+    "priority": "high",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": [
+      "retired",
+      "home"
+    ],
+    "asset_context": [
+      "none"
+    ],
+    "family_context": [
+      "has_children"
+    ],
+    "requires": {},
+    "variants": [],
+    "weight": {
+      "base": 18
+    },
+    "effects": {
+      "savings_mhc_delta": -0.9,
+      "sol_perm_delta": -0.4,
+      "sol_temp_delta": -0.5,
+      "temp_years": 2,
+      "mark_note": "{year}年冬日滑倒跌伤胯骨，卧床三月，靠家人照护才能拄拐下地"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "{age}岁了，冬日院中结冰，脚下一滑摔在石阶上，胯骨疼得站不起来；家里人请来郎中接骨，轮流端汤喂药、翻身擦洗，躺了三个月，才又能拄拐挪到门口晒太阳。",
+      "link": "{year}年冬日滑倒跌伤胯骨，卧床三月，靠家人照护才能拄拐下地；{living_diff}",
+      "func": "照护"
+    },
+    "brief_cue": "写老人冬日滑倒跌伤胯骨、卧床三月的漫长，以及家人请郎中接骨、轮流端汤喂药擦身，终于能拄拐到门口晒太阳的暖意"
+  }
+]

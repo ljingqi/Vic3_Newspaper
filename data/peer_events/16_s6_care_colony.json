@@ -1,0 +1,914 @@
+[
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "care_aid_roof_fall",
+    "category": "care",
+    "legal_domain": "care",
+    "legal_mode": "universal",
+    "title": "顶梁柱摔伤，卧床百日",
+    "chain_id": "C18",
+    "chain_stage": 1,
+    "severity": "medium",
+    "age_range": [22, 30],
+    "once": true,
+    "priority": "high",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": ["family", "home"],
+    "asset_context": ["small_savings"],
+    "family_context": ["caregiver"],
+    "requires": {},
+    "variants": [],
+    "weight": {"base": 24},
+    "effects": {
+      "savings_mhc_delta": -0.6,
+      "mark_note": "{year}年家中主劳力盖屋摔伤腰腿，卧床静养，一家人轮班照护",
+      "schedule_chain": [
+        {"next_event_id": "care_aid_neighbor_rota", "min_delay": 1, "max_delay": 2, "trigger_cond": "always", "priority_bonus": 60}
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "家中主劳力帮邻家盖屋时踩滑跌下，摔伤了腰腿，医馆嘱咐卧床静养百日；一家人的活计和照护都压在剩下的人肩上，夜里轮着翻身、热敷、喂药",
+      "link": "{year}年{cur_place}盖屋缺人手，一场摔伤让家中主劳力卧床；{living_diff}",
+      "func": "照护"
+    },
+    "brief_cue": "写盖屋摔伤后的卧床静养、夜里翻身热敷与家中活计重新分派，呈现照护重担落下一家人的忙乱与守望"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "care_aid_neighbor_rota",
+    "category": "care",
+    "legal_domain": "care",
+    "legal_mode": "universal",
+    "title": "邻里排班，搭手帮工",
+    "chain_id": "C18",
+    "chain_stage": 2,
+    "severity": "light",
+    "age_range": [22, 38],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": ["family", "home"],
+    "asset_context": ["none"],
+    "family_context": ["caregiver"],
+    "requires": {},
+    "variants": [],
+    "weight": {"base": 22},
+    "effects": {
+      "savings_mhc_delta": 0.4,
+      "mark_note": "{year}年邻里族亲排班搭手，送饭帮工、代看孩子，凑来鸡蛋柴钱",
+      "schedule_chain": [
+        {"next_event_id": "care_aid_kin_debt", "min_delay": 1, "max_delay": 3, "trigger_cond": "always", "priority_bonus": 58}
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "消息传开，对门婶子与同族兄弟排了班：白日帮着送饭、翻身、代看孩子，田里的活计由族亲抢着做了；有人送来一篮鸡蛋、几串铜钱和一捆干柴",
+      "link": "{year}年街坊族亲轮班搭手，帮着病家度过农忙与照护；{living_diff}",
+      "func": "照护"
+    },
+    "brief_cue": "写对门婶子、同族兄弟与自家人排班送饭、代看孩子、抢做农活，呈现邻里互助的热络与分寸"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "care_aid_kin_debt",
+    "category": "care",
+    "legal_domain": "care",
+    "legal_mode": "mediated",
+    "title": "误工又添药钱，族亲凑借",
+    "chain_id": "C18",
+    "chain_stage": 3,
+    "severity": "heavy",
+    "age_range": [25, 42],
+    "once": true,
+    "priority": "high",
+    "tone": "setback",
+    "capabilities": [],
+    "work_context": ["family", "home"],
+    "asset_context": ["small_savings"],
+    "family_context": ["caregiver", "married"],
+    "requires": {
+      "legal_status_in": ["free", "freed"]
+    },
+    "variants": [],
+    "weight": {"base": 20},
+    "effects": {
+      "savings_mhc_delta": -1.2,
+      "mark_note": "{year}年养伤误工、药钱吃紧，族老作中向族亲凑借，言明秋收还本",
+      "schedule_chain": [
+        {"next_event_id": "care_aid_debt_repay", "min_delay": 1, "max_delay": 4, "trigger_cond": "always", "priority_bonus": 56}
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "伤筋动骨要长期复诊抓药，家里又误了农时与短工；族老作中，向族亲凑借一笔钱，言明来年秋收还本、按例送利；{guardian}在借据上画押，每笔开销都记在旧历书上",
+      "link": "{year}年养伤误工、药钱不断，家中由族老作中向族亲凑借；{living_diff}",
+      "func": "家计"
+    },
+    "brief_cue": "写误工与复诊抓药两头花钱的窘迫，以及族老作中、家中主事人画押借钱的郑重与压力"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "care_aid_debt_repay",
+    "category": "care",
+    "legal_domain": "care",
+    "legal_mode": "mediated",
+    "title": "照护还债，一家两头忙",
+    "chain_id": "C18",
+    "chain_stage": 4,
+    "severity": "medium",
+    "age_range": [25, 42],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": ["family", "home"],
+    "asset_context": ["small_savings"],
+    "family_context": ["caregiver", "married"],
+    "requires": {
+      "legal_status_in": ["free", "freed"]
+    },
+    "variants": [],
+    "weight": {"base": 20},
+    "effects": {
+      "savings_mhc_delta": -0.8,
+      "mark_note": "{year}年照护与还债两头忙，接浆洗纺线零活，按月到族亲门上还钱",
+      "schedule_chain": [
+        {"next_event_id": "care_aid_recovery_meal", "min_delay": 1, "max_delay": 10, "trigger_cond": "always", "priority_bonus": 55}
+      ]
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "为还借款，家中重新分工：有人守着病人复诊煎药，有人接浆洗、纺线、搬运的零活；伤者稍好也帮着看火、编筐。{guardian}按月把工钱与卖粮钱送到族亲门上，账目一笔笔划去",
+      "link": "{year}年一边照护一边还债，家计在两头忙里慢慢回稳；{living_diff}",
+      "func": "家计"
+    },
+    "brief_cue": "写照护与还债两头奔忙的分工、浆洗纺线搬运的零活和按月销账，呈现一家人的韧劲与信用"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "care_aid_recovery_meal",
+    "category": "care",
+    "legal_domain": "care",
+    "legal_mode": "universal",
+    "title": "债清伤愈，院里谢邻",
+    "chain_id": "C18",
+    "chain_stage": 5,
+    "severity": "light",
+    "age_range": [35, 50],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": ["family", "home"],
+    "asset_context": ["small_savings"],
+    "family_context": ["caregiver"],
+    "requires": {},
+    "variants": [],
+    "weight": {"base": 20},
+    "effects": {
+      "savings_mhc_delta": -0.3,
+      "mark_note": "{year}年借款还清、伤者能拄拐下地，家中在院里摆便饭谢邻里族亲"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "借款还清，伤者已能拄拐下地、帮着看火晒谷了。家里在院里摆了两桌便饭，请帮过忙的邻里与族亲吃酒；孩子们挨桌添菜，长辈举杯逐个道谢，满院都是笑声",
+      "link": "{year}年伤者渐能下地、借款还清，邻里情分更深一层；{living_diff}",
+      "func": "照护"
+    },
+    "brief_cue": "写院里两桌便饭、孩子添菜与长辈逐个道谢，呈现伤后恢复、债务清偿与邻里情分的回甘"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "care_child_wet_nurse",
+    "category": "care",
+    "legal_domain": "care",
+    "legal_mode": "universal",
+    "title": "奶水不足，请邻家婶子哺喂",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [0, 3],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": ["child", "home"],
+    "asset_context": ["none"],
+    "family_context": ["child"],
+    "requires": {},
+    "variants": [],
+    "weight": {"base": 20},
+    "effects": {
+      "savings_mhc_delta": -0.3,
+      "mark_note": "{year}年母亲奶水不足，请邻家婶子做乳母，两家认了干亲"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "孩子先天体弱，母亲奶水不足；家里请邻家婶子做乳母，按月送些米面与鸡蛋。婶子家的姐姐常摇着拨浪鼓来逗，两家从此认了干亲，逢年过节互送米糕与针线",
+      "link": "{year}年{cur_place}人家添丁，奶水不足便请邻家乳母帮衬；{living_diff}",
+      "func": "照护"
+    },
+    "brief_cue": "写米面鸡蛋请乳母、拨浪鼓与两家认干亲的往来，呈现奶水不足时邻里哺育相助的暖意"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "care_child_grandma_brew",
+    "category": "care",
+    "legal_domain": "care",
+    "legal_mode": "universal",
+    "title": "跟着阿婆学熬姜枣汤",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [9, 13],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": ["family", "home"],
+    "asset_context": ["none"],
+    "family_context": ["child", "caregiver"],
+    "requires": {},
+    "variants": [],
+    "weight": {"base": 22},
+    "effects": {
+      "savings_mhc_delta": -0.2,
+      "mark_note": "{year}年跟邻家阿婆认陈皮生姜红枣，学着给畏寒老人熬姜枣汤"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "家中老人畏寒、夜里睡不安稳，邻家阿婆教着认陈皮、生姜与红枣，添柴看火；小凳摆在灶旁，孩子守着火候，把一碗暖身的姜枣汤端到榻前，听老人呼吸渐渐匀了",
+      "link": "{year}年入秋风凉，{cur_place}人家学着熬姜枣汤暖身；{living_diff}",
+      "func": "照护"
+    },
+    "brief_cue": "写陈皮、生姜、红枣与灶火候，呈现孩子跟邻家阿婆学熬姜枣汤、照料畏寒老人的耐心"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "care_child_midwife_fee",
+    "category": "care",
+    "legal_domain": "care",
+    "legal_mode": "universal",
+    "title": "母亲临盆，家中请稳婆",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [7, 13],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": ["family", "home"],
+    "asset_context": ["none"],
+    "family_context": ["child", "caregiver"],
+    "requires": {},
+    "variants": [],
+    "weight": {"base": 22},
+    "effects": {
+      "savings_mhc_delta": -0.4,
+      "mark_note": "{year}年母亲临盆，家中请来稳婆，添了弟妹"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "母亲临盆那夜，家中长辈提着灯笼请来邻村稳婆，讲定一篮鸡蛋并两串钱的利市；半大孩子被支去烧水、递布巾，守着灶火听屋里动静，直到一声啼哭传来",
+      "link": "{year}年家中添丁，产房里里外外忙作一团；{living_diff}",
+      "func": "照护"
+    },
+    "brief_cue": "写灯笼请稳婆、鸡蛋与利市钱、灶火热水和一声啼哭，呈现添丁之夜全家的忙碌与盼头"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "care_teen_funeral_help",
+    "category": "care",
+    "legal_domain": "care",
+    "legal_mode": "universal",
+    "title": "邻家办丧事，巷里搭手",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [14, 17],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": ["family", "home"],
+    "asset_context": ["none"],
+    "family_context": ["unmarried", "caregiver"],
+    "requires": {},
+    "variants": [],
+    "weight": {"base": 22},
+    "effects": {
+      "savings_mhc_delta": -0.2,
+      "mark_note": "{year}年巷尾老人过世，街坊凑份子帮办丧仪，跟着长辈守夜添香"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "巷尾的老人过世，家里一时凑不齐丧仪；街坊按户凑了份子，会写字的帮忙记礼簿、写挽联，腿脚快的去报信、借长凳与碗盏，半大孩子跟着长辈守夜添香、端茶递水",
+      "link": "{year}年巷中老人过世，街坊凑份子帮办丧仪；{living_diff}",
+      "func": "照护"
+    },
+    "brief_cue": "写凑份子、记礼簿、写挽联与守夜添香的分工，呈现邻里有丧时街巷搭手的体面与温情"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "care_teen_orphan_cousin",
+    "category": "care",
+    "legal_domain": "family",
+    "legal_mode": "mediated",
+    "title": "族中孤亲投奔，家中添双筷子",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [14, 17],
+    "once": true,
+    "priority": "high",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": ["family", "home"],
+    "asset_context": ["none"],
+    "family_context": ["unmarried", "caregiver"],
+    "requires": {
+      "legal_status_in": ["free", "freed"]
+    },
+    "variants": [],
+    "weight": {"base": 14},
+    "effects": {
+      "savings_mhc_delta": -0.4,
+      "mark_note": "{year}年族中堂叔病故，族老与{guardian}商议，把年幼堂弟接到家中抚养"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "族中一位堂叔病故，留下年幼的堂弟；族老与{guardian}商议，把孩子接到家中抚养，添一双筷子、半张床。年长的让出靠窗的位置，教他认字、带着去井边打水，夜里听他哭醒便拍着背哄",
+      "link": "{year}年族中孤亲投奔，族老作中由家中收养照看；{living_diff}",
+      "func": "亲缘"
+    },
+    "brief_cue": "写族老作中、添一双筷子半张床与年长孩子让铺哄睡，呈现收养孤亲时的拮据、体谅与新添的手足情"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "care_teen_childminder",
+    "category": "care",
+    "legal_domain": "labor",
+    "legal_mode": "mediated",
+    "title": "托人引荐，去铺户帮看孩子",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [14, 17],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": ["home", "family"],
+    "asset_context": ["none"],
+    "family_context": ["unmarried", "caregiver"],
+    "requires": {
+      "gender": ["female"],
+      "marital_status_in": ["unmarried"],
+      "legal_status_in": ["free", "freed"],
+      "tiers": ["lower", "middle"]
+    },
+    "variants": [],
+    "weight": {"base": 20},
+    "effects": {
+      "savings_mhc_delta": 0.3,
+      "mark_note": "{year}年由{guardian}托邻家婶子作保，去铺户帮看孩子，月钱按季交给家里"
+    },
+    "node_template": {
+      "role": "看孩子的帮手",
+      "event": "家里弟妹多、口粮紧，托邻家婶子作保，经{guardian}点头，少女去一户开杂货铺的人家帮看孩子：主家娘子教着喂饭、哄睡、洗尿布，重活有大人搭手；管吃住，月钱按季由主家交到{guardian}手里，年节另给一身旧衣。少女攒下几尺布头，托人捎回家给弟妹做鞋面",
+      "link": "{year}年{from_place}口粮紧，托人送孩子去铺户帮看孩子，月钱按季交给家里；{living_diff}",
+      "func": "谋生"
+    },
+    "brief_cue": "写托人作保、主家娘子教着喂饭哄睡与月钱按季交到家里的安排，呈现少女离家务工、贴补弟妹的懂事与不易"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "care_wage_attendant",
+    "category": "care",
+    "legal_domain": "labor",
+    "legal_mode": "independent",
+    "title": "受雇到医馆做看护",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [18, 24],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": ["wage_work"],
+    "work_context": ["wage"],
+    "asset_context": ["small_savings"],
+    "family_context": ["unmarried", "married"],
+    "requires": {
+      "legal_status_in": ["free", "freed"]
+    },
+    "variants": [],
+    "weight": {"base": 22},
+    "effects": {
+      "set_work_status": "wage",
+      "savings_mhc_delta": 0.7,
+      "mark_note": "{year}年受雇到{cur_place}医馆做看护，按月领工钱"
+    },
+    "node_template": {
+      "role": "医馆看护",
+      "event": "医馆里缺人手，凭手脚勤快、口齿清楚受雇做看护：晨起熬药、给病人擦身换席、按方记病簿，按月领工钱；头一回把工钱交到家里，添了一床新棉被",
+      "link": "{year}年{cur_place}医馆添设病榻，招人照看；{living_diff}",
+      "func": "谋生"
+    },
+    "brief_cue": "写熬药、擦身、记病簿与按月领工钱的日常，呈现看护劳作的辛苦和头一回养家的踏实"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "care_young_tea_stall",
+    "category": "care",
+    "legal_domain": "care",
+    "legal_mode": "universal",
+    "title": "暑天巷口摆施茶摊",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [18, 24],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": ["home", "family"],
+    "asset_context": ["small_savings"],
+    "family_context": ["unmarried", "caregiver"],
+    "requires": {},
+    "variants": [],
+    "weight": {"base": 24},
+    "effects": {
+      "savings_mhc_delta": -0.2,
+      "mark_note": "{year}年三伏天与同龄人在{cur_place}巷口摆施茶摊，轮班烧水添柴"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "三伏天，几个同龄人凑钱在巷口摆起施茶摊：轮班烧水、洗杯、添柴，茶钱由街坊随意凑，过路的脚夫、挑夫与赶集人都能喝一碗；棚下还放着两把蒲扇和一只装凉水的瓦罐",
+      "link": "{year}年暑热难当，{cur_place}巷口有了施茶摊；{living_diff}",
+      "func": "照护"
+    },
+    "brief_cue": "写烧水、洗杯、添柴与蒲扇瓦罐，呈现年轻人轮班摆施茶摊、照应过路脚夫的夏日善意"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "care_shared_childcare",
+    "category": "care",
+    "legal_domain": "care",
+    "legal_mode": "universal",
+    "title": "农忙托儿，几家乡亲轮班",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [25, 34],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": ["family", "home"],
+    "asset_context": ["none"],
+    "family_context": ["parent", "caregiver"],
+    "requires": {
+      "has_children": true,
+      "place_kind_in": ["hometown"]
+    },
+    "variants": [],
+    "weight": {"base": 24},
+    "effects": {
+      "savings_mhc_delta": -0.1,
+      "mark_note": "{year}年农忙时节，几家乡亲在村口老槐树下轮班照看幼儿"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "农忙时节，几家乡亲把幼儿拢到村口老槐树下，由轮空的人照看：喂米汤、换尿布、哄午睡；大点的孩子带着小的玩石子，谁家先收工谁先来接，顺手替别家把娃的脏衣搓一把",
+      "link": "{year}年农忙人手紧，几家乡亲合计着轮班看孩子；{living_diff}",
+      "func": "照护"
+    },
+    "brief_cue": "写老槐树下的米汤、尿布与午睡，呈现农忙时几家乡亲轮班托儿的默契和彼此搭手"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "care_neighbor_elder_couple",
+    "category": "care",
+    "legal_domain": "care",
+    "legal_mode": "universal",
+    "title": "邻家阿婆独居，邻里搭把手",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [50, 64],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": ["family", "home"],
+    "asset_context": ["small_savings"],
+    "family_context": ["caregiver"],
+    "requires": {},
+    "variants": [],
+    "weight": {"base": 24},
+    "effects": {
+      "savings_mhc_delta": -0.2,
+      "mark_note": "{year}年邻家阿婆独居，邻近几户轮流提水送饭、拆洗被褥"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "邻家阿婆无儿无女，腿脚也慢；邻近几户轮流照看：早上帮着提水、生火，傍晚送去一碗热饭，换季时拆洗被褥；阿婆则替着看门、晒菜，逢人便说这些邻居比亲戚还亲",
+      "link": "{year}年{cur_place}邻家阿婆独居，靠街坊早晚照应；{living_diff}",
+      "func": "照护"
+    },
+    "brief_cue": "写提水生火、送热饭、拆洗被褥与阿婆看门晒菜的回礼，呈现独居老人与邻里彼此搭手的日常"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "care_elder_neighbor_tea",
+    "category": "care",
+    "legal_domain": "care",
+    "legal_mode": "universal",
+    "title": "腿脚慢了，邻里搭把手",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [65, 85],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": ["retired", "home"],
+    "asset_context": ["small_savings"],
+    "family_context": ["caregiver"],
+    "requires": {},
+    "variants": [],
+    "weight": {"base": 24},
+    "effects": {
+      "savings_mhc_delta": -0.2,
+      "mark_note": "{year}年腿脚渐慢，邻家后生与街坊时常搭手，老人给孩子们讲古认字"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "过了花甲，腿脚渐慢，挑水劈柴有些吃力；邻家后生隔日上门搭把手，街坊轮流送来一碗热汤，老人则给孩子们讲古、教着认几个字，院里常有笑声",
+      "link": "{year}年{cur_place}街坊照应老者，老人也以故事与识字回报；{living_diff}",
+      "func": "照护"
+    },
+    "brief_cue": "写后生挑水、街坊送汤与老人讲古教字，呈现晚年互助里的尊严与暖意"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "colx_family_follow",
+    "category": "colony",
+    "legal_domain": "migration",
+    "legal_mode": "mediated",
+    "title": "随家登船赴殖民地",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [14, 17],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": [],
+    "work_context": ["family", "home"],
+    "asset_context": ["none"],
+    "family_context": ["child", "unmarried"],
+    "requires": {
+      "legal_status_in": ["free", "freed"],
+      "household_debt_bonded": false,
+      "marital_status_in": ["unmarried"],
+      "tiers": ["lower", "middle"],
+      "place_kind_in": ["hometown", "big_city"],
+      "macro": {
+        "has_colony_target": true,
+        "exclude_laws": ["law_closed_borders", "law_serfdom"]
+      }
+    },
+    "variants": [],
+    "weight": {"base": 22},
+    "effects": {
+      "savings_mhc_delta": -0.8,
+      "mark_note": "{year}年随家应招垦，登船赴{colony_name}"
+    },
+    "node_template": {
+      "role": "随迁孩子",
+      "event": "家里顶梁柱在招垦册上按了手印、领了船票，把锅碗被褥捆成几担，带着一家老小登船去{colony_name}；孩子背着布包跟在队尾，回望码头上渐远的{from_place}，心里既怕又盼",
+      "link": "{year}年{from_place}人家应募迁往{colony_name}，一家老小同船而行；{living_diff}",
+      "func": "迁徙"
+    },
+    "brief_cue": "写招垦册上的手印、捆扎的锅碗被褥与码头回望，呈现举家迁往殖民地时的忐忑和盼头"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "colx_youth_contract",
+    "category": "colony",
+    "legal_domain": "migration",
+    "legal_mode": "independent",
+    "title": "立下雇约，独赴垦场",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [18, 24],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": ["independent_move", "wage_work"],
+    "work_context": ["wage", "field"],
+    "asset_context": ["none"],
+    "family_context": ["unmarried"],
+    "requires": {
+      "legal_status_in": ["free", "freed"],
+      "tiers": ["lower", "middle"],
+      "place_kind_in": ["hometown", "big_city"],
+      "macro": {
+        "has_colony_target": true,
+        "exclude_laws": ["law_closed_borders", "law_serfdom"]
+      }
+    },
+    "variants": [],
+    "weight": {"base": 20},
+    "effects": {
+      "move_to": "colony",
+      "set_role_kind": "laborer",
+      "home_tenure_set": "employer",
+      "savings_mhc_delta": -0.4,
+      "mark_note": "{year}年立下一年雇约，独自登船赴{colony_name}垦场"
+    },
+    "node_template": {
+      "role": "垦场雇工",
+      "event": "听同乡说{colony_name}垦场招人，独自去公所立下一年的雇约：工期、月钱、食宿都写在纸上，按了手印，领了船票；上船那日，行囊里只有两身换洗衣裳、一双草鞋和一小包家乡土",
+      "link": "{year}年{colony_name}垦场招工，{from_place}青年应募登船；{living_diff}",
+      "func": "迁徙"
+    },
+    "brief_cue": "写公所立约、纸上的工期月钱与船票行囊，呈现青年独自赴殖民地垦场谋生的郑重与盼望"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "colx_lease_farm",
+    "category": "colony",
+    "legal_domain": "migration",
+    "legal_mode": "independent",
+    "title": "立契承租殖民地官地",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [25, 34],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": ["independent_move", "contract", "property"],
+    "work_context": ["field", "self_employed"],
+    "asset_context": ["small_savings", "land"],
+    "family_context": ["unmarried", "married"],
+    "requires": {
+      "legal_status_in": ["free", "freed"],
+      "tiers": ["lower", "middle"],
+      "min_savings_mhc": 1.0,
+      "place_kind_in": ["hometown", "big_city"],
+      "macro": {
+        "has_colony_target": true,
+        "exclude_laws": ["law_closed_borders", "law_serfdom"]
+      }
+    },
+    "variants": [],
+    "weight": {"base": 18},
+    "effects": {
+      "move_to": "colony",
+      "set_role_kind": "pioneer",
+      "home_tenure_set": "rented",
+      "savings_mhc_delta": -1.2,
+      "sol_temp_delta": -0.4,
+      "temp_years": 2,
+      "mark_note": "{year}年立契承租{colony_name}官地，缴押租、搭木屋，垦种坡地"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "攒了几年工钱，又请同乡作保，在招垦处立下一纸五年租约：缴押租、点明田亩四至、按年纳租，领得{colony_name}一片待垦坡地；登船到埠后，在田头搭起两间木屋，先种耐旱的薯与豆",
+      "link": "{year}年{colony_name}放租待垦官地，立契者缴押承租；{living_diff}",
+      "func": "迁徙"
+    },
+    "brief_cue": "写招垦处立约、押租田亩四至与田头木屋，呈现凭积蓄承租官地开荒的盘算、辛苦和盼头"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "colx_admin_clerk",
+    "category": "colony",
+    "legal_domain": "public_office",
+    "legal_mode": "male_or_institution",
+    "title": "赴殖民地公署任书吏",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [35, 50],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": ["office"],
+    "work_context": ["office", "wage"],
+    "asset_context": ["small_savings"],
+    "family_context": ["unmarried", "married"],
+    "requires": {
+      "gender": ["male"],
+      "min_literacy": 35,
+      "legal_status_in": ["free", "freed"],
+      "place_kind_in": ["hometown", "big_city"],
+      "macro": {"has_colony_target": true}
+    },
+    "variants": [],
+    "weight": {"base": 18},
+    "effects": {
+      "move_to": "colony",
+      "set_role_kind": "clerk",
+      "sol_perm_delta": 0.3,
+      "savings_mhc_delta": 0.5,
+      "mark_note": "{year}年考取{colony_name}公署书吏，离{from_place}赴任"
+    },
+    "node_template": {
+      "role": "公署书吏",
+      "event": "公署招考书吏，他凭一笔工整小楷与打算盘的本事考中，领了委任状与盘缠，登船赴{colony_name}；到任后守着地册与告示，把垦户姓名、亩数、租额一行行誊清",
+      "link": "{year}年{colony_name}扩设公署，招考书吏；{living_diff}",
+      "func": "公职"
+    },
+    "brief_cue": "写小楷考选、委任状与地册誊录，呈现殖民地公署书吏的体面差事与案牍日常"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "colx_land_commissioner",
+    "category": "colony",
+    "legal_domain": "public_office",
+    "legal_mode": "male_or_institution",
+    "title": "奉委清丈殖民地地亩",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [38, 52],
+    "once": true,
+    "priority": "normal",
+    "tone": "neutral",
+    "capabilities": ["office"],
+    "work_context": ["office", "field"],
+    "asset_context": ["small_savings"],
+    "family_context": ["married"],
+    "requires": {
+      "gender": ["male"],
+      "min_literacy": 45,
+      "legal_status_in": ["free", "freed"],
+      "tiers": ["middle", "upper"],
+      "place_kind_in": ["hometown", "big_city"],
+      "macro": {"has_colony_target": true}
+    },
+    "variants": [],
+    "weight": {"base": 16},
+    "effects": {
+      "move_to": "colony",
+      "set_role_kind": "clerk",
+      "sol_perm_delta": 0.5,
+      "savings_mhc_delta": 0.7,
+      "mark_note": "{year}年奉委赴{colony_name}清丈地亩，核对垦户租契、界桩与清册"
+    },
+    "node_template": {
+      "role": "清丈委员",
+      "event": "公署委他做清丈委员，带着测绳、木桩与旧地册下去核对垦户租契；哪家多垦了坡地、哪家界桩挪了位，都按章程丈量记档，当众画押，再把清册送回公署",
+      "link": "{year}年{colony_name}重核田亩租契，选派清丈委员下乡；{living_diff}",
+      "func": "公职"
+    },
+    "brief_cue": "写测绳木桩、旧地册与界桩核对，呈现殖民地清丈田亩的章程、争执与案头功夫"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "colx_residence_vouch",
+    "category": "colony",
+    "legal_domain": "migration",
+    "legal_mode": "mediated",
+    "title": "居留查验，雇主具保",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "medium",
+    "age_range": [35, 49],
+    "once": true,
+    "priority": "normal",
+    "tone": "mixed",
+    "capabilities": [],
+    "work_context": ["wage", "family"],
+    "asset_context": ["small_savings"],
+    "family_context": ["married"],
+    "requires": {
+      "legal_status_in": ["free", "freed"],
+      "place_kind_in": ["colony"]
+    },
+    "variants": [],
+    "weight": {"base": 18},
+    "effects": {
+      "savings_mhc_delta": -0.3,
+      "mark_note": "{year}年{colony_name}清查居留，雇主与同乡会具保，家中换得续居印票"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "殖民地公署清查居留，无田无业的要限期买票回籍；雇主与同乡会出面具保，{guardian}捧着租契、完税单和保结去登记，换来一张续居的印票",
+      "link": "{year}年{colony_name}清查居留、核发印票；{living_diff}",
+      "func": "法权"
+    },
+    "brief_cue": "写雇主与同乡会具保、租契完税单与续居印票，呈现殖民地对居留的甄别和人情作保的分量"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "colx_lease_lost",
+    "category": "colony",
+    "legal_domain": "property",
+    "legal_mode": "universal",
+    "title": "垦区改划，租地期满收地",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "heavy",
+    "age_range": [50, 64],
+    "once": true,
+    "priority": "high",
+    "tone": "setback",
+    "capabilities": [],
+    "work_context": ["field", "family"],
+    "asset_context": ["land", "small_savings"],
+    "family_context": ["married", "caregiver"],
+    "requires": {
+      "place_kind_in": ["colony"]
+    },
+    "variants": [],
+    "weight": {"base": 20},
+    "effects": {
+      "home_tenure_set": "rented",
+      "savings_mhc_delta": -0.9,
+      "sol_temp_delta": -0.6,
+      "temp_years": 3,
+      "mark_note": "{year}年{colony_name}垦区改划，老租地期满收回，家中搬去镇上另寻生路"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "殖民地公署重划垦区，老租地期满后改作新设种植园，佃户接到迁让告示；家里把犁耙、种粮与两间木屋折价让给后来人，清点家什搬去镇上，另寻短工与租屋",
+      "link": "{year}年{colony_name}垦区改划，老佃户接到迁让告示；{living_diff}",
+      "func": "家计"
+    },
+    "brief_cue": "写迁让告示、折价让出的犁耙木屋与搬去镇上的清点，呈现老垦户失去租地后的仓皇与隐忍"
+  },
+  {
+    "schema_version": 2,
+    "generation": "expansion",
+    "id": "colx_remittance_letter",
+    "category": "colony",
+    "legal_domain": "family",
+    "legal_mode": "mediated",
+    "title": "殖民地捎回银信洋布",
+    "chain_id": null,
+    "chain_stage": 0,
+    "severity": "light",
+    "age_range": [50, 64],
+    "once": true,
+    "priority": "normal",
+    "tone": "positive",
+    "capabilities": [],
+    "work_context": ["family", "home"],
+    "asset_context": ["small_savings"],
+    "family_context": ["parent", "has_children"],
+    "requires": {
+      "has_children": true,
+      "legal_status_in": ["free", "freed"],
+      "place_kind_in": ["hometown", "big_city"],
+      "macro": {"has_colony_target": true}
+    },
+    "variants": [],
+    "weight": {"base": 20},
+    "effects": {
+      "savings_mhc_delta": 0.5,
+      "mark_note": "{year}年收到{colony_name}寄回的银信与洋布，家中添冬被、还旧账"
+    },
+    "node_template": {
+      "role": "{role}",
+      "event": "在{colony_name}垦荒的儿女托回乡商队捎来一封银信：几张银元、一包洋布，还有一句“秋后添衣”。{guardian}与家里人商量着把银钱分成几份：添了冬被，把旧账还去一截，又把回信与一罐腌菜托商队带回",
+      "link": "{year}年{colony_name}垦荒的儿女托商队捎回银信；{living_diff}",
+      "func": "亲缘"
+    },
+    "brief_cue": "写银元、洋布与一句“秋后添衣”，呈现殖民地汇款回乡如何添了冬被、还了旧账、连起两头牵挂"
+  }
+]
