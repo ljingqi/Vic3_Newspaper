@@ -321,6 +321,28 @@ def main():
           journal._normalize_chinese_decimals(
               "一. 论政：激进派占7.03%，二〇二六年无异。"),
           "一. 论政：激进派占7.03%，二〇二六年无异。")
+    # 汉字/阿拉伯混排百分比与双重百分号 (大南 1840 实测回归)
+    check("一百.0% → 100%",
+          journal._normalize_chinese_decimals(
+              "独恃铸币收入，凡一百.0%，进口大宗亦凡一百.00%。"),
+          "独恃铸币收入，凡100%，进口大宗亦凡100%。")
+    check("五十七.5% / 零.9% / 一百% → 阿拉伯百分比",
+          journal._normalize_chinese_decimals(
+              "占五十七.5%，贬值零.9%，满额一百%。"),
+          "占57.5%，贬值0.9%，满额100%。")
+    check("百分之五十七% / 百分之五十.5% / 百分之百% → 规范中文百分比",
+          journal._normalize_chinese_decimals(
+              "战争支持为百分之五十七%，另占百分之五十.5%、百分之百%、百分之七.03。"),
+          "战争支持为百分之五十七，另占百分之五十点五、百分之百、百分之七点零三。")
+    check("无百分号混排小数 五.52 → 五点五二",
+          journal._normalize_chinese_decimals("平均生活水平五.52，较上年降零.01。"),
+          "平均生活水平五点五二，较上年降零点零一。")
+    check("概数与序号不被误改",
+          journal._normalize_chinese_decimals("一. 1840年：数十%商铺歇业，几百%涨幅罕见。"),
+          "一. 1840年：数十%商铺歇业，几百%涨幅罕见。")
+    check("占比 100.0% 规整为 100%",
+          (journal._fmt_share_pct(100.0), journal._fmt_share_pct(18.5)),
+          ("100%", "18.5%"))
 
     # htmlview 报头隐藏 + 【本篇板块】标题去重与保留 + 字号默认 19px
     hv_tok = htmlview.md_to_html(

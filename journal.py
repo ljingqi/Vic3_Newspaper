@@ -4046,6 +4046,14 @@ REVENUE_ITEM_LABELS = (
 )
 
 
+def _fmt_share_pct(value):
+    """占比百分比格式化: 100.0% 规整为 100%, 其余保留 1 位小数。"""
+    v = float(value)
+    if abs(round(v, 1) - 100.0) < 1e-9:
+        return "100%"
+    return f"{v:.1f}%"
+
+
 def revenue_share_bits(fiscal, min_pct=0.05):
     """岁入分项百分比串 (占岁入), 按 REVENUE_ITEM_LABELS 顺序, 略去近零项。"""
     shares = (fiscal or {}).get("revenue_shares") or {}
@@ -4053,7 +4061,7 @@ def revenue_share_bits(fiscal, min_pct=0.05):
     for key, label in REVENUE_ITEM_LABELS:
         value = shares.get(key)
         if isinstance(value, (int, float)) and value >= min_pct:
-            bits.append(f"{label}{value:.1f}%")
+            bits.append(f"{label}{_fmt_share_pct(value)}")
     return bits
 
 
@@ -4113,7 +4121,7 @@ def _fiscal_lines(data):
                        ("pacts", "外交协定"), ("other", "其他")):
         value = (fiscal.get("spending_shares") or {}).get(key)
         if isinstance(value, (int, float)) and value > 0:
-            spend_bits.append(f"{label}{value:.1f}%")
+            spend_bits.append(f"{label}{_fmt_share_pct(value)}")
     if spend_bits:
         lines.append("- 支出占岁出：" + "、".join(spend_bits))
     bk = data.get("bankruptcy") or {}
@@ -4157,7 +4165,7 @@ def _trade_lines(data):
     lines = [head]
 
     def _top(items, direction):
-        bits = [f"{x.get('name')} {x.get('share')}%"
+        bits = [f"{x.get('name')} {_fmt_share_pct(x.get('share'))}"
                 for x in (items or [])[:3]
                 if x.get("name") and isinstance(x.get("share"), (int, float))]
         return f"- {direction}前三：" + "、".join(bits) if bits else ""
@@ -10918,9 +10926,94 @@ def clean_prompt_messages(messages):
         cleaned.append({**m, "content": c})
     return cleaned
 
-# 中文小数点确定性规整: 模型在文言/旧报语境下常自行把阿拉伯小数改写成中文数字,
-# 却残留半角「.」或全角「．」(如「百分之七.〇三」「百分之〇.六三」「百分之一．一」),
-# 排版端统一替换为「点」, 并将小数上下文中的「〇」规整为「零」。
+# 中文小数点与混排百分比确定性规整: 模型在文言/旧报语境下常把阿拉伯小数/百分比改写成
+# 中文数字, 偶发残留半角「.」或全角「．」、混排「一百.0%」「五.52」或双重「百分之五十七%」。
+# 排版端确定性清洗为规范表述, 阿拉伯小数与中文序号不受影响。
+_ZH_DIGIT_VAL = {
+    "零": 0, "〇": 0, "一": 1, "二": 2, "三": 3, "四": 4,
+    "五": 5, "六": 6, "七": 7, "八": 8, "九": 9,
+}
+_ZH_UNIT_VAL = {"十": 10, "百": 100, "千": 1000, "万": 10000}
+_ARABIC_TO_ZH_TRANS = str.maketrans("0123456789", "零一二三四五六七八九")
+
+
+def _parse_zh_small_int(s):
+    """解析常见中文非负整数 (零~九万九千九百九十九); 拒绝裸「百/千/万」等无法定值串。"""
+    if not s or s[0] in ("百", "千", "万", "亿") or "亿" in s:
+        return None
+    if all(ch in _ZH_DIGIT_VAL for ch in s):
+        val = 0
+        for ch in s:
+            val = val * 10 + _ZH_DIGIT_VAL[ch]
+        return val
+    total = 0
+    section = 0
+    num = 0
+    has_num = False
+    last_unit = 0
+    saw_zero = False
+    for ch in s:
+        if ch in _ZH_DIGIT_VAL:
+            d = _ZH_DIGIT_VAL[ch]
+            if d == 0:
+                if has_num:
+                    section += num
+                    num = 0
+                    has_num = False
+                saw_zero = True
+            else:
+                if has_num:
+                    return None
+                num = d
+                has_num = True
+        elif ch in _ZH_UNIT_VAL:
+            u = _ZH_UNIT_VAL[ch]
+            if u == 10000:
+                section += num
+                if section == 0:
+                    return None
+                total += section * 10000
+                section = 0
+                num = 0
+                has_num = False
+                last_unit = 10000
+                saw_zero = False
+            else:
+                if not has_num:
+                    if u == 10 and (section == 0 or saw_zero):
+                        num = 1
+                    else:
+                        return None
+                section += num * u
+                num = 0
+                has_num = False
+                last_unit = u
+                saw_zero = False
+        else:
+            return None
+    if has_num:
+        if not saw_zero and last_unit >= 100:
+            section += num * (last_unit // 10)
+        else:
+            section += num
+    return total + section
+
+
+_ZH_PCT_PREFIX_DEC_RE = re.compile(
+    r"(百分之[零〇一二三四五六七八九十百千万亿]+)[\.．](\d+)[%％]?"
+)
+_ZH_PCT_DUP_RE = re.compile(
+    r"(百分之[零〇一二三四五六七八九十百千万亿点]+)[%％]"
+)
+_ZH_MIXED_DEC_PCT_RE = re.compile(
+    r"(?<![几数上成近过逾超多点])([零〇一二三四五六七八九十百千万亿]+)[\.．](\d+)[%％]"
+)
+_ZH_INT_PCT_RE = re.compile(
+    r"(?<![几数上成近过逾超多点])([零〇一二三四五六七八九十百千万亿]+)[%％]"
+)
+_ZH_MIXED_DEC_RE = re.compile(
+    r"(?<=[零〇一二三四五六七八九十百千万亿])[\.．](\d+)"
+)
 _ZH_DEC_DOT_RE = re.compile(
     r"(?<=[零〇一二三四五六七八九十百千万亿])[\.．](?=[零〇一二三四五六七八九十])"
 )
@@ -10931,10 +11024,40 @@ _ZH_DEC_ZERO_RE = re.compile(
 
 
 def _normalize_chinese_decimals(text):
-    """中文数字间小数点「.」「．」→「点」, 并将小数紧邻的「〇」规整为「零」。
-    阿拉伯小数 (7.03%) 与中文序号 (一. 标题) 不受影响。"""
+    """中文数字小数点与混排百分比确定性规整:
+    - 「百分之五十.5%」「百分之七.03」→「百分之五十点五」「百分之七点零三」;
+    - 「百分之五十七%」「百分之百%」→「百分之五十七」「百分之百」;
+    - 「一百.0%」「五十七.5%」「一百%」→「100%」「57.5%」「100%」;
+    - 「五.52」→「五点五二」, 「七.〇三」→「七点零三」;
+    - 阿拉伯小数 (7.03%)、中文序号 (一. 标题) 与概数 (数十%) 不受影响。"""
     if not text:
         return text
+
+    def _repl_pct_prefix_dec(m):
+        head, dec = m.group(1), m.group(2)
+        if set(dec) == {"0"}:
+            return head
+        return f"{head}点{dec.translate(_ARABIC_TO_ZH_TRANS)}"
+
+    def _repl_mixed_dec_pct(m):
+        zh_int, dec = m.group(1), m.group(2)
+        n = _parse_zh_small_int(zh_int)
+        if n is not None:
+            return f"{n}%" if set(dec) == {"0"} else f"{n}.{dec}%"
+        return f"{zh_int}点{dec.translate(_ARABIC_TO_ZH_TRANS)}"
+
+    def _repl_int_pct(m):
+        zh_int = m.group(1)
+        n = _parse_zh_small_int(zh_int)
+        return f"{n}%" if n is not None else m.group(0)
+
+    text = _ZH_PCT_PREFIX_DEC_RE.sub(_repl_pct_prefix_dec, text)
+    text = _ZH_PCT_DUP_RE.sub(r"\1", text)
+    text = _ZH_MIXED_DEC_PCT_RE.sub(_repl_mixed_dec_pct, text)
+    text = _ZH_INT_PCT_RE.sub(_repl_int_pct, text)
+    text = _ZH_MIXED_DEC_RE.sub(
+        lambda m: "点" + m.group(1).translate(_ARABIC_TO_ZH_TRANS), text
+    )
     text = _ZH_DEC_DOT_RE.sub("点", text)
     text = _ZH_DEC_ZERO_RE.sub(lambda m: m.group(0).replace("〇", "零"), text)
     return text
