@@ -321,6 +321,78 @@ def main():
           ("四国" in reac_txt and "等4国" not in reac_txt), True)
     check("超额截断列举保留「等21国」", "等21国" in sec_txt, True)
 
+    print("\n== 4. 科技/政体/政党资格门控（防自由党工会入二国、防红色公社办反动国际） ==")
+    # 场景 A: 1878 大南 — 未解锁社会主义、player_involved=False、工会隶属自由党且领袖自由主义者
+    d_lib_union = _base_data(1878, ror=_sample_ror(), tech_keys=["egalitarianism", "mass_communication"])
+    d_lib_union["reform_or_revolution"]["player_involved"] = False
+    d_lib_union["free_speech_law"] = "law_protected_speech"
+    d_lib_union["interest_groups"] = [
+        {"name": "工会", "definition": "ig_trade_unions", "in_government": True,
+         "party_zh": "自由党", "leader_ideology": "自由主义者"},
+        {"name": "小市民", "definition": "ig_petty_bourgeoisie", "in_government": True,
+         "party_zh": "激进党", "leader_ideology": "激进主义者"},
+    ]
+    check("自由党工会且无社会主义科技不判 socialist_gov",
+          ie._player_second_intl_perspective(d_lib_union), "free_press")
+    pk_lib = ie.build_international_news(d_lib_union)
+    sec_lib = [x for x in pk_lib["politics_items"] if x["pool"] == "second_intl"][0]
+    check("1878 自由党工会不写本国社会民主与工会阵营派团与会",
+          "本国执政的社会民主与工会阵营" not in sec_lib["text"], True)
+    check("自由党工会不误判反动国际 socialist_or_council",
+          ie._player_reactionary_perspective(d_lib_union, reac=_sample_reac()), "free_press")
+
+    # 场景 B: 1892 红色越南（委员会共和国 + 共产/无政府社民党执政 + 已研发法团主义）
+    red_reac = {
+        "active": True,
+        "player_has_corporatism": True,
+        "countries_count": 33,
+        "countries": [
+            {"id": 16777748, "name": "大南", "tag": "DAI", "capital": "顺化",
+             "rank": "great_power", "govt": "gov_council_republic", "is_player": True,
+             "party_name": "保守党", "party_template": "conservative_party", "party_active": True},
+        ] + _sample_reac()["countries"],
+    }
+    d_red = _base_data(1892, reac=red_reac, tech_keys=["socialism", "anarchism", "corporatism"])
+    d_red["player"] = "大南"
+    d_red["player_tag"] = "DAI"
+    d_red["capital"] = "顺化"
+    d_red["govt"] = "委员会共和国"
+    d_red["govt_key"] = "gov_council_republic"
+    d_red["active_laws"] = ["law_council_republic", "law_labour_suffrage"]
+    d_red["interest_groups"] = [
+        {"name": "工会", "definition": "ig_trade_unions", "in_government": True,
+         "party_zh": "社会民主党", "leader_ideology": "共产主义者"},
+        {"name": "军队", "definition": "ig_armed_forces", "in_government": True,
+         "party_zh": "社会民主党", "leader_ideology": "无政府主义者"},
+    ]
+    pk_red = ie.build_international_news(d_red)
+    reac_red = [x for x in pk_red["politics_items"] if x["pool"] == "reactionary_intl"][0]
+    check("红色公社视角为 socialist_or_council",
+          ie._player_reactionary_perspective(d_red, reac=red_reac), "socialist_or_council")
+    check("1892 红色大南绝不在顺化主办反动国际", reac_red["host_city"] != "顺化", True)
+    check("1892 红色大南不以大南保守党列入反动国际",
+          "大南保守党" not in reac_red["text"] and "大南保守党" not in reac_red["diplo_line"], True)
+
+    # 采集层 parse_corporatism_international 硬排除 gov_council_republic
+    mock_melt_red = json.dumps({
+        "technology": {
+            "database": {
+                "10": {"country": 9, "acquired_technologies": ["corporatism"]},
+                "11": {"country": 479, "acquired_technologies": ["corporatism"]},
+            }
+        }
+    }).encode("utf-8")
+    idx_red = {
+        9: {"definition": "AUS", "rank": "great_power", "prestige": 600, "government": "gov_monarchy"},
+        479: {"definition": "DAI", "rank": "great_power", "prestige": 1400, "government": "gov_council_republic"},
+    }
+    reac_parsed_red = js.parse_corporatism_international(
+        mock_melt_red, index=idx_red, id_names={9: "奥地利", 479: "大南"},
+        player_cid=479, player_techs=["corporatism"])
+    check("parse_corporatism_international 剔除委员会共和国",
+          ([c["id"] for c in reac_parsed_red["countries"]], reac_parsed_red["player_eligible"]),
+          ([9], False))
+
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 

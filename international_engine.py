@@ -25,12 +25,34 @@ _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 _DATA_PATH = os.path.join(_BASE_DIR, "data", "international_movements.json")
 _PACK_CACHE = None
 
-_SOCIALIST_PARTY_KEYS = ("party_socialist", "party_communist", "party_social_democrat")
-_SOCIALIST_IG_DEFS = ("ig_trade_unions",)
+_SOCIALIST_PARTY_KEYS = ("party_socialist", "party_communist", "party_social_democrat", "party_anarchist")
+_SOCIALIST_PARTY_KW = (
+    "社会民主", "社会党", "共产党", "工党", "无政府", "革命党", "劳工党",
+    "party_socialist", "party_communist", "party_social_democrat", "party_anarchist",
+)
+_NON_SOCIALIST_PARTY_KW = (
+    "自由党", "自由贸易", "激进党", "保守党", "农夫党", "天主教", "基督教",
+    "法西斯", "爱国党", "托利", "民主党", "共和党",
+)
+_SOCIALIST_LEADER_IDEOLOGIES = (
+    "共产主义", "社会主义", "社会民主", "无政府主义", "先锋派", "工团主义",
+    "communist", "social_democrat", "anarchist", "vanguardist", "syndicalist",
+)
+_REACTIONARY_PARTY_KW = (
+    "法西斯", "法团", "祖国阵线", "秩序党", "反革命", "托利", "保守",
+    "天主教", "基督教", "爱国", "皇道", "帝政", "宗社", "信仰",
+)
+_LEFT_EXCLUDED_GOVTS = ("council_republic", "anarchy")
+_LEFT_EXCLUDED_LAWS = frozenset(("law_council_republic", "law_anarchy"))
 _CONSERVATIVE_GOVS = (
     "gov_corporate_state", "gov_corporate_state_austrofascist",
     "gov_falangist_state", "gov_social_monarchy", "gov_austria_social_monarchy",
     "gov_monarchy", "gov_absolute_monarchy", "gov_theocracy", "gov_military_dictatorship",
+)
+_NON_ELECTORAL_RIGHT_GOVTS = (
+    "corporate", "fascist", "falangist", "monarchy", "kingdom", "empire",
+    "kaiser", "tsar", "sultan", "shogun", "theocracy", "autocracy",
+    "dictatorship", "junta", "chiefdom", "regency", "absolut",
 )
 
 _SECOND_MOTIFS_NON_CONGRESS = ("polemic", "mayday", "bureau", "police_watch")
@@ -102,26 +124,114 @@ def _second_intl_data(data):
     return None
 
 
+def _is_left_excluded_govt(govt, active_laws=None):
+    """委员会共和国或无政府政体：属左翼革命体制，绝不参与或主办反动国际。"""
+    g = str(govt or "").lower()
+    if any(k in g for k in _LEFT_EXCLUDED_GOVTS):
+        return True
+    laws = set(active_laws or ())
+    return bool(laws & _LEFT_EXCLUDED_LAWS)
+
+
+def _has_socialist_tech(data):
+    """玩家是否已研发社会主义或无政府主义科技（旧快照无 tech_keys 时返回 None）。"""
+    tks = (data or {}).get("tech_keys")
+    if tks is None:
+        return None
+    return bool(set(tks) & {"socialism", "anarchism"})
+
+
+def _is_socialist_or_anarchist_gov(data):
+    """判定本国当前是否由真正的社会主义/社民/共产/无政府政党或左翼领袖执政。
+
+    明确排除仅凭 ig_trade_unions 挂靠自由党/激进党执政的误判（如 1878 未解锁社会主义时的自由党工会）。"""
+    govt = str((data or {}).get("govt_key") or (data or {}).get("govt") or "").lower()
+    if _is_left_excluded_govt(govt, (data or {}).get("active_laws")):
+        return True
+    for g in ((data or {}).get("interest_groups") or []):
+        if not isinstance(g, dict) or not g.get("in_government"):
+            continue
+        party = str(g.get("party") or g.get("party_zh") or "").strip()
+        ideo = str(g.get("leader_ideology") or "").strip().lower()
+        party_is_left = (
+            bool(party)
+            and any(k in party for k in _SOCIALIST_PARTY_KW)
+            and not any(k in party for k in _NON_SOCIALIST_PARTY_KW)
+        )
+        ideo_is_left = bool(ideo) and any(k in ideo for k in _SOCIALIST_LEADER_IDEOLOGIES)
+        if party_is_left or ideo_is_left:
+            return True
+    return False
+
+
+def _player_has_ruling_right_party(data):
+    """本国执政集团是否存在保守/法团/宗教/爱国/法西斯政党。"""
+    for g in ((data or {}).get("interest_groups") or []):
+        if not isinstance(g, dict) or not g.get("in_government"):
+            continue
+        party = str(g.get("party") or g.get("party_zh") or "").strip()
+        if party and any(k in party for k in _REACTIONARY_PARTY_KW):
+            return True
+    return False
+
+
+def _player_is_reactionary_eligible(data, reac=None):
+    """判定玩家本国是否具备参与/主办反动主义国际的资格（法团科技 + 非公社/非左翼主导）。"""
+    if not isinstance(data, dict):
+        return False
+    govt = str(data.get("govt_key") or data.get("govt") or "").lower()
+    if _is_left_excluded_govt(govt, data.get("active_laws")):
+        return False
+    if _is_socialist_or_anarchist_gov(data):
+        return False
+    tks = set(data.get("tech_keys") or [])
+    has_corp = bool((reac or {}).get("player_has_corporatism")) or ("corporatism" in tks)
+    return has_corp
+
+
+def _eligible_reactionary_members(reac, data=None):
+    """消费层过滤反动国际参与国：剔除委员会共和国/无政府政体及不合格的玩家/无党共和回退项。"""
+    raw = (reac or {}).get("countries") or []
+    out = []
+    for c in raw:
+        if not isinstance(c, dict):
+            continue
+        cg = str(c.get("govt") or "").lower()
+        if _is_left_excluded_govt(cg):
+            continue
+        if c.get("is_player") and isinstance(data, dict):
+            if not _player_is_reactionary_eligible(data, reac=reac):
+                continue
+        # 若共和/民主制国家并无活跃右翼政党（party_active 显式为 False），不拼装虚拟保守党参会
+        if c.get("party_active") is False and cg and not any(k in cg for k in _NON_ELECTORAL_RIGHT_GOVTS):
+            continue
+        out.append(c)
+    return out
+
+
 def _reactionary_intl_data(data):
     """获取反动主义国际（法团主义科技解锁）数据块；兼容未重熔的旧 raw（玩家已研发 corporatism 时自动回退）。"""
     ri = (data or {}).get("reactionary_international")
     if isinstance(ri, dict) and ri.get("active"):
-        return ri
+        if _eligible_reactionary_members(ri, data):
+            return ri
+        return None
     tks = set((data or {}).get("tech_keys") or [])
     if "corporatism" in tks:
-        # 存量 raw 兜底: 玩家已研发法团主义，用玩家都城与现有列强拼出最小参与列表
+        # 存量 raw 兜底: 玩家已研发法团主义，用合格都城与现有列强拼出最小参与列表
         countries = []
-        cap = (data or {}).get("capital") or (data or {}).get("player") or "首都"
-        p_nm = (data or {}).get("player") or "本国"
-        countries.append({
-            "id": (data or {}).get("player_country_id"),
-            "name": p_nm,
-            "tag": (data or {}).get("player_tag"),
-            "capital": cap,
-            "rank": "great_power",
-            "govt": (data or {}).get("govt_key") or (data or {}).get("govt") or "",
-            "is_player": True,
-        })
+        if _player_is_reactionary_eligible(data):
+            cap = (data or {}).get("capital") or (data or {}).get("player") or "首都"
+            p_nm = (data or {}).get("player") or "本国"
+            countries.append({
+                "id": (data or {}).get("player_country_id"),
+                "name": p_nm,
+                "tag": (data or {}).get("player_tag"),
+                "capital": cap,
+                "rank": "great_power",
+                "govt": (data or {}).get("govt_key") or (data or {}).get("govt") or "",
+                "is_player": True,
+            })
         for pw in ((data or {}).get("powers") or [])[:5]:
             if not isinstance(pw, dict) or pw.get("is_player"):
                 continue
@@ -137,6 +247,8 @@ def _reactionary_intl_data(data):
                     "govt": "",
                     "is_player": False,
                 })
+        if not countries:
+            return None
         return {
             "active": True,
             "player_has_corporatism": True,
@@ -217,19 +329,23 @@ def select_late_game_pools(data, history=None, cfg=None):
     }
 
 
-def _player_second_intl_perspective(data):
-    """判定本国对第二国际的报道视角（政体/执政党/言论法）。"""
+def _player_second_intl_perspective(data, ror=None):
+    """判定本国对第二国际的报道视角（政体/科技/执政党/言论法）。
+
+    仅当本国确实入局第二国际或已解锁社会主义/无政府科技，且执政阵营确属
+    社会主义/社民/共产/无政府政党或左翼领袖时，才走 socialist_gov（派团与会）；
+    自由党/激进党名下的工会执政或未解锁科技时，按言论法作域外观察报道。"""
     govt = str((data or {}).get("govt_key") or (data or {}).get("govt") or "").lower()
-    if "council_republic" in govt:
+    if _is_left_excluded_govt(govt, (data or {}).get("active_laws")):
         return "council_republic"
-    # 检查工会或社会党是否执政
-    for g in ((data or {}).get("interest_groups") or []):
-        if not isinstance(g, dict) or not g.get("in_government"):
-            continue
-        gdef = str(g.get("definition") or "")
-        party = str(g.get("party") or g.get("party_zh") or "")
-        if gdef in _SOCIALIST_IG_DEFS or any(k in party for k in ("社会民主", "社会党", "共产党", "party_socialist", "party_communist")):
-            return "socialist_gov"
+    if ror is None:
+        ror = _second_intl_data(data)
+    has_tech = _has_socialist_tech(data)
+    player_inv = ror.get("player_involved") if isinstance(ror, dict) else None
+    tech_ok = (has_tech is True) or (has_tech is None and bool(player_inv))
+    inv_ok = (player_inv is True) or (player_inv is None and bool(has_tech))
+    if tech_ok and inv_ok and _is_socialist_or_anarchist_gov(data):
+        return "socialist_gov"
     fs = str((data or {}).get("free_speech_law") or "")
     if fs in ("law_outlawed_dissent", "law_censorship"):
         return "censored_conservative"
@@ -238,19 +354,17 @@ def _player_second_intl_perspective(data):
     return "balanced"
 
 
-def _player_reactionary_perspective(data):
-    """判定本国对反动主义国际的报道视角。"""
+def _player_reactionary_perspective(data, reac=None):
+    """判定本国对反动主义国际的报道视角（须核验法团科技与政体/执政阵营）。"""
     govt = str((data or {}).get("govt_key") or (data or {}).get("govt") or "").lower()
-    if "council_republic" in govt:
+    if _is_left_excluded_govt(govt, (data or {}).get("active_laws")) or _is_socialist_or_anarchist_gov(data):
         return "socialist_or_council"
-    for g in ((data or {}).get("interest_groups") or []):
-        if not isinstance(g, dict) or not g.get("in_government"):
-            continue
-        gdef = str(g.get("definition") or "")
-        party = str(g.get("party") or g.get("party_zh") or "")
-        if gdef in _SOCIALIST_IG_DEFS or any(k in party for k in ("社会民主", "社会党", "共产党")):
-            return "socialist_or_council"
-    if any(k in govt for k in ("corporate", "monarchy", "theocracy", "autocracy", "dictatorship")):
+    if reac is None:
+        reac = _reactionary_intl_data(data)
+    if _player_is_reactionary_eligible(data, reac=reac) and (
+        any(k in govt for k in _NON_ELECTORAL_RIGHT_GOVTS)
+        or _player_has_ruling_right_party(data)
+    ):
         return "corporatist_conservative"
     fs = str((data or {}).get("free_speech_law") or "")
     if fs in ("law_outlawed_dissent", "law_censorship"):
@@ -511,7 +625,7 @@ def _host_capital_phrase(host_city, host_country):
 def _build_second_intl_item(data, ror, pack, *, exclude_cities=None):
     year = _year_of(data)
     sec_pack = pack.get("second_international") or {}
-    persp_key = _player_second_intl_perspective(data)
+    persp_key = _player_second_intl_perspective(data, ror=ror)
     persp = (sec_pack.get("perspectives") or {}).get(persp_key) or {
         "tone_label": "国际思潮纪要", "player_angle": ""
     }
@@ -651,7 +765,7 @@ def _build_second_intl_item(data, ror, pack, *, exclude_cities=None):
 def _build_reactionary_intl_item(data, reac, pack, *, exclude_cities=None, paired_with_second=False):
     year = _year_of(data)
     reac_pack = pack.get("reactionary_international") or {}
-    persp_key = _player_reactionary_perspective(data)
+    persp_key = _player_reactionary_perspective(data, reac=reac)
     persp = (reac_pack.get("perspectives") or {}).get(persp_key) or {
         "tone_label": "国际政潮纪要", "player_angle": ""
     }
@@ -659,8 +773,11 @@ def _build_reactionary_intl_item(data, reac, pack, *, exclude_cities=None, paire
     player_angle_congress = persp.get("player_angle_congress") or persp.get("player_angle") or ""
     player_angle_general = persp.get("player_angle_general") or persp.get("player_angle") or ""
 
-    members = reac.get("countries") or []
-    m_count = int(reac.get("countries_count") or len(members) or 1)
+    raw_members = reac.get("countries") or []
+    members = _eligible_reactionary_members(reac, data)
+    dropped_n = max(0, len(raw_members) - len(members))
+    raw_count = int(reac.get("countries_count") or len(raw_members) or 1)
+    m_count = max(len(members), raw_count - dropped_n) if members else 0
     members_raw, m_shown = _format_party_roster_items(members, data, "reactionary_intl", pack, limit=4)
     members_desc = members_raw or "多国保守与法团政党"
     m_cons_parties = _fmt_intl_group(members_raw, m_count, m_shown, "保守政党", fallback="多国保守政党")
@@ -674,8 +791,12 @@ def _build_reactionary_intl_item(data, reac, pack, *, exclude_cities=None, paire
     host_city, host_country = _pick_host(
         members, seed_root, year, exclude_cities=exclude_cities, prefer_peaceful=False)
     if not host_city:
-        host_city = (data or {}).get("capital") or "维也纳"
-        host_country = (data or {}).get("player") or "保守诸邦"
+        if _player_is_reactionary_eligible(data, reac=reac):
+            host_city = (data or {}).get("capital") or "维也纳"
+            host_country = (data or {}).get("player") or "保守诸邦"
+        else:
+            host_city = "维也纳"
+            host_country = "保守诸邦"
 
     # 选母题: 每 2 年偏重大会(congress), 若同年与第二国际同台则提高 congress / anti_red_pact 针锋相对感
     if paired_with_second and (year % 2 == 1):

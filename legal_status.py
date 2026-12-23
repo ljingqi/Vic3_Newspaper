@@ -47,6 +47,11 @@ __all__ = [
     "guardian_kind",
     "advance_identity",
     "legal_context_lines",
+    "slavery_article_facts",
+    "slavery_role_label",
+    "slavery_pop_note",
+    "slavery_budget_note",
+    "slavery_crime_sentence",
     "slavery_summary",
     "status_label",
     "clear_profiles_cache",
@@ -1506,6 +1511,207 @@ def legal_context_lines(
         _serfdom_context_line(cur_set, prev_set, year, cfg),
         _women_context_line(cur_women, prev_women, year, cfg),
     ]
+
+
+def slavery_role_label(active_laws, *, incorporation=1.0) -> str:
+    """报刊与采访用的纯中文奴隶法权称谓（零英文代码词）。"""
+    mode = slavery_mode(active_laws)
+    if mode == "debt":
+        return "在册债奴"
+    if mode == "colonial":
+        if isinstance(incorporation, (int, float)) and incorporation < 1:
+            return "殖民地在册奴隶"
+        return "在册奴隶"
+    if mode in ("legacy", "trade"):
+        return "在册奴隶"
+    return "奴隶"
+
+
+def slavery_pop_note(
+    pop_type,
+    active_laws,
+    *,
+    incorporation=1.0,
+    pms_zh=None,
+) -> str | None:
+    """面向报刊/采访单个人物样本的纯中文法权身份说明（非奴隶返回 None）。"""
+    if _norm_pop_type(pop_type) != "slaves":
+        return None
+    mode = slavery_mode(active_laws)
+    if mode == "debt":
+        base = (
+            "身份口径：在册债奴（现行债务奴隶制——本国赤贫或破产抵债者以身抵债、"
+            "服无薪苦役，口粮与居所由债主按例支给；债务奴隶制不世袭，其子女出生即为自由民，不入奴籍）"
+        )
+    elif mode == "legacy":
+        base = (
+            "身份口径：在册奴隶（现行遗留奴隶制——存量蓄奴州奴籍世代相袭、禁新买卖；"
+            "在册奴隶无现金工钱，口粮与居所由主家按例支给）"
+        )
+    elif mode == "trade":
+        base = (
+            "身份口径：在册奴隶（现行奴隶贸易——准许跨国购奴转运补充劳力，奴籍世代相袭；"
+            "在册奴隶无现金工钱，口粮与居所由主家按例支给）"
+        )
+    elif mode == "colonial":
+        if isinstance(incorporation, (int, float)) and incorporation < 1:
+            base = (
+                "身份口径：殖民地在册奴隶（现行殖民地奴隶制——仅海外未并入殖民地保留蓄奴且奴籍世代相袭；"
+                "无现金工钱，口粮与居所由主家按例支给，凡踏入本土即脱奴籍）"
+            )
+        else:
+            base = (
+                "身份口径：在册奴隶（现行殖民地奴隶制——本土已并入州行自由雇佣，"
+                "蓄奴仅限海外未并入殖民地）"
+            )
+    else:
+        return None
+    if pms_zh and any("农奴制" in str(p) for p in pms_zh):
+        base += "；工作场所生产方式「农奴制」与蓄奴法身份分属两套口径"
+    return base
+
+
+def slavery_budget_note(pop_type, active_laws) -> str | None:
+    """受访家庭为在册奴隶/债奴时，对账面零现金收支的纯中文注记。"""
+    if _norm_pop_type(pop_type) != "slaves":
+        return None
+    mode = slavery_mode(active_laws)
+    if mode == "debt":
+        return "（在册债奴不领现金工钱，口粮与居所由债主按例以实物支给，故账面现金收支为零）"
+    if mode in ("legacy", "trade", "colonial"):
+        return "（在册奴隶不领现金工钱，口粮与居所由主家按例以实物支给，故账面现金收支为零）"
+    return None
+
+
+def slavery_crime_sentence(active_laws) -> str | None:
+    """刑事案件涉在册奴隶/债奴时，按蓄奴法类型分化的纯中文判决口径。"""
+    mode = slavery_mode(active_laws)
+    if mode == "debt":
+        return "犯罪嫌疑人系在册债奴，涉讼后由债主具保、官府依现行律例审断处置。"
+    if mode in ("legacy", "trade", "colonial"):
+        return "犯罪嫌疑人身为在册奴隶，依现行蓄奴法惯例不受常规审判，交由主人或官府体罚处置。"
+    return None
+
+
+def slavery_article_facts(
+    active_laws,
+    *,
+    prev_laws=None,
+    enacted=None,
+    repealed=None,
+    year=None,
+    only_changes=False,
+    include_unchanged_note=False,
+) -> list[str]:
+    """面向报纸与杂志正文的纯中文蓄奴/农奴法权事实行（零英文代码词）。
+
+    无蓄奴法、无农奴制且本年无相关法改时返回空列表（对现代自由体制零噪音）。
+    """
+    cfg = _profiles()
+    scfg = cfg["slavery"]
+    modes = scfg["modes"]
+    ban = scfg["ban_law"]
+    serf_key = cfg["serfdom"]["law_key"]
+
+    cur_set = _law_set(active_laws)
+    enacted_set = _law_set(enacted)
+    repealed_set = _law_set(repealed)
+    if prev_laws is not None:
+        prev_set = _law_set(prev_laws)
+    else:
+        prev_set = (cur_set - enacted_set) | repealed_set
+
+    cur_banned = ban in cur_set
+    prev_banned = ban in prev_set
+    cur_mode = _mode_from_set(cur_set, cfg)
+    prev_mode = _mode_from_set(prev_set, cfg)
+    cur_serf = serf_key in cur_set
+    prev_serf = serf_key in prev_set
+
+    slavery_changed = (cur_mode != prev_mode) or (cur_banned != prev_banned)
+    serf_changed = cur_serf != prev_serf
+
+    if not cur_mode and not cur_serf and not slavery_changed and not serf_changed:
+        return []
+
+    prefix = _year_prefix(year)
+    lines: list[str] = []
+
+    if slavery_changed:
+        if cur_banned:
+            if prev_mode == "debt":
+                lines.append(
+                    f"- {prefix}颁行《禁止蓄奴》并废止债务奴隶制：原在册债奴解除债役、归为自由民，"
+                    "全境劳作改以自由雇佣或自耕行之。"
+                )
+            elif prev_mode:
+                lines.append(
+                    f"- {prefix}颁行《禁止蓄奴》并废止{modes[prev_mode]['name']}：原在册奴隶获释归为自由民，"
+                    "全境劳作改以自由雇佣或自耕行之。"
+                )
+            else:
+                lines.append(
+                    f"- {prefix}颁行《禁止蓄奴》：全境蓄奴与人口买卖明文废绝，一切劳作以自由雇佣或自耕行之。"
+                )
+        elif cur_mode is not None:
+            cur_name = modes[cur_mode]["name"]
+            if prev_mode == "debt":
+                lines.append(
+                    f"- {prefix}蓄奴法由债务奴隶制改为{cur_name}；原债务奴隶制不世袭，"
+                    f"现行{cur_name}依新法施行。"
+                )
+            elif prev_mode:
+                lines.append(f"- {prefix}蓄奴法由{modes[prev_mode]['name']}改为{cur_name}。")
+            else:
+                lines.append(f"- {prefix}颁行{cur_name}。")
+        elif prev_mode is not None:
+            if prev_mode == "debt":
+                lines.append(f"- {prefix}债务奴隶制废止，原在册债奴解除债役、归为自由民。")
+            else:
+                lines.append(f"- {prefix}{modes[prev_mode]['name']}废止，原在册奴隶获释归为自由民。")
+
+    if serf_changed:
+        if prev_serf and not cur_serf:
+            if cur_mode is not None:
+                cur_name = modes[cur_mode]["name"]
+                role = slavery_role_label(cur_set)
+                lines.append(
+                    f"- {prefix}废止农奴制后，原农奴解除庄园人身依附；"
+                    f"蓄奴法组仍行{cur_name}（两套制度分属土地法与蓄奴法，{role}身份未变）。"
+                )
+            else:
+                lines.append(f"- {prefix}农奴制废止，原农奴解除庄园田土依附、转为自由民。")
+        elif cur_serf and not prev_serf:
+            lines.append(f"- {prefix}土地法组颁行农奴制，在册农户人身依附庄园田土、服无偿劳役。")
+
+    if only_changes:
+        return lines
+
+    _MODE_ARTICLE_LINES = {
+        "debt": (
+            "现行蓄奴法为债务奴隶制：本国赤贫或破产抵债者被债主收为债奴，服无薪苦役，"
+            "口粮与居所由债主按例支给；债务奴隶制不世袭，子女出生即为自由民，仅随户记有债户关系"
+        ),
+        "legacy": (
+            "现行蓄奴法为遗留奴隶制：既有蓄奴州奴籍世代相袭、禁新买卖；"
+            "在册奴隶无现金工钱，口粮与居所由主家按例支给"
+        ),
+        "trade": (
+            "现行蓄奴法为奴隶贸易：准许跨国购入并转运奴隶补充劳力，奴籍世代相袭；"
+            "在册奴隶无现金工钱，口粮与居所由主家按例支给"
+        ),
+        "colonial": (
+            "现行蓄奴法为殖民地奴隶制：本土已并入州行自由雇佣，"
+            "唯海外未并入殖民地保留蓄奴且奴籍世代相袭，凡踏入本土即脱奴籍"
+        ),
+    }
+    if cur_mode in _MODE_ARTICLE_LINES:
+        tail = "（本年蓄奴法未变动）。" if (include_unchanged_note and not slavery_changed) else "。"
+        lines.append("- " + _MODE_ARTICLE_LINES[cur_mode] + tail)
+    if cur_serf and not serf_changed:
+        lines.append("- 现行土地法组行农奴制：在册农户人身依附庄园田土、服无偿劳役，与蓄奴法组分属两套制度。")
+
+    return lines
 
 
 def status_label(status) -> str:

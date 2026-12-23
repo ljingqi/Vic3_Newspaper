@@ -1023,6 +1023,58 @@ def test_labels_and_defensive() -> None:
         check(not no_forbidden(text), f"defensive: 文本无负面提示词（{text[:12]}…）")
 
 
+def test_article_slavery_helpers() -> None:
+    # 1. 无蓄奴无农奴时返回空（零噪音）
+    check(LS.slavery_article_facts(["law_slavery_banned"]) == [],
+          "article: 禁止蓄奴常年零输出")
+    check(LS.slavery_article_facts(["law_tenant_farmers"]) == [],
+          "article: 自由雇佣无农奴常年零输出")
+
+    # 2. 1836 大南：债务奴隶制 + 农奴制并存，纯中文零英文代码词
+    f36 = LS.slavery_article_facts(["law_debt_slavery", "law_serfdom"], year=1836)
+    txt36 = "\n".join(f36)
+    check(len(f36) == 2, f"article 1836: 期望2行，实际 {len(f36)}")
+    check("债务奴隶制" in txt36 and "不世袭" in txt36 and "农奴制" in txt36,
+          "article 1836: 含债奴不世袭与农奴分属两套制度")
+    for bad in ("freed", "serf", "peasants", "enslaved"):
+        check(bad not in txt36, f"article 1836: 不含英文代码词 {bad}")
+
+    # 3. 1843 大南：废农奴制改佃农，蓄奴法组仍行债务奴隶制（不出现“在册在册债奴”）
+    f43 = LS.slavery_article_facts(
+        ["law_debt_slavery", "law_tenant_farmers"],
+        enacted=["law_tenant_farmers"], repealed=["law_serfdom"], year=1843,
+    )
+    txt43 = "\n".join(f43)
+    check("废止农奴制" in txt43 and "蓄奴法组仍行债务奴隶制" in txt43,
+          "article 1843: 明确区分废农奴与债奴延续")
+    check("在册在册" not in txt43, "article 1843: 不出现叠字在册在册")
+
+    # 4. 1862 大南：颁禁止蓄奴废债务奴隶制
+    f62 = LS.slavery_article_facts(
+        ["law_slavery_banned", "law_tenant_farmers"],
+        enacted=["law_slavery_banned"], repealed=["law_debt_slavery"], year=1862,
+    )
+    txt62 = "\n".join(f62)
+    check("禁止蓄奴" in txt62 and "废止债务奴隶制" in txt62 and "freed" not in txt62,
+          "article 1862: 纯中文废债奴声明")
+
+    # 5. 个体称谓、身份口径、账本注记、刑事判决分化
+    check(LS.slavery_role_label(["law_debt_slavery"]) == "在册债奴", "role_label debt")
+    check(LS.slavery_role_label(["law_legacy_slavery"]) == "在册奴隶", "role_label legacy")
+    check(LS.slavery_role_label(["law_colonial_slavery"], incorporation=0.0) == "殖民地在册奴隶",
+          "role_label colonial")
+    pn = LS.slavery_pop_note("slaves", ["law_debt_slavery"], pms_zh=["农奴制"])
+    check(pn is not None and "在册债奴" in pn and "分属两套口径" in pn, "pop_note debt+serfdom pm")
+    check(LS.slavery_pop_note("laborers", ["law_debt_slavery"]) is None, "pop_note non-slave None")
+    bn = LS.slavery_budget_note("slaves", ["law_debt_slavery"])
+    check(bn is not None and "债主" in bn and "现金" in bn, "budget_note debt")
+    cs_debt = LS.slavery_crime_sentence(["law_debt_slavery"])
+    cs_leg = LS.slavery_crime_sentence(["law_legacy_slavery"])
+    check(cs_debt is not None and "债主" in cs_debt and "体罚" not in cs_debt, "crime_sentence debt")
+    check(cs_leg is not None and "主人" in cs_leg and "体罚" in cs_leg, "crime_sentence legacy")
+    check(LS.slavery_crime_sentence(["law_slavery_banned"]) is None, "crime_sentence banned None")
+
+
 def main() -> int:
     tests = [
         ("01 profile data & caching", test_profiles),
@@ -1036,6 +1088,7 @@ def main() -> int:
         ("09 transition contract & immutability", test_transition_contract_and_immutability),
         ("10 legal context lines", test_context_lines),
         ("11 labels & defensive inputs", test_labels_and_defensive),
+        ("12 article slavery helpers", test_article_slavery_helpers),
     ]
     for name, fn in tests:
         run_group(name, fn)

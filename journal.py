@@ -36,6 +36,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import law_guide as _law_guide
+import legal_status as _legal_status
 
 try:
     import requests
@@ -2274,6 +2275,23 @@ def has_elections(data):
     return bool((data.get("election") or {}).get("parties"))
 
 
+def is_election_year(data):
+    """判定当前报告年是否为选举年（竞选期中，或上次/下次选举落在当年）。
+
+    用于将报纸中的法定选举权门槛长条文严格收敛至选举当年，避免非选举年泛滥。"""
+    if not has_elections(data):
+        return False
+    election = (data or {}).get("election") or {}
+    if election.get("campaign_period"):
+        return True
+    yr = str((data or {}).get("year") or "").strip()
+    if not yr:
+        return False
+    last_s = str(election.get("last_election") or "").strip()
+    next_s = str(election.get("next_election") or "").strip()
+    return last_s.startswith(yr + ".") or next_s.startswith(yr + ".")
+
+
 def is_marginal_ig(g):
     """判定利益集团是否为边缘集团 (读存档权威字段 is_marginal)。"""
     if not isinstance(g, dict):
@@ -2515,6 +2533,13 @@ def render_overview(data, history=None):
             L.append("- 本年度新施行法律：" + "、".join(law_zh(l) for l in enacted))
         if repealed:
             L.append("- 本年度废除法律：" + "、".join(law_zh(l) for l in repealed))
+        L.extend(_legal_status.slavery_article_facts(
+            data.get("active_laws"),
+            enacted=enacted,
+            repealed=repealed,
+            year=data.get("year"),
+            only_changes=True,
+        ))
         for wd in _laws_withdrawn_of(data, history)[:2]:
             law_nm = law_zh(wd.get("law"))
             if law_nm:
@@ -4848,14 +4873,8 @@ def render_politics(data, history=None):
         if lower_seats and party_seats:
             L.append(f"- 执政各党在{names['lower']}共"
                      f"{_ruling_party_seats(data, party_seats)}席")
-        # 大选/竞选期附一行法定选举门槛摘要，使报纸政情与宪法选举条文口径一致
-        _el_yr = str(data.get("year") or "")
-        _last_el_s = str(election.get("last_election") or "")
-        _is_el_yr = bool(
-            election.get("campaign_period")
-            or (_el_yr and _last_el_s.startswith(_el_yr + "."))
-        )
-        if _is_el_yr:
+        # 仅选举当年附一行法定选举门槛摘要，使报纸政情与宪法选举条文口径一致且非选举年不泛滥
+        if is_election_year(data):
             try:
                 import constitution as _const_pol
                 _ep = _const_pol.build_electoral_law_profile(data)
@@ -5006,7 +5025,7 @@ def render_politics(data, history=None):
     repealed = data.get("laws_repealed") or []
 
     def _law_note_with_electoral(lk, *, with_name=True):
-        if lk in VOTING_LAWS:
+        if lk in VOTING_LAWS and is_election_year(data):
             try:
                 import constitution as _const_law
                 _ep = _const_law.build_electoral_law_profile(data, dop_override=lk)
@@ -5416,6 +5435,12 @@ def render_society(data):
         for p in sorted(profs, key=lambda x: -(x.get('count') or 0))[:3]:
             sh = f"占人口{p['pct']:.1f}%" if p.get('pct') is not None else '(占比数据缺)'
             L.append(f"  - {POP_TYPE_NAMES.get(p.get('name'), p.get('name'))}（{sh}）")
+    L.extend(_legal_status.slavery_article_facts(
+        data.get("active_laws"),
+        enacted=data.get("laws_enacted"),
+        repealed=data.get("laws_repealed"),
+        year=data.get("year"),
+    ))
     L.extend(_migration_fact_lines(data))
     L.extend(_famine_society_lines(data))
     sfl = data.get("society_flavor_lines") or []
@@ -6079,10 +6104,13 @@ def _family_budget_lines(fi, unit, rate=None, laws=None):
     if b["tr"] > 1e-9:
         inc_items.append(f"政府转移支付约{_m(b['tr'])}")
     total_inc = b["total_inc"]
+    _slave_bnote = _legal_status.slavery_budget_note(fi.get("pop_type"), laws) if laws else None
     L = []
     if inc_items:
         L.append(f"- 家庭月收入：约{_m(total_inc)}"
                  "（" + "、".join(inc_items) + "）")
+    elif _slave_bnote and total_inc <= 1e-9:
+        L.append(f"- 家庭月收入：约{_m(total_inc)}{_slave_bnote}")
     else:
         L.append(f"- 家庭月收入：约{_m(total_inc)}")
 
@@ -6101,10 +6129,12 @@ def _family_budget_lines(fi, unit, rate=None, laws=None):
     if exp_items:
         L.append(f"- 家庭月支出：约{_m(total_exp)}"
                  "（" + "、".join(exp_items) + "）")
+    elif _slave_bnote and total_exp <= 1e-9:
+        L.append(f"- 家庭月支出：约{_m(total_exp)}（实物口粮由主家/债主按例支给，不计入现金支出）")
     else:
         L.append(f"- 家庭月支出：约{_m(total_exp)}")
     bal = b["bal"]
-    if bal < 0:
+    if bal < 0 and not (_slave_bnote and total_inc <= 1e-9):
         wealth = fi.get("wealth")
         if isinstance(wealth, (int, float)) and wealth >= 15:
             L.append(f"- 月度结余：约{_m(bal)}（收支缺口，"
@@ -6115,6 +6145,8 @@ def _family_budget_lines(fi, unit, rate=None, laws=None):
         else:
             L.append(f"- 月度结余：约{_m(bal)}（收支缺口，"
                      "靠历年积蓄填补）")
+    elif _slave_bnote and total_inc <= 1e-9:
+        L.append(f"- 月度结余：约{_m(0.0)}（无现金结余与私人积蓄，日常衣食按例实物供给）")
     else:
         L.append(f"- 月度结余：约{_m(bal)}")
     if pop > 0:
@@ -8893,12 +8925,22 @@ def render_family(data, style=None):
     div = fi.get("division") or _division_label(data.get("govt_key"))
     loc = f"{region}{div}{hub}" if div and hub else (f"{hub}（{region}）" if hub else region)
     workplace = fi.get("workplace")
+    _fi_laws = data.get("active_laws") or []
+    if fi.get("pop_type") == "slaves" and _legal_status.slavery_mode(_fi_laws):
+        pop_zh = _legal_status.slavery_role_label(_fi_laws, incorporation=fi.get("incorporation"))
     if workplace:
         L.append(f"- 采访对象：在{loc}的{workplace}工作的一户{culture}人{rel_zh}{pop_zh}家庭")
     elif fi.get("unemployed"):
         L.append(f"- 采访对象：{loc}的一户失业的{culture}人{rel_zh}{pop_zh}家庭")
     else:
         L.append(f"- 采访对象：{loc}的一户{culture}人{rel_zh}{pop_zh}家庭")
+    _fi_sl_note = _legal_status.slavery_pop_note(
+        fi.get("pop_type"), _fi_laws,
+        incorporation=fi.get("incorporation"),
+        pms_zh=fi.get("workplace_pms_zh"),
+    )
+    if _fi_sl_note:
+        L.append(f"- {_fi_sl_note}")
     roster = _family_roster(data, fi, "family")
     nm = roster["interviewee"]["name"] if roster else None
     if nm:
@@ -9109,11 +9151,21 @@ def render_peer(data, style=None):
     div = peer.get("division") or _division_label(data.get("govt_key"))
     loc = f"{region}{div}{hub}" if div and hub else (f"{hub}（{region}）" if hub else region)
     workplace = peer.get("workplace")
+    _pr_laws = data.get("active_laws") or []
+    if peer.get("pop_type") == "slaves" and _legal_status.slavery_mode(_pr_laws):
+        pop_zh = _legal_status.slavery_role_label(_pr_laws, incorporation=peer.get("incorporation"))
     sol = peer.get("sol")
     if workplace:
         L.append(f"- 追踪对象：在{loc}的{workplace}工作的、生活水平最高的一群{culture}人{rel_zh}{pop_zh}")
     else:
         L.append(f"- 追踪对象：{loc}中生活水平最高的一群{culture}人{rel_zh}{pop_zh}")
+    _pr_sl_note = _legal_status.slavery_pop_note(
+        peer.get("pop_type"), _pr_laws,
+        incorporation=peer.get("incorporation"),
+        pms_zh=peer.get("workplace_pms_zh"),
+    )
+    if _pr_sl_note:
+        L.append(f"- {_pr_sl_note}")
     if isinstance(sol, (int, float)):
         band = sol_band(sol)
         if band:
@@ -9309,7 +9361,17 @@ def render_unemployed(data, style=None):
     loc = f"{region}{div}{hub}" if div and hub else (f"{hub}（{region}）" if hub else region)
     rate = uni.get("unemployment_rate_pct")
     rate_s = f"约{rate:.1f}%" if isinstance(rate, (int, float)) else "（数据缺）"
+    _un_laws = data.get("active_laws") or []
+    if uni.get("pop_type") == "slaves" and _legal_status.slavery_mode(_un_laws):
+        pop_zh = _legal_status.slavery_role_label(_un_laws, incorporation=uni.get("incorporation"))
     L.append(f"- 追踪对象：{loc}的一群失业的{culture}人{rel_zh}{pop_zh}")
+    _un_sl_note = _legal_status.slavery_pop_note(
+        uni.get("pop_type"), _un_laws,
+        incorporation=uni.get("incorporation"),
+        pms_zh=uni.get("workplace_pms_zh"),
+    )
+    if _un_sl_note:
+        L.append(f"- {_un_sl_note}")
     roster = _family_roster(data, uni, "unemployed")
     nm = roster["interviewee"]["name"] if roster else None
     if nm:

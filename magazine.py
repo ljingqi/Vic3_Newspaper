@@ -873,11 +873,20 @@ def _fmt_battle(b):
     return "\n".join(lines)
 
 
-def _fmt_pop(p):
+def _fmt_pop(p, active_laws=None):
     """POP 样本 → 自然语言: 身份/州/生活水平档位/接受度 (省略抽象 POP 桶人数与财富)。"""
     if not p:
         return None
     t = journal.POP_TYPE_NAMES.get(p.get("type"), p.get("type") or "未知职业")
+    _sl_note = None
+    if p.get("type") == "slaves" and active_laws:
+        try:
+            import legal_status as _ls
+            if _ls.slavery_mode(active_laws):
+                t = _ls.slavery_role_label(active_laws)
+                _sl_note = _ls.slavery_pop_note("slaves", active_laws)
+        except Exception:
+            pass
     state = p.get("state_name") or p.get("state") or "未知州"
     if p.get("culture") and p.get("religion"):
         who = f"{p['religion']}{p['culture']}的{t}"
@@ -894,6 +903,8 @@ def _fmt_pop(p):
     acc = _acceptance_zh(p.get("acceptance_status"))
     if acc:
         bits.append(f"当地接受度为{acc}")
+    if _sl_note:
+        bits.append(_sl_note)
     return "，".join(bits) + "。"
 
 
@@ -1189,9 +1200,10 @@ def _facts_soldier(m, data, peacetime=False):
                 lines.append("- " + cname + "：" + "、".join(names)
                              + ("等" if len(ss) > 5 else ""))
     lines.append("当地平民（" + ("驻军所在州" if peacetime else "战场/驻军所在州") + "居民）：")
+    _sol_laws = data.get("active_laws") or []
     if civilians:
         for p in civilians[:2]:
-            lines.append("- " + _fmt_pop(p))
+            lines.append("- " + _fmt_pop(p, active_laws=_sol_laws))
     else:
         lines.append("（驻地平民记录较简，按驻地情形从容落笔。）")
     _fl = _mag_flavor_block(m, [s.get("state") for s in soldiers[:3]]
@@ -1236,10 +1248,23 @@ def _mag_person_names(data, article_key, roles, soldier=False, genders=None,
 def _facts_homefront(m, data):
     fam = m.get("families") or []
     soldiers = m.get("soldiers") or []
+    _hf_laws = data.get("active_laws") or []
     lines = ["后方家庭（士兵同州的平民）："]
     if fam:
         for p in fam[:3]:
-            lines.append("- " + _fmt_pop(p))
+            lines.append("- " + _fmt_pop(p, active_laws=_hf_laws))
+        if any(p.get("type") == "slaves" for p in fam[:3]):
+            try:
+                import legal_status as _ls
+                lines.extend(_ls.slavery_article_facts(
+                    _hf_laws,
+                    enacted=data.get("laws_enacted"),
+                    repealed=data.get("laws_repealed"),
+                    year=data.get("year"),
+                    include_unchanged_note=True,
+                ))
+            except Exception:
+                pass
     else:
         lines.append("（暂无与士兵同州的平民记录。）")
     if soldiers:
@@ -1408,6 +1433,17 @@ def _facts_decrees(m, data):
     if data.get("laws_repealed"):
         lines.append("本年废除法律：" + "；".join(
             _law_guide.render_law_note(str(x), ctx=data) for x in data["laws_repealed"]))
+    try:
+        import legal_status as _ls
+        lines.extend(_ls.slavery_article_facts(
+            data.get("active_laws"),
+            enacted=data.get("laws_enacted"),
+            repealed=data.get("laws_repealed"),
+            year=data.get("year"),
+            only_changes=True,
+        ))
+    except Exception:
+        pass
     if data.get("laws_in_progress"):
         lines.append("立法进行中：" + "；".join(
             f"{_law_guide.render_law_note(str(x.get('law')), ctx=data)}（{x.get('phase_zh') or '进行中'}）"

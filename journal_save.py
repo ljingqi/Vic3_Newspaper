@@ -46,6 +46,7 @@ from currency import (currency_unit, format_money, currency_system_text,
                       DEFAULT_CURRENCY)
 import journal as _journal
 import law_guide as _law_guide
+import legal_status as _legal_status
 from movement_slogans import (
     format_movement_slogan_line as _format_movement_slogan_line,
     movement_phrase as _movement_phrase,
@@ -5802,6 +5803,19 @@ _INTL_GENERIC_PARTY_NAMES = frozenset({
 })
 
 
+_REACTIONARY_EXCLUDED_GOVTS = ("council_republic", "anarchy")
+_REACTIONARY_NON_ELECTORAL_GOVTS = (
+    "corporate", "fascist", "falangist", "monarchy", "kingdom", "empire",
+    "kaiser", "tsar", "sultan", "shogun", "theocracy", "autocracy",
+    "dictatorship", "junta", "chiefdom", "regency", "absolut",
+)
+
+
+def _is_reactionary_excluded_govt(govt):
+    g = str(govt or "").lower()
+    return any(k in g for k in _REACTIONARY_EXCLUDED_GOVTS)
+
+
 def _resolve_intl_country_party(cid, melted, *, camp, parties_by_cid=None,
                                 order=None, loc=None, govt=""):
     """解析参与某国际思潮的国家对应阵营的政党中文名 (优先活跃政党, 回退潜在政党)。
@@ -5838,8 +5852,15 @@ def _resolve_intl_country_party(cid, melted, *, camp, parties_by_cid=None,
         if pid is not None and pid in act_set:
             chosen_pid, chosen_tmpl, chosen_active = pid, tmpl, True
             break
-    # 无激活同阵营政党时 (如专制/无选举国), 回退潜在政党槽位
+    # 无激活同阵营政党时 (如专制/无选举国), 回退潜在政党槽位;
+    # 反动国际下对委员会共和国或无活跃右翼党的选举共和制不杜撰潜在保守党
     if chosen_pid is None:
+        if camp == "reactionary_intl":
+            g_lo = str(govt or "").lower()
+            if _is_reactionary_excluded_govt(g_lo):
+                return None, None, False, False
+            if g_lo and not any(k in g_lo for k in _REACTIONARY_NON_ELECTORAL_GOVTS):
+                return None, None, False, False
         pot_prio = prio
         if camp == "reactionary_intl" and not any(k in str(govt or "") for k in ("corporate", "fascist", "falangist")):
             pot_prio = ("conservative_party", "religious_party", "fascist_party", "military_party")
@@ -6063,21 +6084,44 @@ def parse_reform_or_revolution(data, *, index=None, id_names=None, tag_names=Non
 
 def parse_corporatism_international(data, *, index=None, id_names=None, tag_names=None,
                                     ctx=None, player_cid=None, player_techs=None):
-    """依据法团主义科技 (corporatism) 解锁状态提取「反动主义国际」参与国与首都名单。"""
+    """依据法团主义科技 (corporatism) 解锁状态提取「反动主义国际」参与国与首都名单。
+
+    硬排除委员会共和国（gov_council_republic）与无政府政体，避免红色/无政府国家
+    被列入反动国际名单或成为大会东道国。"""
     corp_cids = _countries_with_technology(data, "corporatism")
     player_has = ("corporatism" in (player_techs or ())) or (player_cid is not None and player_cid in corp_cids)
     if player_has and isinstance(player_cid, int):
         corp_cids.add(player_cid)
     if not corp_cids:
         return None
+    idx = index or {}
+    eligible_cids = {
+        cid for cid in corp_cids
+        if not _is_reactionary_excluded_govt((idx.get(cid) or {}).get("government"))
+    }
+    if not eligible_cids:
+        return None
     entries = _resolve_country_host_entries(
-        corp_cids, data, index=index, id_names=id_names, tag_names=tag_names,
+        eligible_cids, data, index=index, id_names=id_names, tag_names=tag_names,
         ctx=ctx, player_cid=player_cid, limit=14, camp="reactionary_intl")
+    # 对选举共和制且无活跃右翼政党的国家在解析后剔除，避免出现虚拟保守党
+    filtered = []
+    for e in entries:
+        g_lo = str(e.get("govt") or "").lower()
+        if _is_reactionary_excluded_govt(g_lo):
+            continue
+        if e.get("party_active") is False and g_lo and not any(k in g_lo for k in _REACTIONARY_NON_ELECTORAL_GOVTS):
+            continue
+        filtered.append(e)
+    if not filtered:
+        return None
+    dropped = len(entries) - len(filtered)
     return {
         "active": True,
         "player_has_corporatism": bool(player_has),
-        "countries_count": len(corp_cids),
-        "countries": entries,
+        "player_eligible": any(e.get("is_player") for e in filtered),
+        "countries_count": max(len(filtered), len(eligible_cids) - dropped),
+        "countries": filtered,
     }
 
 
@@ -10820,6 +10864,10 @@ def _pool_pop_text(pid, obj, ctx, loc, unit=None, literacy_band=False,
     except Exception:
         POP_TYPE_NAMES, sol_band = {}, None
     t = POP_TYPE_NAMES.get(obj.get("type"), obj.get("type") or "未知职业")
+    _snap_laws = (snap.get("active_laws") if isinstance(snap, dict) else None) or []
+    _is_active_slave = (obj.get("type") == "slaves" and bool(_legal_status.slavery_mode(_snap_laws)))
+    if _is_active_slave:
+        t = _legal_status.slavery_role_label(_snap_laws)
     state = ctx.state_zh(obj.get("location")) or "未知州"
     culture = culture_id_to_name(obj.get("culture")) or ""
     rel = _religion_zh(obj.get("religion")) or ""
@@ -10871,6 +10919,10 @@ def _pool_pop_text(pid, obj, ctx, loc, unit=None, literacy_band=False,
         else:
             bits.append("该人群每月收支约" + format_money(
                 inc * 52 / 12, unit or DEFAULT_CURRENCY, rate))
+    elif _is_active_slave:
+        _sl_mode = _legal_status.slavery_mode(_snap_laws)
+        _giver = "债主" if _sl_mode == "debt" else "主家"
+        bits.append(f"不领现金工钱（口粮与居所由{_giver}按例以实物支给）")
     return "，".join(bits) + "。"
 
 
@@ -12361,6 +12413,16 @@ def _pool_service_data(melted, snap, ctx, rnd, country, cid, data):
     if grassroots_pop:
         pid, o = grassroots_pop[0]
         grassroots.append(_pool_pop_text(pid, o, ctx, loc, unit=unit, snap=snap))
+        _gr_sl_note = _legal_status.slavery_pop_note(
+            o.get("type"), laws, incorporation=incorp)
+        if _gr_sl_note:
+            grassroots.append(f"- {_gr_sl_note}。")
+            _gr_law_facts = _legal_status.slavery_article_facts(
+                laws, enacted=snap.get("laws_enacted"),
+                repealed=snap.get("laws_repealed"),
+                year=snap.get("year"), include_unchanged_note=True)
+            for _lf in _gr_law_facts[:1]:
+                grassroots.append(_lf)
         _gr_ck0 = culture_id_to_key(o.get("culture")) if o.get("culture") is not None else None
         _gr_lang = _journal.language_relation_text(_gr_ck0, _srv_off, show_same=False)
         if _gr_lang:
@@ -13478,7 +13540,21 @@ def _pool_price_data(melted, snap, ctx, rnd, country, cid, data):
     st = rnd.choice(cand) if cand else (states[0] if states else {})
     sid = st.get("id")
     st_zh = ctx.state_zh(sid) or st.get("name") or "未知州"
-    household = [f"记者本次探访{st_zh}的一户普通人家。"]
+    state_pool = {pid: o for pid, o in pops.items()
+                  if o.get("location") == sid}
+    lows = (_pool_pick_pops(state_pool, classes=("lower_class",), n=1, rnd=rnd)
+            or _pool_pick_pops(pops, classes=("lower_class",), n=1, rnd=rnd))
+    _price_laws = snap.get("active_laws") or []
+    _hh_obj = lows[0][1] if lows else None
+    _hh_is_slave = bool(
+        _hh_obj and _hh_obj.get("type") == "slaves"
+        and _legal_status.slavery_mode(_price_laws)
+    )
+    _hh_role = (_legal_status.slavery_role_label(_price_laws) if _hh_is_slave else "普通人家")
+    household = [
+        f"记者本次探访{st_zh}的一户{_hh_role}家庭。"
+        if _hh_is_slave else f"记者本次探访{st_zh}的一户普通人家。"
+    ]
     # 平均月薪: 复用 crime 板块口径 (ΣPOP周收入 / Σ劳动力, 再折算月),
     # 不用原生 pop_statistics.wage (游戏内部量级, 与物价/叙事货币不在一个尺度)。
     _state_avg_w = _crime_state_avg_weekly_income(pops, sid)
@@ -13486,15 +13562,21 @@ def _pool_price_data(melted, snap, ctx, rnd, country, cid, data):
             if _state_avg_w is not None else None)
     unit = currency_unit(country_obj=country)
     if wage is not None:
-        household.append(f"该州劳动力人均月薪约{_fm_pounds(snap, wage)}。")
-    state_pool = {pid: o for pid, o in pops.items()
-                  if o.get("location") == sid}
-    lows = (_pool_pick_pops(state_pool, classes=("lower_class",), n=1, rnd=rnd)
-            or _pool_pick_pops(pops, classes=("lower_class",), n=1, rnd=rnd))
+        if _hh_is_slave:
+            household.append(
+                f"该州自由劳动力人均月薪约{_fm_pounds(snap, wage)}"
+                f"（仅作当地自由雇佣参照；本户为{_hh_role}，不领现金工钱）。"
+            )
+        else:
+            household.append(f"该州劳动力人均月薪约{_fm_pounds(snap, wage)}。")
     if lows:
         pid, o = lows[0]
-        household.append("受访主妇一家：" + _pool_pop_text(
+        _hh_lbl = f"受访{_hh_role}一家：" if _hh_is_slave else "受访主妇一家："
+        household.append(_hh_lbl + _pool_pop_text(
             pid, o, ctx, loc, unit=unit, snap=snap))
+        _hh_sl_note = _legal_status.slavery_pop_note(o.get("type"), _price_laws)
+        if _hh_sl_note:
+            household.append(f"- {_hh_sl_note}。")
         _lab = _labor_union_line(melted, cid, loc)
         if _lab:
             household.append(_lab)
@@ -13628,13 +13710,30 @@ def _pool_price_data(melted, snap, ctx, rnd, country, cid, data):
         street_roles.append(("街面小铺掌柜", sp_ck))
     if buyer_cand:
         by_pid, by_obj = rnd.choice(buyer_cand[:8])
-        street.append(
-            "街市买主代表（普通劳工）："
-            + _pool_pop_text(by_pid, by_obj, ctx, loc, unit=unit, snap=snap)
+        _by_is_slave = (
+            by_obj.get("type") == "slaves"
+            and bool(_legal_status.slavery_mode(_price_laws))
         )
-        by_ck = (culture_id_to_key(by_obj.get("culture"))
-                 if by_obj.get("culture") is not None else hh_ck)
-        street_roles.append(("街市劳工买主", by_ck))
+        if _by_is_slave:
+            _by_role = _legal_status.slavery_role_label(_price_laws)
+            street.append(
+                f"街市基层人物代表（{_by_role}）："
+                + _pool_pop_text(by_pid, by_obj, ctx, loc, unit=unit, snap=snap)
+            )
+            _by_sl_note = _legal_status.slavery_pop_note(by_obj.get("type"), _price_laws)
+            if _by_sl_note:
+                street.append(f"- {_by_sl_note}。")
+            by_ck = (culture_id_to_key(by_obj.get("culture"))
+                     if by_obj.get("culture") is not None else hh_ck)
+            street_roles.append((f"街市{_by_role}", by_ck))
+        else:
+            street.append(
+                "街市买主代表（普通劳工）："
+                + _pool_pop_text(by_pid, by_obj, ctx, loc, unit=unit, snap=snap)
+            )
+            by_ck = (culture_id_to_key(by_obj.get("culture"))
+                     if by_obj.get("culture") is not None else hh_ck)
+            street_roles.append(("街市劳工买主", by_ck))
     if not street_roles:
         street_roles.append(("街市百姓代表", hh_ck))
     _blk = person_names_block(f"{snap.get('year')}|{cid}|price",
@@ -16578,6 +16677,9 @@ def _crime_sentence(case, laws, fw, severity, tier, murderer, victim,
     奴隶/习惯法体系走特别条款, 不产生程序化刑期。"""
     laws = set(laws or [])
     if _crime_is_slave(murderer) and _crime_slavery_active(laws):
+        _sl_sent = _legal_status.slavery_crime_sentence(laws)
+        if _sl_sent:
+            return _sl_sent
         return "犯罪嫌疑人身为奴隶，不受常规审判，交由主人或官府体罚处置。"
     if fw["dominant"] == "customary":
         form = ("放逐出籍" if tier == "capital"
@@ -24728,12 +24830,13 @@ def _admin_cover(melted, ctx, snap, cid, state_ids):
 def _state_pop_mosaic(pops, sid):
     """州内具体人群速写: 主要职业/文化/宗教 + 接纳度。
 
-    接纳度按前两大宗教分别取劳动力加权众数: 两教一致时用「整体」表述,
-    不一致时逐一分列 (如「什叶派完全接纳、泛灵信仰暴力敌视」),
-    避免"整体完全接纳"掩盖州内少数宗教人群遭暴力敌视的事实。"""
+    接纳度按前两大文化分别取劳动力加权众数: 两族一致时用「整体」表述,
+    不一致时逐一分列 (如「京裔完全接纳、粤裔公开歧视」),
+    契合「本地对各族接纳度」字面语义, 亦避免按宗教聚合时把外来/少数文化
+    的歧视倒挂到官方国教头上。"""
     from journal import POP_TYPE_NAMES, ACCEPTANCE_NAMES
     prof, cult, rel, accs = {}, {}, {}, []
-    rel_acc = {}   # 宗教名 -> {接受度: 劳动力}
+    cult_acc = {}  # 文化名 -> {接受度: 劳动力}
     wf = 0.0
     for _pid, o in (pops or {}).items():
         if o.get("location") != sid:
@@ -24754,9 +24857,9 @@ def _state_pop_mosaic(pops, sid):
         acc = (o.get("acceptance_data") or {}).get("acceptance_status")
         if acc:
             accs.append({"acceptance_status": acc, "workforce": w})
-            if r:
-                rc = rel_acc.setdefault(r, {})
-                rc[acc] = rc.get(acc, 0) + w
+            if c:
+                cc = cult_acc.setdefault(c, {})
+                cc[acc] = cc.get(acc, 0) + w
     if wf <= 0:
         return None
     top_prof = [k for k, _ in sorted(prof.items(), key=lambda kv: -kv[1])[:2]]
@@ -24767,16 +24870,16 @@ def _state_pop_mosaic(pops, sid):
         parts.append(f"多为{'、'.join(top_cult)}裔")
     if top_rel:
         parts.append(f"信仰以{'、'.join(top_rel)}为主")
-    rel_doms = {}
-    for r in top_rel:
-        cnt = rel_acc.get(r) or {}
+    cult_doms = {}
+    for c in top_cult:
+        cnt = cult_acc.get(c) or {}
         if cnt:
-            rel_doms[r] = max(cnt.items(), key=lambda kv: kv[1])[0]
-    if len(rel_doms) >= 2 and len(set(rel_doms.values())) > 1:
+            cult_doms[c] = max(cnt.items(), key=lambda kv: kv[1])[0]
+    if len(cult_doms) >= 2 and len(set(cult_doms.values())) > 1:
         parts.append("本地对各族接纳度：" + "、".join(
-            f"{r}{ACCEPTANCE_NAMES.get(s, s)}" for r, s in rel_doms.items()))
-    elif rel_doms:
-        dom = next(iter(rel_doms.values()))
+            f"{c}裔{ACCEPTANCE_NAMES.get(s, s)}" for c, s in cult_doms.items()))
+    elif cult_doms:
+        dom = next(iter(cult_doms.values()))
         parts.append(f"本地对各族接纳度整体{ACCEPTANCE_NAMES.get(dom, dom)}")
     else:
         dom = dominant_acceptance_status(accs, weight_key="workforce")

@@ -27,7 +27,7 @@
     scriptsByYear: {},
     activeScriptId: null,     // null => 右侧显示蓝图预览；非空 => 显示该剧本
     serverPreview: null,      // /api/movie/preview 返回的详细 StoryBible
-    serverState: "checking",  // checking | online | nokey | offline
+    serverState: "offline",   // checking | online | nokey | offline
     serverModel: "",
     generating: false,
     genStartMs: 0,
@@ -66,18 +66,26 @@
         this.scriptsByYear[Number(yk)] = (rawScripts[yk] || []).slice();
       });
 
-      this.checkHealth();
+      // 不在页面加载/刷新时主动探测 127.0.0.1，避免 file:// 阅读页触发浏览器
+      // 「尝试访问设备上的其他应用和服务」权限弹窗；仅同源本地服务在切入工坊页签时检测。
+      this.serverState = this.isLocalServerPage() ? "checking" : "offline";
+    },
+
+    isLocalServerPage: function () {
+      try {
+        return (
+          (window.location.protocol === "http:" || window.location.protocol === "https:") &&
+          (window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost")
+        );
+      } catch (e) {
+        return false;
+      }
     },
 
     apiBase: function () {
-      try {
-        if (
-          (window.location.protocol === "http:" || window.location.protocol === "https:") &&
-          (window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost")
-        ) {
-          return window.location.origin;
-        }
-      } catch (e) {}
+      if (this.isLocalServerPage()) {
+        return window.location.origin;
+      }
       const port = (this.data && this.data.server_port) || 18360;
       return "http://127.0.0.1:" + port;
     },
@@ -858,7 +866,11 @@
         "</div>";
 
       this.renderAll();
-      this.checkHealth().then(() => this.syncScriptsFromServer(yr));
+      if (this.isLocalServerPage()) {
+        this.serverState = "checking";
+        this.updateStatusBadge();
+        this.checkHealth().then(() => this.syncScriptsFromServer(yr));
+      }
     },
 
     renderAll: function () {
@@ -1099,7 +1111,7 @@
       box.innerHTML =
         `<div class="ms-left-head">` +
         `<div class="ms-head-top"><span class="ms-title">🎬 电影梗概工坊</span>` +
-        `<span id="ms-status-pill" class="ms-status ${this.serverState}"><i></i><span>${esc(statusText)}</span></span></div>` +
+        `<span id="ms-status-pill" class="ms-status ${this.serverState}" title="${this.isLocalServerPage() ? "点击重新检测本地工坊服务" : "离线预览模式：点击尝试连接本地工坊服务，或通过 启动剧本工坊.bat 打开"}" style="cursor:pointer"><i></i><span>${esc(statusText)}</span></span></div>` +
         `<div class="ms-tools">` +
         `<input id="ms-search" class="ms-search" type="search" placeholder="快搜 188 个元素（如 侦探/列车/反转）…" value="${esc(this.searchQuery)}">` +
         `<button type="button" class="ms-tbtn" id="ms-btn-rnd" title="随机抽取一套元素灵感">🎲 随机</button>` +
@@ -1156,6 +1168,15 @@
           this.toggleElement(id);
         });
       });
+
+      const pill = box.querySelector("#ms-status-pill");
+      if (pill) {
+        pill.addEventListener("click", () => {
+          this.serverState = "checking";
+          this.updateStatusBadge();
+          this.checkHealth().then(() => this.syncScriptsFromServer(this.year));
+        });
+      }
 
       const btnRnd = box.querySelector("#ms-btn-rnd");
       if (btnRnd) btnRnd.addEventListener("click", () => this.randomize());
