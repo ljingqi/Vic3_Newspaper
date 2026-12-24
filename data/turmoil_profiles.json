@@ -1,0 +1,446 @@
+{
+  "_meta": {
+    "version": "1.0",
+    "description": "Victoria 3 动乱州治理体系、执法针对群体、跨时代镇压与抗争形态、街垒与后期游击及杂志声部规则表（全正向白话，UTF-8）。"
+  },
+  "apparatus": {
+    "police_laws": {
+      "law_no_police": {
+        "name": "无警察",
+        "enforcer_incorp": "地方更夫、乡绅团练与官府临警调派的防区驻军",
+        "enforcer_unincorp": "属地总督府警备队、防区驻军与官署武装差役",
+        "normal_method": "依靠乡保团练巡夜、商号护院自守与地方官署差役盘查",
+        "suppression_method": "调派防区驻军与武装差役封锁要道、强力清街并按军法弹压聚众",
+        "level_notes": {
+          "0": "境内未设常设警务官署，街面盘查依赖乡保更夫与临警驻军",
+          "low": "仅城关要冲与衙署周边留有少数武装差役值守",
+          "mid": "主干街市设临时岗哨盘查，乡野仍赖团练与驻军联防",
+          "high": "营兵与官署差役密集布防城门坊巷，施行严密宵禁"
+        }
+      },
+      "law_local_police": {
+        "name": "地方警察部队",
+        "enforcer_incorp": "地方警队、乡绅治安官与官府调兵",
+        "enforcer_unincorp": "属地总督府警备队、地方巡丁与防区驻军",
+        "normal_method": "由郡县警长与本地巡丁按乡绅治安官令状盘查流民、羁押闹事首事",
+        "suppression_method": "地方警队会同乡绅团练及调派驻军封锁集镇、逐户缉拿并武力驱散聚众",
+        "level_notes": {
+          "0": "地方警务尚未铺开，治安交由乡绅团练与官署差役代行",
+          "low": "郡县巡丁人手单薄，仅顾得上城厢衙署与大户庄园周边",
+          "mid": "各县镇巡丁与治安官联动，严查欠租闹事与市集聚众",
+          "high": "全境郡县警队配齐骑巡与看守所，牢牢攥紧乡里与镇集秩序"
+        }
+      },
+      "law_dedicated_police": {
+        "name": "专职警察部队",
+        "enforcer_incorp": "统一编制的专职巡警与官府调派的弹压兵勇",
+        "enforcer_unincorp": "属地总督府警备队、防区驻军与派驻巡警分队",
+        "normal_method": "由制服巡警定线步巡、警哨联防、传唤取证并依托警署留置室羁押滋事者",
+        "suppression_method": "专职警队协同防区驻军实行分区戒严、警棍与实弹清街并逐巷搜捕集会骨干",
+        "level_notes": {
+          "0": "常设专职警力尚未进驻本地，治安暂由驻军与官署差役承托",
+          "low": "仅省会核心街区与税关口岸驻有专职巡警亭，外围街巷警力偏薄",
+          "mid": "主要城镇划定巡区网格，警署留置室与刑侦卷宗成制运转",
+          "high": "全境巡警网格昼夜轮巡，户籍留置与通缉名册完备，反应迅捷"
+        }
+      },
+      "law_militarized_police": {
+        "name": "军事化警察部队",
+        "enforcer_incorp": "按军制编组的武装宪兵警队与防区驻军",
+        "enforcer_unincorp": "属地总督府警备、武装宪兵与防区驻军",
+        "normal_method": "武装宪兵驻扎兵营式警署，以军械巡街、设卡验照并随时以队列驱散罢工游行",
+        "suppression_method": "武装宪兵与防区驻军按作战编成全城戒严、刺刀开路强拆街垒并实施无差别清场搜捕",
+        "level_notes": {
+          "0": "本土武装宪兵编制尚未落地，当地防务由属地警备与驻军接管",
+          "low": "要害街口与官署驻有宪兵小队，以军械威慑维系核心区秩序",
+          "mid": "兵营式警署与骑警分队覆及城镇枢纽，对罢工聚众立行武力驱散",
+          "high": "武装宪兵铁网遍布城乡干道与工矿区，宵禁盘查森严冷峻"
+        }
+      }
+    },
+    "home_affairs_laws": {
+      "law_no_home_affairs": {
+        "name": "无内务机构",
+        "agent": "地方行政官署与驻防军官",
+        "is_secret_pol": false,
+        "is_liberty_guard": false,
+        "targets_default": ["街头聚众滋事者", "抗税拒差首事"],
+        "boundary_normal": "未设全国专职政保或民权受理机构，政治风潮由地方行政官吏与常规军警临事处置",
+        "boundary_suppression": "未设专职政保署，暴力弹压由地方大员协同驻军全权施行戒严与拿办",
+        "boundary_unincorporated": "该州尚属未并入领地，本土常设内务机构尚未铺开，政治治安由属地总督府与防区驻军直接统辖"
+      },
+      "law_national_guard": {
+        "name": "国民警卫队",
+        "agent": "市民志愿组成的国民警卫队地方团部",
+        "is_secret_pol": false,
+        "is_liberty_guard": false,
+        "targets_default": ["冲击市政厅与商铺的激进人群", "煽动骚乱的街头骨干"],
+        "boundary_normal": "由城市店主、匠师与职员组成的国民警卫队奉召护卫市政署、商号与交通要冲，制衡街头动荡",
+        "boundary_suppression": "国民警卫队奉令荷枪协助军警封锁街区、守卫官署仓栈并强力驱散冲击人群",
+        "boundary_unincorporated": "本土市民民团尚未在未并入属地普遍建制，当地防卫以总督府警备、驻军与少数侨民自卫队为主"
+      },
+      "law_secret_police": {
+        "name": "秘密警察",
+        "agent": "秘密警察便衣探员、邮政黑室与旅馆线人网",
+        "is_secret_pol": true,
+        "is_liberty_guard": false,
+        "targets_default": ["秘密结社骨干", "地下印书人与异见串联者"],
+        "boundary_normal": "秘密警察依托便衣耳目、邮政拆信与旅舍住客登记暗中盯防，常以深夜传唤、密捕与流放瓦解串联",
+        "boundary_suppression": "秘密警察按黑名单配合军警破门拿人、查抄秘密印厂并密审严办首事，全城风声鹤唳",
+        "boundary_unincorporated": "本土常设警政尚未铺满属地，但秘密警察派驻专员仍联合总督府耳目暗查书信与结社动向"
+      },
+      "law_third_section": {
+        "name": "第三办公厅",
+        "agent": "直属君主宫廷的第三办公厅蓝衣宪兵与内廷线人",
+        "is_secret_pol": true,
+        "is_liberty_guard": false,
+        "targets_default": ["沙龙异见文人", "密谋结社分子与抗役乡民首事"],
+        "boundary_normal": "第三办公厅以蓝衣宪兵与宫廷线人严查书刊文稿与沙龙聚会，直接呈报最高当局定夺拿办",
+        "boundary_suppression": "第三办公厅签发密令协同军警围捕密谋社团、封禁书肆并押解要犯严惩",
+        "boundary_unincorporated": "第三办公厅派驻宪兵军官督导属地总督府密查地方大族与异见串联"
+      },
+      "law_okhrana": {
+        "name": "暗探局",
+        "agent": "暗探局保卫部探长、潜伏双面线人与密档科",
+        "is_secret_pol": true,
+        "is_liberty_guard": false,
+        "targets_default": ["地下革命小组", "流亡串联者与秘密社团核心"],
+        "boundary_normal": "暗探局凭借双面卧底渗透地下组织、建立嫌犯相片档案与车站盯梢网，精准瓦解革命串联",
+        "boundary_suppression": "暗探局据卧底情报引导军警突袭据点、按相片名册大批拿人并押送流放",
+        "boundary_unincorporated": "暗探局在属地首府与口岸设派驻探长，联合总督府驻军追查跨区联络与地下小组"
+      },
+      "law_extraordinary_commission": {
+        "name": "非常委员会",
+        "agent": "非常委员会肃反委员、武装纠察队与基层检举小组",
+        "is_secret_pol": true,
+        "is_liberty_guard": false,
+        "targets_default": ["旧富裕阶层与商铺富户", "反新政嫌疑人及抗拒政令的旧势群体"],
+        "boundary_normal": "非常委员会执掌肃反侦查、搜查与没收权限，依托基层检举网重点盯防旧富阶层、商铺富户与反新政动向",
+        "boundary_suppression": "非常委员会动员武装纠察队与驻军施行突击夜搜、查封资产与非常审讯，肃杀震慑直达街巷",
+        "boundary_unincorporated": "该州尚未完全并入本土，常设基层检举网尚在铺建，非常委员会派驻肃反特派员会同属地总督府与防区驻军重点盯防旧富商户与抗命群体"
+      },
+      "law_shinsengumi": {
+        "name": "新选组",
+        "agent": "佩刀巡斩的新选组武士剑客执法团",
+        "is_secret_pol": true,
+        "is_liberty_guard": false,
+        "targets_default": ["旅笼茶屋暗藏的激进志士", "图谋倒幕与乱政的串联者"],
+        "boundary_normal": "新选组凭密令与町商供养暗查旅笼茶屋，对行迹可疑的激进志士实施突袭擒斩",
+        "boundary_suppression": "新选组提灯夜袭聚会旅舍、当街拔刀镇压聚众，以酷烈队规与刀剑威慑弹压乱党",
+        "boundary_unincorporated": "新选组特遣分队协同属地奉行所与驻军搜捕流窜志士，以严厉剑威震慑街市"
+      },
+      "law_guaranteed_liberties": {
+        "name": "保障自由",
+        "agent": "独立巡回法庭、人身保护令签发官与议会请愿受理署",
+        "is_secret_pol": false,
+        "is_liberty_guard": true,
+        "targets_default": ["持械骚乱与破坏公私财物的现行犯"],
+        "boundary_normal": "国家实行保障自由法度，执法须遵循令状程序与公开司法救济，和平请愿与合法示威受法庭保护，官署着重经由议会申诉与程序疏导化解民怨",
+        "boundary_suppression": "虽在紧急戒严下由军警强力弹压街头流血骚乱，法界与议会仍就拘押程序与人身保护边界频频质询官署",
+        "boundary_unincorporated": "该州尚属未并入领地，本土完整的宪政护权机构尚未全面落户，当地治安仍偏重总督府与驻军管控，仅重大案件可向上申诉"
+      }
+    },
+    "social_law_targets": {
+      "church": {
+        "law_state_atheism": {
+          "target": "宗教僧侣教职与虔诚信众社群",
+          "clause": "国家推行国家无神论，排斥宗教团体介入公共事务，宗教教职与信众社群在官署眼中居于重点盯防之列"
+        },
+        "law_state_religion": {
+          "target": "异教教职与非国教信众",
+          "clause": "法定单一国教之下，官署对异教聚会与非国教信众维持严密防范与差别管束"
+        },
+        "law_caesaropapism": {
+          "target": "异教教派与非官定教团",
+          "clause": "政教合一官署将国教体系纳入国家编制，对异教与私设教团施以严苛管束"
+        },
+        "law_freedom_of_conscience": {
+          "target": "异源教派社群",
+          "clause": "现行信仰自由仍尊传统国教为主流，对异源教派聚会保持戒备与差别限制"
+        },
+        "law_millet_system": {
+          "target": "自治教团外的非有经异教群体",
+          "clause": "米勒特制准许有经教团自治自理，对教团之外的异教骚动则由官署直接弹压"
+        },
+        "law_people_of_the_book": {
+          "target": "有经教派以外的异教群体",
+          "clause": "现行有经人法度对非有经教派限制尤严，其地方聚众易遭官署重点清查"
+        },
+        "law_total_separation": {
+          "target": "",
+          "clause": "政教完全分离，官署按世俗治安法度处断动乱，与个人教籍分开"
+        }
+      },
+      "citizenship": {
+        "law_ethnostate": {
+          "target": "非主体族裔社群与地方乡老",
+          "clause": "族裔国家法度下仅主体族裔享完整公民权，当地非主体族裔社群与地方乡老备受排斥与重点盯防"
+        },
+        "law_national_supremacy": {
+          "target": "异族异语群体",
+          "clause": "民族至上法度将异族异语人群挡在公民权利之外，其聚众串联常被官署视作离心隐忧重点稽查"
+        },
+        "law_racial_segregation": {
+          "target": "异源族群居民",
+          "clause": "种族隔离法度划定森严族群界限，受歧视族群的日常迁徙与集会均受军警额外盘查"
+        },
+        "law_cultural_exclusion": {
+          "target": "与主体文化疏离的边缘族群",
+          "clause": "文化排斥法度下，语言血统俱异的边缘族群参政与就职受阻，成为官署重点防范对象"
+        },
+        "law_official_nationality": {
+          "target": "抗拒同化的殊俗族群",
+          "clause": "官方民族性政策力推皇权正统同化，拒斥归附的殊俗族群聚落屡受官署严密盯防"
+        },
+        "law_subjecthood": {
+          "target": "违逆君命的地方豪强与部族首事",
+          "clause": "臣民身份体制以效忠王权为纲，凡抗税拒差或违逆君命的地方豪强与部族皆遭官署拿办"
+        },
+        "law_multicultural": {
+          "target": "",
+          "clause": "文化多元法度赋予各族群平等公民身份，执法按现行治安律令办理"
+        }
+      },
+      "labor_assoc": {
+        "law_combination_acts": {
+          "target": "厂矿串联工人与秘密工会骨干",
+          "clause": "现行结社法明令取缔劳工工会，工人抱团议薪与厂区秘密串联均属违法受究，军警专盯工坊骨干"
+        },
+        "law_anti_strike_laws": {
+          "target": "组织停工罢工的工人代表与纠察",
+          "clause": "反罢工法虽容许温和平常互助社，却严厉取缔停工与厂门纠察，一旦罢工即遭警力强行驱散"
+        },
+        "law_corporatized_unions": {
+          "target": "脱离官办行业体系的独立工会串联者",
+          "clause": "法团化工会将劳工纳入官办行业体系，体制之外的自发罢工与独立串联皆被定为扰乱纲纪严加查处"
+        },
+        "law_guild_system": {
+          "target": "行会规矩外的游散劳工与帮派聚众",
+          "clause": "行会制度护持传统师傅帮规，对游离于行会之外的底层劳工聚众闹事施以弹压"
+        },
+        "law_right_to_associate": {
+          "target": "",
+          "clause": "法律承认组织工会与集体谈判之权，官署执法界限主要针对武装冲击与毁损设施"
+        },
+        "law_factory_councils": {
+          "target": "抵制工厂委员会的旧厂主与破坏分子",
+          "clause": "工厂委员会体制由一线劳工代表掌管车间事务，厂矿治安重点防范旧资方阻挠与生产破坏"
+        }
+      },
+      "land_slavery": {
+        "law_serfdom": {
+          "target": "抗役农奴与私逃庄园佃户",
+          "clause": "农奴制将乡民固着于田土，官署与庄园管事联手追缉私逃农奴、严厉弹压抗役抗租风潮"
+        },
+        "law_debt_slavery": {
+          "target": "逃亡债奴与破产抗债底层",
+          "clause": "债务奴隶制之下，破产抵债的底层债户一旦结伙逃亡或抗债闹事即遭差役缉捕"
+        },
+        "law_slave_trade": {
+          "target": "种植园奴隶与帮逃串联者",
+          "clause": "奴隶贸易体制高度倚重奴隶劳作，军警与庄园武装严密防范种植园起事与跨区逃奴"
+        },
+        "law_legacy_slavery": {
+          "target": "蓄奴州庄园奴隶与废奴激进串联者",
+          "clause": "遗留奴隶制加剧地域裂痕，蓄奴区武装巡防严盯种植园异动与废奴密探"
+        },
+        "law_colonial_slavery": {
+          "target": "殖民地种植园奴隶与反抗首事",
+          "clause": "殖民地奴隶制在未并入属地维持奴役劳作，属地总督警备严厉弹压种植园抗暴"
+        }
+      },
+      "speech": {
+        "law_outlawed_dissent": {
+          "target": "异见文人、地下报刊与街头演说者",
+          "clause": "异议非法法度下，一切批评国政的书报传单与公开演说悉以悖逆拿办，公开议政空间全无"
+        },
+        "law_censorship": {
+          "target": "绕开审查的印刷所与非法集会组织者",
+          "clause": "出版物审查令报刊文稿须先经官署核删，未经许可的传单小报与街头聚会一经查获即行查封拿人"
+        },
+        "law_right_of_assembly": {
+          "target": "",
+          "clause": "集会权法度准许公民依法报备和平聚会与报刊评议，官署执法边界落在制止暴力骚乱与越界冲突"
+        },
+        "law_protected_speech": {
+          "target": "",
+          "clause": "现行言论保护受宪制明文保障，公开报刊论政、社团声明与和平请愿仍享有法定空间，官署与政保执法须在舆论注视与程序法度边界内周旋"
+        },
+        "law_free_speech": {
+          "target": "",
+          "clause": "现行言论自由受法律保障，报刊与市民得以公开评议时弊，官署执法边界重在维护公共安全与程序分寸"
+        }
+      },
+      "voting": {
+        "law_single_party_state": {
+          "target": "执政党外的独立政治派系",
+          "clause": "一党制体制将党务与行政合为一体，对党外自发政治串联与反对派系保持全天候严控"
+        }
+      }
+    },
+    "movement_target_rules": {
+      "movement_religious_minority": "{rel}僧侣教职与信众社群",
+      "movement_religious_majority": "{rel}传统教团与虔诚派活跃分子",
+      "movement_hindu_nationalist": "印度教教团与民族派活动骨干",
+      "movement_muslim_nationalist": "伊斯兰教团长老与民族派串联者",
+      "movement_cultural_minority": "{cul}族裔社群、乡老与地方串联者",
+      "movement_minority_rights": "受排斥族群社群与民权倡议者",
+      "movement_cultural_majority": "排外民族主义社团与街头激进派",
+      "movement_labor": "厂矿工人、工会骨干与罢工纠察",
+      "movement_socialist": "社会主义宣传员、工人小组与左翼骨干",
+      "movement_communist": "地下赤色串联小组与激进工人先锋",
+      "movement_anarchist": "无政府主义秘密社团与激进抗争者",
+      "movement_anti_communist": "旧富裕阶层、商铺富户与反新政旧部",
+      "movement_reactionary": "传统乡绅、旧制拥护者与保守派串联者",
+      "movement_royalist_absolutist": "王党旧臣、传统贵族与复辟派串联者",
+      "movement_royalist_constitutional": "保皇立宪派士绅与旧政团骨干",
+      "movement_land_reform": "失地佃农、乡村抗租首事与农会串联者",
+      "movement_radical": "城市激进民主派、报人与街头演说骨干",
+      "movement_liberal": "立宪自由派报人、律师与市民请愿者",
+      "movement_feminist": "妇女平权社团与女工女学界请愿者",
+      "movement_slave_revolt": "起事奴隶、逃亡劳力与废奴秘密联络网",
+      "movement_anti_slavery": "废奴社团、布道者与地下接应网络",
+      "movement_pro_slavery": "蓄奴庄园主武装与保奴派地方豪强",
+      "movement_fascist": "极端民族主义准军事街斗队与狂热骨干",
+      "movement_corporatist": "法团主义行会派与极右串联社团",
+      "movement_nihilist": "激进虚无派学子、地下印书人与暗杀小组",
+      "movement_modernizer": "维新派士子、新式报人与改革串联者",
+      "movement_positivist": "实证派学界与技术官僚异见者"
+    }
+  },
+  "tactics": {
+    "tech_sets": {
+      "modern_era_markers": [
+        "radio",
+        "telephone",
+        "combustion_engine",
+        "automatic_machine_guns",
+        "bolt_action_rifles",
+        "mass_propaganda",
+        "war_propaganda",
+        "chemical_warfare",
+        "electric_railway",
+        "trench_works",
+        "stormtroopers",
+        "mobile_armor",
+        "armored_division"
+      ],
+      "industrial_era_markers": [
+        "electric_telegraph",
+        "railways",
+        "central_archives",
+        "identification_documents",
+        "mass_communication",
+        "political_agitation",
+        "breech_loading_artillery",
+        "rifling",
+        "repeaters",
+        "handcranked_machine_gun",
+        "steel_railway_cars",
+        "camera"
+      ],
+      "guerrilla_modern_techs": [
+        "bolt_action_rifles",
+        "automatic_machine_guns",
+        "trench_works",
+        "stormtroopers",
+        "defense_in_depth",
+        "radio",
+        "mass_propaganda",
+        "war_propaganda",
+        "chemical_warfare",
+        "flamethrowers",
+        "nco_training",
+        "mobile_armor"
+      ],
+      "guerrilla_ideology_techs": [
+        "anarchism",
+        "socialism",
+        "pan-nationalism",
+        "political_agitation",
+        "communism",
+        "fascism"
+      ],
+      "guerrilla_late_firearms": [
+        "repeaters",
+        "handcranked_machine_gun",
+        "bolt_action_rifles",
+        "automatic_machine_guns",
+        "trench_works",
+        "stormtroopers"
+      ],
+      "rail_techs": [
+        "railways",
+        "steel_railway_cars",
+        "electric_railway"
+      ],
+      "print_media_techs": [
+        "mass_communication",
+        "political_agitation",
+        "mass_propaganda",
+        "egalitarianism",
+        "labor_movement",
+        "socialism",
+        "anarchism"
+      ]
+    },
+    "arenas": {
+      "industrial": {
+        "zh": "工矿市镇",
+        "scene": "烟囱林立的工厂车间、铁道货场与工人棚户街巷成为情绪聚集与动员的中心"
+      },
+      "agrarian": {
+        "zh": "乡土农庄",
+        "scene": "广袤稻麦村社、地主田庄与乡间集市构成抗税、抗租与民怨发酵的土壤"
+      },
+      "port_trade": {
+        "zh": "商埠码头",
+        "scene": "栈房货栈、驳船码头、商行牙行与口岸茶肆成为消息流布与罢市风潮的前沿"
+      },
+      "colonial": {
+        "zh": "未并入属地",
+        "scene": "总督府辖区、税关商埠与外围乡野交织着属地管控与本土社会暗流的双重张力"
+      }
+    },
+    "barricade_materials": {
+      "preindustrial": "翻倒的木板车、麻袋土包、条石与拆下的铺板",
+      "industrial_rail": "铁轨枕木、生铁钢板、翻倒货车与沙袋",
+      "industrial_norail": "砖石、厚木梁、马车厢与沙袋",
+      "modern_tram": "铁丝网、沙袋工事、倾覆的电车车厢与厂房路障",
+      "modern_truck": "铁丝网、沙袋工事、倾覆的货运卡车与厂房路障",
+      "modern_plain": "铁丝网、沙袋工事、钢板与街口路障"
+    }
+  },
+  "voices": {
+    "base_by_tier": {
+      "violent": "以凝重克制的战地纪实与社会特稿笔法，深入戒严街区、街垒边缘与普通人家，写清弹压部署、街头流血代价与民众在高压对峙下的切身惊惧与求生韧性。",
+      "protest": "将镜头沉入动乱街区、集会广场、商铺茶肆与官署案头，盯紧人群诉求、公开或地下串联与官府执法边界之间的拉锯，通过多方切面实录映出山雨欲来的地方张力。",
+      "simmering": "以沉潜细密的田野纪实笔法，穿透表面平静的市井街巷、税关窗口与村社灶头，捕捉抗税怠工、匿名揭帖、压低嗓音的议论与官民之间暗流涌动的冷暖拉扯。"
+    },
+    "section_guidance": {
+      "lead": {
+        "violent": "开篇直切当地激进占比、戒严肃杀氛围与真实市镇风貌，点明当地「暴力镇压」或武斗冲突下的流血重压与平民损耗",
+        "protest": "开篇立足该州激进占比、阶层与族群构成及地方温床格局，写出抗议浪潮或消极抗拒下山雨欲来的实感",
+        "simmering": "开篇以该州激进占比与全国对照为锚，写清表面平静之下积聚的税赋阻滞、生计挤压与暗涌张力"
+      },
+      "movement": {
+        "violent": "紧扣主导动乱的政治运动、其真实社会基础与当世地下串联手段，写清人群在高压清街与搜捕阴影下的抗争意志与流血代价",
+        "protest": "紧扣主导当地风潮的政治运动、代表人物、口号传单与民众动员方式，写清普通劳作者与社群如何被推向街头旗帜",
+        "simmering": "聚焦当地主导运动在乡里坊间的口传串联、匿名揭帖与消极抗拒姿态，写清普通人的生计怨愤如何沉淀为持续暗流"
+      },
+      "institutions": {
+        "violent": "紧扣当地实有执法主体、警务内务与关联社会法度，写清官府重点盯防何种群体、动用何种当世装备施行清场与戒严，以及常规民政与强力弹压之间的真实格局",
+        "protest": "紧扣当地实有执法主体、警务内务法度与言论宗教族群边界，写清官署重点盯防哪些群体、在既定法度边界内如何布控周旋，以及基层经办人员的切身吃紧",
+        "simmering": "紧扣当地警政、内务与官僚法度，写清官署如何面对抗税拖缴、政令滞缓与暗中串联，呈现基层经办人物在既定法度与民间冷漠之间的周旋"
+      },
+      "clash": {
+        "violent": "直面街垒对峙、军警清街与流血伤亡现场，交织抗争者、提心吊胆守铺的生意人与在宵禁中熬日子的沉默家庭，沉着凝重地收束全篇",
+        "protest": "将广场集会、街头摩擦、铺户观望与困顿家庭的柴米忧思并置对照，写出官民张力与民间心态分化，沉着收束全篇",
+        "simmering": "借铺户账本、税吏催缴与沉默家庭的夜谈收束全篇，写出高压与暗流长期对峙下的市井冷暖与未竟余波"
+      }
+    },
+    "barricade_clause": "将{city}街面出现当世材质街垒的具体对峙场景落细入笔，呈现街口阻滞、人群声援与巡防盘查的真实空间感",
+    "guerrilla_clause": "将{state}乡野与交通外围零星游击武装袭扰税卡补给、依托地形与民间掩护周旋的边地态势自然织入叙事，与城区局势遥相呼应",
+    "unincorporated_clause": "紧扣该州尚属未并入领地的治理现状，写清总督府警备、防区驻军与本地社会旧俗之间的疏离与摩擦"
+  }
+}
