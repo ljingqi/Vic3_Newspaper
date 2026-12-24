@@ -73,6 +73,7 @@ tools/*
 !tools/test_turmoil_engine.py
 !tools/test_prompt_mismatch.py
 !tools/test_crime_game.py
+!tools/test_crime_game_v2.py
 Source/
 
 # 会话生成输出统一输出到 output/（报纸/杂志/原始 JSON 一律不入库）

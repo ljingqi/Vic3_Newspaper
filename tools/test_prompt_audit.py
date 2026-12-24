@@ -185,7 +185,7 @@ def main():
     import magazine
     for name in ("NONFICTION_RULE", "NONFICTION_RULE_SCENE",
                  "NONFICTION_RULE_MACRO", "WORLD_FRAME_RULE",
-                 "CRIME_TERM_RULE", "STATE_FLAVOR_RULE"):
+                 "CRIME_TERM_RULE", "CRIME_PLAYER_RULE", "STATE_FLAVOR_RULE"):
         scan(name, getattr(magazine, name, ""))
     for art in (magazine.ARTICLES or []):
         for sec in (art.get("sections") or []):
@@ -356,6 +356,119 @@ def main():
         _, _vr = JS._pool_vote_verdict(
             _pop_v, _dop_v, "law_racial_segregation", church="law_state_religion", state_religion="animist")
         check(not _game_jargon_re.search(_vr), f"[投票判定去游戏化] {_lbl}: {_vr}")
+
+    print("[10] 玩家实录驱动罪案提示词审计")
+    import crime_game as CG
+    _pl = {
+        "version": 2, "case_id": "case_1",
+        "transcript": [
+            {"seq": 1, "action_id": "inspect_scene", "action": "勘验现场",
+             "day_cost": 0, "day_after": 0,
+             "clue": {"title": "现场勘验笔录", "tag": "物证", "status": "待印证",
+                      "text": "现场留有物证。", "summary": "现场留有物证。"}},
+            {"seq": 2, "action_id": "canvass:s1", "action": "查访 赵六",
+             "day_cost": 1, "day_after": 1,
+             "clue": {"title": "查访·赵六", "tag": "查访", "status": "待印证",
+                      "text": "街坊称其常购木材。", "summary": "街坊称其常购木材。"}},
+        ],
+        "trick": {"key": "destroy_evidence", "name": "毁灭证据", "success": False,
+                  "countered": True, "countered_by": ["forensics"], "failed_step": 2},
+        "arrest": {"id": "s1", "name": "赵六", "role": "嫌疑对象"},
+        "verdict": {"guilty": True, "tier": "standard", "tier_zh": "常规刑罚",
+                    "severity": 50, "reasons": ["依律常例"], "sentence": "判处杖刑。",
+                    "outcome": "convicted", "miscarriage": None,
+                    "wrongful": False, "framed": False},
+        "riders": ["公开审理"],
+        "spent_days": 1, "max_days": 4, "remaining_days": 3,
+        "investigation_summary": "侦办期间先后执行了勘验现场、查访 赵六，识破了嫌疑人「毁灭证据」之计。",
+        "trial_summary": "主审官当庭审理赵六一案，裁定有罪，判处杖刑。",
+        "actions": ["inspect_scene", "canvass:s1"],
+    }
+    _oc = {
+        "solve_tier": "convicted", "sentence": "判处杖刑。",
+        "verdict_tier": "standard", "severity": 50, "miscarriage": None,
+        "riders": ["公开审理"], "trick": _pl["trick"], "player_driven": True,
+        "template_id": "homicide", "verdict_reasons": ["依律常例"],
+        "evaluation": {"score": 80, "grade": "乙", "breakdown": {}, "flags": []},
+    }
+    _crime_secs = {
+        "case": ("一桩凶杀案。案发地：京师；案发现场为受害者家中。\n"
+                 "全篇三角色身份固定：\n- 【受害者】张三，汉儒教劳工。\n"
+                 "- 【犯罪嫌疑人】赵六，客家儒教农民。\n- 【证人】李四，汉儒教文员。\n"
+                 "动机：经济落差引起私怨。"),
+        "victim": "一桩凶杀案。案发地：京师；案发现场为受害者家中。",
+        "perpetrator": "一桩凶杀案。案发地：京师；案发现场为受害者家中。\n动机：经济落差引起私怨。",
+        "justice": "一桩凶杀案。案发地：京师；案发现场为受害者家中。",
+        "impact": "判决：判处杖刑。",
+    }
+    _d_crime = dict(d)
+    _d_crime["magazine"] = {
+        "crime": {
+            "sections": _crime_secs,
+            "crime_type": "murder", "fatal": True,
+            "outcome": _oc, "verdict": _pl["verdict"],
+            "play_log": _pl, "player_driven": True,
+            "player_model_block": CG.format_model_transcript(
+                None, _oc, _pl["trick"], _pl),
+        }
+    }
+    _art = dict(magazine.POOL["crime"])
+    _art["key"] = "crime"
+    scan("magazine._crime_player_material_block",
+         magazine._crime_player_material_block(_d_crime, "crime"))
+    _card = magazine._build_crime_card(_d_crime, key="crime")
+    check(len(_card.splitlines()) == 6 and "侦办与审理：" in _card,
+          f"[玩家驱动事实卡] 应为 6 行含侦办与审理: {len(_card.splitlines())} 行")
+    scan("magazine._build_crime_card", _card)
+    _sys = magazine._article_system_msg(_art, _d_crime, section_key="case")
+    check(magazine.CRIME_PLAYER_RULE in _sys,
+          "[玩家驱动系统提示] 缺少 CRIME_PLAYER_RULE")
+    scan("magazine._article_system_msg[crime]", _sys)
+    for _msg in magazine.build_lead_messages(_art, _d_crime, "# 《测试刊》\n导言。"):
+        scan(f"magazine.crime_lead.{_msg['role']}", _msg["content"])
+    for _sec in _art["sections"][1:]:
+        for _msg in magazine.build_section_messages(
+                _art, _sec, _d_crime, "# 《测试刊》\n导言。", "开篇正文。",
+                article_title="公堂悬案录", crime_card=_card,
+                lead_facts="1. 案情摘要。\n\n【玩家侦办与审理实录（权威）】\n玩家侦办节点（依序）："):
+            scan(f"magazine.crime.{_sec['key']}.{_msg['role']}", _msg["content"])
+    for _sec in _art["sections"]:
+        _facts = magazine.render_facts("crime", _sec["key"], _d_crime)
+        _sig = prompt_engine.extract_magazine_signals(
+            "crime", _sec["key"], _d_crime, _facts,
+            is_lead=(_sec["key"] == "case"))
+        _br = prompt_engine.compose_magazine_brief("crime", _sec["key"], _sig)
+        check(_sig.get("has_player_log") and _sig.get("has_player_evaluation"),
+              f"[玩家驱动信号] {_sec['key']} 缺少实录/评价信号")
+        scan(f"prompt_engine.crime.{_sec['key']}.dynamic_brief", _br["dynamic_brief"])
+        scan(f"prompt_engine.crime.{_sec['key']}.bridge_guide", _br["bridge_guide"])
+
+    _orig_call = journal.call_deepseek
+    _captured = []
+
+    def _audit_fake_llm(msgs, cfg):
+        _captured.append(msgs)
+        return "1. 案情摘要。"
+
+    try:
+        journal.call_deepseek = _audit_fake_llm
+        _lf = magazine._extract_crime_lead_facts(
+            "开篇正文。", _card, {"max_tokens": 2000},
+            data=_d_crime, key="crime")
+        _rev = magazine.rewrite_crime_coverage(
+            _d_crime, {"max_tokens": 2000}, article_key="crime",
+            article_md="## 增刊·标题\n### 案件卷宗\n正文。",
+            coverage={"ok": False, "missing": ["行动1：勘验现场"]},
+            play_log=_pl)
+    finally:
+        journal.call_deepseek = _orig_call
+    check(_lf and "【玩家侦办与审理实录（权威）】" in _lf,
+          "[权威实录要点] 未追加权威实录块")
+    check(_rev and "## 增刊·标题" in _rev,
+          "[定向重写] 未保留原标题")
+    for _i, _msgs in enumerate(_captured):
+        for _msg in _msgs:
+            scan(f"magazine.player_prompt[{_i}].{_msg['role']}", _msg["content"])
 
     print()
     if FAIL:
