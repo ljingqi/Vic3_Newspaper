@@ -6898,6 +6898,8 @@ def _split_state_zh_map(data):
     m = _STATE_SPLIT_ZH_CACHE.get(key)
     if m is not None and m[0] is data:
         return m[1]
+    # 防止 build_country_id_names 反调 _state_zh_cached 造成无限递归
+    _STATE_SPLIT_ZH_CACHE[key] = (data, {})
     loc = _load_loc_all()
     names = build_country_id_names(data)
     out = {}
@@ -15901,8 +15903,9 @@ def _crime_pick_terror_case(melted, snap, ctx, rnd, cid, pops, objs,
     返回完整 case dict (含 victim/murderer/witness/victims/char_target/
     subtype/scene/motive/motive_text/movement/note) 或 None。"""
     chars = _crime_target_chars(melted, cid)
-    gov_bids = [bid for bid, o in objs.items()
-                if _crime_state_owned(melted, cid, bid, o)]
+    if gov_bids is None:
+        gov_bids = [bid for bid, o in objs.items()
+                    if _crime_state_owned(melted, cid, bid, o)]
     expl_tech = bool(set(techs or []) & set(_CRIME_TECH_EXPLOSIVES))
     expl_factory = any(o.get("building") == "building_explosives_factory"
                        and (o.get("staffing") or 0) > 0
@@ -16222,7 +16225,7 @@ def _crime_pick_ordinary_case(crime_type, melted, snap, ctx, rnd, cid, pops,
 
 
 def _crime_pick_case(melted, snap, ctx, rnd, cid, pops, objs, used_pids=None,
-                     laws=None, techs=None):
+                     laws=None, techs=None, gov_bids=None):
     """抽取一桩案件: 随机案件类型 → 按类型约束选受害者/犯罪嫌疑人 → 判定动机
     → 补证人。used_pids 为专版内已占用 POP 集合 (排除并写入), 普通路径为 None。
     laws/techs 由调用方预取 (避免重复扫描存档), 缺省惰性读取。
@@ -16243,8 +16246,9 @@ def _crime_pick_case(melted, snap, ctx, rnd, cid, pops, objs, used_pids=None,
     at_war = _crime_at_war(snap)
     ports = {o.get("state") for o in objs.values()
              if (o.get("building") or "").startswith("building_port")}
-    gov_bids = [bid for bid, o in objs.items()
-                if _crime_state_owned(melted, cid, bid, o)]
+    if gov_bids is None:
+        gov_bids = [bid for bid, o in objs.items()
+                    if _crime_state_owned(melted, cid, bid, o)]
     state_rel_law = any(l in laws for l in _CRIME_STATE_RELIGION_LAWS)
     state_religion = snap.get("religion")
     barrack_ok = any(o.get("building") in
@@ -17007,6 +17011,71 @@ def _crime_sentence(case, laws, fw, severity, tier, murderer, victim,
     return f"判处{form}{n}年{suffix}。"
 
 
+def _crime_outcome_line(outcome, police_lv):
+    """生成开篇/受害者/嫌疑人板块共用的「本案结局：……」一行。"""
+    if not outcome:
+        return ""
+    return (
+        f"本案结局：{_CRIME_SOLVE_TIER_ZH[outcome['solve_tier']]}"
+        f"——{_crime_outcome_reason(outcome['solve_tier'], police_lv, outcome)}；"
+        "正文按此结局收束，庭审与判决详情由《法网与衙门》板块叙述。"
+    )
+
+
+def _crime_verdict_lines(case, outcome, culprit_name=None, murderer=None,
+                         custom_reason=None):
+    """根据 outcome 拼装 (verdict_line, verdict_reason) 两行。
+    引擎路径与互动侦审小游戏共用此纯函数，保证口径一致。"""
+    tier_solve = outcome.get("solve_tier")
+    misc = outcome.get("miscarriage")
+    cname = culprit_name if culprit_name is not None else outcome.get("culprit_name")
+    if tier_solve == "convicted":
+        sentence = outcome.get("sentence") or "判处刑罚。"
+        vtier = outcome.get("verdict_tier") or "standard"
+        base_reason = (custom_reason
+                       or _crime_verdict_reason(case, vtier, murderer or {}))
+        if misc == "wrongful":
+            verdict_line = (f"判决：{sentence}（后查真凶另有其人："
+                            f"{cname or '身份未明'}，原判系错判，"
+                            "冤情昭雪）")
+            verdict_reason = (base_reason
+                              + "后经复查，真凶另有其人，原判撤销、冤案昭雪。")
+        else:
+            verdict_line = f"判决：{sentence}"
+            verdict_reason = base_reason
+        return verdict_line, verdict_reason
+    if tier_solve == "acquitted":
+        if misc == "framed":
+            verdict_line = (f"判决：无罪开释（犯罪嫌疑人实系无辜蒙冤——"
+                            f"真凶另有其人：{cname or '身份未明'}，"
+                            "仍逍遥法外）。")
+            verdict_reason = (custom_reason
+                              or "依据现行刑法框架，真凶另有其人，"
+                              "犯罪嫌疑人系被诬陷、攀诬顶罪的无辜者。")
+        else:
+            verdict_line = ("判决：无罪开释（犯罪嫌疑人身份已查明，"
+                            "然证据不足或贵势庇护）。")
+            verdict_reason = (custom_reason
+                              or "依据现行刑法框架，证据不足以定罪。")
+        return verdict_line, verdict_reason
+    return (
+        "判决：无（案件未破，悬案收束）。",
+        custom_reason or "案件未破，无从审理。",
+    )
+
+
+def _crime_trick_line(trick, style="justice"):
+    """生成「嫌疑人使计：……」一行（justice / impact 标点微差兼容旧格式）。"""
+    if not trick:
+        return ""
+    res = "诡计得逞" if trick.get("success") else "诡计被识破"
+    if style == "impact":
+        return (f"嫌疑人使计：{trick['name']}（嫌疑人识字档：{trick['tier']}，"
+                f"结果：{res}）。")
+    return (f"嫌疑人使计：{trick['name']}（嫌疑人识字档：{trick['tier']}），"
+            f"结果：{res}。")
+
+
 def _pool_crime_data(melted, snap, ctx, rnd, country, cid, data):
     """罪案与法网: 每期一桩案件 + 3个居民(受害者/犯罪嫌疑人/证人) + 法律机构。
     案件类型: 凶杀/纵火/故意伤害/勒索/抢劫/盗窃/绑架/恐怖主义(激进派);
@@ -17247,47 +17316,24 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
             outcome["severity"] = severity
             outcome["verdict_tier"] = tier
             outcome["sentence"] = sentence
-            if miscarriage == "wrongful":
-                verdict_line = (f"判决：{sentence}（后查真凶另有其人："
-                                f"{culprit_name or '身份未明'}，原判系错判，"
-                                "冤情昭雪）")
-                verdict_reason = (_crime_verdict_reason(case, tier, murderer[1])
-                                  + "后经复查，真凶另有其人，原判撤销、冤案昭雪。")
-            else:
-                verdict_line = f"判决：{sentence}"
-                verdict_reason = _crime_verdict_reason(case, tier, murderer[1])
         elif solve["tier"] == "acquitted":
             outcome["verdict_tier"] = "acquitted"
             if miscarriage == "framed":
                 outcome["verdict_summary"] = (
                     f"无罪开释（蒙冤被诬，真凶{culprit_name or '身份未明'}仍在逃）"
                 )
-                verdict_line = (f"判决：无罪开释（犯罪嫌疑人实系无辜蒙冤——"
-                                f"真凶另有其人：{culprit_name or '身份未明'}，"
-                                "仍逍遥法外）。")
-                verdict_reason = ("依据现行刑法框架，真凶另有其人，"
-                                  "犯罪嫌疑人系被诬陷、攀诬顶罪的无辜者。")
             else:
                 outcome["verdict_summary"] = "无罪开释（证据不足或贵势庇护）"
-                verdict_line = ("判决：无罪开释（犯罪嫌疑人身份已查明，"
-                                "然证据不足或贵势庇护）。")
-                verdict_reason = "依据现行刑法框架，证据不足以定罪。"
         else:
             outcome["verdict_tier"] = "unsolved"
             outcome["verdict_summary"] = "案件未破，悬案收束"
-            verdict_line = "判决：无（案件未破，悬案收束）。"
-            verdict_reason = "案件未破，无从审理。"
+        verdict_line, verdict_reason = _crime_verdict_lines(
+            case, outcome, culprit_name=culprit_name, murderer=murderer[1])
         if trick:
             outcome["trick"] = trick
 
     # 结局行: 开篇/受害者/犯罪嫌疑人板块都带上, 避免模型自行了结案件
-    outcome_line = ""
-    if outcome:
-        outcome_line = (
-            f"本案结局：{_CRIME_SOLVE_TIER_ZH[outcome['solve_tier']]}"
-            f"——{_crime_outcome_reason(outcome['solve_tier'], police_lv, outcome)}；"
-            "正文按此结局收束，庭审与判决详情由《法网与衙门》板块叙述。"
-        )
+    outcome_line = _crime_outcome_line(outcome, police_lv)
 
     # 方案A 证据卡 + 方案C 风味素材 (确定性: 全部来自已播种的 case/pops/市价)
     gm = build_goods_map()
@@ -17746,6 +17792,620 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
     if outcome:
         ret["outcome"] = outcome
     return ret
+
+
+# ---------------------------------------------------------------------------
+# 罪案互动侦审小游戏: 构建期卷宗包 (多案池, 支持同一年多次游玩且每次不同)
+# ---------------------------------------------------------------------------
+
+CRIME_GAME_BUNDLE_VERSION = 1
+CRIME_GAME_DEFAULT_CASES = 5
+
+
+def _crime_pop_minimal(pop):
+    """抽取离线量刑/定罪纯函数所需的最小 POP 字段集（JSON 可序列化）。"""
+    pop = pop or {}
+    acc = (pop.get("acceptance_data") or {}).get("acceptance_status")
+    return {
+        "type": pop.get("type"),
+        "workforce": pop.get("workforce"),
+        "num_literate": pop.get("num_literate"),
+        "weekly_budget": pop.get("weekly_budget"),
+        "acceptance_data": {"acceptance_status": acc} if acc else {},
+        "location": pop.get("location"),
+        "culture": pop.get("culture"),
+        "religion": pop.get("religion"),
+        "workplace": bool(pop.get("workplace")),
+    }
+
+
+def _crime_decoy_candidates(case, pops, used_pids, rnd, count=2):
+    """为互动侦审抽取 count 名同州陪绑者（排除受害者/真嫌疑人/证人/已占 POP），
+    尽量拉开职业与阶层差异。"""
+    used = set(used_pids or set())
+    for k in ("victim", "murderer", "witness"):
+        p = case.get(k)
+        if p:
+            used.add(p[0])
+    sid = ((case.get("murderer") or (None, {}))[1] or {}).get("location")
+    same_state = [(pid, o) for pid, o in (pops or {}).items()
+                  if pid not in used and o.get("location") == sid]
+    fallback = [(pid, o) for pid, o in (pops or {}).items()
+                if pid not in used and o.get("location") != sid]
+    pool = same_state if len(same_state) >= count else (same_state + fallback)
+    if not pool:
+        return []
+    m_type = ((case.get("murderer") or (None, {}))[1] or {}).get("type")
+    m_cls = _pool_pop_class((case.get("murderer") or (None, {}))[1] or {})
+    picked = []
+    seen_types = {m_type}
+    seen_cls = {m_cls}
+    rem = list(pool)
+    rnd.shuffle(rem)
+    for _ in range(count):
+        if not rem:
+            break
+        # 优先不同职业且不同阶层，次之不同职业，再兜底任意
+        cand = next((x for x in rem
+                     if x[1].get("type") not in seen_types
+                     and _pool_pop_class(x[1]) not in seen_cls), None)
+        if cand is None:
+            cand = next((x for x in rem
+                         if x[1].get("type") not in seen_types), None)
+        if cand is None:
+            cand = rem[0]
+        picked.append(cand)
+        seen_types.add(cand[1].get("type"))
+        seen_cls.add(_pool_pop_class(cand[1]))
+        rem.remove(cand)
+    return picked
+
+
+def _crime_person_evidence(ctx, pop, freq, price_map, gm, forced_gkey=None):
+    """提取单个角色的常购商品、可作物证与常出入场所。"""
+    prof = _crime_consumption_profile(ctx, pop, price_map)
+    if forced_gkey:
+        gkey = forced_gkey
+        gname = gm["zh"].get(gkey, gkey)
+    else:
+        sig = _crime_signature_good(prof, freq) if prof.get("goods") else None
+        gkey = sig.get("key") if sig else None
+        gname = (sig.get("name") or gm["zh"].get(gkey, gkey)) if gkey else None
+    ev, place = (_crime_good_evidence_text(gkey, gm) if gkey else (None, None))
+    return {
+        "good_key": gkey,
+        "good_name": gname,
+        "evidence": ev,
+        "place": place,
+        "profile": prof,
+    }
+
+
+def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
+                              pops, btype_map, objs, loc, laws, techs,
+                              price_map, gm, freq, insts, fw, rail,
+                              unit, fx_r, female_pct, used_pids, seen_types,
+                              gov_bids=None):
+    """构建单桩互动侦审卷宗字典（不含结局判定，结局由玩家决定）。"""
+    from journal import law_zh, POP_TYPE_NAMES
+    year = snap.get("year") or 0
+    rnd = random.Random(f"{year}|crime_game|{cid}|{idx}")
+    # 尽量避免同一年内多案重复相同案件类型
+    case = None
+    for attempt in range(4):
+        try_rnd = random.Random(f"{year}|crime_game|{cid}|{idx}|try{attempt}")
+        c = _crime_pick_case(melted, snap, ctx, try_rnd, cid, pops, objs,
+                             used_pids=used_pids, laws=laws, techs=techs,
+                             gov_bids=gov_bids)
+        if not c:
+            c = _crime_pick_case(melted, snap, ctx, try_rnd, cid, pops, objs,
+                                 used_pids=None, laws=laws, techs=techs,
+                                 gov_bids=gov_bids)
+        if not c:
+            return None
+        case = c
+        if c.get("crime_type") not in seen_types:
+            break
+    if not case:
+        return None
+    seen_types.add(case.get("crime_type"))
+    victim, murderer, witness = case["victim"], case["murderer"], case["witness"]
+    used_pids.update((victim[0], murderer[0], witness[0]))
+
+    if case.get("season") is None:
+        month = rnd.randint(1, 12)
+        case["month"] = month
+        case["season"] = ("春" if month <= 3 else "夏" if month <= 6
+                          else "秋" if month <= 9 else "冬")
+        case["time"] = rnd.choice(_CRIME_TIMES)
+        case["industry"] = _crime_state_industry_zh(
+            ctx, victim[1].get("location"), objs)
+
+    vbid = victim[1].get("workplace")
+    vobj = objs.get(vbid) or {}
+    bzh, vhub, vstate, vcat = (
+        _crime_workplace_ctx(ctx, vobj) if vbid in objs
+        else ("未知建筑", None, ctx.state_zh(victim[1].get("location")), None)
+    )
+    place = vhub or vstate or "本地"
+    hub_label = _crime_hub_label(vcat)
+    crime_zh = CRIME_TYPE_ZH.get(case["crime_type"], case["crime_type"])
+    if case.get("subtype"):
+        crime_zh += ("（" + CRIME_TERROR_SUBTYPE_ZH.get(
+            case["subtype"], case["subtype"]) + "）")
+    nv_note = _crime_nonviolence_note(case["crime_type"], case.get("subtype"))
+    case_head = (
+        f"本期罪案特稿：一桩{crime_zh}案。"
+        f"案发地：{place}；案发现场为{case['scene']}。"
+        + (nv_note if nv_note else "")
+    )
+    names = _crime_role_names(case, rnd, female_pct=female_pct)
+    char_t = case.get("char_target")
+    if char_t and char_t.get("name"):
+        names["受害者"] = (None, char_t["name"])
+
+    def _role_body(pop, role_label, nm):
+        if role_label == "受害者" and char_t and char_t.get("name"):
+            bits = [char_t["name"]]
+            for k2 in ("role_zh", "ideology", "culture"):
+                if char_t.get(k2):
+                    bits.append(char_t[k2])
+            if char_t.get("home_region"):
+                bits.append("家乡" + char_t["home_region"])
+            return "，".join(bits) + "。"
+        txt = _pool_pop_text(pop[0], pop[1], ctx, loc, unit=unit,
+                             literacy_band=True, snap=snap)
+        return f"{nm}，{txt}" if nm else txt
+
+    # 消费物证（受害者/证人/真嫌疑人共用原口径）
+    v_ev = _crime_person_evidence(ctx, victim[1], freq, price_map, gm)
+    w_ev = _crime_person_evidence(ctx, witness[1], freq, price_map, gm)
+    m_prof = _crime_consumption_profile(ctx, murderer[1], price_map)
+    rel_top_key = _crime_related_top_good({
+        "victim": v_ev["profile"], "murderer": m_prof, "witness": w_ev["profile"],
+    })
+    m_ev = _crime_person_evidence(ctx, murderer[1], freq, price_map, gm,
+                                  forced_gkey=rel_top_key)
+
+    # 抽 2 名陪绑者
+    decoy_rnd = random.Random(f"{year}|crime_game|{cid}|{idx}|decoys")
+    decoys = _crime_decoy_candidates(case, pops, used_pids, decoy_rnd, count=2)
+    suspects_raw = [("culprit", murderer, (names.get("犯罪嫌疑人") or (None, None))[1], m_ev)]
+    for d_i, dp in enumerate(decoys):
+        used_pids.add(dp[0])
+        d_seed = f"{year}|crime_game|{cid}|{idx}|decoy_name|{d_i}|{dp[0]}"
+        d_nm = _crime_culprit_name(dp, female_pct, d_seed)
+        d_ev = _crime_person_evidence(ctx, dp[1], freq, price_map, gm)
+        suspects_raw.append((f"decoy_{d_i}", dp, d_nm, d_ev))
+
+    # 随机打乱 3 名嫌疑对象展示顺序
+    order_rnd = random.Random(f"{year}|crime_game|{cid}|{idx}|order")
+    order_rnd.shuffle(suspects_raw)
+    suspects = []
+    for s_i, (tag, spop, snm, sev) in enumerate(suspects_raw):
+        stier, _sbase, slit = _crime_literacy_tier(spop[1])
+        stool = _CRIME_TOOL_HINTS.get(spop[1].get("type"))
+        stzh = POP_TYPE_NAMES.get(spop[1].get("type"), spop[1].get("type") or "未知职业")
+        stext = _pool_pop_text(spop[0], spop[1], ctx, loc, unit=unit,
+                               literacy_band=True, snap=snap)
+        cul_zh = culture_id_to_name(spop[1].get("culture")) or ""
+        rel_zh = _religion_zh(spop[1].get("religion")) or ""
+        suspects.append({
+            "id": f"s{s_i}",
+            "is_culprit": (tag == "culprit"),
+            "name": snm or f"嫌疑人{s_i + 1}",
+            "text_body": stext,
+            "role_body": f"{snm}，{stext}" if snm else stext,
+            "pop_min": _crime_pop_minimal(spop[1]),
+            "job_zh": stzh,
+            "culture_zh": cul_zh,
+            "religion_zh": rel_zh,
+            "state_zh": ctx.state_zh(spop[1].get("location")) or "",
+            "class_key": _pool_pop_class(spop[1]),
+            "acc_rank": _crime_acceptance_rank(spop[1]),
+            "is_slave": _crime_is_slave(spop[1]),
+            "literacy_tier": stier,
+            "literacy": round(slit, 1),
+            "good_key": sev["good_key"],
+            "good_name": sev["good_name"],
+            "evidence": sev["evidence"],
+            "place": sev["place"],
+            "tool_hint": (f"{stzh}出身，行迹常与{stool[0]}、{stool[1]}等物相伴。"
+                          if stool else ""),
+            "tool_items": list(stool) if stool else [],
+        })
+
+    # 案发现场实物行
+    scene_phys = ""
+    if vbid in objs:
+        o = objs[vbid]
+        bzh2 = loc.get(o.get("building") or "", o.get("building") or "该建筑")
+        phys = _pool_goods_text(o.get("output_goods"), gm)
+        if phys:
+            scene_phys = f"{bzh2}产出{phys}。"
+        else:
+            phys = _pool_goods_text(o.get("input_goods"), gm)
+            if phys:
+                scene_phys = f"{bzh2}消耗{phys}。"
+
+    # 政治运动行与赎金行
+    mov_line = ""
+    mv = case.get("movement")
+    if mv and mv.get("name"):
+        import movement_slogans as _ms
+        act = f"，当前处于「{mv['activism']}」状态" if mv.get("activism") else ""
+        mov_line = f"犯罪嫌疑人参与的抗议政治运动：{_movement_phrase(mv)}{act}。"
+        _bg = []
+        _cg = _ms.describe_govt_stance(mv, laws, include_means=False)
+        if _cg:
+            _bg.append(f"该运动{_cg}")
+        _cevs = _ms.format_movement_events(mv, limit=1)
+        if _cevs:
+            _bg.append(f"近期动态：{_cevs[0]}")
+        _cld = _ms.describe_movement_leaders(mv, compact=False)
+        if _cld:
+            _bg.append(_cld)
+        if _bg:
+            mov_line += "\n" + "；".join(_bg) + "。"
+        _msl = _format_movement_slogan_line(
+            mv, snap, max_count=2,
+            seed_tag=f"crime_game|{case_id}|{case.get('state_id') or ''}")
+        if _msl:
+            mov_line += f"\n{_msl}"
+
+    ransom_line = ""
+    if case["crime_type"] == "kidnapping" or case.get("subtype") == "political_kidnapping":
+        ransom_line = _crime_ransom_amount(victim[1], rnd, unit, fx_r) or ""
+
+    # 诡计（只抽是否出现与种类；成败改由玩家决定）
+    trick_raw = None
+    try:
+        from journal import load_config
+        _cfg = load_config()
+    except Exception:
+        _cfg = {}
+    if _cfg.get("crime_trick_enabled", True):
+        try:
+            # 用本案独立种子，保证同一年多案诡计多样
+            tier_name, _base, lit = _crime_literacy_tier(murderer[1])
+            order_lv = _CRIME_LITERACY_ORDER[tier_name]
+            tpool = [t for t in CRIME_TRICKS
+                     if order_lv >= _CRIME_LITERACY_ORDER[t["min_tier"]]
+                     and case["crime_type"] in t["types"]
+                     and (not t.get("need_railway") or rail)]
+            trnd = random.Random(f"{year}|crime_game|trick|{cid}|{idx}")
+            tchance = float(_cfg.get("crime_trick_chance", 0.6) or 0.6)
+            if tpool and trnd.random() < tchance:
+                tweights = [(2.0, 1.4, 1.0, 0.7)[min(order_lv - _CRIME_LITERACY_ORDER[t["min_tier"]], 3)]
+                            for t in tpool]
+                td = dict(trnd.choices(tpool, weights=tweights)[0])
+                sobj0 = ctx.state_object(victim[1].get("location"))
+                tband, tpct = _crime_turmoil_band(sobj0)
+                trick_raw = {
+                    "key": td["key"],
+                    "name": td["name"],
+                    "min_tier": td["min_tier"],
+                    "desc": td["desc"],
+                    "keywords": list(td.get("keywords") or ()),
+                    "base_solve_delta": td["solve_delta"],
+                    "base_severity_delta": td.get("severity_delta") or 0,
+                    "tier": tier_name,
+                    "literacy": round(lit, 1),
+                    "turmoil_band": tband,
+                    "turmoil_pct": round(tpct, 2),
+                    "police_level": (insts or {}).get("institution_police") or 0,
+                }
+                if td["key"] == "silence_witness":
+                    fw2 = _crime_first_witness(case, snap, cid=f"{cid}_{idx}",
+                                               female_pct=female_pct)
+                    if fw2:
+                        trick_raw["first_witness"] = fw2
+        except Exception:
+            trick_raw = None
+
+    # 法律与机构卡
+    policing = next((l for l in _POOL_POLICING_LAWS if l in laws), None)
+    internal = next((l for l in _POOL_INTERNAL_SECURITY_LAWS if l in laws), None)
+    police_lv_num = insts.get("institution_police", 0) or 0
+    home_lv_num = insts.get("institution_home_affairs", 0) or 0
+    police_lv = _journal._institution_level_zh(police_lv_num)
+    home_lv = _journal._institution_level_zh(home_lv_num)
+    sid2 = victim[1].get("location")
+    sobj2 = ctx.state_object(sid2)
+    incorp = (sobj2 or {}).get("incorporation")
+    is_inc = (incorp is None or incorp >= 1)
+    police_card = _law_guide.render_institution_card(
+        "institution_police", policing, police_lv_num,
+        incorporated=is_inc, compact=True, loc=loc, ctx=snap) + "。"
+    home_card = _law_guide.render_institution_card(
+        "institution_home_affairs", internal, home_lv_num,
+        incorporated=is_inc, compact=True, loc=loc, ctx=snap) + "。"
+    bur_card = _law_guide.render_bureaucracy_card(
+        snap.get("active_laws"), mode="justice", loc=loc) or ""
+
+    laws_set = set(laws or [])
+    is_dem_rep = (
+        bool(laws_set & {"law_presidential_republic", "law_parliamentary_republic",
+                         "law_council_republic"})
+        and bool(laws_set & {"law_universal_suffrage", "law_census_voting"})
+    )
+    torture_allowed = ("law_guaranteed_liberties" not in laws_set and not is_dem_rep)
+
+    # 罚金与量刑基准
+    state_avg_w = _crime_state_avg_weekly_income(pops, sid2)
+    fine_monthly = (state_avg_w * 52 / 12) if state_avg_w is not None else None
+    slavery_active = _crime_slavery_active(laws)
+    slavery_sent = (_legal_status.slavery_crime_sentence(laws)
+                    if slavery_active else None)
+
+    # 引擎参考（供游戏里“刑名师爷拟议”）
+    solve_ref = _crime_solve_assessment(case, laws, insts, victim[1],
+                                        murderer[1], witness[1])
+    sev_ref = _crime_verdict_severity(case, laws, victim[1], murderer[1])
+    vtier_ref = _crime_verdict_tier(sev_ref, fw, case, laws)
+
+    # 社会余波背景素材
+    st_zh = vstate or ctx.state_zh(sid2)
+    band_n, band_pct = _crime_turmoil_band(sobj2)
+    lit_pct, unemp_pct = _crime_state_stats(pops, sid2)
+    st_line = ((f"案发州：{st_zh}；" if st_zh else "")
+               + f"动乱度：{_CRIME_TURMOIL_ZH[band_n]}"
+               + (f"（激进派占比约{band_pct:.1f}%）" if band_pct >= 0.05 else "")
+               + f"；执法机构投入：{police_lv}；")
+    if lit_pct is not None:
+        st_line += f"州识字率约{lit_pct:.0f}%"
+        if unemp_pct is not None and unemp_pct >= 0.5:
+            st_line += f"，州失业率约{unemp_pct:.0f}%"
+        st_line += "。"
+    nat_parts = []
+    rp = snap.get("radicals_pct")
+    lp = snap.get("loyalists_pct")
+    if rp:
+        nat_parts.append(f"全国激进派占比约{rp}%")
+    if lp:
+        nat_parts.append(f"效忠派约{lp}%")
+    fsl = snap.get("free_speech_law")
+    if fsl:
+        nat_parts.append(f"言论法：{law_zh(fsl)}")
+    nlit = snap.get("literacy")
+    if nlit is not None:
+        nat_parts.append(f"全国识字率约{nlit}")
+    nat_line = ("；".join(nat_parts) + "。") if nat_parts else ""
+
+    mov_info = {mv2.get("id"): mv2 for mv2 in (snap.get("political_movements") or [])}
+    nat_top = (snap.get("political_movements") or [None])[0]
+    nat_mov_line = ""
+    if nat_top and nat_top.get("name"):
+        bits = [_movement_phrase(nat_top)]
+        if nat_top.get("activism"):
+            bits.append(f"处于「{nat_top['activism']}」")
+        if nat_top.get("managed_status") == "suppressed":
+            bits.append("正遭当局打压")
+        elif nat_top.get("managed_status") == "promoted":
+            bits.append("正获当局扶持")
+        bits.append(f"支持度{round(nat_top.get('support_pct') or 0, 1)}%")
+        nat_mov_line = "全国支持度最高的政治运动：" + "，".join(bits) + "。"
+    state_top = _state_top_movement(pops, sid2, mov_info)
+    state_mov_line = ""
+    slogan_line = ""
+    if state_top and state_top.get("name"):
+        ms2 = ("（正遭当局打压）" if state_top.get("managed_status") == "suppressed"
+               else ("（正获当局扶持）" if state_top.get("managed_status") == "promoted" else ""))
+        state_mov_line = f"案发州内支持度最高的运动：{_movement_phrase(state_top)}{ms2}。"
+        slogan_line = _format_movement_slogan_line(
+            state_top, snap, max_count=1, seed_tag=f"crime_game_impact|{case_id}|{sid2}") or ""
+    elif nat_top and nat_top.get("name"):
+        slogan_line = _format_movement_slogan_line(
+            nat_top, snap, max_count=1, seed_tag=f"crime_game_impact_nat|{case_id}|{sid2}") or ""
+
+    role_extra = _crime_role_extra_lines(case, snap, ctx)
+    flavor = _crime_case_flavor_lines(case, pops, ctx, price_map, snap, unit=unit)
+    if case.get("crime_type") == "smuggling":
+        sm = _crime_top_smuggle_good(price_map)
+        if sm:
+            flavor.append(sm)
+
+    v_nm = (names.get("受害者") or (None, None))[1]
+    w_nm = (names.get("证人") or (None, None))[1]
+    return {
+        "case_id": case_id,
+        "case": {
+            "crime_type": case["crime_type"],
+            "crime_zh": crime_zh,
+            "subtype": case.get("subtype"),
+            "fatal": _crime_is_fatal(case["crime_type"], case.get("subtype")),
+            "has_corpse": _crime_has_corpse(case["crime_type"], case.get("subtype")),
+            "nonviolent": case["crime_type"] in CRIME_NONVIOLENT,
+            "place": place,
+            "hub_label": hub_label,
+            "state_id": sid2,
+            "state_zh": st_zh or "",
+            "scene": case["scene"],
+            "bzh": bzh,
+            "case_head": case_head,
+            "motive": case.get("motive"),
+            "motive_text": case.get("motive_text") or "",
+            "mov_line": mov_line,
+            "ransom_line": ransom_line,
+            "nv_note": nv_note or "",
+            "flavor": list(flavor or ()),
+            "role_extra": list(role_extra or ()),
+            "season": case.get("season") or "",
+            "month": case.get("month"),
+            "time": case.get("time") or "",
+            "industry": case.get("industry") or "",
+        },
+        "people": {
+            "victim": {
+                "name": v_nm or "受害者",
+                "role_body": _role_body(victim, "受害者", v_nm),
+                "pop_min": _crime_pop_minimal(victim[1]),
+                "good_key": v_ev["good_key"],
+                "good_name": v_ev["good_name"],
+                "evidence": v_ev["evidence"],
+                "place": v_ev["place"],
+                "class_key": _pool_pop_class(victim[1]),
+                "acc_rank": _crime_acceptance_rank(victim[1]),
+            },
+            "witness": {
+                "name": w_nm or "证人",
+                "role_body": _role_body(witness, "证人", w_nm),
+                "pop_min": _crime_pop_minimal(witness[1]),
+                "good_key": w_ev["good_key"],
+                "good_name": w_ev["good_name"],
+                "evidence": w_ev["evidence"],
+                "place": w_ev["place"],
+                "class_key": _pool_pop_class(witness[1]),
+                "acc_rank": _crime_acceptance_rank(witness[1]),
+                "same_state": witness[1].get("location") == victim[1].get("location"),
+                "same_workplace": bool(witness[1].get("workplace")
+                                       and witness[1].get("workplace") == victim[1].get("workplace")),
+            },
+            "suspects": suspects,
+        },
+        "evidence": {
+            "scene_phys": scene_phys,
+            "forensics": bool(set(techs or []) & set(_CRIME_TECH_FORENSICS)),
+            "rel_top_good_key": rel_top_key,
+            "rel_top_good_name": gm["zh"].get(rel_top_key, rel_top_key) if rel_top_key else None,
+        },
+        "trick": trick_raw,
+        "police": {
+            "policing_law": policing,
+            "internal_law": internal,
+            "police_level": police_lv_num,
+            "home_level": home_lv_num,
+            "police_lv_zh": police_lv,
+            "home_lv_zh": home_lv,
+            "police_card": police_card,
+            "home_card": home_card,
+            "bureaucracy_card": bur_card,
+            "has_railway": rail,
+            "torture_allowed": torture_allowed,
+        },
+        "penal": {
+            "framework": _penal_orientation_text(fw),
+            "framework_dict": fw,
+            "basis": fw.get("basis") or "",
+            "death_available": bool(fw.get("death_available")),
+            "dominant": fw.get("dominant"),
+            "secondary": fw.get("secondary"),
+            "laws": sorted(laws_set),
+            "fine_monthly": round(fine_monthly, 4) if fine_monthly is not None else None,
+            "unit": unit,
+            "rate": fx_r,
+            "slavery_active": slavery_active,
+            "slavery_sentence": slavery_sent,
+        },
+        "engine_ref": {
+            "solve_score": solve_ref["score"],
+            "solve_tier": solve_ref["tier"],
+            "severity": sev_ref,
+            "verdict_tier": vtier_ref,
+        },
+        "impact": {
+            "state_line": st_line,
+            "nat_line": nat_line,
+            "nat_mov_line": nat_mov_line,
+            "state_mov_line": state_mov_line,
+            "slogan_line": slogan_line,
+            "turmoil_band": band_n,
+            "turmoil_pct": round(band_pct, 2),
+            "state_zh": st_zh or "",
+        },
+    }
+
+
+def build_crime_case_bundle(melted, snap, ctx=None, country=None, cid=None,
+                            count=None):
+    """构建某年互动侦审小游戏的多案卷宗包（默认 5 桩各不相同的案件）。
+    供构建期落盘 data/crime_case_<年>.json，离线游玩与生成特稿均直接复用。"""
+    if melted is None or not snap:
+        return None
+    if ctx is None:
+        ctx = SaveContext(melted)
+    cid = cid or snap.get("country_id")
+    if not cid:
+        return None
+    if country is None:
+        country = _find_country_by_id(melted, cid) or {}
+    try:
+        from journal import load_config
+        _cfg = load_config()
+    except Exception:
+        _cfg = {}
+    n_cases = int(count or _cfg.get("crime_game_cases_per_year")
+                  or CRIME_GAME_DEFAULT_CASES)
+    n_cases = max(1, min(12, n_cases))
+
+    loc = _load_loc_all()
+    state_ids = _pool_state_ids(snap)
+    pops = ctx.player_pops(state_ids)
+    _bs, btype_map, objs = ctx.buildings_index(state_ids)
+    unit = currency_unit(country_obj=country)
+    fx_r = _fx_rate(snap, unit)
+    laws = query_laws(melted, cid)
+    techs = _country_technologies(melted, cid)
+    price_map = _market_price_map(melted, country)
+    gm = build_goods_map()
+    freq = _crime_good_freq(pops, ctx, price_map)
+    insts = _country_institution_levels(melted, cid) or {}
+    fw = _crime_penal_framework(laws)
+    rail = any(t == "building_railway"
+               and (objs.get(b) or {}).get("staffing", 0) > 0
+               for b, t in btype_map.items())
+    female_pct = women_law_female_pct(snap.get("women_law"))
+    gov_bids = [bid for bid, o in objs.items()
+                if _crime_state_owned(melted, cid, bid, o)]
+
+    used_pids = set()
+    seen_types = set()
+    cases = []
+    for idx in range(1, n_cases + 1):
+        c_dict = _crime_single_case_bundle(
+            f"case_{idx}", idx, melted, snap, ctx, country, cid,
+            pops, btype_map, objs, loc, laws, techs,
+            price_map, gm, freq, insts, fw, rail,
+            unit, fx_r, female_pct, used_pids, seen_types,
+            gov_bids=gov_bids,
+        )
+        if c_dict:
+            cases.append(c_dict)
+    if not cases:
+        return None
+    return {
+        "version": CRIME_GAME_BUNDLE_VERSION,
+        "year": snap.get("year"),
+        "player": snap.get("player"),
+        "country_id": cid,
+        "cases": cases,
+    }
+
+
+def _crime_case_bundle_path(session_dir, year):
+    return os.path.join(session_dir, "data", f"crime_case_{year}.json")
+
+
+def save_crime_case_bundle(session_dir, year, bundle):
+    """落盘 data/crime_case_<年>.json（UTF-8）。"""
+    if not bundle:
+        return None
+    path = _crime_case_bundle_path(session_dir, year)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(bundle, f, ensure_ascii=False, indent=2)
+    return path
+
+
+def load_crime_case_bundle(session_dir, year):
+    path = _crime_case_bundle_path(session_dir, year)
+    if not os.path.isfile(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -28387,6 +29047,16 @@ def make_magazine(year=None, force=True, melted=None, snap=None, cfg=None,
             pool_size=cfg.get("magazine_pool_size", 3))
         if cfg.get("magazine_data_cache_enabled", True):
             _save_magazine_data_cache(session_dir, data_year, mag_data, cfg, snap)
+    # 互动罪案侦审小游戏: 有熔件在手且缺当年卷宗包时顺手落盘，后续游玩与生成全程离线
+    if (cfg.get("crime_game_enabled", True)
+            and melted is not None
+            and not os.path.isfile(_crime_case_bundle_path(session_dir, data_year))):
+        try:
+            _cb = build_crime_case_bundle(melted, snap, ctx=ctx)
+            if _cb:
+                save_crime_case_bundle(session_dir, data_year, _cb)
+        except Exception as e:
+            print(f"[crime-game] 构建 {data_year} 年侦审卷宗包失败: {e}")
     jdata = build_journal_data(snap)
     jdata["output_dir"] = folder
     jdata["magazine"] = mag_data
@@ -28717,9 +29387,66 @@ def cmd_loc_status():
     return 1
 
 
+def cmd_crime_case(year=None, folder=None, force=False):
+    """基于现有熔件（tools/melt.json）为指定年份构建互动侦审卷宗包 data/crime_case_<年>.json。
+    优先读取已落盘的 snapshot_<年>.json，避免重复执行全量 extract_full_snapshot。"""
+    import journal
+    cfg = journal.load_config()
+    jdir = cfg["journal_dir"]
+    snap = None
+    if not folder and year:
+        # 优先寻找已有 snapshot_<year>.json 的最近会话目录
+        cands = []
+        if os.path.isdir(jdir):
+            for nm in os.listdir(jdir):
+                sp = os.path.join(jdir, nm, "data", f"snapshot_{year}.json")
+                if os.path.isfile(sp):
+                    cands.append((os.path.getmtime(sp), nm, sp))
+        if cands:
+            cands.sort(reverse=True)
+            folder = cands[0][1]
+    if folder and year:
+        sp = os.path.join(jdir, folder, "data", f"snapshot_{year}.json")
+        if os.path.isfile(sp):
+            try:
+                with open(sp, encoding="utf-8") as f:
+                    snap = json.load(f)
+            except Exception:
+                snap = None
+    melted, err = load_melted()
+    if err:
+        melted, err = ensure_fresh_melt()
+        if err:
+            print(err)
+            return 1
+    ctx = SaveContext(melted)
+    if snap is None:
+        snap = extract_full_snapshot(melted, ctx=ctx)
+    data_year = year or snap.get("year")
+    if not folder:
+        pid_folder = _latest_session_folder_by_tag(
+            jdir, playthrough_id=snap.get("playthrough_id"))
+        folder = pid_folder or journal.determine_folder(
+            snap.get("player") or "未知名国家", jdir)
+    session_dir = os.path.join(jdir, folder)
+    existing = _crime_case_bundle_path(session_dir, data_year)
+    if os.path.isfile(existing) and not force:
+        print(f"卷宗包已存在: {existing}（加 --force 可覆盖）")
+        return 0
+    bundle = build_crime_case_bundle(melted, snap, ctx=ctx)
+    if not bundle:
+        print(f"构建 {folder} {data_year} 年卷宗包失败（无合格案件候选）")
+        return 1
+    out = save_crime_case_bundle(session_dir, data_year, bundle)
+    print(f"卷宗包已落盘: {out}（共 {len(bundle['cases'])} 案: "
+          + "、".join(c["case"]["crime_zh"] for c in bundle["cases"]) + "）")
+    return 0
+
+
 def main():
     cmds = {"check": cmd_check, "melt": cmd_melt, "sniff": cmd_sniff,
             "newspaper": make_newspaper, "magazine": make_magazine,
+            "crime-case": cmd_crime_case,
             "watch": cmd_watch,
             "continue": cmd_continue,
             "build-loc": cmd_build_loc, "loc-status": cmd_loc_status}
@@ -28727,10 +29454,18 @@ def main():
     args = sys.argv[2:] if len(sys.argv) > 2 else []
     if cmd not in cmds:
         print("可用: check | melt | sniff | newspaper [年份] | magazine [年份] | "
-              "watch | continue | build-loc | loc-status"); return 1
+              "crime-case [年份] [--force] | watch | continue | build-loc | loc-status"); return 1
     kwargs = {}
     if cmd in ("newspaper", "magazine") and args:
         kwargs["year"] = int(args[0]) if args[0].isdigit() else None
+    elif cmd == "crime-case":
+        for a in args:
+            if a == "--force":
+                kwargs["force"] = True
+            elif a.isdigit():
+                kwargs["year"] = int(a)
+            elif not a.startswith("-"):
+                kwargs["folder"] = a
     return cmds[cmd](**kwargs)
 
 if __name__ == "__main__":
