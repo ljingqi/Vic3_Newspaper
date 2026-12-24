@@ -1182,8 +1182,9 @@ def _build_evaluation_v2(state, case_dict, accused, guilty, tier, chosen_sev,
         "grade_lines": dict(GRADE_FALLBACK, **(cfg.get("crime_score_grade_lines") or {})),
     }
     trick_info = case_dict.get("trick")
-    if isinstance(trick_info, dict) and trick_info.get("active"):
-        out["trick"] = {"name": trick_info.get("name") or "", "handled": bool(court.get("procedural_checks") or court.get("cross_hits"))}
+    if isinstance(trick_info, dict) and (trick_info.get("key") or trick_info.get("active")):
+        out["trick"] = {"key": trick_info.get("key") or "", "name": trick_info.get("name") or "",
+                        "handled": bool(court.get("procedural_checks") or court.get("cross_hits"))}
     return out
 
 
@@ -1305,8 +1306,9 @@ def adjudicate_session(state, case_dict, law_context, verdict_req, cfg=None):
         "turns_used": int(c.get("turns_done") or 0),
     }
     trick_info = case_dict.get("trick")
-    if isinstance(trick_info, dict) and trick_info.get("active"):
-        outcome["trick"] = trick_info.get("name") or "使计"
+    if isinstance(trick_info, dict) and trick_info.get("key"):
+        outcome["trick"] = {"key": trick_info.get("key") or "", "name": trick_info.get("name") or "",
+                            "desc": trick_info.get("desc") or ""}
 
     st["phase"] = "verdict"
     st["outcome"] = outcome
