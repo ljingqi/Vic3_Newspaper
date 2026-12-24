@@ -786,7 +786,8 @@ def _person_desc(case_dict, person, broad=True):
     job = str(person.get("job_zh") or "").strip()
     if job:
         if broad:
-            parts.append(f"装束像{_job_group(job)}行当")
+            _g = _job_group(job)
+            parts.append(f"装束像{_g if _g.endswith('行当') else _g + '行当'}")
         else:
             parts.append(f"装束像{job}行当")
     cls = _CLASS_ZH.get(person.get("class_key") or "")
@@ -835,7 +836,7 @@ def _observation(case_dict, action_id, prefix_actions=None, te=None,
 
     if action_id == "inspect_scene":
         bits = [
-            f"案发于{c.get('season', '')}{c.get('time', '')}，"
+            f"案发于{JS._crime_season_time_phrase(c.get('season', ''), c.get('time', ''))}，"
             f"地点在{c.get('place', '')}（{c.get('scene', '')}）。"
         ]
         if ev.get("scene_phys"):
@@ -1430,7 +1431,7 @@ def _public_brief_text(case_dict):
         crime += "案"
     place = str(c.get("place") or "").strip() or "本地"
     scene = str(c.get("scene") or "").strip()
-    when = (str(c.get("season") or "") + str(c.get("time") or "")).strip()
+    when = JS._crime_season_time_phrase(c.get("season"), c.get("time"))
     loc = f"{place}{scene}" if scene and scene not in place else place
     text = f"一桩{crime}，案发{loc}"
     if when:
@@ -1447,7 +1448,7 @@ def _brief_rows(case_dict, variant):
     spec = _TEMPLATE_SPECS.get(variant, _TEMPLATE_SPECS["scene_trace"])
     place = c.get("place") or "本地"
     scene = c.get("scene") or "案发现场"
-    when = f"{c.get('season') or ''}{c.get('time') or ''}".strip()
+    when = JS._crime_season_time_phrase(c.get("season"), c.get("time"))
     row1 = f"{place}·{scene}" + (f"（{when}）" if when else "")
     crime_zh = c.get("crime_zh") or "刑案"
     row2 = f"{crime_zh}｜{_variant_label(variant)}｜{spec.get('focus') or ''}"
@@ -1461,7 +1462,7 @@ def _brief_rows(case_dict, variant):
             row4 = "现场未见遗体，需查明案发经过与相关痕迹。"
     elif variant == "scene_trace":
         trace = td.get("trace_kind") or td.get("loot_desc") or c.get("crime_zh") or "翻动痕迹"
-        row4 = f"现场痕迹：{trace}；需追查痕迹来源与赃物去向。"
+        row4 = f"现场痕迹：{trace}；需查明痕迹来源与涉案财物流向。"
     elif variant == "document":
         doc = td.get("document_kind") or c.get("crime_zh") or "涉案文书"
         reg = td.get("registry") or "户籍契据底档"
@@ -1480,7 +1481,7 @@ def _brief_rows(case_dict, variant):
         amt = td.get("ransom_amount") or c.get("ransom_line") or "赎金另议"
         days = _deadline_days(case_dict)
         chan = td.get("contact_channel") or "匿名书信"
-        row4 = f"赎金：{amt}；时限：{days}日内；联络：{chan}。"
+        row4 = f"赎金：{str(amt).strip().rstrip('。；，、')}；时限：{days}日内；联络：{chan}。"
     return [
         {"label": "案发地", "text": row1},
         {"label": "案类", "text": row2},
@@ -2684,7 +2685,7 @@ def render_dossier_head_and_logs(case_dict, state, outcome, cfg=None):
     c = case_dict.get("case") or {}
     place = c.get("place") or c.get("state_zh") or "本地"
     scene = c.get("scene") or "街巷"
-    season_time = f"{c.get('season') or ''}{c.get('time') or ''}".strip()
+    season_time = JS._crime_season_time_phrase(c.get("season"), c.get("time"))
     pol = case_dict.get("police") or {}
     intro = (
         f"{place}{scene}发生一起{_clean_public_text(str(c.get('crime_zh') or '刑案'))}"
