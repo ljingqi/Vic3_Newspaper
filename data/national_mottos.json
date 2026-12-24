@@ -1,0 +1,820 @@
+{
+  "schema_version": 1,
+  "separator": " · ",
+  "prose_separator": "、",
+  "clusters": [
+    "monarchy",
+    "faith",
+    "order",
+    "republic",
+    "liberty",
+    "equality",
+    "labor",
+    "welfare",
+    "prosperity",
+    "military",
+    "nation",
+    "unity",
+    "fraternity",
+    "tradition"
+  ],
+  "presets": [
+    {
+      "id": "fra_council",
+      "tags": ["FRA"],
+      "govt_laws": ["law_council_republic"],
+      "exclude_laws": ["law_outlawed_dissent"],
+      "require_no_slavery": true,
+      "words": ["自由", "平等", "公社"],
+      "note": "法兰西委员会共和国 / 巴黎公社传统"
+    },
+    {
+      "id": "fra_corporatist",
+      "tags": ["FRA"],
+      "govt_laws": ["law_corporate_state"],
+      "words": ["劳动", "家庭", "祖国"],
+      "note": "法兰西法团国家 (Travail, Famille, Patrie)"
+    },
+    {
+      "id": "fra_right_single_party",
+      "tags": ["FRA"],
+      "dop_laws": ["law_single_party_state", "law_organic_regulation"],
+      "exclude_govt_laws": ["law_council_republic", "law_monarchy", "law_social_monarchy", "law_theocracy"],
+      "flavor": ["corporatist", "generic"],
+      "words": ["劳动", "家庭", "祖国"],
+      "note": "法兰西右翼一党/法团体制"
+    },
+    {
+      "id": "fra_republic",
+      "tags": ["FRA"],
+      "govt_laws": ["law_presidential_republic", "law_parliamentary_republic"],
+      "exclude_dop_laws": ["law_single_party_state", "law_organic_regulation"],
+      "exclude_laws": ["law_outlawed_dissent", "law_ethnostate", "law_national_supremacy"],
+      "require_no_slavery": true,
+      "words": ["自由", "平等", "博爱"],
+      "note": "法兰西共和国 (Liberté, Égalité, Fraternité)"
+    },
+    {
+      "id": "fra_monarchy",
+      "tags": ["FRA"],
+      "govt_laws": ["law_monarchy", "law_social_monarchy"],
+      "exclude_laws": ["law_state_atheism"],
+      "words": ["上帝", "国王", "荣耀"],
+      "note": "法兰西王国"
+    },
+    {
+      "id": "pru_monarchy",
+      "tags": ["PRU"],
+      "govt_laws": ["law_monarchy", "law_social_monarchy"],
+      "exclude_laws": ["law_state_atheism"],
+      "words": ["上帝", "国王", "祖国"],
+      "note": "普鲁士王国 (Mit Gott für König und Vaterland)"
+    },
+    {
+      "id": "ger_republic",
+      "tags": ["GER", "NGF"],
+      "govt_laws": ["law_presidential_republic", "law_parliamentary_republic"],
+      "exclude_dop_laws": ["law_single_party_state", "law_organic_regulation"],
+      "exclude_laws": ["law_outlawed_dissent"],
+      "require_no_slavery": true,
+      "words": ["统一", "法权", "自由"],
+      "note": "德意志共和国 (Einigkeit und Recht und Freiheit)"
+    },
+    {
+      "id": "ger_empire",
+      "tags": ["GER", "NGF"],
+      "govt_laws": ["law_monarchy", "law_social_monarchy"],
+      "words": ["统一", "法权", "荣光"],
+      "note": "德意志帝国 / 北德意志邦联君主制"
+    },
+    {
+      "id": "gbr_monarchy",
+      "tags": ["GBR"],
+      "govt_laws": ["law_monarchy", "law_social_monarchy"],
+      "exclude_laws": ["law_state_atheism"],
+      "words": ["上帝", "王权", "法统"],
+      "note": "大不列颠王国 (Dieu et mon droit)"
+    },
+    {
+      "id": "rus_council",
+      "tags": ["RUS"],
+      "govt_laws": ["law_council_republic"],
+      "words": ["和平", "土地", "面包"],
+      "note": "俄罗斯苏维埃 / 委员会共和国"
+    },
+    {
+      "id": "rus_tsardom_autocracy",
+      "tags": ["RUS"],
+      "govt_laws": ["law_monarchy", "law_social_monarchy"],
+      "dop_laws": ["law_autocracy", "law_neo_absolutism", "law_oligarchy"],
+      "religions": ["orthodox"],
+      "exclude_laws": ["law_state_atheism"],
+      "words": ["东正", "专制", "民族"],
+      "note": "俄罗斯帝国三原则 (Православие, самодержавие, народность)"
+    },
+    {
+      "id": "rus_tsardom_state_religion",
+      "tags": ["RUS"],
+      "govt_laws": ["law_monarchy", "law_social_monarchy"],
+      "require_laws": ["law_state_religion"],
+      "religions": ["orthodox"],
+      "words": ["东正", "专制", "民族"],
+      "note": "俄罗斯帝国国教正统三原则"
+    },
+    {
+      "id": "usa_republic",
+      "tags": ["USA"],
+      "govt_laws": ["law_presidential_republic", "law_parliamentary_republic"],
+      "exclude_dop_laws": ["law_single_party_state", "law_autocracy", "law_organic_regulation"],
+      "exclude_laws": ["law_outlawed_dissent"],
+      "require_no_slavery": true,
+      "words": ["自由", "合众", "正义"],
+      "note": "美利坚合众国（禁奴后共和）"
+    },
+    {
+      "id": "brz_republic",
+      "tags": ["BRZ"],
+      "govt_laws": ["law_presidential_republic", "law_parliamentary_republic"],
+      "exclude_dop_laws": ["law_single_party_state", "law_autocracy"],
+      "words": ["秩序", "进步", "合众"],
+      "note": "巴西共和国 (Ordem e Progresso)"
+    },
+    {
+      "id": "chi_monarchy",
+      "tags": ["CHI", "QNG"],
+      "govt_laws": ["law_monarchy"],
+      "dop_laws": ["law_autocracy", "law_neo_absolutism", "law_oligarchy"],
+      "exclude_laws": ["law_state_atheism"],
+      "words": ["敬天", "法祖", "勤民"],
+      "note": "大清专制帝制"
+    },
+    {
+      "id": "chi_republic",
+      "tags": ["CHI", "QNG"],
+      "govt_laws": ["law_presidential_republic", "law_parliamentary_republic"],
+      "exclude_dop_laws": ["law_single_party_state"],
+      "words": ["民族", "民权", "民生"],
+      "note": "中华民国三民主义"
+    },
+    {
+      "id": "jap_bakufu",
+      "tags": ["JAP"],
+      "govt_laws": ["law_monarchy", "law_social_monarchy"],
+      "dop_laws": ["law_bakufu"],
+      "words": ["忠义", "武备", "安民"],
+      "note": "日本幕府体制"
+    },
+    {
+      "id": "jap_imperial",
+      "tags": ["JAP"],
+      "govt_laws": ["law_monarchy", "law_social_monarchy"],
+      "exclude_dop_laws": ["law_bakufu"],
+      "words": ["富国", "强兵", "维新"],
+      "note": "日本近代君主维新"
+    },
+    {
+      "id": "tur_sultanate",
+      "tags": ["TUR"],
+      "govt_laws": ["law_monarchy", "law_social_monarchy"],
+      "dop_laws": ["law_autocracy", "law_neo_absolutism", "law_oligarchy"],
+      "religions": ["sunni", "shiite", "ibadi"],
+      "exclude_laws": ["law_state_atheism"],
+      "words": ["信仰", "国家", "正统"],
+      "note": "奥斯曼专制苏丹国 (Din ü Devlet)"
+    },
+    {
+      "id": "tur_constitutional",
+      "tags": ["TUR"],
+      "govt_laws": ["law_monarchy", "law_social_monarchy", "law_presidential_republic", "law_parliamentary_republic"],
+      "exclude_dop_laws": ["law_autocracy", "law_neo_absolutism", "law_oligarchy", "law_single_party_state"],
+      "exclude_laws": ["law_outlawed_dissent"],
+      "require_no_slavery": true,
+      "words": ["自由", "平等", "正义"],
+      "note": "奥斯曼立宪 / 土耳其共和 (Hürriyet, Müsavat, Adalet)"
+    },
+    {
+      "id": "pap_theocracy",
+      "tags": ["PAP"],
+      "govt_laws": ["law_theocracy"],
+      "religions": ["catholic"],
+      "exclude_laws": ["law_state_atheism"],
+      "words": ["信仰", "公义", "救赎"],
+      "note": "教宗国神权体制"
+    },
+    {
+      "id": "pol_const_republic",
+      "tags": ["POL"],
+      "govt_laws": ["law_monarchy", "law_social_monarchy", "law_presidential_republic", "law_parliamentary_republic"],
+      "exclude_dop_laws": ["law_autocracy", "law_neo_absolutism"],
+      "exclude_laws": ["law_state_atheism"],
+      "words": ["上帝", "荣誉", "祖国"],
+      "note": "波兰立宪/共和 (Bóg, Honor, Ojczyzna)"
+    },
+    {
+      "id": "aus_monarchy",
+      "tags": ["AUS", "KUK"],
+      "govt_laws": ["law_monarchy", "law_social_monarchy"],
+      "words": ["正统", "法度", "皇权"],
+      "note": "奥地利 / 多瑙帝国君主制"
+    },
+    {
+      "id": "bel_const_republic",
+      "tags": ["BEL"],
+      "govt_laws": ["law_monarchy", "law_social_monarchy", "law_presidential_republic", "law_parliamentary_republic"],
+      "exclude_dop_laws": ["law_autocracy", "law_neo_absolutism"],
+      "words": ["团结", "力量", "宪政"],
+      "note": "比利时立宪/共和 (L'union fait la force)"
+    },
+    {
+      "id": "spa_monarchy",
+      "tags": ["SPA"],
+      "govt_laws": ["law_monarchy", "law_social_monarchy"],
+      "words": ["王权", "远征", "荣光"],
+      "note": "西班牙王国 (Plus Ultra)"
+    },
+    {
+      "id": "spa_republic",
+      "tags": ["SPA"],
+      "govt_laws": ["law_presidential_republic", "law_parliamentary_republic"],
+      "exclude_dop_laws": ["law_single_party_state", "law_organic_regulation"],
+      "exclude_laws": ["law_outlawed_dissent"],
+      "require_no_slavery": true,
+      "words": ["自由", "宪政", "共和"],
+      "note": "西班牙共和国"
+    },
+    {
+      "id": "ita_monarchy",
+      "tags": ["ITA"],
+      "govt_laws": ["law_monarchy", "law_social_monarchy"],
+      "words": ["统一", "王权", "复兴"],
+      "note": "意大利王国统一复兴"
+    },
+    {
+      "id": "ita_republic",
+      "tags": ["ITA"],
+      "govt_laws": ["law_presidential_republic", "law_parliamentary_republic"],
+      "exclude_dop_laws": ["law_single_party_state", "law_organic_regulation"],
+      "words": ["劳动", "共和", "统一"],
+      "note": "意大利共和国"
+    },
+    {
+      "id": "mex_republic",
+      "tags": ["MEX"],
+      "govt_laws": ["law_presidential_republic", "law_parliamentary_republic"],
+      "exclude_dop_laws": ["law_single_party_state", "law_autocracy"],
+      "exclude_laws": ["law_outlawed_dissent"],
+      "require_no_slavery": true,
+      "words": ["祖国", "土地", "自由"],
+      "note": "墨西哥共和国"
+    },
+    {
+      "id": "mex_empire",
+      "tags": ["MEX"],
+      "govt_laws": ["law_monarchy", "law_social_monarchy"],
+      "exclude_laws": ["law_state_atheism"],
+      "words": ["独立", "信仰", "统一"],
+      "note": "墨西哥帝国三保证"
+    },
+    {
+      "id": "eth_monarchy",
+      "tags": ["ETH"],
+      "govt_laws": ["law_monarchy", "law_social_monarchy"],
+      "exclude_laws": ["law_state_atheism"],
+      "words": ["信仰", "正统", "尊严"],
+      "note": "埃塞俄比亚帝国"
+    },
+    {
+      "id": "swi_republic",
+      "tags": ["SWI"],
+      "govt_laws": ["law_presidential_republic", "law_parliamentary_republic"],
+      "exclude_dop_laws": ["law_single_party_state", "law_autocracy"],
+      "exclude_laws": ["law_outlawed_dissent"],
+      "require_no_slavery": true,
+      "words": ["团结", "互助", "自主"],
+      "note": "瑞士联邦 (Unus pro omnibus, omnes pro uno)"
+    },
+    {
+      "id": "net_monarchy",
+      "tags": ["NET", "UNL"],
+      "govt_laws": ["law_monarchy", "law_social_monarchy"],
+      "words": ["坚忍", "法统", "通商"],
+      "note": "尼德兰王国 (Je maintiendrai)"
+    },
+    {
+      "id": "kor_monarchy",
+      "tags": ["KOR"],
+      "govt_laws": ["law_monarchy"],
+      "dop_laws": ["law_autocracy", "law_neo_absolutism", "law_oligarchy"],
+      "exclude_laws": ["law_state_atheism"],
+      "words": ["崇礼", "敬天", "安民"],
+      "note": "朝鲜王国"
+    },
+    {
+      "id": "per_monarchy",
+      "tags": ["PER"],
+      "govt_laws": ["law_monarchy", "law_social_monarchy"],
+      "religions": ["shiite", "sunni", "ibadi"],
+      "exclude_laws": ["law_state_atheism"],
+      "words": ["正教", "君权", "法度"],
+      "note": "波斯君主制"
+    },
+    {
+      "id": "hai_republic",
+      "tags": ["HAI"],
+      "govt_laws": ["law_presidential_republic", "law_parliamentary_republic"],
+      "exclude_dop_laws": ["law_single_party_state", "law_autocracy"],
+      "exclude_laws": ["law_outlawed_dissent"],
+      "require_no_slavery": true,
+      "words": ["团结", "自由", "独立"],
+      "note": "海地共和国"
+    }
+  ],
+  "concepts": {
+    "crown_absolute": {
+      "cluster": "monarchy",
+      "words": {
+        "sinic": "天命",
+        "sinic_modern": "君权",
+        "west": "王权",
+        "islam": "正统",
+        "other": "王权"
+      }
+    },
+    "crown_benevolent": {
+      "cluster": "monarchy",
+      "words": {
+        "sinic": "王道",
+        "sinic_modern": "君宪",
+        "west": "王权",
+        "islam": "君权",
+        "other": "王权"
+      }
+    },
+    "divine_faith": {
+      "cluster": "faith",
+      "words": {
+        "sinic": "敬天",
+        "sinic_modern": "教化",
+        "west": "信仰",
+        "islam": "正教",
+        "other": "信仰"
+      }
+    },
+    "sacred_piety": {
+      "cluster": "faith",
+      "words": {
+        "sinic": "礼教",
+        "sinic_modern": "信仰",
+        "west": "虔诚",
+        "islam": "真主",
+        "other": "虔诚"
+      }
+    },
+    "clan_tradition": {
+      "cluster": "tradition",
+      "words": {
+        "sinic": "宗法",
+        "sinic_modern": "传统",
+        "west": "传统",
+        "islam": "血脉",
+        "other": "部族"
+      }
+    },
+    "heritage_守成": {
+      "cluster": "tradition",
+      "words": {
+        "sinic": "守成",
+        "sinic_modern": "传薪",
+        "west": "传统",
+        "islam": "古训",
+        "other": "传统"
+      }
+    },
+    "civic_republic": {
+      "cluster": "republic",
+      "words": {
+        "sinic": "共和",
+        "sinic_modern": "共和",
+        "west": "共和",
+        "islam": "共和",
+        "other": "共和"
+      }
+    },
+    "constitutional_charter": {
+      "cluster": "republic",
+      "words": {
+        "sinic": "宪政",
+        "sinic_modern": "宪政",
+        "west": "宪政",
+        "islam": "宪政",
+        "other": "宪政"
+      }
+    },
+    "rule_of_law": {
+      "cluster": "republic",
+      "words": {
+        "sinic": "法治",
+        "sinic_modern": "法治",
+        "west": "法治",
+        "islam": "法权",
+        "other": "法治"
+      }
+    },
+    "commune_labor": {
+      "cluster": "labor",
+      "words": {
+        "sinic": "公社",
+        "sinic_modern": "公社",
+        "west": "公社",
+        "islam": "公社",
+        "other": "公社"
+      }
+    },
+    "dignity_labor": {
+      "cluster": "labor",
+      "words": {
+        "sinic": "劳动",
+        "sinic_modern": "劳动",
+        "west": "劳动",
+        "islam": "劳动",
+        "other": "劳动"
+      }
+    },
+    "mutual_aid": {
+      "cluster": "labor",
+      "words": {
+        "sinic": "互助",
+        "sinic_modern": "互助",
+        "west": "互助",
+        "islam": "互助",
+        "other": "互助"
+      }
+    },
+    "state_order": {
+      "cluster": "order",
+      "words": {
+        "sinic": "礼法",
+        "sinic_modern": "纪律",
+        "west": "秩序",
+        "islam": "法度",
+        "other": "法度"
+      }
+    },
+    "corporatist_order": {
+      "cluster": "order",
+      "words": {
+        "sinic": "统合",
+        "sinic_modern": "统合",
+        "west": "统合",
+        "islam": "统合",
+        "other": "秩序"
+      }
+    },
+    "civic_liberty": {
+      "cluster": "liberty",
+      "words": {
+        "sinic": "自由",
+        "sinic_modern": "自由",
+        "west": "自由",
+        "islam": "自由",
+        "other": "自由"
+      }
+    },
+    "autonomy_liberty": {
+      "cluster": "liberty",
+      "words": {
+        "sinic": "自主",
+        "sinic_modern": "自主",
+        "west": "自主",
+        "islam": "自主",
+        "other": "自主"
+      }
+    },
+    "social_equality": {
+      "cluster": "equality",
+      "words": {
+        "sinic": "公义",
+        "sinic_modern": "平等",
+        "west": "平等",
+        "islam": "公义",
+        "other": "平等"
+      }
+    },
+    "justice_fairness": {
+      "cluster": "equality",
+      "words": {
+        "sinic": "公正",
+        "sinic_modern": "平权",
+        "west": "正义",
+        "islam": "正义",
+        "other": "公义"
+      }
+    },
+    "people_welfare": {
+      "cluster": "welfare",
+      "words": {
+        "sinic": "安民",
+        "sinic_modern": "民生",
+        "west": "福祉",
+        "islam": "安宁",
+        "other": "安民"
+      }
+    },
+    "benevolent_welfare": {
+      "cluster": "welfare",
+      "words": {
+        "sinic": "仁政",
+        "sinic_modern": "民生",
+        "west": "民生",
+        "islam": "民生",
+        "other": "民生"
+      }
+    },
+    "industry_prosperity": {
+      "cluster": "prosperity",
+      "words": {
+        "sinic": "富强",
+        "sinic_modern": "实业",
+        "west": "实业",
+        "islam": "兴盛",
+        "other": "实业"
+      }
+    },
+    "commerce_prosperity": {
+      "cluster": "prosperity",
+      "words": {
+        "sinic": "通商",
+        "sinic_modern": "通商",
+        "west": "通商",
+        "islam": "通商",
+        "other": "通商"
+      }
+    },
+    "science_progress": {
+      "cluster": "prosperity",
+      "words": {
+        "sinic": "革新",
+        "sinic_modern": "进步",
+        "west": "进步",
+        "islam": "进步",
+        "other": "进步"
+      }
+    },
+    "martial_vigor": {
+      "cluster": "military",
+      "words": {
+        "sinic": "武备",
+        "sinic_modern": "卫国",
+        "west": "尚武",
+        "islam": "刚毅",
+        "other": "武备"
+      }
+    },
+    "defense_glory": {
+      "cluster": "military",
+      "words": {
+        "sinic": "强兵",
+        "sinic_modern": "强军",
+        "west": "卫国",
+        "islam": "卫国",
+        "other": "卫国"
+      }
+    },
+    "national_homeland": {
+      "cluster": "nation",
+      "words": {
+        "sinic": "宗邦",
+        "sinic_modern": "民族",
+        "west": "祖国",
+        "islam": "祖国",
+        "other": "祖国"
+      }
+    },
+    "national_identity": {
+      "cluster": "nation",
+      "words": {
+        "sinic": "家国",
+        "sinic_modern": "祖国",
+        "west": "民族",
+        "islam": "民族",
+        "other": "民族"
+      }
+    },
+    "solidarity_unity": {
+      "cluster": "unity",
+      "words": {
+        "sinic": "协和",
+        "sinic_modern": "团结",
+        "west": "团结",
+        "islam": "团结",
+        "other": "团结"
+      }
+    },
+    "union_harmony": {
+      "cluster": "unity",
+      "words": {
+        "sinic": "统一",
+        "sinic_modern": "统一",
+        "west": "统一",
+        "islam": "统一",
+        "other": "统一"
+      }
+    },
+    "universal_fraternity": {
+      "cluster": "fraternity",
+      "words": {
+        "sinic": "大同",
+        "sinic_modern": "大同",
+        "west": "博爱",
+        "islam": "友爱",
+        "other": "宽容"
+      }
+    }
+  },
+  "slot1_govt_scores": {
+    "law_monarchy": {"crown_absolute": 3.2, "crown_benevolent": 2.4},
+    "law_social_monarchy": {"crown_benevolent": 3.4, "constitutional_charter": 2.4},
+    "law_theocracy": {"divine_faith": 4.2, "sacred_piety": 2.8},
+    "law_chiefdom": {"clan_tradition": 4.0, "heritage_守成": 2.2},
+    "law_presidential_republic": {"civic_republic": 3.4, "constitutional_charter": 2.6},
+    "law_parliamentary_republic": {"constitutional_charter": 3.4, "civic_republic": 2.8},
+    "law_council_republic": {"dignity_labor": 3.6, "commune_labor": 3.4},
+    "law_corporate_state": {"corporatist_order": 3.8, "solidarity_unity": 2.4},
+    "law_colonial_administration": {"state_order": 3.4, "commerce_prosperity": 2.4}
+  },
+  "slot1_dop_scores": {
+    "law_autocracy": {"crown_absolute": 1.4, "state_order": 1.2},
+    "law_neo_absolutism": {"crown_absolute": 1.2, "state_order": 1.4},
+    "law_bakufu": {"crown_absolute": 1.0, "martial_vigor": 1.2, "state_order": 1.0},
+    "law_oligarchy": {"state_order": 1.2, "crown_absolute": 0.6},
+    "law_elder_council": {"clan_tradition": 1.4, "heritage_守成": 0.8},
+    "law_landed_voting": {"crown_benevolent": 0.8, "constitutional_charter": 0.6},
+    "law_wealth_voting": {"constitutional_charter": 1.0, "civic_republic": 0.8},
+    "law_census_voting": {"constitutional_charter": 1.2, "civic_republic": 1.0},
+    "law_universal_suffrage": {"civic_liberty": 1.5, "civic_republic": 1.2, "commune_labor": 0.6},
+    "law_labour_suffrage": {"dignity_labor": 1.4, "social_equality": 1.2, "commune_labor": 0.8},
+    "law_anarchy": {"commune_labor": 1.8, "autonomy_liberty": 1.6, "mutual_aid": 1.4},
+    "law_technocracy": {"science_progress": 2.8, "state_order": 1.0},
+    "law_single_party_state": {"corporatist_order": 1.0, "dignity_labor": 0.8, "solidarity_unity": 0.6},
+    "law_organic_regulation": {"corporatist_order": 1.6, "state_order": 1.0}
+  },
+  "slot1_church_scores": {
+    "law_state_religion": {"divine_faith": 1.6, "sacred_piety": 1.0},
+    "law_caesaropapism": {"divine_faith": 1.5, "crown_absolute": 0.8},
+    "law_people_of_the_book": {"divine_faith": 1.2},
+    "law_freedom_of_conscience": {"constitutional_charter": 0.4},
+    "law_total_separation": {"rule_of_law": 0.6, "civic_liberty": 0.4},
+    "law_state_atheism": {"science_progress": 0.6, "dignity_labor": 0.4}
+  },
+  "slot2_law_scores": {
+    "law_free_speech": {"civic_liberty": 2.0, "rule_of_law": 1.0},
+    "law_protected_speech": {"civic_liberty": 1.5, "rule_of_law": 1.1},
+    "law_right_of_assembly": {"rule_of_law": 0.6},
+    "law_censorship": {"state_order": 1.3},
+    "law_outlawed_dissent": {"state_order": 2.0},
+    "law_guaranteed_liberties": {"rule_of_law": 2.2, "civic_liberty": 1.6},
+    "law_national_guard": {"martial_vigor": 0.9, "solidarity_unity": 0.6},
+    "law_secret_police": {"state_order": 1.8},
+    "law_third_section": {"state_order": 1.6},
+    "law_okhrana": {"state_order": 1.8},
+    "law_extraordinary_commission": {"state_order": 1.3, "defense_glory": 0.6},
+    "law_shinsengumi": {"martial_vigor": 1.4, "state_order": 1.2},
+    "law_dedicated_police": {"rule_of_law": 1.2, "state_order": 0.8},
+    "law_militarized_police": {"martial_vigor": 1.1, "state_order": 1.3},
+    "law_local_police": {"state_order": 0.8},
+    "law_professional_army": {"martial_vigor": 1.3},
+    "law_mass_conscription": {"defense_glory": 1.6, "martial_vigor": 1.0},
+    "law_national_militia": {"defense_glory": 1.0},
+    "law_revolutionary_guard": {"defense_glory": 1.1, "dignity_labor": 0.5},
+    "law_peasant_levies": {"heritage_守成": 0.5},
+    "law_warrior_caste": {"martial_vigor": 1.6},
+    "law_laissez_faire": {"commerce_prosperity": 2.2, "industry_prosperity": 1.0},
+    "law_interventionism": {"industry_prosperity": 1.8},
+    "law_command_economy": {"industry_prosperity": 1.8, "state_order": 0.6},
+    "law_cooperative_ownership": {"dignity_labor": 1.8, "social_equality": 1.8},
+    "law_agrarianism": {"benevolent_welfare": 1.0, "heritage_守成": 0.9},
+    "law_traditionalism": {"state_order": 1.4, "heritage_守成": 1.1},
+    "law_industry_banned": {"heritage_守成": 2.2},
+    "law_extraction_economy": {"commerce_prosperity": 1.2},
+    "law_free_trade": {"commerce_prosperity": 1.6},
+    "law_mercantilism": {"industry_prosperity": 0.8, "commerce_prosperity": 0.6},
+    "law_protectionism": {"industry_prosperity": 1.2},
+    "law_isolationism": {"heritage_守成": 1.0, "state_order": 0.6},
+    "law_canton_system": {"state_order": 0.8, "commerce_prosperity": 0.6},
+    "law_sakoku": {"heritage_守成": 1.2, "state_order": 0.8},
+    "law_serfdom": {"state_order": 1.1, "heritage_守成": 1.1},
+    "law_homesteading": {"social_equality": 1.2, "benevolent_welfare": 0.9},
+    "law_commercialized_agriculture": {"commerce_prosperity": 0.9, "industry_prosperity": 0.7},
+    "law_collectivized_agriculture": {"social_equality": 1.4, "dignity_labor": 1.0},
+    "law_guild_system": {"state_order": 0.7, "dignity_labor": 0.6},
+    "law_anti_strike_laws": {"state_order": 0.9},
+    "law_right_to_associate": {"dignity_labor": 1.1, "rule_of_law": 0.7},
+    "law_corporatized_unions": {"corporatist_order": 1.2, "dignity_labor": 0.8},
+    "law_factory_councils": {"dignity_labor": 1.5, "social_equality": 1.2},
+    "law_regulatory_bodies": {"rule_of_law": 0.9, "people_welfare": 0.9},
+    "law_worker_protections": {"people_welfare": 1.5, "dignity_labor": 1.1},
+    "law_rights_of_workers": {"people_welfare": 1.6, "social_equality": 1.1},
+    "law_poor_laws": {"benevolent_welfare": 0.7, "state_order": 0.5},
+    "law_wage_subsidies": {"people_welfare": 1.6},
+    "law_old_age_pension": {"people_welfare": 2.0},
+    "law_chiefs_distribute_aid": {"clan_tradition": 1.0, "benevolent_welfare": 0.8},
+    "law_public_schools": {"science_progress": 1.2, "people_welfare": 1.1},
+    "law_public_schools_only": {"science_progress": 1.3, "people_welfare": 1.1},
+    "law_private_schools": {"science_progress": 0.9, "commerce_prosperity": 0.6},
+    "law_religious_schools": {"divine_faith": 1.6, "sacred_piety": 0.8},
+    "law_terakoya": {"science_progress": 0.7, "heritage_守成": 0.6},
+    "law_compulsory_primary_school": {"people_welfare": 1.0, "science_progress": 0.8},
+    "law_public_health_insurance": {"people_welfare": 1.6},
+    "law_charitable_health_system": {"benevolent_welfare": 1.0, "divine_faith": 0.8},
+    "law_private_health_insurance": {"commerce_prosperity": 0.6},
+    "law_womens_suffrage": {"justice_fairness": 1.6, "social_equality": 1.3},
+    "law_women_in_the_workplace": {"justice_fairness": 0.9, "industry_prosperity": 0.6},
+    "law_women_own_property": {"rule_of_law": 0.6},
+    "law_hereditary_bureaucrats": {"state_order": 0.9, "heritage_守成": 0.7},
+    "law_appointed_bureaucrats": {"rule_of_law": 0.7},
+    "law_elected_bureaucrats": {"rule_of_law": 0.9, "civic_republic": 0.6},
+    "law_graduated_taxation": {"social_equality": 1.0}
+  },
+  "slot3_law_scores": {
+    "law_multicultural": {"universal_fraternity": 2.4, "solidarity_unity": 1.6, "social_equality": 1.1},
+    "law_cultural_exclusion": {"solidarity_unity": 1.5, "national_homeland": 0.9},
+    "law_racial_segregation": {"national_homeland": 1.6, "state_order": 0.8},
+    "law_national_supremacy": {"national_homeland": 2.4, "defense_glory": 0.9},
+    "law_ethnostate": {"national_identity": 2.6, "national_homeland": 2.2, "martial_vigor": 1.0},
+    "law_subjecthood": {"people_welfare": 1.6, "national_homeland": 1.1, "state_order": 0.8},
+    "law_slavery_banned": {"civic_liberty": 1.6, "social_equality": 1.2, "universal_fraternity": 0.9, "solidarity_unity": 0.8},
+    "law_legacy_slavery": {"heritage_守成": 0.9, "state_order": 0.7},
+    "law_slave_trade": {"commerce_prosperity": 0.7, "state_order": 0.8},
+    "law_colonial_slavery": {"commerce_prosperity": 0.7, "national_homeland": 0.7},
+    "law_debt_slavery": {"state_order": 0.6, "heritage_守成": 0.5},
+    "law_no_migration_controls": {"universal_fraternity": 1.1, "civic_liberty": 1.1, "commerce_prosperity": 0.6},
+    "law_migration_controls": {"state_order": 0.8, "national_homeland": 0.8},
+    "law_closed_borders": {"people_welfare": 1.1, "national_homeland": 1.2, "heritage_守成": 0.8},
+    "law_colonial_resettlement": {"science_progress": 1.4, "industry_prosperity": 1.2, "national_homeland": 0.8},
+    "law_colonial_exploitation": {"industry_prosperity": 1.4, "defense_glory": 1.0, "national_homeland": 0.9},
+    "law_frontier_colonization": {"science_progress": 1.5, "national_homeland": 0.9},
+    "law_internal_colonization": {"union_harmony": 1.3, "industry_prosperity": 0.9},
+    "law_no_colonial_affairs": {"people_welfare": 0.5, "solidarity_unity": 0.4},
+    "law_free_trade": {"commerce_prosperity": 1.6, "science_progress": 0.8},
+    "law_protectionism": {"industry_prosperity": 1.0, "national_homeland": 0.8},
+    "law_mercantilism": {"industry_prosperity": 0.7, "people_welfare": 0.4},
+    "law_isolationism": {"people_welfare": 0.9, "national_homeland": 1.0, "heritage_守成": 0.8}
+  },
+  "slot3_ig_tiebreakers": {
+    "ig_landowners": {"state_order": 0.25, "heritage_守成": 0.25, "national_homeland": 0.15},
+    "ig_devout": {"divine_faith": 0.25, "people_welfare": 0.20},
+    "ig_armed_forces": {"defense_glory": 0.30, "martial_vigor": 0.25, "national_homeland": 0.15},
+    "ig_industrialists": {"commerce_prosperity": 0.30, "science_progress": 0.25},
+    "ig_intelligentsia": {"civic_liberty": 0.25, "science_progress": 0.25, "universal_fraternity": 0.20},
+    "ig_petty_bourgeoisie": {"national_homeland": 0.30, "state_order": 0.20},
+    "ig_rural_folk": {"people_welfare": 0.30, "social_equality": 0.20},
+    "ig_trade_unions": {"solidarity_unity": 0.30, "social_equality": 0.25, "dignity_labor": 0.20}
+  },
+  "fallbacks": {
+    "sinic": [
+      "people_welfare",
+      "industry_prosperity",
+      "solidarity_unity",
+      "state_order",
+      "social_equality",
+      "national_homeland",
+      "dignity_labor"
+    ],
+    "sinic_modern": [
+      "people_welfare",
+      "industry_prosperity",
+      "solidarity_unity",
+      "state_order",
+      "social_equality",
+      "national_homeland",
+      "dignity_labor"
+    ],
+    "west": [
+      "state_order",
+      "science_progress",
+      "solidarity_unity",
+      "justice_fairness",
+      "national_homeland",
+      "people_welfare",
+      "dignity_labor"
+    ],
+    "islam": [
+      "state_order",
+      "industry_prosperity",
+      "solidarity_unity",
+      "justice_fairness",
+      "national_homeland",
+      "people_welfare",
+      "martial_vigor"
+    ],
+    "other": [
+      "state_order",
+      "industry_prosperity",
+      "solidarity_unity",
+      "justice_fairness",
+      "national_homeland",
+      "people_welfare",
+      "dignity_labor"
+    ]
+  }
+}

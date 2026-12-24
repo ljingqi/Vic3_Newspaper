@@ -69,6 +69,9 @@ tools/*
 !tools/test_international_engine.py
 !tools/test_magazine_pool.py
 !tools/test_anthology_view.py
+!tools/test_national_motto.py
+!tools/test_turmoil_engine.py
+!tools/test_prompt_mismatch.py
 Source/
 
 # 会话生成输出统一输出到 output/（报纸/杂志/原始 JSON 一律不入库）

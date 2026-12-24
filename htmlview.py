@@ -175,6 +175,21 @@ def _is_md_meta_echo_line(line):
     )
 
 
+_MD_MOTTO_LINE_RE = re.compile(r"^\*{0,2}国家格言\s*[：:]\s*(.+?)\*{0,2}\s*$")
+
+
+def _render_motto_html(motto_text):
+    """将格言文本渲染为报头/刊头格言眉条（不含「国家格言：」字样）。"""
+    raw = (motto_text or "").strip().strip("*").strip()
+    if not raw:
+        return ""
+    parts = [p.strip() for p in re.split(r"\s*[·・]\s*", raw) if p.strip()]
+    if not parts:
+        return ""
+    inner = '<span class="motto-sep">·</span>'.join(html.escape(p) for p in parts)
+    return f'<div class="masthead-motto"><span class="motto-words">{inner}</span></div>'
+
+
 _NP_TITLE_PREFIX_RE = re.compile(
     r"^(读者来信与争鸣|读者来信|读者来函|读者投书|民情投书|来函照登|"
     r"本报访问|本报专访|民生访谈|乡里访谈|民生一线|人民生活|民间专访|"
@@ -309,6 +324,16 @@ def md_to_html(text, is_newspaper=False):
             body = _inline(" ".join(q.strip() for q in quotes))
             out.append(f"<blockquote>{body}</blockquote>")
             continue
+        if _is_md_meta_echo_line(s):
+            i += 1
+            continue
+        m_motto = _MD_MOTTO_LINE_RE.match(s)
+        if m_motto:
+            motto_html = _render_motto_html(m_motto.group(1))
+            if motto_html:
+                out.append(motto_html)
+            i += 1
+            continue
         # 普通段落: 收集连续非空行, 直至遇到其它块级语法
         para = []
         while i < n:
@@ -316,7 +341,9 @@ def md_to_html(text, is_newspaper=False):
             if (not s2 or s2.startswith("<!--") or s2.startswith("```")
                     or s2.startswith("#") or re.fullmatch(r"-{3,}", s2)
                     or _is_table_row(s2) or _is_ul(s2) or _is_ol(s2)
-                    or s2.startswith(">")):
+                    or s2.startswith(">")
+                    or _is_md_meta_echo_line(s2)
+                    or _MD_MOTTO_LINE_RE.match(s2)):
                 break
             para.append(s2)
             i += 1
@@ -392,6 +419,16 @@ ul,ol{margin:0 0 14px;padding-left:2em;line-height:2;font-size:var(--body-size)}
 li{margin-bottom:4px}
 blockquote{margin:0 0 14px;padding:10px 18px;border-left:4px solid var(--gold);background:var(--card-bg);color:var(--ink-soft)}
 code{background:var(--th-bg);border-radius:3px;padding:1px 5px;font-family:Consolas,monospace;font-size:.9em}
+/* 报头/刊头国家格言眉条 */
+.masthead-motto{text-align:center;line-height:1.5}
+.masthead-motto .motto-words{display:inline-flex;align-items:center;justify-content:center;flex-wrap:wrap}
+.masthead-motto .motto-sep{display:inline-block;margin:0 10px;color:var(--gold);font-weight:700;opacity:.9}
+.view-newspaper .masthead-motto{font-family:"STKaiti","KaiTi","SimSun",serif;font-size:15px;letter-spacing:4px;color:var(--ink-soft);padding:6px 12px 7px;margin:-4px 0 8px;border-bottom:1px solid var(--rule)}
+.view-newspaper .masthead-motto .motto-words::before,.view-newspaper .masthead-motto .motto-words::after{content:"—";color:var(--rule);margin:0 10px;letter-spacing:0;font-weight:400}
+body.theme-dark .view-newspaper .masthead-motto{color:var(--ink-soft);border-bottom-color:var(--rule)}
+body.theme-dark .masthead-motto .motto-sep{color:var(--gold)}
+.view-magazine .masthead-motto{font-family:"STKaiti","KaiTi","SimSun",serif;font-size:14.5px;letter-spacing:4.5px;color:var(--mag-sub);padding:4px 10px 6px;margin:2px 0 4px}
+body.theme-dark .view-magazine .masthead-motto{color:var(--mag-sub)}
 /* 报头/刊头出版日期与期号眉栏 */
 .pub-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 14px;font-size:13.5px;letter-spacing:1.2px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
 .pub-banner .pub-issue{font-weight:700;color:var(--ink)}
@@ -548,6 +585,9 @@ body.theme-dark .view-newspaper .news-photo img{filter:grayscale(100%) sepia(14%
   .view-newspaper .masthead{font-size:27px;letter-spacing:3px}
   .view-magazine .masthead{font-size:26px;letter-spacing:2px}
   .view-movie .masthead{font-size:26px;letter-spacing:3px}
+  .view-newspaper .masthead-motto,.view-magazine .masthead-motto{font-size:13.5px;letter-spacing:2.5px;padding:5px 6px}
+  .masthead-motto .motto-sep{margin:0 6px}
+  .view-newspaper .masthead-motto .motto-words::before,.view-newspaper .masthead-motto .motto-words::after{margin:0 6px}
   .view-newspaper .pub-banner{justify-content:center;text-align:center}
   .view-newspaper .pub-banner .pub-place{text-align:center}
   .view-newspaper .news-photo-wide,.view-newspaper .news-photo-side{float:none;width:100%;max-width:100%;margin:14px 0 16px}
@@ -1281,16 +1321,34 @@ function buildPubBannerHtml(art) {
   return "";
 }
 
+function buildMottoHtml(mottoText) {
+  const raw = String(mottoText || "").trim();
+  if (!raw) return "";
+  const parts = raw.split(/\\s*[·・]\\s*/).filter(Boolean);
+  if (!parts.length) return "";
+  const inner = parts.map(esc).join('<span class="motto-sep">·</span>');
+  return `<div class="masthead-motto"><span class="motto-words">${inner}</span></div>`;
+}
+
 function enhanceArticleLayout(paperEl, art) {
   if (!paperEl) return;
   const mh = paperEl.querySelector("h1.masthead");
+  let mottoEl = paperEl.querySelector(".masthead-motto");
+  if (mh && !mottoEl && art && art.pub && art.pub.motto) {
+    const mottoHtml = buildMottoHtml(art.pub.motto);
+    if (mottoHtml) {
+      mh.insertAdjacentHTML("afterend", mottoHtml);
+      mottoEl = paperEl.querySelector(".masthead-motto");
+    }
+  }
+  const bannerAnchor = mottoEl || mh;
   const bannerHtml = buildPubBannerHtml(art);
-  if (mh && bannerHtml) {
-    mh.insertAdjacentHTML("afterend", bannerHtml);
+  if (bannerAnchor && bannerHtml) {
+    bannerAnchor.insertAdjacentHTML("afterend", bannerHtml);
   }
   if (art.type === "杂志") {
     // 卷首语精排卡: 刊眉与第一条 <hr> 之间的导言段落
-    const anchor = paperEl.querySelector(".pub-banner") || mh;
+    const anchor = paperEl.querySelector(".pub-banner") || mottoEl || mh;
     if (anchor) {
       const introNodes = [];
       let cur = anchor.nextElementSibling;
@@ -1785,12 +1843,22 @@ def _extract_pub_meta(kind, year, text, base_dir, raw_cache):
     else:
         issue_no = f"第 {y}/{mo:02d} 期"
         issue_short = f"{mo}月刊"
+    motto = ""
+    if isinstance(raw, dict) and any(
+        raw.get(k) for k in ("active_laws", "govt_law", "dop_law", "tag", "player_tag", "govt_key", "govt")
+    ):
+        try:
+            import national_motto as _national_motto
+            motto = _national_motto.resolve_motto(raw).get("text", "")
+        except Exception:
+            motto = ""
     return {
         "date": date_zh,
         "weekday": weekday,
         "issue_no": issue_no,
         "issue_short": issue_short,
         "place": place,
+        "motto": motto,
     }
 
 
