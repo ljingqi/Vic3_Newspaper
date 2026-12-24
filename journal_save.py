@@ -17990,12 +17990,13 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
                                literacy_band=True, snap=snap)
         cul_zh = culture_id_to_name(spop[1].get("culture")) or ""
         rel_zh = _religion_zh(spop[1].get("religion")) or ""
+        display_nm = snm or f"嫌疑人{s_i + 1}"
         suspects.append({
             "id": f"s{s_i}",
             "is_culprit": (tag == "culprit"),
-            "name": snm or f"嫌疑人{s_i + 1}",
+            "name": display_nm,
             "text_body": stext,
-            "role_body": f"{snm}，{stext}" if snm else stext,
+            "role_body": f"{display_nm}，{stext}",
             "pop_min": _crime_pop_minimal(spop[1]),
             "job_zh": stzh,
             "culture_zh": cul_zh,
