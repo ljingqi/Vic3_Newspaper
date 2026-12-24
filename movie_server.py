@@ -30,7 +30,9 @@ import threading
 import urllib.parse
 import webbrowser
 
+import crime_game as CG
 import journal
+import journal_save as JS
 import movie
 import movie_catalog as MC
 
@@ -163,6 +165,23 @@ def _make_handler(default_folder=None):
                 self._send_json(200, {"ok": True, "folder": folder, "year": int(year_s), "scripts": scripts})
                 return
 
+            if path == "/api/crime/state":
+                folder = _safe_folder(jdir, (qs.get("folder") or [""])[0])
+                year_s = (qs.get("year") or [""])[0]
+                if not folder or not year_s.isdigit():
+                    self._send_json(400, {"ok": False, "error": "缺少有效的 folder 或 year 参数"})
+                    return
+                base = os.path.join(jdir, folder)
+                yr = int(year_s)
+                raw_b = JS.load_crime_case_bundle(base, yr)
+                compiled = CG.compile_bundle(raw_b) if raw_b else None
+                recs = CG.load_game_records(base, yr).get("records") or {}
+                self._send_json(200, {
+                    "ok": True, "folder": folder, "year": yr,
+                    "bundle": compiled, "records": recs,
+                })
+                return
+
             # 静态阅读页托管：/ → 重定向到默认或最新战役
             if path in ("", "/"):
                 folders = _list_campaign_folders(jdir)
@@ -292,6 +311,47 @@ def _make_handler(default_folder=None):
                         base = os.path.join(jdir, folder)
                         all_scripts = movie.list_year_scripts(base, year, include_html=True)
                         self._send_json(200, {"ok": True, "deleted": deleted, "scripts": all_scripts})
+                    except Exception as e:
+                        self._send_json(500, {"ok": False, "error": str(e)})
+                return
+
+            if path == "/api/crime/generate":
+                if not _has_valid_api_key(cfg):
+                    self._send_json(400, {"ok": False, "error": "请先在 config.json 中填写有效的 deepseek_api_key"})
+                    return
+                with _GEN_LOCK:
+                    try:
+                        rec, article_md = CG.generate_crime_article(
+                            folder, year, body, cfg=cfg
+                        )
+                        base = os.path.join(jdir, folder)
+                        recs = CG.load_game_records(base, year).get("records") or {}
+                        import markdown as _md_lib
+                        art_html = _md_lib.markdown(article_md, extensions=["extra"])
+                        self._send_json(200, {
+                            "ok": True,
+                            "record": rec,
+                            "records": recs,
+                            "article_html": art_html,
+                        })
+                    except ValueError as e:
+                        self._send_json(400, {"ok": False, "error": str(e)})
+                    except Exception as e:
+                        journal.log(f"[movie_server] 生成罪案特稿失败 ({folder}/{year}): {e}")
+                        self._send_json(500, {"ok": False, "error": f"生成失败: {e}"})
+                return
+
+            if path == "/api/crime/reset":
+                cid = str(body.get("case_id") or "").strip()
+                if not cid:
+                    self._send_json(400, {"ok": False, "error": "缺少 case_id"})
+                    return
+                with _GEN_LOCK:
+                    try:
+                        removed = CG.reset_crime_article(folder, year, cid, cfg=cfg)
+                        base = os.path.join(jdir, folder)
+                        recs = CG.load_game_records(base, year).get("records") or {}
+                        self._send_json(200, {"ok": True, "removed": removed, "records": recs})
                     except Exception as e:
                         self._send_json(500, {"ok": False, "error": str(e)})
                 return
