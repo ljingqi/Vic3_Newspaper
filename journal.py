@@ -51,7 +51,7 @@ except Exception:
     pass
 
 from style import (DEFAULT_STYLE, FREE_SPEECH_FLAVOR, NEWSPAPER_STYLES,
-                   resolve_newspaper_style, style_sphere_from_data,
+                   SPHERE_WEST, resolve_newspaper_style, style_sphere_from_data,
                    govt_category, dop_law as style_dop_law,
                    GOVT_LAWS as STYLE_GOVT_LAWS,
                    year_to_ganzhi, use_ganzhi_calendar)
@@ -2424,6 +2424,32 @@ def coup_fact_line(cp, style="politics"):
             "涉事势力政治声望重挫，中枢随即将整肃与戒备提上日程")
 
 
+def _resolve_national_motto(data):
+    """安全解析国家格言（兼容 raw/snapshot，异常时降级为空结果）。"""
+    try:
+        import national_motto as _nm
+        return _nm.resolve_motto(data)
+    except Exception:
+        return {"words": (), "text": "", "prose": "", "source": "", "preset_id": None}
+
+
+def _national_motto_fact_lines(data, history=None, include_change=False):
+    """生成板块事实区使用的国家格言行（及可选的跨年更易行）。"""
+    motto_text = _resolve_national_motto(data).get("text", "")
+    if not motto_text:
+        return []
+    lines = [f"- 国家格言：{motto_text}"]
+    if include_change:
+        try:
+            import national_motto as _nm
+            change_note = _nm.motto_change_note(data, history)
+        except Exception:
+            change_note = ""
+        if change_note:
+            lines.append(f"- 国家格言更易：随政制变迁，{change_note}")
+    return lines
+
+
 def render_overview(data, history=None):
     L = []
     capital = data.get('capital', '') or '（按国名常识补填该国广为人知的都城名）'
@@ -2431,6 +2457,7 @@ def render_overview(data, history=None):
     full = full_country_name(data.get('player', '未知'), govt_zh,
                              data.get("govt_law"), data.get("govt_key"))
     L.append(f"【国家】{full}  【都城】{capital}  【政体】{govt_zh}  【日期】{fmt_cn_date(data.get('date'))}")
+    L.extend(_national_motto_fact_lines(data, history, include_change=True))
     unit = data.get("currency") or "英镑"
     gdp_v = data.get('gdp', '未知')
     gdp_s = _fm_wan(data, gdp_v) if isinstance(gdp_v, (int, float)) else str(gdp_v)
@@ -4753,31 +4780,37 @@ def constitution_payload(data):
 
     委托 constitution.build_constitution_payload 生成多文体、动态总题、词槽替换与
     修正案正文融合后的完整载荷; 回退路径兼容旧口径。"""
+    payload = None
     try:
         import constitution as _const
-        return _const.build_constitution_payload(data)
+        payload = _const.build_constitution_payload(data)
     except Exception:
-        pass
-    groups, others = _constitution_law_groups(data)
-    chapters = []
-    for g in groups:
-        if not g.get("chapter"):
-            continue
-        for law in g["laws"]:
-            chapters.append({
-                "no": g["no"], "cn_no": g["chapter"], "title": g["title"],
-                "law_key": law["key"], "law_zh": law["zh"],
-                "clause": law["clause"], "amendments": law["amendments"],
-            })
-    return {
-        "year": data.get("year"),
-        "country": data.get("player") or "",
-        "govt": GOVT_NAMES.get(data.get("govt", ""), data.get("govt", "")),
-        "law_count": sum(len(g["laws"]) for g in groups),
-        "groups": groups,
-        "chapters": chapters,
-        "other_amendments": others,
-    }
+        payload = None
+    if isinstance(payload, dict):
+        payload = dict(payload)
+    else:
+        groups, others = _constitution_law_groups(data)
+        chapters = []
+        for g in groups:
+            if not g.get("chapter"):
+                continue
+            for law in g["laws"]:
+                chapters.append({
+                    "no": g["no"], "cn_no": g["chapter"], "title": g["title"],
+                    "law_key": law["key"], "law_zh": law["zh"],
+                    "clause": law["clause"], "amendments": law["amendments"],
+                })
+        payload = {
+            "year": data.get("year"),
+            "country": data.get("player") or "",
+            "govt": GOVT_NAMES.get(data.get("govt", ""), data.get("govt", "")),
+            "law_count": sum(len(g["laws"]) for g in groups),
+            "groups": groups,
+            "chapters": chapters,
+            "other_amendments": others,
+        }
+    payload["national_motto"] = _resolve_national_motto(data).get("text", "")
+    return payload
 
 
 def write_constitution_json(data, raw_dir):
@@ -4890,6 +4923,7 @@ def render_politics(data, history=None):
         _se = None
         scandal_pack = {"politicians": [], "movements": {}, "tone": "balanced"}
     L.append(f"- 政体：{GOVT_NAMES.get(data.get('govt', ''), data.get('govt', '未知'))}")
+    L.extend(_national_motto_fact_lines(data, history, include_change=True))
     ruler = _leader_bg_phrase(data.get("ruler_home_region"), data.get("ruler_religion"),
                               data.get("ruler_culture"), data) + _ruler_name_title(data)
     if ruler:
@@ -5159,6 +5193,13 @@ def render_politics(data, history=None):
         rep_s = f"（原拟替代「{law_zh(rep)}」）" if rep else ""
         L.append(f"- 政府撤回立法：政府{when_s}撤回「{law_nm}」改革法案{rep_s}，原法律维持不变")
     L.extend(amendment_fact_lines(data, only_new=True))
+    try:
+        import turmoil_engine as _te_pol
+        _tb_pol = _te_pol.render_newspaper_turmoil_brief(data)
+        if _tb_pol.get("politics_lines"):
+            L.extend(_tb_pol["politics_lines"])
+    except Exception:
+        pass
     return "\n".join(L)
 
 def _fmt_mig_people(n):
@@ -5502,6 +5543,7 @@ def render_society(data):
     prim_names = [p for p in prim if isinstance(p, str) and p]
     if prim_names:
         L.append("- 主体文化：" + "、".join(f"{n}人" for n in prim_names))
+    L.extend(_national_motto_fact_lines(data, include_change=False))
     off_langs = data.get("official_languages") or []
     off_zh_list = [x.get("zh") for x in off_langs if isinstance(x, dict) and x.get("zh")]
     off_keys = {x.get("key") for x in off_langs if isinstance(x, dict) and x.get("key")}
@@ -5544,6 +5586,13 @@ def render_society(data):
     if sfl:
         L.append("- 【全国社会演进】")
         L.extend(sfl)
+    try:
+        import turmoil_engine as _te_soc
+        _tb_soc = _te_soc.render_newspaper_turmoil_brief(data)
+        if _tb_soc.get("society_lines"):
+            L.extend(_tb_soc["society_lines"])
+    except Exception:
+        pass
     return "\n".join(L)
 
 
@@ -7111,13 +7160,34 @@ _RULER_REDUNDANT_OWN_RE = re.compile(
     r"（该建筑物(?:完全|主要)由(?:本楼从业者|本处从业者)(?:所有|持有)(?:（[^（）]*）)?）")
 # 金融区/庄园的自持份额天然属于本楼从业者, 不向模型追加同义反复的所有权说明
 _REDUNDANT_OWNERSHIP_WORKPLACES = ("金融区", "庄园宅邸")
+_RULER_CABINET_SELF_RE = re.compile(
+    r"^(?P<ruler>[^在\n]{1,30})在(?P<where>[^召\n]{1,20})召集内阁会议，与(?P<names>[^等共\n]+?)等(?P<topic>[^共\n]*?)共商国是"
+)
+
+
 def _normalize_ruler_activity(text):
     """统治者视察句式规范化:
-    视察金融区/庄园时去掉冗余自持括注。"""
+    1. 视察金融区/庄园时去掉冗余自持括注;
+    2. 兜底剔除内阁会议名单中与元首本人同名的自晤项 (兼容历史缓存快照)。"""
     if not text:
         return text
     if "金融区" in text or "庄园" in text:
         text = _RULER_REDUNDANT_OWN_RE.sub("", text)
+    m_cab = _RULER_CABINET_SELF_RE.match(text)
+    if m_cab:
+        ruler_s = m_cab.group("ruler").strip()
+        raw_names = [x.strip() for x in m_cab.group("names").split("、") if x.strip()]
+        filtered = [
+            nm for nm in raw_names
+            if nm != ruler_s and not (len(nm) >= 2 and ruler_s.endswith(nm))
+        ]
+        if len(filtered) != len(raw_names):
+            where = m_cab.group("where")
+            topic = m_cab.group("topic")
+            if filtered:
+                text = f"{ruler_s}在{where}召集内阁会议，与{'、'.join(filtered)}等{topic}共商国是"
+            else:
+                text = f"{ruler_s}在{where}召集内阁会议，与各部大臣{topic}共商国是"
     return text
 
 
@@ -10078,9 +10148,11 @@ def _letters_stance_guide(data):
             "编者简复语气温和而具官报训导气度，重申当局筹划周全。",
         )
     if fs == "law_censorship":
+        has_schools = _state_has_facility({}, data, "schools")
+        civic_slot = "就地方交通或学堂事务上书建言" if has_schools else "就地方交通或市集公用事务上书建言"
         return (
             "出版物审查口径：写信人措辞恭谨委婉，以陈情建言的方式反映物价冷暖与地方公用之困，措辞留有分寸。",
-            ["就上期报道温和追问并恳请有司垂察", "委婉反映市井物价与税负冷暖", "就地方交通或学堂事务上书建言"],
+            ["就上期报道温和追问并恳请有司垂察", "委婉反映市井物价与税负冷暖", civic_slot],
             "编者简复审慎圆融，表示已将地方民情转呈有司参酌。",
         )
     if fs in ("law_protected_speech", "law_free_speech"):
@@ -10102,6 +10174,24 @@ def _state_has_facility(st, data, fac):
         return True
     if fac == "stock_market":
         return bool(((data or {}).get("stock_market") or {}).get("companies"))
+    if fac == "schools":
+        active_laws = set((data or {}).get("active_laws") or [])
+        if active_laws:
+            return (
+                "law_no_schools" not in active_laws
+                and any(k in active_laws for k in ("law_public_schools", "law_religious_schools", "law_private_schools"))
+            )
+        edu = (data or {}).get("education_law") or ""
+        return edu in ("law_public_schools", "law_religious_schools", "law_private_schools")
+    if fac == "christian":
+        active_laws = set((data or {}).get("active_laws") or [])
+        if "law_state_atheism" in active_laws:
+            return False
+        return str((data or {}).get("religion") or "").lower() in (
+            "catholic", "protestant", "orthodox", "oriental_orthodox",
+        )
+    if fac == "west_sphere":
+        return style_sphere_from_data(data) == SPHERE_WEST
     if isinstance(st, dict) and isinstance(st.get("facilities"), list):
         return fac in st["facilities"]
     # 未携带 facilities 时的保守回退（只放行可确证的设施）
@@ -10125,7 +10215,7 @@ def _pick_letter_profession(rnd, pool, st, data):
 
 
 _LETTER_PROF_L1 = (
-    ("中学教员", ()),
+    ("中学教员", ("schools",)),
     ("杂货商号掌柜", ()),
     ("退休书吏", ()),
     ("本地律师", ()),
@@ -10133,8 +10223,8 @@ _LETTER_PROF_L1 = (
 )
 _LETTER_PROF_L2 = (
     ("绸缎铺掌柜", ()),
-    ("面包房主妇", ()),
-    ("小学教习", ()),
+    ("面包房主妇", ("west_sphere",)),
+    ("小学教习", ("schools",)),
     ("织布作坊主", ()),
     ("集市粮商", ()),
     ("铁路站务员", ("railway",)),
@@ -10144,7 +10234,7 @@ _LETTER_PROF_L3 = (
     ("退役军官", ()),
     ("报馆老订户", ()),
     ("商会书记", ()),
-    ("教区执事", ()),
+    ("教区执事", ("christian",)),
     ("厂区老技工", ("factory",)),
     ("铁路工务段职工", ("railway",)),
     ("电厂老技师", ("power_plant",)),
@@ -10153,7 +10243,7 @@ _LETTER_PROF_L4 = (
     ("乡间医生", ()),
     ("地方绅商", ()),
     ("邮局职员", ()),
-    ("小学校长", ()),
+    ("小学校长", ("schools",)),
     ("驿道车行掌柜", ()),
     ("码头领班", ("port",)),
     ("电厂检修工", ("power_plant",)),
@@ -10321,7 +10411,10 @@ def render_letters(data, history=None, cfg=None):
         if m0.get("origin_state") and m0.get("target_name"):
             l4_bits.append(f"近期有跨州人口自{m0['origin_state']}流向{m0['target_name']}")
     if not l4_bits:
-        l4_bits.append(f"反映{st_l4['name']}道路修缮、学堂席位与街市治安等地方公用事务")
+        if _state_has_facility(st_l4, data, "schools"):
+            l4_bits.append(f"反映{st_l4['name']}道路修缮、学堂席位与街市治安等地方公用事务")
+        else:
+            l4_bits.append(f"反映{st_l4['name']}道路修缮、水道疏浚与街市治安等地方公用事务")
     prof_l4 = _pick_letter_profession(rnd, _LETTER_PROF_L4, st_l4, data)
     secondary_cands.append({
         "pool": "L4_civic",
@@ -10516,11 +10609,14 @@ def build_masthead_messages(data, style=DEFAULT_STYLE):
         gz = year_to_ganzhi(year)
         if gz:
             gz_line = f"【岁次】{gz}年\n"
+    motto_text = _resolve_national_motto(data).get("text", "")
+    motto_line = f"【国家格言】{motto_text}\n" if motto_text else ""
     user_msg = (
         f"本期报纸信息：\n"
         f"【国名】{name_var}\n"
         f"【都城】{cap_note}\n"
         f"【政体】{govt_zh}\n"
+        f"{motto_line}"
         f"【年份】{year}{_calendar_note(data, year, st)}\n"
         f"{gz_line}\n"
         f"请据此排定报头（正式国名完整保留「{full}」"
@@ -10557,6 +10653,7 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
         has_law_activity=_has_law_activity(data, history),
         has_elections=has_elections(data),
         family_title=family_title,
+        upper_chamber=chamber_names(data)["upper"],
     )
     brief_pack = prompt_engine.compose_newspaper_brief(
         key, signals, st, unit=unit, src=src,
@@ -10659,6 +10756,12 @@ _SECTION_META_TAG_RE = re.compile(
 )
 
 
+# 独立国家格言回显行: 报头已由程序统一排入格言眉条, 板块正文不重复回显。
+_MOTTO_ECHO_RE = re.compile(
+    r"^\*{0,2}(?:\*{0,2}国家格言\*{0,2}\s*[：:]|【国家格言】).*$"
+)
+
+
 def _is_section_meta_echo_line(line):
     """整行是否为模型回显的报头/栏目/日期/编辑部元信息条 (排版端整行剔除)。"""
     s = (line or "").strip()
@@ -10674,6 +10777,7 @@ def _is_section_meta_echo_line(line):
         or _DATE_META_BAR_RE.match(s)
         or _GANZHI_DATELINE_RE.match(s)
         or _SECTION_META_TAG_RE.match(s)
+        or _MOTTO_ECHO_RE.match(s)
     )
 _HEAD_RE = re.compile(r"^#{1,6}\s+")
 # 模型偶尔把板块标题写成加粗行 (**邦交纪要** / **头版导语：** / **《乡里访谈》**),
@@ -11272,6 +11376,19 @@ def _normalize_masthead(masthead, data):
     return f"{title_line}\n{meta_line}"
 
 
+def _format_masthead_with_motto(masthead, data):
+    """在规范化后的两行报头下方由程序确定性附加国家格言行（与第 2 行之间空一行）。"""
+    base = (masthead or "").strip()
+    if not base:
+        return base
+    if re.search(r"(?m)^\s*\*{0,2}国家格言\s*[：:]", base):
+        return base
+    motto_text = _resolve_national_motto(data).get("text", "")
+    if not motto_text:
+        return base
+    return f"{base}\n\n国家格言：{motto_text}"
+
+
 _FENCED_CODE_BLOCK_RE = re.compile(
     r"(?m)^[ \t]*```[^\n]*\r?\n[\s\S]*?^[ \t]*```[ \t]*\r?$"
 )
@@ -11485,7 +11602,7 @@ def generate_newspaper(data, cfg, history=None):
             log(f"板块「{title}」生成失败: {e}")
             return f"## {title}\n\n(本板块生成失败)"
 
-    parts = [masthead]
+    parts = [_format_masthead_with_motto(masthead, data)]
     # 条件板块: 失业民生仅在随机州失业率>5%且有样本数据时发送;
     # 疫情专电仅在当年有活跃疫情时发送 (journal_save 疫情专题)
     sections = [(k, st["section_titles"].get(k, t)) for k, t, _d in SECTION_DEFS

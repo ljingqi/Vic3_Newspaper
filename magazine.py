@@ -164,19 +164,19 @@ POOL = {
     },
     "turmoil": {
         "default_title": "在光辉以外的地方",
-        "theme": "动乱州的运动、衙门与街垒",
+        "theme": "动乱州的运动、衙门与街头张力",
         "sections": [
             {"key": "lead", "title": "阴影下的州", "req": (
-                "报道动乱高企之州的总人口、激进派规模、阶层构成及与全国的对照，立起山雨欲来的冲突氛围。"
+                "报道动乱高企之州的总人口、激进派规模、职业族群与受歧视群体画像、本地驻防格局及动乱温床风貌，立起山雨欲来的现场氛围。"
             )},
             {"key": "movement", "title": "旗帜与人群", "req": (
-                "聚焦当地声势最盛的政治运动，写清运动名号、思潮主张、支持者构成与街头集结景象。"
+                "聚焦当地主导动乱的活跃政治运动，写清运动名号、思潮主张、代表人物、口号传单与当世民间动员及反镇压组织形态，呈现普通支持者的切身处境。"
             )},
             {"key": "institutions", "title": "衙门与法律", "req": (
-                "结合公民权、内部安全、政教与言论现行法律及地方治权格局，写官府如何应对或弹压民间诉求。"
+                "结合警务、内务、官僚及关联社会法度与地方治权格局，写清执法主体重点盯防何种群体、依循何种执法边界，以及当世科技侦控与弹压手段如何落到地方。"
             )},
             {"key": "clash", "title": "街垒与公文", "req": (
-                "写官民矛盾激化的现场，交织街垒对峙、公文布告与人群进退，沉着收束全篇。"
+                "聚焦官民张力与街面实况，交织抗争人群、铺户掌柜与沉默家庭的复杂众生相，写出当地秩序与人心进退，沉着收束全篇。"
             )},
         ],
     },
@@ -200,16 +200,16 @@ POOL = {
     },
     "service": {
         "default_title": "为人民服务",
-        "theme": "教育医疗与国家触角",
+        "theme": "公共服务与国家触角",
         "sections": [
             {"key": "lead", "title": "国家的触角", "req": (
-                "报道教育、卫生与执法机构的投入规模及相关法律，写国家治理如何自上而下延伸至基层地方。"
+                "报道国家常设机构的投入规模及相关法律，写国家治理如何自上而下延伸至基层地方。"
             )},
             {"key": "classroom", "title": "课堂与诊室", "req": (
-                "结合当地识字率、公职雇员与教员医护，写学校课堂与基层诊所的真实运转面貌。"
+                "结合当地识字率、公职雇员与基层实态，写公共服务与地方窗口的真实运转面貌。"
             )},
             {"key": "grassroots", "title": "最基层的一天", "req": (
-                "以记者本次探访之州下层民众的一日行止为主线，写国家公共服务落入课堂、诊室或官署时的具体体验与家计冷暖。"
+                "以记者本次探访之州下层民众的一日行止为主线，写国家公共服务与民间日常交汇时的具体体验与家计冷暖。"
             )},
             {"key": "lights", "title": "灯火与课本", "req": (
                 "以全国识字率与激进派消长收束，含蓄克制地观照国家治理与民间人心的远近。"
@@ -221,7 +221,7 @@ POOL = {
         "theme": "选举权与门槛",
         "sections": [
             {"key": "lead", "title": "权利的法律", "req": (
-                "紧扣现行宪法中的选举权、被选举权、公民籍贯与宗教礼仪条文，写清法律对年龄、身份、资产或职业、籍贯血统、宗教活动与品行记录的具体规定，以及朝野各党在此框架下的争衡格局。"
+                "紧扣现行宪法中的选举权、被选举权、公民籍贯与宗教礼仪条文，写清法律对年龄、身份、资产或职业、籍贯血统、宗教活动与品行记录的具体规定，以及当前体制下的政治格局。"
             )},
             {"key": "gate", "title": "门槛与选票", "req": (
                 "对照法定选民门槛（含法定年入、直接税、职业、籍贯与信仰要件）与当地合格选民占比、族群话语权落差，勾勒门槛内外不同阶层的现实处境。"
@@ -277,7 +277,7 @@ POOL = {
             {"key": "case", "title": "案件卷宗", "req": "展开案件现场纪实，写清聚落、涉案三方关系、关键物证与案件结局。"},
             {"key": "victim", "title": "受害者与证人", "req": "从受害者与证人的生活视角写案发前后的见闻与亲历细节。"},
             {"key": "perpetrator", "title": "嫌疑人与动机", "req": "专从犯罪嫌疑人视角写其生计处境与动念由来。"},
-            {"key": "justice", "title": "法网与衙门", "req": "写警政与司法介入后的侦办、缉捕与审结。"},
+            {"key": "justice", "title": "法网与衙门", "req": "写治安与司法介入后的侦办、缉捕与审结。"},
             {"key": "impact", "title": "判决之后", "req": "写案件了结后的街巷舆论、两方家庭境遇与社会余波。"},
         ],
     },
@@ -307,10 +307,10 @@ POOL["disease"] = {
             "报道疫病的名称与俗称、首发之地、流行年数与波次、传播途径、通行应对与各州染病病亡实况，写疫病初现时的警觉与应对。"
         )},
         {"key": "healers", "title": "医者与众生", "req": (
-            "结合本国卫生法律、卫生机构投入、相关科技与疫区民众境遇，写医护诊治、民间偏方传闻与配合防疫、照常营生的众生相。"
+            "结合本国现行卫生制度、相关科技与疫区民众境遇，写行医诊治、民间偏方传闻与配合防疫、照常营生的众生相。"
         )},
         {"key": "households", "title": "门户与街巷", "req": (
-            "走进最重疫区与新波及之州，写隔离、封市、施粥、丧葬、邻里守望与寻常家庭如何熬过疫期。"
+            "走进疫区街巷与寻常门户，写隔离防备、市井冷清、丧葬哀恸、邻里守望与寻常家庭如何熬过疫期。"
         )},
         {"key": "aftermath", "title": "疫尽或未", "req": (
             "以全国累计染病与病亡数目及最重疫区写清瘟疫代价、遗属处境与官府善后反思。"
@@ -329,7 +329,7 @@ POOL["crime_big"] = {
         {"key": "case", "title": "案件卷宗", "req": "展开头版大案的现场纪实，写清聚落、涉案人物关系、关键物证与结局。"},
         {"key": "victim", "title": "受害人与现场", "req": "从多名受害者与证人的生活视角写案发前后的见闻与现场实情。"},
         {"key": "perpetrator", "title": "嫌疑人与动机", "req": "专从犯罪嫌疑人视角写其生计处境、动机滋长与隐秘行迹。"},
-        {"key": "justice", "title": "法网与衙门", "req": "写警政、内务机构与司法介入后的侦办、缉捕与判决。"},
+        {"key": "justice", "title": "法网与衙门", "req": "写治安、内务机构与司法介入后的侦办、缉捕与判决。"},
         {"key": "impact", "title": "判决之后", "req": "写大案了结后的街巷舆论、两方家庭境遇与社会震荡。"},
     ],
 }
@@ -340,7 +340,7 @@ POOL["crime_small_a"] = {
     "sections": [
         {"key": "brief", "title": "案件简报", "req": "精炼报道这桩小案的案发地、涉案人物关系、关键物证与结局。"},
         {"key": "street", "title": "街头反响", "req": "结合当地动乱、识字、失业、物价与社会情绪，写案发地街巷邻里的即时反响与两方家庭处境。"},
-        {"key": "close", "title": "法网收束", "req": "结合警政与内务法律及机构投入，写这桩小案进入法网后的侦办与判结。"},
+        {"key": "close", "title": "法网收束", "req": "结合现行治安与内务法律及机构投入，写这桩小案进入法网后的查办与判结。"},
     ],
 }
 
@@ -350,7 +350,7 @@ POOL["crime_small_b"] = {
     "sections": [
         {"key": "brief", "title": "案件简报", "req": "精炼报道另一桩小案的案发地、涉案人物关系、关键物证与结局。"},
         {"key": "street", "title": "街头反响", "req": "结合当地动乱、识字、失业、物价与社会情绪，写案发地街巷邻里的即时反响与两方家庭处境。"},
-        {"key": "close", "title": "法网收束", "req": "结合警政与内务法律及机构投入，写这桩小案进入法网后的侦办与判结。"},
+        {"key": "close", "title": "法网收束", "req": "结合现行治安与内务法律及机构投入，写这桩小案进入法网后的查办与判结。"},
     ],
 }
 
@@ -405,14 +405,14 @@ NONFICTION_RULE = (
 )
 
 NONFICTION_RULE_SCENE = (
-    "撰写现场特稿，以记者亲历走访的眼光入画，从街巷气味、厂房声响、票站排队或庭审问答等具体场面切入。"
+    "撰写现场特稿，以记者亲历走访的眼光入画，从当时当地可感可闻的具象场面、日常劳作与人物问答切入。"
     "行文紧扣受访者的职业、族群、信仰、家计与实有数目，在可感的动作与对话里呈现人物处境，"
     "留出让读者自行体味的余地。"
 )
 
 NONFICTION_RULE_MACRO = (
-    "撰写宏观与制度题材，从法条条文、财政账目、物价曲线与政局变动入手，"
-    "把抽象数字还原为税单、货船、议场辩论和市井行情。论断建立在历年走势与实有事实的对照之上，"
+    "撰写宏观与制度题材，从现行法度、收支账目、物价起伏与时局变动入手，"
+    "把抽象数字还原为税单契据、市井行情与官民实务。论断建立在历年走势与实有事实的对照之上，"
     "行文平实绵密，重在厘清前因后果。"
 )
 
@@ -1456,6 +1456,40 @@ def _facts_aftermath(m, data):
     return "\n".join(lines)
 
 
+def _is_cabinet_leader_ruler(g, ruler, data=None):
+    """判定执政利益集团领袖是否即国家元首本人 (同时按 leader_id 与姓名双重校验)。"""
+    if not isinstance(g, dict):
+        return False
+    ruler = ruler or {}
+    data = data or {}
+    ruler_ids = {
+        str(x).strip()
+        for x in (ruler.get("id"), data.get("ruler_id"))
+        if x is not None and str(x).strip()
+    }
+    lid = g.get("leader_id")
+    if lid is not None and str(lid).strip() in ruler_ids:
+        return True
+    lname = str(g.get("leader_name") or "").strip()
+    if not lname:
+        return False
+    title = str(ruler.get("title") or "").strip()
+    rnames = set()
+    for raw in (ruler.get("name"), ruler.get("full_name"), data.get("ruler"), data.get("ruler_name")):
+        s = str(raw or "").strip()
+        if not s:
+            continue
+        rnames.add(s)
+        if title and s.startswith(title) and len(s) > len(title):
+            rnames.add(s[len(title):].strip())
+    if title and ruler.get("name"):
+        rnames.add(title + str(ruler["name"]).strip())
+    cand_variants = {lname}
+    if title and lname.startswith(title) and len(lname) > len(title):
+        cand_variants.add(lname[len(title):].strip())
+    return bool(cand_variants & rnames)
+
+
 def _facts_minister(m, data):
     cab = m.get("cabinet") or []
     ruler = m.get("ruler") or {}
@@ -1473,7 +1507,10 @@ def _facts_minister(m, data):
     for g in cab[:4]:
         ig_nm = journal.ig_zh(g.get("name"), g.get("definition"))
         bits = []
-        if g.get("leader_name"):
+        if _is_cabinet_leader_ruler(g, ruler, data):
+            rnm = g.get("leader_name") or ruler.get("name") or "统治者"
+            bits.append(f"由统治者{rnm}本人兼任该集团领袖")
+        elif g.get("leader_name"):
             bits.append(f"大臣{g['leader_name']}")
         else:
             bits.append("姓名未知")
@@ -1555,12 +1592,14 @@ def _facts_household(m, data):
     lines = [f"首都{cap}的上层人家："]
     for p in elites[:3]:
         lines.append("- " + _fmt_pop(p))
-    # 大臣之家的子女与受访大臣同姓: 取大臣访谈中首位有姓名的大臣
-    # (与「大臣访谈」板块同源, 即执政利益集团按上院席位排序的首个领袖)。
+    # 大臣之家的子女与受访大臣同姓: 优先取非元首本人的首位执政集团大臣
     surname, minister_ck = None, None
     try:
         from journal_save import surname_from_name
-        for g in (m.get("cabinet") or []):
+        ruler = m.get("ruler") or {}
+        cab_list = list(m.get("cabinet") or [])
+        non_ruler_cab = [g for g in cab_list if not _is_cabinet_leader_ruler(g, ruler, data)]
+        for g in (non_ruler_cab or cab_list):
             nm = g.get("leader_name")
             if not nm:
                 continue
@@ -1781,8 +1820,8 @@ def _mag_flavor_block(m, sids, data=None, include_famine=False):
 
 
 STATE_FLAVOR_RULE = (
-    "附送的地方路网、市政设施、识字水准与教俗风土，"
-    "化入行旅沿途的车站渡口、街灯水井、报摊告示与邻里谈吐之中，随场景流转自然带出。"
+    "附送的地方路网、市政风貌、识字水准与教俗风土，"
+    "化入沿途行旅所见、街巷器物、官府告示与邻里谈吐之中，随场景流转自然带出。"
 )
 
 def _currency_rule(data, article_key=None):
@@ -2277,6 +2316,67 @@ def _extract_crime_lead_facts(lead_text, crime_card, cfg):
         return None
 
 
+_MOTTO_ARTICLE_KEYS = frozenset({"court_household", "voting", "turmoil"})
+_MAG_MOTTO_LINE_RE = re.compile(r"(?m)^\s*\*{0,2}国家格言\s*[：:]")
+
+
+def _resolve_national_motto_text(data):
+    """安全获取当前存档的国家格言文本（仪典格式 ``词1 · 词2 · 词3``）。"""
+    try:
+        import national_motto as _nm
+        return _nm.resolve_motto(data).get("text", "")
+    except Exception:
+        return ""
+
+
+def _inject_magazine_masthead_motto(intro_text, data):
+    """在杂志导言的两行刊头（`# 《刊名》` + `国名：…`）下方确定性插入国家格言行。
+
+    幂等（已含格言行时原样返回），且格言行与第 2 行刊头、后续正文之间各留空行，
+    确保 htmlview.md_to_html 隐藏第 2 行元数据并将格言行渲染为 `.masthead-motto`。"""
+    text = intro_text or ""
+    if not text.strip():
+        return text
+    if _MAG_MOTTO_LINE_RE.search(text):
+        return text
+    motto_text = _resolve_national_motto_text(data)
+    if not motto_text:
+        return text
+    lines = text.splitlines()
+    # 定位首条一级标题行 (# 《刊名》)
+    h1_idx = None
+    for idx, ln in enumerate(lines):
+        s = ln.strip()
+        if not s:
+            continue
+        if s.startswith("# ") or s.startswith("#《"):
+            h1_idx = idx
+        break
+    if h1_idx is None:
+        return f"国家格言：{motto_text}\n\n{text.lstrip()}"
+    # 查找紧随其后的第 2 行刊头元数据行（国名：…｜都城：…｜年份：…）
+    insert_after = h1_idx
+    j = h1_idx + 1
+    while j < len(lines) and not lines[j].strip():
+        j += 1
+    if j < len(lines):
+        cand = lines[j].strip()
+        if journal._is_section_meta_echo_line(cand) or (
+            ("国名" in cand or "都城" in cand or "年份" in cand)
+            and ("｜" in cand or "|" in cand)
+        ):
+            insert_after = j
+    head_lines = lines[:insert_after + 1]
+    tail_lines = lines[insert_after + 1:]
+    while tail_lines and not tail_lines[0].strip():
+        tail_lines.pop(0)
+    out_lines = list(head_lines) + ["", f"国家格言：{motto_text}"]
+    if tail_lines:
+        out_lines.append("")
+        out_lines.extend(tail_lines)
+    return "\n".join(out_lines)
+
+
 def build_intro_messages(data):
     country = data.get("player", "未知")
     capital = data.get("capital", "未知")
@@ -2309,6 +2409,9 @@ def build_intro_messages(data):
         f"{NONFICTION_RULE_MACRO}\n{WORLD_FRAME_RULE}"
     )
     framework = _intro_framework(data)
+    motto_text = _resolve_national_motto_text(data)
+    if motto_text:
+        framework = f"- 国家格言：{motto_text}\n{framework}" if framework else f"- 国家格言：{motto_text}"
     user_msg = (
         f"【刊名】《{mag_name}》\n"
         f"【国名】{full}\n"
@@ -2367,6 +2470,10 @@ def _article_system_msg(article, data, section_key=None):
 def build_lead_messages(article, data, intro):
     sec = article["sections"][0]
     facts = render_facts(article["key"], sec["key"], data)
+    if article.get("key") in _MOTTO_ARTICLE_KEYS:
+        motto_text = _resolve_national_motto_text(data)
+        if motto_text:
+            facts = f"- 国家格言：{motto_text}\n{facts}" if facts else f"- 国家格言：{motto_text}"
     title = _article_display_title(article)
     m = data.get("magazine") or {}
     signals = prompt_engine.extract_magazine_signals(
@@ -2615,7 +2722,14 @@ def _build_article_list(data):
         if a:
             a2 = copy.deepcopy(a)
             a2["key"] = k
-            titles_map = (m.get(k) or {}).get("section_titles") or {}
+            titles_map = dict((m.get(k) or {}).get("section_titles") or {})
+            if k == "service":
+                srv_obj = m.get("service") or {}
+                srv_has_schools = srv_obj.get("has_schools")
+                if srv_has_schools is None:
+                    srv_has_schools = "law_no_schools" not in set(data.get("active_laws") or [])
+                if not srv_has_schools:
+                    titles_map.setdefault("lights", "灯火与民心")
             secs_map = (m.get(k) or {}).get("sections") or {}
             # 文章板块列表以池数据实际板块为准: 池数据含动态板块时
             # (如 shelf 的上游建筑按 mine0/mine1 拆分, 每建筑一板块),
@@ -2668,7 +2782,7 @@ def _build_article_list(data):
 
 
 def _assemble(intro, leads, sections, data, articles=None, titles=None):
-    parts = [intro]
+    parts = [_inject_magazine_masthead_motto(intro, data)]
     for a in (articles or ARTICLES):
         title = ((titles or {}).get(a["key"])
                  or a.get("default_title") or a.get("title") or a["key"])

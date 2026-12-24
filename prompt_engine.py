@@ -129,6 +129,18 @@ def extract_epilogue_volume_signals(
     has_diplomacy=False,
     has_regions=False,
     has_minor_laws=False,
+    has_stock_market=None,
+    has_inflation_gdp=None,
+    has_urban=None,
+    has_rail_or_tram=None,
+    has_rail=None,
+    has_tram=None,
+    has_pollution=None,
+    has_decrees=None,
+    has_gp_rank=None,
+    has_pacts=None,
+    has_subjects=None,
+    has_elections=None,
 ):
     """汇总单卷确定性历史信号 (纯函数，供 compose_epilogue_volume_brief 使用)。"""
     if n_volumes <= 1:
@@ -140,6 +152,38 @@ def extract_epilogue_volume_signals(
     else:
         vol_pos = "mid"
     tier = epilogue_density_tier(facts_chars, n_events, years)
+
+    # 细粒度信号向后兼容回退: 仅当整组细粒度参数均未显式传入时回退旧粗粒度布尔值
+    if has_stock_market is None and has_inflation_gdp is None:
+        eff_stock_market = bool(has_finance)
+        eff_inflation_gdp = bool(has_finance)
+    else:
+        eff_stock_market = bool(has_stock_market)
+        eff_inflation_gdp = bool(has_inflation_gdp)
+
+    if (has_urban is None and has_rail_or_tram is None
+            and has_pollution is None and has_decrees is None):
+        eff_urban = bool(has_regions)
+        eff_rail_or_tram = bool(has_regions)
+        eff_pollution = bool(has_regions)
+        eff_decrees = bool(has_regions)
+    else:
+        eff_urban = bool(has_urban)
+        eff_rail_or_tram = bool(has_rail_or_tram) or bool(has_rail) or bool(has_tram)
+        eff_pollution = bool(has_pollution)
+        eff_decrees = bool(has_decrees)
+
+    if has_gp_rank is None and has_pacts is None and has_subjects is None:
+        eff_gp_rank = bool(has_diplomacy)
+        eff_pacts = bool(has_diplomacy)
+        eff_subjects = bool(has_diplomacy)
+    else:
+        eff_gp_rank = bool(has_gp_rank)
+        eff_pacts = bool(has_pacts)
+        eff_subjects = bool(has_subjects)
+
+    eff_elections = bool(has_election) if has_elections is None else bool(has_elections)
+
     return {
         "sphere": sphere or style.SPHERE_OTHER,
         "vol_no": vol_no,
@@ -169,11 +213,23 @@ def extract_epilogue_volume_signals(
         "has_world_wars": bool(has_world_wars),
         "has_politics": bool(has_politics),
         "has_election": bool(has_election),
+        "has_elections": eff_elections,
         "has_movement_crisis": bool(has_movement_crisis),
         "has_bankruptcy": bool(has_bankruptcy),
-        "has_finance": bool(has_finance),
-        "has_diplomacy": bool(has_diplomacy),
-        "has_regions": bool(has_regions),
+        "has_finance": bool(has_finance) or eff_stock_market or eff_inflation_gdp,
+        "has_stock_market": eff_stock_market,
+        "has_inflation_gdp": eff_inflation_gdp,
+        "has_diplomacy": bool(has_diplomacy) or eff_gp_rank or eff_pacts or eff_subjects,
+        "has_gp_rank": eff_gp_rank,
+        "has_pacts": eff_pacts,
+        "has_subjects": eff_subjects,
+        "has_regions": bool(has_regions) or eff_urban or eff_rail_or_tram or eff_pollution or eff_decrees,
+        "has_urban": eff_urban,
+        "has_rail_or_tram": eff_rail_or_tram,
+        "has_rail": has_rail,
+        "has_tram": has_tram,
+        "has_pollution": eff_pollution,
+        "has_decrees": eff_decrees,
         "has_minor_laws": bool(has_minor_laws),
         "n_events": int(n_events or 0),
         "facts_chars": int(facts_chars or 0),
@@ -189,9 +245,10 @@ def compose_epilogue_volume_brief(signals):
     # 1. 政体、派系与中枢主线
     pol_bits = []
     if s["govt_changed"]:
+        reorg_target = "议会、官僚与军权格局" if s.get("has_elections") else "中枢官僚与军权格局"
         pol_bits.append(
             f"交代国家由「{s['start_govt']}」转入「{s['end_govt']}」的制度变迁，"
-            "讲清转型前后的法理更迭、执政核心改组以及议会、官僚与军权格局的实务重组"
+            f"讲清转型前后的法理更迭、执政核心改组以及{reorg_target}的实务重组"
         )
     elif s["end_govt"]:
         if s["rulers_changed"]:
@@ -233,8 +290,13 @@ def compose_epilogue_volume_brief(signals):
             econ_bits.append("国库收支消长与财政结构")
     if s.get("has_bankruptcy"):
         econ_bits.append("国家破产冲击下的债务清零、威望下挫与财政善后")
-    if s.get("has_finance"):
-        econ_bits.append("股市起落、物价通胀、实际产出增速与龙头实业的更迭")
+    fin_bits = []
+    if s.get("has_stock_market"):
+        fin_bits.append("股市起落与龙头实业更迭")
+    if s.get("has_inflation_gdp"):
+        fin_bits.append("物价通胀与实际产出增速")
+    if fin_bits:
+        econ_bits.append("、".join(fin_bits))
     if s["has_trade"]:
         if s["trade_status"]:
             econ_bits.append(f"对外贸易{s['trade_status']}格局及大宗进出口流向")
@@ -253,15 +315,40 @@ def compose_epilogue_volume_brief(signals):
             clauses.append(
                 f"写透本卷{war_phrase}的缘起、战争目的、伤亡耗资与外交后果，交代战火对内政与国库的牵动"
             )
-    elif s["has_territory_change"] or s.get("has_diplomacy"):
-        clauses.append("交代本卷疆域变动、列强位次沉浮、属国关系与外交阵线演变")
+    elif s["has_territory_change"] or s.get("has_gp_rank") or s.get("has_subjects") or s.get("has_pacts"):
+        dip_bits = []
+        if s["has_territory_change"]:
+            dip_bits.append("疆域变动")
+        if s.get("has_gp_rank"):
+            dip_bits.append("国际位次沉浮")
+        if s.get("has_subjects"):
+            dip_bits.append("属国关系")
+        if s.get("has_pacts"):
+            dip_bits.append("外交阵线演变")
+        clauses.append("交代本卷" + "、".join(dip_bits))
     elif s["has_world_wars"]:
         clauses.append("交代本国在列强竞逐与外部战火中的处境与对外姿态")
 
     # 5. 人口、地方城市化、疫病与技术
     soc_bits = ["人口增减、职业与族群分布、识字率及生活水平的实际冷暖"]
-    if s.get("has_regions"):
-        soc_bits.append("核心州城镇化崛起、铁路电车普及、地方政令与工业烟尘的地域分化")
+    reg_bits = []
+    if s.get("has_urban"):
+        reg_bits.append("核心州城镇化崛起")
+    if s.get("has_rail_or_tram"):
+        if s.get("has_rail") and s.get("has_tram"):
+            reg_bits.append("铁路与电车铺开")
+        elif s.get("has_rail") and s.get("has_tram") is False:
+            reg_bits.append("铁路干线延伸")
+        elif s.get("has_tram") and s.get("has_rail") is False:
+            reg_bits.append("市政电车铺开")
+        else:
+            reg_bits.append("交通市政延伸")
+    if s.get("has_decrees"):
+        reg_bits.append("地方重点政令")
+    if s.get("has_pollution"):
+        reg_bits.append("工业烟尘的地域分化")
+    if reg_bits:
+        soc_bits.append("、".join(reg_bits))
     if s["has_epidemic"]:
         soc_bits.append("疫病爆发对地方人口与社会秩序的冲击")
     if s["has_tech"]:
@@ -401,6 +488,14 @@ def compose_epilogue_bio_brief(*, bio_mode, person, start, end, nodes):
 
     # 探测传主真实经历过的具体生活线索，做到「实有才引导」
     sources = {n.get("source") for n in (nodes or [])}
+    edu_law = str(person.get("education_law") or "")
+    has_school_env = (
+        edu_law not in ("", "law_no_schools")
+        or any(
+            any(w in str(n.get("text") or "") for w in ("学堂", "学校", "校园"))
+            for n in (nodes or [])
+        )
+    )
     threads = [
         f"从 {person['birth_year']} 年出生地{person['place']}的家境、营生与早年衣食住行起笔，"
         f"顺着人生节点自然写出一生中饭食、衣着、居所与出行的具体变化"
@@ -410,7 +505,10 @@ def compose_epilogue_bio_brief(*, bio_mode, person, start, end, nodes):
             f"写清{person['assim_year']}年前后因公民权法改用登记名「{person['official_name']}」的语言与身份落差"
         )
     elif person.get("children_assimilate"):
-        threads.append("写清家中母语与下一代学堂语文之间的代际过渡")
+        if has_school_env:
+            threads.append("写清家中母语与下一代学堂语文之间的代际过渡")
+        else:
+            threads.append("写清家中母语与下一代日常语文之间的代际过渡")
     if person.get("convert"):
         threads.append("写清国教体制下改宗与家中旧礼并存的微妙处境")
     if "wars" in sources:
@@ -418,7 +516,10 @@ def compose_epilogue_bio_brief(*, bio_mode, person, start, end, nodes):
     if "epidemic" in sources:
         threads.append("疫病经由钟声、街巷传闻与邻里丧亲落在日常生活里")
     if "laws" in sources:
-        threads.append("新法经由学堂课本、税单、工钱或堂区布告改变家里的日常")
+        if has_school_env:
+            threads.append("新法经由学堂课本、税单、工钱或地方布告改变家里的日常")
+        else:
+            threads.append("新法经由税单、工钱、身份规章或地方布告改变家里的日常")
 
     # 聚合最终入表节点的正向叙事重心：nodes 与约稿严格同源，避免把未入表事件塞进约稿引起脱节；
     # 无 nodes 时回退 fired_events 兼容旧单测。
@@ -532,7 +633,7 @@ def compose_epilogue_bio_brief(*, bio_mode, person, start, end, nodes):
                 home_bits += f"，仆役 {int(est.get('servant_count'))} 人"
             if int(est.get("livestock") or 0) > 0:
                 home_bits += f"，自养马匹 {int(est.get('livestock'))} 头"
-            home_bits += "，居所器用与出行方式顺着各年衣食住行节点所记的市政、电灯、电车或铁路条件自然演进"
+            home_bits += "，居所器用与出行方式顺着各年衣食住行节点所记的实有路网与市政条件自然演进"
             legal_bits.append(
                 f"据家中账本，至 {end_y} 年可支配储蓄约 {sav:.1f} 个月家庭消费、正结余年份 {pos} 年；"
                 + home_bits)
@@ -575,14 +676,64 @@ _NEWSPAPER_PACING_GUIDES = {
 }
 
 
+_VOTING_DOPS = frozenset((
+    "law_landed_voting", "law_wealth_voting", "law_census_voting",
+    "law_universal_suffrage", "law_labour_suffrage", "law_single_party_state",
+))
+_CHRISTIAN_RELIGIONS = frozenset((
+    "catholic", "protestant", "orthodox", "oriental_orthodox",
+))
+_ISLAMIC_RELIGIONS = frozenset(("sunni", "shiite", "ibadi"))
+_EASTERN_RELIGIONS = frozenset((
+    "confucian", "mahayana", "gelugpa", "shinto", "theravada", "hindu", "sikh",
+))
+_SCHOOL_LAW_MAP = {
+    "law_public_schools": "公立学堂",
+    "law_religious_schools": "教会学堂",
+    "law_private_schools": "私立学堂",
+}
+_HEALTH_LAW_MAP = {
+    "law_public_health_insurance": "公立医局",
+    "law_charitable_health_system": "慈善医馆",
+    "law_private_health_insurance": "私立诊所",
+}
+_DISEASE_HEALTH_VENUE_MAP = {
+    "law_public_health_insurance": "公立医局与隔离所",
+    "law_charitable_health_system": "慈善医馆与善堂",
+    "law_private_health_insurance": "私立诊所与药铺",
+}
+
+
+def _data_has_elections(data):
+    """纯数据判定当前国家是否处于选举体制 (与 journal.has_elections 同口径)。"""
+    if not isinstance(data, dict):
+        return False
+    dop = data.get("dop_law")
+    if dop not in _VOTING_DOPS:
+        return False
+    return bool((data.get("election") or {}).get("parties"))
+
+
 def free_speech_posture(data):
-    """返回当前言论自由法律对应的编辑部行文分寸短语；缺失时返回空串。"""
+    """返回当前言论自由法律对应的编辑部行文分寸短语；缺失时返回空串。
+
+    与 journal._letters_stance_guide 同口径:
+      1. 一党制国家 (law_single_party_state) 统一按 law_outlawed_dissent 口径;
+      2. 无议会选举国家将 FREE_SPEECH_FLAVOR 中的「议会辩论/议会」替换为「朝野议论/政务」。
+    """
     if not isinstance(data, dict):
         return ""
-    fs_law = data.get("free_speech_law")
+    active_laws = set(data.get("active_laws") or [])
+    if data.get("dop_law") == "law_single_party_state" or "law_single_party_state" in active_laws:
+        fs_law = "law_outlawed_dissent"
+    else:
+        fs_law = data.get("free_speech_law")
     if not fs_law:
         return ""
-    return style.FREE_SPEECH_FLAVOR.get(fs_law, "")
+    text = style.FREE_SPEECH_FLAVOR.get(fs_law, "")
+    if text and not _data_has_elections(data):
+        text = text.replace("议会辩论", "朝野议论").replace("议会", "政务")
+    return text
 
 
 def newspaper_density_tier(key, facts_chars):
@@ -605,10 +756,36 @@ def extract_newspaper_signals(
     has_law_activity=False,
     has_elections=False,
     family_title="民生访谈",
+    upper_chamber=None,
 ):
     """在 render_section_facts 之后抽取报纸单栏的确定性信号 (纯函数)。"""
     data = data or {}
     facts = facts or ""
+    active_laws = set(data.get("active_laws") or [])
+    dop_v = data.get("dop_law") or ""
+    is_single_party = (dop_v == "law_single_party_state") or ("law_single_party_state" in active_laws)
+    if active_laws:
+        has_schools = (
+            "law_no_schools" not in active_laws
+            and any(k in active_laws for k in _SCHOOL_LAW_MAP)
+        )
+        has_health = (
+            "law_no_health_system" not in active_laws
+            and any(k in active_laws for k in _HEALTH_LAW_MAP)
+        )
+    else:
+        has_schools = (data.get("education_law") or "") in _SCHOOL_LAW_MAP
+        has_health = (data.get("health_law") or "") in _HEALTH_LAW_MAP
+    has_railways = bool(
+        ((data.get("map") or {}).get("railways"))
+        or any(
+            isinstance(s, dict) and "railway" in (s.get("facilities") or [])
+            for s in (data.get("states") or [])
+        )
+    )
+    rel = str(data.get("religion") or "").lower()
+    is_state_atheism = ("law_state_atheism" in active_laws) or (rel == "atheist")
+    upper_name = str(upper_chamber or "").strip() or "上院"
     peer = data.get("top_sol_peer") or {}
     psol = peer.get("sol")
     peer_modest = (
@@ -690,11 +867,22 @@ def extract_newspaper_signals(
     except Exception:
         scandal_tone = "balanced"
 
+    has_turmoil_hotspot = ("地方动乱与弹压态势：" in facts) or ("地方社会动荡实景" in facts)
+    has_violent_suppression_state = has_turmoil_hotspot and ("暴力镇压" in facts)
+    has_turmoil_barricades = has_turmoil_hotspot and ("街垒" in facts)
+    has_turmoil_guerrillas = has_turmoil_hotspot and ("游击队" in facts)
+    has_motto_change = ("国家格言更易" in facts)
+
     return {
         "key": key,
         "facts_chars": len(facts),
         "density_tier": newspaper_density_tier(key, len(facts)),
         "press_posture": posture,
+        "has_turmoil_hotspot": has_turmoil_hotspot,
+        "has_violent_suppression_state": has_violent_suppression_state,
+        "has_turmoil_barricades": has_turmoil_barricades,
+        "has_turmoil_guerrillas": has_turmoil_guerrillas,
+        "has_motto_change": has_motto_change,
         "has_war": bool(data.get("player_wars") or ("交战" in facts)),
         "has_stalemate": ("拉锯" in facts) or ("僵持" in facts),
         "has_ended_war": ("结束战事" in facts) or ("停战" in facts) or ("已结束" in facts),
@@ -760,6 +948,13 @@ def extract_newspaper_signals(
         "iv_discriminated": iv_discriminated,
         "has_stock": bool(data.get("stock_market")) or ("交易所指数" in facts),
         "has_techs": bool(data.get("techs")) or ("已研发科技" in facts),
+        "upper_chamber": upper_name,
+        "is_single_party": is_single_party,
+        "has_schools": has_schools,
+        "has_health": has_health,
+        "has_railways": has_railways,
+        "religion": rel,
+        "is_state_atheism": is_state_atheism,
     }
 
 
@@ -877,9 +1072,13 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
             clauses.append("结合本年国家破产、企业储备遭清空与国有实业强制私有化写清资本流向与市场震荡")
         parts.append("；".join(clauses) + "。")
     elif key == "politics":
-        clauses = ["以执政利益集团、上院席位与首领政见为主轴，写清政体运转、中枢势力格局与当期施政倾向"]
+        upper_name = s.get("upper_chamber") or "上院"
+        clauses = [f"以执政利益集团、{upper_name}席位与首领政见为主轴，写清政体运转、中枢势力格局与当期施政倾向"]
         if s["has_elections"]:
-            clauses.append("交代下院政党席位与上次选期，上下两院各用专名")
+            if s.get("is_single_party"):
+                clauses.append("交代议席格局、唯一合法政党与上次选期，上下两院各用专名")
+            else:
+                clauses.append("交代下院政党席位与上次选期，上下两院各用专名")
         if s.get("has_coup_new"):
             if s.get("coup_outcome") == "failed":
                 clauses.append("交代本年未遂政变的经过、涉事势力受挫与中枢随后的整肃戒备")
@@ -912,14 +1111,37 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
             clauses.append("围绕运动代表人物的风闻与花边细节顺笔成章，写出官府舆论攻势、街巷传言与运动声势之间的戏剧反差")
         if s.get("has_intl_congress"):
             clauses.append("专段报道材料所载的国际思潮与跨国大会动态（写明承办城市、争论焦点、阵营消长与本国朝野各方反应）")
+        if s.get("has_violent_suppression_state"):
+            clauses.append("顺势交代高动乱州施行「暴力镇压」的戒严态势、执法主体与重点盯防群体")
+        elif s.get("has_turmoil_hotspot"):
+            clauses.append("顺势交代地方高动乱或消极抗拒州的治权管控与重点盯防群体")
+        if s.get("has_motto_change"):
+            clauses.append("顺笔交代国家格言随政制变迁之改易与朝野反响")
         if s["has_ruler_activity"]:
             clauses.append("围绕本期统治者活动展开具体细节")
         else:
             clauses.append("顺笔交代统治者在当前政体下的姿态与动向")
         parts.append("；".join(clauses) + "。")
     elif key == "society":
+        venues = ["集市", "铺面"]
+        if not s.get("is_state_atheism"):
+            rel_k = s.get("religion") or ""
+            if rel_k in _CHRISTIAN_RELIGIONS:
+                venues.append("礼拜堂")
+            elif rel_k in _ISLAMIC_RELIGIONS:
+                venues.append("清真寺")
+            elif rel_k in _EASTERN_RELIGIONS:
+                venues.append("寺庙祠堂")
+        if s.get("has_railways"):
+            venues.append("车站")
+        if s.get("has_schools"):
+            venues.append("乡间学堂")
+        if len(venues) <= 2:
+            venue_phrase = "集市、铺面与街巷公共空间"
+        else:
+            venue_phrase = "、".join(venues[:4]) + "等公共空间"
         clauses = [
-            "从集市、铺面、礼拜堂、车站或乡间学堂等公共空间的日常切面起笔，"
+            f"从{venue_phrase}的日常切面起笔，"
             "自然分段展开，将全国族群构成、宗教并置与识字风尚织入市井众生相与街巷见闻之中"
         ]
         if s.get("has_bankruptcy_new"):
@@ -928,11 +1150,27 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
             clauses.append("写清各州间的人口迁移潮汐与落脚景象")
         if s["has_state_flavor"]:
             clauses.append("将地方风土与社会演进细节自然织入街巷见闻")
+        if s.get("has_turmoil_hotspot"):
+            _t_scenes = []
+            if s.get("has_turmoil_barricades"):
+                _t_scenes.append("城市街垒对峙")
+            if s.get("has_turmoil_guerrillas"):
+                _t_scenes.append("外围游击袭扰")
+            if not _t_scenes:
+                _t_scenes.append("坊间抗税怠工与消极抗拒")
+            clauses.append(
+                f"结合地方社会动荡实景，顺笔带出高动乱州的{'与'.join(_t_scenes)}对市井日常的牵动"
+            )
         parts.append("；".join(clauses) + "。")
     elif key == "epidemic":
+        med_clause = (
+            "写清官府卫生法律、医疗机构救治以及民间的防治众生相"
+            if s.get("has_health")
+            else "写清官府检疫举措、民间药铺救治以及街坊邻里的防治众生相"
+        )
         clauses = [
             "报道当前流行疫病的名称与俗称、传播途径、首发与蔓延地方、染病与病亡规模及感染率",
-            "写清官府卫生法律、机构与医疗应对以及民间的防治众生相",
+            med_clause,
         ]
         if s["epidemic_cross_border"]:
             clauses.append("交代疫情越境传入邻国的情形")
@@ -1026,6 +1264,8 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
             clauses.append("结合物价通胀与实际产出起伏衡量民间体感")
         if s["has_stock"]:
             clauses.append("顺带观照证券市况所折射的工商景气")
+        if s.get("has_motto_change"):
+            clauses.append("顺笔评点国家格言随政制变迁之改易所折射的国运转向与朝野反响")
         parts.append("；".join(clauses) + "。")
     elif key == "letters":
         clauses = [
@@ -1058,26 +1298,26 @@ def compose_newspaper_brief(key, signals, st=None, unit="英镑", src=""):
 
 
 # ---------------------------------------------------------------------------
-# 三、杂志特稿：14 题材信号抽取、四大文体声部与弹性篇幅
+# 三、杂志特稿：12 题材独立声部、信号抽取与弹性篇幅
 # ---------------------------------------------------------------------------
 
 MAGAZINE_VOICE_MAP = {
-    "railway": "feature_report",
-    "shelf": "feature_report",
-    "multinational": "feature_report",
-    "letters": "feature_report",
-    "turmoil": "social_chronicle",
-    "service": "social_chronicle",
-    "voting": "civic_politics",
-    "price": "social_chronicle",
-    "disease": "social_chronicle",
-    "migration_change": "migration_portrait",
-    "crime": "legal_nonfiction",
-    "crime_big": "legal_nonfiction",
-    "crime_small_a": "legal_nonfiction",
-    "crime_small_b": "legal_nonfiction",
-    "war_family": "court_war_chronicle",
-    "court_household": "court_war_chronicle",
+    "railway": "railway",
+    "shelf": "shelf",
+    "multinational": "multinational",
+    "letters": "letters",
+    "turmoil": "turmoil_dispatch",
+    "service": "service",
+    "voting": "voting",
+    "price": "price",
+    "disease": "disease",
+    "migration_change": "migration_change",
+    "crime": "crime",
+    "crime_big": "crime",
+    "crime_small_a": "crime",
+    "crime_small_b": "crime",
+    "war_family": "war_family",
+    "court_household": "court_household",
 }
 
 MAGAZINE_LENGTH_GUIDES = {
@@ -1233,16 +1473,156 @@ def extract_magazine_signals(
 
     # 疫情进程信号
     disease_ongoing = not any(w in facts for w in ("入尾", "尾声", "已平息", "渐息"))
+    disease_has_new_spread = any(w in facts for w in ("新波及", "新传至", "新近传入"))
+
+    # 制度法律信号 (学务/医卫/警政/一党制)
+    active_laws = set(data.get("active_laws") or [])
+    school_law = next(
+        (k for k in ("law_public_schools", "law_religious_schools",
+                     "law_private_schools", "law_no_schools")
+         if k in active_laws),
+        None,
+    )
+    if school_law is None:
+        if "无学校" in facts:
+            school_law = "law_no_schools"
+        elif "公立学校" in facts:
+            school_law = "law_public_schools"
+        elif "教会学校" in facts:
+            school_law = "law_religious_schools"
+        elif "私立学校" in facts:
+            school_law = "law_private_schools"
+
+    health_law = next(
+        (k for k in ("law_public_health_insurance", "law_charitable_health_system",
+                     "law_private_health_insurance", "law_no_health_system")
+         if k in active_laws),
+        None,
+    )
+    if health_law is None:
+        if "无医疗系统" in facts or "尚未设立医疗" in facts:
+            health_law = "law_no_health_system"
+        elif "公共医疗" in facts:
+            health_law = "law_public_health_insurance"
+        elif "慈善医院" in facts:
+            health_law = "law_charitable_health_system"
+        elif "私人医疗" in facts:
+            health_law = "law_private_health_insurance"
+
+    police_law = next(
+        (k for k in ("law_no_police", "law_local_police",
+                     "law_dedicated_police", "law_militarized_police")
+         if k in active_laws),
+        None,
+    )
+    if police_law is None and ("无警察" in facts or "未设专门警察" in facts):
+        police_law = "law_no_police"
+
+    if "has_schools" in art_data and art_data.get("has_schools") is not None:
+        has_schools = bool(art_data.get("has_schools"))
+    elif school_law is not None:
+        has_schools = (school_law != "law_no_schools")
+    else:
+        has_schools = True
+
+    if "has_health" in art_data and art_data.get("has_health") is not None:
+        has_health = bool(art_data.get("has_health"))
+    elif health_law is not None:
+        has_health = (health_law != "law_no_health_system")
+    else:
+        has_health = True
+
+    has_police = (police_law != "law_no_police")
+
+    # 餐桌价格奴隶户信号
+    price_is_slave = (
+        article_key == "price"
+        and (
+            bool(art_data.get("is_slave"))
+            or any(k in facts for k in ("不领现金工钱", "受访债奴", "受访奴隶", "债奴家庭", "奴隶家庭"))
+        )
+    )
+
+    # 海外来信全篇帆船时代信号 (覆盖 lead/harbor/island/home 全部 4 节)
+    letters_sail_only = False
+    if article_key == "letters":
+        harbor_txt = str(((art_data.get("sections") or {}).get("harbor")) or "")
+        letters_blob = f"{harbor_txt}\n{facts}"
+        has_steam_hint = any(w in letters_blob for w in ("蒸汽", "轮船", "货轮", "铁甲", "铁路"))
+        tech_set = set(data.get("tech_keys") or [])
+        if ("帆船" in letters_blob) and not has_steam_hint:
+            letters_sail_only = True
+        elif tech_set and ("steamers" not in tech_set) and ("ironclads" not in tech_set) and not has_steam_hint:
+            letters_sail_only = True
+
+    # 庙堂特稿是否含战时军政调度
+    court_has_war_dispatch = (
+        article_key == "court_household"
+        and bool(at_war)
+        and any(w in facts for w in ("战事", "战役", "前线", "开战", "军务", "将士", "军队", "兵力", "战局"))
+    )
 
     # 移民与投票专项信号
     mpkg = m.get("migration_pkg") or {}
     vpkg = m.get("voting") or {}
+    tpkg = (m.get("turmoil") or {}) if isinstance(m.get("turmoil"), dict) else {}
     v_mode = vpkg.get("contrast_mode") or ""
+    is_single_party = (
+        ("一党制" in facts)
+        or (v_mode == "single_party")
+        or (data.get("dop_law") == "law_single_party_state")
+        or ("law_single_party_state" in active_laws)
+    )
+    has_violent_suppression = (
+        any(t in facts for t in ("暴力镇压", "武力弹压"))
+        or (article_key == "turmoil" and bool(tpkg.get("has_suppression")))
+    )
+    turmoil_unincorporated = (
+        bool(tpkg.get("unincorporated"))
+        or ("未并入领地" in facts)
+        or ("尚未完全并入本土" in facts)
+    )
+    turmoil_has_obstinance = bool(tpkg.get("has_obstinance")) or ("消极抗拒" in facts)
+    turmoil_has_target_profile = (
+        bool(tpkg.get("has_target_profile"))
+        or ("治理体系与重点盯防群体" in facts)
+        or ("重点指向" in facts)
+        or ("重点盯防" in facts)
+    )
+    turmoil_has_tech_tactics = (
+        bool(tpkg.get("has_tech_tactics"))
+        or ("当世警政侦控与弹压手段" in facts)
+        or ("当世民间动员与抗争形态" in facts)
+    )
+    turmoil_activism_tier = str(tpkg.get("activism_tier") or "").strip()
+    if not turmoil_activism_tier:
+        if has_violent_suppression or ("处于「武斗」状态" in facts):
+            turmoil_activism_tier = "violent"
+        elif "暗流潜伏" in facts:
+            turmoil_activism_tier = "simmering"
+        else:
+            turmoil_activism_tier = "protest"
+    turmoil_era_tier = str(tpkg.get("era_tier") or "").strip()
+    turmoil_arena = str(tpkg.get("arena") or "").strip()
+    turmoil_has_barricades = (
+        bool(tpkg.get("has_barricades"))
+        or ("城市街垒实景" in facts)
+        or ("垒起的街垒" in facts)
+    )
+    turmoil_has_guerrillas = (
+        bool(tpkg.get("has_guerrillas"))
+        or ("外围游击动向" in facts)
+        or ("边地游击态势" in facts)
+        or ("游击队出没" in facts)
+    )
+    turmoil_city_name = str(tpkg.get("city_name") or "").strip()
+    turmoil_state_name = str(tpkg.get("state_name") or "").strip()
+    turmoil_speech_law = str(tpkg.get("speech_law") or data.get("free_speech_law") or "").strip()
 
     return {
         "article_key": article_key,
         "section_key": section_key,
-        "voice_key": MAGAZINE_VOICE_MAP.get(article_key, "social_chronicle"),
+        "voice_key": MAGAZINE_VOICE_MAP.get(article_key, "service"),
         "is_lead": bool(is_lead),
         "facts_chars": len(facts),
         "density_tier": magazine_density_tier(len(facts)),
@@ -1265,12 +1645,22 @@ def extract_magazine_signals(
         "has_living_flavor": any(t in facts for t in ("- 衣着：", "- 居所：", "- 出行：", "【衣着】", "【居所】", "【出行】")),
         "has_state_flavor": any(t in facts for t in ("【州情速写】", "州情速写", "地方情速写")),
         "price_hit": ("直接推高灶头开销" in facts) or ("采买痛点：" in facts) or ("涨价约" in facts),
+        "price_is_slave": price_is_slave,
         "has_street_voices": any(t in facts for t in ("街面铺户", "掌柜", "小店主")),
         "turmoil_has_pop": any(t in facts for t in ("受访样本", "当地运动支持者", "代表人物", "当地基层", "当地铺户")),
-        "has_violent_suppression": (
-            any(t in facts for t in ("暴力镇压", "武力弹压"))
-            or (article_key == "turmoil" and bool((m.get("turmoil") or {}).get("has_suppression")))
-        ),
+        "has_violent_suppression": has_violent_suppression,
+        "turmoil_unincorporated": turmoil_unincorporated,
+        "turmoil_has_obstinance": turmoil_has_obstinance,
+        "turmoil_has_target_profile": turmoil_has_target_profile,
+        "turmoil_has_tech_tactics": turmoil_has_tech_tactics,
+        "turmoil_activism_tier": turmoil_activism_tier,
+        "turmoil_era_tier": turmoil_era_tier,
+        "turmoil_arena": turmoil_arena,
+        "turmoil_has_barricades": turmoil_has_barricades,
+        "turmoil_has_guerrillas": turmoil_has_guerrillas,
+        "turmoil_city_name": turmoil_city_name,
+        "turmoil_state_name": turmoil_state_name,
+        "turmoil_speech_law": turmoil_speech_law,
         "has_mv_govt_action": any(
             k in facts for k in ("遭当局", "获当局", "转入打压", "解除了对该运动的打压", "公开扶持", "严厉打压")
         ),
@@ -1285,7 +1675,7 @@ def extract_magazine_signals(
         "assim_homeland": "世居本土族群" in facts,
         "newhome_has_nativist": ("政治运动" in facts) or ("族群境遇对照" in facts),
         "is_campaign_period": ("大选竞选期" in facts) or bool(vpkg.get("campaign_period")),
-        "is_single_party": ("一党制" in facts) or (v_mode == "single_party"),
+        "is_single_party": is_single_party,
         "has_election_parties": ("参选政党格局" in facts) or ("竞选势头" in facts),
         "voting_contrast_mode": v_mode,
         "voting_has_leader": "运动代表人物" in facts,
@@ -1306,16 +1696,239 @@ def extract_magazine_signals(
         "cargo_mode": cargo_mode,
         "is_single_batch": is_single_batch,
         "disease_ongoing": disease_ongoing,
-        "service_has_health": bool(art_data.get("has_health")),
-        "service_has_schools": bool(art_data.get("has_schools")),
-        "harbor_sail_only": (
-            article_key == "letters"
-            and section_key == "harbor"
-            and ("帆船" in facts)
-            and ("蒸汽" not in facts)
-            and ("铁路" not in facts)
-        ),
+        "disease_has_new_spread": disease_has_new_spread,
+        "school_law": school_law,
+        "health_law": health_law,
+        "police_law": police_law,
+        "has_schools": has_schools,
+        "has_health": has_health,
+        "has_police": has_police,
+        "service_has_health": has_health,
+        "service_has_schools": has_schools,
+        "letters_sail_only": letters_sail_only,
+        "harbor_sail_only": letters_sail_only,
+        "court_has_war_dispatch": court_has_war_dispatch,
     }
+
+
+def compose_magazine_voice(article_key, section_key, signals, data=None):
+    """按杂志题材与当期实有信号动态装配独立笔调 (一题一调 + 信号门控，零跨题材混串)。"""
+    s = signals or {}
+    if data and not s:
+        s = extract_magazine_signals(article_key, section_key, data, "")
+
+    if article_key == "price":
+        if section_key == "household" and s.get("price_is_slave"):
+            return (
+                "将镜头沉入菜市米铺与劳役人家的灶台起居，"
+                "盯紧主家配给口粮、衣食份例与市价波动之间的隐秘牵连。"
+                "透过口粮份量、粗细米粮的替换与日常劳作实录，映出无薪劳役人家在物价起伏中的真实承压。"
+            )
+        return (
+            "将镜头沉入菜市米铺、账房货柜与寻常人家的餐桌账本，"
+            "盯紧柴米油盐的标价涨落、斤两算计与街坊采买的鲜活日常。"
+            "透过货架价签与灶台开销的并置实录，映出市井物价潮汐与百姓家计的真实承压。"
+        )
+
+    if article_key == "turmoil":
+        try:
+            import turmoil_engine as _te_v
+            v_pack = _te_v.build_turmoil_voice(
+                section_key,
+                activism_tier=s.get("turmoil_activism_tier") or "protest",
+                has_suppression=bool(s.get("has_violent_suppression")),
+                incorporated=not bool(s.get("turmoil_unincorporated")),
+                era_tier=s.get("turmoil_era_tier") or "industrial",
+                arena=s.get("turmoil_arena") or "industrial",
+                has_barricades=bool(s.get("turmoil_has_barricades")),
+                has_guerrillas=bool(s.get("turmoil_has_guerrillas")),
+                city_name=s.get("turmoil_city_name") or "",
+                state_name=s.get("turmoil_state_name") or "",
+                speech_law=s.get("turmoil_speech_law") or "",
+            )
+            if v_pack and v_pack.get("voice_guide"):
+                return v_pack["voice_guide"]
+        except Exception:
+            pass
+        return (
+            "以贴身纪实笔法深入动乱州份的街巷集会、工坊门口与官署门前，"
+            "盯紧标语传单、人群聚集、公文告示与街头摩擦的紧绷空气。"
+            "通过运动参与者、地方官吏与市井旁观者的多方实录并置，映出地方秩序与社会矛盾的真实张力。"
+        )
+
+    if article_key == "service":
+        has_s = s.get("service_has_schools", s.get("has_schools", True))
+        has_h = s.get("service_has_health", s.get("has_health", True))
+        school_term = _SCHOOL_LAW_MAP.get(s.get("school_law"), "基层学堂") if has_s else None
+        health_term = _HEALTH_LAW_MAP.get(s.get("health_law"), "基层诊所") if has_h else None
+        if school_term and health_term:
+            places = f"{school_term}、{health_term}与地方公署"
+            actions = "办事、就学与问诊"
+        elif school_term:
+            places = f"{school_term}与地方公署"
+            actions = "办事与就学"
+        elif health_term:
+            places = f"{health_term}与地方公署"
+            actions = "办事与问诊"
+        else:
+            places = "地方公署与民间自办私塾、药铺善堂"
+            actions = "办事与日常自理"
+        return (
+            f"将镜头沉入{places}的日常运转，"
+            f"盯紧基层经办人员、窗口往来与普通人家{actions}的切身经历。"
+            "通过多个切面的实录并置，映出国家治理触角与民间日常供给的真实承压。"
+        )
+
+    if article_key == "disease":
+        has_h = s.get("has_health", True)
+        med_venue = (
+            _DISEASE_HEALTH_VENUE_MAP.get(s.get("health_law"), "医护诊所与疫区救护")
+            if has_h
+            else "民间药铺与街坊自救"
+        )
+        return (
+            f"将镜头沉入疫区街巷与寻常门户，紧贴{med_venue}、日常隔离应对与邻里守望的真实景况。"
+            "通过病患家户、行医者与街坊的实录并置，沉着映出瘟疫阴影下的煎熬与求生韧性。"
+        )
+
+    if article_key == "war_family":
+        if s.get("at_war"):
+            return (
+                "战地特稿聚焦前线阵地、营房驻扎、后方兵站与士兵家书，"
+                "在前线军情、补给转运与故乡候信之间切换视角。"
+                "把战局推进与伤亡代价落到具体官佐的调度、士卒的日常与家属的牵挂之中。"
+            )
+        return (
+            "和平年代的军旅特稿聚焦驻地营房、日常操演、周边市井与士兵家书，"
+            "在营区作息、军民往来与故乡牵挂之间自然切换视角。"
+            "把和平岁月的军务日常落到具体兵员的起居、操练与远方亲人的守望之中。"
+        )
+
+    if article_key == "court_household":
+        if s.get("court_has_war_dispatch"):
+            return (
+                "庙堂特稿立足中枢议事厅堂、官署案牍与执政人物门庭，"
+                "在朝政商议、军政统筹与府邸起居之间切换视角。"
+                "把中枢决策与战时调度落到具体执政者的筹划、公文流转与门庭往来之中。"
+            )
+        return (
+            "庙堂特稿立足中枢议事厅堂、官署案牍与执政人物门庭，"
+            "在朝政商议、法令斟酌与府邸起居之间切换视角。"
+            "把高层的权衡决断落到具体执政者的言谈、公文流转与门庭日常之中。"
+        )
+
+    if article_key == "railway":
+        return (
+            "循着铁道线路、沿线站台与城乡货厢的流转轨迹展开追访，"
+            "串起枢纽车站、厂矿农产与沿线百姓的日常生计。"
+            "用里程班次、装卸工时与站台内外的所见所闻，把蒸汽铁道如何重塑地方脉动写实落细。"
+        )
+
+    if article_key == "shelf":
+        return (
+            "顺着一件畅销商品从上游产区、加工车间到商埠货架与寻常人家的流转链条展开追访，"
+            "串起原料采掘、工坊制造、商贸行销与末端消费的环环相扣。"
+            "用工时、工序、货价与沿途从业者的所见所闻，把商品背后的产业链写实落细。"
+        )
+
+    if article_key == "multinational":
+        return (
+            "循着跨国企业的总部账簿、海外厂矿与跨海商路展开追访，"
+            "串起母国总号、驻外工场与目的商埠之间的资本与货物流转。"
+            "用调度往来、运费价税与各环节人物的所见所闻，把跨国实业网络写实落细。"
+        )
+
+    if article_key == "letters":
+        if s.get("letters_sail_only") or s.get("harbor_sail_only"):
+            return (
+                "循着帆船航程、海港商行与一封越洋家书的往返轨迹展开追访，"
+                "串起海外属地、通商码头与故乡门户之间的牵挂。"
+                "用风信船期、港埠见闻与书信字句，把隔海相望的异域日常与绵长乡愁写实落细。"
+            )
+        return (
+            "循着海运航程、商港码头与一封越洋家书的往返轨迹展开追访，"
+            "串起海外属地、口岸商行与故乡门户之间的牵挂。"
+            "用船期邮路、港埠见闻与书信字句，把隔海相望的异域日常与绵长乡愁写实落细。"
+        )
+
+    if article_key == "voting":
+        is_sp = bool(s.get("is_single_party"))
+        is_camp = bool(s.get("is_campaign_period"))
+        has_prog = bool(s.get("voting_has_law_progress"))
+        if is_sp:
+            extras = []
+            if is_camp:
+                extras.append("选期宣传氛围")
+            if has_prog:
+                extras.append("审议中的法案动向")
+            extra_s = ("、" + "与".join(extras)) if extras else ""
+            return (
+                f"围绕现行选制条文、选民名册核验、投票日票站秩序与基层组织动员{extra_s}展开现场采写，"
+                "近距离记录不同阶层居民的登记、投票与日常议论。"
+                "借一场投票日的台前幕后，呈现动员体制下的政治参与与基层实态。"
+            )
+        lead_c = (
+            "围绕选举法案推进、选民名册核验与投票日票站秩序"
+            if has_prog
+            else "围绕现行选制条文、选民名册核验与投票日票站秩序"
+        )
+        camp_c = "及各党助选活动" if is_camp else "及各方政治角力"
+        return (
+            f"{lead_c}{camp_c}展开现场采写，"
+            "近距离记录不同阶层选民的登记、排队与议论。"
+            "借一场具体投票的台前幕后，呈现选民门槛与代议政治的真实肌理。"
+        )
+
+    if article_key in _CRIME_ARTICLE_KEYS:
+        inv_body = "地方官署查办" if not s.get("has_police", True) else "警署侦办"
+        if section_key in ("victim", "perpetrator"):
+            return (
+                "贴近当事人的生活视野与亲历片段展开非虚构纪实，"
+                "详写案发前后的日常细节、现场所见与心理波动。"
+                "行文紧扣既定物证与时间线，在克制冷静的叙述中还原人物所见的一角。"
+            )
+        if not s.get("is_solved", True):
+            return (
+                f"按案发现场、物证流转、目击证词与{inv_body}的次序层层推进，"
+                "详写勘验记录、线索排查与各方陈述的吻合或出入。"
+                "全文紧贴卷宗脉络与悬案疑点，在克制冷静的叙述中还原未决谜案的全貌。"
+            )
+        return (
+            f"按案发现场、物证流转、目击证词、{inv_body}与法庭宣判的次序层层推进，"
+            "详写勘验记录、讯问细节与各方陈述的吻合或出入。"
+            "全文紧贴卷宗脉络与程序节点，在克制冷静的叙述中还原案件全貌。"
+        )
+
+    if article_key == "migration_change":
+        if section_key == "transformed":
+            return (
+                "聚焦本地行当更迭与从业者的生计转折，"
+                "细写人物离开旧业、跨入新工场或新职司后的手艺磨合与账本冷暖。"
+                "用每日工时、器具变换与家庭开销的起伏，勾勒产业变迁中普通人的谋生路径。"
+            )
+        if section_key == "assimilation":
+            if s.get("assim_homeland"):
+                pub_scene = "学堂公署见闻" if s.get("has_schools", True) else "官署街坊见闻"
+                return (
+                    "贴近世居本土族群的日常院落与街坊往来，"
+                    "细写其在礼俗仪节、日常语文与制度变迁中的切身调适与代际差异。"
+                    f"用家中称谓、节庆习俗与{pub_scene}，勾勒传统根脉与时代推力之间的真实张力。"
+                )
+            return (
+                "沿着异乡来客融入本地社会的日常轨迹展开采写，"
+                "细写其学讲新语、适应教俗与应对制度规章的具体过程。"
+                "用称谓变化、社区往来与两代人的生活差异，勾勒身份流变与文化融合的真实肌理。"
+            )
+        return (
+            "沿着迁徙者的出发故土、途中车船与落脚新坊一路跟访，"
+            "细写其改换生计、适应风土与租屋安家的具体过程。"
+            "用随身行囊、汇寄老家的字据与两代人的生活差异，勾勒新旧家园之间的过渡与融入。"
+        )
+
+    return style.MAGAZINE_VOICES.get(
+        MAGAZINE_VOICE_MAP.get(article_key, "service"),
+        style.MAGAZINE_VOICES["service"],
+    )
 
 
 def _crime_dynamic_clauses(section_key, s):
@@ -1356,7 +1969,10 @@ def _crime_dynamic_clauses(section_key, s):
             clauses.append("展开其别名、隐秘住所与双重身份的维持")
         clauses.append("笔墨聚焦案发前后的处境与心路，把庭审与判词留给后续司法章节")
     elif section_key in ("justice", "close"):
-        clauses.append("写案件进入法网后的侦办、缉捕与司法处置，结合现行警政、国内安全法、机构投入与刑法取向展开")
+        if not s.get("has_police", True):
+            clauses.append("写案件进入法网后地方官署与司法部门的查办、缉捕与处置，结合现行治安、国内安全法、机构投入与刑法取向展开")
+        else:
+            clauses.append("写案件进入法网后的侦办、缉捕与司法处置，结合现行警政、国内安全法、机构投入与刑法取向展开")
         if s["is_solved"]:
             clauses.append("完整落笔于破案经过与判词所记刑种、刑期或罚金")
         else:
@@ -1433,12 +2049,26 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
                 clauses.append(f"报道驻军所在地的恢复建设与地方民生，兼顾当地荒废或污染实况；基调为「{tone_name}」，{tone_desc}")
             elif base_focus:
                 clauses.append(base_focus)
-    elif article_key == "disease" and section_key == "aftermath":
-        clauses.append("以全国累计染病与病亡数目及最重疫区实况写清瘟疫代价，写遗属处境与官府善后得失")
-        if s["disease_ongoing"]:
-            clauses.append("落笔于疫势未息之下的警醒与来年忧思")
-        else:
-            clauses.append("落笔于疫潮渐退后的创痕、整顿与教训")
+    elif article_key == "disease":
+        if section_key == "healers":
+            if s.get("has_health", True):
+                med_venue = _DISEASE_HEALTH_VENUE_MAP.get(s.get("health_law"), "医疗机构")
+                clauses.append(f"结合本国现行卫生制度、{med_venue}运转实况、相关科技与疫区民众境遇，写医护诊治、民间偏方传闻与防疫求生的众生相")
+            else:
+                clauses.append("结合当前民间药铺、游医诊治、相关科技与疫区民众境遇，写官办卫生机构尚未设立时的街坊自救、民间偏方传闻与防疫求生众生相")
+        elif section_key == "households":
+            if base_focus:
+                clauses.append(base_focus)
+            if s.get("disease_has_new_spread"):
+                clauses.append("兼及新近波及州份初见疫讯时的警觉与应对")
+        elif section_key == "aftermath":
+            clauses.append("以全国累计染病与病亡数目及最重疫区实况写清瘟疫代价，写遗属处境与官府善后得失")
+            if s["disease_ongoing"]:
+                clauses.append("落笔于疫势未息之下的警醒与来年忧思")
+            else:
+                clauses.append("落笔于疫潮渐退后的创痕、整顿与教训")
+        elif base_focus:
+            clauses.append(base_focus)
     elif article_key == "court_household" and section_key == "decrees":
         if s["has_law_change"]:
             clauses.append("报道本年度新颁与废止法律、统治者活动及执政集团格局，写出庙堂决策如何落到民间")
@@ -1467,18 +2097,28 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
         if s.get("has_mv_govt_action"):
             clauses.append("结合当局对民间运动的扶持或弹压举措，写出庙堂应对与人心向背的深层张力")
     elif article_key == "price":
-        if base_focus:
-            clauses.append(base_focus)
-        if section_key == "household" and s["price_hit"]:
-            clauses.append("紧扣主妇按斤两升斗算账的日常，写出面对涨价物事时的放回与替代、刚性开销后的紧巴余钱")
-        elif section_key == "street" and s["has_street_voices"]:
-            clauses.append("以街面小铺掌柜眼中的客流赊账变化为晴雨表，交织普通劳工按实物斤两盘算工钱的市井对白，并带出街坊邻里互通有无的谋生韧性")
+        if section_key == "household" and s.get("price_is_slave"):
+            clauses.append("走进记者本次探访之州的一户劳役人家，紧扣主家配给口粮、衣食份例与日常劳作，写市价波动如何折算成口粮粗细与生存承压")
+        else:
+            if base_focus:
+                clauses.append(base_focus)
+            if section_key == "household" and s["price_hit"]:
+                clauses.append("紧扣主妇按斤两升斗算账的日常，写出面对涨价物事时的放回与替代、刚性开销后的紧巴余钱")
+            elif section_key == "street" and s["has_street_voices"]:
+                clauses.append("以街面小铺掌柜眼中的客流赊账变化为晴雨表，交织普通劳工按实物斤两盘算工钱的市井对白，并带出街坊邻里互通有无的谋生韧性")
     elif article_key == "turmoil":
         if base_focus:
             clauses.append(base_focus)
         if section_key == "lead":
             if s.get("has_violent_suppression"):
                 clauses.append("点明当地「暴力镇压」令下戒严肃杀、街头冲突死伤与平民死亡率攀升的压抑气象")
+            if s.get("turmoil_unincorporated"):
+                clauses.append("紧扣该州尚属未并入领地的治权现状，交代属地警备、驻军与本地社会旧俗之间的疏离张力")
+            if s.get("turmoil_has_barricades") and s.get("turmoil_activism_tier") == "violent":
+                _b_city = s.get("turmoil_city_name") or s.get("turmoil_state_name") or "当地城区"
+                clauses.append(f"带出{_b_city}街口初现当世材质街垒与戒严盘查的肃杀气息")
+            elif s.get("turmoil_activism_tier") == "simmering" and s.get("turmoil_has_obstinance"):
+                clauses.append("写出表面维持秩序之下抗税拖缴与消极抗拒持续积聚的暗涌气象")
         elif section_key == "movement":
             if s.get("has_mv_leader"):
                 clauses.append("勾勒具名运动代表人物的言谈风貌与号召力")
@@ -1488,6 +2128,11 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
                 clauses.append("写出官府对该运动的扶持或查禁举措与民间呼声之间的张力")
             if s.get("has_violent_suppression"):
                 clauses.append("写清该运动在军警武力清街、搜捕与流血伤亡重压下的抗争姿态与街头惊惧")
+            if s.get("turmoil_has_tech_tactics"):
+                clauses.append("紧扣材料所记当世民间联络与抗争组织形态，将传单揭帖、罢工或隐蔽串联细节落入现场")
+            if s.get("turmoil_has_guerrillas"):
+                _g_st = s.get("turmoil_state_name") or "当地"
+                clauses.append(f"顺势写清{_g_st}外围乡野与边地零星游击队袭扰补给线、依托地形与民间掩护周旋的态势")
             if s["turmoil_has_pop"]:
                 clauses.append("结合动乱州具体受访劳作者的境遇，写清生计挤压与身份际遇如何把普通人推向街头旗帜")
         elif section_key == "institutions":
@@ -1501,11 +2146,27 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
                     clauses.append("结合现行官僚体制、警务内务法度与当地基层经办人物，分清常规民政运转与治安处置两条线索，写出坐堂官吏或堂区人员在既定法度与民间积怨之间的周旋与吃紧")
                 else:
                     clauses.append("结合警务内务法度与当地基层经办人物，分清常规民政运转与治安处置两条线索，写出官署或堂区人员在现行法度与民间积怨之间的周旋与吃紧")
+            if s.get("turmoil_has_target_profile"):
+                clauses.append("明确写出当地执法主体重点盯防哪些群体，以及现行宗教、族群、结社与言论法度划出的执法边界")
+            if s.get("turmoil_has_tech_tactics"):
+                clauses.append("将材料所记当世通讯侦控、户籍档案与调兵装备具体化入官署布控与清场细节")
+            if s.get("turmoil_unincorporated"):
+                clauses.append("突出未并入属地由总督府警备、防区驻军与派驻特派员直接统辖的特殊治权格局")
+            if s.get("turmoil_has_obstinance"):
+                clauses.append("交代民间消极抗拒对当地征税、征兵、文化同化与官署日常政令推行的拖累")
         elif section_key == "clash":
             if s.get("has_violent_suppression"):
                 clauses.append("直面「暴力镇压」下的流血对峙、清街搜捕与死伤代价，交织街头抗争者、提心吊胆守着铺面的生意人以及在宵禁与枪声中求活的沉默家庭，沉着凝重地收束全篇")
             elif s["turmoil_has_pop"]:
                 clauses.append("交织街头抗争者、守着铺面叹息的生意人、心力交瘁只求温饱的沉默家庭，以及民间分化或邻里守望的复杂众生相")
+            if s.get("turmoil_has_barricades"):
+                _b_city = s.get("turmoil_city_name") or s.get("turmoil_state_name") or "当地城区"
+                clauses.append(f"将{_b_city}街面出现当世材质街垒的对峙场景落细入笔，写清街口阻滞、巡防清拆与人群进退")
+            if s.get("turmoil_has_guerrillas"):
+                _g_st = s.get("turmoil_state_name") or "当地"
+                clauses.append(f"将{_g_st}乡野边地零星游击队袭扰税卡与补给线的态势与城区局势遥相呼应")
+            if s.get("turmoil_activism_tier") == "simmering":
+                clauses.append("立足暗流潜伏与消极抗拒格局，以坊间怠工、抗税、匿名揭帖与沉默家庭夜谈沉着收束")
     elif article_key == "migration_change":
         if base_focus:
             clauses.append(base_focus)
@@ -1527,7 +2188,10 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
                 clauses.append("写出旧行当变动后的体面收缩、重新算计柴米与咬牙立身的韧性")
         elif section_key == "assimilation":
             if s.get("assim_has_law"):
-                clauses.append("紧扣现行公民权、政教与教育法度及学堂投入，写出政策与学校如何重塑当事人的信仰、语言与日常称谓")
+                if s.get("has_schools", True):
+                    clauses.append("紧扣现行公民权、政教与教育法度及学堂投入，写出政策与学校如何重塑当事人的信仰、语言与日常称谓")
+                else:
+                    clauses.append("紧扣现行公民权与政教法度，写出制度规章与日常往来如何重塑当事人的信仰、语言与日常称谓")
             if s.get("assim_homeland"):
                 clauses.append("细写世居本土族群在强势文化与制度推力下面对母语、礼俗与旧信仰的抉择与张力")
         elif section_key == "newhome":
@@ -1541,9 +2205,15 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
         if section_key == "lead":
             clauses.append("援引现行宪法选举条文中的法定年入、税额或职业标准，以及籍贯血统、宗教礼仪、品行记录与被选举权规定，写清制度框架下谁有选票、谁可参选")
             if s.get("has_election_parties"):
-                clauses.append("紧扣议院格局、执政联盟与在野党的得票及势头，写清制度框架下谁在掌舵、谁在争席")
+                if s.get("is_single_party"):
+                    clauses.append("紧扣唯一合法执政党的提名格局、基层组织与得票概况，写清一党体制下的代议架构")
+                else:
+                    clauses.append("紧扣议院格局、执政联盟与在野党的得票及势头，写清制度框架下谁在掌舵、谁在争席")
             if s.get("is_campaign_period"):
-                clauses.append("带出大选竞选期铺开时的演说、传单与街头议论氛围")
+                if s.get("is_single_party"):
+                    clauses.append("带出选期铺开时的动员集会、标语宣传与街头议论氛围")
+                else:
+                    clauses.append("带出大选竞选期铺开时的演说、传单与街头议论氛围")
         elif section_key == "gate":
             clauses.append("依据当地合格选民占比、法定门槛条件与各族群或教派的政治话语权落差，写清纸面法条与基层现实之间的层次")
         elif section_key == "ballot":
@@ -1559,10 +2229,12 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
             else:
                 clauses.append("以分属执政阵营与在野阵营的两位同州选民展开投票日对照，结合各自的职业处境、政党支持与切身议题写出交锋")
         elif section_key == "future":
-            if s.get("voting_has_leader"):
-                clauses.append("锚定同一州份与下届大选时点，结合具名运动领袖的号召、正在推进的法案阶段以及各党势头消长，写出选举权与代议格局的来年动向")
+            lead_part = "结合具名运动领袖的号召" if s.get("voting_has_leader") else "结合当前政治运动呼声"
+            law_part = "、正在推进的法案进程" if s.get("voting_has_law_progress") else ""
+            if s.get("is_single_party"):
+                clauses.append(f"锚定同一州份与下届选期时点，{lead_part}{law_part}与执政党基层动员态势，写出体制延续与基层民意的来年走向")
             else:
-                clauses.append("锚定同一州份与下届大选时点，结合政治运动呼声、正在推进的法案进程与党派势头消长，写出代议格局的来年动向")
+                clauses.append(f"锚定同一州份与下届大选时点，{lead_part}{law_part}与各党势头消长，写出选举权与代议格局的来年动向")
     elif article_key == "service":
         has_h = s.get("service_has_health", True)
         has_s = s.get("service_has_schools", True)
@@ -1582,6 +2254,8 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
         elif section_key == "grassroots":
             if not has_h and has_s:
                 focus = "以记者本次探访之州下层民众的一日行止为主线，写国家学务、福利与公署服务落入日常时的具体体验，以及生病时赴药铺善堂自理的冷暖"
+            elif has_h and not has_s:
+                focus = "以记者本次探访之州下层民众的一日行止为主线，写医护诊治、福利与公署服务落入日常时的具体体验，以及民间私塾或作坊带徒的冷暖"
             elif not has_h and not has_s:
                 focus = "以记者本次探访之州下层民众的一日行止为主线，写地方公署与民间私塾、药铺善堂、宗族互助织成的日常冷暖"
         if focus:
@@ -1617,16 +2291,7 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
     kind = "lead" if s["is_lead"] else "section"
     tier = s["density_tier"]
     (lo, hi), length_guide = MAGAZINE_LENGTH_GUIDES[kind][tier]
-    voice_guide = style.MAGAZINE_VOICES.get(
-        s["voice_key"], style.MAGAZINE_VOICES["social_chronicle"]
-    )
-    if s.get("harbor_sail_only"):
-        voice_guide = voice_guide.replace(
-            "循着铁道线路、货轮航程、商行账簿或一封越洋家书的流转轨迹展开追访",
-            "循着帆船航程、商行账簿与越洋家书的流转轨迹展开追访",
-        )
-    if article_key == "service" and not s.get("service_has_health", True):
-        voice_guide = voice_guide.replace("公立学堂与医局", "学堂与地方公署")
+    voice_guide = compose_magazine_voice(article_key, section_key, s)
 
     if s["is_lead"]:
         bridge_guide = "作为本篇开篇，立起全篇核心人物、主线物事与现场气息。"
@@ -1719,11 +2384,33 @@ def compose_newspaper_system_prompt(
         voice = _SOURCE_ATTR_SENTENCE_RE.sub("", voice)
 
     parts = [voice] if voice else []
+    sig = signals or {}
     mat_guide = style.SECTION_MATERIAL_GUIDES.get(key) or style.MATERIAL_HEAD
     if key == "headline" and (st or {}).get("use_ganzhi"):
         gz = (st or {}).get("ganzhi") or ""
         yr_tag = f"干支岁次（{gz}年）" if gz else "干支岁次"
         mat_guide = mat_guide.replace("公历年份", yr_tag)
+    elif key == "politics":
+        upper_name = sig.get("upper_chamber") or "上院"
+        pol_items = ["国体架构", f"{upper_name}席位消长"]
+        if sig.get("has_elections") and not sig.get("is_single_party"):
+            pol_items.append("各党派与利益团体的博弈")
+        else:
+            pol_items.append("利益团体的势力消长")
+        if sig.get("has_law_activity"):
+            pol_items.append("新颁法令")
+        pol_items.append("元首动态")
+        mat_guide = f"采写守则：政局栏围绕{'、'.join(pol_items)}落笔，交代各方角力的实在线索。"
+    elif key == "society" and sig.get("has_migration"):
+        mat_guide = (
+            "采写守则：社会民生栏由族群构成、教派风俗、识字进退与人口流徙切入，"
+            "借坊间日常与公共生活写出各地民情冷暖。"
+        )
+    elif key == "epidemic" and sig.get("has_health"):
+        mat_guide = (
+            "采写守则：疫情栏写清疫病名目、传染路径、染病与病亡数目，"
+            "以及官府检疫举措、医局救治和街坊自保的实况。"
+        )
     if mat_guide:
         parts.append(mat_guide)
 

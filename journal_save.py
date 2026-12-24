@@ -11705,10 +11705,75 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
     state_ids = _pool_state_ids(snap)
     pops = ctx.player_pops(state_ids)
     laws = query_laws(melted, cid)
-    incorp = (ctx.state_object(sid) or {}).get("incorporation")
+    import turmoil_engine as _te
+    sobj = ctx.state_object(sid) or {}
+    incorp = sobj.get("incorporation")
     st_incorp = (incorp is None or incorp >= 1)
-    enforcer = _suppression_enforcer(laws, st_incorp)
     admin_key = _admin_cover(melted, ctx, snap, cid, state_ids)["band"][0]
+    st_pops = {pid: obj for pid, obj in pops.items()
+               if obj.get("location") == sid} or pops
+    try:
+        _b_by_st, _b_types, _b_objs = ctx.buildings_index([sid])
+        _st_buildings = [
+            _b_objs[bid] for bid in (_b_by_st.get(sid) or []) if bid in _b_objs
+        ]
+    except Exception:
+        _st_buildings = []
+    _tm_hub_city = _hub_name_for(sobj, "city") or _hub_name_for(sobj, "port")
+    _tm_state_obj = dict(st)
+    _tm_state_obj.update({
+        "id": sid,
+        "name": state_zh,
+        "region": sobj.get("region") or st.get("region"),
+        "incorporation": incorp if incorp is not None else st.get("incorporation"),
+        "incorporated": st_incorp,
+        "naming_data": sobj.get("naming_data") or {},
+    })
+    if _tm_hub_city:
+        _tm_state_obj["city_name"] = _tm_hub_city
+    _st_soc = (snap.get("state_social") or {}).get(str(sid)) or {}
+    if isinstance(_st_soc.get("literacy"), (int, float)):
+        _tm_state_obj["literacy"] = _st_soc["literacy"]
+
+    def _tm_loc_fn(key):
+        if isinstance(key, str) and key.startswith("culture:"):
+            try:
+                return culture_id_to_name(int(key.split(":", 1)[1]))
+            except (TypeError, ValueError):
+                return None
+        return loc.get(key)
+
+    _st_obs = (snap.get("state_obstinance") or {}).get(str(sid))
+    _obs_pct = float(_st_obs.get("pct") or 0.0) if isinstance(_st_obs, dict) else 0.0
+    mov_info = {mv.get("id"): mv for mv in (snap.get("political_movements") or [])}
+    _mv_sel = _te.select_turmoil_movements(
+        st_pops, mov_info, state_obstinance_entry=_st_obs, state_id=sid
+    )
+    top = _mv_sel.get("primary")
+    secondary_mv = _mv_sel.get("secondary")
+    demo = _te.build_turmoil_demographic_profile(
+        st_pops,
+        _tm_state_obj,
+        buildings=_st_buildings,
+        state_facts=snap.get("state_facts"),
+        loc_fn=_tm_loc_fn,
+    )
+    insts = _country_institution_levels(melted, cid) or {}
+    app = _te.build_turmoil_apparatus_facts(
+        laws, insts, demo, primary_mv=top, has_suppression=has_supp
+    )
+    enforcer = app.get("enforcer") or _suppression_enforcer(laws, st_incorp)
+    tech_keys = snap.get("tech_keys") or ctx.technologies(cid) or []
+    tac = _te.build_turmoil_tactics_facts(
+        tech_keys,
+        laws,
+        demo,
+        primary_mv=top,
+        has_suppression=has_supp,
+        obstinance_pct=_obs_pct,
+        rad_pct=pct,
+    )
+
     lead = [
         f"记者本次探访{state_zh}（激进派占比约{pct:.1f}%，"
         f"州总人口约{format(int(round(tot)), ',')}人，"
@@ -11726,19 +11791,21 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
         lead.append(f"阶层构成：下层约{format(int(round(lower)), ',')}人、"
                     f"中层约{format(int(round(middle or 0)), ',')}人、"
                     f"上层约{format(int(round(upper or 0)), ',')}人。")
+    if demo.get("city_name") and demo.get("city_name") != state_zh:
+        lead.append(f"当地核心城邑：{demo['city_name']}。")
+    if demo.get("demographic_summary"):
+        lead.append(f"激进群体与驻防画像：{demo['demographic_summary']}")
     if has_supp:
         lead.append(
             f"当地现行弹压态势：官府在{state_zh}施行「暴力镇压」，{enforcer}严密戒严并武力驱散抗议人群，"
             "街头流血冲突频发，当地平民死伤与死亡率明显攀升。"
         )
-    mov_info = {mv.get("id"): mv for mv in (snap.get("political_movements") or [])}
-    top = _state_top_movement(pops, sid, mov_info)
     movement_lines = []
     if top:
         import movement_slogans as _ms
         _new_tag = _ms.describe_movement_new_tag(top)
         movement_lines.append(
-            f"该州支持度最高的政治运动：{_movement_phrase(top)}"
+            f"该州主导动乱的政治运动：{_movement_phrase(top)}"
             + (f"（{_new_tag}）" if _new_tag else "") + "。")
         if top.get("activism"):
             movement_lines.append(
@@ -11777,6 +11844,15 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
             movement_lines.append(_sl)
     else:
         movement_lines.append("（该州当前暂无显著政治运动。）")
+    if secondary_mv and (not top or secondary_mv.get("id") != top.get("id")):
+        _sec_act = secondary_mv.get("activism") or "消极"
+        movement_lines.append(
+            f"当地次要背景运动：{_movement_phrase(secondary_mv)}（当前处于「{_sec_act}」状态）。"
+        )
+    if tac.get("counter_text"):
+        movement_lines.append(f"【当世民间动员与抗争形态】{tac['counter_text']}")
+    if tac.get("has_guerrillas") and tac.get("guerrilla_text"):
+        movement_lines.append(f"【外围游击动向】{tac['guerrilla_text']}")
     if has_supp:
         movement_lines.append(
             f"暴力镇压下的运动处境：官府在{state_zh}施行「暴力镇压」，{enforcer}强力清街、搜捕集会并施以武力驱散，"
@@ -11788,24 +11864,22 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
             f"【当地暴力镇压实况】官府在{state_zh}施行「暴力镇压」，{enforcer}奉命以强硬武力驱散聚众、"
             "封锁街口、破门搜捕并严惩反抗，动乱引发的商税停滞虽被强行压低，代价却是街头流血不止、当地平民死亡率明显攀升。"
         )
+    if app.get("text"):
+        law_lines.append("【治理体系与重点盯防群体】\n" + app["text"])
+    if tac.get("suppression_text"):
+        law_lines.append(f"【当世警政侦控与弹压手段】{tac['suppression_text']}")
     grp_lines = _law_guide.render_law_group_lines(
         laws, ("citizenship", "church", "speech"), prefix="", loc=loc, ctx=snap)
     law_lines.extend(grp_lines)
     _tm_bur = _law_guide.render_bureaucracy_card(laws, mode="compact", loc=loc)
     if _tm_bur:
         law_lines.append(_tm_bur + "。")
-    insts = _country_institution_levels(melted, cid) or {}
     for ik in ("institution_police", "institution_home_affairs"):
         lk = _law_guide.find_active_law(laws, ik)
         law_lines.append(_law_guide.render_institution_card(
             ik, lk, insts.get(ik, 0), incorporated=st_incorp, compact=True,
             include_level=(not has_supp if ik == "institution_police" else True),
             loc=loc, ctx=snap) + "。")
-    if incorp is not None and incorp < 1:
-        law_lines.append(
-            f"该州尚未完全并入本土（并入进度约{round(incorp * 100)}%），"
-            "本土常设警政与内务体系尚未铺开，当地治安与防务由总督府警备、防区驻军及属地官署直接统辖。"
-        )
     if admin_key in ("admin_none", "admin_local", "admin_strained"):
         if has_supp:
             law_lines.append(
@@ -11832,14 +11906,13 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
             {"state_decrees": _tm_decs}, label="该州现行治安与治理法令", ctx=snap)
         if _tm_dl:
             law_lines.append(_tm_dl.lstrip("- ").rstrip("。") + "。")
-    _st_obs = (snap.get("state_obstinance") or {}).get(str(sid))
-    if isinstance(_st_obs, dict) and (_st_obs.get("pct") or 0) >= 10.0:
+    if isinstance(_st_obs, dict) and _obs_pct >= 10.0:
         _obs_mvs = [m for m in (_st_obs.get("movements") or []) if m]
         _obs_src = f"受{'、'.join(_obs_mvs[:2])}影响，" if _obs_mvs else ""
-        law_lines.append(f"当地{_obs_src}存在明显的消极抗拒，征税、征兵、文化同化与官署政令推行均受拖累。")
+        law_lines.append(
+            f"当地{_obs_src}存在明显的消极抗拒（约{_obs_pct:.1f}%），征税、征兵、文化同化与官署政令推行均受拖累。"
+        )
     unit = currency_unit(country_obj=country)
-    st_pops = {pid: obj for pid, obj in pops.items()
-               if obj.get("location") == sid} or pops
     # 1) movement 节：优先挑激进/下层劳作者作为运动支持者样本
     mov_cand = [
         (pid, obj) for pid, obj in sorted(st_pops.items())
@@ -11893,7 +11966,7 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
         )
         if _iblk:
             law_lines.append(_iblk)
-    # 3) clash 节：补当地铺户 + 困顿下层家庭双声部切片
+    # 3) clash 节：补当地铺户 + 困顿下层家庭双声部切片 + 街垒/后期游击/潜伏暗流实景
     clash_lines = [
         f"政府立场素材：本刊按现行{snap.get('govt_zh') or '未知'}政体"
         f"与言论法报道；该州激进派占比约{pct:.1f}%，"
@@ -11903,6 +11976,19 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
         clash_lines.append(
             f"暴力镇压现场态势：{enforcer}正按「暴力镇压」令强力清拆街垒、荷枪持械驱散人群并破门拿人，"
             "街头流血伤亡与平民丧葬渐多，铺户与寻常家庭在宵禁、盘查与死伤阴影下胆战心惊。"
+        )
+    if tac.get("has_barricades") and tac.get("barricade_text"):
+        clash_lines.append(f"【城市街垒实景】{tac['barricade_text']}")
+    if tac.get("has_guerrillas") and tac.get("guerrilla_text"):
+        clash_lines.append(f"【边地游击态势】{tac['guerrilla_text']}")
+    if tac.get("activism_tier") == "simmering":
+        for _fp in (tac.get("field_phenomena") or []):
+            if "暗流潜伏" in _fp:
+                clash_lines.append(f"【高压暗流与消极抗拒】{_fp}")
+                break
+    elif _obs_pct >= 15.0 and not has_supp:
+        clash_lines.append(
+            f"【消极抗拒实况】{state_zh}民间消极抗拒面达{_obs_pct:.1f}%，抗税拖缴与软性抵制遍及坊巷乡里。"
         )
     shop_cand = [
         (pid, obj) for pid, obj in sorted(st_pops.items())
@@ -11944,15 +12030,38 @@ def _pool_turmoil_data(melted, snap, ctx, rnd, country, cid, data):
                               female_pct=women_law_female_pct(snap.get("women_law")))
     if _blk:
         clash_lines.append(_blk)
-    _fl = _pool_flavor_lines(melted, ctx, snap, country, None, pops, None, [sid])
-    return {"sections": {
-        "lead": "\n".join(lead),
-        "movement": "\n".join(movement_lines),
-        "institutions": "\n".join(law_lines),
-        "clash": "\n".join(clash_lines),
-    }, "state_flavor": {
-        "lead": _fl,
-    }, "state_id": sid, "turmoil_pct": round(pct, 1), "has_suppression": has_supp}
+    _fl = [
+        ln for ln in _pool_flavor_lines(melted, ctx, snap, country, None, pops, None, [sid])
+        if "政情：激进派占比" not in ln
+    ]
+    return {
+        "sections": {
+            "lead": "\n".join(lead),
+            "movement": "\n".join(movement_lines),
+            "institutions": "\n".join(law_lines),
+            "clash": "\n".join(clash_lines),
+        },
+        "state_flavor": {
+            "lead": _fl,
+        },
+        "state_id": sid,
+        "state_name": state_zh,
+        "city_name": demo.get("city_name") or state_zh,
+        "turmoil_pct": round(pct, 1),
+        "has_suppression": has_supp,
+        "unincorporated": not st_incorp,
+        "has_obstinance": _obs_pct >= 10.0,
+        "obstinance_pct": round(_obs_pct, 1),
+        "activism_tier": tac.get("activism_tier") or "protest",
+        "era_tier": tac.get("era_tier") or "industrial",
+        "arena": demo.get("arena") or "agrarian",
+        "has_target_profile": bool(app.get("target_groups")),
+        "has_tech_tactics": bool(tac.get("suppression_text") or tac.get("counter_text")),
+        "has_barricades": bool(tac.get("has_barricades")),
+        "has_guerrillas": bool(tac.get("has_guerrillas")),
+        "speech_law": app.get("speech_law") or "",
+        "primary_movement_name": (top or {}).get("name") or "",
+    }
 
 
 def _pool_shelf_hub_zh(tsid, ctx):
@@ -12518,7 +12627,10 @@ def _pool_service_data(melted, snap, ctx, rnd, country, cid, data):
     _srv_off = _journal.official_languages_from_cultures(snap.get("cultures") or [])
     _srv_off_zh = "、".join(x["zh"] for x in _srv_off if x.get("zh"))
     if _srv_off_zh:
-        classroom.append(f"学堂与公署通行官方语言：{_srv_off_zh}。")
+        if has_schools:
+            classroom.append(f"学堂与公署通行官方语言：{_srv_off_zh}。")
+        else:
+            classroom.append(f"官署文书通行官方语言：{_srv_off_zh}。")
     gov_wf = (sobj or {}).get("pop_statistics") or {}
     g = gov_wf.get("population_government_workforce")
     if g is not None:
@@ -12541,7 +12653,12 @@ def _pool_service_data(melted, snap, ctx, rnd, country, cid, data):
                                 n=max(1, 2 - len(staff)), rnd=rnd))
     staff = (staff + _more)[:2]
     if staff:
-        classroom.append(f"当地基层公职与教员（体制代表身份：{_b_role_label}）：")
+        _staff_hdr = (
+            f"当地基层公职与教员（体制代表身份：{_b_role_label}）："
+            if has_schools
+            else f"当地基层公职人员（体制代表身份：{_b_role_label}）："
+        )
+        classroom.append(_staff_hdr)
         for pid, o in staff:
             classroom.append("- " + _pool_pop_text(pid, o, ctx, loc,
                                                    unit=unit, snap=snap))
@@ -12621,6 +12738,8 @@ def _pool_service_data(melted, snap, ctx, rnd, country, cid, data):
         section_titles["classroom"] = "诊室与公署"
     elif not has_health and not has_schools:
         section_titles["classroom"] = "官署与巷陌"
+    if not has_schools:
+        section_titles["lights"] = "灯火与民心"
     _fl = _pool_flavor_lines(melted, ctx, snap, country, None, pops, None, [sid])
     return {"sections": {
         "lead": "\n".join(lead),
@@ -13729,10 +13848,11 @@ def _pool_price_data(melted, snap, ctx, rnd, country, cid, data):
             household.append(_lab)
         hh_ck = (culture_id_to_key(o.get("culture"))
                  if o.get("culture") is not None else None)
+        _hh_role_slot = f"受访{_hh_role}家眷" if _hh_is_slave else "受访主妇"
         _blk = person_names_block(f"{snap.get('year')}|{cid}|price",
-                                  [("受访主妇", hh_ck)],
+                                  [(_hh_role_slot, hh_ck)],
                                   female_pct=women_law_female_pct(snap.get("women_law")),
-                                  genders={"受访主妇": "female"})
+                                  genders={_hh_role_slot: "female"})
         if _blk:
             household.append(_blk)
         # 消费画像: pop_needs 一律按「被抽中 pop 实际所在州」取 (2026-08-27 修复:
@@ -13905,7 +14025,7 @@ def _pool_price_data(melted, snap, ctx, rnd, country, cid, data):
         "household": "\n".join(household),
         "market": "\n".join(market),
         "street": "\n".join(street),
-    }, "state_flavor": {
+    }, "is_slave": _hh_is_slave, "state_flavor": {
         "lead": _fl,
     }}
 
@@ -20468,6 +20588,7 @@ def build_magazine_data(melted, snap, folder, year, ctx=None,
     data["cabinet"] = [g for g in igs if g.get("in_government")]
     ri = snap.get("ruler_info") or {}
     data["ruler"] = {
+        "id": ri.get("id") if ri.get("id") is not None else snap.get("ruler_id"),
         "name": ri.get("display_name") or ri.get("name"),
         "full_name": ri.get("name"),
         "regnal": ri.get("regnal"),
@@ -21630,6 +21751,40 @@ def _pick_visit_pop(snap, capital_id, pops_index=None):
     return candidates[0]
 
 
+def _is_same_as_ruler(cand_id, cand_name, snap, ruler_display=None):
+    """判定某位政坛/商界人物是否即当前国家元首本人 (ID 与姓名双重校验，兼容带头衔与无头衔写法)。"""
+    snap = snap or {}
+    ri = snap.get("ruler_info") or {}
+    ruler_ids = {
+        str(x).strip()
+        for x in (snap.get("ruler_id"), ri.get("id"))
+        if x is not None and str(x).strip()
+    }
+    if cand_id is not None and str(cand_id).strip() in ruler_ids:
+        return True
+    cn = str(cand_name or "").strip()
+    if not cn:
+        return False
+    title = str(ri.get("title") or "").strip()
+    rnames = set()
+    for raw in (ri.get("name"), ri.get("display_name"), snap.get("ruler"),
+                snap.get("ruler_name"), ruler_display):
+        s = str(raw or "").strip()
+        if not s:
+            continue
+        rnames.add(s)
+        if title and s.startswith(title) and len(s) > len(title):
+            rnames.add(s[len(title):].strip())
+    if title and ri.get("name"):
+        rnames.add(title + str(ri["name"]).strip())
+    if title and ri.get("display_name"):
+        rnames.add(title + str(ri["display_name"]).strip())
+    cand_variants = {cn}
+    if title and cn.startswith(title) and len(cn) > len(title):
+        cand_variants.add(cn[len(title):].strip())
+    return bool(cand_variants & rnames)
+
+
 def _assemble_ruler_activity(melted, snap, country_id, buildings_index=None,
                              building_type_map=None, visit_pop_obj=None,
                              building_objs=None, workforce_map=None,
@@ -21806,18 +21961,19 @@ def _assemble_ruler_activity(melted, snap, country_id, buildings_index=None,
                 return f"{ruler}视察了位于{where}的{nm}，垂询学术风气与新式工艺研究", kind, None
 
         elif kind == "meet_tycoon":
-            ruler_cid = snap.get("ruler_id")
             cdb = companies_db if companies_db is not None else _companies_database(melted)
             tycoons = []
             for _cid2, _cobj in (cdb or {}).items():
                 if _cobj.get("country") != country_id:
                     continue
                 ceo_id = _cobj.get("ceo")
-                if not isinstance(ceo_id, int) or ceo_id == ruler_cid:
+                if not isinstance(ceo_id, int):
                     continue
                 cn = _company_display_name(_cobj, loc)
                 ch = (chars or {}).get(ceo_id)
                 ceo_nm = (ch or {}).get("name")
+                if _is_same_as_ruler(ceo_id, ceo_nm, snap, ruler_display=ruler):
+                    continue
                 if cn and cn != "未知公司" and ceo_nm:
                     tycoons.append((cn, ceo_nm))
             if tycoons:
@@ -21826,8 +21982,14 @@ def _assemble_ruler_activity(melted, snap, country_id, buildings_index=None,
                 return f"{ruler}在{where}召见{cn}总裁{ceo_nm}，垂询公司产销与实业筹资近况", kind, None
 
         elif kind == "cabinet_meeting":
-            leaders = [g.get("leader_name") for g in igs
-                       if g.get("in_government") and g.get("leader_name")]
+            leaders = [
+                g.get("leader_name") for g in igs
+                if g.get("in_government") and g.get("leader_name")
+                and not _is_same_as_ruler(
+                    g.get("leader_id"), g.get("leader_name"), snap, ruler_display=ruler
+                )
+            ]
+            leaders = list(dict.fromkeys(leaders))
             where = capital or "宫中"
             lip = snap.get("laws_in_progress") or []
             law_topic = ""
@@ -21840,10 +22002,9 @@ def _assemble_ruler_activity(melted, snap, country_id, buildings_index=None,
                 except Exception:
                     pass
             if leaders:
-                names = "、".join(list(dict.fromkeys(leaders))[:3])
+                names = "、".join(leaders[:3])
                 return f"{ruler}在{where}召集内阁会议，与{names}等{law_topic}共商国是", kind, None
-            if capital:
-                return f"{ruler}在{capital}召集内阁会议，与各部大臣{law_topic}共商国是", kind, None
+            return f"{ruler}在{where}召集内阁会议，与各部大臣{law_topic}共商国是", kind, None
 
         elif kind == "visit_pop":
             if not visit_pop_obj:
@@ -22336,6 +22497,8 @@ def build_journal_data(snap):
     data["election"] = snap.get("election")
     data["political_movements"] = snap.get("political_movements") or []
     data["state_obstinance"] = snap.get("state_obstinance") or {}
+    data["state_social"] = snap.get("state_social") or {}
+    data["state_facts"] = snap.get("state_facts") or {}
     data["states"] = snap.get("states") or []
     data["state_decrees"] = snap.get("state_decrees") or []
     _sf_map = snap.get("state_facts") or {}

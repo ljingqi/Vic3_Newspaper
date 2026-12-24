@@ -2457,14 +2457,45 @@ def volume_sections_block(camp, period):
         blocks.append(f"【技术演进】\n{tech}")
     if world:
         blocks.append(f"【同期世界】\n{world}")
+    ys_p = [y for y in camp["years"] if period["start"] <= y <= period["end"]]
+    voting_laws = {
+        "law_landed_voting", "law_wealth_voting", "law_census_voting",
+        "law_universal_suffrage", "law_labour_suffrage", "law_single_party_state",
+    }
+    has_elections = bool(has_election) or any(
+        bool((camp["facts"][y].get("laws") or set()) & voting_laws)
+        for y in ys_p
+    )
+    has_stock_market = any(
+        k in finance for k in ("证券市场：", "代表上市企业：", "龙头实业更迭：")
+    )
+    has_inflation_gdp = ("扣除通胀实际产出" in finance)
+    has_urban = ("核心城市带：" in regions)
+    has_rail = ("铁路通达" in regions)
+    has_tram = ("有轨电车" in regions)
+    has_rail_or_tram = ("交通市政：" in regions) or has_rail or has_tram
+    has_pollution = ("工业烟尘重镇：" in regions)
+    has_decrees = ("地方重点政令：" in regions)
+    has_gp_rank = ("国际位次：" in diplomacy)
+    has_pacts = ("外交阵线：" in diplomacy)
+    has_subjects = ("期末附属国" in diplomacy)
+
     parts = {
         "indicators": indicators, "turning": turning,
         "politics": politics, "has_election": has_election,
+        "has_elections": has_elections,
         "has_movement_crisis": has_movement_crisis,
         "fiscal": fiscal, "finance": finance, "has_bankruptcy": has_bankruptcy,
+        "has_stock_market": has_stock_market,
+        "has_inflation_gdp": has_inflation_gdp,
         "trade": trade, "ledger": ledger, "ledger_count": len(ledger_list),
-        "wars": wars, "diplomacy": diplomacy, "laws": laws,
+        "wars": wars, "diplomacy": diplomacy,
+        "has_gp_rank": has_gp_rank, "has_pacts": has_pacts, "has_subjects": has_subjects,
+        "laws": laws,
         "society": society, "regions": regions, "has_minor_laws": has_minor_laws,
+        "has_urban": has_urban, "has_rail": has_rail, "has_tram": has_tram,
+        "has_rail_or_tram": has_rail_or_tram,
+        "has_pollution": has_pollution, "has_decrees": has_decrees,
         "tech": tech, "world": world,
     }
     return "\n\n".join(blocks), parts
@@ -4306,11 +4337,23 @@ def build_materials(camp, periods):
             end_name=end_name,
             has_politics=bool(parts.get("politics")),
             has_election=bool(parts.get("has_election")),
+            has_elections=bool(parts.get("has_elections")),
             has_movement_crisis=bool(parts.get("has_movement_crisis")),
             has_bankruptcy=bool(parts.get("has_bankruptcy")),
             has_finance=bool(parts.get("finance")),
+            has_stock_market=bool(parts.get("has_stock_market")),
+            has_inflation_gdp=bool(parts.get("has_inflation_gdp")),
             has_diplomacy=bool(parts.get("diplomacy")),
+            has_gp_rank=bool(parts.get("has_gp_rank")),
+            has_pacts=bool(parts.get("has_pacts")),
+            has_subjects=bool(parts.get("has_subjects")),
             has_regions=bool(parts.get("regions")),
+            has_urban=bool(parts.get("has_urban")),
+            has_rail_or_tram=bool(parts.get("has_rail_or_tram")),
+            has_rail=bool(parts.get("has_rail")),
+            has_tram=bool(parts.get("has_tram")),
+            has_pollution=bool(parts.get("has_pollution")),
+            has_decrees=bool(parts.get("has_decrees")),
             has_minor_laws=bool(parts.get("has_minor_laws")),
         )
         brief = PE.compose_epilogue_volume_brief(sig)
