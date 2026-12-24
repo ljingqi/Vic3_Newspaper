@@ -1988,8 +1988,9 @@ def _collect_movie_studio_data(base_dir, folder):
 
 
 def _collect_crime_game_data(base_dir, folder):
-    """汇总互动罪案侦审小游戏数据：各年已落盘的多案卷宗包（编译态）+ 已审结记录。"""
+    """汇总互动罪案侦审小游戏数据：v2 多案卷宗包（编译态）+ v2 已审结记录 + 旧版卷宗年份告警。"""
     port = 18360
+    cfg = {}
     try:
         with open(os.path.join(SCRIPT_DIR, "config.json"), encoding="utf-8") as f:
             cfg = json.load(f)
@@ -1999,37 +2000,57 @@ def _collect_crime_game_data(base_dir, folder):
     data_dir = os.path.join(base_dir, "data")
     years_map = {}
     records_map = {}
+    stale_years = []
+    base_ret = {"folder": folder, "server_port": port, "protocol": 2,
+                "years": years_map, "records": records_map, "stale_years": stale_years}
     if not os.path.isdir(data_dir):
-        return {"folder": folder, "server_port": port, "years": years_map, "records": records_map}
+        return base_ret
     try:
         import crime_game as CG
     except Exception:
-        return {"folder": folder, "server_port": port, "years": years_map, "records": records_map}
+        return base_ret
     for fn in sorted(os.listdir(data_dir)):
         m = re.fullmatch(r"crime_case_(\d{4})\.json", fn)
         if not m:
             continue
-        yr = m.group(1)
+        yr = int(m.group(1))
         try:
             with open(os.path.join(data_dir, fn), encoding="utf-8") as f:
                 raw_b = json.load(f)
-            comp = CG.compile_bundle(raw_b)
+            cases = raw_b.get("cases") or []
+            is_v2 = raw_b.get("version") == 2 and bool(cases) and all(
+                isinstance(c, dict) and c.get("law_context") for c in cases
+            )
+            if not is_v2:
+                stale_years.append(yr)
+                try:
+                    import journal
+                    journal.log(f"[htmlview] {folder} {yr} 年罪案卷宗包为旧版或缺法律上下文，请在游戏内重新生成该年卷宗以启用 v2 侦审玩法")
+                except Exception:
+                    pass
+                continue
+            import copy as _copy
+            enriched = _copy.deepcopy(raw_b)
+            for c in enriched["cases"]:
+                CG.ensure_case_law_context(c, base_dir=base_dir, year=yr, cfg=cfg)
+            comp = CG.compile_bundle(enriched, cfg=cfg)
             if comp:
-                years_map[yr] = comp
-        except Exception:
+                years_map[str(yr)] = comp
+        except Exception as e:
+            stale_years.append(yr)
+            try:
+                import journal
+                journal.log(f"[htmlview] {folder} {yr} 年罪案卷宗包编译失败（已跳过）：{e}")
+            except Exception:
+                pass
             continue
         try:
-            recs = CG.load_game_records(base_dir, int(yr))
+            recs = CG.load_game_records(base_dir, yr)
             if recs:
-                records_map[yr] = CG.publicize_records(recs)
+                records_map[str(yr)] = CG.publicize_records(recs)
         except Exception:
             pass
-    return {
-        "folder": folder,
-        "server_port": port,
-        "years": years_map,
-        "records": records_map,
-    }
+    return base_ret
 
 
 def _collect_constitution_data(base_dir):
@@ -3456,7 +3477,8 @@ _ANTHOLOGY_MAG_H3_SIGNATURES = {
     "price": ("货架上的价签", "餐桌上的账本", "市场的涨落", "街市与生计"),
     "letters": ("海外的来信", "港口的抵达", "海外的日子", "故乡的回信"),
     "crime": ("案件卷宗", "受害者与证人", "受害人与现场", "嫌疑人与动机",
-              "法网与衙门", "判决之后", "案件简报", "街头反响", "法网收束"),
+              "法网与衙门", "判决之后", "案件简报", "街头反响", "法网收束",
+              "侦讯笔录", "法庭记录", "案件影响"),
     "multinational": ("总部与总裁一家", "海外的厂矿", "一船货的去处"),
     "disease": ("疫起之地", "医者与众生", "门户与街巷", "疫尽或未"),
 }

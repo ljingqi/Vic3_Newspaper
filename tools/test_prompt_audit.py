@@ -211,7 +211,7 @@ def main():
     import magazine
     for name in ("NONFICTION_RULE", "NONFICTION_RULE_SCENE",
                  "NONFICTION_RULE_MACRO", "WORLD_FRAME_RULE",
-                 "CRIME_TERM_RULE", "CRIME_PLAYER_RULE", "STATE_FLAVOR_RULE"):
+                 "CRIME_TERM_RULE", "STATE_FLAVOR_RULE"):
         scan(name, getattr(magazine, name, ""))
     for art in (magazine.ARTICLES or []):
         for sec in (art.get("sections") or []):
@@ -423,7 +423,7 @@ def main():
                 _art, _sec, _d_crime, "# 《测试刊》\n导言。", "开篇正文。",
                 article_title="公堂悬案录", crime_card=_card, lead_facts="案情摘要。"):
             scan(f"magazine.crime.普通稿.{_sec['key']}.{_msg['role']}", _msg["content"])
-    check("CRIME_PLAYER_RULE" not in _sys or True, "普通稿 system 可读")
+    check("CRIME_PLAYER_RULE" not in _sys, "普通稿 system 不含旧玩家规则")
 
     # 契约 A user JSON 白名单与 free_text 注入安全
     _res_a = {

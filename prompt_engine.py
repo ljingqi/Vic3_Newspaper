@@ -1457,8 +1457,6 @@ def extract_magazine_signals(
     is_ritual = is_crime and ("献祭" in crime_blob)
     has_trick = is_crime and (("嫌疑人使计" in facts) or ("诡计" in facts))
     has_first_witness = is_crime and ("第一目击者" in facts)
-    has_player_log = is_crime and isinstance(art_data.get("play_log"), dict)
-    has_player_evaluation = is_crime and bool((oc.get("evaluation") or {}).get("grade"))
     is_death_penalty = is_crime and (("判处死刑" in crime_blob) or ("死刑" in sentence))
     is_solved = is_crime and not (
         oc.get("solve_tier") == "unsolved" or ("悬案" in sentence) or ("尚未破获" in facts) or ("悬而未决" in facts)
@@ -1693,8 +1691,6 @@ def extract_magazine_signals(
         "is_ritual": is_ritual,
         "has_trick": has_trick,
         "has_first_witness": has_first_witness,
-        "has_player_log": has_player_log,
-        "has_player_evaluation": has_player_evaluation,
         "is_death_penalty": is_death_penalty,
         "is_solved": is_solved,
         "cargo_mode": cargo_mode,
@@ -1955,21 +1951,15 @@ def _crime_dynamic_clauses(section_key, s):
             clauses.append("紧扣胁迫、囚禁、赎金交涉与受害者脱险安好展开")
         elif s["is_nonviolent"]:
             clauses.append("紧扣本案非暴力特质，聚焦财物、账目或智计周旋，在案人物皆安好")
-        if s.get("has_player_log"):
-            clauses.append("按卷内玩家侦办实录的先后顺序，写清每一步勘验、查访与反制所获线索及物证印证")
         clauses.append("收束于破案结果" if s["is_solved"] else "收束于侦办受阻与悬案未决的余音")
     elif section_key == "victim":
         clauses.append("从受害者与证人的日常视角出发，写案发前后他们在同一聚落的生计、见闻与亲历物证")
-        if s.get("has_player_log"):
-            clauses.append("结合实录所记的询问、保全与查访细节补写证人亲历，让人物见闻与侦办行动彼此照应")
         if s["is_kidnap"]:
             clauses.append("落笔于受害者获救归家后的惊悸与安稳")
         elif s["is_nonviolent"]:
             clauses.append("紧扣非暴力案情与财产损失对日常的冲击")
     elif section_key == "perpetrator":
         clauses.append("专从犯罪嫌疑人一人的视角切入，写其生计窘境、怨愤或动念如何在既定处境中滋长")
-        if s.get("has_player_log"):
-            clauses.append("从犯罪嫌疑人视角写其设局与遮掩，并与实录所记诡计得逞或败露的节点相衔接")
         if s["is_terrorism"]:
             if s.get("has_mv_leader"):
                 clauses.append("结合其投身的政治运动、运动代表人物与具体行动形式交代心理轨迹")
@@ -1991,18 +1981,12 @@ def _crime_dynamic_clauses(section_key, s):
             clauses.append("判决保留「判处死刑」原称，行刑方式可依当地惯例合情勾勒")
         if s["has_trick"]:
             clauses.append("写明嫌疑人所施计谋如何得逞或被办案人员识破")
-        if s.get("has_player_log"):
-            clauses.append("依照玩家实录落笔侦办行动、反制诡计、缉拿对象与庭审过程，判词、裁决理由与裁量事项与实录保持一致")
-        if s.get("has_player_evaluation"):
-            clauses.append("结合办案评价的等级与依据，写出办案疏密得失与判词轻重之间的呼应")
         if s["has_first_witness"]:
             clauses.append("交代第一目击者的关键作用与最终命运")
     elif section_key in ("impact", "street"):
         clauses.append("报道案件在街巷掀起的舆论反响，以及受害与加害两方家庭的后续境遇")
         if s["has_trick"]:
             clauses.append("顺势写清民间对嫌疑人诡计得逞或败露的议论")
-        if s.get("has_player_log"):
-            clauses.append("围绕实录所记侦办波折、诡计成败与判词结果写街巷议论与两方家庭余波")
         if s["has_first_witness"]:
             clauses.append("带出第一目击者结局在邻里间引发的唏嘘")
         clauses.append("结合当地动乱情绪、执法风气与社会思潮沉着收束")
@@ -2312,10 +2296,7 @@ def compose_magazine_brief(article_key, section_key, signals, base_focus=""):
     if s["is_lead"]:
         bridge_guide = "作为本篇开篇，立起全篇核心人物、主线物事与现场气息。"
     elif s["is_crime"]:
-        if s.get("has_player_log"):
-            bridge_guide = "紧扣卷内玩家侦办与审理实录的行动顺序、线索、判词与评价，本节从专属人物或办案环节的视角切入，补充展开新的现场与证词细节，全篇人物、判词与结局前后一致。"
-        else:
-            bridge_guide = "紧扣案件既定的时间线、物证清单与最终结局，本节从专属人物或办案环节的视角切入，补充展开新的现场与证词细节。"
+        bridge_guide = "紧扣案件既定的时间线、物证清单与最终结局，本节从专属人物或办案环节的视角切入，补充展开新的现场与证词细节。"
     else:
         bridge_guide = "承接前文已经交代的核心人物与主线脉络，本节转入新的地点、新的人物或新的观察切面，顺着全篇节奏向前推进。"
 
