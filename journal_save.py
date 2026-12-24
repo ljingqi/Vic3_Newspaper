@@ -14163,12 +14163,13 @@ CRIME_TYPES = (
 )
 # 玩家侦审小游戏 v2 案型模板（T1–T6）：犯罪类型 → 模板
 CRIME_TEMPLATE_BY_TYPE = {
-    "murder": "homicide", "assault": "homicide", "lynching": "homicide",
-    "arson": "scene_trace", "grave_robbery": "scene_trace",
+    "murder": "homicide", "lynching": "homicide",
+    "arson": "scene_trace", "assault": "scene_trace",
+    "robbery": "scene_trace", "grave_robbery": "scene_trace",
     "theft": "scene_trace", "famine_theft": "scene_trace",
     "counterfeiting": "document", "forgery": "document",
     "marriage_fraud": "document", "embezzlement": "document",
-    "piracy": "port_trade", "robbery": "port_trade",
+    "piracy": "port_trade",
     "smuggling": "port_trade", "desertion": "port_trade",
     "terrorism": "political", "heresy": "political",
     "kidnapping": "ransom", "blackmail": "ransom",
@@ -14182,13 +14183,56 @@ CRIME_TEMPLATE_LABELS = {
     "ransom": "绑架勒索",
 }
 CRIME_TEMPLATE_TYPES = {
-    "homicide": ("murder", "assault", "lynching"),
-    "scene_trace": ("arson", "grave_robbery", "theft", "famine_theft"),
+    "homicide": ("murder", "lynching"),
+    "scene_trace": ("arson", "assault", "robbery", "grave_robbery",
+                    "theft", "famine_theft"),
     "document": ("counterfeiting", "forgery", "marriage_fraud", "embezzlement"),
-    "port_trade": ("piracy", "robbery", "smuggling", "desertion"),
+    "port_trade": ("piracy", "smuggling", "desertion"),
     "political": ("terrorism", "heresy"),
     "ransom": ("kidnapping", "blackmail", "terrorism"),
 }
+# 细罪名裁量项（riders）白名单：沿用 crime_game 现有中文裁量词串，按细罪名筛除错配项
+# （如街头抢劫不再配补缴关税/没收走私货，纵火以赔偿苦主与公开审理为主）。
+# 同时写入卷宗 case.riders 供编译/校验端读取；riders 元素为纯中文字符串列表。
+_CRIME_RIDERS_WHITELIST = {
+    "murder": ("公开审理", "从速结案"),
+    "lynching": ("公开审理", "从速结案"),
+    "assault": ("公开审理", "赔偿失主", "从速结案"),
+    "arson": ("赔偿失主", "公开审理", "从速结案"),
+    "robbery": ("追缴赃款", "赔偿失主", "追缴赃物"),
+    "theft": ("追缴赃物", "赔偿失主"),
+    "famine_theft": ("追缴赃物", "赔偿失主"),
+    "grave_robbery": ("追缴赃物", "赔偿失主"),
+    "blackmail": ("追缴赃款", "保护家属"),
+    "forgery": ("撤销契据", "追缴赃款"),
+    "marriage_fraud": ("撤销契据", "追缴赃款"),
+    "embezzlement": ("追缴赃款", "褫夺公权"),
+    "counterfeiting": ("没收赃物", "追缴赃款"),
+    "smuggling": ("没收赃物", "补缴关税"),
+    "piracy": ("没收赃物", "追缴赃款"),
+    "desertion": ("从速结案", "公开审理"),
+    "kidnapping": ("追缴赎金", "保护家属"),
+    "terrorism": ("公开审理", "秘密审理", "褫夺公权"),
+    "heresy": ("公开审理", "秘密审理", "褫夺公权"),
+}
+_CRIME_POLITICAL_TYPES = frozenset(("terrorism", "heresy"))
+_CRIME_POLITICAL_SUBTYPES = frozenset((
+    "assassination", "bomb", "gov_building", "political_kidnapping", "riot",
+))
+
+
+def _crime_is_political_case(crime_type, motive=None, subtype=None):
+    """政治敏感案型判定：决定政治运动与口号素材是否相关。"""
+    return (crime_type in _CRIME_POLITICAL_TYPES
+            or motive == "political"
+            or subtype in _CRIME_POLITICAL_SUBTYPES)
+
+
+def _crime_riders_for_type(crime_type):
+    """细罪名 → 允许 riders 中文串列表（无配置时回退现场痕迹通用项）。"""
+    return list(_CRIME_RIDERS_WHITELIST.get(crime_type) or ("赔偿失主", "公开审理"))
+
+
 CRIME_TYPE_ZH = {
     "murder": "凶杀",
     "arson": "纵火",
@@ -14210,12 +14254,13 @@ CRIME_TYPE_ZH = {
     "marriage_fraud": "骗婚",
     "forgery": "伪造文书",
 }
-CRIME_SCENES_ZH = ("受害者工作建筑内", "路上", "受害者家中")
+CRIME_SCENES_ZH = ("作坊", "铺面", "路上", "受害者家中")
 
 # 案件类型 → 案发现场池 (普通案也按类型给场景, 避免每期三个场景轮换重复)
+# 「工坊」「作坊」等通用建筑位会在卷宗构建时按受害者行业建筑名具体化
 CRIME_SCENES_BY_TYPE = {
-    "murder": ("受害者工作建筑内", "路上", "受害者家中"),
-    "arson": ("受害者工作建筑内", "仓库", "街巷"),
+    "murder": ("作坊", "铺面", "路上", "受害者家中"),
+    "arson": ("作坊", "货栈", "仓库", "街巷"),
     "assault": ("路上", "市集", "酒馆门前"),
     "blackmail": ("衙门", "商铺", "家中"),
     "robbery": ("路上", "商铺", "银号门前"),
@@ -14319,6 +14364,251 @@ _CRIME_GOOD_EVIDENCE = {
 }
 # 签名商品排除的糊口基础品 (穷国画像同质化的主要来源)
 _CRIME_BASIC_GOODS = frozenset(("wood", "clothes", "grain", "furniture"))
+
+# 细罪名 → 专属遗留物证池 (物证名, 相关场所): 每项自带明确物类词，避免用日常消费
+# 商品（口粮油渍/柴担木屑）充当杀人凶器、伪造文书瑕疵或纵火痕迹。
+_CRIME_METHOD_EVIDENCE = {
+    "murder": (
+        ("带缺口的铁器刀具", "铁匠铺"),
+        ("沾血的布头与麻绳", "杂货铺"),
+        ("敲裂的铁器钝端", "铁匠铺"),
+    ),
+    "lynching": (
+        ("沾血的麻绳与布头", "杂货铺"),
+        ("带缺口的铁器木棍铁箍", "铁匠铺"),
+    ),
+    "arson": (
+        ("沾有火油的布头与火捻", "杂货铺"),
+        ("烧剩半边的火油木器罐", "木器行"),
+        ("盛火油的铜壶与烟炱", "杂货铺"),
+    ),
+    "assault": (
+        ("染血的包手布头与木棍", "布庄"),
+        ("击弯的铁器短棒", "铁匠铺"),
+        ("碎裂瓷碗旁沾血的衣角", "市集"),
+    ),
+    "robbery": (
+        ("劫匪遗落的蒙面布头与绳索", "布庄"),
+        ("撬银箱用的铁器撬棍", "铁匠铺"),
+        ("割断包袱的缺刃刀具", "铁匠铺"),
+    ),
+    "theft": (
+        ("撬门留下的铁器撬棍", "铁匠铺"),
+        ("装赃的布袋布头与麻绳", "布庄"),
+        ("包赃用的旧票据残页", "当铺"),
+    ),
+    "famine_theft": (
+        ("割破粮袋的刀片与麻绳布头", "粮市"),
+        ("装粮的麻袋布头与扁担绳", "粮市"),
+        ("撬粮囤用的铁器撬棍", "铁匠铺"),
+    ),
+    "grave_robbery": (
+        ("掘墓用的铁器锹铲", "铁匠铺"),
+        ("裹挟随葬品的布头与麻绳", "布庄"),
+    ),
+    "blackmail": (
+        ("写勒索信的纸墨与笔毫", "文具铺"),
+        ("勒索信残页与票据底纸", "书铺"),
+    ),
+    "kidnapping": (
+        ("捆绑用的绳索与蒙眼布头", "杂货铺"),
+        ("捆箱用的铁器链扣", "铁匠铺"),
+    ),
+    "forgery": (
+        ("刮改契据的纸墨残页", "文具铺"),
+        ("刻印用的铁刃刻刀与印泥", "文具铺"),
+        ("比对笔迹的字纸底稿", "书铺"),
+    ),
+    "counterfeiting": (
+        ("私铸铜屑与铁制字模", "铁匠铺"),
+        ("假币样票的纸墨残张", "纸铺"),
+        ("雕刻钱版的铁器刻刀", "铁匠铺"),
+    ),
+    "smuggling": (
+        ("暗舱货物的木料箱板残片", "码头货栈"),
+        ("私运货单票据与封袋布头", "港埠账房"),
+        ("夹带私货的铁器扣件与铜锁", "铁匠铺"),
+    ),
+    "piracy": (
+        ("劫船留下的木料跳板残片", "码头货栈"),
+        ("割断缆绳的缺刃刀具", "铁匠铺"),
+        ("私掠货单票据与帆布布头", "港埠账房"),
+    ),
+    "desertion": (
+        ("丢弃号衣的布头与麻绳", "兵营"),
+        ("逃兵遗落的铁器佩刀", "兵营"),
+    ),
+    "embezzlement": (
+        ("涂改账目的纸墨底页与票据", "账房"),
+        ("虚报冒领的假票据存根", "钱庄"),
+    ),
+    "terrorism": (
+        ("印传单的纸墨残页与标语字纸", "印刷作坊"),
+        ("藏匿印版的铁器箱与铜模", "铁匠铺"),
+    ),
+    "heresy": (
+        ("抄录经卷的纸墨残页与字纸", "书铺"),
+        ("涂写标语的颜料布头与刻字木器版", "印坊"),
+    ),
+    "marriage_fraud": (
+        ("伪造婚书的契据纸墨与印泥", "纸铺"),
+        ("骗婚庚帖的字纸与假票据", "书铺"),
+    ),
+}
+_CRIME_METHOD_EVIDENCE_DEFAULT = (
+    ("现场遗留的铁器刮屑", "铁匠铺"),
+    ("翻动处遗落的布头与麻绳", "杂货铺"),
+)
+
+# 细罪名 → 案发现场痕迹池：只写现场实物与痕迹，不混日常口粮/柴担模板
+_CRIME_SCENE_TRACES_BY_TYPE = {
+    "murder": (
+        "地面留有暗色血渍与拖拽擦痕，近旁桌凳倾覆",
+        "墙角溅有喷溅状血点，门槛泥面检出凌乱鞋印",
+        "倒卧处砖缝渗有血迹，散落着被打破的粗瓷盏片",
+    ),
+    "lynching": (
+        "空地留有拖拽足迹与散落布片，木桩下泥面被踩得稀烂",
+        "祠堂外墙根遗落断绳，周围砖地留有挣扎蹬踏擦痕",
+    ),
+    "arson": (
+        "梁木与门板留有深黑焦痕，地面厚积烟炱，余烬里散见烧残的椽头",
+        "墙角残留火油泼洒后的油迹与焦土，空气里仍有刺鼻烟火气味",
+        "窗棂与隔扇烧成炭黑，砖面焦裂处留有火舌自低处蔓起的烟炱层",
+    ),
+    "assault": (
+        "地面散落打斗碎瓷与碰翻的凳脚，墙皮留有冲撞擦落的白灰",
+        "泥地留有扭打踩踏的杂乱脚印，折断的木棍与撕裂的布头弃在一旁",
+        "柜台边角碰缺了一块，地面散落几滴已干的血迹与碎瓷碴",
+    ),
+    "robbery": (
+        "地面散落被扯断的包袱带与翻倒的箱匣，砖面留有利器磕击的缺口",
+        "门板与柜角留有铁器撬划印，门槛旁泥脚印深浅杂乱",
+        "路旁遗落半截麻绳与破布片，银钱褡裢被剖开丢弃在草丛边",
+    ),
+    "theft": (
+        "窗棂插销留有细窄撬痕，箱匣底翻朝天，衣物散了一地",
+        "门锁铁舌被拨开，抽屉里的银钱与票据被席卷一空",
+        "后院矮墙砖缝蹭落新土，墙根留着攀爬的鞋印与半只草鞋",
+    ),
+    "famine_theft": (
+        "粮囤席子被割开一道斜口，地上撒着一路谷屑与半截草绳",
+        "仓门铁鼻环被撬松，散落几把糠麸和一只破麻袋",
+    ),
+    "grave_robbery": (
+        "坟土有新近翻动的铁锹掘痕，棺椁封钉被撬起，墓砖散落穴旁",
+        "墓道封土塌陷，随葬陶片与朽木碎块被弃在荒草间",
+    ),
+    "blackmail": (
+        "案头留有揉皱的勒索字纸与拆开的信封，砚台余墨未干",
+        "门槛下塞着一角被踩脏的纸张，桌上茶盏翻倒",
+    ),
+    "kidnapping": (
+        "巷口车辙与凌乱脚印通向城外，地上遗落撕破的布头与半截麻绳",
+        "墙角发现绳索磨出的深沟痕，泥地有拖拽重物留下的长擦痕",
+    ),
+    "forgery": (
+        "案头散见刮改的纸屑、干涸印泥与刻字刀痕，废纸堆里全是试笔字纸",
+        "砚台墨汁尚新，桌角压着几张盖歪印章的废契与刻坏的木印版",
+    ),
+    "counterfeiting": (
+        "墙角撒落细碎的私铸铜屑，案上摆着雕版、字模与凝固的油墨，炉边留有铜渣",
+        "桌缝里嵌满铜绿碎屑，地上散落印坏的废票与刻残的木字模",
+    ),
+    "smuggling": (
+        "货舱夹板留有新近撬动的木屑，舱底散落盐渍与拆开的麻袋丝缕",
+        "岸边滩涂留着沉重货箱拖行的深沟，芦苇丛里藏有几段断缆绳",
+    ),
+    "piracy": (
+        "甲板留有利器砍劈的深痕与麻绳断股，舱口散见扯落的帆布布头与缆绳铁钩",
+        "船舷铁环沾着新鲜铁锈与撞击凹坑，底舱货捆的捆扎绳全被割断",
+    ),
+    "desertion": (
+        "驿路旁散落丢弃的号衣布头与断缰，泥地上留着匆忙撤离的马蹄印",
+        "营房后墙有翻越蹭落的泥灰，草堆里遗落啃剩的干粮与碎布",
+    ),
+    "embezzlement": (
+        "账柜铜锁有被细针拨动的亮痕，底册页边留有刮改墨迹，散页夹着未入账的票据",
+        "算盘珠散落一地，废纸篓里填满撕碎的账页与涂改过的票据存根",
+    ),
+    "terrorism": (
+        "现场遗落撕碎的传单字纸与墨迹标语残角，墙根留有油墨泼洒的印子",
+        "砖缝卡着半页油印传单与刻版碎木屑，地面散见踩扁的铁皮罐",
+    ),
+    "heresy": (
+        "墙角遗落抄满异文经句的字纸与撕破的黄表纸，香炉倾倒灰撒一地",
+        "门扇留有刀刻涂抹的印记，地上散落染色的布头与碎纸",
+    ),
+    "marriage_fraud": (
+        "桌上留有揉皱的婚书草约与红纸包封残片，砚台余墨未干",
+        "妆匣锁扣被拨坏，散落几张假庚帖与撕碎的礼单票据",
+    ),
+}
+
+# 物证文本 → 物类标签（与 crime_game._GOODS_CATEGORY_RULES 关键词及顺序一致，
+# 供 journal_save 侧给嫌疑人写 good_category，避免循环 import crime_game）
+_CRIME_EVIDENCE_CAT_RULES = (
+    ("布料", ("布料", "衣物", "衣料", "织物", "布头", "衣角", "布庄", "裁缝")),
+    ("木料", ("木料", "木材", "柴担", "木屑", "木柴", "木器")),
+    ("茶饮", ("茶饮", "茶叶", "茶盏", "茶渣", "茶馆")),
+    ("酒类", ("酒类", "烈酒", "葡萄酒", "酒坛", "酒瓶", "酒肆", "封蜡")),
+    ("烟草", ("烟草", "烟斗", "烟丝", "烟袋")),
+    ("食品", ("食品", "口粮", "粮食", "面食", "油渍")),
+    ("纸本文书", ("纸本文书", "文书", "票据", "契据", "字纸", "纸墨", "当票")),
+    ("金属器具", ("金属器具", "铁器", "刀具", "工具", "铁", "铜")),
+)
+
+
+def _crime_evidence_cat(text):
+    s = str(text or "").strip()
+    if not s:
+        return ""
+    for cat, terms in _CRIME_EVIDENCE_CAT_RULES:
+        if any(t in s for t in terms):
+            return cat
+    return ""
+
+
+def _crime_method_evidence(crime_type, rnd):
+    """按细罪名抽取方法专属遗留物证 (evidence, place)。"""
+    pool = _CRIME_METHOD_EVIDENCE.get(crime_type) or _CRIME_METHOD_EVIDENCE_DEFAULT
+    return tuple(rnd.choice(pool))
+
+
+def _crime_clean_place_label(name):
+    """清理州名里的「X国属Y」属地拼接前缀，保留自然地名（如 大清属吉尔吉斯→吉尔吉斯）。"""
+    s = str(name or "").strip()
+    if "属" in s:
+        head, tail = s.split("属", 1)
+        if head and tail and len(head) <= 5:
+            return tail.strip()
+    return s
+
+
+def _crime_clean_bundle_terms(text):
+    """互动卷宗专用称谓润色：现代程序式「犯罪嫌疑人」改为「嫌犯」。"""
+    s = str(text or "")
+    return (s.replace("【犯罪嫌疑人】", "【嫌犯】")
+             .replace("犯罪嫌疑人", "嫌犯"))
+
+
+def _crime_join_clauses(parts, sep="；", end="。"):
+    """拼接分句前统一剥掉末尾标点，杜绝「。；」「，。」「；」叠用。"""
+    clean = [str(p).strip().rstrip("。；，、") for p in (parts or []) if str(p or "").strip()]
+    clean = [c for c in clean if c]
+    return (sep.join(clean) + end) if clean else ""
+
+
+def _crime_season_time_phrase(season, time):
+    """季节与时辰 → 「秋日，子夜时分」式自然中文短语（避免「秋子夜」连读）。"""
+    s = str(season or "").strip()
+    s_day = {"春": "春日", "夏": "夏日", "秋": "秋日", "冬": "冬日"}.get(s, s)
+    tm = str(time or "").strip()
+    if tm and not tm.endswith(("时分", "之时", "间")):
+        tm = tm + "时分"
+    if s_day and tm:
+        return f"{s_day}，{tm}"
+    return s_day or tm
 
 # 角色角色 → 中文职务 (刺杀/政治绑架候选要员)
 _CRIME_ROLE_ZH = {
@@ -14515,7 +14805,7 @@ _CRIME_LITERACY_ORDER = {"目不识丁": 0, "粗通文字": 1,
 
 CRIME_TRICKS = (
     {"key": "silence_witness", "name": "灭口目击者", "min_tier": "粗通文字",
-     "types": ("murder", "assault", "robbery", "kidnapping",
+     "types": ("murder", "robbery", "kidnapping",
                "serial_murder", "poison_series", "double_life",
                "dismemberment", "lynching"),
      "need_railway": False, "solve_delta": -38, "severity_delta": 0,
@@ -14575,7 +14865,8 @@ CRIME_TRICKS = (
      "keywords": ("化装", "易容", "冒名", "乔装"),
      "desc": "化装易容冒名：目击描述失真，人海难寻。"},
     {"key": "bells_alibi", "name": "钟声/市集伪证", "min_tier": "目不识丁",
-     "types": ("murder", "theft", "robbery", "famine_theft", "grave_robbery"),
+     "types": ("murder", "assault", "theft", "robbery", "famine_theft",
+               "grave_robbery"),
      "need_railway": False,
      "solve_delta": -22, "severity_delta": 0,
      "keywords": ("钟声", "市集", "礼拜", "不在场"),
@@ -14734,6 +15025,14 @@ def _crime_first_witness(case, snap, cid=None, female_pct=None):
     return None
 
 
+def _crime_trick_candidates(crime_type, order_lv, rail):
+    """按细罪名、识字档与铁路条件过滤诡计池（互动卷宗与普通罪案共用）。"""
+    return [t for t in CRIME_TRICKS
+            if order_lv >= _CRIME_LITERACY_ORDER[t["min_tier"]]
+            and crime_type in t["types"]
+            and (not t.get("need_railway") or rail)]
+
+
 def _crime_pick_trick(case, murderer, snap, ctx, cid, insts, btype_map, objs,
                       chance=0.6, female_pct=None):
     """掷诡计: 识字档解锁 → 案件类型/环境过滤 → 出现率 → 生效判定。
@@ -14743,10 +15042,7 @@ def _crime_pick_trick(case, murderer, snap, ctx, cid, insts, btype_map, objs,
     rail = any(t == "building_railway"
                and (objs.get(b) or {}).get("staffing", 0) > 0
                for b, t in btype_map.items())
-    pool = [t for t in CRIME_TRICKS
-            if order >= _CRIME_LITERACY_ORDER[t["min_tier"]]
-            and case["crime_type"] in t["types"]
-            and (not t.get("need_railway") or rail)]
+    pool = _crime_trick_candidates(case["crime_type"], order, rail)
     if not pool:
         return None
     rnd = random.Random(f"{snap.get('year') or 0}|crime|trick|{cid}")
@@ -15819,15 +16115,21 @@ def _crime_evidence_lines(case, profiles, freq, price_map, objs, vbid, ctx,
     if vbid in objs:
         o = objs[vbid]
         loc = _load_loc_all()
-        bzh = loc.get(o.get("building") or "",
-                      o.get("building") or "该建筑")
-        phys = _pool_goods_text(o.get("output_goods"), gm)
-        if phys:
-            lines.append(f"- 案发现场实物：{bzh}产出{phys}。")
-        else:
-            phys = _pool_goods_text(o.get("input_goods"), gm)
-            if phys:
-                lines.append(f"- 案发现场实物：{bzh}消耗{phys}。")
+        bzh = (_building_type_zh(o.get("building") or "", loc)
+               or loc.get(o.get("building") or "") or "该建筑")
+        gnames = []
+        for gk_field in ("output_goods", "input_goods"):
+            for gid in ((o.get(gk_field) or {}).get("goods") or {}):
+                try:
+                    gkey = gm["order"][int(gid)]
+                except (ValueError, TypeError, IndexError):
+                    continue
+                nm = gm["zh"].get(gkey)
+                if nm and nm not in gnames:
+                    gnames.append(nm)
+        if gnames:
+            lines.append(f"- 案发现场关联物件：{bzh}内常见{'、'.join(gnames[:3])}等货色，"
+                         "可供追查来往经手人与货物流向。")
     forensics = bool(set(techs or []) & set(_CRIME_TECH_FORENSICS))
     out = _crime_evidence_outcome(
         outcome, trick, forensics,
@@ -16325,7 +16627,7 @@ def _crime_pick_case(melted, snap, ctx, rnd, cid, pops, objs, used_pids=None,
                     case["motive"] = (base[0] if base else "economic")
                 txt = _crime_type_motive_text(crime_type, case["victim"][1],
                                               case["murderer"][1], rnd)
-                case["motive_text"] = ((base[1] + "；" + txt)
+                case["motive_text"] = (_crime_join_clauses([base[1], txt])
                                        if base else txt)
             movement = _crime_movement_of(case["murderer"][1],
                                           mov_info, protest_mids)
@@ -16458,7 +16760,8 @@ def _crime_pick_big_case(melted, snap, ctx, rnd, cid, pops, objs,
         base_text = base[1] if base else ""
         flavor = _crime_big_motive_text(mkey, victim[1], murderer[1], rnd,
                                         unit=unit)
-        motive_text = (base_text + "；" + flavor) if base_text else flavor
+        motive_text = (_crime_join_clauses([base_text, flavor])
+                       if base_text else flavor)
         rest = [x for x in all_cand
                 if x[0] not in {victim[0], murderer[0]}
                 and x[0] not in {v[0] for v in big_victims[1:]}]
@@ -17862,69 +18165,117 @@ def _crime_clean_case_head(crime_zh, place, scene):
     return f"一桩{crime_zh}案。案发地：{place}；案发现场为{scene}。"
 
 
+_CRIME_TRACE_KIND_ZH = {
+    "arson": "火油泼洒与燃烧焦痕",
+    "assault": "扭打冲撞与器物碎裂痕",
+    "robbery": "利器撬划与拖拽捆绑痕",
+    "theft": "撬锁翻动与破袋盗痕",
+    "famine_theft": "割袋盗粮与撒漏谷屑痕",
+    "grave_robbery": "掘土撬棺痕",
+    "murder": "血迹与倒地器物痕",
+    "lynching": "拖拽与捆绑擦痕",
+}
+
+
 def _crime_scene_trace(case, m_ev, v_ev, w_ev):
-    """为新卷宗生成具体案发现场痕迹（不再写入宏观建筑产出/消耗数字）。"""
-    scene = case.get("scene") or "案发现场"
-    bits = [f"{scene}内陈设凌乱，留有翻动、争执与进出痕迹"]
-    ev_txt = ((m_ev or {}).get("evidence") or (v_ev or {}).get("evidence")
-              or (w_ev or {}).get("evidence") or "")
-    if ev_txt:
-        bits.append(f"角落残存{ev_txt}的细微痕迹")
-    tm = case.get("time") or "夜间"
-    bits.append(f"时值{case.get('season') or '当季'}{tm}，往来者稀少")
-    return "；".join(bits) + "。"
+    """按细罪名生成案发现场实物与痕迹：地点介词规范、不叠「内/痕迹」，时辰不与季节连读。"""
+    scene = str(case.get("scene") or "案发现场").strip() or "案发现场"
+    ctype = case.get("crime_type") or ""
+    pool = _CRIME_SCENE_TRACES_BY_TYPE.get(ctype) or (
+        "地面留有被翻动的箱箧与散落杂物，门窗处可见新近出入的擦痕",
+        "近处器物倒伏凌乱，砖面留着几枚深浅不一的鞋印",
+    )
+    seed = f"{scene}|{ctype}|{case.get('month') or ''}|{case.get('time') or ''}"
+    srnd = random.Random(seed)
+    bits = [f"现场（{scene}）查见{srnd.choice(pool)}"]
+    ev_txt = str((m_ev or {}).get("evidence") or "").strip().rstrip("。")
+    if ev_txt and ev_txt not in bits[0] and not ev_txt.endswith("痕迹"):
+        bits.append(f"遗留物中另检见{ev_txt}")
+    stp = _crime_season_time_phrase(case.get("season"), case.get("time") or "夜间")
+    if stp:
+        bits.append(f"{stp}，往来者稀少")
+    return _crime_join_clauses(bits)
 
 
-def _crime_red_herring_texts():
+def _crime_red_herring_texts(crime_type=None):
+    """陪绑干扰项：非命案一律以「受害者」指称，避免盗窃/伪文案出现「死者」。"""
+    ref = "死者" if _crime_has_corpse(crime_type) else "受害者"
     return (
         "近来常向钱庄周转银钱，手头颇紧。",
-        "与死者曾在集市口角，邻里多有耳闻。",
+        f"与{ref}曾在集市口角，邻里多有耳闻。",
         "夜里常独自外出，行踪不喜与人言说。",
-        "与死者同乡，旧日曾因田界生过嫌隙。",
+        f"与{ref}同乡，旧日曾因田界生过嫌隙。",
         "近日频频出入当铺，变卖家中旧物。",
     )
 
 
 def _crime_template_data(variant, case, m_ev, v_ev, w_ev, suspects, ransom_line):
-    """按模板写入最小结构化素材（v2 卷宗），缺字段由编译期兜底。"""
-    notes = list(case.get("note") or [])
-    td = {"brief_kind": variant, "notes": notes, "scene": case.get("scene") or ""}
+    """按模板写入最小结构化素材，按细罪名过滤硬伤词（中文痕迹名、贴合瑕疵与凶器）。"""
+    ctype = case.get("crime_type") or ""
+    notes = [str(n).strip().rstrip("。；，、") for n in (case.get("note") or []) if str(n or "").strip()]
+    m_ev_txt = (m_ev or {}).get("evidence") or ""
+    m_good_name = (m_ev or {}).get("good_name") or ""
+    cul_place = next((s.get("place") for s in (suspects or []) if s.get("is_culprit")), None)
+    cul_place = cul_place or (suspects[0].get("place") if suspects else None)
+    td = {"brief_kind": variant, "notes": case.get("note") or [],
+          "scene": case.get("scene") or ""}
     if variant == "homicide":
+        ev = m_ev_txt or "铁器"
+        if "绳" in ev:
+            cause = "绳索勒扼"
+        elif "刀" in ev or "刃" in ev:
+            cause = "利器刺创"
+        else:
+            cause = "钝器击打"
         td.update({
             "death_window": case.get("time") or "夜间",
-            "cause": "钝器击打" if not (m_ev or {}).get("evidence") else f"见现场{m_ev['evidence']}痕迹",
-            "weapon_class": ((m_ev or {}).get("evidence") or "铁器"),
+            "cause": cause,
+            "weapon_class": m_ev_txt or "铁器",
             "body_scene": case.get("scene") or "受害者家中",
         })
     elif variant == "scene_trace":
+        if ctype in ("theft", "famine_theft", "robbery", "grave_robbery"):
+            loot = m_good_name or "涉案失物"
+        elif ctype == "arson":
+            loot = "烧余的金属器扣与残物"
+        elif ctype == "assault":
+            loot = "现场散落的随身物件"
+        else:
+            loot = m_good_name or "现场遗留物"
         td.update({
             "origin_or_entry": case.get("scene") or "现场入口",
-            "trace_kind": case.get("crime_type") or "现场痕迹",
-            "loot_desc": ((m_ev or {}).get("evidence") or (v_ev or {}).get("evidence") or "现场失物"),
-            "fence_place": (suspects[0].get("place") if suspects else "当铺") or "当铺",
+            "trace_kind": _CRIME_TRACE_KIND_ZH.get(ctype) or "现场翻动与出入痕迹",
+            "loot_desc": loot,
+            "fence_place": cul_place or "当铺",
             "watch_kind": case.get("time") or "夜巡",
         })
     elif variant == "document":
+        flaws = {
+            "forgery": "纸墨新旧不一，印泥色泽浮浅且边缘有刮改刀痕",
+            "counterfeiting": "票面纸墨粗细不匀，字模笔画与官铸版式有出入",
+            "marriage_fraud": "庚帖纸墨与底档年份不合，印鉴笔划有描摹抖动",
+            "embezzlement": "账页纸墨浓淡不一，票据骑缝印对不上底册",
+        }
         td.update({
-            "document_kind": CRIME_TYPE_ZH.get(case.get("crime_type"), "文书"),
-            "forgery_flaw": ((m_ev or {}).get("evidence") or "印鉴与纸墨不合"),
-            "money_trail": "；".join(notes) or "经由票号与经手人转手",
+            "document_kind": CRIME_TYPE_ZH.get(ctype, "文书"),
+            "forgery_flaw": flaws.get(ctype) or "印鉴与纸墨不合",
+            "money_trail": _crime_join_clauses(notes) or "经由票号与经手人转手",
             "registry": "户籍与契据底档",
         })
     elif variant == "port_trade":
         td.update({
-            "cargo_kind": ((m_ev or {}).get("evidence") or "货单所列货物"),
+            "cargo_kind": m_good_name or "货单所列货物",
             "route": case.get("place") or "港埠",
             "checkpoint_kind": case.get("scene") or "关卡",
-            "fence_place": (suspects[0].get("place") if suspects else "酒馆") or "酒馆",
-            "manifest_diff": "；".join(notes) or "货单与实际船货数目不合",
+            "fence_place": cul_place or "酒馆",
+            "manifest_diff": _crime_join_clauses(notes) or "货单与实际船货数目不合",
         })
     elif variant == "political":
         td.update({
             "leaflet_kind": "传单与标语",
             "safehouse": (suspects[0].get("place") if suspects else "茶馆") or "茶馆",
             "faction": "涉案政治运动",
-            "political_demand": "；".join(notes),
+            "political_demand": _crime_join_clauses(notes, end="") or "胁众示威与政治诉求待查",
         })
     elif variant == "ransom":
         td.update({
@@ -18062,8 +18413,16 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
         _crime_workplace_ctx(ctx, vobj) if vbid in objs
         else ("未知建筑", None, ctx.state_zh(victim[1].get("location")), None)
     )
-    place = vhub or vstate or "本地"
+    vstate_clean = _crime_clean_place_label(
+        vstate or ctx.state_zh(victim[1].get("location")))
+    place = vhub or vstate_clean or "本地"
     hub_label = _crime_hub_label(vcat)
+    # 通用「作坊」场景具体化为受害者工作建筑名（无行业建筑信息时用通用建筑场所）
+    if case.get("scene") == "作坊":
+        if bzh and bzh != "未知建筑" and len(bzh) <= 10:
+            case["scene"] = bzh.rstrip("内中") + "内"
+        else:
+            case["scene"] = "作坊内"
     crime_zh = CRIME_TYPE_ZH.get(case["crime_type"], case["crime_type"])
     if case.get("subtype"):
         crime_zh += ("（" + CRIME_TERROR_SUBTYPE_ZH.get(
@@ -18083,6 +18442,13 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
     if char_t and char_t.get("name"):
         names["受害者"] = (None, char_t["name"])
 
+    def _clean_residence(txt, pop_obj):
+        raw_st = ctx.state_zh((pop_obj or {}).get("location")) or ""
+        clean_st = _crime_clean_place_label(raw_st)
+        if raw_st and clean_st and raw_st != clean_st:
+            txt = txt.replace(f"居住在{raw_st}", f"居住在{clean_st}")
+        return txt
+
     def _role_body(pop, role_label, nm):
         if role_label == "受害者" and char_t and char_t.get("name"):
             bits = [char_t["name"]]
@@ -18090,13 +18456,14 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
                 if char_t.get(k2):
                     bits.append(char_t[k2])
             if char_t.get("home_region"):
-                bits.append("家乡" + char_t["home_region"])
+                bits.append("籍贯" + _crime_clean_place_label(char_t["home_region"]))
             return "，".join(bits) + "。"
         txt = _pool_pop_text(pop[0], pop[1], ctx, loc, unit=unit,
                              literacy_band=True, snap=snap)
+        txt = _clean_residence(txt, pop[1])
         return f"{nm}，{txt}" if nm else txt
 
-    # 消费物证（受害者/证人/真嫌疑人共用原口径）
+    # 消费物证（受害者/证人保留个人随身物；真嫌疑人改配方法专属遗留物证）
     v_ev = _crime_person_evidence(ctx, victim[1], freq, price_map, gm)
     w_ev = _crime_person_evidence(ctx, witness[1], freq, price_map, gm)
     m_prof = _crime_consumption_profile(ctx, murderer[1], price_map)
@@ -18105,6 +18472,10 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
     })
     m_ev = _crime_person_evidence(ctx, murderer[1], freq, price_map, gm,
                                   forced_gkey=rel_top_key)
+    meth_rnd = random.Random(f"{year}|crime_game|method_ev|{cid}|{idx}")
+    meth_ev_txt, meth_ev_place = _crime_method_evidence(
+        case["crime_type"], meth_rnd)
+    m_ev = dict(m_ev, evidence=meth_ev_txt, place=meth_ev_place)
 
     # 抽 2 名陪绑者（v2 进阶案保留同职业/同商品相似陪绑者）
     decoy_rnd = random.Random(f"{year}|crime_game|{cid}|{idx}|decoys")
@@ -18124,7 +18495,7 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
                                       forced_gkey=forced_gkey)
         suspects_raw.append((f"decoy_{d_i}", dp, d_nm, d_ev))
 
-    red_herrings = _crime_red_herring_texts()
+    red_herrings = _crime_red_herring_texts(case["crime_type"])
 
     # 随机打乱 3 名嫌疑对象展示顺序
     order_rnd = random.Random(f"{year}|crime_game|{cid}|{idx}|order")
@@ -18134,11 +18505,13 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
         stier, _sbase, slit = _crime_literacy_tier(spop[1])
         stool = _CRIME_TOOL_HINTS.get(spop[1].get("type"))
         stzh = POP_TYPE_NAMES.get(spop[1].get("type"), spop[1].get("type") or "未知职业")
-        stext = _pool_pop_text(spop[0], spop[1], ctx, loc, unit=unit,
-                               literacy_band=True, snap=snap)
+        stext = _clean_residence(_pool_pop_text(spop[0], spop[1], ctx, loc, unit=unit,
+                                                literacy_band=True, snap=snap),
+                                 spop[1])
         cul_zh = culture_id_to_name(spop[1].get("culture")) or ""
         rel_zh = _religion_zh(spop[1].get("religion")) or ""
         display_nm = snm or f"嫌疑人{s_i + 1}"
+        sp_ev = sev["evidence"]
         suspects.append({
             "id": f"s{s_i}",
             "is_culprit": (tag == "culprit"),
@@ -18149,7 +18522,8 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
             "job_zh": stzh,
             "culture_zh": cul_zh,
             "religion_zh": rel_zh,
-            "state_zh": ctx.state_zh(spop[1].get("location")) or "",
+            "state_zh": _crime_clean_place_label(
+                ctx.state_zh(spop[1].get("location"))) or "",
             "class_key": _pool_pop_class(spop[1]),
             "acc_rank": _crime_acceptance_rank(spop[1]),
             "is_slave": _crime_is_slave(spop[1]),
@@ -18157,7 +18531,9 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
             "literacy": round(slit, 1),
             "good_key": sev["good_key"],
             "good_name": sev["good_name"],
-            "evidence": sev["evidence"],
+            "good_category": (_crime_evidence_cat(sp_ev)
+                              or _crime_evidence_cat(sev["good_name"]) or ""),
+            "evidence": sp_ev,
             "place": sev["place"],
             "tool_hint": (f"{stzh}出身，行迹常与{stool[0]}、{stool[1]}等物相伴。"
                           if stool else ""),
@@ -18167,16 +18543,18 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
                             else "与受害者同城谋生，偶有交集"),
         })
 
-    # 案发现场实物行（v2 用具体现场痕迹，不写宏观建筑产出/消耗）
+    # 案发现场实物行（具体现场痕迹，不写宏观建筑产出/消耗）
     scene_phys = _crime_scene_trace(case, m_ev, v_ev, w_ev)
 
-    # 政治运动行与赎金行
+    # 政治运动行与赎金行：仅政治敏感案型注入涉案运动与口号，普通刑民案保持空白
+    political_case = _crime_is_political_case(
+        case["crime_type"], case.get("motive"), case.get("subtype"))
     mov_line = ""
-    mv = case.get("movement")
+    mv = case.get("movement") if political_case else None
     if mv and mv.get("name"):
         import movement_slogans as _ms
         act = f"，当前处于「{mv['activism']}」状态" if mv.get("activism") else ""
-        mov_line = f"犯罪嫌疑人参与的抗议政治运动：{_movement_phrase(mv)}{act}。"
+        mov_line = f"涉案嫌犯参与的抗议政治运动：{_movement_phrase(mv)}{act}。"
         _bg = []
         _cg = _ms.describe_govt_stance(mv, laws, include_means=False)
         if _cg:
@@ -18188,7 +18566,7 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
         if _cld:
             _bg.append(_cld)
         if _bg:
-            mov_line += "\n" + "；".join(_bg) + "。"
+            mov_line += "\n" + _crime_join_clauses(_bg)
         _msl = _format_movement_slogan_line(
             mv, snap, max_count=2,
             seed_tag=f"crime_game|{case_id}|{case.get('state_id') or ''}")
@@ -18214,12 +18592,9 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
             # 用本案独立种子，保证同一年多案诡计多样
             tier_name, _base, lit = _crime_literacy_tier(murderer[1])
             order_lv = _CRIME_LITERACY_ORDER[tier_name]
-            tpool = [t for t in CRIME_TRICKS
-                     if order_lv >= _CRIME_LITERACY_ORDER[t["min_tier"]]
-                     and case["crime_type"] in t["types"]
-                     and (not t.get("need_railway") or rail)]
+            tpool = _crime_trick_candidates(case["crime_type"], order_lv, rail)
             trnd = random.Random(f"{year}|crime_game|trick|{cid}|{idx}")
-            tchance = float(_cfg.get("crime_trick_chance", 0.6) or 0.6)
+            tchance = max(0.6, float(_cfg.get("crime_trick_chance", 0.6) or 0.6))
             if tpool and trnd.random() < tchance:
                 tweights = [(2.0, 1.4, 1.0, 0.7)[min(order_lv - _CRIME_LITERACY_ORDER[t["min_tier"]], 3)]
                             for t in tpool]
@@ -18259,12 +18634,12 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
     sobj2 = ctx.state_object(sid2)
     incorp = (sobj2 or {}).get("incorporation")
     is_inc = (incorp is None or incorp >= 1)
-    police_card = _law_guide.render_institution_card(
+    police_card = str(_law_guide.render_institution_card(
         "institution_police", policing, police_lv_num,
-        incorporated=is_inc, compact=True, loc=loc, ctx=snap) + "。"
-    home_card = _law_guide.render_institution_card(
+        incorporated=is_inc, compact=True, loc=loc, ctx=snap) or "").rstrip("。；") + "。"
+    home_card = str(_law_guide.render_institution_card(
         "institution_home_affairs", internal, home_lv_num,
-        incorporated=is_inc, compact=True, loc=loc, ctx=snap) + "。"
+        incorporated=is_inc, compact=True, loc=loc, ctx=snap) or "").rstrip("。；") + "。"
     bur_card = _law_guide.render_bureaucracy_card(
         snap.get("active_laws"), mode="justice", loc=loc) or ""
 
@@ -18288,7 +18663,7 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
     vtier_ref = _crime_verdict_tier(sev_ref, fw, case, laws)
 
     # 社会余波背景素材
-    st_zh = vstate or ctx.state_zh(sid2)
+    st_zh = _crime_clean_place_label(vstate or ctx.state_zh(sid2)) or ""
     band_n, band_pct = _crime_turmoil_band(sobj2)
     lit_pct, unemp_pct = _crime_state_stats(pops, sid2)
     st_line = ((f"案发州：{st_zh}；" if st_zh else "")
@@ -18299,7 +18674,7 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
         st_line += f"州识字率约{lit_pct:.0f}%"
         if unemp_pct is not None and unemp_pct >= 0.5:
             st_line += f"，州失业率约{unemp_pct:.0f}%"
-        st_line += "。"
+    st_line = st_line.rstrip("；。") + "。"
     nat_parts = []
     rp = snap.get("radicals_pct")
     lp = snap.get("loyalists_pct")
@@ -18317,31 +18692,34 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
 
     mov_info = {mv2.get("id"): mv2 for mv2 in (snap.get("political_movements") or [])}
     nat_top = (snap.get("political_movements") or [None])[0]
-    nat_mov_line = ""
-    if nat_top and nat_top.get("name"):
-        bits = [_movement_phrase(nat_top)]
-        if nat_top.get("activism"):
-            bits.append(f"处于「{nat_top['activism']}」")
-        if nat_top.get("managed_status") == "suppressed":
-            bits.append("正遭当局打压")
-        elif nat_top.get("managed_status") == "promoted":
-            bits.append("正获当局扶持")
-        bits.append(f"支持度{round(nat_top.get('support_pct') or 0, 1)}%")
-        nat_mov_line = "全国支持度最高的政治运动：" + "，".join(bits) + "。"
     state_top = _state_top_movement(pops, sid2, mov_info)
+    nat_mov_line = ""
     state_mov_line = ""
     slogan_line = ""
-    if state_top and state_top.get("name"):
-        ms2 = ("（正遭当局打压）" if state_top.get("managed_status") == "suppressed"
-               else ("（正获当局扶持）" if state_top.get("managed_status") == "promoted" else ""))
-        state_mov_line = f"案发州内支持度最高的运动：{_movement_phrase(state_top)}{ms2}。"
-        slogan_line = _format_movement_slogan_line(
-            state_top, snap, max_count=1, seed_tag=f"crime_game_impact|{case_id}|{sid2}") or ""
-    elif nat_top and nat_top.get("name"):
-        slogan_line = _format_movement_slogan_line(
-            nat_top, snap, max_count=1, seed_tag=f"crime_game_impact_nat|{case_id}|{sid2}") or ""
+    if political_case:
+        if nat_top and nat_top.get("name"):
+            bits = [_movement_phrase(nat_top)]
+            if nat_top.get("activism"):
+                bits.append(f"处于「{nat_top['activism']}」")
+            if nat_top.get("managed_status") == "suppressed":
+                bits.append("正遭当局打压")
+            elif nat_top.get("managed_status") == "promoted":
+                bits.append("正获当局扶持")
+            bits.append(f"支持度{round(nat_top.get('support_pct') or 0, 1)}%")
+            nat_mov_line = "全国支持度最高的政治运动：" + "，".join(bits) + "。"
+        if state_top and state_top.get("name"):
+            ms2 = ("（正遭当局打压）" if state_top.get("managed_status") == "suppressed"
+                   else ("（正获当局扶持）" if state_top.get("managed_status") == "promoted" else ""))
+            state_mov_line = f"案发州内支持度最高的运动：{_movement_phrase(state_top)}{ms2}。"
+        rel_slogan_mov = (mv if (mv and mv.get("name"))
+                          else (state_top if (state_top and state_top.get("name")) else nat_top))
+        if rel_slogan_mov and rel_slogan_mov.get("name"):
+            slogan_line = _format_movement_slogan_line(
+                rel_slogan_mov, snap, max_count=1,
+                seed_tag=f"crime_game_impact|{case_id}|{sid2}") or ""
 
-    role_extra = _crime_role_extra_lines(case, snap, ctx)
+    role_extra = [_crime_clean_bundle_terms(x)
+                  for x in (_crime_role_extra_lines(case, snap, ctx) or [])]
     flavor = _crime_case_flavor_lines(case, pops, ctx, price_map, snap, unit=unit)
     if case.get("crime_type") == "smuggling":
         sm = _crime_top_smuggle_good(price_map)
@@ -18358,6 +18736,7 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
             "subtype": case.get("subtype"),
             "variant": variant,
             "variant_label": variant_label,
+            "riders": _crime_riders_for_type(case["crime_type"]),
             "difficulty": difficulty,
             "template_data": template_data,
             "fatal": _crime_is_fatal(case["crime_type"], case.get("subtype")),
@@ -18372,7 +18751,7 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
             "case_head": case_head,
             "gen_notes": gen_notes,
             "motive": case.get("motive"),
-            "motive_text": case.get("motive_text") or "",
+            "motive_text": _crime_clean_bundle_terms(case.get("motive_text") or ""),
             "mov_line": mov_line,
             "ransom_line": ransom_line,
             "nv_note": nv_note or "",
@@ -18415,7 +18794,7 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
             "scene_phys": scene_phys,
             "forensics": bool(set(techs or []) & set(_CRIME_TECH_FORENSICS)),
             "rel_top_good_key": rel_top_key,
-            "rel_top_good_name": gm["zh"].get(rel_top_key, rel_top_key) if rel_top_key else None,
+            "rel_top_good_name": (gm["zh"].get(rel_top_key) or None) if rel_top_key else None,
         },
         "trick": trick_raw,
         "police": {
