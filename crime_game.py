@@ -210,7 +210,7 @@ _TEMPLATE_SPECS = {
         "label": "海陆赃物",
         "accent": "sea",
         "focus": "核验货单税册与赃物去向",
-        "riders": ["没收赃物", "补缴关税"],
+        "riders": ["没收赃物", "追缴赃款"],
         "extras": [
             {"id": "check_manifest", "label": "核对货单·税册", "cost": 1, "group_id": "special",
              "desc": "核对货单与税册数目，查明货种与受益人", "tag": "文书",
@@ -1612,9 +1612,27 @@ def _validate_reasons(case_dict, accused, verdict_raw, guilty, tier,
     return valid, invalid
 
 
-def _validate_riders(case_dict, verdict_raw, variant):
-    spec = _TEMPLATE_SPECS.get(variant, _TEMPLATE_SPECS["scene_trace"])
-    allowed = list(spec.get("riders") or [])
+def riders_for_case(case_dict):
+    """按细罪名给出裁量事项白名单（与案由绑定，不随模板串味）。"""
+    c = (case_dict or {}).get("case") or {}
+    ctype = c.get("crime_type") or ""
+    fn = getattr(JS, "_crime_riders_for_type", None)
+    if callable(fn):
+        out = list(fn(ctype) or [])
+    else:
+        out = []
+    if not out:
+        out = ["赔偿失主", "公开审理"]
+    seen, uniq = set(), []
+    for r in out:
+        if r and r not in seen:
+            seen.add(r)
+            uniq.append(r)
+    return uniq
+
+
+def _validate_riders(case_dict, verdict_raw, variant=None):
+    allowed = riders_for_case(case_dict)
     if not isinstance(verdict_raw, dict):
         return []
     raw = verdict_raw.get("riders")
@@ -1634,8 +1652,14 @@ def _validate_riders(case_dict, verdict_raw, variant):
     return chosen
 
 
-def compile_case(case_dict):
-    """编译单桩卷宗为前端离线游玩 JSON（公开信息 + 规则参数 + 混淆真相块）。"""
+def _clean_public_text(text):
+    if not isinstance(text, str):
+        return text
+    return text.replace("犯罪" + "嫌疑人", "被告")
+
+
+def compile_case(case_dict, cfg=None):
+    """编译单桩卷宗为前端 v2 公开 JSON（不含真凶、口供底牌、预烘线索或参考量刑）。"""
     _validate_case(case_dict)
     c = case_dict.get("case") or {}
     people = case_dict.get("people") or {}
@@ -1648,45 +1672,23 @@ def compile_case(case_dict):
     td = _template_data(case_dict)
     variant = _case_variant(case_dict)
     spec = _TEMPLATE_SPECS.get(variant, _TEMPLATE_SPECS["scene_trace"])
-    culprit = _find_culprit(case_dict) or {}
-    culprit_id = culprit.get("id")
+    law_context = case_dict.get("law_context") or {}
+    riders = riders_for_case(case_dict)
 
-    max_days = _compute_max_days(case_dict)
-    deadline_days = _deadline_days(case_dict)
-    actions = _available_actions_for_case(case_dict)
-    base_te = _trick_eval(case_dict, [])
-    base_te = dict(base_te)
-    base_te["countered"] = False if base_te.get("active") else True
-
-    clue_map = {}
-    for a in actions:
-        aid = a["id"]
-        variants = {}
-        for vkey, fc, fx in (
-            ("default", False, False),
-            ("countered", True, False),
-            ("crossed", False, True),
-            ("crossed_countered", True, True),
-        ):
-            obs = _observation(
-                case_dict, aid, prefix_actions=[aid], te=base_te,
-                force_countered=fc, force_crossed=fx,
-            )
-            pub = _public_clue(obs)
-            variants[vkey] = {"text": pub.get("text", ""), "status": pub.get("status", "")}
-            if vkey == "default":
-                default_pub = pub
-        if default_pub:
-            clue_map[aid] = {
-                "title": default_pub["title"],
-                "tag": default_pub["tag"],
-                "status": default_pub["status"],
-                "text": default_pub["text"],
-                "summary": default_pub["summary"],
-                "variants": variants,
+    tiers, raw_menu = _build_sentencing_menu(case_dict)
+    sentencing_menu = {}
+    for sid, per_tier in raw_menu.items():
+        clean_tier = {}
+        for tkey, tval in per_tier.items():
+            clean_tier[tkey] = {
+                "label": tval.get("label"),
+                "steps": [
+                    {"severity": st.get("severity"),
+                     "sentence": _clean_public_text(st.get("sentence"))}
+                    for st in (tval.get("steps") or [])
+                ],
             }
-
-    tiers, sentencing_menu = _build_sentencing_menu(case_dict)
+        sentencing_menu[sid] = clean_tier
 
     public_suspects = []
     for s in _find_suspects(case_dict):
@@ -1701,56 +1703,12 @@ def compile_case(case_dict):
             "class_zh": _CLASS_ZH.get(s.get("class_key"), ""),
             "acc_rank": s.get("acc_rank"),
             "literacy_tier": s.get("literacy_tier") or "",
-            "defense": "「案发时小人一直在本地，街坊铺主皆可作证，请青天大老爷明察。」",
         })
 
-    partner_id = _find_partner_id(case_dict)
-    frame_decoy_id = _find_frame_decoy_id(case_dict)
-    reference_by_suspect = {}
-    allowed_tiers = _allowed_verdict_tiers(case_dict)
-    for s in _find_suspects(case_dict):
-        ref = _reference_sentence_for(case_dict, s, base_te)
-        reference_by_suspect[s["id"]] = {
-            "tier": ref["tier"],
-            "severity": ref["severity"],
-            "band": list(ref["band"]),
-            "tier_zh": _TIER_ZH.get(ref["tier"], ref["tier"]),
-        }
-
-    truth_obj = {
-        "culprit_id": culprit_id,
-        "culprit_name": culprit.get("name"),
-        "motive_text": _clean_motive_text(case_dict),
-        "trick_key": base_te.get("key"),
-        "trick_name": base_te.get("name"),
-        "trick_kind": base_te.get("kind"),
-        "trick_active": bool(base_te.get("active")),
-        "partner_id": partner_id,
-        "frame_decoy_id": frame_decoy_id,
-        "deadline_days": deadline_days,
-        "max_days": max_days,
-        "variant": variant,
-        "variant_label": _variant_label(variant),
-        "reference_by_suspect": reference_by_suspect,
-        "conditions": {
-            "political": _political(case_dict),
-            "turmoil_band": int(imp.get("turmoil_band") or 0),
-            "allowed_tiers": allowed_tiers,
-            "lower_class_ids": [s["id"] for s in _find_suspects(case_dict)
-                                if s.get("class_key") == "lower_class"],
-            "upper_class_ids": [s["id"] for s in _find_suspects(case_dict)
-                                if s.get("class_key") == "upper_class"],
-            "variant": variant,
-        },
-    }
-    truth_b64 = base64.b64encode(
-        json.dumps(truth_obj, ensure_ascii=False).encode("utf-8")
-    ).decode("ascii")
-
+    deadline_days = _deadline_days(case_dict)
     goods_categories = dict(_GOODS_CATEGORY_MAP)
     job_groups = dict(_JOB_GROUP_MAP)
-    all_people = _find_suspects(case_dict) + [victim, witness]
-    for p in all_people:
+    for p in _find_suspects(case_dict) + [victim, witness]:
         if not isinstance(p, dict):
             continue
         for key in ("good_name", "evidence"):
@@ -1760,23 +1718,6 @@ def compile_case(case_dict):
         job = p.get("job_zh")
         if job:
             job_groups[str(job)] = _job_group(job)
-
-    action_groups = []
-    for gid in _GROUP_ORDER:
-        ids = [a["id"] for a in actions if a.get("group_id") == gid]
-        if ids:
-            action_groups.append({
-                "id": gid, "label": _GROUP_LABELS[gid], "actions": ids,
-            })
-    clue_tags = []
-    for a in actions:
-        tag = (clue_map.get(a["id"]) or {}).get("tag")
-        if tag and tag not in clue_tags:
-            clue_tags.append(tag)
-
-    deadline = None
-    if deadline_days > 0:
-        deadline = {"days": deadline_days, "label": f"赎金时限 {deadline_days} 日"}
 
     public_td = {}
     for k in ("death_window", "cause", "weapon_class", "body_scene",
@@ -1790,9 +1731,20 @@ def compile_case(case_dict):
             public_td[k] = td[k]
     public_td["deadline_days"] = deadline_days
 
+    try:
+        import crime_rooms as CR
+        max_ap, ap_detail = CR.compute_ap_budget(case_dict, law_context, cfg or {})
+        ap_preview = {"max_ap": max_ap, "detail": ap_detail}
+    except Exception:
+        ap_preview = {"max_ap": None, "detail": {}}
+
     reason_tags = _compile_reason_tags(case_dict, variant)
+    grade_lines = dict(GRADE_FALLBACK_PUBLIC)
+    if cfg and isinstance(cfg.get("crime_score_grade_lines"), dict):
+        grade_lines.update(cfg.get("crime_score_grade_lines") or {})
 
     return {
+        "version": 2,
         "case_id": case_dict["case_id"],
         "variant": variant,
         "variant_label": _variant_label(variant),
@@ -1807,7 +1759,7 @@ def compile_case(case_dict):
             "time": c.get("time") or "",
             "public_brief": _public_brief_text(case_dict),
             "victim_name": victim.get("name") or "受害者",
-            "victim_brief": victim.get("role_body") or victim.get("text_body") or "",
+            "victim_brief": _clean_public_text(victim.get("role_body") or victim.get("text_body") or ""),
             "witness_name": witness.get("name") or "证人",
             "ransom_line": c.get("ransom_line") or td.get("ransom_amount") or "",
             "political": _political(case_dict),
@@ -1815,21 +1767,13 @@ def compile_case(case_dict):
             "variant_label": _variant_label(variant),
             "difficulty": c.get("difficulty") or "",
         },
-        "max_days": max_days,
         "ui": {
             "variant": variant,
             "variant_label": _variant_label(variant),
             "accent": spec.get("accent") or "earth",
             "focus": spec.get("focus") or "",
             "brief_rows": _brief_rows(case_dict, variant),
-            "action_groups": action_groups,
-            "judge_panel": [
-                {"id": f"rider_{i}", "label": f"裁量事项 {i}", "options": list(spec.get("riders") or [])}
-                for i in range(1) if spec.get("riders")
-            ],
-            "riders": list(spec.get("riders") or []),
-            "deadline": deadline,
-            "clue_tags": clue_tags,
+            "riders": riders,
         },
         "police": {
             "police_lv_zh": pol.get("police_lv_zh") or "",
@@ -1839,6 +1783,9 @@ def compile_case(case_dict):
             "forensics": _has_forensics(case_dict),
             "has_railway": _has_railway(case_dict),
             "torture_allowed": _torture_allowed(case_dict),
+            "policing_law": pol.get("policing_law") or "",
+            "internal_law": pol.get("internal_law") or "",
+            "police_level": pol.get("police_level") or 0,
         },
         "penal": {
             "framework": penal.get("framework") or "",
@@ -1847,17 +1794,10 @@ def compile_case(case_dict):
             "allowed_tiers": tiers,
             "slavery_active": bool(penal.get("slavery_active")),
         },
-        "impact_ctx": {
-            "state_line": imp.get("state_line") or "",
-            "state_mov_line": imp.get("state_mov_line") or "",
-            "slogan_line": imp.get("slogan_line") or "",
-            "turmoil_band": imp.get("turmoil_band") or 0,
-            "turmoil_pct": imp.get("turmoil_pct") or 0.0,
-        },
-        "suspects": public_suspects,
-        "actions": actions,
-        "clues": clue_map,
+        "allowed_tiers": list(tiers),
+        "tier_labels": {t: _TIER_ZH.get(t, t) for t in list(tiers) + ["acquitted", "unsolved"]},
         "sentencing": sentencing_menu,
+        "sentencing_menu": sentencing_menu,
         "reason_tags": reason_tags,
         "public_facts": {
             "scene_phys": ev.get("scene_phys") or "",
@@ -1867,29 +1807,32 @@ def compile_case(case_dict):
             "policing_law": pol.get("policing_law") or "",
             "police_level": pol.get("police_level") or 0,
             "internal_law": pol.get("internal_law") or "",
-            "deadline_days": deadline_days,
-            "max_days": max_days,
             "has_corpse": bool(c.get("has_corpse", c.get("fatal"))),
             "nonviolent": bool(c.get("nonviolent")),
-            "riders": list(spec.get("riders") or []),
+            "riders": riders,
             "goods_categories": goods_categories,
             "job_groups": job_groups,
             "template_data": public_td,
         },
-        "observation_templates": {
-            "canvass": {"red_herring_pool": list(_RED_HERRING_POOL)},
-            "alibi": {"verified_with": ["canvass", "forensics", "interview_witness"]},
-            "trick_public": {
-                "has_anonymous_letter": bool(base_te.get("active") and base_te.get("kind") == "tip"),
-                "has_first_witness": bool(base_te.get("has_first_witness")),
-                "kind": base_te.get("kind") if base_te.get("active") else "none",
-            },
+        "law_context": law_context,
+        "ap_preview": ap_preview,
+        "impact_ctx": {
+            "state_line": imp.get("state_line") or "",
+            "state_mov_line": imp.get("state_mov_line") or "",
+            "slogan_line": imp.get("slogan_line") or "",
+            "turmoil_band": imp.get("turmoil_band") or 0,
+            "turmoil_pct": imp.get("turmoil_pct") or 0.0,
         },
+        "suspects": public_suspects,
         "grading_rubric": {
-            "thresholds": {"甲": 85, "乙": 70, "丙": 55, "丁": 0},
+            "thresholds": {"甲": grade_lines["甲"], "乙": grade_lines["乙"], "丙": grade_lines["丙"], "丁": 0},
+            "grade_lines": grade_lines,
+            "iron_proof": int((cfg or {}).get("crime_iron_proof_threshold", 60)),
+            "court_turns": int((cfg or {}).get("crime_court_turns", 12)),
+            "early_verdict_turn": int((cfg or {}).get("crime_court_early_verdict_turn", 6)),
             "weights": {
-                "arrest": 25, "evidence": 15, "trick": 10, "verdict": 20,
-                "sentence": 15, "reasons": 5, "conduct": 10,
+                "arrest": 20, "proof": 20, "cross": 15, "verdict": 20,
+                "sentence": 15, "reasons": 5, "conduct": 5,
             },
             "caps": {
                 "wrongful_conviction": 45,
@@ -1898,19 +1841,21 @@ def compile_case(case_dict):
                 "torture_used": 84,
             },
         },
-        "truth_b64": truth_b64,
     }
 
 
-def compile_bundle(bundle):
-    """编译某年多案卷宗包为前端内嵌对象。"""
+GRADE_FALLBACK_PUBLIC = {"甲": 85, "乙": 70, "丙": 55}
+
+
+def compile_bundle(bundle, cfg=None):
+    """编译某年多案卷宗包为前端 v2 公开内嵌对象。"""
     if not bundle or not bundle.get("cases"):
         return None
     return {
-        "version": bundle.get("version") or 1,
+        "version": 2,
         "year": bundle.get("year"),
         "player": bundle.get("player"),
-        "cases": [compile_case(c) for c in bundle["cases"]],
+        "cases": [compile_case(c, cfg=cfg) for c in bundle["cases"]],
     }
 
 
