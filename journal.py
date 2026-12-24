@@ -147,6 +147,54 @@ DEFAULT_CONFIG = {
     "crime_framing_chance": 0.55,
     "crime_miscarriage_enabled": True,
     "crime_miscarriage_chance": 0.16,
+    # 互动审案 v2: 短对话侦审 + 多轮公堂 + 笔录成文 (全部阈值集中于此, 可在 config.json 覆写)
+    "crime_game_bundle_version": 2,
+    "crime_ap_scale": 2.0,
+    "crime_ap_min": 6,
+    "crime_ap_max": 18,
+    "crime_ap_police_level_bonus": {"0": 0, "1": 0, "2": 1, "3": 2, "4": 3, "5": 3},
+    "crime_military_bureaucrats_ap_bonus": 2,
+    "crime_secret_police_ap_bonus": 2,
+    "crime_home_guard_ap_bonus": 1,
+    "crime_violent_suppression_ap_bonus": 2,
+    "crime_room_move_cost": 0,
+    "crime_start_funds": 60,
+    "crime_start_mandate": 50,
+    "crime_high_authority_mandate_start": 60,
+    "crime_suspect_repeat_diminishing": True,
+    "crime_court_turns": 12,
+    "crime_court_early_verdict_turn": 6,
+    "crime_court_authoritarian_early_verdict_turn": 4,
+    "crime_court_extend_max": 2,
+    "crime_court_recess_max": 2,
+    "crime_iron_proof_threshold": 60,
+    "crime_judge_gag_defense_power_loss": 16,
+    "crime_judge_gentry_penalty_gag": 6,
+    "crime_judge_gentry_penalty_bench_admit": 10,
+    "crime_judge_burden_shift_proof_bonus": 10,
+    "crime_judge_burden_shift_defense_loss": 16,
+    "crime_turn_history_n": 4,
+    "crime_turn_max_clues_in_prompt": 6,
+    "crime_turn_max_tokens": 500,
+    "crime_trial_max_tokens": 750,
+    "crime_impact_max_tokens": 1200,
+    "crime_turn_temperature": 0.85,
+    "crime_impact_temperature": 0.7,
+    "crime_turn_timeout": 45,
+    "crime_impact_timeout": 60,
+    "crime_turn_free_text_max_chars": 120,
+    "crime_reply_min_chars": 25,
+    "crime_reply_max_chars": 85,
+    "crime_dialogue_llm_mode": "rich",
+    "crime_offline_fallback_on_error": True,
+    "crime_llm_json_mode": True,
+    "crime_game_llm": None,
+    "crime_article_impact_paragraphs": 3,
+    "crime_article_impact_chars": [450, 700],
+    "crime_secret_police_laws": [
+        "law_secret_police", "law_shinsengumi", "law_third_section", "law_okhrana",
+    ],
+    "crime_score_grade_lines": {"甲": 85, "乙": 70, "丙": 55},
     # 州情风味层: 报纸/杂志按州基础设施/行政力/社会演进指标生成州情速写
     "state_flavor_enabled": True,
     # 报纸「股市动态」专栏: 研发证券交易所后出现; 价值模型 (v10):
@@ -11684,16 +11732,24 @@ def call_deepseek(messages, cfg, retries=3):
         pass
     limiter = _llm_limiter(cfg)
     last_err = None
-    for i in range(retries):
+    json_mode_on = bool(cfg.get("llm_json_mode"))
+    grow_tokens = cfg.get("llm_grow_max_tokens", True)
+    thinking_on = bool(cfg.get("llm_thinking_disabled", True))
+    i = 0
+    extra_400_left = 2
+    while i < retries:
         payload = {
             "model": cfg.get("deepseek_model", "deepseek-chat"),
             "messages": messages,
             "temperature": cfg.get("temperature", 1.0),
             "max_tokens": max_tokens,
         }
-        if cfg.get("llm_thinking_disabled", True):
+        if json_mode_on:
+            payload["response_format"] = {"type": "json_object"}
+        if thinking_on:
             # 关闭思考模式, 加快生成并避免 reasoning 占满预算
             payload["thinking"] = {"type": "disabled"}
+        advance = True
         try:
             if limiter is not None:
                 limiter.acquire()
@@ -11703,12 +11759,29 @@ def call_deepseek(messages, cfg, retries=3):
             finally:
                 if limiter is not None:
                     limiter.release()
+            if getattr(resp, "status_code", None) == 400 and extra_400_left > 0:
+                if "response_format" in payload:
+                    json_mode_on = False
+                    extra_400_left -= 1
+                    advance = False
+                    continue
+                if "thinking" in payload and not cfg.get("llm_thinking_disabled_strict"):
+                    thinking_on = False
+                    extra_400_left -= 1
+                    advance = False
+                    continue
             resp.raise_for_status()
             data = resp.json()
             choice = data["choices"][0]
             content = (choice.get("message") or {}).get("content") or ""
             finish = choice.get("finish_reason")
             if finish == "length":
+                if not grow_tokens:
+                    if content.strip():
+                        return content
+                    last_err = Exception("max_tokens 截断返回空内容")
+                    i += 1
+                    continue
                 # 输出被 max_tokens 截断: 无论内容是否为空都翻倍预算重试,
                 # 避免把断在句中的半截文章静默写进文件。
                 if max_tokens >= 16000:
@@ -11718,6 +11791,7 @@ def call_deepseek(messages, cfg, retries=3):
                 else:
                     max_tokens = min(max_tokens * 2, 16000)
                     log(f"输出因 max_tokens 不足被截断, 提高预算至 {max_tokens} 重试")
+                    i += 1
                     continue
             if content.strip():
                 return content
@@ -11726,9 +11800,22 @@ def call_deepseek(messages, cfg, retries=3):
             last_err = Exception(f"模型返回空内容 (finish_reason={finish})")
         except Exception as e:
             last_err = e
+            err_resp = getattr(e, "response", None)
+            if (getattr(err_resp, "status_code", None) == 400
+                    and extra_400_left > 0):
+                if "response_format" in payload:
+                    json_mode_on = False
+                    extra_400_left -= 1
+                    continue
+                if "thinking" in payload and not cfg.get("llm_thinking_disabled_strict"):
+                    thinking_on = False
+                    extra_400_left -= 1
+                    continue
             log(f"DeepSeek 调用失败 (第{i + 1}/{retries}次): {e}")
-        if i < retries - 1:
-            delay = _llm_retry_delay(last_err, i)
+        if advance:
+            i += 1
+        if advance and i < retries:
+            delay = _llm_retry_delay(last_err, i - 1)
             if delay >= 2:
                 log(f"{delay:.1f}s 后重试")
             time.sleep(delay)
