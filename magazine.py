@@ -445,6 +445,11 @@ CRIME_TERM_RULE = (
     "正文叙事与街巷证人议论保持同一口径。"
 )
 
+CRIME_PLAYER_RULE = (
+    "本特稿依据卷内玩家侦办与审理实录写成：逐项采纳实录所记的侦查步骤、线索、"
+    "诡计成败、缉拿对象、庭审量刑与判词理由，使五个板块的办案情节与同一份实录前后呼应。"
+)
+
 BATTLE_TYPE_ZH = {
     "land": "陆战",
     "land_battle": "陆战",
@@ -1864,6 +1869,10 @@ def render_facts(article_key, section_key, data):
             para = journal._state_flavor_paragraph(fl)
             if para:
                 base = base.rstrip("\n") + "\n\n【州情速写】\n" + para
+        if article_key in _CRIME_KEYS and _crime_player_driven(data, article_key):
+            pb = _crime_player_material_block(data, article_key)
+            if pb and "【玩家侦办与审理实录】" not in base:
+                base = base.rstrip("\n") + "\n\n" + pb
         return base
     fn = {
         "front": lambda: _facts_front(m, data),
@@ -2250,8 +2259,82 @@ def _crime_card_verdict_text(oc):
     return "待审"
 
 
+def _crime_player_driven(data, key="crime"):
+    crime = ((data or {}).get("magazine") or {}).get(key) or {}
+    if crime.get("player_driven"):
+        return True
+    pl = crime.get("play_log")
+    return isinstance(pl, dict) and bool(pl.get("transcript"))
+
+
+def _crime_player_material_block(data, key="crime"):
+    """玩家侦办与审理实录（供全部板块写作共用的权威底稿）。"""
+    crime = ((data or {}).get("magazine") or {}).get(key) or {}
+    if not _crime_player_driven(data, key):
+        return ""
+    pb = str(crime.get("player_model_block") or "").strip()
+    if pb:
+        return pb
+    pl = crime.get("play_log")
+    if not isinstance(pl, dict) or not pl:
+        return ""
+    try:
+        import crime_game as _cg
+        oc = crime.get("outcome") or {}
+        trick = oc.get("trick") if isinstance(oc, dict) else None
+        return _cg.format_model_transcript(
+            None, oc, trick, pl, accused_id=None
+        )
+    except Exception:
+        try:
+            import crime_game as _cg
+            return _cg.format_player_brief(None, crime.get("outcome"), None, pl)
+        except Exception:
+            return ""
+
+
+def _crime_player_lead_points(crime):
+    """程序追加的权威实录要点（不依赖模型摘要，防止要点遗漏玩家行动）。"""
+    crime = crime if isinstance(crime, dict) else {}
+    pl = crime.get("play_log") if isinstance(crime.get("play_log"), dict) else {}
+    oc = crime.get("outcome") if isinstance(crime.get("outcome"), dict) else {}
+    out = []
+    steps = pl.get("transcript") or []
+    if steps:
+        out.append("玩家侦办节点（依序）：")
+        for st in steps:
+            cl = st.get("clue") or {}
+            seq = st.get("seq", "?")
+            action = st.get("action") or st.get("action_id") or ""
+            title = cl.get("title") or ""
+            text = cl.get("summary") or cl.get("text") or ""
+            out.append(f"{seq}. {action} → {title}：{text}")
+    if pl.get("investigation_summary"):
+        out.append("侦办：" + str(pl["investigation_summary"]).strip())
+    trick = pl.get("trick")
+    if isinstance(trick, dict) and (trick.get("name") or trick.get("key")):
+        if trick.get("success"):
+            out.append(f"诡计：嫌疑人「{trick.get('name') or '隐情'}」之计得逞。")
+        else:
+            out.append(f"诡计：识破嫌疑人「{trick.get('name') or '隐情'}」之计。")
+    if pl.get("trial_summary"):
+        out.append("审理：" + str(pl["trial_summary"]).strip())
+    vo = pl.get("verdict") or {}
+    if vo.get("sentence"):
+        out.append("判词：" + str(vo["sentence"]).strip())
+    reasons = vo.get("reasons") or oc.get("verdict_reasons") or []
+    if reasons:
+        out.append("判词理由：" + "、".join(str(r) for r in reasons) + "。")
+    if oc.get("riders"):
+        out.append("裁量事项：" + "、".join(str(r) for r in oc["riders"]) + "。")
+    ev = oc.get("evaluation") or {}
+    if ev.get("grade"):
+        out.append(f"办案评价：{ev.get('grade')}等（{ev.get('score', 0)}分）。")
+    return "\n".join(out)
+
+
 def _build_crime_card(data, key="crime"):
-    """程序生成案件事实卡 (最多5行): 从 crime.sections['case'] 与 outcome
+    """程序生成案件事实卡 (最多6行): 从 crime.sections['case'] 与 outcome
     确定性拼装, 不依赖 LLM, 与资料数据保持一致。"""
     m = (data.get("magazine") or {})
     crime = m.get(key) or {}
@@ -2281,14 +2364,43 @@ def _build_crime_card(data, key="crime"):
     lines.append("结局：" + _crime_card_outcome_text(oc, crime=crime, case_facts=case_facts))
     # 5. 判决
     lines.append("判决：" + _crime_card_verdict_text(oc))
-    return "\n".join(lines[:5])
+    # 6. 玩家侦办与审理节点 (仅玩家驱动局有; 非玩家局保持 5 行)
+    crime_full = crime if isinstance(crime, dict) else {}
+    pl = crime_full.get("play_log") if isinstance(crime_full.get("play_log"), dict) else {}
+    if crime_full.get("player_driven") or pl.get("transcript") or crime_full.get("player_model_block"):
+        parts = []
+        if pl.get("investigation_summary"):
+            parts.append(str(pl["investigation_summary"]).strip().rstrip("。"))
+        if pl.get("trial_summary"):
+            parts.append(str(pl["trial_summary"]).strip().rstrip("。"))
+        if not parts:
+            pb = str(crime_full.get("player_model_block") or "").strip()
+            pb_lines = [ln.strip() for ln in pb.splitlines()
+                        if ln.strip() and not ln.strip().startswith("【玩家侦办")]
+            if pb_lines:
+                parts.extend(pb_lines[:3])
+            elif pl.get("transcript"):
+                for st in pl["transcript"][:3]:
+                    cl = st.get("clue") or {}
+                    parts.append(f"{st.get('action') or st.get('action_id')}→{cl.get('title') or ''}")
+        ev = oc.get("evaluation") or {}
+        if ev.get("grade"):
+            parts.append(f"办案评价{ev.get('grade')}等（{ev.get('score', 0)}分）")
+        if parts:
+            lines.append("侦办与审理：" + "；".join(p.rstrip("。；") for p in parts if p) + "。")
+    return "\n".join(lines[:6])
 
 
-def _extract_crime_lead_facts(lead_text, crime_card, cfg):
+def _extract_crime_lead_facts(lead_text, crime_card, cfg, data=None, key="crime"):
     """方案B: 从已定稿的罪案开篇提炼 5-6 条客观案情要点 (时间、经过、目击位置、关键物证、警方接报)，
-    替代截断中段的原文摘录，供并发的后续四节共享同一套时间线与证据链。"""
+    替代截断中段的原文摘录，供并发的后续四节共享同一套时间线与证据链。
+    玩家驱动局会程序追加权威实录要点，避免模型摘要漏掉玩家行动与判词。"""
+    auth = ""
+    if data is not None and _crime_player_driven(data, key):
+        auth = _crime_player_lead_points(((data.get("magazine") or {}).get(key) or {}))
     if not (lead_text or "").strip():
-        return None
+        return (("【玩家侦办与审理实录（权威）】\n" + auth).strip()
+                if auth else None)
     sys_msg = (
         "你是法制杂志的校对编辑，负责从已定稿的开篇报道中整理一份简明的客观案情核对单，"
         "供撰写后续章节的同事对齐时间线、目击位置与物证细节。"
@@ -2296,12 +2408,13 @@ def _extract_crime_lead_facts(lead_text, crime_card, cfg):
     user_msg = (
         (f"【案件事实卡】\n{crime_card}\n\n" if crime_card else "")
         + f"【开篇已定稿正文】\n{lead_text}\n\n"
-        + "请按以下 5 项逐条用简短陈述句整理客观事实（每条 1 句，总计 220 字以内）：\n"
+        + "请按以下 6 项逐条用简短陈述句整理客观事实（每条 1 句，总计 260 字以内）：\n"
         + "1. 案发时辰与天气环境；\n"
         + "2. 案发经过与作案手法；\n"
         + "3. 受害者与嫌疑人在现场的具体位置与遭遇；\n"
         + "4. 证人所在位置及目击或听闻案发的方式；\n"
-        + "5. 现场遗留的关键物证位置与官府接报勘验节点。"
+        + "5. 现场遗留的关键物证位置与官府接报勘验节点；\n"
+        + "6. 侦办与审理节点（已给出的侦办行动、诡计反制结论、判词理由与裁量事项）。"
     )
     ext_cfg = dict(cfg)
     ext_cfg["max_tokens"] = 350
@@ -2311,8 +2424,12 @@ def _extract_crime_lead_facts(lead_text, crime_card, cfg):
              {"role": "user", "content": user_msg}],
             ext_cfg,
         ).strip()
+        if auth:
+            out = ((out or "").strip() + "\n\n【玩家侦办与审理实录（权威）】\n" + auth).strip()
         return out if out else None
     except Exception:
+        if auth:
+            return "【玩家侦办与审理实录（权威）】\n" + auth
         return None
 
 
@@ -2463,6 +2580,8 @@ def _article_system_msg(article, data, section_key=None):
         sys_msg += f"\n{STATE_FLAVOR_RULE}"
     if article["key"] in _CRIME_KEYS:
         sys_msg += f"\n{CRIME_TERM_RULE}"
+        if _crime_player_driven(data, article["key"]):
+            sys_msg += f"\n{CRIME_PLAYER_RULE}"
     sys_msg += f"\n{_currency_rule(data, article['key'])}"
     return sys_msg
 
@@ -2867,7 +2986,8 @@ def _generate_article_bodies(articles, data, intro, cfg):
         def _ext_one(ca):
             ck = ca["key"]
             lf = _extract_crime_lead_facts(
-                leads.get(ck) or "", crime_cards.get(ck), cfg
+                leads.get(ck) or "", crime_cards.get(ck), cfg,
+                data=data, key=ck,
             )
             return ck, lf
         with ThreadPoolExecutor(max_workers=len(crime_articles)) as ex:
@@ -2945,6 +3065,85 @@ def _generate_single_article_title(article, data, cfg):
     except Exception:
         pass
     return fallback
+
+
+def rewrite_crime_coverage(data, cfg, article_key="crime", article_md="",
+                           coverage=None, play_log=None, **kwargs):
+    """玩家实录覆盖校验失败时，对成文做一次定向补写并返回修订后的 Markdown。
+    保持原有篇名与 5 个板块标题结构，只补入缺失的行动/线索/判词/诡计锚点。"""
+    article_md = str(article_md or "")
+    if not article_md.strip():
+        return article_md
+    coverage = coverage if isinstance(coverage, dict) else {}
+    missing = coverage.get("missing") or []
+    crime = ((data or {}).get("magazine") or {}).get(article_key) or {}
+    pl = play_log if isinstance(play_log, dict) else (crime.get("play_log") or {})
+    if not (missing or pl):
+        return article_md
+    missing_txt = "\n".join(f"- {m}" for m in missing) if missing else "- 全部办案节点"
+    material = ""
+    try:
+        import crime_game as _cg
+        oc = crime.get("outcome") or {}
+        trick = oc.get("trick") if isinstance(oc, dict) else None
+        material = (crime.get("player_model_block")
+                    or _cg.format_model_transcript(None, oc, trick, pl))
+    except Exception:
+        material = str(crime.get("player_model_block") or "")
+    if not material:
+        try:
+            import crime_game as _cg
+            material = _cg.format_player_brief(None, crime.get("outcome"), None, pl)
+        except Exception:
+            material = ""
+    sys_msg = (
+        "你是本刊罪案特稿的修订编辑。请在一次修订中把缺失的玩家办案锚点自然补进正文，"
+        "保持篇名与五个三级标题结构完整，全部改动用规范流畅的简体中文书写，"
+        "办案情节与卷内实录完全一致。"
+    )
+    user_msg = (
+        f"【待修订成文】\n{article_md}\n\n"
+        f"【需补入的办案锚点】\n{missing_txt}\n\n"
+        f"【玩家侦办与审理实录】\n{material}\n\n"
+        "请输出修订后的完整成文（保留首行篇名与各 `###` 板块标题），"
+        "在对应板块中补入所缺行动、线索、判词理由与诡计成败表述。"
+    )
+    rcfg = dict(cfg or {})
+    rcfg["max_tokens"] = min(rcfg.get("max_tokens", 8000), 4000)
+    try:
+        raw = journal.call_deepseek(
+            [{"role": "system", "content": sys_msg},
+             {"role": "user", "content": user_msg}],
+            rcfg,
+        ).strip()
+    except Exception:
+        return article_md
+    raw = journal._strip_code_and_json_leaks(raw or "").strip()
+    if not raw:
+        return article_md
+    if article_key in _CRIME_KEYS:
+        raw = raw.replace("凶手", "嫌疑人")
+    # 结构与标题保护：确保首行篇名与原有五个板块标题仍在
+    orig_heads = re.findall(r"(?m)^###\s+.*$", article_md)
+    fmt_heads = re.findall(r"(?m)^###\s+.*$", raw)
+    title_m = re.search(r"(?m)^##\s+.*$", article_md)
+    if not re.search(r"(?m)^##\s+", raw) and title_m:
+        raw = title_m.group(0) + "\n\n" + raw
+    if orig_heads and len(fmt_heads) < len(orig_heads):
+        # 模型只回传片段：并入首个板块，保留原结构
+        first_sec = orig_heads[0]
+        idx = article_md.find(first_sec)
+        if idx >= 0:
+            body = raw
+            title_line = title_m.group(0) if title_m else ""
+            if title_line and body.startswith(title_line):
+                body = body[len(title_line):].strip()
+            insert_at = idx + len(first_sec)
+            raw = (article_md[:insert_at] + "\n\n" + body + "\n\n"
+                   + article_md[insert_at:].lstrip("\n"))
+        else:
+            raw = article_md.rstrip() + "\n\n" + raw
+    return raw.strip() + "\n"
 
 
 def generate_appendix_article(data, cfg, article_key="crime", intro=None,

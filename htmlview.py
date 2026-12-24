@@ -2021,7 +2021,7 @@ def _collect_crime_game_data(base_dir, folder):
         try:
             recs = CG.load_game_records(base_dir, int(yr)).get("records") or {}
             if recs:
-                records_map[yr] = recs
+                records_map[yr] = CG.publicize_records(recs, raw_b)
         except Exception:
             pass
     return {

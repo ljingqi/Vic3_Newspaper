@@ -2229,7 +2229,7 @@ def _suspect_matches_witness(case_dict, suspect, culprit):
         return True
     scult = str(suspect.get("culture_zh") or "")
     ccul = str(culprit.get("culture_zh") or "")
-    if scul and ccul and scul != ccul:
+    if scult and ccul and scult != ccul:
         return False
     sg = _job_group(suspect.get("job_zh"))
     cg = _job_group(culprit.get("job_zh"))
