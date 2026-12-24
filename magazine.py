@@ -1869,10 +1869,6 @@ def render_facts(article_key, section_key, data):
             para = journal._state_flavor_paragraph(fl)
             if para:
                 base = base.rstrip("\n") + "\n\n【州情速写】\n" + para
-        if article_key in _CRIME_KEYS and _crime_player_driven(data, article_key):
-            pb = _crime_player_material_block(data, article_key)
-            if pb and "【玩家侦办与审理实录】" not in base:
-                base = base.rstrip("\n") + "\n\n" + pb
         return base
     fn = {
         "front": lambda: _facts_front(m, data),
@@ -2261,36 +2257,7 @@ def _crime_card_verdict_text(oc):
 
 def _crime_player_driven(data, key="crime"):
     crime = ((data or {}).get("magazine") or {}).get(key) or {}
-    if crime.get("player_driven"):
-        return True
-    pl = crime.get("play_log")
-    return isinstance(pl, dict) and bool(pl.get("transcript"))
-
-
-def _crime_player_material_block(data, key="crime"):
-    """玩家侦办与审理实录（供全部板块写作共用的权威底稿）。"""
-    crime = ((data or {}).get("magazine") or {}).get(key) or {}
-    if not _crime_player_driven(data, key):
-        return ""
-    pb = str(crime.get("player_model_block") or "").strip()
-    if pb:
-        return pb
-    pl = crime.get("play_log")
-    if not isinstance(pl, dict) or not pl:
-        return ""
-    try:
-        import crime_game as _cg
-        oc = crime.get("outcome") or {}
-        trick = oc.get("trick") if isinstance(oc, dict) else None
-        return _cg.format_model_transcript(
-            None, oc, trick, pl, accused_id=None
-        )
-    except Exception:
-        try:
-            import crime_game as _cg
-            return _cg.format_player_brief(None, crime.get("outcome"), None, pl)
-        except Exception:
-            return ""
+    return isinstance(crime.get("play_log"), dict)
 
 
 def _crime_player_lead_points(crime):
@@ -2365,24 +2332,13 @@ def _build_crime_card(data, key="crime"):
     # 5. 判决
     lines.append("判决：" + _crime_card_verdict_text(oc))
     # 6. 玩家侦办与审理节点 (仅玩家驱动局有; 非玩家局保持 5 行)
-    crime_full = crime if isinstance(crime, dict) else {}
-    pl = crime_full.get("play_log") if isinstance(crime_full.get("play_log"), dict) else {}
-    if crime_full.get("player_driven") or pl.get("transcript") or crime_full.get("player_model_block"):
+    pl = crime.get("play_log") if isinstance(crime.get("play_log"), dict) else None
+    if pl is not None:
         parts = []
         if pl.get("investigation_summary"):
             parts.append(str(pl["investigation_summary"]).strip().rstrip("。"))
         if pl.get("trial_summary"):
             parts.append(str(pl["trial_summary"]).strip().rstrip("。"))
-        if not parts:
-            pb = str(crime_full.get("player_model_block") or "").strip()
-            pb_lines = [ln.strip() for ln in pb.splitlines()
-                        if ln.strip() and not ln.strip().startswith("【玩家侦办")]
-            if pb_lines:
-                parts.extend(pb_lines[:3])
-            elif pl.get("transcript"):
-                for st in pl["transcript"][:3]:
-                    cl = st.get("clue") or {}
-                    parts.append(f"{st.get('action') or st.get('action_id')}→{cl.get('title') or ''}")
         ev = oc.get("evaluation") or {}
         if ev.get("grade"):
             parts.append(f"办案评价{ev.get('grade')}等（{ev.get('score', 0)}分）")
@@ -3081,21 +3037,8 @@ def rewrite_crime_coverage(data, cfg, article_key="crime", article_md="",
     if not (missing or pl):
         return article_md
     missing_txt = "\n".join(f"- {m}" for m in missing) if missing else "- 全部办案节点"
-    material = ""
-    try:
-        import crime_game as _cg
-        oc = crime.get("outcome") or {}
-        trick = oc.get("trick") if isinstance(oc, dict) else None
-        material = (crime.get("player_model_block")
-                    or _cg.format_model_transcript(None, oc, trick, pl))
-    except Exception:
-        material = str(crime.get("player_model_block") or "")
-    if not material:
-        try:
-            import crime_game as _cg
-            material = _cg.format_player_brief(None, crime.get("outcome"), None, pl)
-        except Exception:
-            material = ""
+    import crime_game as _cg
+    material = _cg.format_model_transcript(pl)
     sys_msg = (
         "你是本刊罪案特稿的修订编辑。请在一次修订中把缺失的玩家办案锚点自然补进正文，"
         "保持篇名与五个三级标题结构完整，全部改动用规范流畅的简体中文书写，"

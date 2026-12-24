@@ -174,9 +174,13 @@ def _make_handler(default_folder=None):
                 base = os.path.join(jdir, folder)
                 yr = int(year_s)
                 raw_b = JS.load_crime_case_bundle(base, yr)
-                compiled = CG.compile_bundle(raw_b) if raw_b else None
-                raw_recs = CG.load_game_records(base, yr).get("records") or {}
-                recs = CG.publicize_records(raw_recs, raw_b)
+                compiled = None
+                if raw_b:
+                    try:
+                        compiled = CG.compile_bundle(raw_b)
+                    except ValueError:
+                        compiled = None
+                recs = CG.publicize_records(CG.load_game_records(base, yr))
                 self._send_json(200, {
                     "ok": True, "folder": folder, "year": yr,
                     "bundle": compiled, "records": recs,
@@ -326,10 +330,7 @@ def _make_handler(default_folder=None):
                             folder, year, body, cfg=cfg
                         )
                         base = os.path.join(jdir, folder)
-                        raw_b = JS.load_crime_case_bundle(base, year)
-                        raw_recs = CG.load_game_records(base, year).get("records") or {}
-                        recs = CG.publicize_records(raw_recs, raw_b)
-                        rec_pub = CG.public_record(rec) if isinstance(rec, dict) else rec
+                        recs = CG.publicize_records(CG.load_game_records(base, year))
                         art_html = ""
                         render_warning = ""
                         try:
@@ -340,7 +341,7 @@ def _make_handler(default_folder=None):
                             journal.log(f"[movie_server] 罪案特稿 HTML 渲染失败 ({folder}/{year}): {re_err}")
                         resp = {
                             "ok": True,
-                            "record": rec_pub,
+                            "record": rec,
                             "records": recs,
                             "article_html": art_html,
                         }
@@ -363,9 +364,7 @@ def _make_handler(default_folder=None):
                     try:
                         removed = CG.reset_crime_article(folder, year, cid, cfg=cfg)
                         base = os.path.join(jdir, folder)
-                        raw_b = JS.load_crime_case_bundle(base, year)
-                        raw_recs = CG.load_game_records(base, year).get("records") or {}
-                        recs = CG.publicize_records(raw_recs, raw_b)
+                        recs = CG.publicize_records(CG.load_game_records(base, year))
                         self._send_json(200, {"ok": True, "removed": removed, "records": recs})
                     except Exception as e:
                         self._send_json(500, {"ok": False, "error": str(e)})

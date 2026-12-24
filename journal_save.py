@@ -17837,7 +17837,7 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
 # 罪案互动侦审小游戏: 构建期卷宗包 (多案池, 支持同一年多次游玩且每次不同)
 # ---------------------------------------------------------------------------
 
-CRIME_GAME_BUNDLE_VERSION = 2
+CRIME_GAME_BUNDLE_VERSION = 1
 CRIME_GAME_DEFAULT_CASES = 5
 
 
@@ -18283,9 +18283,7 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
     slavery_sent = (_legal_status.slavery_crime_sentence(laws)
                     if slavery_active else None)
 
-    # 引擎参考（供游戏里“刑名师爷拟议”）
-    solve_ref = _crime_solve_assessment(case, laws, insts, victim[1],
-                                        murderer[1], witness[1])
+    # 量刑参考（供游戏里“刑名师爷拟议”）
     sev_ref = _crime_verdict_severity(case, laws, victim[1], murderer[1])
     vtier_ref = _crime_verdict_tier(sev_ref, fw, case, laws)
 
@@ -18447,9 +18445,7 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
             "slavery_active": slavery_active,
             "slavery_sentence": slavery_sent,
         },
-        "engine_ref": {
-            "solve_score": solve_ref["score"],
-            "solve_tier": solve_ref["tier"],
+        "reference": {
             "severity": sev_ref,
             "verdict_tier": vtier_ref,
         },

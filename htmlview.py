@@ -2019,9 +2019,9 @@ def _collect_crime_game_data(base_dir, folder):
         except Exception:
             continue
         try:
-            recs = CG.load_game_records(base_dir, int(yr)).get("records") or {}
+            recs = CG.load_game_records(base_dir, int(yr))
             if recs:
-                records_map[yr] = CG.publicize_records(recs, raw_b)
+                records_map[yr] = CG.publicize_records(recs)
         except Exception:
             pass
     return {

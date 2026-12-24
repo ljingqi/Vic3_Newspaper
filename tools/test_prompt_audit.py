@@ -387,7 +387,7 @@ def main():
     _oc = {
         "solve_tier": "convicted", "sentence": "判处杖刑。",
         "verdict_tier": "standard", "severity": 50, "miscarriage": None,
-        "riders": ["公开审理"], "trick": _pl["trick"], "player_driven": True,
+        "riders": ["公开审理"], "trick": _pl["trick"],
         "template_id": "homicide", "verdict_reasons": ["依律常例"],
         "evaluation": {"score": 80, "grade": "乙", "breakdown": {}, "flags": []},
     }
@@ -407,15 +407,13 @@ def main():
             "sections": _crime_secs,
             "crime_type": "murder", "fatal": True,
             "outcome": _oc, "verdict": _pl["verdict"],
-            "play_log": _pl, "player_driven": True,
-            "player_model_block": CG.format_model_transcript(
-                None, _oc, _pl["trick"], _pl),
+            "play_log": _pl,
         }
     }
     _art = dict(magazine.POOL["crime"])
     _art["key"] = "crime"
-    scan("magazine._crime_player_material_block",
-         magazine._crime_player_material_block(_d_crime, "crime"))
+    scan("crime_game.format_model_transcript", CG.format_model_transcript(_pl))
+    scan("crime_game.format_player_brief", CG.format_player_brief(_oc, _pl))
     _card = magazine._build_crime_card(_d_crime, key="crime")
     check(len(_card.splitlines()) == 6 and "侦办与审理：" in _card,
           f"[玩家驱动事实卡] 应为 6 行含侦办与审理: {len(_card.splitlines())} 行")

@@ -1457,17 +1457,8 @@ def extract_magazine_signals(
     is_ritual = is_crime and ("献祭" in crime_blob)
     has_trick = is_crime and (("嫌疑人使计" in facts) or ("诡计" in facts))
     has_first_witness = is_crime and ("第一目击者" in facts)
-    _pl_obj = art_data.get("play_log") if isinstance(art_data.get("play_log"), dict) else {}
-    has_player_log = is_crime and bool(
-        art_data.get("player_driven")
-        or _pl_obj.get("transcript")
-        or ("【玩家侦办与审理实录】" in facts)
-        or ("玩家侦办" in facts)
-    )
-    has_player_evaluation = is_crime and bool(
-        ((oc.get("evaluation") or {}).get("grade"))
-        or ("办案评价" in facts)
-    )
+    has_player_log = is_crime and isinstance(art_data.get("play_log"), dict)
+    has_player_evaluation = is_crime and bool((oc.get("evaluation") or {}).get("grade"))
     is_death_penalty = is_crime and (("判处死刑" in crime_blob) or ("死刑" in sentence))
     is_solved = is_crime and not (
         oc.get("solve_tier") == "unsolved" or ("悬案" in sentence) or ("尚未破获" in facts) or ("悬而未决" in facts)

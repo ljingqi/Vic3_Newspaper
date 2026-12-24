@@ -6,14 +6,14 @@
 1. `compile_bundle(bundle)` — 将构建期落盘的 `data/crime_case_<年>.json`（多案池）
    编译为阅读页前端可离线游玩的结构化数据（六模板、统一行动菜单、公开线索变体、
    量刑菜单与评分规则；不含真凶标记/提示词）；
-2. `adjudicate(case_dict, actions, arrest_id, verdict)` — 服务端重放两幕行动与裁决，
-   逐步生成 v2 transcript、组合反制诡计、证据门槛与评分 `evaluation`，保持既有
-   `solve_tier` 五种结局语义；
-3. `render_sections(case_dict, outcome, trick, play_log, accused_id)` — 复用
-   `journal_save` 共享纯函数拼装 5 板块素材，并把同一份玩家实录注入所有板块；
+2. `adjudicate(case_dict, action_ids, arrest_id, verdict)` — 服务端按字符串行动 id 序列
+   重放两幕行动与裁决，逐步生成 transcript、组合反制诡计、证据门槛与评分 `evaluation`，
+   输出 `solve_tier` 五种结局语义；
+3. `render_sections(case_dict, outcome, play_log, accused_id)` — 复用 `journal_save`
+   共享纯函数拼装 5 板块素材，并把同一份玩家实录注入所有板块；
 4. `generate_crime_article(folder, year, payload, cfg)` — 调 `magazine.generate_appendix_article`
    生成单篇 5 板块特稿，按 `case_id` 标记块追加（或覆写）到 `杂志_<年>.md` 末尾，
-   写入 v2 游玩记录并重建阅读页。
+   写入游玩记录并重建阅读页。
 """
 
 import base64
@@ -328,52 +328,33 @@ _PROMPT_LEAK_RE = re.compile(r"本案按非暴力性质写[^。]*。?")
 _CASE_HEAD_PREFIX_RE = re.compile(r"^本期罪案特稿[：:]\s*")
 
 
-def _load_crime_template_map():
-    m = getattr(JS, "CRIME_TEMPLATE_BY_TYPE", None)
-    if isinstance(m, dict) and m:
-        return m
-    return {
-        "murder": "homicide", "assault": "homicide", "lynching": "homicide",
-        "arson": "scene_trace", "grave_robbery": "scene_trace",
-        "theft": "scene_trace", "famine_theft": "scene_trace",
-        "counterfeiting": "document", "forgery": "document",
-        "marriage_fraud": "document", "embezzlement": "document",
-        "piracy": "port_trade", "robbery": "port_trade",
-        "smuggling": "port_trade", "desertion": "port_trade",
-        "terrorism": "political", "heresy": "political",
-        "kidnapping": "ransom", "blackmail": "ransom",
-    }
-
-
-def _load_crime_template_labels():
-    m = getattr(JS, "CRIME_TEMPLATE_LABELS", None)
-    if isinstance(m, dict) and m:
-        return m
-    return {k: v["label"] for k, v in _TEMPLATE_SPECS.items()}
-
-
 def _case_variant(case_dict):
-    c = case_dict.get("case") or {}
-    explicit = str(c.get("variant") or "").strip()
-    if explicit in _TEMPLATE_SPECS:
-        return explicit
-    if c.get("crime_type") == "terrorism" and c.get("subtype") == "political_kidnapping":
-        return "ransom"
-    tmap = _load_crime_template_map()
-    v = tmap.get(c.get("crime_type"))
-    return v if v in _TEMPLATE_SPECS else "scene_trace"
+    variant = (case_dict.get("case") or {}).get("variant")
+    if variant not in _TEMPLATE_SPECS:
+        raise ValueError(
+            f"卷宗缺少有效案型模板 variant（当前值: {variant!r}），请重建 crime_case 卷宗包"
+        )
+    return variant
+
+
+def _validate_case(case_dict):
+    if not isinstance(case_dict, dict):
+        raise ValueError("卷宗案件格式无效")
+    _case_variant(case_dict)
+    if not isinstance((case_dict.get("case") or {}).get("template_data"), dict):
+        raise ValueError("卷宗缺少 template_data 字典，请重建 crime_case 卷宗包")
+    return case_dict
 
 
 def _variant_label(variant):
-    labels = _load_crime_template_labels()
-    if labels.get(variant):
+    labels = getattr(JS, "CRIME_TEMPLATE_LABELS", None)
+    if isinstance(labels, dict) and labels.get(variant):
         return labels[variant]
-    return _TEMPLATE_SPECS.get(variant, {}).get("label", "现场痕迹")
+    return _TEMPLATE_SPECS.get(variant, {}).get("label", variant)
 
 
 def _template_data(case_dict):
-    td = (case_dict.get("case") or {}).get("template_data")
-    return td if isinstance(td, dict) else {}
+    return (case_dict.get("case") or {}).get("template_data") or {}
 
 
 def _find_culprit(case_dict):
@@ -462,8 +443,6 @@ def _clean_motive_text(case_dict):
     text = str(c.get("motive_text") or "")
     text = _PROMPT_LEAK_RE.sub("", text)
     text = text.replace("本期罪案特稿：", "")
-    # 去掉旧卷宗里偶发的空半句占位，保持材料可读
-    text = re.sub(r"政治动机：[^。]*。；?", "", text)
     return text.strip()
 
 
@@ -731,36 +710,6 @@ def _trick_eval(case_dict, actions):
         "has_anonymous_letter": kind == "tip",
         "has_first_witness": bool(trick.get("first_witness")),
     }
-
-
-def _trick_is_countered(trick, actions, culprit_id, has_forensics):
-    """兼容旧调用：按旧签名推断反制状态（新引擎内部走 `_trick_eval`）。"""
-    if not trick:
-        return True
-    kind = _trick_kind(trick.get("key"))
-    acts = set(actions or [])
-    if kind == "evidence":
-        return ("forensics" in acts) if has_forensics else ("re_inspect" in acts)
-    if kind == "audit":
-        return "audit_yamen" in acts
-    if kind == "tip":
-        return "trace_tip" in acts
-    if kind == "disguise":
-        return "interview_witness" in acts and f"canvass:{culprit_id}" in acts
-    if kind == "bells_alibi":
-        return f"alibi:{culprit_id}" in acts and f"canvass:{culprit_id}" in acts
-    if kind == "train_alibi":
-        return f"alibi:{culprit_id}" in acts and "check_railway" in acts
-    if kind == "silence_witness":
-        day = 0
-        for a in (actions or []):
-            if a == "protect_witness":
-                return day < 2
-            if a != "inspect_scene":
-                day += 1
-        return False
-    return (("forensics" in acts) if has_forensics else ("re_inspect" in acts)) \
-        or (f"canvass:{culprit_id}" in acts and f"alibi:{culprit_id}" in acts)
 
 
 def _clean_clue_text(text):
@@ -1352,23 +1301,6 @@ def _template_extra_observation(case_dict, action_id, kind, countered, te):
     )
 
 
-def _action_clue(case_dict, action_id, trick_countered=False, prefix_actions=None):
-    """兼容旧接口：返回带旧字段名的单步观察。"""
-    obs = _observation(case_dict, action_id, prefix_actions=prefix_actions)
-    if not obs:
-        return None
-    out = {
-        "title": obs["title"], "text": obs["text"], "tag": obs["tag"],
-        "status": obs["status"], "summary": obs["summary"],
-        "target": obs["_points_to"], "strength": obs["_strength"],
-        "counters_trick": obs["_counters_trick"],
-        "misleading": obs["_misleading"],
-    }
-    if obs["_is_torture"]:
-        out["is_torture"] = True
-    return out
-
-
 def _available_actions_for_case(case_dict):
     """按模板与制度生成固定菜单的行动定义列表（不随诡计开关变化）。"""
     variant = _case_variant(case_dict)
@@ -1704,6 +1636,7 @@ def _validate_riders(case_dict, verdict_raw, variant):
 
 def compile_case(case_dict):
     """编译单桩卷宗为前端离线游玩 JSON（公开信息 + 规则参数 + 混淆真相块）。"""
+    _validate_case(case_dict)
     c = case_dict.get("case") or {}
     people = case_dict.get("people") or {}
     pol = _police(case_dict)
@@ -1985,89 +1918,30 @@ def compile_bundle(bundle):
 # 服务端确定性重放、证据门槛与评分
 # ---------------------------------------------------------------------------
 
-class SupportScore(float):
-    """数值型支持度，同时可当作明细字典读取，便于外部检查。"""
-
-    def __new__(cls, value, detail):
-        obj = float.__new__(cls, value)
-        obj.detail = detail
-        return obj
-
-    @property
-    def score(self):
-        return float(self)
-
-    @property
-    def units(self):
-        return self.detail.get("units") or []
-
-    def __getitem__(self, key):
-        if key == "score":
-            return float(self)
-        return self.detail[key]
-
-    def get(self, key, default=None):
-        if key == "score":
-            return float(self)
-        return self.detail.get(key, default)
-
-    def keys(self):
-        return set(self.detail.keys()) | {"score"}
-
-    def __contains__(self, key):
-        return key in self.detail or key == "score"
-
-
-class _SupportScore(SupportScore):
-    pass
-
-
-def _extract_action_ids(actions):
+def _validate_action_ids(case_dict, action_ids):
+    """校验字符串行动 id 列表的合法性、唯一性与差役日预算，返回规范化列表。"""
+    if action_ids is None:
+        return []
+    if not isinstance(action_ids, (list, tuple)):
+        raise ValueError("侦办行动列表须为行动 id 字符串数组")
+    avail = {a["id"]: a for a in _available_actions_for_case(case_dict)}
+    max_days = _compute_max_days(case_dict)
+    seen = set()
     out = []
-    for item in (actions or []):
-        if isinstance(item, str):
-            out.append(item)
-        elif isinstance(item, dict):
-            aid = item.get("action_id") or item.get("id")
-            if isinstance(aid, str):
-                out.append(aid)
-    return out
-
-
-def _normalize_action_payload(actions):
-    """接受 v1 字符串数组或 v2 对象数组；只取 action_id 序列并做结构校验。"""
-    out = []
-    if actions is None:
-        return out
-    if not isinstance(actions, (list, tuple)):
-        raise ValueError("侦办行动列表格式无效")
-    for idx, item in enumerate(actions, 1):
-        if isinstance(item, str):
-            aid = item.strip()
-            if not aid:
-                raise ValueError("侦办行动 id 为空")
-            out.append(aid)
-            continue
-        if not isinstance(item, dict):
-            raise ValueError("侦办行动条目格式无效")
-        seq = item.get("seq")
-        if seq is not None:
-            try:
-                seq_i = int(seq)
-            except (TypeError, ValueError):
-                raise ValueError("侦办行动序号无效")
-            if seq_i != idx:
-                raise ValueError("侦办行动序号须自 1 起连续递增")
-        aid = item.get("action_id") or item.get("id")
-        if not isinstance(aid, str) or not aid.strip():
-            raise ValueError("侦办行动缺少 action_id")
-        aid = aid.strip()
-        if ":" in aid:
-            embedded = aid.split(":", 1)[1]
-            if item.get("target_id") is not None and str(item.get("target_id")) != embedded:
-                raise ValueError(f"侦办行动目标不一致: {aid}")
-        elif item.get("target_id") is not None:
-            raise ValueError(f"该行动不含目标对象: {aid}")
+    spent = 0
+    for item in action_ids:
+        if not isinstance(item, str) or not item.strip():
+            raise ValueError("侦办行动条目须为非空字符串 action_id")
+        aid = item.strip()
+        if aid not in avail:
+            raise ValueError(f"本案不支持该侦办行动: {aid}")
+        if aid in seen:
+            raise ValueError(f"重复执行侦办行动: {aid}")
+        cost = int(avail[aid].get("cost") or 0)
+        if spent + cost > max_days:
+            raise ValueError(f"差役日超限（最多 {max_days} 日）")
+        seen.add(aid)
+        spent += cost
         out.append(aid)
     return out
 
@@ -2105,8 +1979,9 @@ def _resolve_target(case_dict, action_id, act):
 def _build_transcript(case_dict, valid_actions, avail):
     steps = []
     spent = 0
-    strength_sum = 0
     tortured_ids = []
+    id_name = {s.get("id"): (s.get("name") or s.get("id"))
+               for s in _find_suspects(case_dict)}
     for i, aid in enumerate(valid_actions, 1):
         act = avail[aid]
         cost = int(act.get("cost") or 0)
@@ -2121,10 +1996,12 @@ def _build_transcript(case_dict, valid_actions, avail):
         clue = {
             "title": obs["title"],
             "tag": obs["tag"],
+            "status": obs["status"],
             "summary": obs["summary"],
             "text": obs["text"],
             "strength": obs["_strength"],
             "points_to": obs["_points_to"],
+            "points_to_name": id_name.get(obs["_points_to"]),
             "counters_trick": obs["_counters_trick"],
             "misleading": obs["_misleading"],
         }
@@ -2149,55 +2026,10 @@ def _build_transcript(case_dict, valid_actions, avail):
             "clue": clue,
         }
         steps.append(step)
-        strength_sum += int(obs["_strength"] or 0)
         if obs["_is_torture"] and tid:
             tortured_ids.append(tid)
     final_te = _trick_eval(case_dict, valid_actions)
-    return steps, spent, final_te, tortured_ids, strength_sum
-
-
-def replay_actions(case_dict, actions):
-    """按顺序重放行动，返回逐步 transcript 与最终诡计状态。"""
-    actions_list = _normalize_action_payload(actions)
-    avail = {a["id"]: a for a in _available_actions_for_case(case_dict)}
-    valid = []
-    spent = 0
-    max_days = _compute_max_days(case_dict)
-    seen = set()
-    for aid in actions_list:
-        if aid not in avail:
-            raise ValueError(f"本案不支持该侦办行动: {aid}")
-        if aid in seen:
-            raise ValueError(f"重复执行侦办行动: {aid}")
-        cost = int(avail[aid]["cost"])
-        if spent + cost > max_days:
-            raise ValueError(f"差役日超限（最多 {max_days} 日）")
-        spent += cost
-        seen.add(aid)
-        valid.append(aid)
-    steps, _spent, te, _tort, _sum = _build_transcript(case_dict, valid, avail)
-    trick_out = _make_trick_out(te) if te.get("active") else None
-    return {
-        "transcript": steps,
-        "steps": steps,
-        "spent_days": _spent,
-        "max_days": max_days,
-        "remaining_days": max_days - _spent,
-        "trick": trick_out,
-        "trick_state": te,
-    }
-
-
-def resolve_observation(case_dict, action_id, action_set=None):
-    """按动作前缀求当前线索的公开视图（前端/测试共用）。"""
-    if action_set is None:
-        prefix = [action_id]
-    else:
-        prefix = list(action_set)
-        if action_id not in prefix:
-            prefix.append(action_id)
-    obs = _observation(case_dict, action_id, prefix_actions=prefix)
-    return _public_clue(obs) if obs else None
+    return steps, spent, final_te, tortured_ids
 
 
 def _make_trick_out(te):
@@ -2330,34 +2162,23 @@ def _compute_support_details(case_dict, transcript, te, actions):
     return details
 
 
-def support_for_suspect(case_dict, actions=None, suspect_id=None,
-                        transcript=None, te=None):
-    """返回指定嫌疑对象的支持度（数值型，带明细属性）。"""
-    if isinstance(actions, str) and isinstance(suspect_id, (list, tuple)):
-        actions, suspect_id = suspect_id, actions
-    actions_list = _extract_action_ids(actions or [])
-    if transcript is None:
-        avail = {a["id"]: a for a in _available_actions_for_case(case_dict)}
-        valid = [a for a in actions_list if a in avail]
-        transcript, _spent, te2, _tort, _sum = _build_transcript(case_dict, valid, avail)
-        if te is None:
-            te = te2
-    if te is None:
-        te = _trick_eval(case_dict, actions_list)
-    details = _compute_support_details(case_dict, transcript, te, actions_list)
-    d = details.get(suspect_id)
-    if not d:
-        d = {
-            "suspect_id": suspect_id, "score": 0.0, "independent_score": 0.0,
-            "independent_units": 0, "units": [], "confession": False,
-            "confession_only": False, "tortured": False,
-        }
-    return _SupportScore(d["score"], d)
+def support_for_suspect(case_dict, action_ids, suspect_id):
+    """计算指定嫌疑对象的独立实证支持度，返回明细字典（含 score/units/confession_only）。"""
+    _validate_case(case_dict)
+    valid = _validate_action_ids(case_dict, action_ids)
+    avail = {a["id"]: a for a in _available_actions_for_case(case_dict)}
+    transcript, _spent, te, _tort = _build_transcript(case_dict, valid, avail)
+    details = _compute_support_details(case_dict, transcript, te, valid)
+    return details.get(suspect_id) or {
+        "suspect_id": suspect_id, "score": 0.0, "independent_score": 0.0,
+        "independent_units": 0, "units": [], "confession": False,
+        "confession_only": False, "tortured": False,
+    }
 
 
 def _reference_sentence_for(case_dict, subject, te=None):
     allowed = _allowed_verdict_tiers(case_dict)
-    ref = case_dict.get("engine_ref") or {}
+    ref = case_dict.get("reference") or {}
     tier = ref.get("verdict_tier")
     if tier not in allowed:
         tier = None
@@ -2544,39 +2365,23 @@ def _build_evaluation(case_dict, transcript, te, trick_out, valid_actions,
     }
 
 
-def adjudicate(case_dict, actions, arrest_id, verdict):
+def adjudicate(case_dict, action_ids, arrest_id, verdict):
     """服务端重放并校验玩家两幕操作，返回 (outcome, trick_out, play_log, accused_id)。"""
-    actions_list = _normalize_action_payload(actions)
+    _validate_case(case_dict)
+    valid_actions = _validate_action_ids(case_dict, action_ids)
     avail = {a["id"]: a for a in _available_actions_for_case(case_dict)}
     max_days = _compute_max_days(case_dict)
     variant = _case_variant(case_dict)
     deadline_days = _deadline_days(case_dict)
 
-    seen = set()
-    spent = 0
-    valid_actions = []
-    for aid in actions_list:
-        if aid not in avail:
-            raise ValueError(f"本案不支持该侦办行动: {aid}")
-        if aid in seen:
-            raise ValueError(f"重复执行侦办行动: {aid}")
-        cost = int(avail[aid]["cost"])
-        if spent + cost > max_days:
-            raise ValueError(f"差役日超限（最多 {max_days} 日）")
-        seen.add(aid)
-        spent += cost
-        valid_actions.append(aid)
-
     culprit = _find_culprit(case_dict)
     culprit_id = culprit.get("id") if culprit else None
     culprit_name = culprit.get("name") if culprit else None
-    trick_raw = case_dict.get("trick")
-    steps, _spent, te, tortured_ids, clue_strength = _build_transcript(
+    steps, spent, te, tortured_ids = _build_transcript(
         case_dict, valid_actions, avail
     )
     trick_out = _make_trick_out(te) if te.get("active") else None
     support_details = _compute_support_details(case_dict, steps, te, valid_actions)
-    solve_score = max(0.0, min(100.0, float(clue_strength)))
 
     verdict = verdict if isinstance(verdict, dict) else {}
     if arrest_id is not None and not isinstance(arrest_id, str):
@@ -2603,13 +2408,10 @@ def adjudicate(case_dict, actions, arrest_id, verdict):
         "basis": penal.get("basis") or "",
         "death_available": bool(penal.get("death_available")),
         "fine_baseline_monthly": penal.get("fine_monthly"),
-        "solve_score": round(solve_score, 1),
         "solve_tier": "unsolved",
         "sentence": None,
         "miscarriage": None,
         "culprit_name": None,
-        "player_driven": True,
-        "template_id": variant,
         "variant": variant,
         "riders": [],
         "deadline_missed": bool(variant == "ransom" and spent > deadline_days),
@@ -2832,7 +2634,6 @@ def adjudicate(case_dict, actions, arrest_id, verdict):
         }
 
     play_log = {
-        "version": 2,
         "case_id": case_dict.get("case_id"),
         "transcript": steps,
         "trick": trick_log,
@@ -2851,287 +2652,11 @@ def adjudicate(case_dict, actions, arrest_id, verdict):
     return outcome, trick_out, play_log, accused_id
 
 
-def evaluate_case(case_dict, actions=None, arrest_id=None, verdict=None,
-                  outcome=None, play_log=None, trick=None):
-    """纯函数入口：返回评分与等级；可传动作组合或已有 outcome。"""
-    if isinstance(outcome, dict) and isinstance(outcome.get("evaluation"), dict):
-        return copy.deepcopy(outcome["evaluation"])
-    if play_log is not None and actions is None:
-        pl = play_log
-        if isinstance(pl, dict) and "play_log" in pl:
-            rec = pl
-            pl = rec.get("play_log") or {}
-            outcome = outcome or rec.get("outcome")
-            verdict = verdict or rec.get("verdict")
-            if arrest_id is None:
-                arrest_id = rec.get("arrest_id")
-        if isinstance(pl, dict):
-            actions = pl.get("actions") or _extract_action_ids(pl.get("transcript") or [])
-            if verdict is None and isinstance(pl.get("verdict"), dict):
-                verdict = {
-                    "guilty": pl["verdict"].get("guilty"),
-                    "tier": pl["verdict"].get("tier"),
-                    "severity": pl["verdict"].get("severity"),
-                    "reasons": pl["verdict"].get("reasons") or [],
-                    "riders": pl.get("riders") or [],
-                }
-            if arrest_id is None and isinstance(pl.get("arrest"), dict):
-                arrest_id = pl["arrest"].get("id")
-    if actions is not None:
-        oc, _trick, _pl, _aid = adjudicate(case_dict, actions, arrest_id, verdict or {})
-        return copy.deepcopy(oc["evaluation"])
-    if isinstance(outcome, dict) and isinstance(outcome.get("evaluation"), dict):
-        return copy.deepcopy(outcome["evaluation"])
-    raise ValueError("evaluate_case 需要 actions 或带 evaluation 的 outcome")
-
-
 # ---------------------------------------------------------------------------
-# play_log 兼容、公开/模型双视图
+# 公开记录投影与玩家/模型双视图材料
 # ---------------------------------------------------------------------------
 
-def _legacy_action_label(action_id):
-    if action_id == "inspect_scene":
-        return "勘验现场"
-    if action_id == "forensics":
-        return "物证化验"
-    if action_id == "re_inspect":
-        return "二次细勘"
-    if action_id == "interview_witness":
-        return "询问证人"
-    if action_id == "protect_witness":
-        return "保护并复核第一目击者"
-    if action_id == "audit_yamen":
-        return "核查衙门卷宗底档"
-    if action_id == "trace_tip":
-        return "追查线报纸墨来源"
-    if action_id == "check_railway":
-        return "查车站班次"
-    if action_id.startswith("canvass:"):
-        return f"查访 {action_id.split(':', 1)[1]}"
-    if action_id.startswith("alibi:"):
-        return f"核查 {action_id.split(':', 1)[1]} 在场证明"
-    if action_id.startswith("torture:"):
-        return f"刑讯 {action_id.split(':', 1)[1]}"
-    ex = _TEMPLATE_EXTRA_BY_ID.get(action_id)
-    return ex.get("label") if ex else action_id
-
-
-def normalize_play_log(play_log, case_dict=None, outcome=None, verdict=None,
-                       arrest_id=None):
-    """把旧记录 play_log 升级/补齐为 v2；v2 直接返回，不修改磁盘数据。"""
-    if not isinstance(play_log, dict):
-        return play_log
-    # 允许直接传整条记录
-    if "play_log" in play_log and "case_id" in play_log and "transcript" not in play_log:
-        rec = play_log
-        inner = rec.get("play_log") if isinstance(rec.get("play_log"), dict) else {}
-        if outcome is None:
-            outcome = rec.get("outcome")
-        if verdict is None:
-            verdict = rec.get("verdict")
-        if arrest_id is None:
-            arrest_id = rec.get("arrest_id")
-        play_log = inner
-    if not play_log:
-        return play_log
-    if play_log.get("version") == 2 and isinstance(play_log.get("transcript"), list):
-        return play_log
-
-    legacy = copy.deepcopy(play_log)
-    actions = _extract_action_ids(legacy.get("actions") or [])
-    outcome = outcome if isinstance(outcome, dict) else {}
-    verdict = verdict if isinstance(verdict, dict) else {}
-
-    culprit = _find_culprit(case_dict) if case_dict else None
-    culprit_id = culprit.get("id") if culprit else None
-    culprit_name = culprit.get("name") if culprit else None
-    cid = (case_dict or {}).get("case_id") or legacy.get("case_id")
-    variant = _case_variant(case_dict) if case_dict else "scene_trace"
-
-    steps = []
-    spent_calc = 0
-    tortured_ids = []
-    if case_dict:
-        avail = {a["id"]: a for a in _available_actions_for_case(case_dict)}
-        valid = [a for a in actions if a in avail]
-        steps, spent_calc, te, tortured_ids, _strength = _build_transcript(
-            case_dict, valid, avail
-        )
-        for st in steps:
-            st.setdefault("target_id", None)
-        valid_actions = valid
-    else:
-        max_fallback = int(legacy.get("max_days") or 0)
-        for i, aid in enumerate(actions, 1):
-            is_torture = aid.startswith("torture:")
-            tid = aid.split(":", 1)[1] if ":" in aid and aid.split(":", 1)[0] in (
-                "canvass", "alibi", "torture") else None
-            tname = tid
-            trole = "嫌疑对象" if tid else None
-            if aid == "interview_witness":
-                trole = "证人"
-            elif aid == "inspect_scene":
-                trole = "现场"
-            clue_text = legacy.get("investigation_summary") or ""
-            steps.append({
-                "seq": i, "day_before": spent_calc,
-                "day_cost": 0 if aid == "inspect_scene" else 1,
-                "day_after": spent_calc + (0 if aid == "inspect_scene" else 1),
-                "action_id": aid, "action": _legacy_action_label(aid),
-                "group": "", "group_id": "",
-                "target_id": tid, "target_name": tname, "target_role": trole,
-                "clue": {
-                    "title": _legacy_action_label(aid), "tag": "",
-                    "status": "待印证", "summary": clue_text, "text": clue_text,
-                    "strength": 0, "points_to": tid if is_torture else None,
-                    "counters_trick": False, "misleading": False,
-                },
-            })
-            if is_torture and tid:
-                tortured_ids.append(tid)
-                steps[-1]["clue"].update({
-                    "is_torture": True, "confession": True,
-                    "false_confession": bool(culprit_id and tid != culprit_id),
-                })
-            if aid == "inspect_scene":
-                spent_calc += 0
-            else:
-                spent_calc += 1
-        valid_actions = actions
-        te = _trick_eval({}, actions)
-
-    spent = legacy.get("spent_days")
-    if not isinstance(spent, (int, float)):
-        spent = spent_calc
-    spent = int(spent)
-    max_days = legacy.get("max_days")
-    if not isinstance(max_days, (int, float)):
-        max_days = _compute_max_days(case_dict) if case_dict else max(spent, 1)
-    max_days = int(max_days)
-
-    trick_raw = outcome.get("trick") if isinstance(outcome.get("trick"), dict) else legacy.get("trick")
-    trick_log = None
-    if isinstance(trick_raw, dict) and (trick_raw.get("key") or trick_raw.get("name")):
-        success = trick_raw.get("success")
-        countered = trick_raw.get("countered")
-        if countered is None:
-            countered = not bool(success)
-        contradicted_by = trick_raw.get("countered_by")
-        failed_step = trick_raw.get("failed_step")
-        if not isinstance(contradicted_by, list):
-            contradicted_by = []
-            if case_dict and not bool(success):
-                te_full = _trick_eval(case_dict, valid_actions)
-                contradicted_by = list(te_full.get("countered_by") or [])
-                if failed_step is None:
-                    failed_step = te_full.get("failed_step")
-        trick_log = {
-            "key": trick_raw.get("key"),
-            "name": trick_raw.get("name"),
-            "success": bool(success) if success is not None else (not bool(countered)),
-            "countered": bool(countered),
-            "countered_by": contradicted_by,
-            "failed_step": failed_step,
-        }
-
-    torture_entries = []
-    for st in steps:
-        cl = st.get("clue") or {}
-        if cl.get("is_torture"):
-            tid = st.get("target_id")
-            actual = bool(culprit_id and tid == culprit_id) if culprit_id else False
-            false_conf = (tid != culprit_id) if culprit_id else False
-            torture_entries.append({
-                "seq": st.get("seq"), "target_id": tid,
-                "target_name": st.get("target_name"),
-                "actual_culprit": actual,
-                "false_confession": false_conf,
-                "confession_text": cl.get("text") or "",
-            })
-
-    accused_id = arrest_id
-    if accused_id is None and isinstance(legacy.get("arrest"), dict):
-        accused_id = legacy["arrest"].get("id")
-    accused = _find_suspect(case_dict, accused_id) if (case_dict and accused_id) else None
-    innocent = bool(accused_id and culprit_id and accused_id != culprit_id)
-    if accused is not None and culprit_id:
-        innocent = accused_id != culprit_id
-    actual_id = culprit_id
-    actual_name = culprit_name
-    if not actual_id and isinstance(outcome, dict):
-        actual_id = outcome.get("actual_culprit_id")
-    if not actual_name and isinstance(outcome, dict) and outcome.get("miscarriage"):
-        actual_name = outcome.get("culprit_name")
-    arrest_obj = {
-        "id": accused_id,
-        "name": (accused.get("name") if accused else None),
-        "role": "嫌疑对象" if accused_id else None,
-        "actual_culprit_id": actual_id,
-        "actual_culprit_name": actual_name,
-        "innocent": bool(innocent),
-        "was_misled": bool(innocent),
-        "tortured": bool(accused_id and accused_id in tortured_ids),
-    }
-    if arrest_obj["name"] is None and accused_id:
-        arrest_obj["name"] = _legacy_action_label(f"canvass:{accused_id}").split(" ", 1)[-1] \
-            if case_dict is None else accused_id
-
-    solve_tier = outcome.get("solve_tier") or (
-        "unsolved" if not accused_id else ("convicted" if verdict.get("guilty") else "acquitted")
-    )
-    misc = outcome.get("miscarriage")
-    if accused_id is None:
-        verdict_obj = {
-            "guilty": False, "tier": None, "tier_zh": "",
-            "severity": None, "reasons": list(verdict.get("reasons") or []),
-            "sentence": None, "outcome": "unsolved", "miscarriage": None,
-            "wrongful": False, "framed": False, "real_culprit_name": None,
-        }
-    elif solve_tier == "convicted":
-        vtier = outcome.get("verdict_tier") or verdict.get("tier") or "standard"
-        verdict_obj = {
-            "guilty": True, "tier": vtier, "tier_zh": _TIER_ZH.get(vtier, ""),
-            "severity": outcome.get("severity", verdict.get("severity")),
-            "reasons": list(verdict.get("reasons") or outcome.get("verdict_reasons") or []),
-            "sentence": outcome.get("sentence"),
-            "outcome": "convicted", "miscarriage": misc,
-            "wrongful": misc == "wrongful", "framed": False,
-            "real_culprit_name": outcome.get("culprit_name"),
-        }
-    else:
-        verdict_obj = {
-            "guilty": False, "tier": "acquitted", "tier_zh": "无罪开释",
-            "severity": None,
-            "reasons": list(verdict.get("reasons") or outcome.get("verdict_reasons") or []),
-            "sentence": None, "outcome": "acquitted", "miscarriage": misc,
-            "wrongful": False, "framed": misc == "framed",
-            "real_culprit_name": outcome.get("culprit_name"),
-        }
-
-    out = dict(legacy)
-    out.update({
-        "version": 2,
-        "case_id": cid,
-        "transcript": steps,
-        "trick": trick_log,
-        "torture": {"used": bool(torture_entries), "entries": torture_entries},
-        "arrest": arrest_obj,
-        "verdict": verdict_obj,
-        "riders": list(legacy.get("riders") or outcome.get("riders") or []),
-        "spent_days": spent,
-        "max_days": max_days,
-        "remaining_days": max(0, max_days - spent),
-        "actions": list(valid_actions),
-        "legacy_reconstructed": True,
-        "variant": variant,
-    })
-    for key in ("investigation_summary", "trial_summary", "custom_reason"):
-        if not out.get(key):
-            out[key] = legacy.get(key) or ""
-    return out
-
-
-def _verdict_line_from_outcome(outcome, accused_name=None):
+def _verdict_line_from_outcome(outcome):
     if not outcome:
         return ""
     if outcome.get("solve_tier") == "convicted":
@@ -3147,23 +2672,10 @@ def _verdict_line_from_outcome(outcome, accused_name=None):
     return "判决：无（案件未破，悬案收束）。"
 
 
-def format_player_brief(case_dict, outcome=None, trick=None, play_log=None,
-                        accused_id=None):
+def format_player_brief(outcome, play_log):
     """玩家可见简报：不含 points_to/actual_culprit/is_culprit/false_confession 等真相字段。"""
-    if outcome is None and isinstance(trick, dict) and "solve_tier" in trick:
-        outcome, trick = trick, None
-    if play_log is None and isinstance(outcome, dict) and "play_log" in outcome:
-        rec = outcome
-        outcome = rec.get("outcome")
-        trick = trick if trick is not None else (outcome or {}).get("trick")
-        play_log = rec.get("play_log")
+    outcome = outcome if isinstance(outcome, dict) else {}
     pl = play_log if isinstance(play_log, dict) else {}
-    if case_dict and pl and not (pl.get("version") == 2 and isinstance(pl.get("transcript"), list)):
-        try:
-            pl = normalize_play_log(pl, case_dict, outcome=outcome,
-                                    verdict=pl.get("verdict"), arrest_id=accused_id)
-        except Exception:
-            pass
     lines = ["【侦办与审理简报】"]
     steps = pl.get("transcript") or []
     if steps:
@@ -3181,50 +2693,24 @@ def format_player_brief(case_dict, outcome=None, trick=None, play_log=None,
                 line += f" → 【{tag}】{title}：{text}"
             lines.append(line)
     else:
-        acts = pl.get("actions") or []
-        if acts:
-            lines.append("已执行行动：" + "、".join(_extract_action_ids(acts)))
-        else:
-            lines.append("本局未及展开侦办行动。")
-    if outcome:
-        tier_zh = {"convicted": "定罪", "acquitted": "无罪开释",
-                   "unsolved": "悬案存疑"}.get(outcome.get("solve_tier"), "")
-        if tier_zh:
-            lines.append(f"审理结果：{tier_zh}。")
-        vline = _verdict_line_from_outcome(outcome)
-        if vline:
-            lines.append(vline)
-        ev = outcome.get("evaluation") or {}
-        if ev.get("grade"):
-            lines.append(f"本局评价：{ev.get('grade')}等（{ev.get('score', 0)}分）。")
+        lines.append("本局未及展开侦办行动。")
+    tier_zh = {"convicted": "定罪", "acquitted": "无罪开释",
+               "unsolved": "悬案存疑"}.get(outcome.get("solve_tier"), "")
+    if tier_zh:
+        lines.append(f"审理结果：{tier_zh}。")
+    vline = _verdict_line_from_outcome(outcome)
+    if vline:
+        lines.append(vline)
+    ev = outcome.get("evaluation") or {}
+    if ev.get("grade"):
+        lines.append(f"本局评价：{ev.get('grade')}等（{ev.get('score', 0)}分）。")
     return "\n".join(lines)
 
 
-def format_model_transcript(case_dict, outcome=None, trick=None, play_log=None,
-                            accused_id=None):
-    """模型写作材料：按序含真相标记，供 5 板块共用。"""
-    if outcome is None and isinstance(trick, dict) and "solve_tier" in trick:
-        outcome, trick = trick, None
-    if play_log is None and isinstance(outcome, dict) and "play_log" in outcome:
-        rec = outcome
-        outcome = rec.get("outcome")
-        trick = trick if trick is not None else (outcome or {}).get("trick")
-        play_log = rec.get("play_log")
-    outcome = outcome if isinstance(outcome, dict) else {}
+def format_model_transcript(play_log):
+    """模型写作材料：从标准 play_log 投影含真相标记的实录文本，供 5 板块共用。"""
     pl = play_log if isinstance(play_log, dict) else {}
-    if case_dict and pl and not (pl.get("version") == 2 and isinstance(pl.get("transcript"), list)):
-        try:
-            pl = normalize_play_log(pl, case_dict, outcome=outcome,
-                                    verdict=pl.get("verdict"), arrest_id=accused_id)
-        except Exception:
-            pass
-    if trick is None:
-        trick = outcome.get("trick") or pl.get("trick")
-    trick = trick if isinstance(trick, dict) else {}
-    culprit = _find_culprit(case_dict) if case_dict else None
-    culprit_id = culprit.get("id") if culprit else None
-    suspects = _find_suspects(case_dict) if case_dict else []
-    id_name = {s.get("id"): s.get("name") or s.get("id") for s in suspects}
+    trick = pl.get("trick") if isinstance(pl.get("trick"), dict) else {}
     steps = pl.get("transcript") or []
     spent = pl.get("spent_days", 0)
     max_days = pl.get("max_days", 0)
@@ -3249,8 +2735,7 @@ def format_model_transcript(case_dict, outcome=None, trick=None, play_log=None,
             or st.get("action_id") in _TEMPLATE_EXTRA_BY_ID
         ))
         t_suffix = f"（{trole}{tname}）" if show_t else ""
-        pt = cl.get("points_to")
-        pt_name = id_name.get(pt) or pt
+        pt_name = cl.get("points_to_name")
         directed = f"线索指向{pt_name}" if pt_name else "线索未指向特定嫌疑对象"
         if cl.get("misleading"):
             any_misleading = True
@@ -3271,8 +2756,8 @@ def format_model_transcript(case_dict, outcome=None, trick=None, play_log=None,
             line += "本步构成诡计反制。"
         lines.append(line)
 
-    trick_name = trick.get("name") or (pl.get("trick") or {}).get("name")
-    trick_active = bool(trick_name) or bool(trick.get("success") is not None)
+    trick_name = trick.get("name")
+    trick_active = bool(trick_name) or trick.get("success") is not None
     if trick_active:
         success = trick.get("success")
         if success is None:
@@ -3298,31 +2783,25 @@ def format_model_transcript(case_dict, outcome=None, trick=None, play_log=None,
     aid = arrest.get("id")
     aname = arrest.get("name")
     if aid or aname:
-        actual = bool(aid and culprit_id and aid == culprit_id)
-        parts = []
-        if actual:
-            parts.append("实为真凶")
-        else:
-            parts.append("实非真凶")
+        parts = ["实非真凶" if arrest.get("innocent") else "实为真凶"]
         parts.append("曾受刑讯" if arrest.get("tortured") else "未受刑讯")
         lines.append(f"缉拿：{aname or aid}（{'；'.join(parts)}）。")
     else:
         lines.append("缉拿：无（存疑结案）。")
 
     vo = pl.get("verdict") or {}
-    solve_tier = outcome.get("solve_tier") or vo.get("outcome")
+    solve_tier = vo.get("outcome") or "unsolved"
     if solve_tier == "unsolved":
         lines.append("审理：未移送公审，悬案收束。错判/蒙冤：无。")
     else:
-        guilty = bool(vo.get("guilty") if "guilty" in vo else outcome.get("solve_tier") == "convicted")
-        reasons = vo.get("reasons") or outcome.get("verdict_reasons") or []
+        reasons = vo.get("reasons") or []
         reason_str = "、".join(str(r) for r in reasons) if reasons else "无"
-        if guilty:
-            tier_zh = vo.get("tier_zh") or _TIER_ZH.get(vo.get("tier") or outcome.get("verdict_tier"), "")
-            sent = vo.get("sentence") or outcome.get("sentence") or ""
-            misc = vo.get("miscarriage") or outcome.get("miscarriage")
+        if vo.get("guilty"):
+            tier_zh = vo.get("tier_zh") or _TIER_ZH.get(vo.get("tier"), "")
+            sent = vo.get("sentence") or ""
+            misc = vo.get("miscarriage")
             if misc == "wrongful":
-                real = vo.get("real_culprit_name") or outcome.get("culprit_name") or "身份未明"
+                real = vo.get("real_culprit_name") or "身份未明"
                 misc_txt = f"错判，真凶{real}，原判撤销、冤情昭雪"
             else:
                 misc_txt = "无"
@@ -3330,9 +2809,9 @@ def format_model_transcript(case_dict, outcome=None, trick=None, play_log=None,
                 f"审理：有罪，{tier_zh}；{sent}判词理由：{reason_str}。错判/蒙冤：{misc_txt}。"
             )
         else:
-            misc = vo.get("miscarriage") or outcome.get("miscarriage")
+            misc = vo.get("miscarriage")
             if misc == "framed":
-                real = vo.get("real_culprit_name") or outcome.get("culprit_name") or "身份未明"
+                real = vo.get("real_culprit_name") or "身份未明"
                 misc_txt = f"蒙冤开释，真凶{real}仍逍遥法外"
             else:
                 misc_txt = "无"
@@ -3370,7 +2849,6 @@ def _public_outcome(outcome):
     if not isinstance(outcome, dict):
         return outcome
     out = copy.deepcopy(outcome)
-    out.pop("engine_ref", None)
     trick = out.get("trick")
     if isinstance(trick, dict):
         pub_trick = {}
@@ -3393,9 +2871,9 @@ def _public_play_log(pl):
     if not isinstance(pl, dict):
         return pl
     out = {}
-    for k in ("version", "case_id", "spent_days", "max_days", "remaining_days",
+    for k in ("case_id", "spent_days", "max_days", "remaining_days",
               "investigation_summary", "trial_summary", "custom_reason",
-              "actions", "riders", "legacy_reconstructed"):
+              "actions", "riders"):
         if k in pl:
             out[k] = copy.deepcopy(pl[k])
     out["transcript"] = _public_transcript(pl.get("transcript") or [])
@@ -3432,74 +2910,31 @@ def _public_play_log(pl):
     return out
 
 
-def public_record(rec, case_dict=None):
+def public_record(rec):
     """把落盘记录投影为公开记录（去除真相/模型内部字段）。"""
     if not isinstance(rec, dict):
         return rec
     out = {}
-    allowed = ("case_id", "title", "crime_zh", "actions", "arrest_id", "verdict",
-               "outcome", "created_at", "schema_version", "bundle_version",
-               "evaluation", "evaluation_at", "attempts", "best_grade",
-               "public_brief", "coverage")
-    for k in allowed:
+    for k in ("case_id", "title", "crime_zh", "created_at",
+              "attempts", "best_grade", "public_brief", "coverage"):
         if k in rec:
-            if k == "outcome":
-                out[k] = _public_outcome(rec[k])
-            elif k == "evaluation":
-                out[k] = copy.deepcopy(rec[k])
-            else:
-                out[k] = copy.deepcopy(rec[k])
-    pl = rec.get("play_log")
-    if isinstance(pl, dict):
-        if not (pl.get("version") == 2 and isinstance(pl.get("transcript"), list)):
-            try:
-                pl = normalize_play_log(
-                    pl, case_dict, outcome=rec.get("outcome"),
-                    verdict=rec.get("verdict"), arrest_id=rec.get("arrest_id"),
-                )
-            except Exception:
-                pass
-        out["play_log"] = _public_play_log(pl)
-    out.pop("model_block", None)
-    out.pop("player_model_block", None)
-    out.pop("model_material", None)
+            out[k] = copy.deepcopy(rec[k])
+    if "outcome" in rec:
+        out["outcome"] = _public_outcome(rec["outcome"])
+    if isinstance(rec.get("play_log"), dict):
+        out["play_log"] = _public_play_log(rec["play_log"])
     return out
 
 
-def _bundle_case_map(bundle):
-    mp = {}
-    if isinstance(bundle, dict) and isinstance(bundle.get("cases"), list):
-        for c in bundle["cases"]:
-            if isinstance(c, dict) and c.get("case_id"):
-                mp[c["case_id"]] = c
-    return mp
-
-
-def publicize_records(records, bundle=None):
-    """把记录字典或记录映射投影为公开形态。"""
+def publicize_records(records):
+    """把 {case_id: rec} 记录映射投影为公开形态。"""
     if not isinstance(records, dict):
-        return records
-    if "records" in records and isinstance(records.get("records"), dict):
-        cmap = _bundle_case_map(bundle)
-        inner = {}
-        for cid, rec in records["records"].items():
-            cdict = cmap.get(cid) if cmap else None
-            inner[cid] = public_record(rec, case_dict=cdict)
-        out = copy.deepcopy(records)
-        out["records"] = inner
-        return out
-    cmap = _bundle_case_map(bundle)
-    out = {}
-    for cid, rec in records.items():
-        cdict = cmap.get(cid) or cmap.get((rec or {}).get("case_id")) if isinstance(rec, dict) else None
-        out[cid] = public_record(rec, case_dict=cdict)
-    return out
+        return {}
+    return {cid: public_record(rec) for cid, rec in records.items()}
 
 
 def verify_player_coverage(article_md, play_log):
     """校验成文是否覆盖玩家关键行动/线索/判词/诡计锚点。"""
-    if isinstance(play_log, dict) and "play_log" in play_log and "transcript" not in play_log:
-        play_log = play_log.get("play_log") or {}
     pl = play_log if isinstance(play_log, dict) else {}
     if not pl:
         return {"ok": True, "missing": [], "checked": 0}
@@ -3543,34 +2978,28 @@ def verify_player_coverage(article_md, play_log):
             check_anchor("诡计", ["得逞"], "得逞")
         else:
             check_anchor("诡计", ["被识破", "识破", "拆穿", "反制"], "被识破")
-    if steps:
-        for st in steps:
-            aid = st.get("action_id") or ""
-            if ":" in aid:
-                base = aid.split(":", 1)[0]
-            else:
-                base = aid
-            kws = list(_ACTION_SYNONYMS.get(base, ()))
-            label = st.get("action") or aid
-            if label:
-                kws.append(str(label))
-            if ":" in str(label):
-                kws.append(str(label).replace(" ", ""))
-            if base in ("canvass", "alibi", "torture"):
-                kws.extend(_ACTION_SYNONYMS.get(base, ()))
-            cl = st.get("clue") or {}
-            if cl.get("title"):
-                kws.append(str(cl["title"]))
-                # 标题里的“·X”可拆开命中
-                if "·" in str(cl["title"]):
-                    kws.append(str(cl["title"]).split("·", 1)[1])
-            kws = [k for i, k in enumerate(kws) if k and k not in kws[:i]]
-            check_anchor(f"行动{st.get('seq', '?')}", kws, str(label))
-    else:
-        for aid in _extract_action_ids(pl.get("actions") or []):
-            base = aid.split(":", 1)[0] if ":" in aid else aid
-            kws = list(_ACTION_SYNONYMS.get(base, ())) + [_legacy_action_label(aid)]
-            check_anchor("行动", kws, str(aid))
+    for st in steps:
+        aid = st.get("action_id") or ""
+        if ":" in aid:
+            base = aid.split(":", 1)[0]
+        else:
+            base = aid
+        kws = list(_ACTION_SYNONYMS.get(base, ()))
+        label = st.get("action") or aid
+        if label:
+            kws.append(str(label))
+        if ":" in str(label):
+            kws.append(str(label).replace(" ", ""))
+        if base in ("canvass", "alibi", "torture"):
+            kws.extend(_ACTION_SYNONYMS.get(base, ()))
+        cl = st.get("clue") or {}
+        if cl.get("title"):
+            kws.append(str(cl["title"]))
+            # 标题里的“·X”可拆开命中
+            if "·" in str(cl["title"]):
+                kws.append(str(cl["title"]).split("·", 1)[1])
+        kws = [k for i, k in enumerate(kws) if k and k not in kws[:i]]
+        check_anchor(f"行动{st.get('seq', '?')}", kws, str(label))
     return {"ok": not missing, "missing": missing, "checked": checked}
 
 
@@ -3578,22 +3007,17 @@ def verify_player_coverage(article_md, play_log):
 # 玩家结局 → 5 板块素材（与 _pool_crime_case 同口径）
 # ---------------------------------------------------------------------------
 
-def _build_evidence_lines_from_case(case_dict, accused, outcome, trick,
+def _build_evidence_lines_from_case(case_dict, accused, trick,
                                     scope="full", play_log=None):
     people = case_dict.get("people") or {}
     victim = people.get("victim") or {}
     witness = people.get("witness") or {}
     ev = case_dict.get("evidence") or {}
-    c = case_dict.get("case") or {}
+    pl = play_log if isinstance(play_log, dict) else {}
 
-    player_driven = bool((outcome or {}).get("player_driven"))
-    lines = [] if (scope == "impact" and player_driven) else ["物证与在场证明："]
-    if scope == "full":
-        role_entries = (("受害者", victim), ("犯罪嫌疑人", accused), ("证人", witness))
-    elif scope == "suspect":
-        role_entries = (("犯罪嫌疑人", accused),)
-    else:
-        role_entries = ()
+    lines = [] if scope == "impact" else ["物证与在场证明："]
+    role_entries = (("受害者", victim), ("犯罪嫌疑人", accused), ("证人", witness)) \
+        if scope == "full" else ()
 
     for role, person in role_entries:
         if not person:
@@ -3616,34 +3040,25 @@ def _build_evidence_lines_from_case(case_dict, accused, outcome, trick,
     if ev.get("scene_phys"):
         lines.append(f"- 案发现场实物：{ev['scene_phys']}")
 
-    if player_driven:
-        steps = (play_log or {}).get("transcript") or []
-        labels = []
-        for st in steps:
-            lab = st.get("action") or st.get("action_id")
-            if lab and lab not in labels:
-                labels.append(lab)
-        spent = (play_log or {}).get("spent_days", 0)
-        max_days = (play_log or {}).get("max_days", 0)
-        if labels:
-            lines.append(
-                f"- 本案侦办实录手段：{'、'.join(labels)}（共耗{spent}个差役日，上限{max_days}日）。"
-            )
+    steps = pl.get("transcript") or []
+    labels = []
+    for st in steps:
+        lab = st.get("action") or st.get("action_id")
+        if lab and lab not in labels:
+            labels.append(lab)
+    spent = pl.get("spent_days", 0)
+    max_days = pl.get("max_days", 0)
+    if labels:
+        lines.append(
+            f"- 本案侦办实录手段：{'、'.join(labels)}（共耗{spent}个差役日，上限{max_days}日）。"
+        )
+    else:
+        lines.append("- 本案侦办实录手段：未及展开侦办行动。")
+    if trick and isinstance(trick, dict) and trick.get("success") is not None:
+        if trick.get("success"):
+            lines.append(f"- 嫌疑人使计（{trick.get('name') or '隐情'}）得逞。")
         else:
-            lines.append("- 本案侦办实录手段：未及展开侦办行动。")
-        if trick and isinstance(trick, dict) and trick.get("success") is not None:
-            if trick.get("success"):
-                lines.append(f"- 嫌疑人使计（{trick.get('name') or '隐情'}）得逞。")
-            else:
-                lines.append(f"- 嫌疑人使计（{trick.get('name') or '隐情'}）被识破。")
-        return lines
-
-    eo = JS._crime_evidence_outcome(
-        outcome, trick, bool(ev.get("forensics")),
-        crime_type=c.get("crime_type"), subtype=c.get("subtype"),
-    )
-    if eo:
-        lines.append(f"- 勘验与结局：{eo}。")
+            lines.append(f"- 嫌疑人使计（{trick.get('name') or '隐情'}）被识破。")
     return lines
 
 
@@ -3664,8 +3079,9 @@ def _safe_trick_line(trick, style="justice"):
         return f"案件余波涉及嫌疑人「{t.get('name') or '隐情'}」之计的成败。"
 
 
-def render_sections(case_dict, outcome, trick, play_log, accused_id=None):
-    """按 _pool_crime_case 同一结构拼装 5 板块素材字典。"""
+def render_sections(case_dict, outcome, play_log, accused_id=None):
+    """按互动侦审结构拼装 5 板块素材字典（各板块共用同一份玩家实录）。"""
+    _validate_case(case_dict)
     c = case_dict.get("case") or {}
     people = case_dict.get("people") or {}
     victim = people.get("victim") or {}
@@ -3676,14 +3092,8 @@ def render_sections(case_dict, outcome, trick, play_log, accused_id=None):
     imp = case_dict.get("impact") or {}
     police_lv = pol.get("police_lv_zh") or "初具雏形"
     outcome = outcome if isinstance(outcome, dict) else {}
-
+    trick = outcome.get("trick")
     pl = play_log if isinstance(play_log, dict) else {}
-    if pl and not (pl.get("version") == 2 and isinstance(pl.get("transcript"), list)):
-        try:
-            pl = normalize_play_log(pl, case_dict, outcome=outcome,
-                                    verdict=pl.get("verdict"), arrest_id=accused_id)
-        except Exception:
-            pl = play_log or {}
 
     show_culprit_4th = bool(
         accused and culprit and accused["id"] != culprit["id"]
@@ -3706,20 +3116,13 @@ def render_sections(case_dict, outcome, trick, play_log, accused_id=None):
         custom_reason=pl.get("custom_reason"),
     ) if outcome else ("", "")
     ev_full = _build_evidence_lines_from_case(
-        case_dict, accused, outcome, trick, scope="full", play_log=pl
+        case_dict, accused, trick, scope="full", play_log=pl
     )
     ev_impact = _build_evidence_lines_from_case(
-        case_dict, accused, outcome, trick, scope="impact", play_log=pl
+        case_dict, accused, trick, scope="impact", play_log=pl
     )
 
-    model_block = ""
-    if outcome.get("player_driven") or pl.get("transcript"):
-        try:
-            model_block = format_model_transcript(
-                case_dict, outcome, trick, pl, accused_id=accused_id
-            )
-        except Exception:
-            model_block = ""
+    model_block = format_model_transcript(pl)
 
     case_head = _server_case_head(case_dict)
     bzh = c.get("bzh") or "本地建筑"
@@ -3886,24 +3289,26 @@ def _records_path(base_dir, year):
 
 
 def load_game_records(base_dir, year):
+    """读取某年游玩记录，返回 {case_id: rec} 字典。"""
     path = _records_path(base_dir, year)
     if not os.path.isfile(path):
-        return {"year": int(year), "records": {}}
+        return {}
     try:
         with open(path, encoding="utf-8") as f:
             obj = json.load(f)
         if isinstance(obj, dict) and isinstance(obj.get("records"), dict):
-            return obj
+            return obj["records"]
     except Exception:
         pass
-    return {"year": int(year), "records": {}}
+    return {}
 
 
-def save_game_records(base_dir, year, data):
+def save_game_records(base_dir, year, records_map):
     path = _records_path(base_dir, year)
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    payload = {"year": int(year), "records": records_map}
     with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+        json.dump(payload, f, ensure_ascii=False, indent=2)
     return path
 
 
@@ -3977,22 +3382,17 @@ def generate_crime_article(folder, year, payload, cfg=None):
     if not case_dict:
         raise ValueError(f"卷宗包中无该案件: {case_id}")
 
-    actions = payload.get("actions") or []
+    action_ids = payload.get("actions") or []
     arrest_id = payload.get("arrest_id")
     verdict = payload.get("verdict") or {}
 
-    outcome, trick_out, play_log, accused_id = adjudicate(
-        case_dict, actions, arrest_id, verdict
+    outcome, _trick_out, play_log, accused_id = adjudicate(
+        case_dict, action_ids, arrest_id, verdict
     )
     sections = render_sections(
-        case_dict, outcome, trick_out, play_log, accused_id=accused_id
+        case_dict, outcome, play_log, accused_id=accused_id
     )
-    player_brief = format_player_brief(
-        case_dict, outcome, trick_out, play_log, accused_id=accused_id
-    )
-    model_block = format_model_transcript(
-        case_dict, outcome, trick_out, play_log, accused_id=accused_id
-    )
+    player_brief = format_player_brief(outcome, play_log)
 
     snap_path = os.path.join(base_dir, "data", f"snapshot_{year}.json")
     if not os.path.isfile(snap_path):
@@ -4019,8 +3419,6 @@ def generate_crime_article(folder, year, payload, cfg=None):
         "fatal": bool((case_dict.get("case") or {}).get("fatal")),
         "outcome": outcome,
         "play_log": play_log,
-        "player_driven": True,
-        "player_model_block": model_block,
         "variant": variant,
         "variant_label": _variant_label(variant),
         "riders": outcome.get("riders") or [],
@@ -4058,45 +3456,36 @@ def generate_crime_article(folder, year, payload, cfg=None):
 
     recs = load_game_records(base_dir, year)
     created_at = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
-    old_rec = recs.get("records", {}).get(case_id) or {}
+    old_rec = recs.get(case_id) or {}
     try:
         attempts = int(old_rec.get("attempts") or 0) + 1
     except (TypeError, ValueError):
         attempts = 1
     grade_order = {"丁": 0, "丙": 1, "乙": 2, "甲": 3}
     new_grade = (outcome.get("evaluation") or {}).get("grade") or ""
-    old_best = old_rec.get("best_grade") or (old_rec.get("evaluation") or {}).get("grade") or ""
+    old_best = old_rec.get("best_grade") or ""
     if grade_order.get(new_grade, -1) >= grade_order.get(old_best, -1):
         best = new_grade or old_best
     else:
         best = old_best
-    eval_rec = copy.deepcopy(outcome.get("evaluation") or {})
-    eval_rec["best_grade"] = best
     rec = {
         "case_id": case_id,
         "title": title,
         "crime_zh": (case_dict.get("case") or {}).get("crime_zh") or "",
-        "actions": play_log["actions"],
-        "arrest_id": accused_id,
-        "verdict": verdict,
         "outcome": outcome,
         "play_log": play_log,
         "created_at": created_at,
-        "schema_version": 2,
-        "bundle_version": bundle.get("version") or 1,
         "attempts": attempts,
         "best_grade": best,
-        "evaluation": eval_rec,
-        "evaluation_at": created_at,
         "public_brief": player_brief,
         "coverage": coverage,
     }
-    recs.setdefault("records", {})[case_id] = rec
+    recs[case_id] = rec
     save_game_records(base_dir, year, recs)
 
     import htmlview
     htmlview.rebuild_session(cfg["journal_dir"], folder)
-    return public_record(rec, case_dict=case_dict), article_md
+    return public_record(rec), article_md
 
 
 def reset_crime_article(folder, year, case_id, cfg=None):
@@ -4106,7 +3495,7 @@ def reset_crime_article(folder, year, case_id, cfg=None):
     mag_path = os.path.join(base_dir, "杂志", f"杂志_{year}.md")
     removed_md = remove_magazine_appendix(mag_path, case_id)
     recs = load_game_records(base_dir, year)
-    removed_rec = recs["records"].pop(case_id, None) is not None
+    removed_rec = recs.pop(case_id, None) is not None
     save_game_records(base_dir, year, recs)
     if removed_md or removed_rec:
         import htmlview
