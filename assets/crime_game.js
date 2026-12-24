@@ -57,16 +57,8 @@
     check_railway: true,
   };
 
-  function actionIdOf(item) {
-    if (typeof item === "string") return item;
-    if (item && typeof item === "object") {
-      return String(item.action_id || item.id || "");
-    }
-    return "";
-  }
-
   function actionIds(actions) {
-    return (actions || []).map(actionIdOf).filter(Boolean);
+    return (actions || []).filter(function (a) { return typeof a === "string" && !!a; });
   }
 
   function actionMapOf(c) {
@@ -695,10 +687,10 @@
 
   function gradeBadgeOf(rec) {
     if (!rec) return "未考评";
-    const ev = rec.evaluation || {};
+    const ev = (rec.outcome && rec.outcome.evaluation) || {};
     if (ev.grade) return ev.grade + "等";
     if (rec.best_grade) return rec.best_grade + "等";
-    return "旧局未考评";
+    return "未考评";
   }
 
   function flagTextList(flags) {
@@ -847,7 +839,7 @@
             : (SOLVE_ZH[oc.solve_tier] || "已结案");
           const sent = oc.sentence || oc.verdict_summary || "";
           const gradeBadge = gradeBadgeOf(r);
-          const attempts = Number(r.attempts || (r.play_log && r.play_log.attempts) || 1);
+          const attempts = Number(r.attempts || 1);
           const variantLabel = (c.ui && c.ui.variant_label) || c.variant_label || "";
           return '<div class="cg-case-row">'
             + '<div class="cg-case-row-info">'
@@ -1462,8 +1454,8 @@
         stepIdx: st.stepIdx,
         reasons: st.reasons.slice(),
       } : {};
-      let evaluation = st.generatedRec && st.generatedRec.evaluation
-        ? st.generatedRec.evaluation
+      let evaluation = st.generatedRec && st.generatedRec.outcome && st.generatedRec.outcome.evaluation
+        ? st.generatedRec.outcome.evaluation
         : localEvaluation(c, ids, st.arrestId, verdictForEval);
       st.localEval = evaluation;
 
@@ -1473,9 +1465,9 @@
         Number((st.generatedRec && st.generatedRec.attempts) || 0),
         Number((prior && prior.attempts) || 0),
         st.retrial ? 1 : 0
-      ) + (st.generatedRec ? 0 : 0);
+      );
       const priorBest = (st.generatedRec && st.generatedRec.best_grade)
-        || (prior && (prior.best_grade || (prior.evaluation && prior.evaluation.grade)))
+        || (prior && prior.best_grade)
         || "";
       const bestShown = priorBest || evaluation.best_grade || evaluation.grade;
 
@@ -1735,15 +1727,6 @@
       }
     },
 
-    _payloadActions: function (actions) {
-      const ids = actionIds(actions);
-      return ids.map(function (aid, idx) {
-        const item = { seq: idx + 1, action_id: aid };
-        if (aid.indexOf(":") >= 0) item.target_id = aid.split(":")[1];
-        return item;
-      });
-    },
-
     _submitGenerate: function () {
       const self = this;
       const st = this.state;
@@ -1781,7 +1764,7 @@
           folder: self.data.folder,
           year: st.year,
           case_id: st.caseId,
-          actions: self._payloadActions(st.actions),
+          actions: st.actions.slice(),
           arrest_id: st.arrestId,
           verdict: st.arrestId ? {
             guilty: st.guilty,
@@ -1807,8 +1790,8 @@
             }
             self.data.records[String(st.year)] = j.records || {};
             st.generatedRec = j.record;
-            if (st.generatedRec && st.generatedRec.evaluation) {
-              st.localEval = st.generatedRec.evaluation;
+            if (st.generatedRec && st.generatedRec.outcome && st.generatedRec.outcome.evaluation) {
+              st.localEval = st.generatedRec.outcome.evaluation;
             }
             self._clearDraft(st.year, st.caseId);
             const cov = st.generatedRec && st.generatedRec.coverage;
