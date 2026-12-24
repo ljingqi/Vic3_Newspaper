@@ -1,0 +1,718 @@
+/* V3 Journal 典藏合订本专页样式 (assets/anthology_view.css)
+   兼容日间羊皮纸与暗夜煤油灯模式 (body.theme-dark / body.dark)、A-/A+ 字号调节、
+   Ctrl+A 正文全选与打印排版，完全离线 file:// 可用。 */
+
+/* 进入合订本模式时隐藏顶栏单期年份导航，保留字号/主题与左侧目录按钮 */
+body.anthology-mode #toolbar #year-select,
+body.anthology-mode #toolbar .years .nav-btn[data-dir] {
+  display: none;
+}
+
+body.anthology-mode #stage {
+  max-width: 960px;
+}
+
+/* 交互控件区禁用文本选中，出版正文完全开放划选与 Ctrl+A 全文复制 */
+.anth-picker,
+.anth-book-bar,
+.anth-btn,
+.anth-chip,
+.anth-filter-pill {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.anth-book,
+.anth-book * {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.anth-book .stock-btns,
+.anth-book .macro-btns,
+.anth-book .chart svg text,
+.anth-book .news-photo {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* =========================================================================
+   视图一：合订本编选室 (Picker)
+   ========================================================================= */
+
+.anth-picker {
+  background: var(--paper);
+  background-image: radial-gradient(ellipse at 50% 0%, rgba(255, 250, 235, 0.45), transparent 65%);
+  border: 1px solid var(--paper-edge);
+  box-shadow: 0 6px 24px rgba(60, 45, 20, 0.16), inset 0 0 36px rgba(155, 130, 85, 0.08);
+  border-radius: 3px;
+  padding: 28px 34px 32px;
+  color: var(--ink);
+}
+
+body.theme-dark .anth-picker,
+body.dark .anth-picker {
+  background-image: radial-gradient(ellipse at 50% 0%, rgba(212, 174, 85, 0.05), transparent 65%);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.48), inset 0 0 28px rgba(0, 0, 0, 0.2);
+}
+
+.anth-picker-head {
+  text-align: center;
+  border-top: 3px double var(--rule);
+  border-bottom: 3px double var(--rule);
+  padding: 14px 12px 12px;
+  margin-bottom: 22px;
+}
+
+.anth-picker-kicker {
+  font-size: 12.5px;
+  letter-spacing: 3px;
+  color: var(--ink-soft);
+  margin-bottom: 4px;
+}
+
+.anth-picker-title {
+  font-family: "STKaiti", "KaiTi", "Songti SC", serif;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: 6px;
+  color: var(--accent);
+  line-height: 1.3;
+  margin: 0;
+}
+
+.anth-picker-sub {
+  font-size: 14px;
+  color: var(--ink-soft);
+  margin-top: 6px;
+  line-height: 1.6;
+}
+
+/* 来源快速筛选胶囊 */
+.anth-source-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.anth-source-label {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  letter-spacing: 1px;
+  margin-right: 4px;
+}
+
+.anth-filter-pill {
+  font: inherit;
+  font-size: 13.5px;
+  padding: 4px 13px;
+  border: 1px solid var(--rule);
+  background: var(--card-bg);
+  color: var(--ink);
+  border-radius: 16px;
+  cursor: pointer;
+  transition: background 0.14s, border-color 0.14s, color 0.14s;
+}
+
+.anth-filter-pill:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.anth-filter-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fdf8ea;
+  font-weight: 700;
+}
+
+body.theme-dark .anth-filter-pill.active,
+body.dark .anth-filter-pill.active {
+  color: #1c150c;
+}
+
+/* 板块 + 国号双列选择控件 */
+.anth-controls {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 14px 18px;
+  margin-bottom: 14px;
+}
+
+.anth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.anth-field label {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  letter-spacing: 1px;
+}
+
+.anth-field select {
+  font: inherit;
+  font-size: 15px;
+  padding: 9px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--card-bg);
+  color: var(--ink);
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.anth-field select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(138, 59, 34, 0.16);
+}
+
+body.theme-dark .anth-field select,
+body.dark .anth-field select {
+  background: #2f2920;
+  color: var(--ink);
+  border-color: var(--rule);
+}
+
+/* 板块说明提示条 */
+.anth-section-meta {
+  background: var(--card-bg);
+  border: 1px solid var(--paper-edge);
+  border-left: 4px solid var(--gold);
+  border-radius: 3px;
+  padding: 10px 14px;
+  margin-bottom: 18px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--ink-soft);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.anth-section-meta strong {
+  color: var(--ink);
+}
+
+.anth-kind-tag {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 3px;
+  letter-spacing: 1px;
+}
+
+.anth-kind-tag.news {
+  background: rgba(138, 59, 34, 0.14);
+  color: var(--accent);
+  border: 1px solid rgba(138, 59, 34, 0.3);
+}
+
+.anth-kind-tag.mag {
+  background: rgba(31, 58, 95, 0.14);
+  color: var(--mag-accent);
+  border: 1px solid rgba(31, 58, 95, 0.3);
+}
+
+body.theme-dark .anth-kind-tag.mag,
+body.dark .anth-kind-tag.mag {
+  background: rgba(138, 180, 227, 0.16);
+  border-color: rgba(138, 180, 227, 0.35);
+}
+
+/* 年份勾选操作条 */
+.anth-year-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+  padding: 10px 0 12px;
+  border-top: 1px solid var(--paper-edge);
+}
+
+.anth-year-bar-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.anth-year-bar-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.anth-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 11px;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--th-bg);
+  color: var(--accent);
+  border: 1px solid var(--paper-edge);
+  font-variant-numeric: tabular-nums;
+}
+
+.anth-year-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.anth-btn {
+  font: inherit;
+  font-size: 13.5px;
+  padding: 5px 12px;
+  border: 1px solid var(--rule);
+  background: var(--card-bg);
+  color: var(--ink);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.14s, border-color 0.14s, color 0.14s, opacity 0.14s;
+}
+
+.anth-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--th-bg);
+}
+
+.anth-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.anth-btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fdf8ea;
+  font-weight: 700;
+  padding: 6px 20px;
+  letter-spacing: 2px;
+  box-shadow: 0 2px 6px rgba(138, 59, 34, 0.25);
+}
+
+.anth-btn-primary:hover:not(:disabled) {
+  background: #6f2d18;
+  border-color: #6f2d18;
+  color: #fff;
+}
+
+body.theme-dark .anth-btn-primary,
+body.dark .anth-btn-primary {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #1f170b;
+}
+
+body.theme-dark .anth-btn-primary:hover:not(:disabled),
+body.dark .anth-btn-primary:hover:not(:disabled) {
+  background: #e1be66;
+  border-color: #e1be66;
+  color: #161007;
+}
+
+/* 年份复选框网格 */
+.anth-year-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 8px;
+  margin: 4px 0 18px;
+  max-height: 460px;
+  overflow-y: auto;
+  padding: 4px 2px;
+}
+
+.anth-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 1px solid var(--paper-edge);
+  border-radius: 4px;
+  background: var(--card-bg);
+  cursor: pointer;
+  transition: border-color 0.13s, background 0.13s, box-shadow 0.13s;
+  position: relative;
+}
+
+.anth-chip:hover {
+  border-color: var(--gold);
+}
+
+.anth-chip.checked {
+  border-color: var(--accent);
+  background: rgba(138, 59, 34, 0.08);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+body.theme-dark .anth-chip.checked,
+body.dark .anth-chip.checked {
+  background: rgba(223, 137, 98, 0.14);
+}
+
+.anth-chip-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.anth-chip input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.anth-chip-year {
+  font-weight: 700;
+  font-size: 15.5px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.anth-chip-multi {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  margin-left: auto;
+}
+
+.anth-chip-country {
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  padding-left: 21px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.anth-chip-title {
+  font-size: 12px;
+  color: var(--ink);
+  opacity: 0.85;
+  padding-left: 21px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.anth-empty-years {
+  text-align: center;
+  padding: 36px 16px;
+  color: var(--ink-soft);
+  border: 1px dashed var(--rule);
+  border-radius: 4px;
+  margin: 8px 0 18px;
+  font-size: 14.5px;
+}
+
+/* 底部出版动作条 */
+.anth-publish-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding-top: 14px;
+  border-top: 2px double var(--rule);
+}
+
+.anth-publish-summary {
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.anth-publish-summary strong {
+  color: var(--accent);
+}
+
+/* =========================================================================
+   视图二：合订本出版阅读视图 (Published Book)
+   ========================================================================= */
+
+.anth-book-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  background: var(--card-bg);
+  border: 1px solid var(--paper-edge);
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(42, 33, 24, 0.08);
+}
+
+.anth-book-bar-info {
+  font-size: 13.5px;
+  color: var(--ink-soft);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.anth-book-bar-info strong {
+  color: var(--ink);
+}
+
+.anth-book-bar-btns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.anth-btn.copied {
+  border-color: #2f7d4d;
+  color: #2f7d4d;
+  font-weight: 700;
+}
+
+/* 典藏合订本封面 / 总眉题 */
+.anth-cover {
+  text-align: center;
+  border-top: 4px double var(--rule);
+  border-bottom: 4px double var(--rule);
+  padding: 24px 18px 20px;
+  margin-bottom: 28px;
+  background: linear-gradient(180deg, rgba(200, 162, 74, 0.07), rgba(200, 162, 74, 0.02));
+}
+
+body.theme-dark .anth-cover,
+body.dark .anth-cover {
+  background: linear-gradient(180deg, rgba(212, 174, 85, 0.08), rgba(212, 174, 85, 0.02));
+}
+
+.anth-cover-kicker {
+  font-size: 13px;
+  letter-spacing: 4px;
+  color: var(--ink-soft);
+  margin-bottom: 8px;
+}
+
+.anth-cover-title {
+  font-family: "STKaiti", "KaiTi", "Songti SC", serif;
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: 5px;
+  color: var(--accent);
+  line-height: 1.3;
+  margin: 0 0 10px;
+}
+
+.view-magazine .anth-cover-title {
+  color: var(--mag-accent);
+}
+
+.anth-cover-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 16px;
+  font-size: 14px;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+
+.anth-cover-meta .anth-meta-sep {
+  color: var(--gold);
+}
+
+.anth-cover-sub {
+  font-size: 13px;
+  color: var(--ink-soft);
+  line-height: 1.7;
+  margin-top: 6px;
+}
+
+/* 逐年收录篇章 */
+.anth-entry {
+  padding-top: 6px;
+  margin-bottom: 34px;
+}
+
+.anth-entry:last-child {
+  margin-bottom: 8px;
+}
+
+.anth-entry-header {
+  border-top: 1px solid var(--rule);
+  border-bottom: 2px solid var(--rule);
+  background: var(--card-bg);
+  padding: 12px 16px 11px;
+  margin-bottom: 18px;
+  border-radius: 2px;
+}
+
+.anth-entry-eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: 13px;
+  color: var(--ink-soft);
+  margin-bottom: 6px;
+}
+
+.anth-entry-eyebrow-left {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.anth-year-stamp {
+  display: inline-block;
+  font-weight: 700;
+  font-size: 14.5px;
+  padding: 1px 10px;
+  border-radius: 3px;
+  background: var(--accent);
+  color: #fdf8ea;
+  letter-spacing: 1px;
+  font-variant-numeric: tabular-nums;
+}
+
+.view-magazine .anth-year-stamp {
+  background: var(--mag-accent);
+}
+
+body.theme-dark .anth-year-stamp,
+body.dark .anth-year-stamp {
+  color: #1a140b;
+}
+
+.anth-country-badge {
+  display: inline-block;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 1px 9px;
+  border-radius: 3px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.anth-sub-badge {
+  display: inline-block;
+  font-size: 12px;
+  padding: 1px 7px;
+  border-radius: 3px;
+  background: rgba(200, 162, 74, 0.2);
+  color: var(--ink-soft);
+}
+
+.anth-issue-meta {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.5px;
+}
+
+.anth-entry-header h2.anth-entry-title {
+  margin: 2px 0 0;
+  padding: 0;
+  border: none;
+  text-align: left;
+  font-size: 24px;
+  letter-spacing: 2px;
+  color: var(--accent);
+}
+
+.view-magazine .anth-entry-header h2.anth-entry-title {
+  color: var(--mag-accent);
+  border-left: 4px solid var(--gold);
+  padding-left: 10px;
+}
+
+.anth-entry-body::after {
+  content: "";
+  display: block;
+  clear: both;
+}
+
+.anth-entry-sep {
+  border: none;
+  border-top: 1px solid var(--rule);
+  margin: 28px 0 10px;
+  position: relative;
+  overflow: visible;
+  height: 0;
+}
+
+.anth-entry-sep::after {
+  content: "❖";
+  position: absolute;
+  left: 50%;
+  top: -10px;
+  transform: translateX(-50%);
+  background: var(--paper);
+  padding: 0 12px;
+  color: var(--gold);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.anth-colophon {
+  margin-top: 30px;
+  padding-top: 14px;
+  border-top: 2px double var(--rule);
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-soft);
+  letter-spacing: 1.5px;
+}
+
+/* 响应式 */
+@media (max-width: 720px) {
+  .anth-picker {
+    padding: 18px 16px 22px;
+  }
+  .anth-picker-title {
+    font-size: 25px;
+    letter-spacing: 3px;
+  }
+  .anth-controls {
+    grid-template-columns: 1fr;
+  }
+  .anth-year-grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+  .anth-cover-title {
+    font-size: 25px;
+    letter-spacing: 2px;
+  }
+}
+
+@media print {
+  .anth-book-bar,
+  .anth-picker {
+    display: none !important;
+  }
+  .anth-entry-header {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  .anth-entry {
+    margin-bottom: 24px;
+  }
+}

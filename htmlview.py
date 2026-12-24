@@ -565,6 +565,7 @@ body.theme-dark .view-newspaper .news-photo img{filter:grayscale(100%) sepia(14%
 </style>
 <link rel="stylesheet" href="assets/movie_studio.css">
 <link rel="stylesheet" href="assets/constitution_view.css">
+<link rel="stylesheet" href="assets/anthology_view.css">
 </head>
 <body>
 <div id="read-progress" aria-hidden="true"></div>
@@ -595,13 +596,15 @@ body.theme-dark .view-newspaper .news-photo img{filter:grayscale(100%) sepia(14%
 <script src="assets/lightweight-charts.standalone.production.js"></script>
 <script src="assets/movie_studio.js"></script>
 <script src="assets/constitution_view.js"></script>
+<script src="assets/anthology_view.js"></script>
 <script>
 const ARTICLES = __ARTICLES__;
 const CHARTS = __CHARTS__;
 const MAPS = __MAPS__;
 const CONSTITUTIONS = __CONSTITUTIONS__;
 const MOVIE_STUDIO = __MOVIE_STUDIO__;
-const kinds = ["封档总评", "报纸", "杂志", "宪法", "电影剧本"];
+const ANTHOLOGY = __ANTHOLOGY__;
+const kinds = ["封档总评", "报纸", "杂志", "宪法", "电影剧本", "合订本"];
 const TAB_LABELS = {"电影剧本": "电影梗概"};
 const tabsEl = document.getElementById("tabs");
 const yearSelect = document.getElementById("year-select");
@@ -691,24 +694,26 @@ function renderMacroChart(div, curYear) {
   if (curMacro == null || !series.some(s => s.label === curMacro)) {
     curMacro = series[0].label;   // 默认 GDP
   }
+  let localMacro = curMacro;
   let html = '<div class="macro-head"><span class="chart-title">宏观经济历年走势</span></div>';
   html += '<div class="stock-btns">';
   series.forEach(s => {
     const last = s.points[s.points.length - 1];
     const badge = last ? `<span class="macro-last">${s.fmt(last.raw)}</span>` : "";
-    html += `<button type="button" class="stock-btn${s.label === curMacro ? " active" : ""}"`
+    html += `<button type="button" class="stock-btn${s.label === localMacro ? " active" : ""}"`
       + ` data-macro="${esc(s.label)}">${esc(s.label)}${badge}</button>`;
   });
   html += '</div><div class="macro-pane-wrap"></div>';
   div.innerHTML = html;
   const paneWrap = div.querySelector(".macro-pane-wrap");
   const draw = () => {
-    const s = series.find(x => x.label === curMacro);
+    const s = series.find(x => x.label === localMacro);
     paneWrap.innerHTML = s ? macroLineSvg(s) : "";
   };
   draw();
   div.querySelectorAll(".stock-btn[data-macro]").forEach(b => b.addEventListener("click", () => {
-    curMacro = b.dataset.macro;
+    localMacro = b.dataset.macro;
+    curMacro = localMacro;
     div.querySelectorAll(".stock-btn[data-macro]").forEach(x =>
       x.classList.toggle("active", x === b));
     draw();
@@ -976,10 +981,11 @@ function renderOneStock(s, pal) {
        + '<div class="lw-host"></div></div>';
 }
 
-function renderStockChart(div, curYear) {
-  // 重绘前销毁旧实例: 不限定范围, 因为换年时整个 stage 会被替换, 旧宿主已脱离文档,
-  // 按范围匹配会漏掉它们而留下永不销毁的实例与 ResizeObserver。
-  disposeCharts();
+function renderStockChart(div, curYear, opts) {
+  const keepExisting = !!(opts && opts.keepExisting);
+  // 重绘前销毁旧实例: 单期视图清空全部旧实例, 合订本多年度同屏只清理当前容器内部。
+  if (keepExisting) disposeCharts(div);
+  else disposeCharts();
   // 退市年份映射: 当年被并购(target)/退市(name) 的企业当年仍可点击查看最后一根K线,
   // 次年该企业仅存于 data/raw_*.json, 不再出现在个股列表中
   const delistYear = {};
@@ -1020,9 +1026,11 @@ function renderStockChart(div, curYear) {
       + hub + "交易所指数" + badge + '</div><div class="lw-host"></div></div>';
   }
   // 个股按钮条 + 当前选中个股视图
+  let localStock = curStock;
   if (stocks.length) {
-    if (curStock == null || !stocks.some(s => s.name === curStock)) {
-      curStock = stocks[0].name;   // 默认选开市最早者 (stocks 已按首年排序)
+    if (localStock == null || !stocks.some(s => s.name === localStock)) {
+      localStock = stocks[0].name;   // 默认选开市最早者 (stocks 已按首年排序)
+      if (!keepExisting) curStock = localStock;
     }
     html += '<div class="stock-btns">';
     stocks.forEach(s => {
@@ -1032,24 +1040,25 @@ function renderStockChart(div, curYear) {
         ? '<span class="chg new">新</span>'
         : `<span class="chg ${chg >= 0 ? "chg-up" : "chg-down"}">`
           + (chg >= 0 ? "+" : "-") + Math.abs(chg).toFixed(1) + "%</span>";
-      html += `<button type="button" class="stock-btn${s.name === curStock ? " active" : ""}"`
+      html += `<button type="button" class="stock-btn${s.name === localStock ? " active" : ""}"`
         + ` data-name="${esc(s.name)}" title="${esc(stockSub(s))}">`
         + esc(s.name) + badge + "</button>";
     });
     html += "</div>";
-    const cur = stocks.find(s => s.name === curStock);
+    const cur = stocks.find(s => s.name === localStock);
     if (cur) html += '<div class="stock-pane">' + renderOneStock(cur, pal) + "</div>";
   }
   div.innerHTML = html;
   // 建图必须在元素入文档之后 (Lightweight Charts 按容器实际宽度绘制);
   // 旧实例 (含上一年的) 已在函数开头统一销毁。
   mountMarket(div.querySelector(".stock-exchange .lw-host"), exRows, pal);
-  const cur0 = stocks.find(s => s.name === curStock);
+  const cur0 = stocks.find(s => s.name === localStock);
   mountMarket(div.querySelector(".stock-pane .lw-host"), cur0 ? cur0.rows : null, pal);
   div.querySelectorAll(".stock-btn").forEach(b => b.addEventListener("click", () => {
-    curStock = b.dataset.name;
+    localStock = b.dataset.name;
+    curStock = localStock;
     const pane = div.querySelector(".stock-pane");
-    const s = stocks.find(x => x.name === curStock);
+    const s = stocks.find(x => x.name === localStock);
     if (s && pane) {
       disposeCharts(pane);          // 只销毁个股窗格的图, 指数图保留
       pane.innerHTML = renderOneStock(s, pal);
@@ -1060,11 +1069,12 @@ function renderStockChart(div, curYear) {
   }));
 }
 
-function renderCharts(root) {
+function renderCharts(root, targetYear, keepExisting) {
+  const y = targetYear != null ? targetYear : year;
   root.querySelectorAll(".chart").forEach(div => {
     const kind = div.dataset.chart;
-    if (kind === "macro") renderMacroChart(div, year);
-    else if (kind === "stock") renderStockChart(div, year);
+    if (kind === "macro") renderMacroChart(div, y);
+    else if (kind === "stock") renderStockChart(div, y, { keepExisting: !!keepExisting });
   });
 }
 
@@ -1106,14 +1116,15 @@ function fmtPct(v) {
   return (v == null ? 0 : Number(v).toFixed(1)) + "%";
 }
 
-function bindMapTips(root) {
+function bindMapTips(root, targetYear) {
+  const y = targetYear != null ? targetYear : year;
   root.querySelectorAll(".map-figure").forEach(fig => {
     const svg = fig.querySelector("svg");
     if (!svg) return;
-    const data = (MAPS && MAPS[year]) || {};
+    const data = (MAPS && MAPS[y]) || {};
     // 州 GDP 悬浮提示口径: 存档只提供州间分布代理 (州内建筑利润合计), 绝对量按
     // 该年国家 GDP × 州占比得出, 与正文/图表同一币种与同一总额。
-    const macroRow = (CHARTS.macro || []).find(r => r.year === year);
+    const macroRow = (CHARTS.macro || []).find(r => r.year === y);
     const natGdp = (macroRow && typeof macroRow.gdp === "number") ? macroRow.gdp : null;
     svg.querySelectorAll("[id^='STATE_']").forEach(g => {
       const rk = g.getAttribute("id");
@@ -1173,11 +1184,15 @@ function constitutionYears() {
     .sort((x, y) => x - y);
 }
 function yearsOf(k) {
+  if (k === "合订本") return [];
   if (k === "电影剧本") return movieStudioYears();
   if (k === "宪法") return constitutionYears();
   return ARTICLES.filter(a => a.type === k).map(a => a.year).sort((x, y) => x - y);
 }
 function has(k) {
+  if (k === "合订本") {
+    return !!(window.AnthologyView && window.AnthologyView.hasData());
+  }
   if (k === "电影剧本") return movieStudioYears().length > 0;
   if (k === "宪法") return constitutionYears().length > 0;
   return ARTICLES.some(a => a.type === k);
@@ -1207,9 +1222,16 @@ function buildTabs() {
 }
 
 function selectType(k) {
+  if (type === "合订本" && k !== "合订本" && window.AnthologyView) {
+    window.AnthologyView.unmount();
+  }
   type = k;
   document.querySelectorAll(".tab-btn").forEach(b =>
     b.classList.toggle("active", b.dataset.kind === k));
+  if (k === "合订本") {
+    render();
+    return;
+  }
   const years = yearsOf(k);
   yearSelect.innerHTML = years.map(y => `<option value="${y}">${labelOf(k, y)}</option>`).join("");
   if (years.includes(year)) {
@@ -1314,6 +1336,8 @@ function enhanceArticleLayout(paperEl, art) {
 
 function buildToc(paperEl, artType) {
   if (tocObserver) { tocObserver.disconnect(); tocObserver = null; }
+  const titleEl = tocPanel.querySelector(".t-title");
+  if (titleEl) titleEl.textContent = "本期目录";
   tocList.innerHTML = "";
   if (!paperEl || artType === "电影剧本") {
     tocBtn.hidden = true;
@@ -1361,6 +1385,57 @@ function buildToc(paperEl, artType) {
     }, { rootMargin: "-64px 0px -70% 0px", threshold: 0 });
     heads.forEach(h => tocObserver.observe(h));
   }
+}
+
+function clearToc() {
+  if (tocObserver) { tocObserver.disconnect(); tocObserver = null; }
+  tocList.innerHTML = "";
+  tocBtn.hidden = true;
+  showToc(false);
+}
+
+function buildCustomToc(titleText, items) {
+  if (tocObserver) { tocObserver.disconnect(); tocObserver = null; }
+  const titleEl = tocPanel.querySelector(".t-title");
+  if (titleEl) titleEl.textContent = titleText || "合订本目录";
+  tocList.innerHTML = "";
+  if (!items || !items.length) {
+    tocBtn.hidden = true;
+    showToc(false);
+    return;
+  }
+  tocBtn.hidden = false;
+  const links = [];
+  const targets = [];
+  items.forEach(item => {
+    if (!item || !item.el) return;
+    const li = document.createElement("li");
+    const a = document.createElement("a");
+    a.href = "#" + item.id;
+    a.textContent = item.label || "";
+    a.addEventListener("click", ev => {
+      ev.preventDefault();
+      const top = item.el.getBoundingClientRect().top + window.scrollY - 64;
+      window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+      links.forEach(x => x.classList.toggle("active", x === a));
+    });
+    li.appendChild(a);
+    tocList.appendChild(li);
+    links.push(a);
+    targets.push(item.el);
+  });
+  if (links.length) links[0].classList.add("active");
+  if ("IntersectionObserver" in window && targets.length) {
+    tocObserver = new IntersectionObserver(entries => {
+      const vis = entries.filter(e => e.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      if (!vis.length) return;
+      const idx = targets.indexOf(vis[0].target);
+      if (idx >= 0) links.forEach((a, i) => a.classList.toggle("active", i === idx));
+    }, { rootMargin: "-64px 0px -70% 0px", threshold: 0 });
+    targets.forEach(t => tocObserver.observe(t));
+  }
+  if (window.innerWidth >= 1460) showToc(true);
 }
 
 function updateNavButtons() {
@@ -1423,6 +1498,8 @@ document.addEventListener("keydown", ev => {
     let targetEl = null;
     if (type === "宪法" && window.ConstitutionView) {
       targetEl = window.ConstitutionView.selectAllNode(stage);
+    } else if (type === "合订本" && window.AnthologyView) {
+      targetEl = window.AnthologyView.selectAllNode(stage);
     } else if (type !== "电影剧本") {
       targetEl = stage.querySelector(".paper");
     }
@@ -1451,13 +1528,27 @@ let tocInitDone = false;
 function render() {
   const isMovie = type === "电影剧本";
   const isConst = type === "宪法";
+  const isAnth = type === "合订本";
   document.body.classList.toggle("movie-studio-mode", isMovie);
   document.body.classList.toggle("constitution-mode", isConst);
+  document.body.classList.toggle("anthology-mode", isAnth);
+  mapTip.style.display = "none";
   if (isMovie || isConst) {
+    disposeCharts();
     showToc(false);
     tocBtn.hidden = true;
   }
   updateNavButtons();
+  if (isAnth) {
+    if (!window.AnthologyView || !window.AnthologyView.hasData()) {
+      stage.innerHTML = '<p class="empty">当前战役暂无可用合订本数据</p>';
+      clearToc();
+      return;
+    }
+    window.AnthologyView.mount(stage);
+    updateScrollUi();
+    return;
+  }
   if (isMovie) {
     if (year == null) {
       stage.innerHTML = '<p class="empty">当前战役暂无可用年份数据</p>';
@@ -1526,6 +1617,17 @@ if (window.ConstitutionView) {
       if (yearSelect) yearSelect.value = String(year);
       render();
     }
+  });
+}
+if (window.AnthologyView) {
+  window.AnthologyView.init(ANTHOLOGY, ARTICLES, {
+    renderChartsForYear: (root, yr, keep) => renderCharts(root, yr, keep),
+    bindMapTipsForYear: (root, yr) => bindMapTips(root, yr),
+    disposeCharts: within => disposeCharts(within),
+    hideMapTip: () => { mapTip.style.display = "none"; },
+    buildCustomToc: (title, items) => buildCustomToc(title, items),
+    clearToc: () => clearToc(),
+    updateScrollUi: () => updateScrollUi(),
   });
 }
 // 默认始终锚定最新「报纸」(即使已生成封档总评), 无报纸时再按页签顺序回退
@@ -3106,6 +3208,480 @@ _REPLACE_ATTEMPTS = 6
 _REPLACE_RETRY_DELAY = 0.5
 
 
+# ---------------------------------------------------------------------------
+# 合订本元数据索引 (Anthology): 跨时代报纸板块聚合 + 杂志文章池专题关联 + 历史国号
+# ---------------------------------------------------------------------------
+
+_ANTHOLOGY_NP_SECTIONS = (
+    ("headline", "头版要闻", "年度头版导语与国事总纲"),
+    ("war", "战事与军事", "前线战报、兵力耗费与战局进展"),
+    ("diplo", "外交与国际", "条约邦交、属地往来与世界格局"),
+    ("econ", "经济与财政", "国民生产总值、岁入岁出与贸易物价"),
+    ("stock", "股市与商情", "交易所指数、挂牌商号与月K行情"),
+    ("politics", "政局与朝政", "政体架构、内阁议会与党派博弈"),
+    ("society", "社会与风尚", "族群宗教、识字教化与地方民情"),
+    ("epidemic", "疫情通报", "疫病流行态势、染病统计与防疫实况"),
+    ("family", "民生访谈", "下层家庭实地走访与日常家计"),
+    ("peer", "富户观察", "殷实门户与资本阶层对照观察"),
+    ("unemployed", "失业与就业", "失业情势与待业人群访谈"),
+    ("comment", "社论与评论", "编辑部纵论国势、宏观图表与疆域图"),
+    ("letters", "读者来信", "各州读者投书、跨期回响与编者简复"),
+    ("ads", "广告与启事", "时代器物广告与商号分类启事"),
+)
+
+_ANTHOLOGY_NP_TITLE_TO_KEY = {
+    # headline
+    "头版": "headline", "今日要闻": "headline", "要闻": "headline",
+    "头版要闻": "headline", "本期焦点": "headline", "头版公告": "headline",
+    # war
+    "军务专报": "war", "战事专电": "war", "军事报道": "war",
+    "军事新闻": "war", "战争观察": "war", "战地报道": "war",
+    "战事公报": "war", "战地通讯": "war", "战事通讯": "war",
+    # diplo
+    "邦交纪要": "diplo", "外交风云": "diplo", "国际要闻": "diplo",
+    "国际新闻": "diplo", "世界大势": "diplo", "国际时讯": "diplo",
+    "外交通报": "diplo", "国外消息": "diplo", "邦交通报": "diplo",
+    # econ
+    "度支要闻": "econ", "经济要闻": "econ", "经济建设": "econ",
+    "经济新闻": "econ", "经济纵深": "econ", "财经报道": "econ",
+    "财政与商务": "econ", "商务与金融": "econ", "国库与市集": "econ",
+    "物产与市集": "econ", "商务与物产": "econ",
+    # stock
+    "市价行情": "stock", "股市动态": "stock", "财经行情": "stock",
+    "市况观察": "stock", "行情公报": "stock", "行情": "stock",
+    # politics
+    "朝政动态": "politics", "政界动态": "politics", "时政要闻": "politics",
+    "时政新闻": "politics", "政论": "politics", "政坛纪事": "politics",
+    "宫廷与内阁": "politics", "议会与内阁": "politics", "王廷与迪万": "politics",
+    "内阁与议会": "politics", "王廷与议事": "politics", "王廷与议会": "politics",
+    "政府与内阁": "politics", "政府与议会": "politics",
+    # society
+    "风俗与教化": "society", "民族宗教与社会": "society", "民族与宗教": "society",
+    "社会新闻": "society", "思潮与社会": "society", "社会万象": "society",
+    "教会与社会": "society", "教团与社会": "society", "部族与社会": "society",
+    # epidemic
+    "疫情邸报": "epidemic", "疫情专电": "epidemic", "疫情报道": "epidemic",
+    "疫情新闻": "epidemic", "疫情观察": "epidemic", "疫情专讯": "epidemic",
+    "疫病通报": "epidemic",
+    # family
+    "乡里访谈": "family", "民生访谈": "family", "人民生活": "family",
+    "民生一线": "family", "凡人列传": "family", "民间专访": "family",
+    "本报访问": "family", "本报专访": "family",
+    # peer
+    "富室纪闻": "peer", "邻里富户": "peer", "先富观察": "peer",
+    "富户见闻": "peer", "资本观察": "peer", "富室专访": "peer",
+    "富室访问": "peer", "殷实之家": "peer", "殷实之家访问": "peer",
+    "邻里观察": "peer",
+    # unemployed
+    "流民情形": "unemployed", "失业民生": "unemployed", "就业民生": "unemployed",
+    "就业观察": "unemployed", "失业问题研究": "unemployed", "失业调查": "unemployed",
+    # comment
+    "本馆评说": "comment", "本报评论": "comment", "社论": "comment",
+    "本社时评": "comment", "主编评论": "comment", "社评": "comment",
+    # letters
+    "来函照登": "letters", "读者来信": "letters", "读者投书": "letters",
+    "读者来函": "letters", "读者来信与争鸣": "letters", "民情投书": "letters",
+    # ads
+    "告白与告示": "ads", "广告与启示": "ads", "广告启事": "ads",
+    "分类广告": "ads", "文化启事": "ads", "启事与广告": "ads",
+    "公告与广告": "ads", "广告": "ads", "公告与告白": "ads",
+}
+
+_ANTHOLOGY_NP_FALLBACK_RULES = (
+    ("letters", re.compile(r"(?:来信|来函|投书|争鸣)")),
+    ("ads", re.compile(r"(?:广告|启事|启示|告白|告示)")),
+    ("epidemic", re.compile(r"(?:疫情|疫病|瘟疫)")),
+    ("stock", re.compile(r"(?:股市|市况|行情)")),
+    ("unemployed", re.compile(r"(?:失业|就业|流民)")),
+    ("peer", re.compile(r"(?:富室|富户|先富|资本观察|殷实)")),
+    ("family", re.compile(r"(?:民生|乡里|凡人|人民生活|专访|访问)")),
+    ("war", re.compile(r"(?:战事|战争|战地|军事|军务)")),
+    ("diplo", re.compile(r"(?:外交|邦交|国际|世界大势|国外消息)")),
+    ("econ", re.compile(r"(?:经济|度支|财政|财经|商务|国库|物产)")),
+    ("politics", re.compile(r"(?:政局|政界|朝政|时政|政论|政坛|内阁|议会|王廷|宫廷)")),
+    ("society", re.compile(r"(?:社会|风俗|民族|宗教|教化|教会|教团|部族)")),
+    ("comment", re.compile(r"(?:社论|社评|评论|时评|评说)")),
+    ("headline", re.compile(r"(?:头版|要闻|焦点)")),
+)
+
+_ANTHOLOGY_MAG_TOPICS = (
+    ("war_front", "战地与后方（战时前线）", "战时前线战役、兵营实景、后方家书与战火余烬"),
+    ("war_garrison", "军营与家园（和平驻军）", "和平年代驻地操演、官兵日常与军民生活"),
+    ("court_household", "庙堂与门庭（庙堂政治）", "大臣访谈、朝局决策、府邸起居与政局展望"),
+    ("migration_change", "迁徙与蜕变（移民与同化）", "跨州移民、职业转换、文化同化与宗教改信"),
+    ("railway", "帝国铁道纪行（铁路民生）", "铁路枢纽、乡村货厢、站台人物与沿线民生"),
+    ("turmoil", "在光辉以外的地方（动乱州）", "动乱高企之州、街头政治运动与衙门应对"),
+    ("shelf", "从货架里长出来的（商品产业链）", "商品从上游矿农、车间工坊到家庭餐桌的产业链"),
+    ("service", "为人民服务（国家触角）", "教育、医疗与执法机构的基层治理与日常体验"),
+    ("voting", "神圣庄严的权利（选举与投票）", "选举法律门槛、选民核验与投票日现场切片"),
+    ("price", "餐桌上的价格（物价与家庭账本）", "商品价签涨跌、家庭恩格尔账本与市井生计"),
+    ("letters", "海外来信（越洋家书）", "海外属地商港风物、异域日常与跨海家书往来"),
+    ("crime", "罪案与法网（社会与法）", "案件卷宗、涉案各方口述、侦办审结与社会余波"),
+    ("multinational", "跨国企业（公司出海）", "本国总部、海外厂矿与跨国货轮贸易"),
+    ("disease", "疫海浮生（疫情特稿）", "瘟疫首发、医患众生、隔离街巷与疫后善后"),
+)
+
+_ANTHOLOGY_MAG_H3_SIGNATURES = {
+    "war_front": ("战地报道", "战火余烬"),
+    "war_garrison": ("驻地与训练", "营区与驻地民生"),
+    "court_household": ("大臣访谈", "政令与朝局", "大臣之家", "体制与展望"),
+    "migration_change": ("移民群像", "蜕变者", "同化与改信", "新家园与旧乡愁"),
+    "railway": ("铁轨上的州", "乡村的货厢", "站台上的人", "车票的另一端"),
+    "turmoil": ("阴影下的州", "旗帜与人群", "衙门与法律", "街垒与公文"),
+    "shelf": ("货架上的商品", "车间里的手", "工场里的手", "矿脉的尽头", "原料的来处", "回家的路"),
+    "service": ("国家的触角", "课堂与诊室", "最基层的一天", "灯火与课本"),
+    "voting": ("权利的法律", "门槛与选票", "投票日", "来年的潮水"),
+    "price": ("货架上的价签", "餐桌上的账本", "市场的涨落", "街市与生计"),
+    "letters": ("海外的来信", "港口的抵达", "海外的日子", "故乡的回信"),
+    "crime": ("案件卷宗", "受害者与证人", "受害人与现场", "嫌疑人与动机",
+              "法网与衙门", "判决之后", "案件简报", "街头反响", "法网收束"),
+    "multinational": ("总部与总裁一家", "海外的厂矿", "一船货的去处"),
+    "disease": ("疫起之地", "医者与众生", "门户与街巷", "疫尽或未"),
+}
+
+_ANTHOLOGY_MAG_H2_FALLBACK = (
+    ("crime", re.compile(r"(?:罪案|法网|刑案|社会与法|一案|一狱|案情)")),
+    ("multinational", re.compile(r"(?:跨国|出海|总裁|海外厂矿|三张版图)")),
+    ("disease", re.compile(r"(?:疫海|瘟疫|疫情|疫病)")),
+    ("voting", re.compile(r"(?:选票|选举|投票|票箱|权利)")),
+    ("railway", re.compile(r"(?:铁道|铁路|铁轨|蒸汽|货厢)")),
+    ("turmoil", re.compile(r"(?:街垒|动乱|光辉以外)")),
+    ("shelf", re.compile(r"(?:货架|车间|产业链|从车间到餐桌)")),
+    ("price", re.compile(r"(?:价签|米价|物价|餐桌上的价格|账本|家计簿|菜篮)")),
+    ("service", re.compile(r"(?:为人民服务|学堂|药局|诊室|触角)")),
+    ("letters", re.compile(r"(?:海外来信|越洋家书|海上家书|远方家书|属地|家书)")),
+    ("court_household", re.compile(r"(?:庙堂|门庭|大臣|朝局|丹墀)")),
+    ("migration_change", re.compile(r"(?:迁徙|归化|移民|同化|蜕变)")),
+    ("war_front", re.compile(r"(?:战地|战火|硝烟|前线)")),
+    ("war_garrison", re.compile(r"(?:军营|营垒|驻地|太平营|承平营)")),
+)
+
+_CRIME_SUB_TAGS = {
+    "crime_big": "社会与法专版·头版大案",
+    "crime_small_a": "社会与法专版·案情简报（甲）",
+    "crime_small_b": "社会与法专版·案情简报（乙）",
+}
+
+_HTML_H2_RE = re.compile(r"<h2[^>]*>(.*?)</h2>", re.S)
+_HTML_H3_RE = re.compile(r"<h3[^>]*>(.*?)</h3>", re.S)
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
+_MD_COUNTRY_RE = re.compile(r"国名\s*[:：]\s*([^｜|\r\n*]+)")
+
+
+def _strip_html_text(fragment):
+    return re.sub(r"\s+", " ", html.unescape(_HTML_TAG_RE.sub("", fragment or ""))).strip()
+
+
+def _split_html_h2_blocks(html_text):
+    """按顶层 <h2> 切分渲染后的 HTML，返回 [(h2_index, h2_title, h3_titles), ...]。"""
+    matches = list(_HTML_H2_RE.finditer(html_text or ""))
+    blocks = []
+    for idx, m in enumerate(matches):
+        title = _strip_html_text(m.group(1))
+        start = m.end()
+        end = matches[idx + 1].start() if idx + 1 < len(matches) else len(html_text)
+        seg = html_text[start:end]
+        h3s = [_strip_html_text(x.group(1)) for x in _HTML_H3_RE.finditer(seg)]
+        h3s = [h for h in h3s if h]
+        blocks.append((idx, title, h3s))
+    return blocks
+
+
+def _classify_newspaper_h2(title):
+    """把跨时代报纸 <h2> 标题归入统一逻辑板块 key。"""
+    t = (title or "").strip()
+    if not t:
+        return "other"
+    if t in _ANTHOLOGY_NP_TITLE_TO_KEY:
+        return _ANTHOLOGY_NP_TITLE_TO_KEY[t]
+    head = re.split(r"[：:｜|—\-]", t, maxsplit=1)[0].strip()
+    if head in _ANTHOLOGY_NP_TITLE_TO_KEY:
+        return _ANTHOLOGY_NP_TITLE_TO_KEY[head]
+    for key, pat in _ANTHOLOGY_NP_FALLBACK_RULES:
+        if pat.search(t):
+            return key
+    return "other"
+
+
+def _resolve_war_family_key(h3_titles, at_war=None):
+    """区分战时前线 (war_front) 与和平驻军 (war_garrison)。"""
+    joined = " ".join(h3_titles or ())
+    if any(k in joined for k in ("战地报道", "战火余烬")):
+        return "war_front"
+    if any(k in joined for k in ("驻地与训练", "营区与驻地民生")):
+        return "war_garrison"
+    return "war_front" if at_war else "war_garrison"
+
+
+def _classify_magazine_block(h2_title, h3_titles, hint_keys=None, at_war=None):
+    """杂志文章回退分类：先按 <h3> 特征标题精确打分，再按 <h2> 关键词兜底。"""
+    h3_joined = " ".join(h3_titles or ())
+    scores = {}
+    for key, sigs in _ANTHOLOGY_MAG_H3_SIGNATURES.items():
+        sc = sum(1 for s in sigs if s in h3_joined)
+        if sc > 0:
+            scores[key] = sc
+    # 兼容 war_family 公共小节 (士兵与营 / 后方家书)
+    if not scores and ("士兵与营" in h3_joined or "后方家书" in h3_joined):
+        scores[_resolve_war_family_key(h3_titles, at_war=at_war)] = 1
+
+    if scores:
+        hint_norm = set()
+        for hk in (hint_keys or ()):
+            if hk == "war_family":
+                hint_norm.add(_resolve_war_family_key(h3_titles, at_war=at_war))
+            elif hk in _CRIME_SUB_TAGS:
+                hint_norm.add("crime")
+            else:
+                hint_norm.add(hk)
+        best = max(
+            scores.keys(),
+            key=lambda k: (scores[k], 1 if k in hint_norm else 0),
+        )
+        return best
+
+    t = (h2_title or "").strip()
+    for key, pat in _ANTHOLOGY_MAG_H2_FALLBACK:
+        if pat.search(t):
+            return key
+    return "other"
+
+
+def _format_year_ranges(years):
+    """[1836, 1837, 1838, 1883, 1884] -> ([[1836, 1838], [1883, 1884]], '1836–1838、1883–1884')"""
+    ys = sorted({int(y) for y in (years or ())})
+    if not ys:
+        return [], ""
+    ranges = []
+    start = prev = ys[0]
+    for y in ys[1:]:
+        if y == prev + 1:
+            prev = y
+        else:
+            ranges.append([start, prev])
+            start = prev = y
+    ranges.append([start, prev])
+    text = "、".join(f"{a}" if a == b else f"{a}–{b}" for a, b in ranges)
+    return ranges, text
+
+
+def _extract_year_country(base_dir, year, folder, raw_cache):
+    """提取指定年份「当时的国号」：优先 data/raw_<年>.json 的 player_full/player，
+    缺失时回退报纸/杂志 md 报头的 `国名：XXX`，再回退会话目录名。"""
+    raw = raw_cache.get(year)
+    if raw is None:
+        rp = os.path.join(base_dir, "data", f"raw_{year}.json")
+        if os.path.isfile(rp):
+            try:
+                with open(rp, encoding="utf-8") as f:
+                    raw = json.load(f)
+            except (OSError, ValueError):
+                raw = {}
+        else:
+            raw = {}
+        raw_cache[year] = raw
+    if isinstance(raw, dict):
+        name = (raw.get("player_full") or raw.get("player") or "").strip()
+        if name:
+            return name
+
+    for kind in ("报纸", "杂志"):
+        mp = os.path.join(base_dir, kind, f"{kind}_{year}.md")
+        if not os.path.isfile(mp):
+            continue
+        try:
+            with open(mp, encoding="utf-8") as f:
+                head = f.read(600)
+        except OSError:
+            continue
+        m = _MD_COUNTRY_RE.search(head)
+        if m:
+            cand = m.group(1).strip().strip("*")
+            if cand:
+                return cand
+    return folder
+
+
+def _load_magazine_pool_meta(base_dir, year):
+    """读取 data/magazine_<年>.json 中的 pool 选篇元数据与战时标志。"""
+    for fname in (f"magazine_{year}.json", f"magazine_data_{year}.json"):
+        p = os.path.join(base_dir, "data", fname)
+        if not os.path.isfile(p):
+            continue
+        try:
+            with open(p, encoding="utf-8") as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        mag = d.get("magazine")
+        if not isinstance(mag, dict) and isinstance(d.get("data"), dict):
+            mag = d["data"].get("magazine") or d["data"]
+        if not isinstance(mag, dict):
+            continue
+        pool = mag.get("pool") if isinstance(mag.get("pool"), dict) else {}
+        keys = list(pool.get("picked") or pool.get("selected") or [])
+        fallback = list(pool.get("fallback") or [])
+        if keys or fallback:
+            return keys, fallback, bool(mag.get("player_at_war"))
+    return [], [], None
+
+
+def _collect_anthology_data(base_dir, folder, entries):
+    """构建轻量级合订本索引（不复制 HTML 正文，仅存板块/专题元数据与 h2_index）。"""
+    raw_cache = {}
+    year_country = {}
+    country_years = {}
+    country_order = []
+
+    relevant_years = sorted({
+        int(e["year"]) for e in entries
+        if e.get("type") in ("报纸", "杂志") and e.get("year") is not None
+    })
+    for yr in relevant_years:
+        cname = _extract_year_country(base_dir, yr, folder, raw_cache)
+        year_country[str(yr)] = cname
+        if cname not in country_years:
+            country_years[cname] = []
+            country_order.append(cname)
+        country_years[cname].append(yr)
+
+    countries = []
+    for cname in country_order:
+        ys = sorted(set(country_years[cname]))
+        ranges, range_text = _format_year_ranges(ys)
+        countries.append({
+            "name": cname,
+            "years": ys,
+            "ranges": ranges,
+            "range_text": range_text,
+        })
+
+    # 1. 报纸板块聚合
+    np_meta = {k: (name, desc) for k, name, desc in _ANTHOLOGY_NP_SECTIONS}
+    np_buckets = {}   # key -> {"aliases": [], "items": []}
+    for e in sorted((x for x in entries if x.get("type") == "报纸"), key=lambda x: x["year"]):
+        yr = int(e["year"])
+        cname = year_country.get(str(yr), folder)
+        pub = e.get("pub") or {}
+        for h2_idx, h2_title, h3_titles in _split_html_h2_blocks(e.get("html") or ""):
+            key = _classify_newspaper_h2(h2_title)
+            bucket = np_buckets.setdefault(key, {"aliases": [], "items": []})
+            if h2_title and h2_title not in bucket["aliases"]:
+                bucket["aliases"].append(h2_title)
+            summary = " · ".join(h3_titles[:2])
+            if len(summary) > 36:
+                summary = summary[:35] + "…"
+            bucket["items"].append({
+                "year": yr,
+                "country": cname,
+                "h2_index": h2_idx,
+                "orig_title": h2_title,
+                "summary": summary,
+                "issue_no": pub.get("issue_no") or "",
+                "pub_date": pub.get("date") or "",
+            })
+
+    newspaper_sections = []
+    ordered_np_keys = [k for k, _, _ in _ANTHOLOGY_NP_SECTIONS]
+    if "other" in np_buckets:
+        ordered_np_keys.append("other")
+    for key in ordered_np_keys:
+        bucket = np_buckets.get(key)
+        if not bucket or not bucket["items"]:
+            continue
+        name, desc = np_meta.get(key, ("其他栏目", "未归类的报纸栏目"))
+        newspaper_sections.append({
+            "key": key,
+            "name": name,
+            "desc": desc,
+            "aliases": bucket["aliases"],
+            "items": bucket["items"],
+        })
+
+    # 2. 杂志文章池专题聚合
+    mag_meta = {k: (name, theme) for k, name, theme in _ANTHOLOGY_MAG_TOPICS}
+    mag_buckets = {}  # key -> {"items": []}
+    for e in sorted((x for x in entries if x.get("type") == "杂志"), key=lambda x: x["year"]):
+        yr = int(e["year"])
+        cname = year_country.get(str(yr), folder)
+        pub = e.get("pub") or {}
+        blocks = _split_html_h2_blocks(e.get("html") or "")
+        if not blocks:
+            continue
+        picked, fallback, at_war = _load_magazine_pool_meta(base_dir, yr)
+        pool_keys = list(picked)
+        if len(pool_keys) < len(blocks) and fallback:
+            for fk in fallback:
+                if fk not in pool_keys:
+                    pool_keys.append(fk)
+                if len(pool_keys) >= len(blocks):
+                    break
+        exact_match = len(pool_keys) == len(blocks)
+
+        for pos, (h2_idx, h2_title, h3_titles) in enumerate(blocks):
+            sub_tag = ""
+            if exact_match:
+                raw_key = pool_keys[pos]
+                if raw_key == "war_family":
+                    topic_key = _resolve_war_family_key(h3_titles, at_war=at_war)
+                elif raw_key in _CRIME_SUB_TAGS:
+                    topic_key = "crime"
+                    sub_tag = _CRIME_SUB_TAGS[raw_key]
+                elif raw_key in mag_meta:
+                    topic_key = raw_key
+                else:
+                    topic_key = _classify_magazine_block(
+                        h2_title, h3_titles, hint_keys=pool_keys, at_war=at_war
+                    )
+            else:
+                topic_key = _classify_magazine_block(
+                    h2_title, h3_titles, hint_keys=pool_keys, at_war=at_war
+                )
+
+            bucket = mag_buckets.setdefault(topic_key, {"items": []})
+            summary = " · ".join(h3_titles[:2])
+            if len(summary) > 36:
+                summary = summary[:35] + "…"
+            item = {
+                "year": yr,
+                "country": cname,
+                "h2_index": h2_idx,
+                "orig_title": h2_title,
+                "summary": summary,
+                "issue_no": pub.get("issue_no") or "",
+                "pub_date": pub.get("date") or "",
+            }
+            if sub_tag:
+                item["sub_tag"] = sub_tag
+            bucket["items"].append(item)
+
+    magazine_topics = []
+    ordered_mag_keys = [k for k, _, _ in _ANTHOLOGY_MAG_TOPICS]
+    if "other" in mag_buckets:
+        ordered_mag_keys.append("other")
+    for key in ordered_mag_keys:
+        bucket = mag_buckets.get(key)
+        if not bucket or not bucket["items"]:
+            continue
+        name, theme = mag_meta.get(key, ("其他专题", "未归类的杂志专题文章"))
+        magazine_topics.append({
+            "key": key,
+            "name": name,
+            "theme": theme,
+            "items": bucket["items"],
+        })
+
+    return {
+        "session": folder,
+        "countries": countries,
+        "year_country": year_country,
+        "newspaper_sections": newspaper_sections,
+        "magazine_topics": magazine_topics,
+    }
+
+
 def rebuild_session(journal_dir, folder):
     """为单个会话文件夹生成/更新 index.html 与 data/history.json; 无任何 md 时返回 None。"""
     base = os.path.join(journal_dir, folder)
@@ -3123,6 +3699,7 @@ def rebuild_session(journal_dir, folder):
         # 报纸历史黑白配图: 逐篇精选 2 张照片并按需复制到会话 assets/photos/
         entries, used_photos = _inject_newspaper_photos(base, folder, entries)
         _copy_used_photos(base, used_photos)
+        anthology = _collect_anthology_data(base, folder, entries)
         title = folder
         out = (TEMPLATE
                .replace("__TITLE__", html.escape(title))
@@ -3131,7 +3708,8 @@ def rebuild_session(journal_dir, folder):
                .replace("__CHARTS__", json.dumps(charts, ensure_ascii=False).replace("</", "<\\/"))
                .replace("__CONSTITUTIONS__", json.dumps(constitutions, ensure_ascii=False).replace("</", "<\\/"))
                .replace("__MAPS__", json.dumps(map_data, ensure_ascii=False).replace("</", "<\\/"))
-               .replace("__MOVIE_STUDIO__", json.dumps(movie_studio, ensure_ascii=False).replace("</", "<\\/")))
+               .replace("__MOVIE_STUDIO__", json.dumps(movie_studio, ensure_ascii=False).replace("</", "<\\/"))
+               .replace("__ANTHOLOGY__", json.dumps(anthology, ensure_ascii=False).replace("</", "<\\/")))
         path = os.path.join(base, "index.html")
         tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
         try:
