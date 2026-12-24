@@ -246,7 +246,7 @@ DIALOGUE_TRIAL_ACTIONS = {
 def public_court_turn(t):
     return {k: copy.deepcopy(t[k]) for k in (
         "seq", "turn_no", "action_id", "action_zh", "speaker_role", "speaker_name",
-        "player_said", "replies", "mood", "eids_used", "program_note", "fallback", "ts",
+        "player_said", "replies", "mood", "eids_used", "program_note", "fallback", "ts", "proof_after", "turn_seq", "mode",
     ) if k in t}
 
 
@@ -266,7 +266,10 @@ def public_court_state(state, case_dict, law_context, cfg=None):
     sentencing = {}
     if sid in menu:
         for tk, td in menu[sid].items():
-            sentencing[tk] = {"label": _TIER_ZH.get(tk, tk), "steps": td["steps"]}
+            sentencing[tk] = {"label": _TIER_ZH.get(tk, tk), "steps": [
+                dict(st, sentence=str(st.get("sentence") or "").replace("犯罪" + "嫌疑人", "被告"))
+                for st in td["steps"]
+            ]}
     else:
         sentencing = {tk: {"label": _TIER_ZH.get(tk, tk), "steps": []} for tk in _tiers}
 

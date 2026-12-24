@@ -3,26 +3,22 @@
 """罪案与法网 · 互动侦审小游戏纯函数引擎与落盘层 (crime_game.py)
 ==============================================================
 职责：
-1. `compile_bundle(bundle)` — 将构建期落盘的 `data/crime_case_<年>.json`（多案池）
-   编译为阅读页前端可离线游玩的结构化数据（六模板、统一行动菜单、公开线索变体、
-   量刑菜单与评分规则；不含真凶标记/提示词）；
-2. `adjudicate(case_dict, action_ids, arrest_id, verdict)` — 服务端按字符串行动 id 序列
-   重放两幕行动与裁决，逐步生成 transcript、组合反制诡计、证据门槛与评分 `evaluation`，
-   输出 `solve_tier` 五种结局语义；
-3. `render_sections(case_dict, outcome, play_log, accused_id)` — 复用 `journal_save`
-   共享纯函数拼装 5 板块素材，并把同一份玩家实录注入所有板块；
-4. `generate_crime_article(folder, year, payload, cfg)` — 调 `magazine.generate_appendix_article`
-   生成单篇 5 板块特稿，按 `case_id` 标记块追加（或覆写）到 `杂志_<年>.md` 末尾，
-   写入游玩记录并重建阅读页。
+1. `compile_bundle(bundle)` / `compile_case(case_dict)` — 将多案卷宗编译为 v2 公开 JSON
+   （量刑菜单、公开理由与裁量白名单、AP 预览、评分规则；不含真凶或预烘线索）；
+2. `build_law_context(snap)` — 从快照构建侦审法律与机构上下文（离线零熔化）；
+3. `load_crime_session` / `save_crime_session` / `public_session` — 会话原子落盘与公开投影；
+4. `render_dossier_head_and_logs` / `finalize_crime_session` — 三节成文（侦讯笔录、
+   法庭记录、案件影响），按 case_id 标记块写入杂志并合并写入 v2 游玩记录。
 """
 
-import base64
 import copy
 import datetime
 import hashlib
 import json
 import os
 import re
+import threading
+import uuid
 
 import journal
 import journal_save as JS
@@ -2310,931 +2306,526 @@ def _build_evaluation(case_dict, transcript, te, trick_out, valid_actions,
     }
 
 
-def adjudicate(case_dict, action_ids, arrest_id, verdict):
-    """服务端重放并校验玩家两幕操作，返回 (outcome, trick_out, play_log, accused_id)。"""
-    _validate_case(case_dict)
-    valid_actions = _validate_action_ids(case_dict, action_ids)
-    avail = {a["id"]: a for a in _available_actions_for_case(case_dict)}
-    max_days = _compute_max_days(case_dict)
-    variant = _case_variant(case_dict)
-    deadline_days = _deadline_days(case_dict)
+# ---------------------------------------------------------------------------
+# v2 法律上下文、会话落盘、公开投影与三节成文
+# ---------------------------------------------------------------------------
 
-    culprit = _find_culprit(case_dict)
-    culprit_id = culprit.get("id") if culprit else None
-    culprit_name = culprit.get("name") if culprit else None
-    steps, spent, te, tortured_ids = _build_transcript(
-        case_dict, valid_actions, avail
-    )
-    trick_out = _make_trick_out(te) if te.get("active") else None
-    support_details = _compute_support_details(case_dict, steps, te, valid_actions)
+_LAW_CTX_CACHE = {}
+_LAW_CTX_LOCK = threading.Lock()
 
-    verdict = verdict if isinstance(verdict, dict) else {}
-    if arrest_id is not None and not isinstance(arrest_id, str):
-        raise ValueError("无效的缉拿对象")
-    accused = _find_suspect(case_dict, arrest_id) if arrest_id else None
-    if arrest_id and not accused:
-        raise ValueError(f"无效的缉拿对象: {arrest_id}")
-    if accused is not None and "guilty" in verdict and not isinstance(verdict.get("guilty"), bool):
-        raise ValueError("裁决 guilty 须为布尔值")
 
-    penal = case_dict.get("penal") or {}
-    c_obj = case_dict.get("case") or {}
-    victim_min = ((case_dict.get("people") or {}).get("victim") or {}).get("pop_min") or {}
-    imp = case_dict.get("impact") or {}
-    political = _political(case_dict)
-    turmoil_band = imp.get("turmoil_band")
+def _now_str():
+    return datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _clean_nested(obj):
+    if isinstance(obj, str):
+        return _clean_public_text(obj)
+    if isinstance(obj, dict):
+        return {k: _clean_nested(v) for k, v in obj.items() if not str(k).startswith("_")}
+    if isinstance(obj, list):
+        return [_clean_nested(x) for x in obj]
+    return obj
+
+
+def _atomic_write_text(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = f"{path}.tmp.{os.getpid()}.{threading.get_ident()}"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+        f.flush()
+    os.replace(tmp, path)
+
+
+def _atomic_write_json(path, obj):
+    _atomic_write_text(path, json.dumps(obj, ensure_ascii=False, indent=2))
+
+
+def build_law_context(snap, cfg=None, case_dict=None):
+    """从 snapshot 纯字段构建侦审法律上下文（不读 melt、不调外部命令）。"""
+    snap = snap or {}
+    pol = (case_dict or {}).get("police") or {}
+    active = [str(l) for l in (snap.get("active_laws") or []) if l]
+    active_set = set(active)
+
+    def _pick(pool):
+        return next((l for l in (pool or ()) if l in active_set), "")
+
+    policing = _pick(getattr(JS, "_POOL_POLICING_LAWS", ())) or pol.get("policing_law") or "law_local_police"
+    internal = _pick(getattr(JS, "_POOL_INTERNAL_SECURITY_LAWS", ())) or pol.get("internal_law") or "law_no_home_affairs"
+    bureaucracy = _pick(getattr(JS, "_POOL_BUREAUCRACY_LAWS", ())) or pol.get("bureaucracy_law") or ""
+    free_speech = snap.get("free_speech_law") or _pick(getattr(JS, "_POOL_SPEECH_LAWS", ()))
+
+    inst = {}
+    for k, v in (snap.get("institution_levels") or {}).items():
+        try:
+            inst[k] = int(v)
+        except (TypeError, ValueError):
+            continue
+
     try:
-        turmoil_band = int(turmoil_band or 0)
+        literacy = float(str(snap.get("literacy") or "30").replace("%", "").strip())
     except (TypeError, ValueError):
-        turmoil_band = 0
+        literacy = 30.0
 
-    outcome = {
-        "framework": penal.get("framework") or "",
-        "basis": penal.get("basis") or "",
-        "death_available": bool(penal.get("death_available")),
-        "fine_baseline_monthly": penal.get("fine_monthly"),
-        "solve_tier": "unsolved",
-        "sentence": None,
-        "miscarriage": None,
-        "culprit_name": None,
-        "variant": variant,
-        "riders": [],
-        "deadline_missed": bool(variant == "ransom" and spent > deadline_days),
-        "rescued": bool(variant == "ransom" and spent <= deadline_days),
+    penal_laws = []
+    for keys, _w in (getattr(JS, "_PENAL_FRAMEWORK_WEIGHTS", None) or ()):
+        for lk in keys:
+            if lk in active_set and lk not in penal_laws:
+                penal_laws.append(lk)
+    if not penal_laws:
+        penal_laws = [lk for lk in active if lk in set(pol.get("penal_laws") or [])]
+
+    law_zh_fn = getattr(journal, "law_zh", None)
+    law_names_zh = {}
+    for lk in list(active) + [lk for lk in penal_laws if lk not in active_set]:
+        zh = ""
+        if callable(law_zh_fn):
+            try:
+                zh = law_zh_fn(lk) or ""
+            except Exception:
+                zh = ""
+        law_names_zh[lk] = zh if zh and zh != lk else lk
+
+    return {
+        "version": 2,
+        "active_laws": active,
+        "laws": list(active),
+        "policing_law": policing,
+        "internal_law": internal,
+        "bureaucracy_law": bureaucracy,
+        "free_speech_law": free_speech or "",
+        "institution_levels": inst,
+        "tech_keys": list(snap.get("tech_keys") or []),
+        "state_decrees": copy.deepcopy(snap.get("state_decrees") or []),
+        "literacy": literacy,
+        "penal_laws": penal_laws,
+        "law_names_zh": law_names_zh,
     }
-    if trick_out:
-        outcome["trick"] = trick_out
 
-    valid_riders = _validate_riders(case_dict, verdict, variant) if accused is not None else []
-    outcome["riders"] = valid_riders
 
-    valid_reasons = []
-    invalid_reasons = []
-    custom_reason = None
-    inv_parts = []
-    trial_parts = []
-    accused_id = None
-
-    action_labels = [avail[a]["label"] for a in valid_actions]
-    if action_labels:
-        inv_parts.append("侦办期间先后执行了" + "、".join(action_labels)
-                         + f"（共耗{spent}个差役日）")
+def load_law_context(base_dir, year, case_dict=None, cfg=None):
+    """读取当年 snapshot 构建 law_context（按文件 mtime 缓存）。"""
+    snap_path = os.path.join(base_dir, "data", f"snapshot_{int(year)}.json")
+    mtime = os.path.getmtime(snap_path) if os.path.isfile(snap_path) else 0
+    key = (os.path.abspath(base_dir), int(year), mtime)
+    with _LAW_CTX_LOCK:
+        cached = _LAW_CTX_CACHE.get(key)
+    if cached is not None:
+        lc = copy.deepcopy(cached)
+    elif os.path.isfile(snap_path):
+        with open(snap_path, encoding="utf-8") as f:
+            snap = json.load(f)
+        lc = build_law_context(snap, cfg=cfg, case_dict=case_dict)
+        with _LAW_CTX_LOCK:
+            _LAW_CTX_CACHE[key] = copy.deepcopy(lc)
     else:
-        inv_parts.append("侦办人手未及深入勘查")
-    if te.get("active"):
-        if te.get("countered"):
-            inv_parts.append(f"识破了嫌疑人「{te.get('name')}」之计")
-        else:
-            inv_parts.append(f"嫌疑人「{te.get('name')}」之计得逞")
-    if valid_riders:
-        outcome["riders"] = valid_riders
+        pol = (case_dict or {}).get("police") or {}
+        lc = {
+            "version": 2, "active_laws": list((case_dict or {}).get("penal", {}).get("laws") or []),
+            "policing_law": pol.get("policing_law") or "law_local_police",
+            "internal_law": pol.get("internal_law") or "law_no_home_affairs",
+            "institution_levels": {"institution_police": pol.get("police_level") or 0},
+            "tech_keys": [], "state_decrees": [], "literacy": 30.0, "law_names_zh": {},
+        }
+    if case_dict:
+        pol = case_dict.get("police") or {}
+        lc["policing_law"] = lc.get("policing_law") or pol.get("policing_law")
+        lc["internal_law"] = lc.get("internal_law") or pol.get("internal_law")
+    return lc
 
-    if accused is None:
-        outcome["solve_tier"] = "unsolved"
-        outcome["verdict_tier"] = "unsolved"
-        outcome["verdict_summary"] = "案件未破，悬案收束"
-        inv_parts.append("终以证据难继而存疑结案")
-        trial_parts.append("本案未移送公堂审理，暂作悬案归档")
-        accused_id = None
-    else:
-        accused_id = accused["id"]
-        is_right = bool(accused.get("is_culprit"))
-        used_torture = accused_id in tortured_ids
-        inv_parts.append(
-            f"缉拿{accused['name']}归案移送审理"
-            + ("（后查明实非真凶）" if not is_right else "")
-            + ("（侦办中曾对其动刑取供）" if used_torture else "")
-        )
-        guilty = bool(verdict.get("guilty"))
-        reason_str = ""
-        if guilty:
-            allowed = _allowed_verdict_tiers(case_dict)
-            vtier = str(verdict.get("tier") or "standard")
-            if vtier not in allowed:
-                raise ValueError(f"当年刑法框架下不允许该量刑档位: {vtier}")
-            sev_raw = verdict.get("severity")
-            if vtier == "capital":
-                sev = 92
-            else:
-                lo, hi = JS._PENAL_TIER_BOUNDS[vtier]
-                sev = int(sev_raw) if isinstance(sev_raw, (int, float)) \
-                    else (lo + hi) // 2
-                sev = max(lo, min(hi - 1, sev))
-            fw = penal.get("framework_dict") or {
-                "dominant": penal.get("dominant") or "imprisonment",
-                "secondary": penal.get("secondary"),
-                "death_available": bool(penal.get("death_available")),
-                "basis": penal.get("basis") or "",
+
+def ensure_case_law_context(case_dict, base_dir=None, year=None, cfg=None):
+    """给单案补齐 law_context 与 variant（不改动真凶与证据结构）。"""
+    import crime_rooms as CR  # noqa: F401
+    c = case_dict.setdefault("case", {})
+    if c.get("variant") not in _TEMPLATE_SPECS:
+        mapping = getattr(JS, "CRIME_TEMPLATE_BY_TYPE", {}) or {}
+        variant = mapping.get(c.get("crime_type") or "", "scene_trace")
+        c["variant"] = variant if variant in _TEMPLATE_SPECS else "scene_trace"
+    lc = case_dict.get("law_context")
+    if not isinstance(lc, dict) or not lc.get("active_laws") or "institution_levels" not in lc:
+        fresh = None
+        if base_dir and year is not None:
+            fresh = load_law_context(base_dir, year, case_dict=case_dict, cfg=cfg)
+        elif isinstance(case_dict.get("_snapshot"), dict):
+            fresh = build_law_context(case_dict["_snapshot"], cfg=cfg, case_dict=case_dict)
+        if fresh is None:
+            pol = case_dict.get("police") or {}
+            fresh = {
+                "version": 2,
+                "active_laws": list((case_dict.get("penal") or {}).get("laws") or []),
+                "policing_law": pol.get("policing_law") or "law_local_police",
+                "internal_law": pol.get("internal_law") or "law_no_home_affairs",
+                "institution_levels": {"institution_police": pol.get("police_level") or 0},
+                "tech_keys": [], "state_decrees": [], "literacy": 30.0, "law_names_zh": {},
             }
-            sentence = JS._crime_sentence(
-                c_obj, penal.get("laws") or [], fw, sev, vtier,
-                accused.get("pop_min") or {}, victim_min,
-                fine_monthly=penal.get("fine_monthly"),
-                unit=penal.get("unit") or "英镑",
-                rate=penal.get("rate"),
-            )
-            support_score = float((support_details.get(accused_id) or {}).get("score") or 0.0)
-            valid_reasons, invalid_reasons = _validate_reasons(
-                case_dict, accused, verdict, True, vtier,
-                support_score, variant,
-            )
-            reason_str = "、".join(valid_reasons)
-            outcome["solve_tier"] = "convicted"
-            outcome["verdict_tier"] = vtier
-            outcome["severity"] = sev
-            outcome["sentence"] = sentence
-            if not is_right:
-                outcome["miscarriage"] = "wrongful"
-                outcome["culprit_name"] = culprit_name
-            if reason_str:
-                custom_reason = (
-                    f"依据现行刑法框架，主审官审酌{reason_str}，{_TIER_ZH[vtier]}。"
-                )
-            trial_parts.append(
-                f"主审官当庭审理{accused['name']}一案，裁定有罪，{sentence.rstrip('。')}"
-                + (f"（判词侧重：{reason_str}）" if reason_str else "")
-            )
-            if not is_right and culprit:
-                trial_parts.append(
-                    f"后经复查始知真凶实系{culprit.get('name')}，原判系错判，冤情昭雪"
-                )
-        else:
-            valid_reasons, invalid_reasons = _validate_reasons(
-                case_dict, accused, verdict, False, None, 0.0, variant,
-            )
-            reason_str = "、".join(valid_reasons)
-            outcome["solve_tier"] = "acquitted"
-            outcome["verdict_tier"] = "acquitted"
-            if not is_right:
-                outcome["miscarriage"] = "framed"
-                outcome["culprit_name"] = culprit_name
-                outcome["verdict_summary"] = (
-                    f"无罪开释（蒙冤被诬，真凶{outcome['culprit_name'] or '身份未明'}仍在逃）"
-                )
-            else:
-                outcome["verdict_summary"] = "无罪开释（证据不足或贵势庇护）"
-            if reason_str:
-                custom_reason = (
-                    f"依据现行刑法框架，主审官审酌{reason_str}，宣告无罪开释。"
-                )
-            trial_parts.append(
-                f"主审官当庭审理{accused['name']}一案，裁定无罪开释"
-                + (f"（理由：{reason_str}）" if reason_str else "")
-            )
-            if not is_right and culprit:
-                trial_parts.append(
-                    f"{accused['name']}实系无辜蒙冤，真凶{culprit.get('name')}仍逍遥法外"
-                )
+        for k, v in (lc or {}).items():
+            if v not in (None, "", [], {}):
+                fresh[k] = v
+        case_dict["law_context"] = fresh
+    case_dict.pop("_snapshot", None)
+    return case_dict
 
-    outcome["verdict_reasons"] = list(valid_reasons)
-    if custom_reason:
-        outcome["verdict_reason"] = custom_reason
-    evaluation = _build_evaluation(
-        case_dict, steps, te, trick_out, valid_actions, accused, verdict,
-        outcome, valid_reasons, invalid_reasons, tortured_ids,
-        support_details, spent, max_days, variant, turmoil_band,
-    )
-    outcome["evaluation"] = evaluation
-    acc_support = float((support_details.get(accused_id) or {}).get("score") or 0.0) \
-        if accused_id else 0.0
-    outcome["evidence_sufficient"] = bool(accused_id and acc_support >= 2.0)
 
-    # 结构化判决（供 transcript/模型材料复用）
-    if accused is None:
-        verdict_obj = {
-            "guilty": False, "tier": None, "tier_zh": "",
-            "severity": None, "reasons": [], "sentence": None,
-            "outcome": "unsolved", "miscarriage": None,
-            "wrongful": False, "framed": False, "real_culprit_name": None,
-        }
-    elif outcome["solve_tier"] == "convicted":
-        verdict_obj = {
-            "guilty": True,
-            "tier": outcome.get("verdict_tier"),
-            "tier_zh": _TIER_ZH.get(outcome.get("verdict_tier"), ""),
-            "severity": outcome.get("severity"),
-            "reasons": list(valid_reasons),
-            "sentence": outcome.get("sentence"),
-            "outcome": "convicted",
-            "miscarriage": outcome.get("miscarriage"),
-            "wrongful": outcome.get("miscarriage") == "wrongful",
-            "framed": False,
-            "real_culprit_name": outcome.get("culprit_name"),
-        }
-    else:
-        verdict_obj = {
-            "guilty": False, "tier": "acquitted", "tier_zh": "无罪开释",
-            "severity": None, "reasons": list(valid_reasons), "sentence": None,
-            "outcome": "acquitted",
-            "miscarriage": outcome.get("miscarriage"),
-            "wrongful": False,
-            "framed": outcome.get("miscarriage") == "framed",
-            "real_culprit_name": outcome.get("culprit_name"),
-        }
+# ---------------------------------------------------------------------------
+# 会话落盘与公开投影
+# ---------------------------------------------------------------------------
 
-    torture_entries = []
-    for st in steps:
-        cl = st.get("clue") or {}
-        if cl.get("is_torture"):
-            tid = st.get("target_id")
-            actual = bool(tid and tid == culprit_id)
-            torture_entries.append({
-                "seq": st.get("seq"),
-                "target_id": tid,
-                "target_name": st.get("target_name"),
-                "actual_culprit": actual,
-                "false_confession": not actual,
-                "confession_text": cl.get("text") or "",
-            })
+def _safe_case_token(case_id):
+    tok = re.sub(r"[^0-9A-Za-z_\-一-鿿]", "_", str(case_id or ""))
+    return tok or "case"
 
-    if accused is None:
-        arrest_obj = {
-            "id": None, "name": None, "role": None,
-            "actual_culprit_id": culprit_id,
-            "actual_culprit_name": culprit_name,
-            "innocent": False, "was_misled": False, "tortured": False,
-        }
-    else:
-        inn = not bool(accused.get("is_culprit"))
-        arrest_obj = {
-            "id": accused_id,
-            "name": accused.get("name"),
-            "role": "嫌疑对象",
-            "actual_culprit_id": culprit_id,
-            "actual_culprit_name": culprit_name,
-            "innocent": inn,
-            "was_misled": inn,
-            "tortured": accused_id in tortured_ids,
-        }
 
-    trick_log = None
-    if trick_out:
-        trick_log = {
-            "key": trick_out.get("key"),
-            "name": trick_out.get("name"),
-            "success": trick_out.get("success"),
-            "countered": trick_out.get("countered"),
-            "countered_by": list(trick_out.get("countered_by") or []),
-            "failed_step": trick_out.get("failed_step"),
-        }
+def _session_path(base_dir, year, case_id):
+    return os.path.join(base_dir, "data", f"crime_session_{int(year)}_{_safe_case_token(case_id)}.json")
 
-    play_log = {
+
+def load_crime_session(base_dir, year, case_id):
+    path = _session_path(base_dir, year, case_id)
+    if not os.path.isfile(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            obj = json.load(f)
+        if (isinstance(obj, dict) and obj.get("version") == 2
+                and int(obj.get("year") or 0) == int(year)
+                and obj.get("case_id") == case_id and isinstance(obj.get("state"), dict)):
+            return obj
+    except Exception:
+        pass
+    return None
+
+
+def save_crime_session(base_dir, year, sess):
+    sess["updated_at"] = _now_str()
+    path = _session_path(base_dir, year, sess["case_id"])
+    _atomic_write_json(path, sess)
+    return path
+
+
+def create_crime_session(case_dict, law_context, base_dir, year, folder, cfg=None):
+    import crime_rooms as CR
+    cfg = cfg or {}
+    ensure_case_law_context(case_dict, base_dir=base_dir, year=year, cfg=cfg)
+    law_context = copy.deepcopy(law_context or case_dict.get("law_context") or {})
+    st = CR.init_recon_state(case_dict, law_context, cfg)
+    now = _now_str()
+    return {
+        "version": 2,
+        "session_id": uuid.uuid4().hex[:20],
+        "year": int(year),
+        "folder": folder,
         "case_id": case_dict.get("case_id"),
-        "transcript": steps,
-        "trick": trick_log,
-        "torture": {"used": bool(torture_entries), "entries": torture_entries},
-        "arrest": arrest_obj,
-        "verdict": verdict_obj,
-        "riders": list(valid_riders),
-        "spent_days": spent,
-        "max_days": max_days,
-        "remaining_days": max_days - spent,
-        "investigation_summary": "；".join(inv_parts) + "。",
-        "trial_summary": "；".join(trial_parts) + "。",
-        "custom_reason": custom_reason,
-        "actions": list(valid_actions),
+        "created_at": now,
+        "updated_at": now,
+        "state": st,
+        "case_dict": copy.deepcopy(case_dict),
+        "law_context": law_context,
+        "llm_cache": {},
+        "processed_requests": [],
+        "result": None,
+        "article_md": "",
     }
-    return outcome, trick_out, play_log, accused_id
 
 
-# ---------------------------------------------------------------------------
-# 公开记录投影与玩家/模型双视图材料
-# ---------------------------------------------------------------------------
-
-def _verdict_line_from_outcome(outcome):
-    if not outcome:
-        return ""
-    if outcome.get("solve_tier") == "convicted":
-        sent = outcome.get("sentence") or "判处刑罚。"
-        if outcome.get("miscarriage") == "wrongful":
-            return f"判决：{sent}（后查真凶另有其人：{outcome.get('culprit_name') or '身份未明'}，原判系错判，冤情昭雪）"
-        return f"判决：{sent}"
-    if outcome.get("solve_tier") == "acquitted":
-        if outcome.get("miscarriage") == "framed":
-            return (f"判决：无罪开释（犯罪嫌疑人实系无辜蒙冤——真凶另有其人："
-                    f"{outcome.get('culprit_name') or '身份未明'}，仍逍遥法外）。")
-        return "判决：无罪开释（犯罪嫌疑人身份已查明，然证据不足或贵势庇护）。"
-    return "判决：无（案件未破，悬案收束）。"
+def remember_request(sess, turn_request_id):
+    rid = str(turn_request_id or "").strip()
+    if not rid:
+        return
+    lst = sess.setdefault("processed_requests", [])
+    if rid not in lst:
+        lst.append(rid)
+    sess["processed_requests"] = lst[-64:]
 
 
-def format_player_brief(outcome, play_log):
-    """玩家可见简报：不含 points_to/actual_culprit/is_culprit/false_confession 等真相字段。"""
-    outcome = outcome if isinstance(outcome, dict) else {}
-    pl = play_log if isinstance(play_log, dict) else {}
-    lines = ["【侦办与审理简报】"]
-    steps = pl.get("transcript") or []
-    if steps:
-        for st in steps:
-            cl = st.get("clue") or {}
-            tag = cl.get("tag") or ""
-            title = cl.get("title") or ""
-            text = cl.get("summary") or cl.get("text") or ""
-            action = st.get("action") or st.get("action_id") or ""
-            cost = st.get("day_cost", 0)
-            line = f"第{st.get('seq', '?')}步（耗{cost}日）{action}"
-            if cl.get("is_torture"):
-                line += f" → 【{tag}】{text}"
-            else:
-                line += f" → 【{tag}】{title}：{text}"
-            lines.append(line)
-    else:
-        lines.append("本局未及展开侦办行动。")
-    tier_zh = {"convicted": "定罪", "acquitted": "无罪开释",
-               "unsolved": "悬案存疑"}.get(outcome.get("solve_tier"), "")
-    if tier_zh:
-        lines.append(f"审理结果：{tier_zh}。")
-    vline = _verdict_line_from_outcome(outcome)
-    if vline:
-        lines.append(vline)
-    ev = outcome.get("evaluation") or {}
-    if ev.get("grade"):
-        lines.append(f"本局评价：{ev.get('grade')}等（{ev.get('score', 0)}分）。")
-    return "\n".join(lines)
+def is_duplicate_request(sess, turn_request_id):
+    rid = str(turn_request_id or "").strip()
+    return bool(rid) and rid in (sess.get("processed_requests") or [])
 
 
-def format_model_transcript(play_log):
-    """模型写作材料：从标准 play_log 投影含真相标记的实录文本，供 5 板块共用。"""
-    pl = play_log if isinstance(play_log, dict) else {}
-    trick = pl.get("trick") if isinstance(pl.get("trick"), dict) else {}
-    steps = pl.get("transcript") or []
-    spent = pl.get("spent_days", 0)
-    max_days = pl.get("max_days", 0)
-    lines = [
-        "【玩家侦办与审理实录】（本刊特稿的办案情节以此为准）",
-        f"侦办（差役日 {spent}/{max_days}，共 {len(steps)} 步）：",
-    ]
-    if not steps:
-        lines.append("未及展开侦查。")
-    any_misleading = False
-    for st in steps:
-        cl = st.get("clue") or {}
-        seq = st.get("seq", "?")
-        cost = st.get("day_cost", 0)
-        after = st.get("day_after", 0)
-        action = st.get("action") or st.get("action_id") or ""
-        tname = st.get("target_name")
-        trole = st.get("target_role")
-        show_t = bool(tname and trole and (
-            st.get("target_id")
-            or st.get("action_id") in ("interview_witness", "protect_witness")
-            or st.get("action_id") in _TEMPLATE_EXTRA_BY_ID
-        ))
-        t_suffix = f"（{trole}{tname}）" if show_t else ""
-        pt_name = cl.get("points_to_name")
-        directed = f"线索指向{pt_name}" if pt_name else "线索未指向特定嫌疑对象"
-        if cl.get("misleading"):
-            any_misleading = True
-        tag_title = f"【{cl.get('tag') or '线索'}·{cl.get('title') or action}】"
-        text = cl.get("text") or cl.get("summary") or ""
-        if cl.get("is_torture"):
-            false_conf = "是" if cl.get("false_confession") else "否"
-            line = (
-                f"{seq}. 第{seq}步（耗{cost}日，累计{after}日）{action}{t_suffix}："
-                f"获{tag_title}{text}系严刑逼得，屈打成招：{false_conf}；{directed}。"
-            )
-        else:
-            line = (
-                f"{seq}. 第{seq}步（耗{cost}日，累计{after}日）{action}{t_suffix}："
-                f"获{tag_title}{text}；{directed}。"
-            )
-        if cl.get("counters_trick"):
-            line += "本步构成诡计反制。"
-        lines.append(line)
-
-    trick_name = trick.get("name")
-    trick_active = bool(trick_name) or trick.get("success") is not None
-    if trick_active:
-        success = trick.get("success")
-        if success is None:
-            success = not bool(trick.get("countered"))
-        countered_by = trick.get("countered_by") or []
-        if success:
-            lines.append(
-                f"诡计：嫌疑人「{trick_name or '隐情'}」之计得逞"
-                f"（反制行动：无；玩家被误导：{'是' if any_misleading else '否'}）。"
-            )
-        else:
-            cb = "、".join(str(x) for x in countered_by) if countered_by else "无"
-            failed = trick.get("failed_step")
-            step_txt = f"第{failed}步" if failed else "实录所列步骤"
-            lines.append(
-                f"诡计：识破嫌疑人「{trick_name or '隐情'}」之计"
-                f"（反制行动：{cb}；反制步骤：{step_txt}；玩家被误导：{'是' if any_misleading else '否'}）。"
-            )
-    else:
-        lines.append("诡计：无。")
-
-    arrest = pl.get("arrest") or {}
-    aid = arrest.get("id")
-    aname = arrest.get("name")
-    if aid or aname:
-        parts = ["实非真凶" if arrest.get("innocent") else "实为真凶"]
-        parts.append("曾受刑讯" if arrest.get("tortured") else "未受刑讯")
-        lines.append(f"缉拿：{aname or aid}（{'；'.join(parts)}）。")
-    else:
-        lines.append("缉拿：无（存疑结案）。")
-
-    vo = pl.get("verdict") or {}
-    solve_tier = vo.get("outcome") or "unsolved"
-    if solve_tier == "unsolved":
-        lines.append("审理：未移送公审，悬案收束。错判/蒙冤：无。")
-    else:
-        reasons = vo.get("reasons") or []
-        reason_str = "、".join(str(r) for r in reasons) if reasons else "无"
-        if vo.get("guilty"):
-            tier_zh = vo.get("tier_zh") or _TIER_ZH.get(vo.get("tier"), "")
-            sent = vo.get("sentence") or ""
-            misc = vo.get("miscarriage")
-            if misc == "wrongful":
-                real = vo.get("real_culprit_name") or "身份未明"
-                misc_txt = f"错判，真凶{real}，原判撤销、冤情昭雪"
-            else:
-                misc_txt = "无"
-            lines.append(
-                f"审理：有罪，{tier_zh}；{sent}判词理由：{reason_str}。错判/蒙冤：{misc_txt}。"
-            )
-        else:
-            misc = vo.get("miscarriage")
-            if misc == "framed":
-                real = vo.get("real_culprit_name") or "身份未明"
-                misc_txt = f"蒙冤开释，真凶{real}仍逍遥法外"
-            else:
-                misc_txt = "无"
-            lines.append(
-                f"审理：无罪开释；判词理由：{reason_str}。错判/蒙冤：{misc_txt}。"
-            )
-    return "\n".join(lines)
-
-
-def _public_transcript(steps):
-    out = []
-    for st in steps or []:
-        cl = st.get("clue") or {}
-        step = {
-            "seq": st.get("seq"),
-            "day_before": st.get("day_before"),
-            "day_cost": st.get("day_cost"),
-            "day_after": st.get("day_after"),
-            "action_id": st.get("action_id"),
-            "action": st.get("action"),
-            "group": st.get("group"),
-            "clue": {
-                "title": cl.get("title") or "",
-                "tag": cl.get("tag") or "",
-                "status": cl.get("status") or "",
-                "summary": cl.get("summary") or "",
-                "text": cl.get("text") or "",
-            },
-        }
-        out.append(step)
-    return out
-
-
-def _public_outcome(outcome):
+def _public_outcome_v2(outcome, reveal=True):
     if not isinstance(outcome, dict):
-        return outcome
-    out = copy.deepcopy(outcome)
-    trick = out.get("trick")
-    if isinstance(trick, dict):
-        pub_trick = {}
-        for k in ("key", "name", "success", "countered", "countered_by",
-                  "failed_step", "solve_delta", "severity_delta", "first_witness"):
-            if k in trick:
-                if k == "first_witness" and isinstance(trick[k], dict):
-                    pub_trick[k] = {
-                        "name": trick[k].get("name"),
-                        "identity": trick[k].get("identity"),
-                        "status": trick[k].get("status"),
-                    }
-                else:
-                    pub_trick[k] = copy.deepcopy(trick[k])
-        out["trick"] = pub_trick
+        return None
+    out = _clean_nested(outcome)
+    if not reveal:
+        for k in ("culprit_id", "culprit_name", "trick", "sentence", "final_sentence",
+                  "final_sentence_note", "verdict_line"):
+            out.pop(k, None)
     return out
 
 
-def _public_play_log(pl):
-    if not isinstance(pl, dict):
-        return pl
+def _public_record_v2(rec, reveal=False):
+    if not isinstance(rec, dict):
+        return rec
     out = {}
-    for k in ("case_id", "spent_days", "max_days", "remaining_days",
-              "investigation_summary", "trial_summary", "custom_reason",
-              "actions", "riders"):
-        if k in pl:
-            out[k] = copy.deepcopy(pl[k])
-    out["transcript"] = _public_transcript(pl.get("transcript") or [])
-    trick = pl.get("trick")
-    if isinstance(trick, dict):
-        out["trick"] = {
-            k: copy.deepcopy(trick[k])
-            for k in ("key", "name", "success", "countered", "countered_by",
-                      "failed_step") if k in trick
-        }
-    else:
-        out["trick"] = None
-    torture = pl.get("torture")
-    if isinstance(torture, dict):
-        out["torture"] = {
-            "used": bool(torture.get("used")),
-            "entries": [
-                {
-                    "seq": e.get("seq"),
-                    "target_name": e.get("target_name"),
-                }
-                for e in (torture.get("entries") or [])
-            ],
-        }
-    arrest = pl.get("arrest")
-    if isinstance(arrest, dict):
-        out["arrest"] = {
-            k: copy.deepcopy(arrest[k])
-            for k in ("id", "name", "role") if k in arrest
-        }
-    verdict = pl.get("verdict")
-    if isinstance(verdict, dict):
-        out["verdict"] = copy.deepcopy(verdict)
+    for k in ("version", "case_id", "title", "crime_zh", "created_at",
+              "attempts", "best_grade", "public_brief"):
+        if k in rec:
+            out[k] = copy.deepcopy(rec[k])
+    out["outcome"] = _public_outcome_v2(rec.get("outcome"), reveal=reveal)
+    pl = rec.get("play_log")
+    if isinstance(pl, dict):
+        out["play_log"] = _clean_nested(pl)
+    if rec.get("article_md") and reveal:
+        out["article_md"] = rec["article_md"]
     return out
 
 
 def public_record(rec):
-    """把落盘记录投影为公开记录（去除真相/模型内部字段）。"""
-    if not isinstance(rec, dict):
-        return rec
-    out = {}
-    for k in ("case_id", "title", "crime_zh", "created_at",
-              "attempts", "best_grade", "public_brief", "coverage"):
-        if k in rec:
-            out[k] = copy.deepcopy(rec[k])
-    if "outcome" in rec:
-        out["outcome"] = _public_outcome(rec["outcome"])
-    if isinstance(rec.get("play_log"), dict):
-        out["play_log"] = _public_play_log(rec["play_log"])
-    return out
+    return _public_record_v2(rec, reveal=True)
 
 
 def publicize_records(records):
-    """把 {case_id: rec} 记录映射投影为公开形态。"""
     if not isinstance(records, dict):
         return {}
-    return {cid: public_record(rec) for cid, rec in records.items()}
+    return {cid: public_record(rec) for cid, rec in records.items() if isinstance(rec, dict) and rec.get("version") == 2}
 
 
-def verify_player_coverage(article_md, play_log):
-    """校验成文是否覆盖玩家关键行动/线索/判词/诡计锚点。"""
-    pl = play_log if isinstance(play_log, dict) else {}
-    if not pl:
-        return {"ok": True, "missing": [], "checked": 0}
-    steps = pl.get("transcript") or []
-    if not steps and not pl.get("actions"):
-        return {"ok": True, "missing": [], "checked": 0}
-    article = str(article_md or "")
-    checked = 0
-    missing = []
-
-    def hit(keywords):
-        for kw in keywords:
-            if kw and kw in article:
-                return True
-        return False
-
-    def check_anchor(kind, keywords, label):
-        nonlocal checked
-        checked += 1
-        if not hit(keywords):
-            kws = "/".join(str(k) for k in keywords if k)
-            missing.append(f"{kind}：{label}（关键词：{kws}）")
-
-    arrest = pl.get("arrest") or {}
-    if arrest.get("id") or arrest.get("name"):
-        nm = arrest.get("name") or arrest.get("id")
-        check_anchor("缉拿对象", [str(nm)], str(nm))
-    vo = pl.get("verdict") or {}
-    sent = vo.get("sentence")
-    if sent:
-        core = str(sent).strip().rstrip("。；;.!！")
-        if core:
-            check_anchor("判词", [core, str(sent)], core)
-    for reason in (vo.get("reasons") or []):
-        rs = str(reason).strip()
-        if rs:
-            check_anchor("判词理由", [rs], rs)
-    trick = pl.get("trick")
-    if isinstance(trick, dict) and (trick.get("key") or trick.get("name")):
-        if trick.get("success"):
-            check_anchor("诡计", ["得逞"], "得逞")
-        else:
-            check_anchor("诡计", ["被识破", "识破", "拆穿", "反制"], "被识破")
-    for st in steps:
-        aid = st.get("action_id") or ""
-        if ":" in aid:
-            base = aid.split(":", 1)[0]
-        else:
-            base = aid
-        kws = list(_ACTION_SYNONYMS.get(base, ()))
-        label = st.get("action") or aid
-        if label:
-            kws.append(str(label))
-        if ":" in str(label):
-            kws.append(str(label).replace(" ", ""))
-        if base in ("canvass", "alibi", "torture"):
-            kws.extend(_ACTION_SYNONYMS.get(base, ()))
-        cl = st.get("clue") or {}
-        if cl.get("title"):
-            kws.append(str(cl["title"]))
-            # 标题里的“·X”可拆开命中
-            if "·" in str(cl["title"]):
-                kws.append(str(cl["title"]).split("·", 1)[1])
-        kws = [k for i, k in enumerate(kws) if k and k not in kws[:i]]
-        check_anchor(f"行动{st.get('seq', '?')}", kws, str(label))
-    return {"ok": not missing, "missing": missing, "checked": checked}
-
-
-# ---------------------------------------------------------------------------
-# 玩家结局 → 5 板块素材（与 _pool_crime_case 同口径）
-# ---------------------------------------------------------------------------
-
-def _build_evidence_lines_from_case(case_dict, accused, trick,
-                                    scope="full", play_log=None):
-    people = case_dict.get("people") or {}
-    victim = people.get("victim") or {}
-    witness = people.get("witness") or {}
-    ev = case_dict.get("evidence") or {}
-    pl = play_log if isinstance(play_log, dict) else {}
-
-    lines = [] if scope == "impact" else ["物证与在场证明："]
-    role_entries = (("受害者", victim), ("犯罪嫌疑人", accused), ("证人", witness)) \
-        if scope == "full" else ()
-
-    for role, person in role_entries:
-        if not person:
-            continue
-        bits = []
-        if role == "犯罪嫌疑人" and person.get("good_name"):
-            bits.append(f"常购{person['good_name']}")
-        if person.get("evidence"):
-            bits.append(f"可作物证：{person['evidence']}")
-        if person.get("place"):
-            if role == "犯罪嫌疑人":
-                bits.append(f"案发时自称在{person['place']}")
-            elif role == "证人":
-                bits.append(f"案发前后常出入{person['place']}")
-            else:
-                bits.append(f"常出入{person['place']}")
-        if bits:
-            lines.append(f"- 【{role}】{'，'.join(bits)}。")
-
-    if ev.get("scene_phys"):
-        lines.append(f"- 案发现场实物：{ev['scene_phys']}")
-
-    steps = pl.get("transcript") or []
-    labels = []
-    for st in steps:
-        lab = st.get("action") or st.get("action_id")
-        if lab and lab not in labels:
-            labels.append(lab)
-    spent = pl.get("spent_days", 0)
-    max_days = pl.get("max_days", 0)
-    if labels:
-        lines.append(
-            f"- 本案侦办实录手段：{'、'.join(labels)}（共耗{spent}个差役日，上限{max_days}日）。"
-        )
-    else:
-        lines.append("- 本案侦办实录手段：未及展开侦办行动。")
-    if trick and isinstance(trick, dict) and trick.get("success") is not None:
-        if trick.get("success"):
-            lines.append(f"- 嫌疑人使计（{trick.get('name') or '隐情'}）得逞。")
-        else:
-            lines.append(f"- 嫌疑人使计（{trick.get('name') or '隐情'}）被识破。")
-    return lines
-
-
-def _safe_trick_line(trick, style="justice"):
-    if not trick:
-        return ""
-    t = dict(trick)
-    if "tier" not in t:
-        t["tier"] = "粗通文字"
-    if "literacy" not in t:
-        t["literacy"] = 35.0
-    try:
-        return JS._crime_trick_line(t, style=style)
-    except Exception:
-        if style == "justice":
-            return f"诡计：嫌疑人「{t.get('name') or '隐情'}」之计得逞。" if t.get("success") \
-                else f"诡计：识破嫌疑人「{t.get('name') or '隐情'}」之计。"
-        return f"案件余波涉及嫌疑人「{t.get('name') or '隐情'}」之计的成败。"
-
-
-def render_sections(case_dict, outcome, play_log, accused_id=None):
-    """按互动侦审结构拼装 5 板块素材字典（各板块共用同一份玩家实录）。"""
-    _validate_case(case_dict)
-    c = case_dict.get("case") or {}
-    people = case_dict.get("people") or {}
-    victim = people.get("victim") or {}
-    witness = people.get("witness") or {}
-    culprit = _find_culprit(case_dict)
-    accused = _find_suspect(case_dict, accused_id) if accused_id else culprit
-    pol = _police(case_dict)
-    imp = case_dict.get("impact") or {}
-    police_lv = pol.get("police_lv_zh") or "初具雏形"
-    outcome = outcome if isinstance(outcome, dict) else {}
-    trick = outcome.get("trick")
-    pl = play_log if isinstance(play_log, dict) else {}
-
-    show_culprit_4th = bool(
-        accused and culprit and accused["id"] != culprit["id"]
-        and outcome.get("miscarriage") in ("framed", "wrongful")
-    )
-    culprit_line = (f"\n- 【真凶】{culprit.get('role_body', '')}" if show_culprit_4th else "")
-    role_table = (
-        "全篇" + ("四角色身份固定" if show_culprit_4th else "三角色身份固定") + "：\n"
-        + f"- 【受害者】{victim.get('role_body', '')}\n"
-        + f"- 【犯罪嫌疑人】{(accused or {}).get('role_body', '')}\n"
-        + f"- 【证人】{witness.get('role_body', '')}"
-        + culprit_line
-    )
-
-    outcome_line = JS._crime_outcome_line(outcome, police_lv) if outcome else ""
-    verdict_line, verdict_reason = JS._crime_verdict_lines(
-        c, outcome,
-        culprit_name=outcome.get("culprit_name"),
-        murderer=(accused or {}).get("pop_min") or {},
-        custom_reason=pl.get("custom_reason"),
-    ) if outcome else ("", "")
-    ev_full = _build_evidence_lines_from_case(
-        case_dict, accused, trick, scope="full", play_log=pl
-    )
-    ev_impact = _build_evidence_lines_from_case(
-        case_dict, accused, trick, scope="impact", play_log=pl
-    )
-
-    model_block = format_model_transcript(pl)
-
-    case_head = _server_case_head(case_dict)
-    bzh = c.get("bzh") or "本地建筑"
-    place = c.get("place") or "本地"
-    hub_label = c.get("hub_label") or "城邑"
-    motive_text = _clean_motive_text(case_dict)
-
-    # 1. case (案件卷宗)
-    case_lines = [
-        case_head,
-        f"受害者工作建筑：{bzh}（位于{place}）。",
-        role_table,
-        f"动机：{motive_text}",
-    ]
-    if c.get("mov_line"):
-        case_lines.append(c["mov_line"])
-    if c.get("ransom_line"):
-        case_lines.append(c["ransom_line"])
-        if c.get("subtype") == "political_kidnapping":
-            case_lines.append("绑匪另提政治条件，以要员安全为质。")
-    if (accused or {}).get("tool_hint"):
-        case_lines.append(f"犯罪嫌疑人职业线索：{accused['tool_hint']}")
-    if trick and trick.get("first_witness"):
-        fw2 = trick["first_witness"]
-        case_lines.append(f"第一目击者：{fw2['name']}（{fw2['identity']}），结局：{fw2['status']}。")
-    if outcome_line:
-        case_lines.append(outcome_line)
-    case_lines.extend(ev_full)
-    if model_block:
-        case_lines.append(model_block)
-    case_lines.extend(c.get("role_extra") or [])
-    case_lines.extend(c.get("flavor") or [])
-    case_lines.append(f"开篇请立起案发地（{hub_label}）的场景与人物，可按案件类型还原案发经过。")
-
-    # 2. victim (受害者与证人)
-    victim_lines = [
-        case_head,
-        role_table,
-        f"受害者工作建筑：{bzh}（位于{place}）。",
-    ]
-    victim_lines.extend(ev_full)
-    if model_block:
-        victim_lines.append(model_block)
-    victim_lines.append(
-        "本板块从【受害者】与【证人】两位的视角写案发前后的生活、现场与听闻，"
-        "以名单所列的职业/文化/宗教/生活水平塑造人物。"
-    )
-    if outcome_line:
-        victim_lines.append(outcome_line)
-
-    # 3. perpetrator (嫌疑人与动机)
-    perp_lines = [
-        case_head,
-        role_table,
-        f"动机：{motive_text}",
-    ]
-    if c.get("mov_line"):
-        perp_lines.append(c["mov_line"])
-    if c.get("crime_type") == "terrorism":
-        perp_lines.append(
-            "本板块从【犯罪嫌疑人】一人的视角写犯罪嫌疑人的处境与动机，"
-            "交代其投身的政治运动背景与具体行动形式。"
-        )
-    else:
-        perp_lines.append(
-            "本板块从【犯罪嫌疑人】一人的视角写犯罪嫌疑人的处境与动机，"
-            "经济落差、文化隔阂或个人积怨均按上文动机展开。"
-        )
-    perp_lines.extend(ev_full)
-    if model_block:
-        perp_lines.append(model_block)
-    if outcome_line:
-        perp_lines.append(outcome_line)
-
-    # 4. justice (法网与衙门)
-    justice_lines = [case_head, role_table]
-    if pol.get("police_card"):
-        justice_lines.append(pol["police_card"])
-    if pol.get("home_card"):
-        justice_lines.append(pol["home_card"])
-    if pol.get("bureaucracy_card"):
-        justice_lines.append(pol["bureaucracy_card"])
-    justice_lines.extend(ev_full)
-    fw_line = f"现行刑法框架：{outcome.get('framework', '')}"
-    if outcome.get("basis"):
-        fw_line += f"（依据：{outcome['basis']}）"
-    justice_lines.append(fw_line + "。")
-    if outcome:
-        justice_lines.append(
-            f"破案结果：{JS._CRIME_SOLVE_TIER_ZH[outcome.get('solve_tier', 'unsolved')]}——"
-            f"{JS._crime_outcome_reason(outcome.get('solve_tier', 'unsolved'), police_lv, outcome)}"
-        )
-    justice_lines.append(verdict_line)
-    justice_lines.append(f"判决理由：{verdict_reason}")
-    if outcome.get("riders"):
-        justice_lines.append("裁量事项：" + "、".join(str(x) for x in outcome["riders"]) + "。")
-    if trick:
-        justice_lines.append(_safe_trick_line(trick, style="justice"))
-        if trick.get("first_witness"):
-            fw2 = trick["first_witness"]
-            justice_lines.append(f"第一目击者：{fw2['name']}（{fw2['identity']}），结局：{fw2['status']}。")
-    if pl.get("investigation_summary"):
-        justice_lines.append(f"侦办经过：{pl['investigation_summary']}")
-    if pl.get("trial_summary"):
-        justice_lines.append(f"庭审经过：{pl['trial_summary']}")
-    if model_block:
-        justice_lines.append(model_block)
-    justice_lines.append(
-        "本板块请写案件进入法网后的后续——侦办、缉凶、庭审或悬案收束，"
-        "尺度落在上文所列法律与机构之内。"
-    )
-
-    # 5. impact (判决之后)
-    impact_lines = [
-        "本期为案件了结后的社会余波报道：",
-        verdict_line,
-        f"判决理由：{verdict_reason}",
-    ]
-    if outcome.get("riders"):
-        impact_lines.append("裁量事项：" + "、".join(str(x) for x in outcome["riders"]) + "。")
-    if trick:
-        impact_lines.append(_safe_trick_line(trick, style="impact"))
-        if trick.get("first_witness"):
-            fw2 = trick["first_witness"]
-            impact_lines.append(f"第一目击者：{fw2['name']}（{fw2['identity']}），结局：{fw2['status']}。")
-    if imp.get("state_line"):
-        impact_lines.append(imp["state_line"])
-    if imp.get("nat_line"):
-        impact_lines.append(imp["nat_line"])
-    if imp.get("nat_mov_line"):
-        impact_lines.append(imp["nat_mov_line"])
-    if imp.get("state_mov_line"):
-        impact_lines.append(imp["state_mov_line"])
-    if imp.get("slogan_line"):
-        impact_lines.append(imp["slogan_line"])
-    if outcome:
-        impact_lines.append(f"社会舆论方向：{JS._crime_impact_direction(outcome, trick)}。")
-    if pl.get("trial_summary"):
-        impact_lines.append(f"审结纪实：{pl['trial_summary']}")
-    impact_lines.extend(ev_impact)
-    if model_block:
-        impact_lines.append(model_block)
-    impact_lines.append(
-        "本板块写案件了结后的社会余波，围绕上文判决、诡计、机构与动乱数据展开；"
-        "非暴力案（盗窃/勒索/欺诈/走私等）以谈判、骗局与追赃线索推进，"
-        "绑架/政治绑架案受害者获救或放归、安然无恙。"
-    )
-
+def public_session(sess, cfg=None):
+    import crime_rooms as CR
+    import crime_trial as CT
+    cfg = cfg or {}
+    st = sess.get("state") or {}
+    case_dict = sess.get("case_dict") or {}
+    lc = sess.get("law_context") or case_dict.get("law_context") or {}
+    phase = st.get("phase") or "recon"
+    recon_pub = CR.public_recon_state(st, case_dict, lc, cfg)
+    court_pub = CT.public_court_state(st, case_dict, lc, cfg) if st.get("court") else None
+    out_pub = _public_outcome_v2(st.get("outcome"), reveal=True) if phase == "verdict" else None
+    result_pub = None
+    if isinstance(sess.get("result"), dict):
+        result_pub = public_record(sess["result"])
+        result_pub["article_md"] = sess.get("article_md") or sess["result"].get("article_md") or ""
+        result_pub["outcome"] = out_pub or _public_outcome_v2(sess["result"].get("outcome"), reveal=True)
     return {
-        "case": "\n".join(case_lines),
-        "victim": "\n".join(victim_lines),
-        "perpetrator": "\n".join(perp_lines),
-        "justice": "\n".join(justice_lines),
-        "impact": "\n".join(impact_lines),
+        "version": 2,
+        "session_id": sess.get("session_id"),
+        "year": sess.get("year"),
+        "case_id": sess.get("case_id"),
+        "seq": int(st.get("seq") or 0),
+        "phase": phase,
+        "created_at": sess.get("created_at"),
+        "updated_at": sess.get("updated_at"),
+        "public_case": compile_case(case_dict, cfg=cfg),
+        "recon": recon_pub,
+        "court": court_pub,
+        "verdict": CT.verdict_status(st, cfg) if st.get("court") else None,
+        "outcome": out_pub,
+        "result": result_pub,
     }
 
 
 # ---------------------------------------------------------------------------
-# 持久化与杂志文末追加/覆写/删除
+# 三节成文：侦讯笔录 + 法庭记录 + 案件影响
+# ---------------------------------------------------------------------------
+
+def _pub_recon_turn(t):
+    keys = ("seq", "room_id", "room_zh", "action_id", "action_zh", "target_id", "target_name",
+            "speaker_name", "speaker_role_zh", "player_said", "mood", "program_note",
+            "eids_gained", "ap_cost", "fallback", "ts")
+    out = {k: copy.deepcopy(t[k]) for k in keys if k in t}
+    out["replies"] = [
+        {"speaker_name": r.get("speaker_name") or "当事人", "text": str(r.get("text") or "")}
+        for r in (t.get("replies") or []) if isinstance(r, dict)
+    ]
+    return _clean_nested(out)
+
+
+def build_play_log_v2(state, outcome):
+    import crime_rooms as CR  # noqa: F401
+    c = state.get("court") or {}
+    court_turns = []
+    for t in c.get("court_turns") or []:
+        court_turns.append({
+            "round_no": t.get("turn_no"),
+            "action_id": t.get("action_id") or "",
+            "action_zh": t.get("action_zh") or "",
+            "player_said": _clean_public_text(str(t.get("player_said") or "")),
+            "utterances": [
+                {"role": r.get("speaker_role") or "clerk",
+                 "speaker_name": r.get("speaker_name") or "",
+                 "text": _clean_public_text(str(r.get("text") or ""))}
+                for r in (t.get("replies") or []) if isinstance(r, dict)
+            ],
+            "proof_after": t.get("proof_after"),
+            "program_note": _clean_public_text(str(t.get("program_note") or "")),
+            "fallback": bool(t.get("fallback")),
+        })
+    arrest_id = state.get("arrest_id")
+    return {
+        "investigation_turns": [_pub_recon_turn(t) for t in (state.get("investigation_turns") or [])],
+        "court_turns": court_turns,
+        "room_moves": _clean_nested(state.get("room_moves") or []),
+        "ap_spent": state.get("ap_spent") or 0,
+        "ap_max": state.get("max_ap") or 0,
+        "court_rounds_used": c.get("turns_done") or 0,
+        "arrest": {
+            "id": None if arrest_id in (None, "", "unsolved") else arrest_id,
+            "name": state.get("arrested_name") or "",
+        },
+        "riders": list(outcome.get("riders") or []),
+    }
+
+
+def _case_display_title(case_dict):
+    c = case_dict.get("case") or {}
+    place = str(c.get("place") or c.get("state_zh") or "本地").strip() or "本地"
+    crime = str(c.get("crime_zh") or "刑案").strip() or "刑案"
+    title = f"{place}{crime}"
+    if not title.endswith("案"):
+        title += "案"
+    return title
+
+
+def render_dossier_head_and_logs(case_dict, state, outcome, cfg=None):
+    """纯程序拼装篇名、小引、侦讯笔录与法庭记录（零 LLM，绝不倒填未呈堂线索）。"""
+    title = _case_display_title(case_dict)
+    c = case_dict.get("case") or {}
+    place = c.get("place") or c.get("state_zh") or "本地"
+    scene = c.get("scene") or "街巷"
+    season_time = f"{c.get('season') or ''}{c.get('time') or ''}".strip()
+    pol = case_dict.get("police") or {}
+    intro = (
+        f"{place}{scene}发生一起{_clean_public_text(str(c.get('crime_zh') or '刑案'))}"
+        f"{('，时逢' + season_time) if season_time else ''}。 "
+        f"差役按现行警政（{_clean_public_text(str(pol.get('policing_law_zh') or pol.get('policing_law') or '地方警务'))}）查访缉拿，"
+        "以下为本次侦讯与过堂实录整理成的刊录，照录当时问答与堂谕，不作事后增补。"
+    ).replace("。  ", "。").replace("。 ", "。")
+
+    recon_lines = []
+    turns = state.get("investigation_turns") or []
+    last_room = "room_scene"
+    if turns:
+        recon_lines.append(f"初至{turns[0].get('room_zh') or '案发现场'}。")
+    else:
+        recon_lines.append("侦查方未外出查访，凭原有卷宗直接移送或收束。")
+    for i, t in enumerate(turns, 1):
+        rid = t.get("room_id")
+        if rid and rid != last_room:
+            recon_lines.append(f"\n*（移步至{t.get('room_zh') or '下一处'}）*")
+            last_room = rid
+        block = [
+            f"**第{i}询 · {_clean_public_text(str(t.get('room_zh') or ''))} · {_clean_public_text(str(t.get('action_zh') or ''))}**",
+            f"问：{_clean_public_text(str(t.get('player_said') or ''))}",
+        ]
+        for r in (t.get("replies") or []):
+            if isinstance(r, dict) and r.get("text"):
+                block.append(f"{_clean_public_text(str(r.get('speaker_name') or '答话人'))}：{_clean_public_text(str(r['text']))}")
+        note = str(t.get("program_note") or "").strip()
+        if note:
+            block.append(f"笔录附记：{_clean_public_text(note)}")
+        recon_lines.append("\n".join(block))
+    evs = state.get("evidence_list") or []
+    lawful_cnt = sum(1 for e in evs if e.get("lawful", True))
+    recon_lines.append(f"\n侦讯终结：共录问答 {len(turns)} 段，换房查访 {len(state.get('room_moves') or [])} 次，耗费行动点 {state.get('ap_spent') or 0}/{state.get('max_ap') or 0}；在卷证物 {len(evs)} 件（手续齐备 {lawful_cnt} 件）。")
+
+    c = state.get("court") or {}
+    court_lines = []
+    if c:
+        defendant = c.get("defendant_name") or "（未指定被告）"
+        oc_mode = c.get("open_court") or "按堂规审理"
+        court_lines.append(
+            f"被告：{_clean_public_text(str(defendant))}；主审幕友与讼师分列两班；审理方式：{_clean_public_text(str(oc_mode))}；堂次共 {c.get('turns_done') or 0} 轮。"
+        )
+        for t in c.get("court_turns") or []:
+            block = [
+                f"**第{t.get('turn_no') or '?'}轮 · {_clean_public_text(str(t.get('action_zh') or ''))}**",
+                f"主审：{_clean_public_text(str(t.get('player_said') or ''))}",
+            ]
+            for r in (t.get("replies") or []):
+                if isinstance(r, dict) and r.get("text"):
+                    block.append(f"{_clean_public_text(str(r.get('speaker_name') or '堂上人'))}：{_clean_public_text(str(r['text']))}")
+            note = str(t.get("program_note") or "").strip()
+            if note:
+                block.append(f"堂录附记：{_clean_public_text(note)}")
+            court_lines.append("\n".join(block))
+    else:
+        court_lines.append("本案未经开堂质证，侦查阶段即行收束。")
+
+    court_lines.append(f"\n**堂谕判词**\n\n{_clean_public_text(str(outcome.get('verdict_line') or outcome.get('sentence') or '悬案收束。'))}")
+    if outcome.get("reason_text"):
+        court_lines.append(f"堂上援引：{_clean_public_text(str(outcome['reason_text']))}。")
+    if outcome.get("final_sentence_note"):
+        court_lines.append(_clean_public_text(str(outcome["final_sentence_note"])))
+
+    md = (
+        f"## 增刊·{title}\n\n"
+        f"{intro}\n\n"
+        f"### 侦讯笔录\n\n" + "\n\n".join(recon_lines) + "\n\n"
+        f"### 法庭记录\n\n" + "\n\n".join(court_lines)
+    )
+    return title, _clean_public_text(md)
+
+
+def _build_impact_facts(case_dict, state, outcome):
+    c = case_dict.get("case") or {}
+    imp = case_dict.get("impact") or {}
+    pol = case_dict.get("police") or {}
+    cc = state.get("court") or {}
+    inv = state.get("investigation_turns") or []
+    action_ids = [str(t.get("action_id") or "") for t in inv]
+    full_sent = outcome.get("final_sentence") or outcome.get("declared_sentence") or outcome.get("sentence")
+    return {
+        "case": {
+            "title": _case_display_title(case_dict),
+            "crime_zh": c.get("crime_zh") or "刑案",
+            "place": c.get("place") or "",
+            "state_zh": c.get("state_zh") or "",
+            "scene": c.get("scene") or "",
+            "season": c.get("season") or "",
+            "time": c.get("time") or "",
+            "victim_name": ((case_dict.get("people") or {}).get("victim") or {}).get("name") or "",
+        },
+        "police": {
+            "policing_law": pol.get("policing_law") or "",
+            "internal_law": pol.get("internal_law") or "",
+            "torture_allowed": bool(pol.get("torture_allowed")),
+        },
+        "recon": {
+            "ap_spent": state.get("ap_spent") or 0,
+            "ap_max": state.get("max_ap") or 0,
+            "turns": len(inv),
+            "rooms_visited": len({t.get("room_id") for t in inv if t.get("room_id")}),
+            "torture_count": int(state.get("torture_count") or 0),
+            "suppression_used": "bar_mobilize_suppression" in action_ids,
+            "force_entry_used": "scene_force_entry" in action_ids,
+        },
+        "trial": {
+            "arrested_name": cc.get("defendant_name") or "",
+            "turns_used": int(cc.get("turns_done") or 0),
+            "open_court": cc.get("open_court") or "",
+            "proof": outcome.get("proof") or 0,
+            "proof_lawful": outcome.get("proof_lawful") or 0,
+        },
+        "verdict": {
+            "solve_tier": outcome.get("solve_tier") or "",
+            "guilty": bool(outcome.get("guilty")),
+            "accused_name": outcome.get("accused_name") or "",
+            "culprit_name": outcome.get("culprit_name") or "",
+            "sentence": _clean_public_text(str(full_sent or "")),
+            "sentence_note": _clean_public_text(str(outcome.get("final_sentence_note") or "")),
+            "reasons": list(outcome.get("verdict_reasons") or []),
+            "riders": list(outcome.get("riders") or []),
+        },
+        "society": {
+            "state_line": _clean_public_text(str(imp.get("state_line") or ""))[:260],
+            "nat_line": _clean_public_text(str(imp.get("nat_line") or ""))[:260],
+            "slogan_line": _clean_public_text(str(imp.get("slogan_line") or ""))[:200],
+            "turmoil_band": imp.get("turmoil_band") or 0,
+        },
+    }
+
+
+# ---------------------------------------------------------------------------
+# 杂志标记块与 v2 游玩记录
 # ---------------------------------------------------------------------------
 
 def _records_path(base_dir, year):
-    return os.path.join(base_dir, "data", f"crime_game_{year}.json")
+    return os.path.join(base_dir, "data", f"crime_game_{int(year)}.json")
 
 
-def load_game_records(base_dir, year):
-    """读取某年游玩记录，返回 {case_id: rec} 字典。"""
+def _read_raw_records_file(base_dir, year):
     path = _records_path(base_dir, year)
     if not os.path.isfile(path):
         return {}
@@ -3248,12 +2839,30 @@ def load_game_records(base_dir, year):
     return {}
 
 
-def save_game_records(base_dir, year, records_map):
+def load_game_records(base_dir, year):
+    """读取某年游玩记录：仅返回 v2 记录（v1 与旧容器一律忽略）。"""
     path = _records_path(base_dir, year)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    payload = {"year": int(year), "records": records_map}
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=2)
+    try:
+        with open(path, encoding="utf-8") as f:
+            obj = json.load(f)
+    except Exception:
+        return {}
+    if not isinstance(obj, dict) or obj.get("version") != 2 or not isinstance(obj.get("records"), dict):
+        return {}
+    raw = obj["records"]
+    return {cid: r for cid, r in raw.items() if isinstance(r, dict) and r.get("version") == 2}
+
+
+def save_game_records(base_dir, year, records_map):
+    """按 case_id 合并 v2 记录并原子写入（保留磁盘已有其他 case_id 的 v2 记录）。"""
+    path = _records_path(base_dir, year)
+    merged = {cid: r for cid, r in _read_raw_records_file(base_dir, year).items()
+              if isinstance(r, dict) and r.get("version") == 2}
+    for cid, rec in (records_map or {}).items():
+        if isinstance(rec, dict) and rec.get("version") == 2:
+            merged[cid] = rec
+    payload = {"version": 2, "year": int(year), "records": merged}
+    _atomic_write_json(path, payload)
     return path
 
 
@@ -3267,28 +2876,36 @@ def _block_pattern(case_id):
 
 
 def upsert_magazine_appendix(mag_path, year, case_id, article_md):
-    """把互动罪案特稿按 case_id 标记块追加或覆写到杂志_<年>.md 末尾。"""
+    """把三节成稿按 case_id 标记块追加或覆写到杂志末尾（保证同案至多 1 个标记块）。"""
     if not os.path.isfile(mag_path):
         raise FileNotFoundError(f"未找到当年杂志文件: {mag_path}")
     with open(mag_path, encoding="utf-8") as f:
         orig = f.read()
     wrapped = (
         f"<!-- crime_game:begin id={case_id} year={year} -->\n"
-        f"{article_md.strip()}\n"
+        f"{str(article_md).strip()}\n"
         f"<!-- crime_game:end id={case_id} -->"
     )
     pat = _block_pattern(case_id)
-    if pat.search(orig):
-        updated = pat.sub(f"\n\n---\n\n{wrapped}", orig, count=1)
+    matches = list(pat.finditer(orig))
+    if matches:
+        pieces = []
+        prev = 0
+        for i, m in enumerate(matches):
+            pieces.append(orig[prev:m.start()])
+            if i == 0:
+                pieces.append("\n\n---\n\n" + wrapped)
+            prev = m.end()
+        pieces.append(orig[prev:])
+        updated = "".join(pieces)
     else:
-        updated = orig.rstrip() + f"\n\n---\n\n{wrapped}\n"
-    with open(mag_path, "w", encoding="utf-8") as f:
-        f.write(updated.rstrip() + "\n")
+        updated = orig.rstrip() + "\n\n---\n\n" + wrapped + "\n"
+    _atomic_write_text(mag_path, updated.rstrip() + "\n")
     return mag_path
 
 
 def remove_magazine_appendix(mag_path, case_id):
-    """从杂志_<年>.md 删除指定 case_id 的互动罪案标记块。"""
+    """从杂志文件删除指定 case_id 的全部标记块。"""
     if not os.path.isfile(mag_path):
         return False
     with open(mag_path, encoding="utf-8") as f:
@@ -3296,153 +2913,130 @@ def remove_magazine_appendix(mag_path, case_id):
     pat = _block_pattern(case_id)
     if not pat.search(orig):
         return False
-    updated = pat.sub("", orig, count=1).rstrip() + "\n"
-    with open(mag_path, "w", encoding="utf-8") as f:
-        f.write(updated)
+    updated = pat.sub(lambda _m: "", orig).rstrip() + "\n"
+    _atomic_write_text(mag_path, updated)
     return True
 
 
-def _extract_magazine_intro(mag_path):
-    """截取杂志_<年>.md 首个分隔线 --- 之前的导言部分，供单篇特稿生成复用。"""
-    if not os.path.isfile(mag_path):
-        return ""
-    with open(mag_path, encoding="utf-8") as f:
-        text = f.read()
-    text = re.sub(r"^\s*<!--.*?-->\s*", "", text, count=1, flags=re.DOTALL)
-    parts = re.split(r"\n\s*---\s*\n", text, maxsplit=1)
-    return (parts[0] or "").strip()
+_GRADE_ORDER = {"丁": 0, "丙": 1, "乙": 2, "甲": 3}
 
 
-def generate_crime_article(folder, year, payload, cfg=None):
-    """端到端：重放玩家选择 → 拼 5 板块素材 → 调杂志单篇管线生成 → 追加至杂志并重建阅读页。"""
-    cfg = cfg or journal.load_config()
-    base_dir = os.path.join(cfg["journal_dir"], folder)
-    bundle = JS.load_crime_case_bundle(base_dir, year)
-    if not bundle or not bundle.get("cases"):
-        raise FileNotFoundError(f"未找到 {folder} {year} 年侦审卷宗包（data/crime_case_{year}.json）")
+def finalize_crime_session(sess, base_dir, folder, cfg=None, rebuild_html=True):
+    """落印入志：三节拼装（前两节 0 LLM）+ 恰一次契约 C 影响生成 + 杂志块与记录落盘。"""
+    import crime_llm as CL
+    cfg = cfg or {}
+    st = sess.get("state") or {}
+    case_dict = sess.get("case_dict") or {}
+    outcome = st.get("outcome")
+    if st.get("phase") != "verdict" or not isinstance(outcome, dict):
+        raise ValueError("须先完成落槌宣判再落印入志")
 
-    payload = payload if isinstance(payload, dict) else {}
-    case_id = str(payload.get("case_id") or bundle["cases"][0]["case_id"])
-    case_dict = next((c for c in bundle["cases"] if c.get("case_id") == case_id), None)
-    if not case_dict:
-        raise ValueError(f"卷宗包中无该案件: {case_id}")
+    year = int(sess.get("year"))
+    case_id = sess.get("case_id")
+    title, prefix_md = render_dossier_head_and_logs(case_dict, st, outcome, cfg=cfg)
+    facts = _build_impact_facts(case_dict, st, outcome)
+    imp_out = CL.generate_case_impact(facts, cfg=cfg)
+    impact_text = str(imp_out.get("impact_text") or "").strip()
+    if len(impact_text.split("\n\n")) != 3:
+        impact_text = CL.build_fallback_impact(facts)
+        imp_out = dict(imp_out, impact_text=impact_text, fallback=True)
 
-    action_ids = payload.get("actions") or []
-    arrest_id = payload.get("arrest_id")
-    verdict = payload.get("verdict") or {}
+    article_md = f"{prefix_md}\n\n### 案件影响\n\n{impact_text.strip()}\n"
+    article_md = _clean_public_text(article_md)
 
-    outcome, _trick_out, play_log, accused_id = adjudicate(
-        case_dict, action_ids, arrest_id, verdict
-    )
-    sections = render_sections(
-        case_dict, outcome, play_log, accused_id=accused_id
-    )
-    player_brief = format_player_brief(outcome, play_log)
-
-    snap_path = os.path.join(base_dir, "data", f"snapshot_{year}.json")
-    if not os.path.isfile(snap_path):
-        raise FileNotFoundError(f"未找到 {folder} {year} 年快照: {snap_path}")
-    with open(snap_path, encoding="utf-8") as f:
-        snap = json.load(f)
-    jdata = JS.build_journal_data(snap)
-    jdata["output_dir"] = folder
-
-    mag_cache = {}
-    mc_path = os.path.join(base_dir, "data", f"magazine_data_{year}.json")
-    if os.path.isfile(mc_path):
-        try:
-            with open(mc_path, encoding="utf-8") as f:
-                mc_obj = json.load(f)
-            mag_cache = mc_obj.get("data") or mc_obj or {}
-        except Exception:
-            mag_cache = {}
-    mag_dict = dict(mag_cache)
-    variant = _case_variant(case_dict)
-    mag_dict["crime"] = {
-        "sections": sections,
-        "crime_type": (case_dict.get("case") or {}).get("crime_type"),
-        "fatal": bool((case_dict.get("case") or {}).get("fatal")),
-        "outcome": outcome,
-        "play_log": play_log,
-        "variant": variant,
-        "variant_label": _variant_label(variant),
-        "riders": outcome.get("riders") or [],
-    }
-    subtype = (case_dict.get("case") or {}).get("subtype")
-    if subtype:
-        mag_dict["crime"]["subtype"] = subtype
-    jdata["magazine"] = mag_dict
-
+    warnings = []
     mag_path = os.path.join(base_dir, "杂志", f"杂志_{year}.md")
-    intro = _extract_magazine_intro(mag_path)
-
-    import magazine
-    title, article_md = magazine.generate_appendix_article(
-        jdata, cfg, article_key="crime", intro=intro, title_prefix="增刊·"
-    )
-
-    coverage = verify_player_coverage(article_md, play_log)
-    rewrite_fn = getattr(magazine, "rewrite_crime_coverage", None)
-    if not coverage.get("ok") and callable(rewrite_fn):
-        try:
-            new_md = rewrite_fn(
-                jdata, cfg, article_key="crime", article_md=article_md,
-                coverage=coverage, play_log=play_log,
-            )
-            if isinstance(new_md, str) and new_md.strip():
-                article_md = new_md
-            coverage = verify_player_coverage(article_md, play_log)
-            coverage["rewritten"] = True
-        except Exception as e:
-            coverage["rewritten"] = False
-            coverage["rewrite_error"] = str(e)
-
-    upsert_magazine_appendix(mag_path, year, case_id, article_md)
-
-    recs = load_game_records(base_dir, year)
-    created_at = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
-    old_rec = recs.get(case_id) or {}
     try:
-        attempts = int(old_rec.get("attempts") or 0) + 1
-    except (TypeError, ValueError):
-        attempts = 1
-    grade_order = {"丁": 0, "丙": 1, "乙": 2, "甲": 3}
-    new_grade = (outcome.get("evaluation") or {}).get("grade") or ""
+        upsert_magazine_appendix(mag_path, year, case_id, article_md)
+    except Exception as e:
+        warnings.append(f"杂志标记块写入未完成：{e}")
+
+    old_rec = load_game_records(base_dir, year).get(case_id) or {}
+    attempts = int(old_rec.get("attempts") or 0) + 1
+    ev = outcome.get("evaluation") or {}
+    new_grade = ev.get("grade") or ""
     old_best = old_rec.get("best_grade") or ""
-    if grade_order.get(new_grade, -1) >= grade_order.get(old_best, -1):
-        best = new_grade or old_best
-    else:
-        best = old_best
+    best = new_grade if _GRADE_ORDER.get(new_grade, -1) >= _GRADE_ORDER.get(old_best, -1) else (old_best or new_grade)
+
+    pl = build_play_log_v2(st, outcome)
+    brief_lines = [
+        f"侦讯 {len(st.get('investigation_turns') or [])} 次问答（行动点 {pl['ap_spent']}/{pl['ap_max']}），"
+        f"过堂 {pl['court_rounds_used']} 轮。",
+        f"结局：{outcome.get('solve_tier') or ''}；{_clean_public_text(str(outcome.get('declared_sentence') or ''))}",
+    ]
     rec = {
+        "version": 2,
         "case_id": case_id,
-        "title": title,
+        "title": f"增刊·{title}",
         "crime_zh": (case_dict.get("case") or {}).get("crime_zh") or "",
-        "outcome": outcome,
-        "play_log": play_log,
-        "created_at": created_at,
+        "created_at": _now_str(),
         "attempts": attempts,
         "best_grade": best,
-        "public_brief": player_brief,
-        "coverage": coverage,
+        "public_brief": "\n".join(brief_lines),
+        "outcome": _clean_nested(outcome),
+        "play_log": pl,
+        "article_md": article_md,
+        "impact_fallback": bool(imp_out.get("fallback")),
     }
-    recs[case_id] = rec
-    save_game_records(base_dir, year, recs)
+    save_game_records(base_dir, year, {case_id: rec})
 
-    import htmlview
-    htmlview.rebuild_session(cfg["journal_dir"], folder)
-    return public_record(rec), article_md
-
-
-def reset_crime_article(folder, year, case_id, cfg=None):
-    """删除指定 case_id 的杂志追加块与游玩记录并重建阅读页。"""
-    cfg = cfg or journal.load_config()
-    base_dir = os.path.join(cfg["journal_dir"], folder)
-    mag_path = os.path.join(base_dir, "杂志", f"杂志_{year}.md")
-    removed_md = remove_magazine_appendix(mag_path, case_id)
-    recs = load_game_records(base_dir, year)
-    removed_rec = recs.pop(case_id, None) is not None
-    save_game_records(base_dir, year, recs)
-    if removed_md or removed_rec:
+    article_html = ""
+    render_warning = ""
+    try:
         import htmlview
-        htmlview.rebuild_session(cfg["journal_dir"], folder)
-    return bool(removed_md or removed_rec)
+        article_html = htmlview.md_to_html(article_md)
+    except Exception as e:
+        render_warning = f"成稿已写入杂志与记录，页面预览渲染失败：{e}"
+        warnings.append(render_warning)
+
+    if rebuild_html:
+        try:
+            import htmlview
+            jdir = cfg.get("journal_dir") or os.path.dirname(base_dir)
+            htmlview.rebuild_session(jdir, folder)
+        except Exception as e:
+            warnings.append(f"阅读页重建失败：{e}")
+
+    sess["result"] = rec
+    sess["article_md"] = article_md
+    save_crime_session(base_dir, year, sess)
+
+    out = {
+        "record": public_record(rec),
+        "records": publicize_records(load_game_records(base_dir, year)),
+        "article_md": article_md,
+        "article_html": article_html,
+        "full_record": rec,
+    }
+    if warnings:
+        out["warning"] = "；".join(warnings)
+        out["render_warning"] = render_warning or warnings[0]
+    return out
+
+
+def reset_crime_session_and_article(base_dir, folder, year, case_id, cfg=None, rebuild_html=True):
+    """重置某案：移除杂志块、游玩记录与会话文件，可选重建阅读页。"""
+    mag_path = os.path.join(base_dir, "杂志", f"杂志_{int(year)}.md")
+    removed_md = remove_magazine_appendix(mag_path, case_id)
+    raw = {cid: r for cid, r in _read_raw_records_file(base_dir, year).items()
+           if isinstance(r, dict) and r.get("version") == 2}
+    removed_rec = case_id in raw
+    if removed_rec:
+        raw.pop(case_id, None)
+        _atomic_write_json(_records_path(base_dir, year), {"version": 2, "year": int(year), "records": raw})
+    sess_path = _session_path(base_dir, year, case_id)
+    removed_sess = False
+    if os.path.isfile(sess_path):
+        try:
+            os.remove(sess_path)
+            removed_sess = True
+        except OSError:
+            pass
+    if rebuild_html and (removed_md or removed_rec):
+        try:
+            import htmlview
+            jdir = (cfg or {}).get("journal_dir") or os.path.dirname(base_dir)
+            htmlview.rebuild_session(jdir, folder)
+        except Exception:
+            pass
+    return bool(removed_md or removed_rec or removed_sess)
