@@ -647,8 +647,8 @@ const CONSTITUTIONS = __CONSTITUTIONS__;
 const MOVIE_STUDIO = __MOVIE_STUDIO__;
 const ANTHOLOGY = __ANTHOLOGY__;
 const CRIME_GAME = __CRIME_GAME__;
-const kinds = ["封档总评", "报纸", "杂志", "宪法", "电影剧本", "合订本"];
-const TAB_LABELS = {"电影剧本": "电影梗概"};
+const kinds = ["封档总评", "报纸", "杂志", "罪案侦审", "宪法", "电影剧本", "合订本"];
+const TAB_LABELS = {"电影剧本": "电影梗概", "罪案侦审": "审案小游戏"};
 const tabsEl = document.getElementById("tabs");
 const yearSelect = document.getElementById("year-select");
 const stage = document.getElementById("stage");
@@ -1226,13 +1226,25 @@ function constitutionYears() {
     .filter(y => !isNaN(y))
     .sort((x, y) => x - y);
 }
+function crimeYears() {
+  const s = new Set();
+  if (CRIME_GAME && CRIME_GAME.years) {
+    Object.keys(CRIME_GAME.years).forEach(y => {
+      const n = Number(y);
+      if (!isNaN(n)) s.add(n);
+    });
+  }
+  return Array.from(s).sort((x, y) => x - y);
+}
 function yearsOf(k) {
   if (k === "合订本") return [];
+  if (k === "罪案侦审") return crimeYears();
   if (k === "电影剧本") return movieStudioYears();
   if (k === "宪法") return constitutionYears();
   return ARTICLES.filter(a => a.type === k).map(a => a.year).sort((x, y) => x - y);
 }
 function has(k) {
+  if (k === "罪案侦审") return crimeYears().length > 0;
   if (k === "合订本") {
     return !!(window.AnthologyView && window.AnthologyView.hasData());
   }
@@ -1365,9 +1377,6 @@ function enhanceArticleLayout(paperEl, art) {
         introNodes[0].parentNode.insertBefore(box, introNodes[0]);
         introNodes.forEach(n => box.appendChild(n));
       }
-    }
-    if (window.CrimeGame && typeof window.CrimeGame.mountCard === "function") {
-      window.CrimeGame.mountCard(paperEl, art.year);
     }
   } else if (art.type === "报纸") {
     // 读者来信复古信笺框 & 广告古典双线报栏框
@@ -1593,11 +1602,13 @@ function render() {
   const isMovie = type === "电影剧本";
   const isConst = type === "宪法";
   const isAnth = type === "合订本";
+  const isCrime = type === "罪案侦审";
   document.body.classList.toggle("movie-studio-mode", isMovie);
   document.body.classList.toggle("constitution-mode", isConst);
   document.body.classList.toggle("anthology-mode", isAnth);
+  document.body.classList.toggle("crime-game-mode", isCrime);
   mapTip.style.display = "none";
-  if (isMovie || isConst) {
+  if (isMovie || isConst || isCrime) {
     disposeCharts();
     showToc(false);
     tocBtn.hidden = true;
@@ -1628,6 +1639,20 @@ function render() {
       return;
     }
     window.ConstitutionView.mount(stage, year);
+    updateScrollUi();
+    return;
+  }
+  if (isCrime) {
+    stage.innerHTML = "";
+    const wrap = document.createElement("div");
+    wrap.className = "paper cg-menu-panel";
+    stage.appendChild(wrap);
+    if (year != null && window.CrimeGame && typeof window.CrimeGame.mountCard === "function") {
+      window.CrimeGame.mountCard(wrap, year);
+    } else {
+      wrap.innerHTML = '<p class="empty">当前战役暂无可用审案小游戏卷宗</p>';
+    }
+    clearToc();
     updateScrollUi();
     return;
   }

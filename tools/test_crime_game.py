@@ -379,6 +379,12 @@ def run_all():
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
+    import htmlview as HV
+    tpl = HV.TEMPLATE
+    check('"罪案侦审"' in tpl and '"审案小游戏"' in tpl, "阅读页左上角 tabs 含「审案小游戏」菜单项")
+    check("window.CrimeGame.mountCard(paperEl, art.year)" not in tpl and "window.CrimeGame.mountCard(wrap, year)" in tpl,
+          "小游戏入口挂载到菜单页签舞台，不再插入杂志文章正文")
+
     check((_fsize(JLOG), _fsize(PLOG)) == SIZES0, "全程真实 journal.log 与 prompts.log 零字节增长")
     return all(ok for ok, _ in CHECKS)
 
