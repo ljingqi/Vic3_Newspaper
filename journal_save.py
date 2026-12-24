@@ -14161,6 +14161,34 @@ CRIME_TYPES = (
     "piracy", "lynching", "heresy", "desertion",
     "grave_robbery", "marriage_fraud", "forgery",
 )
+# 玩家侦审小游戏 v2 案型模板（T1–T6）：犯罪类型 → 模板
+CRIME_TEMPLATE_BY_TYPE = {
+    "murder": "homicide", "assault": "homicide", "lynching": "homicide",
+    "arson": "scene_trace", "grave_robbery": "scene_trace",
+    "theft": "scene_trace", "famine_theft": "scene_trace",
+    "counterfeiting": "document", "forgery": "document",
+    "marriage_fraud": "document", "embezzlement": "document",
+    "piracy": "port_trade", "robbery": "port_trade",
+    "smuggling": "port_trade", "desertion": "port_trade",
+    "terrorism": "political", "heresy": "political",
+    "kidnapping": "ransom", "blackmail": "ransom",
+}
+CRIME_TEMPLATE_LABELS = {
+    "homicide": "命案勘验",
+    "scene_trace": "现场痕迹",
+    "document": "文书伪造",
+    "port_trade": "海陆赃物",
+    "political": "政治法权",
+    "ransom": "绑架勒索",
+}
+CRIME_TEMPLATE_TYPES = {
+    "homicide": ("murder", "assault", "lynching"),
+    "scene_trace": ("arson", "grave_robbery", "theft", "famine_theft"),
+    "document": ("counterfeiting", "forgery", "marriage_fraud", "embezzlement"),
+    "port_trade": ("piracy", "robbery", "smuggling", "desertion"),
+    "political": ("terrorism", "heresy"),
+    "ransom": ("kidnapping", "blackmail", "terrorism"),
+}
 CRIME_TYPE_ZH = {
     "murder": "凶杀",
     "arson": "纵火",
@@ -15675,7 +15703,7 @@ def _crime_type_motive_text(crime_type, victim, murderer, rnd, unit=None):
         return "动机（骗婚）：以婚约为饵，骗财骗色，事败即遁。"
     if crime_type == "forgery":
         return "动机（图利）：伪造文书契据，冒名取利。"
-    return "动机：从嫌疑人的职业、处境与来往冲突中写出一处可信动机。"
+    return "动机（生计/私怨）：嫌疑人与受害者因生计、债务或旧怨结下嫌隙。"
 
 
 def _crime_terror_motive_text(subtype, ch=None):
@@ -15866,7 +15894,7 @@ def _crime_case_flavor_lines(case, pops, ctx, price_map, snap, unit=None):
     return lines
 
 
-def _crime_motive(melted, cid, victim, murderer, objs):
+def _crime_motive(melted, cid, victim, murderer, objs, allow_political=True):
     """按数据判定动机: 经济(受害者SoL更高) > 文化(受害者接受度更差) > 政治(政府建筑)。
     返回 (key, 自然语言说明) 或 None。"""
     from journal import sol_band
@@ -15880,9 +15908,10 @@ def _crime_motive(melted, cid, victim, murderer, objs):
     m_acc = _crime_acceptance_rank(murderer)
     if v_acc is not None and m_acc is not None and v_acc > m_acc:
         return "cultural", "文化动机：受害者在当地受到歧视。"
-    bid = victim.get("workplace")
-    if bid in objs and _crime_state_owned(melted, cid, bid, objs[bid]):
-        return "political", "政治动机：受害者工作于国家所有的建筑。"
+    if allow_political:
+        bid = victim.get("workplace")
+        if bid in objs and _crime_state_owned(melted, cid, bid, objs[bid]):
+            return "political", "政治动机：受害者工作于国家所有的建筑。"
     return None
 
 
@@ -15897,7 +15926,7 @@ _CRIME_CLASS_PAIRS = (
 
 def _crime_pick_terror_case(melted, snap, ctx, rnd, cid, pops, objs,
                             all_cand, victims, used_pids, mov_info,
-                            protest_mids, laws, techs):
+                            protest_mids, laws, techs, gov_bids=None):
     """恐怖主义细分抽取: 刺杀要员/炸弹袭击/冲击政府机构/政治绑架/街头骚乱。
     按数据门槛自上而下尝试; 全部不满足返回 None (由调用方退化普通恐怖主义)。
     返回完整 case dict (含 victim/murderer/witness/victims/char_target/
@@ -16225,7 +16254,8 @@ def _crime_pick_ordinary_case(crime_type, melted, snap, ctx, rnd, cid, pops,
 
 
 def _crime_pick_case(melted, snap, ctx, rnd, cid, pops, objs, used_pids=None,
-                     laws=None, techs=None, gov_bids=None):
+                     laws=None, techs=None, gov_bids=None,
+                     allowed_types=None, allowed_template=None):
     """抽取一桩案件: 随机案件类型 → 按类型约束选受害者/犯罪嫌疑人 → 判定动机
     → 补证人。used_pids 为专版内已占用 POP 集合 (排除并写入), 普通路径为 None。
     laws/techs 由调用方预取 (避免重复扫描存档), 缺省惰性读取。
@@ -16259,13 +16289,16 @@ def _crime_pick_case(melted, snap, ctx, rnd, cid, pops, objs, used_pids=None,
                 or any(o.get("building") == "building_paper_mill"
                        and (o.get("staffing") or 0) > 0
                        for o in objs.values()))
+    type_pool = [t for t in (allowed_types or CRIME_TYPES) if t in CRIME_TYPES]
+    if not type_pool:
+        type_pool = list(CRIME_TYPES)
     for _ in range(80):
-        crime_type = rnd.choice(CRIME_TYPES)
+        crime_type = rnd.choice(type_pool)
         if crime_type == "terrorism":
             case = _crime_pick_terror_case(
                 melted, snap, ctx, rnd, cid, pops, objs,
                 all_cand, victims, used_pids, mov_info, protest_mids,
-                laws, techs)
+                laws, techs, gov_bids)
             if not case:
                 continue
         else:
@@ -16277,7 +16310,7 @@ def _crime_pick_case(melted, snap, ctx, rnd, cid, pops, objs, used_pids=None,
             if not case:
                 continue
             base = _crime_motive(melted, cid, case["victim"][1],
-                                 case["murderer"][1], objs)
+                                 case["murderer"][1], objs, allow_political=False)
             if crime_type in CRIME_STANDARD_TYPES:
                 if not base:
                     continue
@@ -16299,6 +16332,12 @@ def _crime_pick_case(melted, snap, ctx, rnd, cid, pops, objs, used_pids=None,
             case["movement"] = movement
             case["subtype"] = None
             case["char_target"] = None
+        if crime_type == "terrorism":
+            subtype = case.get("subtype")
+            if allowed_template == "ransom" and subtype != "political_kidnapping":
+                continue
+            if allowed_template == "political" and subtype == "political_kidnapping":
+                continue
         # 案发时节/时辰/州主导产业 (方案C, 确定性种子)
         victim_pop = case["victim"][1]
         case.setdefault("crime_type", crime_type)
@@ -17798,7 +17837,7 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
 # 罪案互动侦审小游戏: 构建期卷宗包 (多案池, 支持同一年多次游玩且每次不同)
 # ---------------------------------------------------------------------------
 
-CRIME_GAME_BUNDLE_VERSION = 1
+CRIME_GAME_BUNDLE_VERSION = 2
 CRIME_GAME_DEFAULT_CASES = 5
 
 
@@ -17819,9 +17858,90 @@ def _crime_pop_minimal(pop):
     }
 
 
-def _crime_decoy_candidates(case, pops, used_pids, rnd, count=2):
-    """为互动侦审抽取 count 名同州陪绑者（排除受害者/真嫌疑人/证人/已占 POP），
-    尽量拉开职业与阶层差异。"""
+def _crime_clean_case_head(crime_zh, place, scene):
+    return f"本期罪案特稿：一桩{crime_zh}案。案发地：{place}；案发现场为{scene}。"
+
+
+def _crime_scene_trace(case, m_ev, v_ev, w_ev):
+    """为新卷宗生成具体案发现场痕迹（不再写入宏观建筑产出/消耗数字）。"""
+    scene = case.get("scene") or "案发现场"
+    bits = [f"{scene}内陈设凌乱，留有翻动、争执与进出痕迹"]
+    ev_txt = ((m_ev or {}).get("evidence") or (v_ev or {}).get("evidence")
+              or (w_ev or {}).get("evidence") or "")
+    if ev_txt:
+        bits.append(f"角落残存{ev_txt}的细微痕迹")
+    tm = case.get("time") or "夜间"
+    bits.append(f"时值{case.get('season') or '当季'}{tm}，往来者稀少")
+    return "；".join(bits) + "。"
+
+
+def _crime_red_herring_texts():
+    return (
+        "近来常向钱庄周转银钱，手头颇紧。",
+        "与死者曾在集市口角，邻里多有耳闻。",
+        "夜里常独自外出，行踪不喜与人言说。",
+        "与死者同乡，旧日曾因田界生过嫌隙。",
+        "近日频频出入当铺，变卖家中旧物。",
+    )
+
+
+def _crime_template_data(variant, case, m_ev, v_ev, w_ev, suspects, ransom_line):
+    """按模板写入最小结构化素材（v2 卷宗），缺字段由编译期兜底。"""
+    notes = list(case.get("note") or [])
+    td = {"brief_kind": variant, "notes": notes, "scene": case.get("scene") or ""}
+    if variant == "homicide":
+        td.update({
+            "death_window": case.get("time") or "夜间",
+            "cause": "钝器击打" if not (m_ev or {}).get("evidence") else f"见现场{m_ev['evidence']}痕迹",
+            "weapon_class": ((m_ev or {}).get("evidence") or "铁器"),
+            "body_scene": case.get("scene") or "受害者家中",
+        })
+    elif variant == "scene_trace":
+        td.update({
+            "origin_or_entry": case.get("scene") or "现场入口",
+            "trace_kind": case.get("crime_type") or "现场痕迹",
+            "loot_desc": ((m_ev or {}).get("evidence") or (v_ev or {}).get("evidence") or "现场失物"),
+            "fence_place": (suspects[0].get("place") if suspects else "当铺") or "当铺",
+            "watch_kind": case.get("time") or "夜巡",
+        })
+    elif variant == "document":
+        td.update({
+            "document_kind": CRIME_TYPE_ZH.get(case.get("crime_type"), "文书"),
+            "forgery_flaw": ((m_ev or {}).get("evidence") or "印鉴与纸墨不合"),
+            "money_trail": "；".join(notes) or "经由票号与经手人转手",
+            "registry": "户籍与契据底档",
+        })
+    elif variant == "port_trade":
+        td.update({
+            "cargo_kind": ((m_ev or {}).get("evidence") or "货单所列货物"),
+            "route": case.get("place") or "港埠",
+            "checkpoint_kind": case.get("scene") or "关卡",
+            "fence_place": (suspects[0].get("place") if suspects else "酒馆") or "酒馆",
+            "manifest_diff": "；".join(notes) or "货单与实际船货数目不合",
+        })
+    elif variant == "political":
+        td.update({
+            "leaflet_kind": "传单与标语",
+            "safehouse": (suspects[0].get("place") if suspects else "茶馆") or "茶馆",
+            "faction": "涉案政治运动",
+            "political_demand": "；".join(notes),
+        })
+    elif variant == "ransom":
+        td.update({
+            "ransom_amount": ransom_line or "赎金另议",
+            "deadline_days": 3,
+            "drop_point": case.get("scene") or "城外交接点",
+            "contact_channel": "匿名书信",
+            "captive_sites": "城外偏僻院落、废仓与码头货棚",
+            "note_style": "字迹刻意遮掩",
+        })
+    return td
+
+
+def _crime_decoy_candidates(case, pops, used_pids, rnd, count=2,
+                            allow_same_job=False):
+    """为互动侦审抽取 count 名同州陪绑者（排除受害者/真嫌疑人/证人/已占 POP）。
+    allow_same_job=True 时优先保留一名与真嫌疑人同职业的陪绑者，制造相似嫌疑人。"""
     used = set(used_pids or set())
     for k in ("victim", "murderer", "witness"):
         p = case.get(k)
@@ -17845,7 +17965,13 @@ def _crime_decoy_candidates(case, pops, used_pids, rnd, count=2):
     for _ in range(count):
         if not rem:
             break
-        # 优先不同职业且不同阶层，次之不同职业，再兜底任意
+        # 进阶卷宗先保留一名同职业陪绑者，其余仍尽量拉开职业与阶层
+        if allow_same_job and m_type:
+            cand = next((x for x in rem if x[1].get("type") == m_type), None)
+            if cand is not None:
+                picked.append(cand)
+                rem.remove(cand)
+                continue
         cand = next((x for x in rem
                      if x[1].get("type") not in seen_types
                      and _pool_pop_class(x[1]) not in seen_cls), None)
@@ -17885,24 +18011,33 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
                               pops, btype_map, objs, loc, laws, techs,
                               price_map, gm, freq, insts, fw, rail,
                               unit, fx_r, female_pct, used_pids, seen_types,
-                              gov_bids=None):
+                              gov_bids=None, template=None, allowed_types=None,
+                              difficulty="standard", template_fallbacks=None):
     """构建单桩互动侦审卷宗字典（不含结局判定，结局由玩家决定）。"""
     from journal import law_zh, POP_TYPE_NAMES
     year = snap.get("year") or 0
     rnd = random.Random(f"{year}|crime_game|{cid}|{idx}")
-    # 尽量避免同一年内多案重复相同案件类型
+    # 尽量按模板指定案型抽案；失败时按模板兜底顺序放宽，最后退回全类型
     case = None
-    for attempt in range(4):
+    attempt_specs = [(allowed_types, template)]
+    for t2 in (template_fallbacks or []):
+        if t2 != template:
+            attempt_specs.append((CRIME_TEMPLATE_TYPES.get(t2), t2))
+    attempt_specs.append((None, None))
+    for attempt in range(7):
+        use_types, use_tpl = attempt_specs[min(attempt // 2, len(attempt_specs) - 1)]
         try_rnd = random.Random(f"{year}|crime_game|{cid}|{idx}|try{attempt}")
         c = _crime_pick_case(melted, snap, ctx, try_rnd, cid, pops, objs,
                              used_pids=used_pids, laws=laws, techs=techs,
-                             gov_bids=gov_bids)
+                             gov_bids=gov_bids,
+                             allowed_types=use_types, allowed_template=use_tpl)
         if not c:
             c = _crime_pick_case(melted, snap, ctx, try_rnd, cid, pops, objs,
                                  used_pids=None, laws=laws, techs=techs,
-                                 gov_bids=gov_bids)
+                                 gov_bids=gov_bids,
+                                 allowed_types=use_types, allowed_template=use_tpl)
         if not c:
-            return None
+            continue
         case = c
         if c.get("crime_type") not in seen_types:
             break
@@ -17934,11 +18069,15 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
         crime_zh += ("（" + CRIME_TERROR_SUBTYPE_ZH.get(
             case["subtype"], case["subtype"]) + "）")
     nv_note = _crime_nonviolence_note(case["crime_type"], case.get("subtype"))
-    case_head = (
-        f"本期罪案特稿：一桩{crime_zh}案。"
-        f"案发地：{place}；案发现场为{case['scene']}。"
-        + (nv_note if nv_note else "")
+    gen_notes = (nv_note + "\n") if nv_note else ""
+    case_head = _crime_clean_case_head(crime_zh, place, case["scene"])
+    variant = CRIME_TEMPLATE_BY_TYPE.get(
+        case["crime_type"],
+        "ransom" if case.get("subtype") == "political_kidnapping" else "scene_trace",
     )
+    if case["crime_type"] == "terrorism" and case.get("subtype") == "political_kidnapping":
+        variant = "ransom"
+    variant_label = CRIME_TEMPLATE_LABELS.get(variant, "现场痕迹")
     names = _crime_role_names(case, rnd, female_pct=female_pct)
     char_t = case.get("char_target")
     if char_t and char_t.get("name"):
@@ -17967,16 +18106,25 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
     m_ev = _crime_person_evidence(ctx, murderer[1], freq, price_map, gm,
                                   forced_gkey=rel_top_key)
 
-    # 抽 2 名陪绑者
+    # 抽 2 名陪绑者（v2 进阶案保留同职业/同商品相似陪绑者）
     decoy_rnd = random.Random(f"{year}|crime_game|{cid}|{idx}|decoys")
-    decoys = _crime_decoy_candidates(case, pops, used_pids, decoy_rnd, count=2)
+    decoys = _crime_decoy_candidates(
+        case, pops, used_pids, decoy_rnd, count=2,
+        allow_same_job=(idx >= 3),
+    )
     suspects_raw = [("culprit", murderer, (names.get("犯罪嫌疑人") or (None, None))[1], m_ev)]
     for d_i, dp in enumerate(decoys):
         used_pids.add(dp[0])
         d_seed = f"{year}|crime_game|{cid}|{idx}|decoy_name|{d_i}|{dp[0]}"
         d_nm = _crime_culprit_name(dp, female_pct, d_seed)
-        d_ev = _crime_person_evidence(ctx, dp[1], freq, price_map, gm)
+        forced_gkey = None
+        if d_i == 0 and m_ev.get("good_key") and idx >= 2:
+            forced_gkey = m_ev.get("good_key")
+        d_ev = _crime_person_evidence(ctx, dp[1], freq, price_map, gm,
+                                      forced_gkey=forced_gkey)
         suspects_raw.append((f"decoy_{d_i}", dp, d_nm, d_ev))
+
+    red_herrings = _crime_red_herring_texts()
 
     # 随机打乱 3 名嫌疑对象展示顺序
     order_rnd = random.Random(f"{year}|crime_game|{cid}|{idx}|order")
@@ -18014,20 +18162,13 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
             "tool_hint": (f"{stzh}出身，行迹常与{stool[0]}、{stool[1]}等物相伴。"
                           if stool else ""),
             "tool_items": list(stool) if stool else [],
+            "red_herring": red_herrings[(s_i + idx) % len(red_herrings)],
+            "motive_hint": ("与受害者素有往来纠纷" if tag == "culprit"
+                            else "与受害者同城谋生，偶有交集"),
         })
 
-    # 案发现场实物行
-    scene_phys = ""
-    if vbid in objs:
-        o = objs[vbid]
-        bzh2 = loc.get(o.get("building") or "", o.get("building") or "该建筑")
-        phys = _pool_goods_text(o.get("output_goods"), gm)
-        if phys:
-            scene_phys = f"{bzh2}产出{phys}。"
-        else:
-            phys = _pool_goods_text(o.get("input_goods"), gm)
-            if phys:
-                scene_phys = f"{bzh2}消耗{phys}。"
+    # 案发现场实物行（v2 用具体现场痕迹，不写宏观建筑产出/消耗）
+    scene_phys = _crime_scene_trace(case, m_ev, v_ev, w_ev)
 
     # 政治运动行与赎金行
     mov_line = ""
@@ -18057,6 +18198,9 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
     ransom_line = ""
     if case["crime_type"] == "kidnapping" or case.get("subtype") == "political_kidnapping":
         ransom_line = _crime_ransom_amount(victim[1], rnd, unit, fx_r) or ""
+    template_data = _crime_template_data(
+        variant, case, m_ev, v_ev, w_ev, suspects, ransom_line or "赎金另议",
+    )
 
     # 诡计（只抽是否出现与种类；成败改由玩家决定）
     trick_raw = None
@@ -18214,6 +18358,10 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
             "crime_type": case["crime_type"],
             "crime_zh": crime_zh,
             "subtype": case.get("subtype"),
+            "variant": variant,
+            "variant_label": variant_label,
+            "difficulty": difficulty,
+            "template_data": template_data,
             "fatal": _crime_is_fatal(case["crime_type"], case.get("subtype")),
             "has_corpse": _crime_has_corpse(case["crime_type"], case.get("subtype")),
             "nonviolent": case["crime_type"] in CRIME_NONVIOLENT,
@@ -18224,6 +18372,7 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
             "scene": case["scene"],
             "bzh": bzh,
             "case_head": case_head,
+            "gen_notes": gen_notes,
             "motive": case.get("motive"),
             "motive_text": case.get("motive_text") or "",
             "mov_line": mov_line,
@@ -18361,16 +18510,36 @@ def build_crime_case_bundle(melted, snap, ctx=None, country=None, cid=None,
 
     used_pids = set()
     seen_types = set()
+    deck_rnd = random.Random(f"{snap.get('year')}|crime_game|template_deck|{cid}|{n_cases}")
+    all_templates = list(CRIME_TEMPLATE_LABELS.keys())
+    deck = []
+    while len(deck) < n_cases:
+        pool = [t for t in all_templates if deck.count(t) < 2]
+        if not pool:
+            pool = list(all_templates)
+        deck_rnd.shuffle(pool)
+        unused = [t for t in pool if t not in deck]
+        deck.append((unused or pool)[0])
     cases = []
+    used_variants = set()
     for idx in range(1, n_cases + 1):
+        tpl = deck[idx - 1]
+        difficulty = "intro" if idx == 1 else ("advanced" if idx >= 3 else "standard")
+        ordered = [t for t in all_templates if t not in used_variants]
+        fallbacks = ([t for t in ordered if t != tpl]
+                     + [t for t in deck if t != tpl and t in used_variants]
+                     + [t for t in all_templates if t not in ordered and t != tpl])
         c_dict = _crime_single_case_bundle(
             f"case_{idx}", idx, melted, snap, ctx, country, cid,
             pops, btype_map, objs, loc, laws, techs,
             price_map, gm, freq, insts, fw, rail,
             unit, fx_r, female_pct, used_pids, seen_types,
-            gov_bids=gov_bids,
+            gov_bids=gov_bids, template=tpl,
+            allowed_types=CRIME_TEMPLATE_TYPES.get(tpl),
+            difficulty=difficulty, template_fallbacks=fallbacks,
         )
         if c_dict:
+            used_variants.add(c_dict["case"].get("variant"))
             cases.append(c_dict)
     if not cases:
         return None
