@@ -754,7 +754,7 @@
           .then(function (j) {
             st.generating = false;
             if (!j || !j.ok) {
-              st.statusMsg = "生成失败：" + ((j && j.error) || "未知错误");
+              st.statusMsg = "生成失败：" + String((j && j.error) || "未知错误").replace(/^生成失败\s*[:：]\s*/, "");
               st.statusType = "err";
               self._renderModal();
               return;
@@ -763,7 +763,8 @@
             st.generatedRec = j.record;
             self._clearDraft(st.year, st.caseId);
             st.statusMsg = "特稿《" + ((j.record && j.record.title) || "罪案增刊")
-              + "》已追加至 " + st.year + " 年杂志末尾并重建阅读页！";
+              + "》已追加至 " + st.year + " 年杂志末尾并重建阅读页！"
+              + (j.warning ? "（提示：" + j.warning + "）" : "");
             st.statusType = "ok";
 
             // 立即刷新页面上的杂志正文，无需整页重刷即可看到新特稿

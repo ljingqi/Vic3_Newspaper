@@ -785,7 +785,7 @@
             } else {
               this.bannerMsg = {
                 kind: "err",
-                html: "生成失败：" + esc((j && j.error) || "未知错误"),
+                html: "生成失败：" + esc(String((j && j.error) || "未知错误").replace(/^生成失败\s*[:：]\s*/, "")),
               };
             }
             this.renderAll();

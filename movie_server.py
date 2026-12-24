@@ -297,7 +297,7 @@ def _make_handler(default_folder=None):
                         self._send_json(200, {"ok": True, "script": rec, "scripts": all_scripts})
                     except Exception as e:
                         journal.log(f"[movie_server] 生成剧本失败 ({folder}/{year}): {e}")
-                        self._send_json(500, {"ok": False, "error": f"生成失败: {e}"})
+                        self._send_json(500, {"ok": False, "error": str(e)})
                 return
 
             if path == "/api/movie/delete":
@@ -326,19 +326,28 @@ def _make_handler(default_folder=None):
                         )
                         base = os.path.join(jdir, folder)
                         recs = CG.load_game_records(base, year).get("records") or {}
-                        import markdown as _md_lib
-                        art_html = _md_lib.markdown(article_md, extensions=["extra"])
-                        self._send_json(200, {
+                        art_html = ""
+                        render_warning = ""
+                        try:
+                            import htmlview
+                            art_html = htmlview.md_to_html(article_md)
+                        except Exception as re_err:
+                            render_warning = f"特稿已写入杂志并落盘，页面预览渲染失败：{re_err}"
+                            journal.log(f"[movie_server] 罪案特稿 HTML 渲染失败 ({folder}/{year}): {re_err}")
+                        resp = {
                             "ok": True,
                             "record": rec,
                             "records": recs,
                             "article_html": art_html,
-                        })
+                        }
+                        if render_warning:
+                            resp["warning"] = render_warning
+                        self._send_json(200, resp)
                     except ValueError as e:
                         self._send_json(400, {"ok": False, "error": str(e)})
                     except Exception as e:
                         journal.log(f"[movie_server] 生成罪案特稿失败 ({folder}/{year}): {e}")
-                        self._send_json(500, {"ok": False, "error": f"生成失败: {e}"})
+                        self._send_json(500, {"ok": False, "error": str(e)})
                 return
 
             if path == "/api/crime/reset":
