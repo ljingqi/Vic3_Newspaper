@@ -138,6 +138,9 @@ DEFAULT_CONFIG = {
     "llm_timeout": 120,
     # 刑事案例结局引擎 (刑法框架/破案/判决 三层), 关闭后走简化结局
     "crime_outcome_engine": True,
+    # 罪案互动侦审小游戏: 开启后退出自动抽池（含社会与法专版），改为阅读页互动游玩后追加至杂志文末
+    "crime_game_enabled": True,
+    "crime_game_cases_per_year": 5,
     # 罪案蒙冤结局 (2026, 19世纪司法现实): 无罪开释中「无辜蒙冤被诬」占比 (默认约55%),
     # 定罪中「错判入狱、真凶落网昭雪」占比 (默认约16%); 两种结局都会带出第四人「真凶」
     "crime_framing_enabled": True,

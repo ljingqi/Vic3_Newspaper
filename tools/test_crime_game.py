@@ -321,6 +321,28 @@ def main():
     finally:
         journal.call_deepseek = orig_call
 
+    # 11) 自动抽池开关验证：crime_game_enabled=True 时剔除 crime 与社会与法专版
+    orig_elig = JS._magazine_pool_eligibility
+    orig_cfg = journal.load_config
+    try:
+        JS._magazine_pool_eligibility = lambda *a, **kw: {
+            "railway": True, "turmoil": False, "shelf": True, "multinational": False,
+            "service": True, "voting": False, "price": True, "letters": True,
+            "crime": True, "war_family": True, "court_household": True,
+            "migration_change": True, "disease": False,
+        }
+        journal.load_config = lambda: {"crime_game_enabled": True, "crime_special_enabled": True, "crime_special_force": True}
+        p_on = JS._select_magazine_pool(None, {"year": 1846, "player_tag": "CHI"}, None, {})
+        check("crime" not in p_on["candidates"] and "crime" not in p_on["picked"] and p_on["special"] is None,
+              "crime_game_enabled=True 时自动抽池剔除 crime 与社会与法专版")
+        journal.load_config = lambda: {"crime_game_enabled": False, "crime_special_enabled": True, "crime_special_force": True}
+        p_off = JS._select_magazine_pool(None, {"year": 1846, "player_tag": "CHI"}, None, {})
+        check("crime" in p_off["candidates"],
+              "crime_game_enabled=False 时自动抽池保留 crime")
+    finally:
+        JS._magazine_pool_eligibility = orig_elig
+        journal.load_config = orig_cfg
+
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     sys.exit(1 if FAIL else 0)
 

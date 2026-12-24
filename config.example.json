@@ -25,6 +25,8 @@
   "magazine_pool_override": null,
   "magazine_data_cache_enabled": true,
   "crime_outcome_engine": true,
+  "crime_game_enabled": true,
+  "crime_game_cases_per_year": 5,
   "crime_trick_enabled": true,
   "crime_trick_chance": 0.6,
   "crime_framing_enabled": true,

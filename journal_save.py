@@ -19676,7 +19676,14 @@ def _select_magazine_pool(melted, snap, ctx, country, pool_override=None, size=3
     else:
         signals["service_law_changed"] = False
 
-    candidates = [k for k in MAGAZINE_POOL_KEYS if elig.get(k)]
+    try:
+        from journal import load_config
+        _pool_cfg = load_config()
+    except Exception:
+        _pool_cfg = {}
+    crime_game_on = bool(_pool_cfg.get("crime_game_enabled", True))
+    candidates = [k for k in MAGAZINE_POOL_KEYS
+                  if elig.get(k) and not (crime_game_on and k == "crime")]
     seed_str = f"pool|{player_key}|{year}" if player_key else f"pool|{year}"
     if pool_override:
         picked = [k for k in pool_override if k in MAGAZINE_POOL_KEYS and elig.get(k)]
@@ -19689,15 +19696,10 @@ def _select_magazine_pool(melted, snap, ctx, country, pool_override=None, size=3
         )
     normal_picked = list(picked)
     special = None
-    if "crime" in picked:
-        try:
-            from journal import load_config
-            _cfg = load_config()
-        except Exception:
-            _cfg = {}
-        enabled = _cfg.get("crime_special_enabled", True)
-        force = bool(_cfg.get("crime_special_force"))
-        chance = float(_cfg.get("crime_special_chance", 0.15) or 0.15)
+    if "crime" in picked and not crime_game_on:
+        enabled = _pool_cfg.get("crime_special_enabled", True)
+        force = bool(_pool_cfg.get("crime_special_force"))
+        chance = float(_pool_cfg.get("crime_special_chance", 0.15) or 0.15)
         if enabled and (force or random.Random(
                 f"{seed_str}|crime_special").random() < chance):
             special = ["crime_big", "crime_small_a", "crime_small_b"]
