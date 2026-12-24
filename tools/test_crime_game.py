@@ -284,6 +284,43 @@ def main():
     hits = [w for w in bad_words if w in all_sec_text]
     check(not hits, f"生成的 5 板块素材无负向禁令词 (hits={hits})")
 
+    # 10) magazine.generate_appendix_article 离线 mock 管线验证
+    import journal
+    import magazine
+    orig_call = journal.call_deepseek
+    call_count = [0]
+
+    def _fake_llm(msgs, cfg):
+        call_count[0] += 1
+        if call_count[0] == 1:
+            return "公堂悬案录"
+        return "这是模拟生成的罪案报道正文段落，记述案发经过与官署侦办审结。"
+
+    try:
+        journal.call_deepseek = _fake_llm
+        mock_data = {
+            "year": 1845, "player": "大清", "capital": "北京", "govt": "君主专制",
+            "active_laws": ["law_autocracy", "law_dedicated_police"],
+            "magazine": {
+                "crime": {
+                    "sections": secs1,
+                    "crime_type": c0["case"]["crime_type"],
+                    "fatal": c0["case"]["fatal"],
+                    "outcome": oc1,
+                }
+            },
+        }
+        title, md = magazine.generate_appendix_article(
+            mock_data, {"style_system": "legacy", "max_tokens": 2000},
+            article_key="crime", intro="# 《北京纪事》\n导言。", title_prefix="增刊·",
+        )
+        check(title == "增刊·公堂悬案录", f"单篇增刊标题正确: {title}")
+        check(md.startswith("## 增刊·公堂悬案录") and md.count("### ") == 5,
+              f"单篇增刊包含 1 个 h2 与 5 个 h3 板块 (calls={call_count[0]})")
+        check(call_count[0] == 7, f"完整复用标题+开篇+要点提取+4小节共7次调用 (got={call_count[0]})")
+    finally:
+        journal.call_deepseek = orig_call
+
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     sys.exit(1 if FAIL else 0)
 

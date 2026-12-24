@@ -2793,6 +2793,183 @@ def _assemble(intro, leads, sections, data, articles=None, titles=None):
     return "\n\n---\n\n".join(parts)
 
 
+def _parse_article_title(text, fallback):
+    """首板块输出第一行 → 文章标题; 解析失败回退 default_title。"""
+    lines = [ln.strip() for ln in (text or "").split("\n") if ln.strip()]
+    if not lines:
+        return fallback, text
+    first = re.sub(r"^#+\s*", "", lines[0]).strip()
+    cand = re.sub(r"^(?:文章标题[：:]|标题[：:])?\s*", "", first)
+    cand = journal.strip_approx(cand.strip("《》 \t").strip())
+    if 2 <= len(cand) <= 24:
+        body_lines = [ln for ln in lines[1:]
+                      if re.sub(r"^#+\s*", "", ln).strip().strip("《》 ") != cand]
+        return cand, "\n".join(body_lines).strip()
+    return fallback, text
+
+
+def _generate_article_bodies(articles, data, intro, cfg):
+    """并发生成一组杂志文章的开篇、罪案事实卡/要点提取与后续各小节。
+    供整刊 generate_magazine 与单篇增刊 generate_appendix_article 共用。"""
+    year = data.get("year")
+    sec_cfg = dict(cfg)
+    sec_cfg["max_tokens"] = min(cfg.get("max_tokens", 8000), 4000)
+
+    def _gen_lead(article):
+        try:
+            msg = build_lead_messages(article, data, intro)
+            text = journal.call_deepseek(msg, sec_cfg).strip()
+            fixed = article.get("default_title") or article.get("title")
+            if fixed:
+                title, body = fixed, text
+            else:
+                fallback = article["key"]
+                title, body = _parse_article_title(text, fallback)
+            if article["key"] in _CRIME_KEYS:
+                title = title.replace("凶手", "嫌疑人")
+                body = (body or "").replace("凶手", "嫌疑人")
+            body = _normalize_section(body or text,
+                                      article["sections"][0]["title"],
+                                      data=data,
+                                      article_title=title)
+            body = re.sub(r"(?<!\n)\n(?!\n)", "\n\n", body)
+            return article["key"], title, body
+        except Exception as e:
+            journal.log(f"首板块《{article['sections'][0]['title']}》生成失败: {e}")
+            fallback = (article.get("default_title")
+                        or article.get("title") or article["key"])
+            return (article["key"], fallback,
+                    f"### {article['sections'][0]['title']}\n\n(本板块生成失败)")
+
+    leads = {}
+    titles = {}
+    with ThreadPoolExecutor(max_workers=max(1, len(articles))) as ex:
+        futures = [ex.submit(_gen_lead, a) for a in articles]
+        for f in futures:
+            k, t, body = f.result()
+            leads[k] = body
+            titles[k] = t
+
+    crime_cards = {}
+    crime_lead_facts = {}
+    crime_articles = [a for a in articles if a["key"] in _CRIME_KEYS]
+    for ca in crime_articles:
+        ck = ca["key"]
+        if ck in ("crime", "crime_big"):
+            try:
+                card = _build_crime_card(data, key=ck)
+                if card:
+                    crime_cards[ck] = card
+                    journal.log(f"[{year}年] 罪案事实卡已生成 ({len(card)} 字)")
+            except Exception as e:
+                journal.log(f"[{year}年] 罪案事实卡生成失败: {e}")
+    if crime_articles:
+        def _ext_one(ca):
+            ck = ca["key"]
+            lf = _extract_crime_lead_facts(
+                leads.get(ck) or "", crime_cards.get(ck), cfg
+            )
+            return ck, lf
+        with ThreadPoolExecutor(max_workers=len(crime_articles)) as ex:
+            for ck, lf in ex.map(_ext_one, crime_articles):
+                if lf:
+                    crime_lead_facts[ck] = lf
+                    journal.log(f"[{year}年] 罪案开篇案情要点已提取 ({ck}, {len(lf)} 字)")
+
+    def _gen_section(article, section):
+        try:
+            sec2 = dict(sec_cfg)
+            if section["key"] == "newhome":
+                sec2["max_tokens"] = min(cfg.get("max_tokens", 8000), 6000)
+            card = (crime_cards.get(article["key"])
+                    if article["key"] in ("crime", "crime_big") else None)
+            lf = (crime_lead_facts.get(article["key"])
+                  if article["key"] in _CRIME_KEYS else None)
+            msg = build_section_messages(article, section, data, intro,
+                                         leads[article["key"]],
+                                         article_title=titles.get(article["key"]),
+                                         crime_card=card,
+                                         lead_facts=lf)
+            text = journal.call_deepseek(msg, sec2).strip()
+            if article["key"] in _CRIME_KEYS:
+                text = text.replace("凶手", "嫌疑人")
+            body = _normalize_section(text, section["title"], data=data,
+                                      article_title=titles.get(article["key"]))
+            return article["key"], section["key"], body
+        except Exception as e:
+            journal.log(f"板块《{section['title']}》生成失败: {e}")
+            return (article["key"], section["key"],
+                    f"### {section['title']}\n\n(本板块生成失败)")
+
+    sections = {}
+    jobs = [(a, s) for a in articles for s in a["sections"][1:]]
+    if jobs:
+        with ThreadPoolExecutor(max_workers=len(jobs)) as ex:
+            futures = [ex.submit(_gen_section, a, s) for a, s in jobs]
+            for f in futures:
+                ak, sk, t = f.result()
+                sections[(ak, sk)] = t
+    return leads, sections, titles
+
+
+def _generate_single_article_title(article, data, cfg):
+    """为单篇增刊特稿拟定简洁典雅的中文篇名（4–14字），失败回退 default_title。"""
+    fallback = article.get("default_title") or article.get("title") or article["key"]
+    lead_sec = article["sections"][0]
+    facts = render_facts(article["key"], lead_sec["key"], data)
+    snippet = "\n".join(ln for ln in (facts or "").splitlines()[:8])
+    mag_name = style.derive_magazine_name(data)
+    sys_msg = (
+        f"你是《{mag_name}》总编，为本期增刊特稿拟定一个简洁克制的中文篇名。"
+        "篇名贴合本国时代与案件实情，4至14字，只输出篇名本身。"
+    )
+    user_msg = (
+        f"【国家与年份】{data.get('player', '')} {data.get('year', '')}年\n"
+        f"【案情摘要】\n{snippet}\n\n"
+        "请直接输出一个贴合本案的中文篇名："
+    )
+    tcfg = dict(cfg)
+    tcfg["max_tokens"] = 80
+    try:
+        raw = journal.call_deepseek(
+            [{"role": "system", "content": sys_msg},
+             {"role": "user", "content": user_msg}],
+            tcfg,
+        ).strip()
+        cand = re.sub(r"^#+\s*", "", raw.splitlines()[0].strip())
+        cand = re.sub(r"^(?:篇名|标题|文章标题)[：:]\s*", "", cand)
+        cand = journal.strip_approx(cand.strip("《》「」\"' \t").strip())
+        cand = cand.replace("凶手", "嫌疑人")
+        if 2 <= len(cand) <= 22:
+            return cand
+    except Exception:
+        pass
+    return fallback
+
+
+def generate_appendix_article(data, cfg, article_key="crime", intro=None,
+                              title_prefix="增刊·"):
+    """沿用既有杂志管线生成单篇特稿（如互动侦审小游戏产出的罪案增刊）。
+    返回 (display_title, markdown_text)。"""
+    _set_style_system(cfg.get("style_system", "legacy"))
+    tpl = POOL.get(article_key)
+    if not tpl:
+        raise ValueError(f"未知杂志特稿类型: {article_key}")
+    art = copy.deepcopy(tpl)
+    art["key"] = article_key
+    articles = _localize_article_titles([art], data)
+    art = articles[0]
+    art["default_title"] = _generate_single_article_title(art, data, cfg)
+    intro_text = (intro or "").strip() or f"# 《{style.derive_magazine_name(data)}》"
+    leads, sections, titles = _generate_article_bodies(articles, data, intro_text, cfg)
+    base_title = titles.get(article_key) or art["default_title"]
+    full_title = f"{title_prefix}{base_title}" if title_prefix and not base_title.startswith(title_prefix) else base_title
+    parts = [f"## {full_title}", leads[article_key]]
+    for s in art["sections"][1:]:
+        parts.append(sections[(article_key, s["key"])])
+    return full_title, "\n\n---\n\n".join(parts)
+
+
 # ---------------------------------------------------------------------------
 # 主流程 (需求2: 导言 -> 首板块(3并发) -> 后续三板块(9并发))
 # ---------------------------------------------------------------------------
@@ -2856,122 +3033,8 @@ def generate_magazine(data, cfg, force=True):
         journal._desinicize_text(
             journal._normalize_chinese_decimals(
                 journal.clean_number_spaces(intro)), data))
-    sec_cfg = dict(cfg)
-    sec_cfg["max_tokens"] = min(cfg.get("max_tokens", 8000), 4000)
 
-    def _parse_article_title(text, fallback):
-        """首板块输出第一行 → 文章标题; 解析失败回退 default_title。"""
-        lines = [ln.strip() for ln in (text or "").split("\n") if ln.strip()]
-        if not lines:
-            return fallback, text
-        first = re.sub(r"^#+\s*", "", lines[0]).strip()
-        cand = re.sub(r"^(?:文章标题[：:]|标题[：:])?\s*", "", first)
-        cand = journal.strip_approx(cand.strip("《》 \t").strip())
-        if 2 <= len(cand) <= 24:
-            # 去掉模型在正文开头重复写一遍标题的行
-            body_lines = [ln for ln in lines[1:]
-                          if re.sub(r"^#+\s*", "", ln).strip().strip("《》 ") != cand]
-            return cand, "\n".join(body_lines).strip()
-        return fallback, text
-
-    def _gen_lead(article):
-        try:
-            msg = build_lead_messages(article, data, intro)
-            text = journal.call_deepseek(msg, sec_cfg).strip()
-            fixed = article.get("default_title") or article.get("title")
-            if fixed:
-                title, body = fixed, text
-            else:
-                fallback = article["key"]
-                title, body = _parse_article_title(text, fallback)
-            if article["key"] in _CRIME_KEYS:
-                # 罪案称谓安全网: 提示词已要求, 此处兜底硬性词汇要求
-                title = title.replace("凶手", "嫌疑人")
-                body = (body or "").replace("凶手", "嫌疑人")
-            body = _normalize_section(body or text,
-                                      article["sections"][0]["title"],
-                                      data=data,
-                                      article_title=title)
-            # 开篇板块: 模型常以单换行代替分段 (Markdown 下仍是一段),
-            # 统一转为空行分隔的段落。
-            body = re.sub(r"(?<!\n)\n(?!\n)", "\n\n", body)
-            return article["key"], title, body
-        except Exception as e:
-            journal.log(f"首板块《{article['sections'][0]['title']}》生成失败: {e}")
-            fallback = (article.get("default_title")
-                        or article.get("title") or article["key"])
-            return (article["key"], fallback,
-                    f"### {article['sections'][0]['title']}\n\n(本板块生成失败)")
-
-    leads = {}
-    titles = {}
-    with ThreadPoolExecutor(max_workers=len(articles)) as ex:
-        futures = [ex.submit(_gen_lead, a) for a in articles]
-        for f in futures:
-            k, t, body = f.result()
-            leads[k] = body
-            titles[k] = t
-
-    # B1: 罪案事实卡 + 方案B 开篇完整案情要点提取 (并发供后续小节共享同一时间线与证据链)
-    crime_cards = {}
-    crime_lead_facts = {}
-    crime_articles = [a for a in articles if a["key"] in _CRIME_KEYS]
-    for ca in crime_articles:
-        ck = ca["key"]
-        if ck in ("crime", "crime_big"):
-            try:
-                card = _build_crime_card(data, key=ck)
-                if card:
-                    crime_cards[ck] = card
-                    journal.log(f"[{year}年] 罪案事实卡已生成 ({len(card)} 字)")
-            except Exception as e:
-                journal.log(f"[{year}年] 罪案事实卡生成失败: {e}")
-    if crime_articles:
-        def _ext_one(ca):
-            ck = ca["key"]
-            lf = _extract_crime_lead_facts(
-                leads.get(ck) or "", crime_cards.get(ck), cfg
-            )
-            return ck, lf
-        with ThreadPoolExecutor(max_workers=len(crime_articles)) as ex:
-            for ck, lf in ex.map(_ext_one, crime_articles):
-                if lf:
-                    crime_lead_facts[ck] = lf
-                    journal.log(f"[{year}年] 罪案开篇案情要点已提取 ({ck}, {len(lf)} 字)")
-
-    def _gen_section(article, section):
-        try:
-            sec2 = dict(sec_cfg)
-            # 末篇收束板块常被模型写长, 单独提高输出预算防止截断
-            if section["key"] == "newhome":
-                sec2["max_tokens"] = min(cfg.get("max_tokens", 8000), 6000)
-            card = (crime_cards.get(article["key"])
-                    if article["key"] in ("crime", "crime_big") else None)
-            lf = (crime_lead_facts.get(article["key"])
-                  if article["key"] in _CRIME_KEYS else None)
-            msg = build_section_messages(article, section, data, intro,
-                                         leads[article["key"]],
-                                         article_title=titles.get(article["key"]),
-                                         crime_card=card,
-                                         lead_facts=lf)
-            text = journal.call_deepseek(msg, sec2).strip()
-            if article["key"] in _CRIME_KEYS:
-                text = text.replace("凶手", "嫌疑人")
-            body = _normalize_section(text, section["title"], data=data,
-                                      article_title=titles.get(article["key"]))
-            return article["key"], section["key"], body
-        except Exception as e:
-            journal.log(f"板块《{section['title']}》生成失败: {e}")
-            return (article["key"], section["key"],
-                    f"### {section['title']}\n\n(本板块生成失败)")
-
-    sections = {}
-    jobs = [(a, s) for a in articles for s in a["sections"][1:]]
-    with ThreadPoolExecutor(max_workers=len(jobs)) as ex:
-        futures = [ex.submit(_gen_section, a, s) for a, s in jobs]
-        for f in futures:
-            ak, sk, t = f.result()
-            sections[(ak, sk)] = t
+    leads, sections, titles = _generate_article_bodies(articles, data, intro, cfg)
 
     text = _assemble(intro, leads, sections, data, articles=articles,
                      titles=titles)
