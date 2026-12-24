@@ -178,6 +178,7 @@
     courtDraft: { target_id: "w0", evidence_id: "", topic: TOPICS_TRIAL[0], open_court: "公开", free_text: "" },
     verdictOpen: false,
     vDraft: { accused_id: "", guilty: true, tier: "standard", step: 0, reasons: ["依律常例"], riders: [] },
+    vDraftTouched: false,
     docTab: "全文",
     articleMd: "",
     busy: false,
@@ -300,6 +301,7 @@
     if (j && j.session) {
       G.sess = j.session;
       if (G.sess.recon && G.sess.recon.room_id) G.activeRoomId = G.sess.recon.room_id;
+      syncVerdictDraft();
     }
     if (status === 409) {
       G.statusMsg = (j && j.error) || "回合进度已与服务端同步为最新状态。";
@@ -365,7 +367,9 @@
     if (!sess || !sess.court) return;
     const court = sess.court;
     const pc = sess.public_case || {};
-    if (!G.vDraft.accused_id) G.vDraft.accused_id = court.arrest_id || "unsolved";
+    if (!G.vDraftTouched || !G.vDraft.accused_id || G.vDraft.accused_id === "none") {
+      G.vDraft.accused_id = court.arrest_id || "unsolved";
+    }
     if (G.vDraft.accused_id !== "unsolved" && !(pc.suspects || []).some((s) => s.id === G.vDraft.accused_id)) {
       G.vDraft.accused_id = court.arrest_id || "unsolved";
     }
@@ -388,6 +392,7 @@
     G.statusMsg = "";
     G.statusType = "";
     G.vDraft = { accused_id: "", guilty: true, tier: "standard", step: 0, reasons: ["依律常例"], riders: [] };
+    G.vDraftTouched = false;
 
     const draft = forceNew ? null : readDraft(year, G.caseId);
     G.drawer = {
@@ -667,21 +672,23 @@
       "</div>" +
       '<div class="cg-recon-layout">' +
       '<aside class="cg-room-nav"><div class="cg-nav-title">八处地点（换房 0 AP）</div>' + navHtml + "</aside>" +
-      '<div class="cg-recon-main">' + mainHtml + "</div>" +
-      '<aside class="cg-side-box">' +
-      "<h4>证物袋（" + evidence.length + "）</h4>" + evHtml +
-      "<h4>在押与涉案人</h4>" + susHtml +
-      '<div class="cg-arrest-box"><h4>缉拿开庭</h4>' +
+      '<div class="cg-recon-main">' + mainHtml +
+      '<div class="cg-side-strip">' +
+      '<div class="cg-side-box"><h4>证物袋（' + evidence.length + "）</h4>" + evHtml + "</div>" +
+      '<div class="cg-side-box"><h4>在押与涉案人</h4>' + susHtml + "</div>" +
+      '<div class="cg-side-box cg-arrest-box"><h4>缉拿开庭</h4>' +
       '<p class="cg-muted">缉拿后将结束侦察，进入公堂审理。若线索不足也可存疑收束。</p>' +
       '<select class="cg-select" data-cg-field="arrest_id">' + arrestOpts + "</select>" +
       '<button type="button" class="cg-btn cg-btn-primary" data-cg-act="arrest" ' + (G.busy ? "disabled" : "") + ">缉拿此人并升堂</button>" +
       '<button type="button" class="cg-btn cg-btn-sm" data-cg-act="arrest-unsolved" ' + (G.busy ? "disabled" : "") + ">存疑不拿人（审悬案堂）</button>" +
       '<button type="button" class="cg-btn-link" data-cg-act="unsolved-direct" ' + (G.busy ? "disabled" : "") + ">直接以悬案收束归档（无需过堂）</button>" +
       (moves.length ? '<p class="cg-muted cg-moves-note">已换房 ' + moves.length + " 次</p>" : "") +
-      "</div></aside>" +
-      "</div>" +
-      '<div class="cg-panel"><h4 class="cg-h4">侦讯笔录（' + turns.length + " 段问答 · 实时会话记录）</h4>" +
-      '<div class="cg-turns-list">' + (transcriptHtml || '<p class="cg-muted">尚未开问，先在上方选择一处行动。</p>') + skeletonTail + "</div></div>"
+      "</div></div></div>" +
+      '<aside class="cg-panel cg-chat-side"><div class="cg-chat-head"><h4>侦讯会话（' + turns.length + " 段）</h4>" +
+      '<button type="button" class="cg-btn cg-btn-sm" data-cg-act="scroll-chat-bottom">回到最新</button></div>' +
+      '<div class="cg-turns-list cg-chat-stream" data-cg-stream="recon" data-turn-count="' + turns.length + '">' +
+      (transcriptHtml || '<p class="cg-muted">尚未开问，先在中间选择一处行动。</p>') + skeletonTail + "</div></aside>" +
+      "</div>"
     );
   };
 
@@ -879,28 +886,34 @@
       '<button type="button" class="cg-btn cg-btn-sm cg-btn-danger" data-cg-act="verdict-unsolved-quick" ' + (G.busy ? "disabled" : "") + ">存疑结作悬案</button>" +
       "</div></div>" +
       '<div class="cg-roster-row">' + rosterHtml + "</div>" +
+      '<div class="cg-court-layout">' +
+      '<div class="cg-court-main">' +
       (G.verdictOpen ? renderVerdictPanel() : "") +
       barsHtml +
       '<div class="cg-panel"><h4 class="cg-h4">常规庭审行动（' + normalActs.length + " 项）</h4><div class=\"cg-act-grid cg-trial-grid\">" +
       normalActs.map(actCardHtml).join("") + "</div></div>" +
       '<div class="cg-panel cg-judge-panel"><h4 class="cg-h4">法官强权（依现行法律解锁，可助控方取得优势但损士绅观感）</h4><div class="cg-act-grid cg-trial-grid">' +
       judgeActs.map(actCardHtml).join("") + "</div></div>" +
-      execBarHtml +
-      '<div class="cg-panel"><h4 class="cg-h4">法庭记录卷轴（' + turns.length + " 轮）</h4>" +
+      execBarHtml + "</div>" +
+      '<aside class="cg-panel cg-chat-side"><div class="cg-chat-head"><h4>法庭记录卷轴（' + turns.length + " 轮）</h4>" +
+      '<button type="button" class="cg-btn cg-btn-sm" data-cg-act="scroll-chat-bottom">回到最新</button></div>' +
+      '<div class="cg-turns-list cg-chat-stream" data-cg-stream="court" data-turn-count="' + turns.length + '">' +
       (stmts ? '<details class="cg-stmts-box"><summary>被告堂上供词摘要（' + (c.defendant_statements || []).length + "）</summary>" + stmts + "</details>" : "") +
-      '<div class="cg-turns-list">' + (turnsHtml || '<p class="cg-muted">堂鼓已响，尚未发问。选择上方行动开始第一轮审理。</p>') + skeletonTail + "</div></div>" +
-      (pc.summary ? "" : "")
+      (turnsHtml || '<p class="cg-muted">堂鼓已响，尚未发问。选择左侧行动开始第一轮审理。</p>') + skeletonTail + "</div></aside>" +
+      "</div>"
     );
   };
 
   const renderVerdictPanel = () => {
+    syncVerdictDraft();
     const sess = G.sess || {};
     const pc = sess.public_case || (G.replayOutcome ? {} : {});
     const court = sess.court || {};
     const v = sess.verdict || {};
     const vd = G.vDraft;
     const suspects = pc.suspects || [];
-    const isUnsolved = vd.accused_id === "unsolved" || !vd.accused_id && !court.arrest_id;
+    const effAcc = vd.accused_id || court.arrest_id || "unsolved";
+    const isUnsolved = effAcc === "unsolved" || effAcc === "none";
     const canNow = isUnsolved || Boolean(court.can_verdict) || Boolean(v.can_verdict);
     const labels = pc.tier_labels || {};
     const tiers = pc.allowed_tiers || ["standard"];
@@ -1093,6 +1106,16 @@
     if (!G.overlayEl) return;
     const box = G.overlayEl.querySelector(".cg-modal-v2");
     if (!box) return;
+    const oldScroll = box.querySelector(".cg-modal-scroll");
+    const oldTop = oldScroll ? oldScroll.scrollTop : 0;
+    const oldStream = box.querySelector(".cg-chat-stream");
+    const oldStreamKey = oldStream ? oldStream.getAttribute("data-cg-stream") : "";
+    const oldTurnCount = oldStream ? Number(oldStream.getAttribute("data-turn-count")) : -1;
+    const oldStreamTop = oldStream ? oldStream.scrollTop : 0;
+    const oldNearBottom = oldStream
+      ? oldStream.scrollHeight - oldStream.scrollTop - oldStream.clientHeight <= 80
+      : true;
+
     const title = G.replayMode
       ? G.replayTitle || "已成稿增刊"
       : G.sess && G.sess.public_case && G.sess.public_case.summary
@@ -1109,6 +1132,25 @@
       '<button type="button" class="cg-btn cg-btn-sm" data-cg-act="close-modal">关闭</button>' +
       "</div></div>" +
       '<div class="cg-modal-scroll">' + renderModalBody() + "</div>";
+
+    const newScroll = box.querySelector(".cg-modal-scroll");
+    if (newScroll) newScroll.scrollTop = oldTop;
+    const newStream = box.querySelector(".cg-chat-stream");
+    if (newStream) {
+      const newKey = newStream.getAttribute("data-cg-stream");
+      const newCount = Number(newStream.getAttribute("data-turn-count"));
+      const sameStream = oldStream && oldStreamKey === newKey;
+      const jumpBottom =
+        !sameStream ||
+        oldTurnCount !== newCount ||
+        G.pendingSkeleton ||
+        oldNearBottom;
+      const applyPos = () => {
+        newStream.scrollTop = jumpBottom ? newStream.scrollHeight : oldStreamTop;
+      };
+      applyPos();
+      if (typeof requestAnimationFrame === "function") requestAnimationFrame(applyPos);
+    }
   };
 
   const renderModalIfOpen = () => {
@@ -1275,15 +1317,24 @@
         runMutation("/api/crime/arrest", { arrest_id: G.arrestId || "unsolved" }, { okMsg: "人犯已押至公堂，正式升堂。" });
         break;
       case "arrest-unsolved":
-        runMutation("/api/crime/arrest", { arrest_id: "unsolved" }, { okMsg: "未指名缉拿，开堂审阅卷内悬案。" });
+        if (window.confirm("确定不指名缉拿，以存疑卷宗开堂审阅吗？")) {
+          runMutation("/api/crime/arrest", { arrest_id: "unsolved" }, { okMsg: "未指名缉拿，开堂审阅卷内悬案。" });
+        }
         break;
       case "unsolved-direct":
-        runMutation(
-          "/api/crime/verdict",
-          { verdict: { accused_id: "unsolved" } },
-          { okMsg: "本案暂以悬案归档。" }
-        );
+        if (window.confirm("确定不指名定罪、将本案直接结作悬案（人犯在逃）吗？")) {
+          runMutation(
+            "/api/crime/verdict",
+            { verdict: { accused_id: "unsolved" } },
+            { okMsg: "本案暂以悬案归档。" }
+          );
+        }
         break;
+      case "scroll-chat-bottom": {
+        const stream = G.overlayEl && G.overlayEl.querySelector(".cg-chat-stream");
+        if (stream) stream.scrollTop = stream.scrollHeight;
+        break;
+      }
       case "run-trial": {
         const cd = G.courtDraft;
         const payload = {
@@ -1306,13 +1357,21 @@
         renderModal();
         break;
       case "verdict-unsolved-quick":
-        runMutation("/api/crime/verdict", { verdict: { accused_id: "unsolved" } }, { okMsg: "本案以悬案收束。" });
+        if (window.confirm("确定不指名定罪、将本案结作悬案（人犯在逃）吗？")) {
+          runMutation("/api/crime/verdict", { verdict: { accused_id: "unsolved" } }, { okMsg: "本案以悬案收束。" });
+        }
         break;
       case "confirm-verdict": {
+        syncVerdictDraft();
         const vd = G.vDraft;
+        const court = (G.sess && G.sess.court) || {};
+        const effAcc = (vd.accused_id && vd.accused_id !== "none") ? vd.accused_id : (court.arrest_id || "unsolved");
+        if (effAcc === "unsolved" && !window.confirm("裁决对象当前为「存疑悬案（人犯在逃）」，确定要以此归档吗？如需判真凶有罪，请把裁决对象改为嫌疑人。")) {
+          break;
+        }
         const verdict = {
-          accused_id: vd.accused_id || "unsolved",
-          guilty: vd.accused_id === "unsolved" ? false : vd.guilty !== false,
+          accused_id: effAcc,
+          guilty: effAcc === "unsolved" ? false : vd.guilty !== false,
           tier: vd.tier || "standard",
           step: Number(vd.step) || 0,
           reasons: (vd.reasons && vd.reasons.length ? vd.reasons : ["依律常例"]),
@@ -1366,6 +1425,7 @@
       if (vfield === "guilty") G.vDraft.guilty = el.value === "true";
       else if (vfield === "step") G.vDraft.step = Number(el.value) || 0;
       else G.vDraft[vfield] = el.value;
+      if (vfield === "accused_id") G.vDraftTouched = true;
       if (vfield === "accused_id" && el.value !== "unsolved") {
         G.vDraft.step = 0;
       }
