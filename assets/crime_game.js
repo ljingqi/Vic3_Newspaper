@@ -1252,9 +1252,10 @@
         else evidenceBuckets.pending.push(v);
       });
 
+      const self = this;
       function bucketHtml(title, list, hint) {
         const body = list.length
-          ? list.map(function (v) { return this._renderClueCard(v, true); }, this).join("")
+          ? list.map(function (v) { return self._renderClueCard(v, true); }).join("")
           : '<div class="cg-empty-hint">' + esc(hint || "暂无") + '</div>';
         return '<div class="cg-evidence-bucket"><div class="cg-bucket-title">' + esc(title)
           + '（' + list.length + '）</div>' + body + '</div>';
