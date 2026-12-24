@@ -17859,7 +17859,7 @@ def _crime_pop_minimal(pop):
 
 
 def _crime_clean_case_head(crime_zh, place, scene):
-    return f"本期罪案特稿：一桩{crime_zh}案。案发地：{place}；案发现场为{scene}。"
+    return f"一桩{crime_zh}案。案发地：{place}；案发现场为{scene}。"
 
 
 def _crime_scene_trace(case, m_ev, v_ev, w_ev):
