@@ -242,7 +242,7 @@ def do_move(jdir, folder, year, body, cfg=None):
 
 
 def do_step(jdir, folder, year, body, cfg=None):
-    req = {k: body.get(k) for k in ("action_id", "target_id", "evidence_id", "topic", "tone", "free_text") if body.get(k) is not None}
+    req = {k: body.get(k) for k in ("action_id", "target_id", "evidence_id", "evidence_id2", "topic", "tone", "free_text") if body.get(k) is not None}
 
     def _fn(sess, c):
         st = sess["state"]
