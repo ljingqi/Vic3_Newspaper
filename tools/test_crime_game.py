@@ -379,6 +379,62 @@ def run_all():
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
+    # 第2轮回归：短身份、law_* 键清洗、内部编号清洗、宣判 accused_id 回退、未定义变量与卷宗缓存
+    bio_w = {"id": "w0", "name": "邱宝", "role_zh": "邱宝，汉儒教教士，居住在湖南，生活水平富足安乐", "job_zh": "邱宝，汉儒教教士，居住在湖南"}
+    check(CR.short_role_zh(bio_w) == "教士", "第2轮：证人履历 role_zh 归一为短身份教士")
+    dirty_turn = {"speaker_name": "邱宝", "speaker_role_zh": bio_w["role_zh"], "target_id": "w0", "target_name": "w0",
+                  "player_said": "（请茶叙话，对象：w0） 郑重问道：「说。」"}
+    clean_t = CR.clean_role_text_for_turn(dirty_turn, [bio_w], [])
+    check(clean_t["speaker_role_zh"] == "教士" and clean_t["target_name"] == "邱宝" and "w0" not in clean_t["player_said"],
+          "第2轮：历史回合对象编号 w0 与长身份清洗")
+
+    _c_mini = {
+        "case_id": "ut_r2", "case": {"crime_zh": "绑架", "crime_type": "kidnapping", "variant": "ransom", "place": "测试县", "scene": "渡口"},
+        "police": {"policing_law": "law_dedicated_police", "internal_law": "law_secret_police"},
+        "law_context": {"policing_law": "law_dedicated_police", "internal_law": "law_secret_police", "active_laws": ["law_dedicated_police"], "law_names_zh": {}},
+        "people": {"victim": {"name": "张某", "role_body": "张某，汉儒教贵族，居住在湖南"}, "suspects": [
+            {"id": "s0", "name": "林某", "job_zh": "劳工", "is_culprit": True},
+            {"id": "s1", "name": "张某二", "job_zh": "劳工", "is_culprit": False},
+        ]},
+    }
+    _st_r = CR.init_recon_state(case0, lc0, cfg=cfg_base)
+    _st_r["room_id"] = "room_cells"
+    _st_r["ap"] = 20
+    _st_r["suspects_state"][culprit["id"]]["arrested"] = True
+    _st_r["arrested_ids"] = [culprit["id"]]
+    _fake_txt = json.dumps({"replies": [{"speaker_name": culprit["name"], "text": "小人那日在渡口帮工。"}], "speaker_mood": "戒备"}, ensure_ascii=False)
+    with mock.patch("journal.call_deepseek", return_value=_fake_txt), mock.patch("journal.log"), mock.patch("journal._log_prompt"):
+        _st_c, _r_c = CR.step_recon(_st_r, {"action_id": "cell_question", "target_id": culprit["id"], "topic": "行踪", "free_text": "当夜何在"}, case0, lc0, cfg=cfg_base)
+    check(_r_c.get("ok") and "w0" not in str(_r_c.get("target_name")) and "对象：w0" not in _r_c.get("player_said", ""), "第2轮：牢房例行讯问 cell_question 无未定义变量且对象名正常")
+
+    _st_ct, _r_ct = CT.init_court_state(_st_c, case0, lc0, culprit["id"], cfg=cfg_base)
+    check(_r_ct.get("ok") and bool(_st_ct["court"]["defendant_role_zh"]), "第2轮：开庭被告短身份")
+    _nst_c, _out_c = CT.adjudicate_session(_st_ct, case0, lc0, {"accused_id": "", "guilty": True, "tier": "harsh", "_force_test": True}, cfg=cfg_base)
+    _nst_u, _out_u = CT.adjudicate_session(_st_ct, case0, lc0, {"accused_id": "unsolved", "_force_test": True}, cfg=cfg_base)
+    check(_out_c.get("solve_tier") == "convicted" and _out_c.get("guilty") and _out_c.get("declared_sentence") != "当庭宣告无罪，当堂开释。",
+          "第2轮：accused_id 空值回退已缉拿被告并按有罪科刑")
+    check(_out_u.get("solve_tier") == "unsolved" and "无罪" not in _out_u.get("declared_sentence", ""),
+          "第2轮：显式 unsolved 仍判悬案且宣告刑不矛盾")
+    check(isinstance(CG._suspect_matches_witness(_c_mini, _c_mini["people"]["suspects"][1], _c_mini["people"]["suspects"][0]), bool),
+          "第2轮：_suspect_matches_witness 无未定义 scul")
+
+    _md_t, _md_s = CG.render_dossier_head_and_logs(_c_mini, {"investigation_turns": []}, {"verdict_line": "判词：测试"}, cfg={})
+    check("现行警政（专职警察部队）" in _md_s and "law_" not in _md_s, "第2轮：增刊小引警政中文且无 law_* 泄露")
+    check("law_" not in json.dumps(CG._build_impact_facts(_c_mini, {}, {"final_sentence": "x"}), ensure_ascii=False), "第2轮：契约 C facts 无法律英文键")
+
+    import journal_save as JS_UT
+    JS_UT._CRIME_TARGET_CHARS_CACHE.clear()
+    _cc = {"n": 0}
+    def _fake_unc(data, cid):
+        _cc["n"] += 1
+        return [{"name": "要员", "roles": ["ruler"]}]
+    _blob = b"z" * 512
+    with mock.patch.object(JS_UT, "_crime_target_chars_uncached", side_effect=_fake_unc):
+        _o1 = JS_UT._crime_target_chars(_blob, 77)
+        _o1[0]["name"] = "改"
+        _o2 = JS_UT._crime_target_chars(_blob, 77)
+    check(_cc["n"] == 1 and _o2[0]["name"] == "要员", "第2轮：_crime_target_chars 记忆化缓存生效且深拷贝隔离")
+
     import htmlview as HV
     tpl = HV.TEMPLATE
     check('"罪案侦审"' in tpl and '"审案小游戏"' in tpl, "阅读页左上角 tabs 含「审案小游戏」菜单项")

@@ -15705,10 +15705,26 @@ def _crime_movement_of(pop, mov_info, protest_mids):
     return None
 
 
+_CRIME_TARGET_CHARS_CACHE = {}
+
+
 def _crime_target_chars(data, cid):
     """刺杀/政治绑架候选要员: 该国带名字的角色 (君主/王储/IG领袖/将领/政要)。
     返回 [{name, role_zh, ideology, culture, religion, home_region,
-    home_region_key, roles}]。"""
+    home_region_key, roles}]。纯函数结果按 (data, cid) 记忆化，避免重试时反复解析全量角色库。"""
+    import copy as _copy
+    ckey = (id(data), len(data) if data is not None else 0, cid)
+    hit = _CRIME_TARGET_CHARS_CACHE.get(ckey)
+    if hit is not None and hit[0] is data:
+        return _copy.deepcopy(hit[1])
+    out = _crime_target_chars_uncached(data, cid)
+    if len(_CRIME_TARGET_CHARS_CACHE) >= 4:
+        _CRIME_TARGET_CHARS_CACHE.pop(next(iter(_CRIME_TARGET_CHARS_CACHE)))
+    _CRIME_TARGET_CHARS_CACHE[ckey] = (data, out)
+    return _copy.deepcopy(out)
+
+
+def _crime_target_chars_uncached(data, cid):
     out = []
     if not cid:
         return out
@@ -16233,6 +16249,12 @@ def _crime_pick_terror_case(melted, snap, ctx, rnd, cid, pops, objs,
     按数据门槛自上而下尝试; 全部不满足返回 None (由调用方退化普通恐怖主义)。
     返回完整 case dict (含 victim/murderer/witness/victims/char_target/
     subtype/scene/motive/motive_text/movement/note) 或 None。"""
+    bombers = [x for x in all_cand
+               if any(v > 0 and _safe_int(mid) in protest_mids
+                      for mid, v
+                      in (x[1].get("political_movement_support") or {}).items())]
+    if not bombers:
+        return None
     chars = _crime_target_chars(melted, cid)
     if gov_bids is None:
         gov_bids = [bid for bid, o in objs.items()
@@ -16244,12 +16266,6 @@ def _crime_pick_terror_case(melted, snap, ctx, rnd, cid, pops, objs,
     sulfur_ok = any(o.get("building") == "building_sulfur_mine"
                     and (o.get("staffing") or 0) > 0
                     for o in objs.values())
-    bombers = [x for x in all_cand
-               if any(v > 0 and _safe_int(mid) in protest_mids
-                      for mid, v
-                      in (x[1].get("political_movement_support") or {}).items())]
-    if not bombers:
-        return None
     prio = {}
     for ch in chars:
         p = _crime_char_priority(ch)
@@ -17839,7 +17855,7 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
             street_lines.append(
                 f"案发州内支持度最高的运动：{_movement_phrase(state_top)}{_st_ms}。")
             _ssl = _format_movement_slogan_line(
-                state_top, snap, max_count=1, seed_tag=f"crime_street|{sid}")
+                state_top, snap, max_count=1, seed_tag=f"crime_street|{sid2}")
             if _ssl:
                 street_lines.append(_ssl)
         street_lines.append(
@@ -18504,7 +18520,7 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
     for s_i, (tag, spop, snm, sev) in enumerate(suspects_raw):
         stier, _sbase, slit = _crime_literacy_tier(spop[1])
         stool = _CRIME_TOOL_HINTS.get(spop[1].get("type"))
-        stzh = POP_TYPE_NAMES.get(spop[1].get("type"), spop[1].get("type") or "未知职业")
+        stzh = POP_TYPE_NAMES.get(spop[1].get("type")) or "本地居民"
         stext = _clean_residence(_pool_pop_text(spop[0], spop[1], ctx, loc, unit=unit,
                                                 literacy_band=True, snap=snap),
                                  spop[1])
@@ -18765,6 +18781,7 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
         "people": {
             "victim": {
                 "name": v_nm or "受害者",
+                "job_zh": POP_TYPE_NAMES.get(victim[1].get("type")) or "",
                 "role_body": _role_body(victim, "受害者", v_nm),
                 "pop_min": _crime_pop_minimal(victim[1]),
                 "good_key": v_ev["good_key"],
@@ -18776,6 +18793,7 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
             },
             "witness": {
                 "name": w_nm or "证人",
+                "job_zh": POP_TYPE_NAMES.get(witness[1].get("type")) or "",
                 "role_body": _role_body(witness, "证人", w_nm),
                 "pop_min": _crime_pop_minimal(witness[1]),
                 "good_key": w_ev["good_key"],
@@ -29601,11 +29619,16 @@ def make_magazine(year=None, force=True, melted=None, snap=None, cfg=None,
             and melted is not None
             and not os.path.isfile(_crime_case_bundle_path(session_dir, data_year))):
         try:
+            _t_cb = time.time()
             _cb = build_crime_case_bundle(melted, snap, ctx=ctx)
+            _dt_cb = time.time() - _t_cb
+            print(f"[{data_year}年] 侦审卷宗包构建耗时 {_dt_cb:.1f}s")
+            journal.log(f"[{data_year}年] 侦审卷宗包构建耗时 {_dt_cb:.1f}s")
             if _cb:
                 save_crime_case_bundle(session_dir, data_year, _cb)
         except Exception as e:
             print(f"[crime-game] 构建 {data_year} 年侦审卷宗包失败: {e}")
+            journal.log(f"[{data_year}年] 侦审卷宗包构建失败: {e}")
     jdata = build_journal_data(snap)
     jdata["output_dir"] = folder
     jdata["magazine"] = mag_data
@@ -29613,6 +29636,21 @@ def make_magazine(year=None, force=True, melted=None, snap=None, cfg=None,
     magazine.generate_magazine(jdata, cfg, force=force)
     print("杂志生成完成")
     return 0
+
+
+_WATCH_STOP_EVENT = threading.Event()
+_BG_GEN_THREADS = set()
+_BG_GEN_LOCK = threading.Lock()
+
+
+def _register_bg_thread(t):
+    with _BG_GEN_LOCK:
+        _BG_GEN_THREADS.add(t)
+
+
+def _unregister_bg_thread(t):
+    with _BG_GEN_LOCK:
+        _BG_GEN_THREADS.discard(t)
 
 
 def _generate_async(year, snap, melted=None):
@@ -29627,6 +29665,20 @@ def _generate_async(year, snap, melted=None):
     - 避免两线程并发写同一 snapshot_<year>.json (已另加 _SNAP_CACHE_LOCK 兜底);
     - 避免两线程并发改写 snap 的 last_year_wars/prev_year_wars (幂等但应只算一次)。"""
     import journal
+    cur_thread = threading.current_thread()
+    _register_bg_thread(cur_thread)
+    try:
+        _generate_async_inner(year, snap, melted=melted, journal_mod=journal)
+    finally:
+        _unregister_bg_thread(cur_thread)
+
+
+def _generate_async_inner(year, snap, melted=None, journal_mod=None):
+    import journal as _jm
+    journal = journal_mod or _jm
+    if _WATCH_STOP_EVENT.is_set():
+        print(f"[{datetime.now().strftime('%H:%M:%S')}] 监控已停止，取消 {year} 年报纸/杂志后台生成")
+        return
     cfg = journal.load_config()
     ctx = SaveContext(melted) if melted is not None else None
     # 前置步骤只做一次 (与 make_newspaper/make_magazine 内部的重复步骤幂等)
@@ -29654,6 +29706,9 @@ def _generate_async(year, snap, melted=None):
     _merge_prev_year_wars(snap, cfg["journal_dir"], folder)
 
     def _run(name, enabled_key, fn):
+        if _WATCH_STOP_EVENT.is_set():
+            print(f"[{datetime.now().strftime('%H:%M:%S')}] 监控已停止，{year} 年{name}跳过启动")
+            return
         try:
             if cfg.get(enabled_key, True):
                 fn()
@@ -29661,7 +29716,11 @@ def _generate_async(year, snap, melted=None):
                 print(f"[{datetime.now().strftime('%H:%M:%S')}] {year} 年{name}已在配置中禁用 "
                       f"({enabled_key}=false), 跳过")
         except Exception as e:
-            print(f"[{datetime.now().strftime('%H:%M:%S')}] {year} 年{name}生成失败: {e}")
+            if _WATCH_STOP_EVENT.is_set() or "cannot schedule new futures" in str(e):
+                msg = f"[{year}年] 监控退出，{name}生成随之中止（{e}）"
+                journal.log(msg)
+            else:
+                journal.log(f"[{year}年] {name}生成失败: {e}")
 
     newspaper_job = lambda: make_newspaper(year=year, force=True, snap=snap,
                                            ctx=ctx, folder=folder)
@@ -29827,6 +29886,7 @@ def cmd_watch(continue_mode=False):
                 make_magazine(year=year, force=True, melted=melted, snap=snap, ctx=ctx)
             if os.path.exists(md_path) and os.path.exists(mg_path):
                 print(f"续传模式: {year} 年报纸与杂志均存在, 进入监控等待下一年。")
+    _WATCH_STOP_EVENT.clear()
     last_mtime = None
     # continue 模式: 以启动快照的玩家/年份为基准, 避免把同局的第一个新存档
     # 误判为「新局或换国」/「新年份」; 换国时再由 _rebind_session_folder 重定
@@ -29882,14 +29942,31 @@ def cmd_watch(continue_mode=False):
                             last_pid = pid
                         if year is not None and year != last_year:
                             print(f"  新年份 {year}, 后台生成报纸+杂志 (不阻塞监控)")
-                            threading.Thread(target=_generate_async,
-                                             args=(year, snap, melted[0]),
-                                             daemon=True).start()
+                            _t_gen = threading.Thread(target=_generate_async,
+                                                      args=(year, snap, melted[0]),
+                                                      daemon=True)
+                            _register_bg_thread(_t_gen)
+                            _t_gen.start()
                             last_year = year
                         else:
                             print(f"  年份 {year} 未变, 跳过(避免重复)")
             time.sleep(30)
         except KeyboardInterrupt:
+            _WATCH_STOP_EVENT.set()
+            with _BG_GEN_LOCK:
+                alive = [t for t in _BG_GEN_THREADS if t.is_alive()]
+            if alive:
+                print(f"正在等待 {len(alive)} 个后台生成任务收尾（最长 20 秒）...")
+                deadline = time.monotonic() + 20.0
+                for t in alive:
+                    rem = deadline - time.monotonic()
+                    if rem <= 0:
+                        break
+                    t.join(timeout=rem)
+                with _BG_GEN_LOCK:
+                    still = [t for t in _BG_GEN_THREADS if t.is_alive()]
+                if still:
+                    journal.log(f"监控退出时仍有 {len(still)} 个后台生成线程在收尾，已置停止标志")
             print("已停止。"); return 0
         except Exception as e:
             print(f"出错: {e}"); time.sleep(30)

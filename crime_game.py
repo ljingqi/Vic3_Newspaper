@@ -1453,7 +1453,7 @@ def _brief_rows(case_dict, variant):
     crime_zh = c.get("crime_zh") or "刑案"
     row2 = f"{crime_zh}｜{_variant_label(variant)}｜{spec.get('focus') or ''}"
     vname = victim.get("name") or "受害者"
-    vbrief = victim.get("role_body") or victim.get("text_body") or "身份见卷宗"
+    vbrief = _clean_victim_brief(victim, vname)
     row3 = f"{vname}：{vbrief}"
     if variant == "homicide":
         if c.get("has_corpse", True):
@@ -1756,7 +1756,7 @@ def compile_case(case_dict, cfg=None):
             "time": c.get("time") or "",
             "public_brief": _public_brief_text(case_dict),
             "victim_name": victim.get("name") or "受害者",
-            "victim_brief": _clean_public_text(victim.get("role_body") or victim.get("text_body") or ""),
+            "victim_brief": _clean_victim_brief(victim, victim.get("name") or "受害者"),
             "witness_name": witness.get("name") or "证人",
             "ransom_line": c.get("ransom_line") or td.get("ransom_amount") or "",
             "political": _political(case_dict),
@@ -1782,6 +1782,8 @@ def compile_case(case_dict, cfg=None):
             "torture_allowed": _torture_allowed(case_dict),
             "policing_law": pol.get("policing_law") or "",
             "internal_law": pol.get("internal_law") or "",
+            "policing_law_zh": CR.law_label_zh(pol.get("policing_law_zh") or pol.get("policing_law") or (case_dict.get("law_context") or {}).get("policing_law"), (case_dict.get("law_context") or {}).get("law_names_zh"), default="地方警务"),
+            "internal_law_zh": CR.law_label_zh(pol.get("internal_law_zh") or pol.get("internal_law") or (case_dict.get("law_context") or {}).get("internal_law"), (case_dict.get("law_context") or {}).get("law_names_zh"), default="现行相关法令"),
             "police_level": pol.get("police_level") or 0,
         },
         "penal": {
@@ -2013,8 +2015,6 @@ def _suspect_matches_witness(case_dict, suspect, culprit):
     ccls = culprit.get("class_key")
     if scls and ccls and scls != ccls:
         return False
-    if cg == "普通行当" and not (scul and ccul) and not (scls and ccls):
-        return True
     return True
 
 
@@ -2386,7 +2386,11 @@ def build_law_context(snap, cfg=None, case_dict=None):
                 zh = law_zh_fn(lk) or ""
             except Exception:
                 zh = ""
-        law_names_zh[lk] = zh if zh and zh != lk else lk
+        import crime_rooms as CR
+        if not CR._valid_law_label_zh(zh, lk):
+            zh = CR.police_law_fallback_zh(lk, "")
+        if CR._valid_law_label_zh(zh, lk):
+            law_names_zh[lk] = zh
 
     return {
         "version": 2,
@@ -2482,6 +2486,51 @@ def _session_path(base_dir, year, case_id):
     return os.path.join(base_dir, "data", f"crime_session_{int(year)}_{_safe_case_token(case_id)}.json")
 
 
+def _clean_victim_brief(victim, vname):
+    import crime_rooms as CR
+    raw = str((victim or {}).get("role_body") or (victim or {}).get("text_body") or "").strip()
+    if vname and raw.startswith(f"{vname}，"):
+        raw = raw[len(vname) + 1:]
+    if raw:
+        seg = re.split(r"[，,。；;]", raw)[0].strip()
+        if seg and len(seg) <= 20 and not re.search(r"[A-Za-z]", seg):
+            return CR._canonical_role_label(seg)
+    return CR.short_role_zh(victim, name=vname, default="本地居民")
+
+
+def _replace_law_keys_in_text(text, law_names_zh=None):
+    import crime_rooms as CR
+    s = str(text or "")
+    if "law_" not in s:
+        return s
+    return re.sub(
+        r"law_[a-z0-9_]+",
+        lambda m: CR.law_label_zh(m.group(0), law_names_zh, default="现行相关法令"),
+        s,
+    )
+
+
+def _normalize_session_roles_in_memory(sess):
+    import crime_rooms as CR
+    st = sess.get("state") or {}
+    case_dict = sess.get("case_dict") or {}
+    suspects = (case_dict.get("people") or {}).get("suspects") or []
+    for w in st.get("witnesses") or []:
+        short = CR.short_role_zh(w, default="街坊")
+        w["role_zh"] = short
+        w["job_zh"] = short
+    court = st.get("court")
+    if isinstance(court, dict):
+        acc_id = st.get("arrest_id") or court.get("arrest_id")
+        acc = next((x for x in suspects if x.get("id") == acc_id), None) or {"role_zh": court.get("defendant_role_zh")}
+        court["defendant_role_zh"] = CR.short_role_zh(acc, name=court.get("defendant_name"), default="在押被告")
+    if st.get("investigation_turns"):
+        st["investigation_turns"] = [
+            CR.clean_role_text_for_turn(t, st.get("witnesses"), suspects)
+            for t in st.get("investigation_turns") or []
+        ]
+
+
 def load_crime_session(base_dir, year, case_id):
     path = _session_path(base_dir, year, case_id)
     if not os.path.isfile(path):
@@ -2492,6 +2541,7 @@ def load_crime_session(base_dir, year, case_id):
         if (isinstance(obj, dict) and obj.get("version") == 2
                 and int(obj.get("year") or 0) == int(year)
                 and obj.get("case_id") == case_id and isinstance(obj.get("state"), dict)):
+            _normalize_session_roles_in_memory(obj)
             return obj
     except Exception:
         pass
@@ -2687,15 +2737,25 @@ def render_dossier_head_and_logs(case_dict, state, outcome, cfg=None):
     scene = c.get("scene") or "街巷"
     season_time = JS._crime_season_time_phrase(c.get("season"), c.get("time"))
     pol = case_dict.get("police") or {}
+    lc = case_dict.get("law_context") or {}
+    import crime_rooms as CR
+    policing_zh = CR.law_label_zh(
+        pol.get("policing_law_zh") or pol.get("policing_law") or lc.get("policing_law"),
+        lc.get("law_names_zh"), default="地方警务",
+    )
     intro = (
         f"{place}{scene}发生一起{_clean_public_text(str(c.get('crime_zh') or '刑案'))}"
         f"{('，时逢' + season_time) if season_time else ''}。 "
-        f"差役按现行警政（{_clean_public_text(str(pol.get('policing_law_zh') or pol.get('policing_law') or '地方警务'))}）查访缉拿，"
+        f"差役按现行警政（{_clean_public_text(policing_zh)}）查访缉拿，"
         "以下为本次侦讯与过堂实录整理成的刊录，照录当时问答与堂谕，不作事后增补。"
     ).replace("。  ", "。").replace("。 ", "。")
 
     recon_lines = []
-    turns = state.get("investigation_turns") or []
+    import crime_rooms as _CR_t
+    turns = [
+        _CR_t.clean_role_text_for_turn(t, state.get("witnesses"), (case_dict.get("people") or {}).get("suspects"))
+        for t in (state.get("investigation_turns") or [])
+    ]
     last_room = "room_scene"
     if turns:
         recon_lines.append(f"初至{turns[0].get('room_zh') or '案发现场'}。")
@@ -2756,13 +2816,15 @@ def render_dossier_head_and_logs(case_dict, state, outcome, cfg=None):
         f"### 侦讯笔录\n\n" + "\n\n".join(recon_lines) + "\n\n"
         f"### 法庭记录\n\n" + "\n\n".join(court_lines)
     )
-    return title, _clean_public_text(md)
+    return title, _clean_public_text(_replace_law_keys_in_text(md, lc.get("law_names_zh")))
 
 
 def _build_impact_facts(case_dict, state, outcome):
     c = case_dict.get("case") or {}
     imp = case_dict.get("impact") or {}
     pol = case_dict.get("police") or {}
+    lc = case_dict.get("law_context") or {}
+    import crime_rooms as CR
     cc = state.get("court") or {}
     inv = state.get("investigation_turns") or []
     action_ids = [str(t.get("action_id") or "") for t in inv]
@@ -2779,8 +2841,8 @@ def _build_impact_facts(case_dict, state, outcome):
             "victim_name": ((case_dict.get("people") or {}).get("victim") or {}).get("name") or "",
         },
         "police": {
-            "policing_law": pol.get("policing_law") or "",
-            "internal_law": pol.get("internal_law") or "",
+            "policing_law": CR.law_label_zh(pol.get("policing_law_zh") or pol.get("policing_law") or lc.get("policing_law"), lc.get("law_names_zh"), default="地方警务"),
+            "internal_law": CR.law_label_zh(pol.get("internal_law_zh") or pol.get("internal_law") or lc.get("internal_law"), lc.get("law_names_zh"), default="现行相关法令"),
             "torture_allowed": bool(pol.get("torture_allowed")),
         },
         "recon": {
@@ -2943,7 +3005,7 @@ def finalize_crime_session(sess, base_dir, folder, cfg=None, rebuild_html=True):
         imp_out = dict(imp_out, impact_text=impact_text, fallback=True)
 
     article_md = f"{prefix_md}\n\n### 案件影响\n\n{impact_text.strip()}\n"
-    article_md = _clean_public_text(article_md)
+    article_md = _clean_public_text(_replace_law_keys_in_text(article_md, (case_dict.get("law_context") or {}).get("law_names_zh")))
 
     warnings = []
     mag_path = os.path.join(base_dir, "杂志", f"杂志_{year}.md")

@@ -27,6 +27,7 @@ import os
 import socket
 import sys
 import threading
+import traceback
 import urllib.parse
 import webbrowser
 
@@ -336,7 +337,10 @@ def _make_handler(default_folder=None):
                 except ValueError as e:
                     self._send_json(400, {"ok": False, "error": str(e)})
                 except Exception as e:
-                    journal.log(f"[movie_server] 审案接口异常 ({sub}, {folder}/{year}): {e}")
+                    journal.log(
+                        f"[movie_server] 审案接口异常 ({sub}, {folder}/{year}): {e}\n"
+                        + traceback.format_exc()
+                    )
                     self._send_json(500, {"ok": False, "error": str(e)})
                 return
 

@@ -219,6 +219,145 @@ def clean_free_text(text, max_chars=120):
     return t[:max(1, int(max_chars))]
 
 
+_POP_TYPE_SHORT_EXTRA = {
+    "craftsmen": "工匠", "artisans": "工匠", "servicemen": "海员",
+    "sailors": "水手", "mercenaries": "佣兵", "mystics": "神职人员",
+}
+_ROLE_SENT_MARKERS = ("居住在", "生活水平", "识字程度", "人均月收支", "当地接受度", "完全接纳")
+
+
+def _is_short_role_text(text, name=""):
+    s = str(text or "").strip()
+    if not s or len(s) > 12 or re.search(r"[A-Za-z]", s):
+        return False
+    if any(m in s for m in _ROLE_SENT_MARKERS):
+        return False
+    if name and (s.startswith(f"{name}，") or s == name):
+        return False
+    return True
+
+
+def _pop_type_job_zh(pop_type):
+    if not pop_type:
+        return ""
+    try:
+        from journal import POP_TYPE_NAMES
+        zh = POP_TYPE_NAMES.get(pop_type) or ""
+    except Exception:
+        zh = ""
+    if not zh or re.search(r"[A-Za-z]", zh):
+        zh = _POP_TYPE_SHORT_EXTRA.get(pop_type) or ""
+    return zh if zh and not re.search(r"[A-Za-z]", zh) else ""
+
+
+def _canonical_role_label(seg):
+    labels = list(set(_pop_type_labels_all()) | set(_POP_TYPE_SHORT_EXTRA.values()))
+    labels = sorted({x for x in labels if x}, key=lambda s: (-len(s), s))
+    if seg in labels:
+        return seg
+    for lab in labels:
+        if len(seg) <= 16 and seg.endswith(lab):
+            return lab
+    return seg
+
+
+def _pop_type_labels_all():
+    try:
+        from journal import POP_TYPE_NAMES
+        return list(POP_TYPE_NAMES.values())
+    except Exception:
+        return ["教士", "劳工", "农民", "资本家", "贵族", "军官", "官僚"]
+
+
+def _short_role_from_bio(text, nm, default):
+    s = str(text or "").strip()
+    if not s:
+        return ""
+    if nm and s.startswith(nm + "，"):
+        s = s[len(nm) + 1:]
+    elif "，" in s and s.split("，", 1)[0].strip() == nm:
+        s = s.split("，", 1)[1]
+    seg = re.split(r"[，,。；;]", s)[0].strip()
+    if not seg or len(seg) > 16 or re.search(r"[A-Za-z]", seg) or seg == nm:
+        return ""
+    if any(m in seg for m in _ROLE_SENT_MARKERS):
+        return ""
+    return _canonical_role_label(seg)
+
+
+def short_role_zh(person=None, name="", default="涉案人"):
+    p = person or {}
+    nm = name or p.get("name") or ""
+    job = str(p.get("job_zh") or "").strip()
+    if _is_short_role_text(job, nm):
+        return _canonical_role_label(job)
+    zh = _pop_type_job_zh((p.get("pop_min") or {}).get("type") or p.get("type"))
+    if _is_short_role_text(zh, nm):
+        return zh
+    rzh = str(p.get("role_zh") or "").strip()
+    if _is_short_role_text(rzh, nm):
+        return _canonical_role_label(rzh)
+    for cand in (job, p.get("role_body"), rzh):
+        seg = _short_role_from_bio(cand, nm, default)
+        if seg and _is_short_role_text(seg, nm):
+            return seg
+    return default
+
+
+def clean_role_text(text, name="", default="涉案人"):
+    s = str(text or "").strip()
+    if _is_short_role_text(s, name):
+        return _canonical_role_label(s)
+    return _short_role_from_bio(s, name, default) or default
+
+
+def clean_role_text_for_turn(turn, witnesses, suspects):
+    """按说话人名匹配已知证人/嫌疑人给出短身份，并清理历史回合里的内部编号对象名。"""
+    out = copy.deepcopy(turn)
+    id_names = {}
+    for w in witnesses or []:
+        if w.get("id") and w.get("name"):
+            id_names[str(w["id"])] = w["name"]
+    for s in suspects or []:
+        if s.get("id") and s.get("name"):
+            id_names[str(s["id"])] = s["name"]
+
+    nm = str(out.get("speaker_name") or "")
+    role = str(out.get("speaker_role_zh") or "")
+    if role or nm:
+        matched = False
+        for w in witnesses or []:
+            if nm and w.get("name") == nm:
+                out["speaker_role_zh"] = short_role_zh(w, name=nm, default="街坊")
+                matched = True
+                break
+        if not matched:
+            for s in suspects or []:
+                if nm and s.get("name") == nm:
+                    out["speaker_role_zh"] = short_role_zh(s, name=nm, default="涉案人")
+                    matched = True
+                    break
+        if not matched:
+            out["speaker_role_zh"] = clean_role_text(role, name=nm, default="当事人")
+
+    tid = str(out.get("target_id") or "")
+    tname = str(out.get("target_name") or "")
+    real_name = id_names.get(tid) or ("" if tname in id_names or re.fullmatch(r"[ws]\d+", tname) else tname)
+    if tid or tname:
+        out["target_name"] = real_name
+    ps = str(out.get("player_said") or "")
+    if ps and re.search(r"对象\s*[:：]\s*[ws]\d+", ps):
+        def _sub_target(m):
+            key = m.group(1)
+            return f"对象：{id_names[key]}" if key in id_names else ""
+        ps = re.sub(r"对象\s*[:：]\s*([ws]\d+)", _sub_target, ps)
+        ps = re.sub(r"，\s*（?\s*）", "（", ps).replace("（，", "（").replace("，）", "）").strip()
+        if ps.startswith("（）"):
+            ps = ps[3:].strip()
+        out["player_said"] = ps
+    return out
+
+
 def room_name_for(room_id, case_dict):
     if room_id == "room_coroner" and not (case_dict.get("case") or {}).get("has_corpse", True):
         return "伤科与物性检验房"
@@ -450,9 +589,11 @@ def _make_witnesses(case_dict):
     c = case_dict.get("case") or {}
     out = []
     if base_w.get("name"):
+        w_short = short_role_zh(base_w, default="教士" if _pop_type_job_zh((base_w.get("pop_min") or {}).get("type")) else "街坊")
+        w_job = w_short
         out.append({
-            "id": "w0", "name": base_w["name"], "role_zh": base_w.get("role_body") or "第一目击者",
-            "job_zh": base_w.get("job_zh") or base_w.get("role_body") or "街坊",
+            "id": "w0", "name": base_w["name"], "role_zh": w_short,
+            "job_zh": w_job,
             "persona": "本案关键目击者，心有余悸，既想早日结案又怕招惹是非",
             "speech_style": "说话口语化，紧张时来回重复细节",
             "is_primary": True, "fear": 48, "cooperate": 55,
@@ -485,11 +626,12 @@ def _make_witnesses(case_dict):
 
 def _suspect_public(s):
     pop = s.get("pop_min") or {}
+    short = short_role_zh(s, default="涉案居民")
     return {
         "id": s.get("id"),
         "name": s.get("name") or "涉案人",
-        "job_zh": s.get("job_zh") or s.get("role_body") or "本地居民",
-        "role_zh": s.get("role_body") or s.get("job_zh") or "涉案居民",
+        "job_zh": short,
+        "role_zh": short,
         "culture_zh": s.get("culture_zh") or "",
         "state_zh": s.get("state_zh") or "",
         "class_zh": {"upper_class": "上层人家", "middle_class": "殷实人家",
@@ -730,8 +872,9 @@ def public_recon_state(state, case_dict, law_context, cfg=None):
     wit_out = []
     for w in state.get("witnesses") or []:
         fear = int(w.get("fear") or 50)
+        w_short = short_role_zh(w, default="街坊")
         wit_out.append({
-            "id": w["id"], "name": w["name"], "role_zh": w["role_zh"], "job_zh": w["job_zh"],
+            "id": w["id"], "name": w["name"], "role_zh": w_short, "job_zh": w_short,
             "persona": w["persona"], "fear_label": "神色慌张" if fear >= 60 else ("尚算安稳" if fear >= 35 else "心平气和"),
             "cooperate": int(w.get("cooperate") or 50),
         })
@@ -746,10 +889,14 @@ def public_recon_state(state, case_dict, law_context, cfg=None):
         "scene": c.get("scene") or "", "bzh": c.get("bzh") or "",
         "season": c.get("season") or "", "time": c.get("time") or "",
         "has_corpse": bool(c.get("has_corpse", True)), "fatal": bool(c.get("fatal")),
-        "victim_name": victim.get("name") or "事主", "victim_role": victim.get("role_body") or victim.get("job_zh") or "本地居民",
-        "policing_law_zh": loc_names.get(policing) or police_law_fallback_zh(policing),
-        "internal_law_zh": loc_names.get(internal) or police_law_fallback_zh(internal),
+        "victim_name": victim.get("name") or "事主", "victim_role": short_role_zh(victim, default="本地居民"),
+        "policing_law_zh": law_label_zh(policing, loc_names, default="地方警务"),
+        "internal_law_zh": law_label_zh(internal, loc_names, default="现行相关法令"),
     }
+    turns_pub = [
+        clean_role_text_for_turn(t, state.get("witnesses"), people.get("suspects"))
+        for t in (state.get("investigation_turns") or [])
+    ]
     return {
         "phase": state.get("phase", "recon"), "room_id": state.get("room_id"),
         "ap": state.get("ap"), "max_ap": state.get("max_ap"), "ap_spent": state.get("ap_spent"),
@@ -758,7 +905,7 @@ def public_recon_state(state, case_dict, law_context, cfg=None):
         "rooms": public_rooms(case_dict, law_context, state, cfg),
         "case_pub": case_pub, "suspects": sus_out, "suspects_brief": suspects_pub, "witnesses": wit_out,
         "evidence": [public_evidence(e) for e in state.get("evidence_list") or []],
-        "investigation_turns": copy.deepcopy(state.get("investigation_turns") or []),
+        "investigation_turns": turns_pub,
         "room_moves": copy.deepcopy(state.get("room_moves") or []),
         "flags": {
             "autopsy_done": bool(state.get("autopsy_done")), "sealed_autopsy": bool(state.get("sealed_autopsy")),
@@ -768,13 +915,46 @@ def public_recon_state(state, case_dict, law_context, cfg=None):
     }
 
 
-def police_law_fallback_zh(key):
-    return {
-        "law_no_police": "无专设警察", "law_local_police": "地方警察",
-        "law_dedicated_police": "专职警察部队", "law_militarized_police": "军事化警察部队",
-        "law_secret_police": "秘密警察", "law_shinsengumi": "新选组", "law_third_section": "第三厅",
-        "law_okhrana": "奥克瑞纳安保处", "law_national_guard": "国民警卫队",
-    }.get(key, key or "现行警务法")
+_POLICE_LAW_ZH = {
+    "law_no_police": "无专设警察", "law_local_police": "地方警察",
+    "law_dedicated_police": "专职警察部队", "law_militarized_police": "军事化警察部队",
+    "law_secret_police": "秘密警察", "law_shinsengumi": "新选组", "law_third_section": "第三厅",
+    "law_okhrana": "奥克瑞纳安保处", "law_national_guard": "国民警卫队",
+    "law_no_home_affairs": "无内务机构", "law_local_policing": "地方警察",
+}
+
+
+def police_law_fallback_zh(key, default="现行相关法令"):
+    return _POLICE_LAW_ZH.get(key, default)
+
+
+def _valid_law_label_zh(text, key=""):
+    s = str(text or "").strip()
+    if not s or s == key or re.search(r"[A-Za-z]", s):
+        return ""
+    return s
+
+
+def law_label_zh(key, law_names_zh=None, default="现行相关法令"):
+    raw = str(key or "").strip()
+    if not raw:
+        return _valid_law_label_zh(default) or "现行相关法令"
+    if not raw.startswith("law_") and _valid_law_label_zh(raw, key):
+        return raw
+    candidates = [
+        (law_names_zh or {}).get(raw),
+        _POLICE_LAW_ZH.get(raw),
+    ]
+    try:
+        from journal import law_zh
+        candidates.append(law_zh(raw))
+    except Exception:
+        pass
+    for cand in candidates:
+        zh = _valid_law_label_zh(cand, raw)
+        if zh:
+            return zh
+    return _valid_law_label_zh(default) or "现行相关法令"
 
 
 CONFRONT_CONFLICT_TAGS = {
@@ -801,8 +981,8 @@ def _find_witness(state, wid):
 def _suspect_name(case_dict, sid):
     for s in (case_dict.get("people") or {}).get("suspects") or []:
         if s.get("id") == sid:
-            return s.get("name") or sid
-    return sid or ""
+            return s.get("name") or ""
+    return ""
 
 
 def _ev_brief_line(e):
@@ -915,6 +1095,7 @@ def _act_scene(aid, st, req, case_dict, law_context, cfg):
 
 
 def _act_cells(aid, st, req, case_dict, law_context, cfg):
+    c = case_dict.get("case") or {}
     sid = req.get("target_id") or ""
     s = next((x for x in (case_dict.get("people", {}).get("suspects") or []) if x["id"] == sid), None)
     if not s:
@@ -960,7 +1141,7 @@ def _act_cells(aid, st, req, case_dict, law_context, cfg):
                                   refute_tags=slot["refute_tags"])
                 items.append(e)
                 if is_cul and topic == "行踪":
-                    facts.append(f"他话里其实透出案发前后曾靠近{c.get('scene','现场')}一带的口风")
+                    facts.append(f"他话里其实透出案发前后曾靠近{c.get('scene') or '现场'}一带的口风")
                     points.append("在口风里透出一点去过现场附近、又赶紧往回收的破绽")
             line_count = 2
     elif aid == "cell_empathy":
@@ -1259,7 +1440,7 @@ def _act_teahouse(aid, st, req, case_dict, law_context, cfg):
         w = _find_witness(st, req.get("target_id") or "")
         w["cooperate"] = clamp(w["cooperate"] + 20)
         w["fear"] = clamp(w["fear"] - 14)
-        speaker = {"name": w["name"], "role_zh": w["role_zh"], "persona": w["persona"], "speech_style": w["speech_style"]}
+        speaker = {"name": w["name"], "role_zh": short_role_zh(w, default="街坊"), "persona": w["persona"], "speech_style": w["speech_style"]}
         rep_key = f"tea_witness_talk|{w['id']}"
         repeat = rep_key in st["_used_repeat_keys"]
         st["_used_repeat_keys"].append(rep_key)
@@ -1639,11 +1820,13 @@ def move_room(state, room_id, case_dict, law_context, cfg=None):
 
 def _target_name_for(req, case_dict, st):
     tid = req.get("target_id") or ""
-    sname = _suspect_name(case_dict, tid) if tid else ""
-    if sname:
-        return sname
+    if not tid:
+        return ""
+    s = next((x for x in (case_dict.get("people") or {}).get("suspects") or [] if x.get("id") == tid), None)
+    if s:
+        return s.get("name") or ""
     w = next((w for w in st.get("witnesses") or [] if w["id"] == tid), None)
-    return w["name"] if w else ""
+    return (w.get("name") or "") if w else ""
 
 
 def step_recon(state, req, case_dict, law_context, cfg=None):
@@ -1753,10 +1936,11 @@ def step_recon(state, req, case_dict, law_context, cfg=None):
     # 盯梢期间追加一次简短盯梢附记
     for sid, sv in st["suspects_state"].items():
         if int(sv.get("surveilled") or 0) >= 2 and aid != "safe_surveil":
-            logs = sv.get("surveil_logs") or []
+            nm = _suspect_name(case_dict, sid) or "盯梢对象"
+            logs = sv.setdefault("surveil_logs", [])
             if len(logs) == 1:
-                logs.append(f"盯梢续报：暗桩见{s.get('name')}今日在外头绕了两条巷子，未察觉身后有人跟着。")
-            res["program_note"] += f"（暗桩盯梢中：{sid} 周边动静已续记。）"
+                logs.append(f"盯梢续报：暗桩见{nm}今日在外头绕了两条巷子，未察觉身后有人跟着。")
+            res["program_note"] = (res.get("program_note") or "") + f"（暗桩盯梢中：{nm} 周边动静已续记。）"
 
     tick_notes = _end_tick(st, case_dict, cfg)
     if tick_notes:

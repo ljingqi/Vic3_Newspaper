@@ -207,7 +207,7 @@ def init_court_state(state, case_dict, law_context, arrest_id, cfg=None):
 
     court = {
         "arrest_id": arrest_id, "defendant_name": defendant_name,
-        "defendant_role_zh": (accused or {}).get("role_body") or (accused or {}).get("job_zh") or "在押被告",
+        "defendant_role_zh": CR.short_role_zh(accused, default="在押被告"),
         "counsel_name": counsel_name, "prosecutor_name": prosecutor_name,
         "gentry_names": gentry_names, "elder_name": elder_name,
         "plaintiff_name": (st.get("witnesses") or [{}])[0].get("name") or "苦主",
@@ -304,7 +304,7 @@ def public_court_state(state, case_dict, law_context, cfg=None):
         defendant_stmts = [CR.public_statement(s) for s in state["suspects_state"][state["arrest_id"]].get("statements") or []][-8:]
 
     return {
-        "phase": "trial",
+        "phase": state.get("phase") or "trial",
         "turns_done": turns_done,
         "max_turns": mx,
         "base_turns": int(cfg.get("crime_court_turns", 12)),
@@ -314,7 +314,7 @@ def public_court_state(state, case_dict, law_context, cfg=None):
         "arrest_id": state.get("arrest_id") or "",
         "arrested_name": court.get("defendant_name") or "",
         "court_roster": {
-            "defendant": {"name": court.get("defendant_name") or "", "role_zh": court.get("defendant_role_zh") or "", "color": "ink"},
+            "defendant": {"name": court.get("defendant_name") or "", "role_zh": CR.short_role_zh(accused or {"role_zh": court.get("defendant_role_zh")}, name=court.get("defendant_name"), default="在押被告"), "color": "ink"},
             "defense": {"name": court.get("counsel_name") or "", "role_zh": "刑名讼师", "color": "teal"},
             "prosecutor": {"name": court.get("prosecutor_name") or "", "role_zh": "控方刑名幕友", "color": "crimson"},
             "plaintiff": {"name": court.get("plaintiff_name") or "", "role_zh": court.get("plaintiff_title") or "苦主", "color": "brown"},
@@ -628,7 +628,7 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
             speaker_role, speaker_name = "witness", wname
             local_txt = fact_txt if len(fact_txt) <= 85 else fact_txt[:83] + "……"
             replies = [{"speaker_role": "witness", "speaker_name": wname, "text": local_txt}]
-            facts = [f"证人{wname}身份：{w.get('job_zh') or w.get('role_zh') or '街坊'}", f"证人堂上陈述：{fact_txt}"]
+            facts = [f"证人{wname}身份：{CR.short_role_zh(w, default='街坊')}", f"证人堂上陈述：{fact_txt}"]
             program_note = f"证人{wname}上堂作证" + ("（重复传唤，证言增益有限）。" if repeat else "，证词已呈堂。")
             if nervous:
                 program_note += " 证人神色惊惶，证词分量略减。"
@@ -1191,14 +1191,24 @@ def _build_evaluation_v2(state, case_dict, accused, guilty, tier, chosen_sev,
     return out
 
 
+def _resolve_accused_arg(verdict_req, state):
+    """显式 unsolved/none 保持悬案；缺省/空值回退到已缉拿被告 arrest_id。"""
+    raw = verdict_req.get("accused_id")
+    if raw in ("unsolved", "none"):
+        return raw
+    if raw in (None, "", False):
+        return state.get("arrest_id") or "unsolved"
+    return raw
+
+
 def adjudicate_session(state, case_dict, law_context, verdict_req, cfg=None):
     cfg = cfg or {}
     verdict_req = dict(verdict_req or {})
     if state.get("phase") not in ("trial", "verdict") or not state.get("court"):
         return state, {"ok": False, "error": "尚未开庭，无法宣判"}
     vs = verdict_status(state, cfg)
-    raw_acc_arg = verdict_req.get("accused_id", state.get("arrest_id"))
-    is_unsolved_req = raw_acc_arg in ("unsolved", "none", "", None, False)
+    raw_acc_arg = _resolve_accused_arg(verdict_req, state)
+    is_unsolved_req = raw_acc_arg in ("unsolved", "none")
     if not vs["can_verdict"] and not is_unsolved_req and not verdict_req.get("_force_test"):
         return state, {"ok": False, "error": vs["lock_reason"]}
 
@@ -1211,8 +1221,8 @@ def adjudicate_session(state, case_dict, law_context, verdict_req, cfg=None):
     variant = CG._case_variant(case_dict)
     proof, proof_lawful = compute_proof(st, c, cfg)
 
-    accused_id = verdict_req.get("accused_id", st.get("arrest_id"))
-    if accused_id in ("unsolved", "none", "", False):
+    accused_id = _resolve_accused_arg(verdict_req, st)
+    if accused_id in ("unsolved", "none", "", None, False):
         accused_id = None
     accused = find_suspect(case_dict, accused_id) if accused_id else None
     if accused_id and not accused:
@@ -1239,6 +1249,7 @@ def adjudicate_session(state, case_dict, law_context, verdict_req, cfg=None):
         solve_tier = "unsolved"
         miscarriage = None
         sentence = "本案人犯未能缉拿到堂，悬案收束，卷宗存候续查。"
+        declared_sentence = "人犯在逃，本案以悬案收束。"
         final_sentence = sentence
         final_sentence_note = ""
         verdict_line = "判词：人犯在逃，本案暂以悬案归档，俟他日获犯另审。"
