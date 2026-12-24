@@ -18140,7 +18140,7 @@ def _pool_crime_case(melted, snap, ctx, rnd, country, cid, data,
 # 罪案互动侦审小游戏: 构建期卷宗包 (多案池, 支持同一年多次游玩且每次不同)
 # ---------------------------------------------------------------------------
 
-CRIME_GAME_BUNDLE_VERSION = 1
+CRIME_GAME_BUNDLE_VERSION = 2
 CRIME_GAME_DEFAULT_CASES = 5
 
 
@@ -18914,6 +18914,8 @@ def build_crime_case_bundle(melted, snap, ctx=None, country=None, cid=None,
             difficulty=difficulty, template_fallbacks=fallbacks,
         )
         if c_dict:
+            import crime_game as _CG
+            c_dict["law_context"] = _CG.build_law_context(snap, cfg=_cfg, case_dict=c_dict)
             used_variants.add(c_dict["case"].get("variant"))
             cases.append(c_dict)
     if not cases:
