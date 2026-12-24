@@ -606,6 +606,7 @@ body.theme-dark .view-newspaper .news-photo img{filter:grayscale(100%) sepia(14%
 <link rel="stylesheet" href="assets/movie_studio.css">
 <link rel="stylesheet" href="assets/constitution_view.css">
 <link rel="stylesheet" href="assets/anthology_view.css">
+<link rel="stylesheet" href="assets/crime_game.css">
 </head>
 <body>
 <div id="read-progress" aria-hidden="true"></div>
@@ -637,6 +638,7 @@ body.theme-dark .view-newspaper .news-photo img{filter:grayscale(100%) sepia(14%
 <script src="assets/movie_studio.js"></script>
 <script src="assets/constitution_view.js"></script>
 <script src="assets/anthology_view.js"></script>
+<script src="assets/crime_game.js"></script>
 <script>
 const ARTICLES = __ARTICLES__;
 const CHARTS = __CHARTS__;
@@ -644,6 +646,7 @@ const MAPS = __MAPS__;
 const CONSTITUTIONS = __CONSTITUTIONS__;
 const MOVIE_STUDIO = __MOVIE_STUDIO__;
 const ANTHOLOGY = __ANTHOLOGY__;
+const CRIME_GAME = __CRIME_GAME__;
 const kinds = ["封档总评", "报纸", "杂志", "宪法", "电影剧本", "合订本"];
 const TAB_LABELS = {"电影剧本": "电影梗概"};
 const tabsEl = document.getElementById("tabs");
@@ -1363,6 +1366,9 @@ function enhanceArticleLayout(paperEl, art) {
         introNodes.forEach(n => box.appendChild(n));
       }
     }
+    if (window.CrimeGame && typeof window.CrimeGame.mountCard === "function") {
+      window.CrimeGame.mountCard(paperEl, art.year);
+    }
   } else if (art.type === "报纸") {
     // 读者来信复古信笺框 & 广告古典双线报栏框
     const h2s = Array.from(paperEl.querySelectorAll("h2"));
@@ -1667,6 +1673,9 @@ yearSelect.addEventListener("change", () => {
 // 初始化剧本工坊与宪法专页引擎
 if (window.MovieStudio && MOVIE_STUDIO && MOVIE_STUDIO.catalog) {
   window.MovieStudio.init(MOVIE_STUDIO);
+}
+if (window.CrimeGame && CRIME_GAME) {
+  window.CrimeGame.init(CRIME_GAME);
 }
 if (window.ConstitutionView) {
   window.ConstitutionView.init(CONSTITUTIONS, {
@@ -1975,6 +1984,51 @@ def _collect_movie_studio_data(base_dir, folder):
         "catalog": catalog,
         "years": years_map,
         "scripts": scripts_map,
+    }
+
+
+def _collect_crime_game_data(base_dir, folder):
+    """汇总互动罪案侦审小游戏数据：各年已落盘的多案卷宗包（编译态）+ 已审结记录。"""
+    port = 18360
+    try:
+        with open(os.path.join(SCRIPT_DIR, "config.json"), encoding="utf-8") as f:
+            cfg = json.load(f)
+        port = int(cfg.get("movie_server_port") or 18360)
+    except Exception:
+        pass
+    data_dir = os.path.join(base_dir, "data")
+    years_map = {}
+    records_map = {}
+    if not os.path.isdir(data_dir):
+        return {"folder": folder, "server_port": port, "years": years_map, "records": records_map}
+    try:
+        import crime_game as CG
+    except Exception:
+        return {"folder": folder, "server_port": port, "years": years_map, "records": records_map}
+    for fn in sorted(os.listdir(data_dir)):
+        m = re.fullmatch(r"crime_case_(\d{4})\.json", fn)
+        if not m:
+            continue
+        yr = m.group(1)
+        try:
+            with open(os.path.join(data_dir, fn), encoding="utf-8") as f:
+                raw_b = json.load(f)
+            comp = CG.compile_bundle(raw_b)
+            if comp:
+                years_map[yr] = comp
+        except Exception:
+            continue
+        try:
+            recs = CG.load_game_records(base_dir, int(yr)).get("records") or {}
+            if recs:
+                records_map[yr] = recs
+        except Exception:
+            pass
+    return {
+        "folder": folder,
+        "server_port": port,
+        "years": years_map,
+        "records": records_map,
     }
 
 
@@ -3761,6 +3815,7 @@ def rebuild_session(journal_dir, folder):
         _write_history_json(base, charts)
         constitutions = _collect_constitution_data(base)
         movie_studio = _collect_movie_studio_data(base, folder)
+        crime_game = _collect_crime_game_data(base, folder)
         _copy_assets(base)
         # 社论疆域图: 逐篇报纸注入 map SVG + 收集悬浮数据
         entries, map_data = _inject_map_figures(base, entries)
@@ -3777,7 +3832,8 @@ def rebuild_session(journal_dir, folder):
                .replace("__CONSTITUTIONS__", json.dumps(constitutions, ensure_ascii=False).replace("</", "<\\/"))
                .replace("__MAPS__", json.dumps(map_data, ensure_ascii=False).replace("</", "<\\/"))
                .replace("__MOVIE_STUDIO__", json.dumps(movie_studio, ensure_ascii=False).replace("</", "<\\/"))
-               .replace("__ANTHOLOGY__", json.dumps(anthology, ensure_ascii=False).replace("</", "<\\/")))
+               .replace("__ANTHOLOGY__", json.dumps(anthology, ensure_ascii=False).replace("</", "<\\/"))
+               .replace("__CRIME_GAME__", json.dumps(crime_game, ensure_ascii=False).replace("</", "<\\/")))
         path = os.path.join(base, "index.html")
         tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
         try:
