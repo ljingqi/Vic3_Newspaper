@@ -109,7 +109,7 @@ ACTION_SPECS = [
      "desc": "把两件相关物证串成完整链条，提升证明强度。"},
     {"id": "ev_handwriting", "room_id": "room_evidence", "name": "笔迹纸墨比对",
      "cost_ap": 1, "funds": 0, "mandate": 0, "unrest": 0, "kind": "program",
-     "target_kind": "evidence_opt", "prereq": "handwriting", "unlock_label": "文书案 / 法医 / 档案科技",
+     "target_kind": "evidence_opt", "prereq": "handwriting", "unlock_label": "文书案 / 法医 / 文牍科技",
      "desc": "核对笔迹、印鉴与纸墨刀刻痕，揭破伪契与匿名揭帖来历。"},
     {"id": "ev_guard_seal", "room_id": "room_evidence", "name": "火漆封卷交叉押签",
      "cost_ap": 1, "funds": 4, "mandate": 0, "unrest": 0, "kind": "program",
@@ -332,7 +332,7 @@ def _prereq_met(spec, state, case_dict, law_context, cfg):
         return ok, "" if ok else "需先收集至少两件证物才能拼合链条"
     if p == "torture":
         ok = bool(pol.get("torture_allowed")) and "law_guaranteed_liberties" not in active
-        return ok, "" if ok else "现行保障自由法或刑律禁止刑讯取供"
+        return ok, "" if ok else "现行保障自由法或刑律约束下刑讯受限"
     if p == "tox_lab":
         ok = bool(ev.get("forensics")) or int(inst.get("institution_health_system") or 0) >= 2
         return ok, "" if ok else "需本地具备法医检验技术或卫生机构达 2 级"
@@ -342,7 +342,7 @@ def _prereq_met(spec, state, case_dict, law_context, cfg):
     if p == "handwriting":
         ok = variant in ("document", "political") or bool(ev.get("forensics")) or bool(
             {"central_archives", "tech_bureaucracy"} & techs)
-        return ok, "" if ok else "需文书或政治案型，或具备法医与档案类科技"
+        return ok, "" if ok else "需文书或政治案型，或具备法医与文牍类科技"
     if p == "sting":
         ok = has_secret_police(law_context, cfg) or len(evs) >= 1
         return ok, "" if ok else "需秘密警察背景支撑，或先掌握至少一件线索作饵"
@@ -351,7 +351,7 @@ def _prereq_met(spec, state, case_dict, law_context, cfg):
             if "law_guaranteed_liberties" in active and len(evs) < 2:
                 return False, "保障自由法下须先掌握至少两件实证方可查封印版"
             return True, ""
-        return False, "须政治或文书案型，或施行出版物审查、禁止异见法"
+        return False, "须政治或文书案型，或施行出版物审查、异见管制法"
     if p == "railway":
         ok = _has_waterway(case_dict)
         return ok, "" if ok else "本地尚无铁路车站或水路码头可查"
@@ -952,7 +952,7 @@ def _act_cells(aid, st, req, case_dict, law_context, cfg):
             mood_lbl = "顺着问话小心作答，留意堂上脸色"
             if slot["is_lie"] and open_lbl in ("缄默", "支吾"):
                 mood_lbl = "嘴硬撑着圆谎，眼神却有些闪躲"
-                local = ["我、我那会儿确实没离开过那处，您不能凭空疑心我。", claim[:36] + "……"]
+                local = ["我、我那会儿确实没离开过那处，凭空疑心可是要屈死小人的。", claim[:36] + "……"]
             elif open_lbl in ("松动", "畅所欲言"):
                 e = _new_evidence(st, "time" if topic in ("行踪", "当日见闻") else ("motive" if topic == "财货" else "network"),
                                   f"{s.get('name')}供述笔录", f"{s.get('name')}供称：{claim}", 1,
@@ -1018,7 +1018,7 @@ def _act_cells(aid, st, req, case_dict, law_context, cfg):
                     stm["exposed"] = True
             notes.append(f"证物「{ev_obj['label']}」与{s.get('name')}先前供述当堂对出冲突，其人已暴露第 {sst['contra']} 处矛盾。")
             facts.append(f"先前说「{matched_slot['claim_text'][:32]}」，如今被「{ev_obj['label']}」当场驳住，且案发时真正落脚处在{tr['actual_spot']}")
-            points.extend([f"被「{ev_obj['label'][:14]}」问住，不得不承认先前话里有假", f"声气发虚地往「{tr['actual_spot']}」或寻常小事上往回找补"])
+            points.extend([f"被「{ev_obj['label'][:14]}」问住，当堂认下先前话里有假", f"声气发虚地往「{tr['actual_spot']}」或寻常小事上往回找补"])
             local = ["（额头冒汗，手指绞着衣角）这、这签票……许是伙计记错了日子，我、我再想想那日去的到底是哪儿……",
                      "老爷饶恕，我确是去了那一趟，可我真没干那伤天害理的事啊！"]
             mood_lbl = "被证据戳中软肋，强作镇定却露了怯"
@@ -1369,20 +1369,20 @@ def _act_archive(aid, st, req, case_dict, law_context, cfg):
             e = _new_evidence(st, "identity", "户籍契据真名核对单",
                               f"调户籍婚书底册比对保甲连坐册：涉案人惯用名之外另有旧籍原名，籍贯与寄居年数均在册可查",
                               2, subject_id=sid or "", tag="registry_identity", reliability=90, refute_tags=["lie_timeline"])
-            facts.append("户籍黄册里查到了这人早年的旧名和真实籍贯，保甲册上也是同一个名字")
-            points.append("讲出黄册上的旧名与寄居年份")
-            local = ["老爷，黄册跟婚书底本都翻出来了，这人早年报过一个旧名，保甲册上一笔一笔记得清楚。"]
+            facts.append("户籍黄册里查到了这人早年的旧名和真实籍贯，保甲簿内也是同一个名字")
+            points.append("讲出黄册里的旧名与寄居年份")
+            local = ["老爷，黄册跟婚书底本都翻出来了，这人早年报过一个旧名，保甲簿里一笔一笔记得清楚。"]
         else:
             e = _new_evidence(st, "identity", f"{sname or '涉案人'}户籍身份核单",
                               f"户籍与契据底册核对：{sname or '涉案人'}籍贯、居址与保甲登记相符，未发现冒名顶籍情事",
                               1, subject_id=sid or "", tag="registry_clean", reliability=88)
             facts.append("查过户籍底册，姓名籍贯都对得上号，没有冒名顶替")
             points.append("回禀户籍干净，姓名籍贯与保甲册一致")
-            local = [f"回老爷，{sname or '这人'}的籍貫居址在保甲册上写得明明白白，画押花押也一样，身分是真的。"]
+            local = [f"回老爷，{sname or '这人'}的籍貫居址在保甲簿里写得明明白白，画押花押也一样，身分是真的。"]
         items.append(e)
         notes.append("调取户籍与契据底册完成身份核验并留单。")
     elif aid == "arc_bribe_clerk":
-        speaker = {"name": "告老书吏秦翁", "role_zh": "在县衙干了四十年的退休老书吏", "persona": "见过几代官的替换，眼里揉不得沙子，讲义气也贪杯", "speech_style": "眯眼抿酒、慢条斯理讲衙门旧规矩"}
+        speaker = {"name": "告老书吏秦翁", "role_zh": "在县衙干了四十年的退休老书吏", "persona": "见过几代官的替换，眼里容不下沙子，讲义气也贪杯", "speech_style": "眯眼抿酒、慢条斯理讲衙门旧规矩"}
         if trk in ("bribe_clerks", "destroy_ledger") and not st.get("archive_restored"):
             st["archive_restored"] = True
             e = _new_evidence(st, "time", "老书吏找回的原卷残页",
