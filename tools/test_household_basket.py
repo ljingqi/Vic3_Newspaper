@@ -28,14 +28,16 @@ FAIL = 0
 BOUND = {"谷物": 80, "肉类": 18, "鱼类": 30, "水果": 25, "加工食品": 45,
          "煤炭": 600, "木材": 3, "衣物": 3, "高档衣物": 2, "织物": 20,
          "家具": 2, "葡萄酒": 40, "烈酒": 12, "纸张": 120, "煤油": 25,
-         "烟草": 3, "咖啡": 3, "茶叶": 2, "瓷器": 3, "糖": 10}
+         "烟草": 3, "咖啡": 3, "茶叶": 2, "瓷器": 3, "糖": 10,
+         "电力": 450, "运力": 70}
 ZH = {"grain": "谷物", "food": "食品", "groceries": "加工食品", "meat": "肉类",
       "fish": "鱼类", "fruit": "水果", "coal": "煤炭", "wood": "木材",
       "fabric": "织物", "clothes": "衣物", "furniture": "家具", "sugar": "糖",
       "wine": "葡萄酒", "liquor": "烈酒", "coffee": "咖啡", "tea": "茶叶",
       "tobacco": "烟草", "opium": "鸦片", "paper": "纸张", "oil": "煤油",
       "porcelain": "瓷器", "glass": "玻璃", "luxury_clothes": "高档衣物",
-      "luxury_furniture": "高档家具", "services": "服务", "electricity": "电力"}
+      "luxury_furniture": "高档家具", "services": "服务", "electricity": "电力",
+      "transportation": "运力"}
 
 
 def check(name, got, want):
@@ -69,12 +71,22 @@ def main():
     coal = [journal._basket_sol_qty("coal", s, a32) for s in range(1, 21)]
     grain = [journal._basket_sol_qty("grain", s, a32) for s in range(1, 21)]
     clothes = [journal._basket_sol_qty("clothes", s, a32) for s in range(1, 21)]
+    elec = [journal._basket_sol_qty("electricity", s, a32) for s in range(1, 21)]
+    trans = [journal._basket_sol_qty("transportation", s, a32) for s in range(1, 21)]
     check("肉类随 SoL 单调不减",
           all(meat[i] <= meat[i + 1] + 1e-9 for i in range(19)), True)
     check("煤炭随 SoL 单调不减",
           all(coal[i] <= coal[i + 1] + 1e-9 for i in range(19)), True)
     check("成衣随 SoL 单调不减",
           all(clothes[i] <= clothes[i + 1] + 1e-9 for i in range(19)), True)
+    check("电力随 SoL 单调不减",
+          all(elec[i] <= elec[i + 1] + 1e-9 for i in range(19)), True)
+    check("SoL20 家庭月用电在 50~400 度",
+          50 <= elec[-1] <= 400, True)
+    check("运力随 SoL 单调不减",
+          all(trans[i] <= trans[i + 1] + 1e-9 for i in range(19)), True)
+    check("SoL20 家庭月运力在 10~60 车次",
+          10 <= trans[-1] <= 60, True)
     check("谷物自 SoL8 起随 SoL 递减",
           all(grain[i] >= grain[i + 1] - 1e-9 for i in range(7, 19)), True)
     check("最贫困者谷物低于温饱者 (缺粮)", grain[0] < grain[7], True)

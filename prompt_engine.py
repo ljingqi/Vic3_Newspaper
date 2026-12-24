@@ -420,10 +420,23 @@ def compose_epilogue_bio_brief(*, bio_mode, person, start, end, nodes):
     if "laws" in sources:
         threads.append("新法经由学堂课本、税单、工钱或堂区布告改变家里的日常")
 
-    # 聚合事件库真实命中的正向叙事重心：fired_events 是全部命中，nodes 只是可见节点子集。
-    # 约稿要覆盖全部命中，不能只取前 4 条，也不能因节点未收录就丢掉事件。
+    # 聚合最终入表节点的正向叙事重心：nodes 与约稿严格同源，避免把未入表事件塞进约稿引起脱节；
+    # 无 nodes 时回退 fired_events 兼容旧单测。
     fired = list(person.get("fired_events") or [])
-    cue_rows = list(fired) + [n for n in (nodes or []) if n.get("id") and n.get("id") not in {e.get("id") for e in fired}]
+    node_ids = {n.get("id") for n in (nodes or []) if n.get("id")}
+    if node_ids:
+        cue_rows = [n for n in (nodes or []) if n.get("brief_cue")]
+        # 若某入表节点合并了多条事件（event_ids），一并带出同表合并事件的线索
+        merged_ids = set()
+        for n in (nodes or []):
+            for eid in (n.get("event_ids") or []):
+                if eid:
+                    merged_ids.add(eid)
+        for e in fired:
+            if e.get("id") in merged_ids and e.get("id") not in node_ids:
+                cue_rows.append(e)
+    else:
+        cue_rows = list(fired) + [n for n in (nodes or []) if n.get("id") and n.get("id") not in {e.get("id") for e in fired}]
     scored_cues = []
     seen_chains = {}
     for n in cue_rows:
@@ -474,23 +487,40 @@ def compose_epilogue_bio_brief(*, bio_mode, person, start, end, nodes):
             legal_bits.append("按事件记载写本人获释、奴籍除名")
         if "serf_emancipated" in kinds:
             legal_bits.append("按事件记载写本人农奴解放")
+        sby_all = person.get("state_by_year") or {}
+        wl_chain = []
+        for yk in sorted(sby_all):
+            if yk > end_y:
+                break
+            wlk = (sby_all[yk] or {}).get("women_law")
+            if wlk and (not wl_chain or wl_chain[-1][1] != wlk):
+                wl_chain.append((yk, wlk))
         wl = bst.get("women_law") or person.get("women_law") or ""
         wp = LS.women_profile(wl) if wl else {}
-        if wp and (person.get("gender") == "female"):
-            gk = bst.get("guardian_kind") or "self"
-            gl = {"self": "本人", "father": "父亲", "mother": "母亲", "husband": "丈夫",
-                  "adult_son": "成年子女", "owner": "主家", "lord": "领主"}.get(gk, "家中长辈")
-            legal_bits.append(f"妇女法为《{wp.get('name')}》，监护依{gl}")
-        caps0 = bst.get("capabilities") or person.get("initial_capabilities") or {}
-        if caps0:
-            if not caps0.get("wage_work") and not caps0.get("property"):
+        if person.get("gender") == "female":
+            if len(wl_chain) > 1:
+                wl_steps = " → ".join(
+                    f"{yk}年《{(LS.women_profile(wk) or {}).get('name') or wk}》"
+                    for yk, wk in wl_chain
+                )
+                legal_bits.append(f"妇女法随时代演进：{wl_steps}，各阶段按当年法权书写她的持家、置产、受雇与参政变化")
+            elif wp:
+                gk = bst.get("guardian_kind") or "self"
+                gl = {"self": "本人", "father": "父亲", "mother": "母亲", "husband": "丈夫",
+                      "adult_son": "成年子女", "owner": "主家", "lord": "领主"}.get(gk, "家中长辈")
+                legal_bits.append(f"妇女法为《{wp.get('name')}》，监护依{gl}")
+        caps_ref = (est.get("capabilities") if est else None) or bst.get("capabilities") or person.get("initial_capabilities") or {}
+        if caps_ref:
+            if not caps_ref.get("wage_work") and not caps_ref.get("property"):
                 legal_bits.append("按当年法权，她以家庭农活和家务为主，日常经济安排依父亲与家庭")
-            elif not caps0.get("wage_work"):
+            elif not caps_ref.get("wage_work"):
                 legal_bits.append("按当年法权，她可置产、立约、理财并帮家庭农活，受雇领薪与独立迁徙依妇女法尚待开放")
-            elif not caps0.get("independent_move"):
+            elif not caps_ref.get("independent_move"):
                 legal_bits.append("按当年法权，她可受雇领薪、置产立约，独立迁徙与公职依妇女法尚待开放")
-            elif not caps0.get("vote"):
+            elif not caps_ref.get("vote"):
                 legal_bits.append("按当年法权，她可受雇领薪、置产立约与独立迁徙，投票与公职依妇女法尚待开放")
+            else:
+                legal_bits.append(f"至 {end_y} 年她已享有完整民事与选举权利，可独立置产、立约、受雇与参与公共投票")
         if est:
             sav = float(est.get("savings_mhc") or 0.0)
             pos = int(est.get("years_positive_saving") or 0)
@@ -502,7 +532,7 @@ def compose_epilogue_bio_brief(*, bio_mode, person, start, end, nodes):
                 home_bits += f"，仆役 {int(est.get('servant_count'))} 人"
             if int(est.get("livestock") or 0) > 0:
                 home_bits += f"，自养马匹 {int(est.get('livestock'))} 头"
-            home_bits += "，出行按步行、便船或乡邻牛车等寻常方式安排"
+            home_bits += "，居所器用与出行方式顺着各年衣食住行节点所记的市政、电灯、电车或铁路条件自然演进"
             legal_bits.append(
                 f"据家中账本，至 {end_y} 年可支配储蓄约 {sav:.1f} 个月家庭消费、正结余年份 {pos} 年；"
                 + home_bits)
@@ -624,7 +654,7 @@ def extract_newspaper_signals(
     iv_tight_budget = (
         ("家计余量：" in facts)
         or ("收支缺口" in facts and (not isinstance(iv_sol, (int, float)) or iv_sol < 15))
-        or ("恩格尔系数：约" in facts and isinstance(iv_sol, (int, float)) and iv_sol < 15)
+        or ("恩格尔系数" in facts and isinstance(iv_sol, (int, float)) and iv_sol < 15)
     )
     iv_price_squeeze = "采买痛点：" in facts
     iv_cushion = "家底与退路：" in facts

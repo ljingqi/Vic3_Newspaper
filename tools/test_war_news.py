@@ -674,6 +674,87 @@ def main():
           journal._goal_realized_status(g_bool_id, zulu_cur_37, zulu_hist_36[0], 484),
           None)
 
+    # ---- 政权更迭 (regime_change) 战争目的追踪 ----
+    rc_w = {
+        "id": "33554479", "start_date": "1900.5.13", "peace_date": None,
+        "ended": True, "player_involved": True,
+        "dp_initiator": 16777748, "dp_target": 5,
+        "participants": [
+            {"id": 16777748, "definition": "DAI", "name": "大南", "side": "initiator", "primary": True},
+            {"id": 5, "definition": "FRA", "name": "法兰西王国", "side": "target", "primary": True},
+        ],
+    }
+    rc_goals = [{
+        "war": 33554479, "holder": 16777748, "holder_zh": "大南",
+        "target": 5, "target_zh": "法兰西王国", "type": "regime_change",
+        "status": "active", "nl": "大南要求法兰西王国发生政权更迭",
+    }]
+    rc_prev = {
+        "year": 1901, "wars": [{"id": "33554479", "ended": False}],
+        "country_names": {"16777748": "大南", "5": "法兰西王国"},
+        "country_govts": {"16777748": "gov_council_republic", "5": "gov_fra_constitutional_monarchy_legitimist"},
+        "war_goals": rc_goals,
+    }
+    rc_cur_ok = {
+        "year": 1902, "player_country_id": 16777748,
+        "country_names": {"16777748": "大南", "5": "法兰西公社"},
+        "country_govts": {"16777748": "gov_council_republic", "5": "gov_council_republic"},
+    }
+    rc_oc = journal._infer_ended_war_outcome(rc_w, rc_goals, rc_cur_ok, [rc_prev])
+    check("政权更迭跨年政体变化判发起方获胜", rc_oc["winner_side"], "initiator")
+    check("政权更迭记录成果", rc_oc["init_achieved"], ["大南要求法兰西王国发生政权更迭"])
+    # 引擎 forced_regime_change 修正器 (同政体键亦能判定)
+    rc_cur_mod = {
+        "year": 1902, "player_country_id": 16777748,
+        "country_names": {"16777748": "大南", "5": "法兰西王国"},
+        "country_govts": {"16777748": "gov_council_republic", "5": "gov_fra_constitutional_monarchy_legitimist"},
+        "country_regime_changes": {"5": "1901.8.12.12"},
+    }
+    check("政权更迭 forced_regime_change 修正器判已实现",
+          journal._goal_realized_status(rc_goals[0], rc_cur_mod, rc_prev, 16777748, war_start_date="1900.5.13"),
+          "enforced_at_peace")
+    # 政体未变且无修正器时不得误判
+    rc_cur_same = {
+        "year": 1902, "player_country_id": 16777748,
+        "country_names": {"16777748": "大南", "5": "法兰西王国"},
+        "country_govts": {"16777748": "gov_council_republic", "5": "gov_fra_constitutional_monarchy_legitimist"},
+    }
+    rc_oc_same = journal._infer_ended_war_outcome(rc_w, rc_goals, rc_cur_same, [rc_prev])
+    check("政权更迭未变政体时不误判获胜", rc_oc_same["winner_side"], "undecided")
+
+    # ---- 杂志战争排除运输船/补给船海战 (raid_supply + army 编成 + 补给船名录) ----
+    import magazine as _mag
+    sample_m = {
+        "formations": [
+            {"id": 318767571, "type": "army", "name": "东非工人旅"},
+            {"id": 218104321, "type": "fleet", "name": "越南红海军"},
+            {"id": 156, "type": "fleet", "name": "北美舰队"},
+        ],
+        "ships": [
+            {"id": "1", "fleet": 218104321, "type": "ship_type_modern_ironclad", "type_zh": "现代铁甲舰"},
+            {"id": "2", "fleet": 156, "type": "ship_type_supply_ship", "type_zh": "补给船"},
+            {"id": "3", "fleet": 156, "type": "ship_type_troop_ship", "type_zh": "铁甲运兵船"},
+        ],
+        "battles": [
+            {"id": "b1", "type": "raid_supply", "naval": True,
+             "attacker": {"formation": 156, "commander": "赫特"},
+             "defender": {"formation": 318767571, "commander": None}},
+            {"id": "b2", "type": "naval_battle", "naval": True,
+             "attacker": {"formation": 218104321, "commander": "彊陈"},
+             "defender": {"formation": 318767571, "commander": None}},
+            {"id": "b3", "type": "naval_battle", "naval": True,
+             "attacker": {"formation": 218104321, "commander": "彊陈"},
+             "defender": {"formation": 999, "commander": "敌将"}},
+            {"id": "b4", "type": "land", "naval": False,
+             "attacker": {"formation": 318767571, "commander": "陆将"},
+             "defender": {"formation": 888, "commander": "敌陆将"}},
+        ],
+    }
+    cb_ids = [b["id"] for b in _mag._combat_battles(sample_m)]
+    check("杂志战役排除 raid_supply 与陆军渡海编成海战", cb_ids, ["b3", "b4"])
+    cs_ids = [s["id"] for s in _mag._combat_ships(sample_m)]
+    check("杂志舰船排除补给船与运兵船", cs_ids, ["1"])
+
     print(f"\n结果: {PASS} 通过, {FAIL} 失败")
     return 1 if FAIL else 0
 

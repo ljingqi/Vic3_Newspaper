@@ -456,6 +456,72 @@ BATTLE_TYPE_ZH = {
     "battle": "战役",
 }
 
+_TRANSPORT_SHIP_TYPES = frozenset((
+    "ship_type_supply_ship",
+    "ship_type_troop_ship",
+    "ship_type_early_troop_ship",
+))
+_TRANSPORT_SHIP_ZH = frozenset((
+    "补给船", "铁甲运兵船", "早期运兵船", "运兵船", "运输船",
+))
+
+
+def _combat_ships(m):
+    """过滤舰船列表，排除补给船与运兵船等运输船只。"""
+    out = []
+    for s in ((m or {}).get("ships") or []):
+        if not isinstance(s, dict):
+            continue
+        if s.get("type") in _TRANSPORT_SHIP_TYPES or s.get("type_zh") in _TRANSPORT_SHIP_ZH:
+            continue
+        out.append(s)
+    return out
+
+
+def _combat_battles(m):
+    """过滤战役列表，排除袭扰补给 (raid_supply) 与运输/补给船参与的海战（兼容存量 magazine_*.json）。"""
+    raw_battles = (m or {}).get("battles") or []
+    if not raw_battles:
+        return []
+    army_fids = {
+        str(f.get("id")) for f in ((m or {}).get("formations") or [])
+        if isinstance(f, dict) and f.get("type") == "army" and f.get("id") is not None
+    }
+    fleet_roles = {}
+    for s in ((m or {}).get("ships") or []):
+        if not isinstance(s, dict) or s.get("fleet") is None:
+            continue
+        fl = str(s.get("fleet"))
+        hc, ht = fleet_roles.get(fl, (False, False))
+        if s.get("type") in _TRANSPORT_SHIP_TYPES or s.get("type_zh") in _TRANSPORT_SHIP_ZH:
+            ht = True
+        else:
+            hc = True
+        fleet_roles[fl] = (hc, ht)
+    out = []
+    for b in raw_battles:
+        if not isinstance(b, dict):
+            continue
+        if b.get("type") == "raid_supply":
+            continue
+        if b.get("naval"):
+            skip = False
+            for side in ("attacker", "defender"):
+                sd = b.get(side) or {}
+                fid = sd.get("formation")
+                if fid is not None and str(fid) in army_fids:
+                    skip = True
+                    break
+                if fid is not None and str(fid) in fleet_roles:
+                    hc, ht = fleet_roles[str(fid)]
+                    if ht and (not hc or sd.get("commander") is None):
+                        skip = True
+                        break
+            if skip:
+                continue
+        out.append(b)
+    return out
+
 BATTLE_STATUS_ZH = {
     "attacker_victory": "攻方获胜",
     "defender_victory": "守方获胜",
@@ -909,7 +975,7 @@ def _fmt_pop(p, active_laws=None):
 
 
 def _facts_front(m, data):
-    battles = m.get("battles") or []
+    battles = _combat_battles(m)
     wars = m.get("player_wars") or []
     goals = m.get("war_goals") or []
     if not battles and not wars:
@@ -1061,7 +1127,7 @@ def _pick_representative_units(uu, limit=2):
 def _facts_soldier(m, data, peacetime=False):
     soldiers = m.get("soldiers") or []
     civilians = m.get("civilians") or []
-    battles = m.get("battles") or []
+    battles = _combat_battles(m)
     lines = []
     if peacetime:
         lines.append("当前我国无战事记录。")
@@ -1118,7 +1184,7 @@ def _facts_soldier(m, data, peacetime=False):
                             soldier=True)
     if blk:
         lines.append(blk)
-    battles = m.get("battles") or []
+    battles = _combat_battles(m)
     if not peacetime and battles:
         b = battles[0]
         atk, dfd = b.get("attacker") or {}, b.get("defender") or {}
@@ -1175,7 +1241,7 @@ def _facts_soldier(m, data, peacetime=False):
                     lines.append(f"我方内战对象：{opp_str}。")
                 else:
                     lines.append(f"我方战争对象：{opp_str}。")
-    ships = m.get("ships") or []
+    ships = _combat_ships(m)
     if (not peacetime and battles
             and battles[0].get("naval") and ships):
         cid_name = {}
@@ -1339,7 +1405,7 @@ def _facts_aftermath(m, data):
                 w_eff, journal._save_version_at_least(data, 1, 15))
             if sup:
                 lines.append("- 战争支持：" + "；".join(sup) + "。")
-    battles = m.get("battles") or []
+    battles = _combat_battles(m)
     if battles:
         for b in battles[:2]:
             atk, dfd = b.get("attacker") or {}, b.get("defender") or {}
@@ -1805,7 +1871,7 @@ def _voice(data):
 def _intro_framework(data):
     """导言用「本期大势提要」: 把杂志数据里的大势事实压缩成几行。"""
     m = data.get("magazine") or {}
-    battles = m.get("battles") or []
+    battles = _combat_battles(m)
     wars = m.get("player_wars") or []
     lines = []
     if battles:
@@ -1958,7 +2024,7 @@ def _lead_bridge_digest(lead_text, article, data):
     elif akey == "war_family":
         at_war = m.get("player_at_war")
         if at_war:
-            bts = m.get("battles") or []
+            bts = _combat_battles(m)
             if bts and isinstance(bts[0], dict):
                 b0 = bts[0]
                 loc = b0.get("state") or b0.get("province") or ""

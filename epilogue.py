@@ -2993,23 +2993,37 @@ def _peer_synth_goods(sol, tech_keys):
             {"key": "fabric", "name": "布料", "weight": 4.0},
         ]
 
+    def _ae_row(ak):
+        if ak in per_ae:
+            return per_ae[ak] or {}
+        try:
+            fk = float(ak)
+            if fk in per_ae:
+                return per_ae[fk] or {}
+            ik = str(int(fk))
+            if ik in per_ae:
+                return per_ae[ik] or {}
+        except (TypeError, ValueError):
+            pass
+        return per_ae.get(str(ak)) or {}
+
     s = float(sol if isinstance(sol, (int, float)) else 8.0)
     lo_a, hi_a = anchors[0], anchors[-1]
     if s <= lo_a:
-        w_lo, w_hi, k_lo, k_hi = 1.0, 0.0, str(lo_a), str(lo_a)
+        w_lo, w_hi, k_lo, k_hi = 1.0, 0.0, lo_a, lo_a
     elif s >= hi_a:
-        w_lo, w_hi, k_lo, k_hi = 0.0, 1.0, str(hi_a), str(hi_a)
+        w_lo, w_hi, k_lo, k_hi = 0.0, 1.0, hi_a, hi_a
     else:
-        k_lo, k_hi = str(lo_a), str(hi_a)
+        k_lo, k_hi = lo_a, hi_a
         w_lo, w_hi = 1.0, 0.0
         for a, b in zip(anchors, anchors[1:]):
             if a <= s <= b:
                 t = (s - a) / float(b - a)
-                w_lo, w_hi, k_lo, k_hi = 1.0 - t, t, str(a), str(b)
+                w_lo, w_hi, k_lo, k_hi = 1.0 - t, t, a, b
                 break
 
-    b_lo = per_ae.get(k_lo) or {}
-    b_hi = per_ae.get(k_hi) or {}
+    b_lo = _ae_row(k_lo)
+    b_hi = _ae_row(k_hi)
     tks = set(tech_keys or ())
     out = []
     for k in set(b_lo) | set(b_hi):
@@ -3071,29 +3085,56 @@ def _peer_living_at(camp, person, year, state_override=None):
         m = re.match(r"^-\s*(衣着|灶火|饭食|居所|出行)：(.+)$", ln.strip())
         if m:
             parsed[m.group(1)] = m.group(2).rstrip("。")
-    # 居住/出行事实门控：状态机未给自有庭院 + 仆役，就不能沿用高 SoL 风味里的宅邸/仆役/马。
-    # 只有 home_tenure=="owned_courtyard" 且 servant_count>=1 才保留原高 SoL 居所；出行只在
-    # 自有宅院/小店且确有牲畜时才保留“骑马/坐车”风味，否则写成与住居相符的实际出行。
+    # 居住/出行事实门控：状态机未给自有庭院 + 仆役，就不能沿用高 SoL 风味里的宅邸/仆役/马；
+    # 但同时按当年真实科技与州级基建（电灯、铁路、有轨电车）保留普通居民可享有的时代进步，
+    # 不把 20 世纪初的城镇日常重新锁回 1836 年的旧屋与牛车。
     if st and ("home_tenure" in st or "legal_status" in st):
         ht = st.get("home_tenure") or "kin"
         has_courtyard = (ht == "owned_courtyard" and int(st.get("servant_count") or 0) >= 1)
         has_own_ride = (ht in ("owned_courtyard", "owned_small") and int(st.get("livestock") or 0) >= 1)
+        tks = set(tech_keys or ())
+        has_tram = bool(sf.get("tram")) or bool(f.get("has_tram"))
+        has_rail = bool(sf.get("rail_key")) or ("railways" in tks) or ("electric_railway" in tks)
+        has_elec = ("electrical_generation" in tks)
         if not has_courtyard:
-            home_txt = {
-                "kin": "与父母同住旧家屋",
-                "spouse_family": "随夫家住进夫家屋舍",
-                "rented": "租住城郊一间窄屋",
-                "employer": "寄住雇主家偏房",
-                "owned_small": "守着自家小铺后屋",
-                "owned_courtyard": "住在自家庭院",
-            }.get(ht, "与家人同住旧屋")
+            if tier_b >= 4 and has_elec:
+                home_txt = {
+                    "kin": "与父母同住整修过的砖瓦家屋，屋内通了电灯",
+                    "spouse_family": "随夫家住进整修一新的砖木屋舍，夜里亮起电灯",
+                    "rented": "租住城区砖砌楼房一间，夜里点着电灯",
+                    "employer": "寄住雇主铺后的砖屋偏房，屋内通了电灯",
+                    "owned_small": "守着自家通了电灯的小铺后屋",
+                    "owned_courtyard": "住在自家通了电灯的砖瓦庭院",
+                }.get(ht, "与家人同住整洁的砖瓦民居，夜里点着电灯")
+            elif tier_b >= 3 and (has_rail or has_tram):
+                home_txt = {
+                    "kin": "与父母同住翻修过的家屋",
+                    "spouse_family": "随夫家住进翻修过的砖木屋舍",
+                    "rented": "租住城区一间整洁出租屋",
+                    "employer": "寄住雇主家偏房",
+                    "owned_small": "守着自家小铺后屋",
+                    "owned_courtyard": "住在自家砖瓦庭院",
+                }.get(ht, "与家人同住翻修过的砖木民居")
+            else:
+                home_txt = {
+                    "kin": "与父母同住旧家屋",
+                    "spouse_family": "随夫家住进夫家屋舍",
+                    "rented": "租住城郊一间窄屋",
+                    "employer": "寄住雇主家偏房",
+                    "owned_small": "守着自家小铺后屋",
+                    "owned_courtyard": "住在自家庭院",
+                }.get(ht, "与家人同住旧屋")
             place = st.get("place") or rn or ""
             parsed["居所"] = (f"{home_txt}，在{place}" if place else home_txt)
         if not has_own_ride:
-            if st.get("place_kind") == "colony":
+            if st.get("place_kind") == "colony" and not (has_rail or has_tram):
                 parsed["出行"] = "出入靠双脚，远路搭移民车队或便船"
-            elif (f.get("has_tram") and tier_b >= 3):
-                parsed["出行"] = "近路步行，远路搭电车或公共马车"
+            elif has_tram and has_rail and tier_b >= 3:
+                parsed["出行"] = "城内乘有轨电车或步行，远行买票坐火车"
+            elif has_tram and tier_b >= 2:
+                parsed["出行"] = "近路步行，城内搭有轨电车或公共马车"
+            elif has_rail and tier_b >= 2:
+                parsed["出行"] = "近处步行，远路乘火车或轮船"
             else:
                 parsed["出行"] = "近处步行，远路搭渡船或乡邻的牛车"
     return parsed
@@ -3712,8 +3753,8 @@ def bio_person_block(camp, person, bio_mode=None):
     }
     wl0 = birth_st.get("women_law") or person.get("women_law") or LS.women_law_key(
         set((camp["facts"].get(person["birth_year"]) or {}).get("laws") or ()))
-    work_status = birth_st.get("work_status") or "child"
-    home_tenure = birth_st.get("home_tenure") or "kin"
+    work_status = final_st.get("work_status") or birth_st.get("work_status") or "child"
+    home_tenure = final_st.get("home_tenure") or birth_st.get("home_tenure") or "kin"
     birth_life = _peer_living_at(camp, person, person["birth_year"])
     end_life = _peer_living_at(camp, person, end_ref_y)
     birth_desc = _peer_life_summary(birth_life, ("衣着", "饭食", "居所", "出行"), max_items=3)
@@ -3760,9 +3801,20 @@ def bio_person_block(camp, person, bio_mode=None):
         f"全家 {person['children_count']} 个孩子；家庭识字率 {_pct_text(person['literacy'], 2)}；"
         f"出身家境{birth_band}（{t_start}）；恩格尔系数 {person['engel'] or '—'}",
     ]
-    # 法权、妇女法、账本、住居、工作状态：全部取自状态机逐年事实，不再由 tier 反推宅邸/仆役/马。
+    # 法权、妇女法、账本、住居、工作状态：全部取自状态机逐年事实，并体现全生命周期的法权演进。
     wp0 = LS.women_profile(wl0) or {}
-    g_kind = birth_st.get("guardian_kind") or "self"
+    sby_all = person.get("state_by_year") or {}
+    wl_chain = []
+    for y_k in sorted(sby_all):
+        if y_k > end_ref_y:
+            break
+        wlk = (sby_all[y_k] or {}).get("women_law")
+        if wlk and (not wl_chain or wl_chain[-1][1] != wlk):
+            wl_chain.append((y_k, wlk))
+    wl_end = (wl_chain[-1][1] if wl_chain else wl0)
+    wp_end = LS.women_profile(wl_end) or wp0
+    g_kind0 = birth_st.get("guardian_kind") or "self"
+    g_kind_end = final_st.get("guardian_kind") or g_kind0
     cap_labels = {
         "property": "以自己名义置产", "contract": "立约", "wage_work": "受雇领薪",
         "field_work": "下田", "family_field_work": "帮家庭农活", "vote": "投票",
@@ -3770,13 +3822,32 @@ def bio_person_block(camp, person, bio_mode=None):
         "finance": "借贷理财",
     }
     caps0 = birth_st.get("capabilities") or person.get("initial_capabilities") or {}
-    allowed_caps = [zh for k, zh in cap_labels.items() if caps0.get(k)]
-    cap_txt = "、".join(allowed_caps) if allowed_caps else "无独立置产、立约、领薪或迁徙能力"
+    caps_end = final_st.get("capabilities") or person.get("final_capabilities") or caps0
+    allowed_caps0 = [zh for k, zh in cap_labels.items() if caps0.get(k)]
+    allowed_caps_end = [zh for k, zh in cap_labels.items() if caps_end.get(k)]
+    cap_txt0 = "、".join(allowed_caps0) if allowed_caps0 else "无独立置产、立约、领薪或迁徙能力"
+    cap_txt_end = "、".join(allowed_caps_end) if allowed_caps_end else "无独立置产、立约、领薪或迁徙能力"
+    if len(wl_chain) > 1:
+        wl_desc = " → ".join(
+            f"{yk}年{(LS.women_profile(wk) or {}).get('name') or wk}"
+            for yk, wk in wl_chain
+        )
+        women_bit = (
+            f"妇女法演进：{wl_desc}；"
+            f"早年监护：{PEV._guardian_label({'guardian_kind': g_kind0, 'enslaved_mode': ident0.get('enslaved_mode')}) if g_kind0 != 'self' else '本人'}（可行使：{cap_txt0}）；"
+            f"至{end_ref_y}年监护：{PEV._guardian_label({'guardian_kind': g_kind_end, 'enslaved_mode': final_st.get('enslaved_mode')}) if g_kind_end != 'self' else '本人'}（可行使：{cap_txt_end}）"
+        )
+    else:
+        women_bit = (
+            f"妇女法：{wp0.get('name') or wl0}；"
+            f"监护：{PEV._guardian_label({'guardian_kind': g_kind0, 'enslaved_mode': ident0.get('enslaved_mode')}) if g_kind0 != 'self' else '本人'}；"
+            f"可行使：{cap_txt0}"
+        )
     legal_bits = [
         f"法权身份：{LS.status_label(ident0.get('legal_status') or 'free')}"
         + (f"（父亲为在册债奴；家中债契在身，本人不具奴籍）"
            if ident0.get("parent_enslaved_mode") == "debt" and ident0.get("legal_status") == "free" else ""),
-        f"妇女法：{wp0.get('name') or wl0}；监护：{PEV._guardian_label({'guardian_kind': g_kind, 'enslaved_mode': ident0.get('enslaved_mode')}) if g_kind != 'self' else '本人'}；可行使：{cap_txt}",
+        women_bit,
     ]
     # 法权转换（只写状态机真实发生的事件）
     trans_bits = []
@@ -3813,12 +3884,19 @@ def bio_person_block(camp, person, bio_mode=None):
         assets_bits.append(f"自养马匹 {int(final_st.get('livestock'))} 头")
     lines.append("生计与账本：" + "；".join(assets_bits))
     if final_st:
+        _ws_zh = {
+            "child": "幼年", "bonded": "债役/奴役", "family": "持家务农",
+            "wage": "受雇领薪", "self_employed": "自营谋生", "unemployed": "待业",
+        }.get(final_st.get("work_status") or "", final_st.get("work_status") or "—")
         lines.append(f"年末状态：{end_ref_y}年在{final_st.get('place') or person['place']}，"
                      f"身份{final_st.get('role') or person['father_job']}，"
-                     f"工作状态{final_st.get('work_status') or '—'}，"
+                     f"生计方式{_ws_zh}，"
                      f"法权{LS.status_label(final_st.get('legal_status') or 'free')}")
     if birth_desc:
         lines.append(f"早年衣食住行：{birth_desc}")
+    end_desc = _peer_life_summary(end_life, ("衣着", "灶火", "饭食", "居所", "出行"), max_items=4)
+    if end_desc and end_desc != birth_desc:
+        lines.append(f"晚年衣食住行（{end_ref_y}年）：{end_desc}")
     lines += [
         traj_line,
         f"族裔：{person['culture']}（{camp['start']} 年占全国人口 {person['culture_pct']:.1f}%）{cit_tail}",

@@ -30,7 +30,7 @@
     "furniture": 1.8, "luxury_furniture": 1.8, "fine_art": 1.5,
     "sugar": 9.0, "wine": 36.0, "liquor": 10.0, "coffee": 2.6, "tea": 1.6,
     "tobacco": 2.6, "opium": 0.18, "paper": 110.0, "glass": 4.5,
-    "porcelain": 2.6, "services": 20.0, "transportation": 8.0
+    "porcelain": 2.6, "services": 20.0, "transportation": 60.0
   },
   "anchors": [4, 8, 12, 16, 20],
   "per_ae_month": {
@@ -43,7 +43,7 @@
       "sugar": 0.05, "wine": 0.10, "liquor": 0.15,
       "coffee": 0.005, "tea": 0.005, "tobacco": 0.01, "opium": 0.001,
       "paper": 0.5, "glass": 0.01, "porcelain": 0.005,
-      "services": 0.02, "transportation": 0.003, "electricity": 0.0,
+      "services": 0.02, "transportation": 0.05, "electricity": 0.0,
       "fine_art": 0.0
     },
     "8": {
@@ -55,7 +55,7 @@
       "sugar": 0.15, "wine": 0.40, "liquor": 0.30,
       "coffee": 0.015, "tea": 0.012, "tobacco": 0.03, "opium": 0.003,
       "paper": 1.5, "glass": 0.03, "porcelain": 0.012,
-      "services": 0.05, "transportation": 0.008, "electricity": 0.01,
+      "services": 0.05, "transportation": 0.5, "electricity": 2.0,
       "fine_art": 0.0005
     },
     "12": {
@@ -67,7 +67,7 @@
       "sugar": 0.35, "wine": 0.90, "liquor": 0.50,
       "coffee": 0.035, "tea": 0.030, "tobacco": 0.06, "opium": 0.006,
       "paper": 3.5, "glass": 0.08, "porcelain": 0.03,
-      "services": 0.10, "transportation": 0.02, "electricity": 0.05,
+      "services": 0.10, "transportation": 2.0, "electricity": 8.0,
       "fine_art": 0.002
     },
     "16": {
@@ -79,7 +79,7 @@
       "sugar": 0.70, "wine": 1.80, "liquor": 0.80,
       "coffee": 0.070, "tea": 0.060, "tobacco": 0.10, "opium": 0.010,
       "paper": 8.0, "glass": 0.18, "porcelain": 0.07,
-      "services": 0.25, "transportation": 0.05, "electricity": 0.20,
+      "services": 0.25, "transportation": 5.0, "electricity": 22.0,
       "fine_art": 0.006
     },
     "20": {
@@ -91,7 +91,7 @@
       "sugar": 1.10, "wine": 3.00, "liquor": 1.20,
       "coffee": 0.120, "tea": 0.100, "tobacco": 0.15, "opium": 0.015,
       "paper": 16.0, "glass": 0.35, "porcelain": 0.20,
-      "services": 0.45, "transportation": 0.10, "electricity": 0.60,
+      "services": 0.45, "transportation": 10.0, "electricity": 48.0,
       "fine_art": 0.015
     }
   }

@@ -2831,13 +2831,73 @@ def _country_name_ids(d):
     return out
 
 
-def _goal_realized_status(g, data, prev_data, player_id):
+_SNAP_GOVTS_CACHE = {}
+_REGIME_TITLE_MARKERS = (
+    "人民公社", "公社", "共和国", "王国", "帝国", "君主国", "公国",
+    "大公国", "苏丹国", "酋长国", "汗国", "军政府", "联邦", "合众国",
+)
+
+
+def _country_govts_of(d):
+    """提取快照/raw 中的 country_govts {str(cid): gov_key}。
+    若存量 raw_<年>.json 未透传 country_govts, 惰性回读同目录 snapshot_<年>.json 兼容。"""
+    if not isinstance(d, dict):
+        return {}
+    cg = d.get("country_govts")
+    if isinstance(cg, dict) and cg:
+        return {str(k): v for k, v in cg.items() if v}
+    out_dir = d.get("output_dir")
+    yr = d.get("year")
+    if out_dir and yr:
+        cache_key = (str(out_dir), int(yr))
+        if cache_key not in _SNAP_GOVTS_CACHE:
+            cand_dirs = [str(out_dir)]
+            if not os.path.isabs(str(out_dir)):
+                try:
+                    jdir = load_config().get("journal_dir") or os.path.join(SCRIPT_DIR, "output")
+                except Exception:
+                    jdir = os.path.join(SCRIPT_DIR, "output")
+                cand_dirs.append(os.path.join(jdir, str(out_dir)))
+            loaded = {}
+            for base_d in cand_dirs:
+                sp = os.path.join(base_d, "data", f"snapshot_{int(yr)}.json")
+                if os.path.isfile(sp):
+                    try:
+                        with open(sp, encoding="utf-8") as fp:
+                            sd = json.load(fp)
+                        raw_cg = (sd or {}).get("country_govts") or {}
+                        if isinstance(raw_cg, dict) and raw_cg:
+                            loaded = {str(k): v for k, v in raw_cg.items() if v}
+                            break
+                    except Exception:
+                        loaded = {}
+            _SNAP_GOVTS_CACHE[cache_key] = loaded
+        return _SNAP_GOVTS_CACHE[cache_key]
+    return {}
+
+
+def _v3_date_tuple_safe(s):
+    """V3 日期串 '1905.8.12.12' → (1905, 8, 12); 非法返回 None。"""
+    if not s or str(s) == "1.1.1":
+        return None
+    parts = str(s).split(".")
+    try:
+        y = int(parts[0])
+        m = int(parts[1]) if len(parts) > 1 else 1
+        d = int(parts[2]) if len(parts) > 2 else 1
+        return (y, m, d)
+    except (TypeError, ValueError):
+        return None
+
+
+def _goal_realized_status(g, data, prev_data, player_id, war_start_date=None):
     """核验已结束战争的某条战争目的是否实现并保全。
 
     返回: 'executed_retained' / 'enforced_at_peace' / None (未达成或已回退)。
     1.15 中战争目的可于战中执行 (status=='executed'), 随后余项停战;
-    亦可在和约结案时直接执行 (含灭国吞并 annex_country, 停战后 war_goal_manager
-    可能清空记录, 须结合跨年快照中目标国存续与疆域/属国变化核验)。
+    亦可在和约结案时直接执行 (含灭国吞并 annex_country、政权更迭 regime_change,
+    停战后 war_goal_manager 可能清空记录, 须结合跨年快照中目标国存续、政体变化、
+    forced_regime_change 修正器与疆域/属国变化核验)。
     """
     if not isinstance(g, dict):
         return None
@@ -2852,6 +2912,42 @@ def _goal_realized_status(g, data, prev_data, player_id):
     cur_subjs = [s for s in ((data or {}).get("subjects") or []) if isinstance(s, dict)]
     cur_subj_names = {strip_loc_formatting(s.get("name") or "") for s in cur_subjs if s.get("name")}
     cur_subj_cids = {cid for cid in (_norm_int_id(s.get("country_id")) for s in cur_subjs) if cid is not None}
+
+    if gtype == "regime_change":
+        if status == "executed":
+            return "executed_retained"
+        if target is None or prev_data is None:
+            return None
+        t_key = str(target)
+        # 1) 强证据: V3 引擎在政权更迭兑现时写入 5 年期 forced_regime_change 修正器
+        cur_rc = ((data or {}).get("country_regime_changes") or {}).get(t_key)
+        prev_rc = ((prev_data or {}).get("country_regime_changes") or {}).get(t_key)
+        if cur_rc:
+            rc_dt = _v3_date_tuple_safe(cur_rc)
+            ws_dt = _v3_date_tuple_safe(war_start_date)
+            if (prev_rc != cur_rc) or (rc_dt and ws_dt and rc_dt >= ws_dt):
+                return "enforced_at_peace"
+        # 2) 强证据: 跨年快照 country_govts 政体键发生变化 (且目标国仍在世)
+        cur_cids = _country_name_ids(data)
+        if cur_cids and target not in cur_cids:
+            return None
+        cur_govts = _country_govts_of(data)
+        prev_govts = _country_govts_of(prev_data)
+        cur_g = cur_govts.get(t_key)
+        prev_g = prev_govts.get(t_key)
+        if cur_g and prev_g:
+            return "enforced_at_peace" if cur_g != prev_g else None
+        # 3) 兜底 (仅当两期均无 country_govts 时): 国名政体形态切换 (如 法兰西王国 → 法兰西公社)
+        cur_cn = (data or {}).get("country_names") or {}
+        prev_cn = (prev_data or {}).get("country_names") or {}
+        cur_nm = cur_cn.get(t_key) or cur_cn.get(target)
+        prev_nm = prev_cn.get(t_key) or prev_cn.get(target)
+        if cur_nm and prev_nm and cur_nm != prev_nm:
+            if any(m in str(cur_nm) for m in _REGIME_TITLE_MARKERS) or any(
+                m in str(prev_nm) for m in _REGIME_TITLE_MARKERS
+            ):
+                return "enforced_at_peace"
+        return None
 
     if gtype == "annex_country":
         t_nm = strip_loc_formatting(g.get("target_zh") or "")
@@ -2985,7 +3081,8 @@ def _infer_ended_war_outcome(w, goals, data, history=None):
         side = side_by_cid.get(g.get("holder"))
         if side in ("initiator", "target"):
             side_goals[side].append(g)
-        res = _goal_realized_status(g, data, prev_data, player_id)
+        res = _goal_realized_status(g, data, prev_data, player_id,
+                                    war_start_date=w.get("start_date"))
         if not res:
             continue
         if side in ("initiator", "target"):
@@ -5586,8 +5683,7 @@ def _life_expectancy_hint(sol, death_pct, hazard_excess_pct=None,
         extras.append("呛人的烟尘让肺病与早夭如影随形")
     elif (pollution_pct and pollution_pct >= 30
           and eff_poll is not None and eff_poll < 15):
-        _m = pollution_mitigation_measures or "现代排水与公卫体系"
-        extras.append(f"工业烟尘虽重，但{_m}大大压低了肺病与早夭")
+        extras.append("工业烟尘虽重，但市政排水与医疗体系大大压低了肺病与早夭")
     if devastation and devastation >= 25:
         extras.append("战火过处，坟茔比新生儿长得更快")
     if extras:
@@ -5636,6 +5732,7 @@ def _render_vital_stats(obj, changed_laws=None, ctx=None):
         L.append(f"- 劳动条件：该人群所在工作场所采用{'、'.join(hpms)}等生产方式，"
                  f"劳动条件极为恶劣，壮年男子死伤甚多，死亡率较该州其他人群高约{hx:.0f}%")
     pol = obj.get("pollution_pct")
+    _will_render_health = (incorp is not None and incorp >= 1 and bool(obj.get("health_law")))
     if isinstance(pol, (int, float)) and pol > 0:
         eff_pol = obj.get("pollution_effective")
         red_pct = obj.get("pollution_reduction_pct") or 0
@@ -5643,9 +5740,14 @@ def _render_vital_stats(obj, changed_laws=None, ctx=None):
         if (isinstance(eff_pol, (int, float)) and red_pct > 0
                 and pol >= 5 and measures):
             _mit_phrase = _pollution_mitigation_phrase(red_pct)
-            L.append(f"- 污染与治理：工业烟尘{_pollution_band(pol)}，"
-                     f"依托{measures}，{_mit_phrase}，"
-                     f"实际健康影响{_pollution_band(eff_pol)}")
+            if _will_render_health:
+                L.append(f"- 污染与治理：工业烟尘{_pollution_band(pol)}，"
+                         f"经当地排水与医疗体系缓冲，{_mit_phrase}，"
+                         f"实际健康影响{_pollution_band(eff_pol)}")
+            else:
+                L.append(f"- 污染与治理：工业烟尘{_pollution_band(pol)}，"
+                         f"依托{measures}，{_mit_phrase}，"
+                         f"实际健康影响{_pollution_band(eff_pol)}")
         else:
             # 只传档位, 不传具体百分比 (模型对原始数值不敏感)
             L.append(f"- 污染影响：{_pollution_band(pol)}")
@@ -6730,8 +6832,10 @@ def _consumption_breakdown_lines(profile, unit, rate=None, regroup=False,
     head = (f"- 消费结构：该家庭每月商品消费约"
             f"{format_money(goods_m, unit, rate)}")
     if food_m is not None:
+        _eb = engel_band(engel)
+        _eb_s = f"，{_eb}" if _eb else ""
         head += (f"，其中基本食物约{format_money(food_m, unit, rate)}"
-                 f"（恩格尔系数约{engel}%）")
+                 f"（恩格尔系数约{engel}%{_eb_s}）")
     head += "。"
     out.append(head)
     # 数量行: 金额 ÷ 市价 → 每月游戏单位 × per 乘数 → 公制读数;
@@ -9059,7 +9163,7 @@ def render_family(data, style=None):
     if fi.get("unemployed"):
         L.append("- 工作状况：失业")
     engel = fi.get("engel_coefficient")
-    if engel is not None:
+    if engel is not None and not any("恩格尔系数" in ln for ln in L):
         band = engel_band(engel)
         L.append(f"- 恩格尔系数：约{engel}%"
                  + (f"（{band}）" if band else ""))
@@ -9291,7 +9395,7 @@ def render_peer(data, style=None):
     if peer.get("unemployed"):
         L.append("- 工作状况：失业")
     engel = peer.get("engel_coefficient")
-    if engel is not None:
+    if engel is not None and not any("恩格尔系数" in ln for ln in L):
         band = engel_band(engel)
         L.append(f"- 恩格尔系数：约{engel}%"
                  + (f"（{band}）" if band else ""))
@@ -9481,7 +9585,7 @@ def render_unemployed(data, style=None):
     if uni.get("unemployed"):
         L.append("- 工作状况：失业")
     engel = uni.get("engel_coefficient")
-    if engel is not None:
+    if engel is not None and not any("恩格尔系数" in ln for ln in L):
         band = engel_band(engel)
         L.append(f"- 恩格尔系数：约{engel}%"
                  + (f"（{band}）" if band else ""))
@@ -10482,11 +10586,13 @@ def build_section_messages(key, data, cfg, history, masthead, style=None):
             pub_date_line = f"本期出版日期：{pub_date}。"
     else:
         pub_date_line = f"本期出版日期：{pub_date}。"
+    # 材料区若首行已含与报头相同的「- 本期出版日期：...」, 组装约稿单时自动去重
+    _facts_for_msg = re.sub(r"^\s*-\s*本期出版日期：[^\n]+\n?", "", facts or "", count=1)
     user_msg = (
         f"抬头如下，行文与报头气韵相合：\n{masthead}\n\n"
         f"{pub_date_line}\n\n"
         f"【本篇板块】{title}\n{brief_pack['brief']}\n\n"
-        f"本期采写材料：\n{facts}\n\n"
+        f"本期采写材料：\n{_facts_for_msg}\n\n"
         f"直切「{title}」正文落笔，以自然段落展开。"
     )
     return [{"role": "system", "content": sys_msg}, {"role": "user", "content": user_msg}]

@@ -8249,6 +8249,14 @@ def _build_indexes(data):
                 cp = _extract_country_coup(obj, save_date=save_date)
                 if cp:
                     entry["coup"] = cp
+                tms = (obj.get("timed_modifiers") or {}).get("modifiers") if isinstance(obj.get("timed_modifiers"), dict) else None
+                if isinstance(tms, list):
+                    for tm in tms:
+                        if isinstance(tm, dict) and tm.get("modifier") == "forced_regime_change":
+                            sd = tm.get("start_date")
+                            if sd:
+                                entry["forced_regime_change"] = str(sd)
+                                break
                 index[int(m.group(1))] = entry
             j = end
     # 列强判定: 按排名前 8 选取, 排除未受认可国家 (unrecognized/decentralized) 与
@@ -9266,6 +9274,33 @@ def parse_battles(data, player_id=None, wars=None, zh=None, gp_ids=None, ctx=Non
                         player_involved, has_gp, pids))
         j = nxt
 
+    # 进一步按舰队实编舰型排除运输/补给船编队参战的海战
+    if pending:
+        check_fids = set()
+        for _bid, _obj, atk, dfd, *_rest in pending:
+            for sd in (atk, dfd):
+                fid = sd.get("formation")
+                if fid is not None and fid != 4294967295:
+                    check_fids.add(str(fid))
+        fl_roles = _fleet_transport_flags(data, check_fids)
+        if fl_roles:
+            filtered_pending = []
+            for row in pending:
+                _bid, _obj, atk, dfd = row[0], row[1], row[2], row[3]
+                skip_transport = False
+                for sd in (atk, dfd):
+                    fid = sd.get("formation")
+                    if fid is None or fid == 4294967295:
+                        continue
+                    hc, ht = fl_roles.get(str(fid), (False, False))
+                    # 纯运输/补给编队, 或无司令且含运输/补给船的编队均排除
+                    if ht and (not hc or sd.get("commander") is None):
+                        skip_transport = True
+                        break
+                if not skip_transport:
+                    filtered_pending.append(row)
+            pending = filtered_pending
+
     chars = _character_index(data, commander_ids, ctx=ctx)
 
     def _side(d, prefix, war_cid_names=None):
@@ -9367,12 +9402,76 @@ def parse_battles(data, player_id=None, wars=None, zh=None, gp_ids=None, ctx=Non
     return battles[:12]
 
 
-def parse_naval_battles(data, player_id=None, wars=None, zh=None, gp_ids=None, ctx=None):
+# 运输/补给船型: 不计入战斗海战与战舰名录 (避免补给船/运兵船袭扰事件刷屏)
+_TRANSPORT_SHIP_TYPES = frozenset((
+    "ship_type_supply_ship",
+    "ship_type_troop_ship",
+    "ship_type_early_troop_ship",
+))
+
+
+def _fleet_transport_flags(data, fleet_ids):
+    """检查指定舰队集合的舰型构成 → {fleet_id_str: (has_combat, has_transport)}。"""
+    want = {str(x) for x in (fleet_ids or ()) if x is not None and x != 4294967295}
+    if not want:
+        return {}
+    si = data.find(b'"ship_manager"')
+    if si < 0:
+        return {}
+    sdb = data.find(b'"database"', si)
+    sob = data.find(b'{', sdb)
+    sraw, _ = extract_json_object(data, sob)
+    if not sraw:
+        return {}
+    try:
+        ships = json.loads(sraw)
+        if isinstance(ships, dict) and "database" in ships:
+            ships = ships["database"]
+    except Exception:
+        return {}
+    ver_type = {}
+    ti = data.find(b'"ship_templates_manager"')
+    if ti >= 0:
+        tdb = data.find(b'"database"', ti)
+        tob = data.find(b'{', tdb)
+        traw, _ = extract_json_object(data, tob)
+        if traw:
+            try:
+                tmpl = json.loads(traw)
+                for v in tmpl.values():
+                    if isinstance(v, dict):
+                        for ver in (v.get("versions") or []):
+                            ver_type[str(ver)] = v.get("type")
+            except Exception:
+                pass
+    out = {}
+    for s in (ships.values() if isinstance(ships, dict) else ()):
+        if not isinstance(s, dict):
+            continue
+        fl = str(s.get("fleet"))
+        if fl not in want:
+            continue
+        typ = ver_type.get(str(s.get("version")))
+        hc, ht = out.get(fl, (False, False))
+        if typ in _TRANSPORT_SHIP_TYPES:
+            ht = True
+        elif typ:
+            hc = True
+        out[fl] = (hc, ht)
+    return out
+
+
+def parse_naval_battles(data, player_id=None, wars=None, zh=None, gp_ids=None, ctx=None,
+                        formations=None):
     """解析 naval_battle_manager.database 的海战对象。
 
     海战与陆战结构不同: attacker/defender 位于对象顶层(而非 battle_data),
     起止日期在 battle_record 内; 这里映射成与 parse_battles 相同的 entry 结构,
-    并额外标记 naval=True 供下游区分。"""
+    并额外标记 naval=True 供下游区分。
+    排除运输/补给船相关事件:
+      - 排除 type == 'raid_supply' (袭扰补给/破交运兵船事件);
+      - 排除攻守任一方为陆军渡海编成 (formation.type == 'army') 的拦截战;
+      - 排除参战舰队仅含运输/补给船或无司令运输编队的交锋。"""
     nb = data.find(b'"naval_battle_manager"')
     if nb < 0:
         return []
@@ -9384,6 +9483,15 @@ def parse_naval_battles(data, player_id=None, wars=None, zh=None, gp_ids=None, c
     dob = data.find(b'{', db)
     if zh is None or gp_ids is None:
         zh, gp_ids = _country_zh_map(data)
+    if formations is None and ctx is not None:
+        try:
+            formations = ctx.formations()
+        except Exception:
+            formations = None
+    army_fids = {
+        str(f.get("id")) for f in (formations or ())
+        if isinstance(f, dict) and f.get("type") == "army" and f.get("id") is not None
+    }
     war_by_id = {str(w.get("id")): w for w in (wars or [])}
     loc = _load_loc_all()
     pat = re.compile(rb'"(\d+)":\{')
@@ -9408,8 +9516,19 @@ def parse_naval_battles(data, player_id=None, wars=None, zh=None, gp_ids=None, c
         if not isinstance(obj, dict) or "type" not in obj:
             j = nxt
             continue
+        # 排除袭扰补给 / 劫掠运输船事件
+        if obj.get("type") == "raid_supply":
+            j = nxt
+            continue
         atk = obj.get("attacker") or {}
         dfd = obj.get("defender") or {}
+        # 排除陆军渡海编成 (运兵船) 参加的海上拦截事件
+        afid = atk.get("formation")
+        dfid = dfd.get("formation")
+        if ((afid is not None and str(afid) in army_fids)
+                or (dfid is not None and str(dfid) in army_fids)):
+            j = nxt
+            continue
         pids = [x for x in (atk.get("country"), dfd.get("country"))
                 if x is not None]
         player_involved = player_id is not None and player_id in pids
@@ -9433,6 +9552,33 @@ def parse_naval_battles(data, player_id=None, wars=None, zh=None, gp_ids=None, c
         pending.append((bid, obj, atk, dfd, place, place_key, war, rec,
                         player_involved, has_gp, pids))
         j = nxt
+
+    # 进一步按舰队实编舰型排除运输/补给船编队参战的海战
+    if pending:
+        check_fids = set()
+        for _bid, _obj, atk, dfd, *_rest in pending:
+            for sd in (atk, dfd):
+                fid = sd.get("formation")
+                if fid is not None and fid != 4294967295:
+                    check_fids.add(str(fid))
+        fl_roles = _fleet_transport_flags(data, check_fids)
+        if fl_roles:
+            filtered_pending = []
+            for row in pending:
+                _bid, _obj, atk, dfd = row[0], row[1], row[2], row[3]
+                skip_transport = False
+                for sd in (atk, dfd):
+                    fid = sd.get("formation")
+                    if fid is None or fid == 4294967295:
+                        continue
+                    hc, ht = fl_roles.get(str(fid), (False, False))
+                    # 纯运输/补给编队, 或无司令且含运输/补给船的编队均排除
+                    if ht and (not hc or sd.get("commander") is None):
+                        skip_transport = True
+                        break
+                if not skip_transport:
+                    filtered_pending.append(row)
+            pending = filtered_pending
 
     chars = _character_index(data, commander_ids, ctx=ctx)
 
@@ -10086,8 +10232,9 @@ def _ship_display_name(data, sid):
     return _SHIP_NAMES_CACHE["map"].get(str(sid))
 
 
-def parse_ships(data, country_ids=None, formations=None):
+def parse_ships(data, country_ids=None, formations=None, include_transport=False):
     """解析 ship_manager 的舰船: 舰队→国家、模板版本→舰种、舰名本地化。
+    默认排除运输/补给船 (_TRANSPORT_SHIP_TYPES), 仅返回战斗舰艇。
     返回 [{id, fleet, country, name(中文), type, type_zh, hit_points,
            veterancy, flags}]。"""
     want = {int(x) for x in country_ids} if country_ids else None
@@ -10134,6 +10281,8 @@ def parse_ships(data, country_ids=None, formations=None):
         if want is not None and cid not in want:
             continue
         typ = ver_type.get(str(s.get("version")))
+        if not include_transport and typ in _TRANSPORT_SHIP_TYPES:
+            continue
         out.append({
             "id": str(sid),
             "fleet": s.get("fleet"),
@@ -13204,11 +13353,8 @@ def _pool_voting_data(melted, snap, ctx, rnd, country, cid, data):
         gate.append(fa_line + "。")
     lit_pct, unemp_pct = _crime_state_stats(pops, sid)
     _band_n, rad_pct = _crime_turmoil_band(sobj)
+    # 识字率与失业率已由下方「【州情速写】」统一呈现, 此处仅保留激进派占比避免同州重复
     st_bits = []
-    if lit_pct is not None:
-        st_bits.append(f"识字率约{lit_pct:.0f}%")
-    if unemp_pct is not None and unemp_pct >= 0.5:
-        st_bits.append(f"失业率约{unemp_pct:.1f}%")
     if rad_pct >= 0.5:
         st_bits.append(f"激进派占比约{rad_pct:.1f}%")
     if st_bits:
@@ -13572,6 +13718,7 @@ def _pool_price_data(melted, snap, ctx, rnd, country, cid, data):
     if lows:
         pid, o = lows[0]
         _hh_lbl = f"受访{_hh_role}一家：" if _hh_is_slave else "受访主妇一家："
+        _hh_intro_idx = len(household)
         household.append(_hh_lbl + _pool_pop_text(
             pid, o, ctx, loc, unit=unit, snap=snap))
         _hh_sl_note = _legal_status.slavery_pop_note(o.get("type"), _price_laws)
@@ -13611,8 +13758,8 @@ def _pool_price_data(melted, snap, ctx, rnd, country, cid, data):
                     household.append("家庭消费画像：" + "、".join(
                         _journal._consumption_goods_name(g.get("name"))
                         for g in prof["goods"][:10]) + "。")
-                if prof and prof.get("engel") is not None:
-                    household.append(f"恩格尔系数约{prof['engel']}%。")
+                # 恩格尔系数优先由下方 _pool_consumption_basket_lines 随消费结构合并输出,
+                # 避免与「（恩格尔系数约X%，档位）」重复; 仅当篮子未产出恩格尔系数时补兜底。
                 # 将本年涨幅榜/高溢价商品与该户篮子求交集，定向标出灶头痛点
                 if prof and prof.get("goods"):
                     hh_keys = {g.get("key") for g in prof["goods"] if g.get("key")}
@@ -13659,6 +13806,12 @@ def _pool_price_data(melted, snap, ctx, rnd, country, cid, data):
             _fx = _fx_rate(snap, unit)
             _bl = _journal._family_budget_lines(
                 _fi, unit, _fx, laws=snap.get("active_laws"))
+            if _bl:
+                # 完整家庭月账本已含全家 N 口均摊的「家庭人均月收入」, 移除简介行中按劳动力
+                # 均摊的「人均月收支」避免同一家庭出现两个口径打架的人均数
+                household[_hh_intro_idx] = re.sub(
+                    r"，人均月收支[^，。]+", "", household[_hh_intro_idx]
+                )
             household.extend(_bl)
             household.extend(_journal._household_tension_lines(_fi, unit, _fx))
         except Exception:
@@ -13666,12 +13819,17 @@ def _pool_price_data(melted, snap, ctx, rnd, country, cid, data):
         # 每月消费篮子 (与报纸民生访谈同口径): 主要消费商品月消费量 +
         # 每显示单位市价 (谷物每月约X千克、每千克约X分…), 使餐桌账本与
         # 人群采访完全一致。
+        _basket_out = []
         if prof and prof.get("goods"):
             _hh_prices = _state_price_map(snap, o.get("location"))
-            household.extend(_pool_consumption_basket_lines(
+            _basket_out = _pool_consumption_basket_lines(
                 snap, ctx, o, unit,
                 f"{snap.get('year')}|{cid}|price|household",
-                prices=_hh_prices, gm=gm, flavor=True))
+                prices=_hh_prices, gm=gm, flavor=True)
+            household.extend(_basket_out)
+        if prof and prof.get("engel") is not None and not any("恩格尔系数" in ln for ln in _basket_out):
+            _eb = _journal.engel_band(prof["engel"])
+            household.append(f"恩格尔系数约{prof['engel']}%" + (f"（{_eb}）" if _eb else "") + "。")
         household.extend(_pool_investment_lines(snap, st_zh, o, "mag_price"))
     market = ["本刊关注的几件商品与市价："]
     for r in rows[:5]:
@@ -22227,6 +22385,8 @@ def build_journal_data(snap):
     # 避免上一年烘焙的旧名(如动态国家 D00)原样泄漏到今年
     data["tag_names"] = snap.get("tag_names") or {}
     data["country_names"] = snap.get("country_names") or {}
+    data["country_govts"] = snap.get("country_govts") or {}
+    data["country_regime_changes"] = snap.get("country_regime_changes") or {}
     data["name_table_version"] = NAME_TABLE_VERSION
     # 后期国际思潮池数据: 第二国际 (je_reform_or_revolution) 与反动主义国际 (corporatism)
     data["reform_or_revolution"] = snap.get("reform_or_revolution")
@@ -22332,10 +22492,14 @@ def extract_full_snapshot(melted, cid=None, ctx=None, prev_interview=None,
     # 随快照/raw 落盘, 供 _merge_prev_year_wars 跨年合并时重新解析参与者名。
     snap["tag_names"] = names
     snap["country_names"] = build_country_id_names(melted, index)
-    # 他国政体键 (cid → gov_key), 供 build_journal_data 拼他国正式全称
+    # 他国政体键 (cid → gov_key), 供 build_journal_data 拼他国正式全称与政权更迭战果核验
     snap["country_govts"] = {str(cid): e["government"]
                              for cid, e in index.items()
                              if e.get("government")}
+    # 引擎强制政权更迭修正器 (cid → start_date), 供 regime_change 战争目标确定性核验
+    snap["country_regime_changes"] = {str(cid): e["forced_regime_change"]
+                                      for cid, e in index.items()
+                                      if e.get("forced_regime_change")}
     if cid is not None and tag:
         # 非玩家国: 用国家名覆盖 meta.name(玩家名), 供杂志/报纸以该国名义写作
         snap["player"] = (build_country_id_names(melted, index).get(cid)

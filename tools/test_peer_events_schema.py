@@ -144,8 +144,8 @@ def test_library_shape():
 
 
 def test_danan_legal_replay():
-    print("[2] 大南 1836 女传主：法权、账本、密度与文本事实")
-    camp = E.load_campaign(os.path.join(ROOT, "output", "大南"))
+    print("[2] 大南 1836–1864 女传主：法权、账本、密度与文本事实")
+    camp = E.load_campaign(os.path.join(ROOT, "output", "大南"), end_year=1864)
     person = E.person_of(camp)
     check(person.get("_sim_error") is None, f"大南模拟异常: {person.get('_sim_error')}")
     check(person.get("_legal_error") is None, f"大南法权模块异常: {person.get('_legal_error')}")
@@ -401,9 +401,38 @@ def test_prompt_and_immutability():
     check(os.path.isdir(stamp), "任务日志目录应存在")
 
 
+def test_danan_1903_era_progression():
+    print("[2c] 大南 1836–1903 长会话：时代进步、晚年节点覆盖与法权演进")
+    camp = E.load_campaign(os.path.join(ROOT, "output", "大南"), end_year=1903)
+    if camp["end"] < 1900:
+        print("      跳过: output/大南 不足 1900 年")
+        return
+    person = E.person_of(camp)
+    bm = E.bio_mode_of(camp, person)
+    nodes = E.life_nodes(camp, person, bio_mode=bm)
+    blk = E.bio_person_block(camp, person, bio_mode=bm)
+    brief = E.PE.compose_epilogue_bio_brief(
+        bio_mode=bm, person=person, start=camp["start"], end=camp["end"], nodes=nodes,
+    )
+    db = brief.get("dynamic_brief") or ""
+    late_nodes = [n for n in nodes if 1877 <= n["year"] < camp["end"]]
+    check(len(late_nodes) >= 3, f"长会话 1877-1902 晚段节点应≥3防空窗: {[(n['year'], n.get('id')) for n in late_nodes]}")
+    check("妇女法演进：" in blk and "1870年有产妇女" in blk and "1897年妇女选举权" in blk,
+          "长会话人物小传应体现妇女法演进链")
+    check("晚年衣食住行" in blk and "衣着：" in blk and "饭食：" in blk,
+          "长会话应生成早晚年衣食住行对比（不能因 per_ae 键错配为空）")
+    check("电灯" in blk or "电车" in blk or "火车" in blk,
+          "1903 年人物小传应体现电灯/电车/火车等时代进步")
+    check("self_employed" not in blk and "work_status" not in blk,
+          "人物小传不应泄露英文工作状态代码")
+    check("妇女法随时代演进" in db and "出行按步行、便船或乡邻牛车等寻常方式安排" not in db,
+          "长会话约稿说明应随时代演进，不应硬编码牛车渡船")
+
+
 def main():
     test_library_shape()
     test_danan_legal_replay()
+    test_danan_1903_era_progression()
     test_legal_gating_sweep()
     test_prompt_and_immutability()
     print(f"\n通过 {PASS} 项，失败 {FAIL} 项")

@@ -1377,6 +1377,7 @@ def simulate_peer_life(
     fired_ids = set()
     fired_events = []
     cat_counts = {}
+    chain_counts = {}
     pending_chains = []   # [{next_event_id, earliest, latest, trigger_cond, priority_bonus}]
     migration_trail = [(fy, state["place"], "出生")]
     life_marks = []
@@ -1410,6 +1411,11 @@ def simulate_peer_life(
             state.update(new_ident)
             if trans:
                 legal_transitions[y] = trans
+                tr_kind = trans.get("kind") if isinstance(trans, dict) else str(trans)
+                if tr_kind == "debt_household_released" and state.get("role") == "债奴子女":
+                    state["role"] = "自由农妇" if state.get("gender") == "female" else "自由农"
+                elif tr_kind in ("emancipated", "serf_emancipated") and state.get("role") in ("奴隶", "债奴", "农奴"):
+                    state["role"] = "自由民"
             state["legal_transition_kind"] = (trans.get("kind") if isinstance(trans, dict)
                                               else (str(trans) if trans else None))
         if y == fy:
@@ -1486,7 +1492,24 @@ def simulate_peer_life(
                                                     "law_collectivized_agriculture"))):
                     pending_liberation = True
                     break
-        chain_cap = target_max - 1 if pending_liberation else target_max
+        # 长跨度（≥50年）分期配额保护：防止前中段长事件链把 target_max=22 提前耗尽，
+        # 为中晚年时代变迁（工业化/电气化/共和立法）预留充足席位；同时保持单链 ≤4 条防一家独大。
+        progress = (y - fy) / float(max(1, span))
+        if span >= 50:
+            if progress < 0.35:
+                stage_ord_cap = 9
+                stage_chain_cap = 11
+            elif progress < 0.65:
+                stage_ord_cap = 15
+                stage_chain_cap = 16
+            else:
+                stage_ord_cap = target_max
+                stage_chain_cap = target_max
+        else:
+            stage_ord_cap = target_max
+            stage_chain_cap = target_max
+        chain_cap = min(target_max - 1 if pending_liberation else target_max, stage_chain_cap)
+        ord_cap = min(target_max - 1 if pending_liberation else target_max, stage_ord_cap)
         chain_due = []
         still_pending = []
         for ch in pending_chains:
@@ -1499,6 +1522,10 @@ def simulate_peer_life(
             if not ev:
                 continue
             if y >= ch["earliest"] and eval_cond(ch.get("trigger_cond"), state, sig, m) and _match_requires(ev, state, sig, m):
+                # 单链上限 4 条（保持多线索平衡、避免单条链吞掉 >20% 席位）
+                cid_ev = ev.get("chain_id")
+                if cid_ev and chain_counts.get(cid_ev, 0) >= 4 and ev.get("priority") != "critical":
+                    continue
                 # 到量上限后，非 critical 的链式后续暂缓一年；仍留在 pending 中等待下一窗口。
                 if len(fired_events) >= chain_cap and ev.get("priority") != "critical":
                     still_pending.append(ch)
@@ -1559,20 +1586,26 @@ def simulate_peer_life(
                 if not _match_requires(ev, state, sig, m):
                     continue
                 w = _calc_weight(ev, state, sig, m, cat_counts)
+                # 中晚年适度向科技/制度/医疗/城建事件倾斜，让工业化、电气化与新法真正落入后半生
+                if progress >= 0.45 and ev.get("category") in ("tech", "law", "rights"):
+                    w *= 1.5
+                elif progress >= 0.45 and ev["id"] in (
+                    "urban_tram_commute", "health_modern_clinic", "health_sewer_clean",
+                ):
+                    w *= 1.5
                 cands.append((ev, w))
             if cands:
                 # 决定本年是否触发事件：critical 高概率；否则按事件间隔提高概率
                 has_crit = any(e.get("priority") == "critical" for e, _ in cands)
                 roll = (_seed(camp["folder"], "peer_roll", y, seed) % 100) / 100.0
-                # 事件密度按跨度自适应：29 年目标约 17–20 条，46 年也不超过约 22–24 条。
+                # 事件密度按跨度自适应：29 年目标约 17–20 条，长跨度按三段均摊不前倾
                 base_fire = min(0.62, max(0.28, 20.0 / max(1, span)))
                 fire_prob = 1.0 if has_crit else (
                     base_fire if (y - last_event_year) >= 2 else base_fire * 0.67)
-                # 总量护栏：目标 16–22 条。最后几年若离下限还差，就逐步提高概率；
+                # 总量护栏：受分期配额 ord_cap 约束，末段才开放全部 target_max；
                 # 达到上限后仅允许 critical 命运节点（如废奴/废农奴法）继续触发。
                 fired_now = len(fired_events)
-                cap_now = target_max - 1 if pending_liberation else target_max
-                can_fire = (fired_now < cap_now) or (
+                can_fire = (fired_now < ord_cap) or (
                     has_crit and fired_now < target_max and not pending_liberation)
                 if fired_now < target_min:
                     need = target_min - fired_now
@@ -1620,6 +1653,9 @@ def simulate_peer_life(
                 fired_events.append(ok_rec)
                 cat = ev.get("category") or ""
                 cat_counts[cat] = cat_counts.get(cat, 0) + 1
+                cid_ev = ev.get("chain_id")
+                if cid_ev:
+                    chain_counts[cid_ev] = chain_counts.get(cid_ev, 0) + 1
                 sev = ev.get("severity") or "light"
                 last_by_sev[sev] = y
                 if sev == "heavy":
@@ -1653,7 +1689,7 @@ def simulate_peer_life(
             if minor_cands:
                 mroll = (_seed(camp["folder"], "peer_minor_roll", y, seed) % 100) / 100.0
                 minor_prob = min(0.22, max(0.06, 3.0 / max(1, span)))
-                minor_cap = target_max - 1 if pending_liberation else target_max
+                minor_cap = min(target_max - 1 if pending_liberation else target_max, ord_cap)
                 if mroll < minor_prob and len(fired_events) < minor_cap:
                     total_w = sum(w for _, w in minor_cands)
                     mpick = (_seed(camp["folder"], "peer_minor_pick", y, seed,
@@ -2061,7 +2097,7 @@ def merge_skeleton_and_events(skeleton_nodes, fired_events, fy, limit, max_nodes
             _take(e)
 
         if span_len >= 20:
-            # 2) 三段式时间保底（早/中/晚）：晚段保底 2 席防后十余年空白
+            # 2) 三段式时间保底（早/中/晚）：长跨度晚段保底 4 席、中段 3 席，防后二十年空白
             t1 = fy + span_len / 3.0
             t2 = fy + (span_len * 2.0) / 3.0
             bands = ([], [], [])
@@ -2073,7 +2109,8 @@ def merge_skeleton_and_events(skeleton_nodes, fired_events, fy, limit, max_nodes
                     bands[1].append(e)
                 else:
                     bands[2].append(e)
-            for band_evs, quota in zip(bands, (1, 1, 2)):
+            quotas = (2, 3, 4) if span_len >= 40 else (1, 1, 2)
+            for band_evs, quota in zip(bands, quotas):
                 for e in sorted(band_evs, key=_ev_score, reverse=True)[:quota]:
                     _take(e)
 
@@ -2101,7 +2138,28 @@ def merge_skeleton_and_events(skeleton_nodes, fired_events, fy, limit, max_nodes
                 _take(e)
                 break
 
-        # 4) 余席按全局高分补齐
+        # 4) 叙事连续性保底：若同表出现「守寡」与婚后「随夫迁居」，补回已触发的再嫁节点
+        if ("famx_betrothal_widowed" in picked_ids
+                and "migx_family_follow_spouse" in picked_ids
+                and "famx_betrothal_remarry" not in picked_ids):
+            remarry_ev = next((e for e in fired_events if e["id"] == "famx_betrothal_remarry"), None)
+            if remarry_ev is not None:
+                if len(picked_evs) >= ev_cap:
+                    # 替换掉一条分值最低的非关键非晚段节点
+                    t2_cut = fy + (span_len * 2.0) / 3.0
+                    droppable = [
+                        x for x in picked_evs
+                        if x.get("priority") != "critical" and not x.get("tier_shifted")
+                        and x["id"] not in ("famx_betrothal_widowed", "migx_family_follow_spouse")
+                        and x["year"] <= t2_cut
+                    ]
+                    if droppable:
+                        drop = min(droppable, key=_ev_score)
+                        picked_evs.remove(drop)
+                        picked_ids.discard(drop["id"])
+                _take(remarry_ev)
+
+        # 5) 余席按全局高分补齐
         for e in sorted(fired_events, key=_ev_score, reverse=True):
             if len(picked_evs) >= ev_cap:
                 break
