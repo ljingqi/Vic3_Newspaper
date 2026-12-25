@@ -752,6 +752,85 @@ def run_all():
     t_user = json.loads(t_msgs[-1]["content"])
     check(t_user["cast_list"][0]["role_zh"] == "专业鉴验官", "第5轮：crime_llm expert 角色映射为专业鉴验官")
 
+    # 第6轮回归：公堂与侦讯嫌疑人所说证人与实际证人严格一致、无硬编码路人/舅家
+    st6 = CR.init_recon_state(c_murder, lc0, cfg_base)
+    tr6_cul = st6["suspects_state"][cul_m["id"]]["_truth"]
+    tr6_inn = st6["suspects_state"][inn_m["id"]]["_truth"]
+    cul_w_nm = tr6_cul["alibi_witness_name"]
+    cul_w_id = tr6_cul["alibi_witness_id"]
+    inn_w_nm = tr6_inn["alibi_witness_name"]
+    inn_w_id = tr6_inn["alibi_witness_id"]
+    other_w = next(w for w in st6["witnesses"] if w.get("clears_sid") and w.get("clears_sid") != cul_m["id"])
+
+    # 侦讯重复讯问仍带实名证人且下发 witness_roster
+    st6["ap"] = 10
+    st6, r6_q1 = CR.step_recon(st6, {"action_id": "cell_question", "target_id": cul_m["id"], "topic": "行踪"}, c_murder, lc0, cfg_base)
+    st6, r6_q2 = CR.step_recon(st6, {"action_id": "cell_question", "target_id": cul_m["id"], "topic": "行踪"}, c_murder, lc0, cfg_base)
+    check(r6_q1["ok"] and r6_q2["ok"] and cul_w_nm in "".join(x["text"] for x in r6_q2["local_replies"])
+          and any(w["name"] == cul_w_nm for w in r6_q2["witness_roster"]),
+          "第6轮：cell_question 重复讯问仍绑定实名证人并附 witness_roster")
+    r6_msgs = CL.build_recon_messages(r6_q2, state=st6, case_dict=c_murder, cfg=cfg_base)
+    r6_user = json.loads(r6_msgs[-1]["content"])
+    check(any(w["name"] == cul_w_nm for w in r6_user["witness_roster"]), "第6轮：build_recon_messages 下发 witness_roster")
+
+    # 开庭 init_court_state auto_present 仅选针对在押被告或通用证物
+    CR._new_evidence(st6, "identity", "旁人排除单", "指向旁人的线索", 3, subject_id=inn_m["id"], tag="tool_binding", lawful=True, reliability=99)
+    st6_ct, _ = CT.init_court_state(st6, c_murder, lc0, cul_m["id"], cfg_base)
+    by_eid6 = {e["eid"]: e for e in st6_ct["evidence_list"]}
+    check(all(by_eid6[eid].get("subject_id") in ("", cul_m["id"]) for eid in st6_ct["court"]["presented_eids"]),
+          "第6轮：init_court_state auto_present 仅选当前被告或通用证物")
+
+    # T1 讯问真凶被告：引用真实绑定证人，不含「铺子里盘点账目」「王掌柜」
+    st6_ct, r6_t1 = CT.step_trial(st6_ct, {"action_id": "t_question_defendant", "topic": "案发当夜行踪"}, c_murder, lc0, cfg_base)
+    t1_txt = r6_t1["local_replies"][0]["text"]
+    check(r6_t1["ok"] and cul_w_nm in t1_txt and "铺子里盘点账目" not in t1_txt and "街坊都能作证" not in t1_txt,
+          "第6轮：t_question_defendant 引用真凶绑定实名证人而非硬编码模板")
+    t1_msgs = CL.build_trial_messages(r6_t1, state=st6_ct, case_dict=c_murder, cfg=cfg_base)
+    t1_user = json.loads(t1_msgs[-1]["content"])
+    check(cul_w_nm in t1_user["defendant_alibi"] and any(w["name"] == cul_w_nm for w in t1_user["witness_roster"]),
+          "第6轮：build_trial_messages 下发 defendant_alibi 与 witness_roster")
+
+    # 传唤证明旁人清白的证人：明确未见被告且不塞入 prosecution presented_eids
+    pres_before = set(st6_ct["court"]["presented_eids"])
+    st6_ct, r6_wo = CT.step_trial(st6_ct, {"action_id": "t_summon_witness", "target_id": other_w["id"]}, c_murder, lc0, cfg_base)
+    wo_ev = by_eid6.get(r6_wo["eids_used"][0]) if r6_wo["eids_used"] else None
+    wo_ev = next((e for e in st6_ct["evidence_list"] if e["eid"] == r6_wo["eids_used"][0]), {})
+    check(r6_wo["ok"] and "未曾见过" in " ".join(r6_wo["allowed_facts"])
+          and wo_ev.get("tag") == "alibi_hint" and wo_ev.get("subject_id") == other_w["clears_sid"]
+          and wo_ev["eid"] not in st6_ct["court"]["presented_eids"],
+          "第6轮：传唤旁人证人写明未见被告且证词归入 alibi_hint")
+
+    # 传唤反驳真凶证人：证词标记 timeline_conflict 且绑定被告 id
+    st6_ct, r6_wr = CT.step_trial(st6_ct, {"action_id": "t_summon_witness", "target_id": cul_w_id}, c_murder, lc0, cfg_base)
+    wr_ev = next((e for e in st6_ct["evidence_list"] if e["eid"] == r6_wr["eids_used"][0]), {})
+    check(r6_wr["ok"] and "否认" in " ".join(r6_wr["allowed_facts"])
+          and wr_ev.get("tag") == "timeline_conflict" and wr_ev.get("subject_id") == cul_m["id"],
+          "第6轮：传唤证伪证人明确否认见过被告并标 timeline_conflict")
+
+    # 推进至第5轮辩方反证：引用真实证人，绝无「城外舅家」
+    while st6_ct["court"]["turns_done"] < 4:
+        st6_ct, _ = CT.step_trial(st6_ct, {"action_id": "t_gentry_sound"}, c_murder, lc0, cfg_base)
+    st6_ct, r6_reb = CT.step_trial(st6_ct, {"action_id": "t_question_defendant", "topic": "案发当夜行踪"}, c_murder, lc0, cfg_base)
+    reb_txt = " ".join(x["text"] for x in r6_reb.get("extra_replies") or [])
+    check(r6_reb["rebuttal_triggered"] and cul_w_nm in reb_txt and "城外舅家" not in reb_txt,
+          "第6轮：第5轮辩方反证引用真凶绑定实名证人而非「城外舅家」")
+
+    # 清白被告：t_question_defendant、t_judge_burden_shift、第5轮反证均引用真实证人与处所
+    st6_inn = CR.init_recon_state(c_murder, lc0, cfg_base)
+    st6_inn, _ = CT.init_court_state(st6_inn, c_murder, lc0, inn_m["id"], cfg_base)
+    st6_inn, r6_it1 = CT.step_trial(st6_inn, {"action_id": "t_question_defendant", "topic": "案发当夜行踪"}, c_murder, lc0, cfg_base)
+    check(inn_w_nm in r6_it1["local_replies"][0]["text"], "第6轮：清白被告讯问引用绑定实名证人")
+    if CT.judge_power_availability(c_murder, lc0)["burden_shift"][0]:
+        st6_inn, r6_bs = CT.step_trial(st6_inn, {"action_id": "t_judge_burden_shift"}, c_murder, lc0, cfg_base)
+        check(inn_w_nm in r6_bs["local_replies"][0]["text"] and "在家中安歇" not in r6_bs["local_replies"][0]["text"],
+              "第6轮：清白被告面对举证倒置引用绑定实名证人而非在家中安歇")
+    while st6_inn["court"]["turns_done"] < 4:
+        st6_inn, _ = CT.step_trial(st6_inn, {"action_id": "t_gentry_sound"}, c_murder, lc0, cfg_base)
+    st6_inn, r6_ireb = CT.step_trial(st6_inn, {"action_id": "t_question_defendant", "topic": "案发当夜行踪"}, c_murder, lc0, cfg_base)
+    ireb_txt = " ".join(x["text"] for x in r6_ireb.get("extra_replies") or [])
+    check(r6_ireb["rebuttal_triggered"] and inn_w_nm in ireb_txt and "更夫口供" not in ireb_txt,
+          "第6轮：清白被告第5轮辩方反证引用绑定实名证人而非更夫口供")
+
     check((_fsize(JLOG), _fsize(PLOG)) == SIZES0, "全程真实 journal.log 与 prompts.log 零字节增长")
     return all(ok for ok, _ in CHECKS)
 
