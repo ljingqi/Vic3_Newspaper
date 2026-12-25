@@ -228,7 +228,7 @@ def init_court_state(state, case_dict, law_context, arrest_id, cfg=None):
     gentry_names = [pick(2), pick(3), pick(4)]
     elder_name = pick(5)
 
-    evs = [e for e in (st.get("evidence_list") or []) if _is_prosecution_ev(e)]
+    evs = [e for e in (st.get("evidence_list") or []) if _is_prosecution_ev(e, arrest_id=arrest_id)]
     auto_present = [e["eid"] for e in sorted(evs, key=lambda x: (-int(x.get("lawful", True)), -x.get("strength", 1) * x.get("reliability", 70)))[:2]]
 
     court = {
@@ -508,6 +508,43 @@ def _pack_trial_res(st, res_in, action_zh, player_said, speaker_role, speaker_na
     }
 
 
+def _court_slot_idx(topic):
+    t = str(topic or "")
+    if "财物" in t or "财货" in t:
+        return 1
+    if "旧怨" in t or "关系" in t:
+        return 2
+    return 0
+
+
+def _witness_info_for_suspect(state, arrest_id, sus_st):
+    """提取被告在 _truth 中绑定的实名证人与声称落脚处所，供公堂各行动复用。"""
+    tr = (sus_st or {}).get("_truth") or {}
+    wid = str(tr.get("alibi_witness_id") or "")
+    w_obj = next((w for w in (state.get("witnesses") or []) if w.get("id") == wid), None)
+    wname = str((w_obj or {}).get("name") or tr.get("alibi_witness_name") or "").strip()
+    wrole = str((w_obj or {}).get("role_zh") or tr.get("alibi_witness_role") or "证人").strip()
+    wspot = str((w_obj or {}).get("spot") or "").strip()
+    is_honest = tr.get("truth_mode") == "honest"
+    if not wspot:
+        wspot = str(tr.get("actual_spot") or "").strip() if is_honest else ""
+    slots = tr.get("slots") or []
+    time_claim = str((slots[0].get("claim_text") if slots else "") or "").strip()
+    return {
+        "wid": wid, "name": wname, "role_zh": wrole, "spot": wspot,
+        "time_claim": time_claim, "is_honest": is_honest,
+    }
+
+
+def _witness_roster_brief(state):
+    import crime_rooms as CR
+    return [
+        {"name": str(w.get("name") or ""), "role_zh": CR.short_role_zh(w, default="街坊"),
+         "spot": str(w.get("spot") or "")}
+        for w in (state.get("witnesses") or []) if w.get("name")
+    ]
+
+
 def step_trial(state, req, case_dict, law_context, cfg=None):
     cfg = cfg or {}
     req = dict(req or {})
@@ -535,8 +572,21 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
     culprit_id = culprit.get("id")
     acc_is_culprit = bool(accused and culprit_id and arrest_id == culprit_id)
     sus_st = (st.get("suspects_state") or {}).get(arrest_id) or {}
-    truth_mode = (sus_st.get("_truth") or {}).get("truth_mode") or ("lying" if acc_is_culprit else "honest")
+    tr = sus_st.get("_truth") or {}
+    truth_mode = tr.get("truth_mode") or ("lying" if acc_is_culprit else "honest")
     open_pub = c.get("open_court") != "秘密"
+    def_alibi = _witness_info_for_suspect(st, arrest_id, sus_st) if accused else {}
+    alibi_anchor = ""
+    if def_alibi.get("name"):
+        spot_part = f"在{def_alibi['spot']}" if def_alibi.get("spot") else ""
+        alibi_anchor = f"被告自报不在场处所与实名证人：{spot_part}，证人为{def_alibi['role_zh']}{def_alibi['name']}"
+    prior_confessed = bool(
+        accused and (
+            st.get("torture_stash_lead_sid") == arrest_id
+            or any(e.get("subject_id") == arrest_id and e.get("tag") in ("stash_lead", "plea_confession", "confessed_stash")
+                   for e in (st.get("evidence_list") or []))
+        )
+    )
 
     replies = []
     extra_replies = []
@@ -555,24 +605,41 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
         player_said = f"本堂问你：{topic}一节，从实说来。"
         if free_text:
             player_said += free_text
-        sp = sus_st.get("guard", 50)
+        slot_idx = _court_slot_idx(topic)
+        slots = tr.get("slots") or []
+        slot = slots[slot_idx] if slot_idx < len(slots) else {}
+        claim_txt = str(slot.get("claim_text") or "").strip()
         lie_hint = bool(acc_is_culprit) and (truth_mode == "lying")
-        s_txt = CR._suspect_name(case_dict, arrest_id) if arrest_id else acc_name
+        if claim_txt:
+            local_txt = claim_txt
+        elif lie_hint and def_alibi.get("name"):
+            local_txt = f"案发那段辰光我一直待在{def_alibi['spot'] or '外头'}，不信您去问{def_alibi['role_zh']}{def_alibi['name']}，他见着我了。"
+        elif lie_hint:
+            local_txt = f"与{topic}相干的事小的实不知情，当日另有去处。"
+        else:
+            local_txt = f"{topic}的事小的记得清楚，当日确如先前所说，句句属实。"
         if lie_hint:
-            local_txt = f"那晚小的一直在铺子里盘点账目，街坊都能作证，与{topic}相干的事一概不知。"
-            ref_tags = ["lie_timeline"] if ("行踪" in topic or "旧怨" in topic) else ["network_trace"]
+            ref_tags = list(slot.get("refute_tags") or (["lie_timeline"] if slot_idx in (0, 2) else ["network_trace"]))
             mood = "戒备"
         else:
-            local_txt = f"{topic}的事小的记得清楚，当日确如先前所说，绝无半句虚言。"
             ref_tags = []
             mood = "委屈" if not acc_is_culprit else "平静"
-        stmt = CR._new_statement(st, arrest_id, topic, local_txt, lawful=True, refute_tags=ref_tags) if arrest_id else None
+        CR._new_statement(st, arrest_id, topic, local_txt, lawful=True, slot_id=slot.get("slot_id") or "", refute_tags=ref_tags) if arrest_id else None
         speaker_role, speaker_name = "defendant", acc_name
         replies = [{"speaker_role": speaker_role, "speaker_name": speaker_name, "text": local_txt}]
-        facts = [f"被告{acc_name}被问及{topic}", f"被告陈述：{local_txt}"]
-        points = [f"以被告第一人称回应{topic}话题，口吻与当前心防状态相称"]
+        facts = [f"被告{acc_name}被问及{topic}", f"被告实名供述口径：{local_txt}"]
+        if alibi_anchor:
+            facts.append(alibi_anchor)
+        if prior_confessed:
+            facts.append("被告此前在侦讯中曾留有供认或藏物线索记录；若其当庭翻供辩白，仍围绕自报处所与实名证人作答")
+        if slot_idx == 0 and def_alibi.get("name"):
+            points = [
+                f"以被告第一人称回应{topic}话题，口吻与当前心防状态相称",
+                f"提及证人时直接报出{def_alibi['role_zh']}{def_alibi['name']}与{def_alibi['spot'] or '所报处所'}",
+            ]
+        else:
+            points = [f"以被告第一人称回应{topic}话题，供述事实与给定实名口径保持一致"]
         program_note = f"被告就「{topic}」作答，供词已记入堂录。"
-        _ = sp, s_txt, stmt
 
     elif aid == "t_present_evidence":
         ev = find_ev(st, req.get("evidence_id"))
@@ -629,6 +696,15 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
         replies = [{"speaker_role": "clerk", "speaker_name": "堂上刑房书办", "text": f"证物「{ev['label']}」已验明正身入卷。"},
                    {"speaker_role": speaker_role, "speaker_name": speaker_name, "text": local_txt}]
         facts = [f"证物名称：{ev['label']}", f"证物内容：{ev['fact_text']}", f"呈堂对象：{target_desc}", f"呈堂结果：{'与供词冲突' if hit else '尚待进一步质证'}"]
+        if speaker_role == "defendant" and alibi_anchor:
+            facts.append(alibi_anchor)
+        elif w_target is not None:
+            if w_target.get("refutes_culprit_sid") == arrest_id:
+                facts.append(f"证人{w_target.get('name')}证伪被告{acc_name}：当日在{w_target.get('spot') or '所守处所'}未曾见过{acc_name}")
+            elif w_target.get("clears_sid") == arrest_id:
+                facts.append(f"证人{w_target.get('name')}证实被告{acc_name}当日确在{w_target.get('spot') or '所守处所'}")
+            elif w_target.get("clears_sid"):
+                facts.append(f"证人{w_target.get('name')}所见之人系{w_target.get('clears_name')}（{w_target.get('spot') or ''}），对被告{acc_name}当时行踪并无所见")
         points = [f"控方简述证物要点，{target_desc}当场作一句回应或神色反应"]
 
     elif aid == "t_cross_examine":
@@ -677,6 +753,8 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
         speaker_role, speaker_name = "defendant", acc_name
         replies = [{"speaker_role": "defendant", "speaker_name": acc_name, "text": local_txt}]
         facts = [f"质证结果：{'戳中矛盾' if hit else '未戳中矛盾'}", f"证物：{(ev or {}).get('label') or '堂上口供'}", f"被告回应：{local_txt}"]
+        if alibi_anchor:
+            facts.append(alibi_anchor)
         points = ["写一句被告被质询后的神态与应答，再接一句讼师或幕友的短评"]
 
     elif aid == "t_summon_witness":
@@ -720,20 +798,47 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
             fear = int(w.get("fear") or 40)
             nervous = fear >= 65 or int(c.get("witness_fear_spike") or 0) > 0
             fact_txt = w.get("base_fact") or w.get("fact") or "案发时曾在附近街面见到可疑人影往来。"
-            wtag = "witness_testimony" if not nervous else "witness_shaky"
+            w_refutes_def = bool(arrest_id and w.get("refutes_culprit_sid") == arrest_id)
+            w_clears_def = bool(arrest_id and w.get("clears_sid") == arrest_id)
+            w_clears_other = bool(w.get("clears_sid") and w.get("clears_sid") != arrest_id)
+            if w_refutes_def and not nervous:
+                w_ev_tag, w_ev_subj, w_ev_kind, w_ev_ref = "timeline_conflict", arrest_id, "clue", ["lie_timeline", "timeline_conflict"]
+            elif w_clears_def or w_clears_other:
+                w_ev_tag, w_ev_subj, w_ev_kind, w_ev_ref = "alibi_hint", w.get("clears_sid") or "", "alibi_hint", []
+            else:
+                w_ev_tag = "witness_testimony" if not nervous else "witness_shaky"
+                w_ev_subj = arrest_id if w.get("points_to_arrest") else ""
+                w_ev_kind = "clue"
+                w_ev_ref = ["lie_timeline"] if not nervous else []
             ev = CR._new_evidence(
-                st, w.get("axis") or "time", f"{wname}堂上证词", fact_txt,
-                strength=1 if (repeat or nervous) else 2, subject_id=arrest_id if w.get("points_to_arrest") else "",
-                tag=wtag, lawful=True, reliability=65 if nervous else 82,
-                refute_tags=["lie_timeline"] if not nervous else [],
+                st, w.get("axis") or ("identity" if (w_clears_def or w_clears_other) else "time"),
+                f"{wname}堂上证词", fact_txt,
+                strength=1 if (repeat or nervous) else 2, subject_id=w_ev_subj,
+                tag=w_ev_tag, lawful=True, reliability=65 if nervous else 82,
+                kind=w_ev_kind, refute_tags=w_ev_ref,
             )
-            if not repeat and ev["eid"] not in c["presented_eids"]:
+            if not repeat and not w_clears_def and not w_clears_other and ev["eid"] not in c["presented_eids"]:
                 c["presented_eids"].append(ev["eid"])
             eids_used = [ev["eid"]]
             speaker_role, speaker_name = "witness", wname
             local_txt = fact_txt if len(fact_txt) <= 85 else fact_txt[:83] + "……"
+            if w_clears_other and accused:
+                rel_fact = (f"本证人所作之证仅证明另一涉案人{w.get('clears_name')}在{w.get('spot') or '所守处所'}；"
+                            f"当日未曾见过在押被告{acc_name}")
+            elif w_refutes_def and accused:
+                rel_fact = f"本证人明确否认案发时在{w.get('spot') or '所守处所'}见过被告{acc_name}"
+            elif w_clears_def and accused:
+                rel_fact = f"本证人证实被告{acc_name}案发时确在{w.get('spot') or '所守处所'}"
+            else:
+                rel_fact = "本证人系现场附近目击者，按亲眼所见的特征与遗留物件如实作证"
             replies = [{"speaker_role": "witness", "speaker_name": wname, "text": local_txt}]
-            facts = [f"证人{wname}身份：{CR.short_role_zh(w, default='街坊')}", f"证人堂上陈述：{fact_txt}"]
+            facts = [
+                f"证人{wname}身份：{CR.short_role_zh(w, default='街坊')}",
+                f"证人所守处所：{w.get('spot') or '案发地附近'}",
+                f"证人堂上陈述：{fact_txt}",
+                f"与当前在押被告的关系：{rel_fact}",
+            ]
+            points = [f"以证人{wname}第一人称复述亲眼所见，并正面说明与被告{acc_name}是否相见" if accused else f"以证人{wname}第一人称如实陈述所见"]
             program_note = f"证人{wname}上堂作证" + ("（重复传唤，证言增益有限）。" if repeat else "，证词已呈堂。")
             if nervous:
                 program_note += " 证人神色惊惶，证词分量略减。"
@@ -803,6 +908,8 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
             speaker_role, speaker_name = "defendant", acc_name
             replies = [{"speaker_role": "defendant", "speaker_name": acc_name, "text": local_txt}]
             facts = [f"主审当庭拍案威吓被告{acc_name}", f"被告反应：{local_txt}"]
+            if alibi_anchor and (not acc_is_culprit or (c.get("proof") or 0) < 35):
+                facts.append(alibi_anchor)
             points = ["写被告被威吓后的短促回应，保持其真实处境与口吻一致"]
         else:
             return state, {"ok": False, "error": "本庭无在押被告，请选择堂下证人作为震慑对象"}
@@ -832,6 +939,8 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
         speaker_role, speaker_name = "defendant", acc_name
         replies = [{"speaker_role": "defendant", "speaker_name": acc_name, "text": local_txt}]
         facts = [f"主审以从宽许诺宽慰被告", f"被告回应：{local_txt}"]
+        if alibi_anchor:
+            facts.append(alibi_anchor)
         points = ["写被告听闻宽言后由戒备转为松动的一句答话"]
 
     elif aid == "t_objection_rule":
@@ -988,11 +1097,18 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
         c["gentry"] = clamp(c["gentry"] - 8)
         player_said = "不必本堂一件件举证——被告！你自称清白，可拿得出铁证自证？拿不出，便是心里有鬼！" + free_text
         mood = "委屈"
-        local_txt = "这……叫小人自证清白，岂不是强人所难……" if acc_is_culprit else "小人……小人只知那日在家中安歇，去哪里寻铁证给大人看呐！"
+        if acc_is_culprit:
+            local_txt = "这……叫小人自证清白，岂不是强人所难……"
+        elif def_alibi.get("name"):
+            local_txt = f"小人……小人当日确在{def_alibi['spot'] or '外头'}，{def_alibi['role_zh']}{def_alibi['name']}可替小人作证！"
+        else:
+            local_txt = "小人……小人当日实在清白，去哪里寻铁证给大人看呐！"
         speaker_role, speaker_name = "defendant", acc_name
         replies = [{"speaker_role": "defendant", "speaker_name": acc_name, "text": local_txt}]
         program_note = f"法官责令被告自证清白：呈堂证明力 +{int(cfg.get('crime_judge_burden_shift_proof_bonus', 10))}，辩方声势 -{dloss}。"
         facts = [program_note, f"被告反应：{local_txt}"]
+        if alibi_anchor:
+            facts.append(alibi_anchor)
         points = ["写被告面对倒置举证时的慌乱辩白与讼师的简短抗议"]
 
     elif aid == "t_extend_court":
@@ -1019,8 +1135,16 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
         c["rebuttal_penalty"] = pen
         c["proof_penalty"] = int(c.get("proof_penalty") or 0) + pen
         c["defense_power"] = clamp(c["defense_power"] + (10 if c["rebuttal_fake"] else 8))
-        r_txt = (f"启禀大人，小民已寻得{acc_name}当夜在城外舅家歇宿的人证说帖，此案恐有误会！" if c["rebuttal_fake"]
-                 else f"启禀大人，小民这里有{acc_name}当日工钱支取的铺号存根与更夫口供，足证其当夜不在场！")
+        if def_alibi.get("name"):
+            r_spot = def_alibi["spot"] or "所报处所"
+            r_wit = f"{def_alibi['role_zh']}{def_alibi['name']}"
+            r_txt = (f"启禀大人，小民已依{acc_name}自述补呈当夜在{r_spot}的人证说帖，可传{r_wit}核验，此案恐有误会！"
+                     if c["rebuttal_fake"]
+                     else f"启禀大人，小民这里有{acc_name}当夜在{r_spot}的佐证，{r_wit}可当堂作保，足证其当夜不在场！")
+        else:
+            r_txt = (f"启禀大人，小民已依{acc_name}自述补呈人证说帖，尚请大人再行核查，此案恐有误会！"
+                     if c["rebuttal_fake"]
+                     else f"启禀大人，小民已具呈{acc_name}当夜不在场之佐证说帖，恳请堂上覆核！")
         extra_replies.append({"speaker_role": "defense", "speaker_name": c.get("counsel_name") or "讼师", "text": r_txt})
         rebuttal_triggered = True
         program_note = (program_note + f" 第 {c['turns_done']} 轮辩方提出反证（呈堂证明力暂 -{pen}，可用休庭核验或交叉质询核查）。").strip()
@@ -1052,6 +1176,8 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
         },
         "extra_replies": extra_replies, "rebuttal_triggered": rebuttal_triggered,
         "defendant_is_telling_truth": defendant_is_telling_truth,
+        "witness_roster": _witness_roster_brief(st),
+        "defendant_alibi": alibi_anchor,
         "_truth_note": f"被告当前陈述{'大体属实' if defendant_is_telling_truth else '藏有隐情或在狡辩'}",
     }
     return st, res
