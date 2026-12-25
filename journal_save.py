@@ -14312,6 +14312,10 @@ CRIME_FATAL_TYPES = frozenset((
 CRIME_CORPSE_TYPES = CRIME_FATAL_TYPES | frozenset((
     "grave_robbery", "body_snatching",
 ))
+# 活体人身伤害罪种: 虽无尸体但有伤者可验 (如故意伤害/抢劫/海盗械斗/暴乱)
+CRIME_BODILY_HARM_TYPES = frozenset((
+    "assault", "robbery", "piracy",
+))
 
 
 def _crime_is_fatal(crime_type, subtype=None):
@@ -14322,6 +14326,20 @@ def _crime_is_fatal(crime_type, subtype=None):
 def _crime_has_corpse(crime_type, subtype=None):
     return (crime_type in CRIME_CORPSE_TYPES
             or subtype in ("assassination", "bomb"))
+
+
+def _crime_has_bodily_harm(crime_type, subtype=None):
+    return (_crime_has_corpse(crime_type, subtype)
+            or crime_type in CRIME_BODILY_HARM_TYPES
+            or subtype == "riot")
+
+
+def _crime_harm_level(crime_type, subtype=None):
+    if _crime_has_corpse(crime_type, subtype):
+        return "corpse"
+    if _crime_has_bodily_harm(crime_type, subtype):
+        return "injury"
+    return "none"
 # 传统罪种: 沿用「无动机不成案」的既有判定
 CRIME_STANDARD_TYPES = frozenset((
     "murder", "arson", "assault", "blackmail", "robbery", "theft",
@@ -18757,6 +18775,8 @@ def _crime_single_case_bundle(case_id, idx, melted, snap, ctx, country, cid,
             "template_data": template_data,
             "fatal": _crime_is_fatal(case["crime_type"], case.get("subtype")),
             "has_corpse": _crime_has_corpse(case["crime_type"], case.get("subtype")),
+            "has_bodily_harm": _crime_has_bodily_harm(case["crime_type"], case.get("subtype")),
+            "harm_level": _crime_harm_level(case["crime_type"], case.get("subtype")),
             "nonviolent": case["crime_type"] in CRIME_NONVIOLENT,
             "place": place,
             "hub_label": hub_label,

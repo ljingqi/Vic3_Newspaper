@@ -1749,6 +1749,9 @@ def compile_case(case_dict, cfg=None):
             "crime_zh": c.get("crime_zh") or "刑案",
             "crime_type": c.get("crime_type") or "",
             "fatal": bool(c.get("fatal")),
+            "has_corpse": bool(c.get("has_corpse", c.get("fatal"))),
+            "has_bodily_harm": bool(c.get("has_bodily_harm", c.get("has_corpse", c.get("fatal")))),
+            "harm_level": c.get("harm_level") or ("corpse" if c.get("has_corpse", c.get("fatal")) else ("injury" if c.get("has_bodily_harm") else "none")),
             "place": c.get("place") or "",
             "scene": c.get("scene") or "",
             "bzh": c.get("bzh") or "",
@@ -1807,6 +1810,8 @@ def compile_case(case_dict, cfg=None):
             "police_level": pol.get("police_level") or 0,
             "internal_law": pol.get("internal_law") or "",
             "has_corpse": bool(c.get("has_corpse", c.get("fatal"))),
+            "has_bodily_harm": bool(c.get("has_bodily_harm", c.get("has_corpse", c.get("fatal")))),
+            "harm_level": c.get("harm_level") or ("corpse" if c.get("has_corpse", c.get("fatal")) else ("injury" if c.get("has_bodily_harm") else "none")),
             "nonviolent": bool(c.get("nonviolent")),
             "riders": riders,
             "goods_categories": goods_categories,
@@ -2356,6 +2361,36 @@ def build_law_context(snap, cfg=None, case_dict=None):
     internal = _pick(getattr(JS, "_POOL_INTERNAL_SECURITY_LAWS", ())) or pol.get("internal_law") or "law_no_home_affairs"
     bureaucracy = _pick(getattr(JS, "_POOL_BUREAUCRACY_LAWS", ())) or pol.get("bureaucracy_law") or ""
     free_speech = snap.get("free_speech_law") or _pick(getattr(JS, "_POOL_SPEECH_LAWS", ()))
+    church_law = _pick(getattr(JS, "_POOL_CHURCH_STATE_LAWS", ()) or (
+        "law_state_religion", "law_people_of_the_book", "law_freedom_of_conscience",
+        "law_total_separation", "law_state_atheism",
+    ))
+    labour_law = _pick(getattr(JS, "_POOL_LABOUR_ASSOCIATIONS_LAWS", ()) or (
+        "law_guild_system", "law_combination_acts", "law_right_to_associate",
+        "law_corporatized_unions",
+    ))
+    citizenship_law = _pick(getattr(JS, "_POOL_CITIZENSHIP_LAWS", ()) or (
+        "law_ethnostate", "law_national_supremacy", "law_racial_segregation",
+        "law_cultural_exclusion", "law_multicultural",
+    ))
+    slavery_law = _pick(getattr(JS, "_POOL_SLAVERY_LAWS", ()) or (
+        "law_slavery_banned", "law_debt_slavery", "law_slave_trade",
+        "law_legacy_slavery", "law_colonial_slavery", "law_serfdom",
+    ))
+    army_law = _pick(getattr(JS, "_POOL_ARMY_MODEL_LAWS", ()) or (
+        "law_peasant_levies", "law_professional_army", "law_national_militia",
+        "law_mass_conscription",
+    ))
+    case_state_facts = {}
+    csid = ((case_dict or {}).get("case") or {}).get("state_id")
+    if csid is not None:
+        raw_sf = (snap.get("state_facts") or {}).get(str(csid))
+        if isinstance(raw_sf, dict):
+            case_state_facts = copy.deepcopy(raw_sf)
+    try:
+        year_val = int(snap.get("year") or 0)
+    except (TypeError, ValueError):
+        year_val = 0
 
     inst = {}
     for k, v in (snap.get("institution_levels") or {}).items():
@@ -2394,12 +2429,19 @@ def build_law_context(snap, cfg=None, case_dict=None):
 
     return {
         "version": 2,
+        "year": year_val,
         "active_laws": active,
         "laws": list(active),
         "policing_law": policing,
         "internal_law": internal,
         "bureaucracy_law": bureaucracy,
         "free_speech_law": free_speech or "",
+        "church_law": church_law,
+        "labour_law": labour_law,
+        "citizenship_law": citizenship_law,
+        "slavery_law": slavery_law,
+        "army_law": army_law,
+        "case_state_facts": case_state_facts,
         "institution_levels": inst,
         "tech_keys": list(snap.get("tech_keys") or []),
         "state_decrees": copy.deepcopy(snap.get("state_decrees") or []),
@@ -2448,6 +2490,24 @@ def ensure_case_law_context(case_dict, base_dir=None, year=None, cfg=None):
         mapping = getattr(JS, "CRIME_TEMPLATE_BY_TYPE", {}) or {}
         variant = mapping.get(c.get("crime_type") or "", "scene_trace")
         c["variant"] = variant if variant in _TEMPLATE_SPECS else "scene_trace"
+    ct_key = c.get("crime_type") or ""
+    sub_key = c.get("subtype")
+    if "has_corpse" not in c:
+        fn_hc = getattr(JS, "_crime_has_corpse", None)
+        c["has_corpse"] = bool(fn_hc(ct_key, sub_key)) if callable(fn_hc) else bool(c.get("fatal"))
+    if "has_bodily_harm" not in c or "harm_level" not in c:
+        fn_bh = getattr(JS, "_crime_has_bodily_harm", None)
+        fn_hl = getattr(JS, "_crime_harm_level", None)
+        if callable(fn_hl):
+            hl = fn_hl(ct_key, sub_key)
+        elif c.get("has_corpse"):
+            hl = "corpse"
+        elif ct_key in ("assault", "robbery", "piracy") or sub_key == "riot":
+            hl = "injury"
+        else:
+            hl = "none"
+        c["harm_level"] = hl
+        c["has_bodily_harm"] = bool(fn_bh(ct_key, sub_key)) if callable(fn_bh) else (hl != "none")
     lc = case_dict.get("law_context")
     if not isinstance(lc, dict) or not lc.get("active_laws") or "institution_levels" not in lc:
         fresh = None
