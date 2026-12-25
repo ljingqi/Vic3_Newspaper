@@ -1,0 +1,921 @@
+{
+  "schema": 1,
+  "note": "购物篮驱动的自由组合配餐引擎词库 (食材 × 做法 × 文化圈 × 档位 × 时代/科技 × 宗教忌口)",
+  "food_techs": [
+    "canning",
+    "food_processing",
+    "pasteurization",
+    "baking_powder",
+    "refrigeration",
+    "vacuum_canning"
+  ],
+  "routing": {
+    "heritage_to_circle": {
+      "heritage_han": "sinic",
+      "heritage_manchu": "sinic",
+      "heritage_korean": "sinic",
+      "heritage_vietnamese": "sinic",
+      "heritage_miao": "sinic",
+      "heritage_yi": "sinic",
+      "heritage_formosan": "sinic",
+      "heritage_japanese": "japanese",
+      "heritage_ainu": "japanese",
+      "heritage_tai": "southeast_asia",
+      "heritage_burmese": "southeast_asia",
+      "heritage_cambodian": "southeast_asia",
+      "heritage_khmu": "southeast_asia",
+      "heritage_insulindian": "southeast_asia",
+      "heritage_polynesian": "southeast_asia",
+      "heritage_melanesian": "southeast_asia",
+      "heritage_micronesian": "southeast_asia",
+      "heritage_australian": "southeast_asia",
+      "heritage_gangetic": "south_asia",
+      "heritage_deccani": "south_asia",
+      "heritage_carnatic": "south_asia",
+      "heritage_indusine": "south_asia",
+      "heritage_gujarati": "south_asia",
+      "heritage_rajasthani": "south_asia",
+      "heritage_central": "south_asia",
+      "heritage_assamese": "south_asia",
+      "heritage_himalayan": "south_asia",
+      "heritage_kashmiri": "south_asia",
+      "heritage_insular": "south_asia",
+      "heritage_eastern_highlands": "south_asia",
+      "heritage_gallic": "west_europe",
+      "heritage_british": "west_europe",
+      "heritage_germanic": "west_europe",
+      "heritage_netherlandish": "west_europe",
+      "heritage_iberian": "west_europe",
+      "heritage_italic": "west_europe",
+      "heritage_nordic": "west_europe",
+      "heritage_sami": "west_europe",
+      "heritage_west_slavic": "east_europe",
+      "heritage_east_slavic": "east_europe",
+      "heritage_south_slavic": "east_europe",
+      "heritage_baltic": "east_europe",
+      "heritage_magyar": "east_europe",
+      "heritage_romanian": "east_europe",
+      "heritage_greek": "east_europe",
+      "heritage_albanian": "east_europe",
+      "heritage_ashkenazi": "east_europe",
+      "heritage_sephardic": "east_europe",
+      "heritage_georgian": "east_europe",
+      "heritage_armenian": "east_europe",
+      "heritage_north_caucasian": "east_europe",
+      "heritage_volga_uralic": "east_europe",
+      "heritage_siberian": "east_europe",
+      "heritage_arab": "mena_steppe",
+      "heritage_berber": "mena_steppe",
+      "heritage_anatolian": "mena_steppe",
+      "heritage_iranian": "mena_steppe",
+      "heritage_afro_arab": "mena_steppe",
+      "heritage_syriac": "mena_steppe",
+      "heritage_kipchak": "mena_steppe",
+      "heritage_tatar": "mena_steppe",
+      "heritage_uzbek": "mena_steppe",
+      "heritage_turkmen": "mena_steppe",
+      "heritage_uighur": "mena_steppe",
+      "heritage_hazaran": "mena_steppe",
+      "heritage_mongolian": "mena_steppe",
+      "heritage_tibetan": "mena_steppe",
+      "heritage_abyssinian": "africa",
+      "heritage_somali": "africa",
+      "heritage_sahelian": "africa",
+      "heritage_guinean": "africa",
+      "heritage_congolese": "africa",
+      "heritage_eastern_bantu": "africa",
+      "heritage_southern_bantu": "africa",
+      "heritage_southwest_bantu": "africa",
+      "heritage_nilotic": "africa",
+      "heritage_darfurian": "africa",
+      "heritage_kordofanian": "africa",
+      "heritage_khoisan": "africa",
+      "heritage_east_african": "africa",
+      "heritage_african_settler": "africa",
+      "heritage_african_diaspora": "africa",
+      "heritage_north_american_settler": "americas",
+      "heritage_latin_american_settler": "americas",
+      "heritage_caribbean": "americas",
+      "heritage_mesoamerican": "americas",
+      "heritage_andean": "americas",
+      "heritage_guarani": "americas",
+      "heritage_amazonian": "americas",
+      "heritage_atlantic": "americas",
+      "heritage_patagonian": "americas",
+      "heritage_plains_indian": "americas",
+      "heritage_eastern_woodlands_indian": "americas",
+      "heritage_southwest_indian": "americas",
+      "heritage_subarctic_indian": "americas",
+      "heritage_circumpolar": "americas",
+      "heritage_northwest_coast_indian": "americas",
+      "heritage_californian_indian": "americas",
+      "heritage_great_basin_indian": "americas",
+      "heritage_plateau_indian": "americas"
+    },
+    "culture_overrides": {
+      "han": "sinic",
+      "yue": "sinic",
+      "min": "sinic",
+      "hakka": "sinic",
+      "manchu": "sinic",
+      "korean": "sinic",
+      "vietnamese": "sinic",
+      "japanese": "japanese",
+      "ainu": "japanese",
+      "zhuang": "southeast_asia",
+      "thai": "southeast_asia",
+      "lao": "southeast_asia",
+      "khmer": "southeast_asia",
+      "burmese": "southeast_asia",
+      "malay": "southeast_asia",
+      "javanese": "southeast_asia",
+      "turkish": "mena_steppe",
+      "persian": "mena_steppe",
+      "mongol": "mena_steppe",
+      "tibetan": "mena_steppe",
+      "kazak": "mena_steppe",
+      "british": "west_europe",
+      "english": "west_europe",
+      "french": "west_europe",
+      "russian": "east_europe",
+      "yankee": "americas",
+      "dixie": "americas"
+    },
+    "zone_to_circle": {
+      "east_asia_rice": "sinic",
+      "steppe_central_asia": "mena_steppe",
+      "rumelia_anatolia": "mena_steppe",
+      "levant_arabia": "mena_steppe",
+      "nile_valley": "mena_steppe",
+      "volga_rye_wheat": "east_europe",
+      "generic_boreal": "east_europe",
+      "sub_saharan_africa": "africa",
+      "caribbean_tropical": "americas",
+      "mesoamerica_maize": "americas",
+      "generic_tropical": "southeast_asia",
+      "generic_temperate": "west_europe"
+    }
+  },
+  "modern_groceries": {
+    "cook": [
+      {"n": "青豆罐头", "b": "青豆", "tier": 2, "w": 6, "styles": ["stir", "braise", "roast", "stew"], "pre_ok": false, "since_year": 1855, "tech_any": ["canning", "food_processing", "pasteurization", "baking_powder", "refrigeration", "vacuum_canning"]},
+      {"n": "玉米罐头", "b": "玉米", "tier": 2, "w": 5, "styles": ["stir", "braise", "roast", "stew"], "pre_ok": false, "since_year": 1855, "tech_any": ["canning", "food_processing", "pasteurization", "baking_powder", "refrigeration", "vacuum_canning"]},
+      {"n": "番茄酱", "b": "番茄", "tier": 2, "w": 4, "condiment": true, "styles": ["braise", "stew", "stir"], "pre_ok": false, "since_year": 1855, "tech_any": ["canning", "food_processing", "pasteurization", "baking_powder", "refrigeration", "vacuum_canning"]},
+      {"n": "洋菇罐头", "b": "蘑菇", "tier": 3, "w": 4, "styles": ["stir", "braise", "stew", "roast"], "pre_ok": false, "since_year": 1860, "tech_any": ["canning", "food_processing", "pasteurization", "refrigeration", "vacuum_canning"]},
+      {"n": "通心粉", "b": "通心粉", "tier": 3, "w": 4, "styles": ["braise", "stew", "roast"], "pre_ok": false, "since_year": 1858, "tech_any": ["food_processing", "baking_powder", "canning"], "circles": ["west_europe", "east_europe", "americas"]},
+      {"n": "午餐肉", "b": "猪肉", "tier": 3, "w": 4, "ban": "pork", "is_meat": true, "styles": ["stir", "fry", "roast"], "pre_ok": false, "since_year": 1865, "tech_any": ["canning", "food_processing", "vacuum_canning"]},
+      {"n": "咸牛肉罐头", "b": "牛肉", "tier": 2, "w": 4, "ban": "beef", "is_meat": true, "styles": ["stir", "stew", "braise"], "pre_ok": false, "since_year": 1855, "tech_any": ["canning", "food_processing", "vacuum_canning"]}
+    ],
+    "treat": [
+      {"n": "巧克力", "b": "巧克力", "tier": 3, "w": 6, "since_year": 1860, "tech_any": ["canning", "food_processing", "pasteurization", "baking_powder", "refrigeration"], "phrases": ["配一小块巧克力", "餐旁配着巧克力", "佐餐备着一小块巧克力"]},
+      {"n": "炼乳点心", "b": "炼乳", "tier": 3, "w": 5, "since_year": 1860, "tech_any": ["canning", "food_processing", "pasteurization", "refrigeration"], "phrases": ["配一份炼乳点心", "餐旁备着炼乳点心"]},
+      {"n": "酥脆饼干", "b": "饼干", "tier": 3, "w": 5, "since_year": 1858, "tech_any": ["food_processing", "baking_powder", "canning"], "phrases": ["佐以几块酥脆饼干", "餐旁备着酥脆饼干"]},
+      {"n": "糖水黄桃罐头", "b": "黄桃", "tier": 3, "w": 4, "since_year": 1860, "tech_any": ["canning", "food_processing", "vacuum_canning"], "phrases": ["配一碟糖水黄桃罐头", "另启一罐糖水黄桃罐头"]},
+      {"n": "焦糖布丁", "b": "布丁", "tier": 4, "w": 4, "since_year": 1865, "tech_any": ["food_processing", "pasteurization", "refrigeration"], "phrases": ["餐后配一份焦糖布丁", "另备焦糖布丁作点心"]}
+    ]
+  },
+  "circles": {
+    "sinic": {
+      "label": "汉满越朝中华圈",
+      "grains": [
+        {"n": "杂粮粥", "b": "杂粮", "tier": 1, "tier_max": 1, "w": 5},
+        {"n": "玉米面窝窝头", "b": "玉米", "tier": 1, "tier_max": 1, "w": 4},
+        {"n": "白米饭", "b": "稻米", "tier": 2, "tier_max": 6, "w": 6},
+        {"n": "白面馒头", "b": "麦面", "tier": 2, "tier_max": 5, "w": 5},
+        {"n": "手擀汤面", "b": "面条", "tier": 2, "tier_max": 4, "w": 4},
+        {"n": "刀削面", "b": "麦面", "tier": 3, "tier_max": 5, "w": 5},
+        {"n": "葱油拌面", "b": "面条", "tier": 3, "tier_max": 5, "w": 4},
+        {"n": "蛋炒饭", "b": "稻米", "tier": 3, "tier_max": 5, "w": 5},
+        {"n": "花卷蒸馍", "b": "麦面", "tier": 3, "tier_max": 5, "w": 4},
+        {"n": "香米焖饭", "b": "稻米", "tier": 4, "tier_max": 6, "w": 5},
+        {"n": "鲜肉小笼包", "b": "猪肉", "tier": 4, "tier_max": 6, "w": 4, "ban": "pork"},
+        {"n": "蟹粉伊面", "b": "面条", "tier": 5, "tier_max": 6, "w": 4},
+        {"n": "丝苗贡米饭", "b": "稻米", "tier": 5, "tier_max": 6, "w": 4}
+      ],
+      "meats": [
+        {"n": "碎肉末", "b": "猪肉", "tier": 1, "tier_max": 1, "w": 4, "ban": "pork", "styles": ["stir", "stew"]},
+        {"n": "鸡骨块", "b": "鸡肉", "tier": 1, "tier_max": 1, "w": 4, "styles": ["stew"]},
+        {"n": "瘦肉丝", "b": "猪肉", "tier": 2, "tier_max": 4, "w": 5, "ban": "pork", "styles": ["stir", "braise"]},
+        {"n": "五花肉", "b": "猪肉", "tier": 2, "tier_max": 5, "w": 6, "ban": "pork", "styles": ["braise", "stir", "steam"]},
+        {"n": "鸡腿肉", "b": "鸡肉", "tier": 2, "tier_max": 4, "w": 5, "styles": ["braise", "stir", "stew", "steam", "poach"]},
+        {"n": "羊肉片", "b": "羊肉", "tier": 2, "tier_max": 4, "w": 5, "styles": ["stir", "stew", "braise"]},
+        {"n": "里脊", "b": "猪肉", "tier": 3, "tier_max": 5, "w": 6, "ban": "pork", "styles": ["stir", "braise", "fry"]},
+        {"n": "排骨", "b": "猪肉", "tier": 3, "tier_max": 5, "w": 5, "ban": "pork", "styles": ["braise", "steam", "stew"]},
+        {"n": "走地鸡", "b": "鸡肉", "tier": 3, "tier_max": 5, "w": 5, "styles": ["braise", "stew", "steam", "stir", "poach"]},
+        {"n": "嫩牛肉", "b": "牛肉", "tier": 3, "tier_max": 5, "w": 5, "ban": "beef", "styles": ["stir", "braise", "stew"]},
+        {"n": "牛腩", "b": "牛肉", "tier": 3, "tier_max": 5, "w": 5, "ban": "beef", "styles": ["braise", "stew"]},
+        {"n": "羊排", "b": "羊肉", "tier": 3, "tier_max": 6, "w": 5, "styles": ["braise", "roast", "stew"]},
+        {"n": "鸭肉", "b": "鸭肉", "tier": 3, "tier_max": 5, "w": 4, "styles": ["braise", "stew", "roast", "poach"]},
+        {"n": "嫩鸭胸", "b": "鸭肉", "tier": 4, "tier_max": 6, "w": 5, "styles": ["roast", "braise", "stir"]},
+        {"n": "肥鹅肉", "b": "鹅肉", "tier": 4, "tier_max": 6, "w": 4, "styles": ["braise", "roast", "stew"]},
+        {"n": "童子鸡", "b": "鸡肉", "tier": 5, "tier_max": 6, "w": 5, "styles": ["steam", "stew", "braise", "roast", "poach"]},
+        {"n": "上等羊肋排", "b": "羊肉", "tier": 5, "tier_max": 6, "w": 5, "styles": ["roast", "braise", "stew"]},
+        {"n": "雪花牛里脊", "b": "牛肉", "tier": 5, "tier_max": 6, "w": 4, "ban": "beef", "styles": ["stir", "roast"]}
+      ],
+      "fishes": [
+        {"n": "小鱼干", "b": "小鱼", "tier": 1, "tier_max": 1, "w": 4, "styles": ["braise", "stir"]},
+        {"n": "鲫鱼", "b": "鲫鱼", "tier": 2, "tier_max": 4, "w": 6, "styles": ["braise", "stew", "steam"]},
+        {"n": "草鱼", "b": "草鱼", "tier": 2, "tier_max": 4, "w": 5, "styles": ["braise", "stew", "steam"]},
+        {"n": "带鱼", "b": "带鱼", "tier": 2, "tier_max": 4, "w": 5, "styles": ["braise", "fry"]},
+        {"n": "鲤鱼", "b": "鲤鱼", "tier": 2, "tier_max": 5, "w": 5, "styles": ["braise", "stew"]},
+        {"n": "鲈鱼", "b": "鲈鱼", "tier": 3, "tier_max": 6, "w": 6, "styles": ["steam", "braise", "stew"]},
+        {"n": "大虾", "b": "大虾", "tier": 3, "tier_max": 6, "w": 6, "styles": ["braise", "stir", "steam", "fry"]},
+        {"n": "黄花鱼", "b": "黄花鱼", "tier": 3, "tier_max": 5, "w": 5, "styles": ["braise", "steam", "fry"]},
+        {"n": "河虾仁", "b": "大虾", "tier": 4, "tier_max": 6, "w": 5, "styles": ["stir", "steam"]},
+        {"n": "鳜鱼", "b": "鳜鱼", "tier": 4, "tier_max": 6, "w": 5, "styles": ["steam", "braise"]},
+        {"n": "石斑鱼", "b": "石斑鱼", "tier": 5, "tier_max": 6, "w": 5, "styles": ["steam", "braise"]},
+        {"n": "海参鲍鱼", "b": "鲍鱼", "tier": 6, "tier_max": 6, "w": 4, "styles": ["braise", "stew"]}
+      ],
+      "groceries_cook": [
+        {"n": "豆腐", "b": "豆腐", "tier": 1, "tier_max": 6, "w": 6, "styles": ["braise", "stew", "steam", "stir"], "pre_ok": true},
+        {"n": "粉条", "b": "粉条", "tier": 1, "tier_max": 4, "w": 5, "styles": ["stew", "braise", "stir"], "pre_ok": true},
+        {"n": "豆干", "b": "豆腐", "tier": 2, "tier_max": 5, "w": 5, "styles": ["stir", "braise"], "pre_ok": true},
+        {"n": "腐竹", "b": "腐竹", "tier": 2, "tier_max": 5, "w": 5, "styles": ["braise", "stew", "stir"], "pre_ok": true},
+        {"n": "豆豉", "b": "豆豉", "tier": 2, "tier_max": 5, "w": 5, "condiment": true, "styles": ["steam", "stir", "braise"], "pre_ok": true},
+        {"n": "酸菜", "b": "酸菜", "tier": 2, "tier_max": 4, "w": 4, "styles": ["stew", "braise", "stir"], "pre_ok": true},
+        {"n": "粉丝", "b": "粉丝", "tier": 2, "tier_max": 5, "w": 4, "styles": ["steam", "stew", "braise"], "pre_ok": true},
+        {"n": "腊肠", "b": "猪肉", "tier": 3, "tier_max": 5, "w": 4, "ban": "pork", "is_meat": true, "styles": ["stir", "steam"], "pre_ok": true},
+        {"n": "咸肉", "b": "猪肉", "tier": 3, "tier_max": 5, "w": 4, "ban": "pork", "is_meat": true, "styles": ["stew", "steam", "braise"], "pre_ok": true}
+      ],
+      "groceries_treat": [
+        {"n": "酥饼", "b": "酥饼", "tier": 2, "tier_max": 5, "w": 5, "phrases": ["佐以两块酥饼", "餐旁备着酥饼"]},
+        {"n": "蜜饯", "b": "蜜饯", "tier": 2, "tier_max": 5, "w": 4, "phrases": ["配一碟蜜饯", "佐以酸甜蜜饯"]},
+        {"n": "桂花糕", "b": "桂花糕", "tier": 3, "tier_max": 6, "w": 5, "phrases": ["另备桂花糕作点心", "餐旁配着桂花糕"]},
+        {"n": "绿豆糕", "b": "绿豆糕", "tier": 3, "tier_max": 6, "w": 5, "phrases": ["配两块绿豆糕", "餐后佐以绿豆糕"]},
+        {"n": "核桃酥", "b": "核桃酥", "tier": 3, "tier_max": 6, "w": 5, "phrases": ["佐餐配着核桃酥", "餐旁备着核桃酥"]},
+        {"n": "肉松", "b": "猪肉", "tier": 3, "tier_max": 5, "w": 4, "ban": "pork", "phrases": ["配一小碟肉松下饭", "佐以细肉松"]}
+      ],
+      "veg": [
+        {"n": "白菜", "b": "白菜", "tier": 1, "tier_max": 5, "w": 5, "styles": ["stew", "stir", "braise"], "pre_ok": true, "season": "*"},
+        {"n": "萝卜", "b": "萝卜", "tier": 1, "tier_max": 4, "w": 5, "styles": ["stew", "braise"], "pre_ok": true, "season": "*"},
+        {"n": "青豆", "b": "青豆", "tier": 2, "tier_max": 6, "w": 6, "styles": ["stir", "braise", "steam", "poach"], "pre_ok": true, "season": "*"},
+        {"n": "胡萝卜", "b": "胡萝卜", "tier": 2, "tier_max": 6, "w": 6, "styles": ["stew", "braise", "steam", "stir", "poach"], "pre_ok": true, "season": "*"},
+        {"n": "青椒", "b": "青椒", "tier": 2, "tier_max": 5, "w": 6, "styles": ["stir", "fry"], "pre_ok": true, "season": "*"},
+        {"n": "土豆", "b": "土豆", "tier": 2, "tier_max": 5, "w": 5, "styles": ["stew", "braise", "stir"], "pre_ok": true, "season": "*"},
+        {"n": "冬笋", "b": "冬笋", "tier": 3, "tier_max": 6, "w": 6, "styles": ["braise", "stir", "steam", "stew", "poach"], "pre_ok": true, "season": "*"},
+        {"n": "香菇", "b": "香菇", "tier": 3, "tier_max": 6, "w": 6, "styles": ["stew", "braise", "steam", "stir"], "pre_ok": true, "season": "*"},
+        {"n": "四季豆", "b": "四季豆", "tier": 2, "tier_max": 5, "w": 5, "styles": ["stir", "fry", "braise"], "pre_ok": true, "season": "*"},
+        {"n": "空心菜", "b": "空心菜", "tier": 2, "tier_max": 5, "w": 4, "styles": ["stir"], "pre_ok": false, "season": "summer"},
+        {"n": "嫩莲藕", "b": "莲藕", "tier": 3, "tier_max": 6, "w": 5, "styles": ["stew", "stir", "braise"], "pre_ok": true, "season": "autumn"},
+        {"n": "春笋", "b": "春笋", "tier": 3, "tier_max": 6, "w": 5, "styles": ["braise", "stir", "stew"], "pre_ok": true, "season": "spring"}
+      ],
+      "fruits": [
+        {"n": "晒干红枣", "b": "红枣", "tier": 1, "tier_max": 2, "w": 4, "season": "*"},
+        {"n": "脆甜鸭梨", "b": "鸭梨", "tier": 2, "tier_max": 5, "w": 6, "season": "*"},
+        {"n": "蜜柑", "b": "蜜柑", "tier": 2, "tier_max": 5, "w": 6, "season": "*"},
+        {"n": "香蕉", "b": "香蕉", "tier": 2, "tier_max": 5, "w": 6, "season": "*"},
+        {"n": "甜苹果", "b": "苹果", "tier": 3, "tier_max": 6, "w": 5, "season": "*"},
+        {"n": "鲜水蜜桃", "b": "蜜桃", "tier": 3, "tier_max": 6, "w": 5, "season": "summer"},
+        {"n": "鲜甜龙眼", "b": "龙眼", "tier": 4, "tier_max": 6, "w": 5, "season": "*"},
+        {"n": "冰镇鲜荔枝", "b": "荔枝", "tier": 4, "tier_max": 6, "w": 5, "season": "summer"},
+        {"n": "蜜橘与脆梨拼盘", "b": "果盘", "tier": 5, "tier_max": 6, "w": 5, "season": "*"},
+        {"n": "冰糖炖雪梨", "b": "雪梨", "tier": 4, "tier_max": 6, "w": 5, "season": "*", "sweet": true}
+      ],
+      "methods": [
+        {"name": "红烧", "short": "烧", "style": "braise", "targets": ["meat", "fish", "veg"], "tier": 2, "w": 6, "patterns": ["m_main_zuo_side", "side_short_main", "main_short_side"]},
+        {"name": "酱焖", "short": "焖", "style": "braise", "targets": ["meat", "fish", "veg"], "tier": 2, "w": 5, "patterns": ["side_short_main", "m_main_zuo_side", "main_short_side"]},
+        {"name": "清蒸", "short": "蒸", "style": "steam", "targets": ["fish", "meat"], "tier": 3, "w": 6, "patterns": ["m_main_zuo_side", "side_short_main"]},
+        {"name": "嫩炒", "short": "炒", "style": "stir", "targets": ["meat", "fish", "veg"], "tier": 2, "w": 6, "patterns": ["main_short_side", "side_short_main", "m_main_zuo_side"]},
+        {"name": "爆炒", "short": "炒", "style": "stir", "targets": ["meat", "fish"], "tier": 2, "w": 5, "patterns": ["m_main_zuo_side", "side_short_main", "main_short_side"]},
+        {"name": "清炖", "short": "炖", "style": "stew", "targets": ["meat", "fish", "veg"], "tier": 1, "w": 5, "patterns": ["side_short_main", "main_short_side", "m_main_zuo_side"]},
+        {"name": "葱烧", "short": "烧", "style": "braise", "targets": ["meat", "fish"], "tier": 3, "w": 4, "patterns": ["m_main_zuo_side"]},
+        {"name": "干煸", "short": "煸", "style": "fry", "targets": ["meat", "fish", "veg"], "tier": 3, "w": 4, "patterns": ["m_main_zuo_side", "m_main_pei_side"]},
+        {"name": "白切", "short": "", "style": "poach", "targets": ["meat"], "tier": 3, "w": 4, "patterns": ["m_main_zuo_side", "m_main_pei_side"]}
+      ],
+      "teas": [
+        {"n": "大叶粗茶", "b": "粗茶", "tier": 1, "tier_max": 2, "w": 4},
+        {"n": "茉莉花茶", "b": "花茶", "tier": 2, "tier_max": 5, "w": 6},
+        {"n": "乌龙茶", "b": "乌龙茶", "tier": 3, "tier_max": 6, "w": 5},
+        {"n": "西湖龙井", "b": "绿茶", "tier": 4, "tier_max": 6, "w": 5},
+        {"n": "武夷岩茶", "b": "岩茶", "tier": 5, "tier_max": 6, "w": 4}
+      ],
+      "drinks_alcohol": [
+        {"n": "农家米酒", "b": "米酒", "tier": 1, "tier_max": 3, "w": 4, "ban": "alcohol", "good_type": "liquor"},
+        {"n": "绍兴黄酒", "b": "黄酒", "tier": 2, "tier_max": 6, "w": 6, "ban": "alcohol", "good_type": "wine"},
+        {"n": "高粱烧酒", "b": "白酒", "tier": 2, "tier_max": 5, "w": 5, "ban": "alcohol", "good_type": "liquor"},
+        {"n": "桂花陈酿", "b": "花酒", "tier": 4, "tier_max": 6, "w": 5, "ban": "alcohol", "good_type": "wine"},
+        {"n": "陈年女儿红", "b": "黄酒", "tier": 5, "tier_max": 6, "w": 5, "ban": "alcohol", "good_type": "wine"}
+      ],
+      "sweet_accents": [
+        {"n": "冰糖银耳羹", "tier": 3, "w": 5},
+        {"n": "桂花红豆甜汤", "tier": 3, "w": 5},
+        {"n": "冰糖莲子甜汤", "tier": 4, "w": 5}
+      ]
+    },
+    "japanese": {
+      "label": "日本和食圈",
+      "grains": [
+        {"n": "麦饭稀粥", "b": "麦粥", "tier": 1, "tier_max": 1, "w": 5},
+        {"n": "白米饭", "b": "稻米", "tier": 2, "tier_max": 6, "w": 6},
+        {"n": "乌冬面", "b": "麦面", "tier": 2, "tier_max": 5, "w": 5},
+        {"n": "荞麦面", "b": "荞麦面", "tier": 3, "tier_max": 6, "w": 5},
+        {"n": "茶泡饭", "b": "稻米", "tier": 3, "tier_max": 5, "w": 4},
+        {"n": "精白越光米饭", "b": "稻米", "tier": 4, "tier_max": 6, "w": 5}
+      ],
+      "meats": [
+        {"n": "鸡骨碎肉", "b": "鸡肉", "tier": 1, "tier_max": 1, "w": 4, "styles": ["stew"]},
+        {"n": "嫩鸡腿", "b": "鸡肉", "tier": 2, "tier_max": 5, "w": 6, "styles": ["roast", "braise", "stew", "stir"]},
+        {"n": "五花肉", "b": "猪肉", "tier": 2, "tier_max": 5, "w": 5, "ban": "pork", "styles": ["braise", "stir"]},
+        {"n": "合鸭胸", "b": "鸭肉", "tier": 3, "tier_max": 6, "w": 5, "styles": ["roast", "braise", "stew"]},
+        {"n": "嫩牛肉", "b": "牛肉", "tier": 3, "tier_max": 6, "w": 5, "ban": "beef", "since_year": 1868, "styles": ["braise", "roast", "stir"]},
+        {"n": "猪里脊", "b": "猪肉", "tier": 3, "tier_max": 6, "w": 5, "ban": "pork", "styles": ["fry", "braise", "stir"]},
+        {"n": "和牛里脊", "b": "牛肉", "tier": 5, "tier_max": 6, "w": 5, "ban": "beef", "since_year": 1875, "styles": ["roast", "braise"]}
+      ],
+      "fishes": [
+        {"n": "竹荚鱼干", "b": "竹荚鱼", "tier": 1, "tier_max": 1, "w": 4, "styles": ["roast"]},
+        {"n": "秋刀鱼", "b": "秋刀鱼", "tier": 2, "tier_max": 4, "w": 6, "styles": ["roast", "braise"]},
+        {"n": "青花鱼", "b": "青花鱼", "tier": 2, "tier_max": 5, "w": 6, "styles": ["braise", "roast"]},
+        {"n": "鲑鱼", "b": "鲑鱼", "tier": 3, "tier_max": 6, "w": 6, "styles": ["roast", "steam", "stew"]},
+        {"n": "明石鲷鱼", "b": "鲷鱼", "tier": 4, "tier_max": 6, "w": 5, "styles": ["steam", "roast", "braise"]},
+        {"n": "大虾", "b": "大虾", "tier": 3, "tier_max": 6, "w": 5, "styles": ["fry", "roast", "steam"]},
+        {"n": "鳗鱼", "b": "鳗鱼", "tier": 4, "tier_max": 6, "w": 5, "styles": ["roast", "steam"]}
+      ],
+      "groceries_cook": [
+        {"n": "嫩豆腐", "b": "豆腐", "tier": 1, "tier_max": 6, "w": 6, "styles": ["stew", "braise", "steam"], "pre_ok": true},
+        {"n": "油豆腐", "b": "豆腐", "tier": 2, "tier_max": 5, "w": 5, "styles": ["stew", "braise", "stir"], "pre_ok": true},
+        {"n": "味噌", "b": "味噌", "tier": 2, "tier_max": 6, "w": 5, "condiment": true, "styles": ["stew", "braise"], "pre_ok": true},
+        {"n": "魔芋丝", "b": "魔芋", "tier": 2, "tier_max": 5, "w": 4, "styles": ["stew", "braise"], "pre_ok": true},
+        {"n": "昆布", "b": "昆布", "tier": 2, "tier_max": 6, "w": 5, "styles": ["stew", "steam", "braise"], "pre_ok": true}
+      ],
+      "groceries_treat": [
+        {"n": "红豆羊羹", "b": "羊羹", "tier": 2, "tier_max": 6, "w": 5, "phrases": ["配一小块红豆羊羹", "餐旁备着红豆羊羹"]},
+        {"n": "酱油仙贝", "b": "仙贝", "tier": 2, "tier_max": 5, "w": 5, "phrases": ["佐以两枚酱油仙贝", "餐旁配着仙贝"]},
+        {"n": "抹茶和菓子", "b": "和菓子", "tier": 4, "tier_max": 6, "w": 5, "phrases": ["另备精致抹茶和菓子", "餐后配以和菓子"]}
+      ],
+      "veg": [
+        {"n": "白萝卜", "b": "萝卜", "tier": 1, "tier_max": 5, "w": 6, "styles": ["stew", "braise", "steam"], "pre_ok": true, "season": "*"},
+        {"n": "青豆", "b": "青豆", "tier": 2, "tier_max": 6, "w": 5, "styles": ["stir", "braise", "steam"], "pre_ok": true, "season": "*"},
+        {"n": "胡萝卜", "b": "胡萝卜", "tier": 2, "tier_max": 6, "w": 5, "styles": ["stew", "braise", "steam"], "pre_ok": true, "season": "*"},
+        {"n": "大葱", "b": "大葱", "tier": 2, "tier_max": 5, "w": 5, "styles": ["roast", "stew", "braise"], "pre_ok": true, "season": "*"},
+        {"n": "香菇", "b": "香菇", "tier": 3, "tier_max": 6, "w": 6, "styles": ["stew", "braise", "steam", "roast"], "pre_ok": true, "season": "*"},
+        {"n": "春笋", "b": "春笋", "tier": 3, "tier_max": 6, "w": 5, "styles": ["braise", "stew", "steam"], "pre_ok": true, "season": "spring"}
+      ],
+      "fruits": [
+        {"n": "柿饼", "b": "柿饼", "tier": 1, "tier_max": 2, "w": 4, "season": "*"},
+        {"n": "温州蜜柑", "b": "蜜柑", "tier": 2, "tier_max": 6, "w": 6, "season": "*"},
+        {"n": "甜苹果", "b": "苹果", "tier": 3, "tier_max": 6, "w": 5, "season": "*"},
+        {"n": "鲜白桃", "b": "白桃", "tier": 4, "tier_max": 6, "w": 5, "season": "summer"},
+        {"n": "网纹蜜瓜", "b": "蜜瓜", "tier": 5, "tier_max": 6, "w": 4, "since_year": 1875, "season": "*"}
+      ],
+      "methods": [
+        {"name": "酱煮", "short": "煮", "style": "braise", "targets": ["fish", "meat", "veg"], "tier": 2, "w": 6, "patterns": ["m_main_zuo_side", "side_short_main"]},
+        {"name": "盐烤", "short": "烤", "style": "roast", "targets": ["fish", "meat"], "tier": 2, "w": 6, "patterns": ["m_main_zuo_side", "m_main_pei_side"]},
+        {"name": "照烧", "short": "烧", "style": "roast", "targets": ["meat", "fish"], "tier": 3, "w": 5, "patterns": ["m_main_zuo_side", "m_main_pei_side"]},
+        {"name": "清炖", "short": "炖", "style": "stew", "targets": ["fish", "meat", "veg"], "tier": 1, "w": 5, "patterns": ["side_short_main", "m_main_zuo_side"]},
+        {"name": "酒蒸", "short": "蒸", "style": "steam", "targets": ["fish", "meat"], "tier": 3, "w": 4, "ban": "alcohol", "patterns": ["m_main_zuo_side"]},
+        {"name": "清蒸", "short": "蒸", "style": "steam", "targets": ["fish", "meat"], "tier": 3, "w": 5, "patterns": ["m_main_zuo_side", "side_short_main"]},
+        {"name": "酥炸", "short": "炸", "style": "fry", "targets": ["fish", "meat"], "tier": 3, "w": 4, "patterns": ["m_main_pei_side", "m_main_zuo_side"]}
+      ],
+      "teas": [
+        {"n": "煎炒番茶", "b": "番茶", "tier": 1, "tier_max": 2, "w": 4},
+        {"n": "焙茶", "b": "焙茶", "tier": 2, "tier_max": 4, "w": 5},
+        {"n": "静冈煎茶", "b": "煎茶", "tier": 3, "tier_max": 6, "w": 6},
+        {"n": "宇治玉露", "b": "玉露", "tier": 5, "tier_max": 6, "w": 5}
+      ],
+      "drinks_alcohol": [
+        {"n": "农家浊酒", "b": "浊酒", "tier": 1, "tier_max": 3, "w": 4, "ban": "alcohol", "good_type": "liquor"},
+        {"n": "温热清酒", "b": "清酒", "tier": 2, "tier_max": 6, "w": 6, "ban": "alcohol", "good_type": "wine"},
+        {"n": "米烧酒", "b": "烧酒", "tier": 3, "tier_max": 5, "w": 5, "ban": "alcohol", "good_type": "liquor"},
+        {"n": "大吟酿清酒", "b": "清酒", "tier": 5, "tier_max": 6, "w": 5, "ban": "alcohol", "good_type": "wine"}
+      ],
+      "sweet_accents": [
+        {"n": "红豆白玉甜汤", "tier": 3, "w": 5},
+        {"n": "黑蜜葛粉凉糕", "tier": 4, "w": 5}
+      ]
+    },
+    "southeast_asia": {
+      "label": "壮泰马来东南亚圈",
+      "grains": [
+        {"n": "碎米稀粥", "b": "稻米", "tier": 1, "tier_max": 1, "w": 5},
+        {"n": "蒸白米饭", "b": "稻米", "tier": 2, "tier_max": 5, "w": 6},
+        {"n": "香米饭", "b": "稻米", "tier": 2, "tier_max": 6, "w": 6},
+        {"n": "蒸糯米饭", "b": "糯米", "tier": 2, "tier_max": 5, "w": 5},
+        {"n": "酸汤米粉", "b": "米粉", "tier": 3, "tier_max": 5, "w": 5},
+        {"n": "竹筒香糯饭", "b": "糯米", "tier": 4, "tier_max": 6, "w": 5},
+        {"n": "椰浆香米饭", "b": "稻米", "tier": 4, "tier_max": 6, "w": 5}
+      ],
+      "meats": [
+        {"n": "鸡骨碎块", "b": "鸡肉", "tier": 1, "tier_max": 1, "w": 4, "styles": ["stew"]},
+        {"n": "嫩鸡块", "b": "鸡肉", "tier": 2, "tier_max": 5, "w": 6, "styles": ["stir", "braise", "roast", "stew", "steam"]},
+        {"n": "五花肉", "b": "猪肉", "tier": 2, "tier_max": 5, "w": 5, "ban": "pork", "styles": ["stir", "braise", "roast"]},
+        {"n": "老鸭肉", "b": "鸭肉", "tier": 2, "tier_max": 5, "w": 5, "styles": ["braise", "stew", "roast"]},
+        {"n": "山羊肉", "b": "羊肉", "tier": 3, "tier_max": 6, "w": 5, "styles": ["braise", "roast", "stew"]},
+        {"n": "嫩牛肉", "b": "牛肉", "tier": 3, "tier_max": 6, "w": 5, "ban": "beef", "styles": ["braise", "stir", "roast"]},
+        {"n": "走地土鸡", "b": "鸡肉", "tier": 3, "tier_max": 6, "w": 6, "styles": ["steam", "braise", "roast", "stir"]},
+        {"n": "猪里脊", "b": "猪肉", "tier": 3, "tier_max": 5, "w": 5, "ban": "pork", "styles": ["stir", "braise"]},
+        {"n": "嫩鸭胸", "b": "鸭肉", "tier": 5, "tier_max": 6, "w": 5, "styles": ["roast", "braise"]}
+      ],
+      "fishes": [
+        {"n": "晒干溪鱼", "b": "小鱼", "tier": 1, "tier_max": 1, "w": 4, "styles": ["fry", "braise"]},
+        {"n": "鲫鱼", "b": "鲫鱼", "tier": 2, "tier_max": 5, "w": 6, "styles": ["braise", "stew", "steam"]},
+        {"n": "罗非鱼", "b": "罗非鱼", "tier": 2, "tier_max": 5, "w": 5, "styles": ["steam", "roast", "braise"]},
+        {"n": "鲈鱼", "b": "鲈鱼", "tier": 3, "tier_max": 6, "w": 6, "styles": ["steam", "braise", "roast"]},
+        {"n": "大虾", "b": "大虾", "tier": 3, "tier_max": 6, "w": 6, "styles": ["stir", "braise", "roast", "steam"]},
+        {"n": "石斑鱼", "b": "石斑鱼", "tier": 4, "tier_max": 6, "w": 5, "styles": ["steam", "braise"]},
+        {"n": "青蟹", "b": "青蟹", "tier": 5, "tier_max": 6, "w": 5, "styles": ["stir", "braise", "steam"]}
+      ],
+      "groceries_cook": [
+        {"n": "酸笋", "b": "酸笋", "tier": 1, "tier_max": 5, "w": 6, "styles": ["stir", "braise", "stew"], "pre_ok": true},
+        {"n": "豆腐", "b": "豆腐", "tier": 1, "tier_max": 6, "w": 6, "styles": ["braise", "stew", "stir", "steam"], "pre_ok": true},
+        {"n": "豆干", "b": "豆腐", "tier": 2, "tier_max": 5, "w": 5, "styles": ["stir", "braise"], "pre_ok": true},
+        {"n": "椰浆", "b": "椰浆", "tier": 2, "tier_max": 6, "w": 5, "condiment": true, "styles": ["braise", "stew"], "pre_ok": true},
+        {"n": "腐竹", "b": "腐竹", "tier": 2, "tier_max": 5, "w": 4, "styles": ["braise", "stew"], "pre_ok": true}
+      ],
+      "groceries_treat": [
+        {"n": "椰蓉糯米糕", "b": "糯米糕", "tier": 2, "tier_max": 6, "w": 5, "phrases": ["配两块椰蓉糯米糕", "餐旁备着椰蓉糯米糕"]},
+        {"n": "棕榈糖脆饼", "b": "脆饼", "tier": 2, "tier_max": 5, "w": 5, "phrases": ["佐以棕榈糖脆饼", "餐旁配着甜脆饼"]},
+        {"n": "斑斓千层糕", "b": "千层糕", "tier": 3, "tier_max": 6, "w": 5, "phrases": ["另备斑斓千层糕作点心", "餐后配着斑斓千层糕"]}
+      ],
+      "veg": [
+        {"n": "空心菜", "b": "空心菜", "tier": 1, "tier_max": 5, "w": 5, "styles": ["stir"], "pre_ok": false, "season": "*"},
+        {"n": "青豆", "b": "青豆", "tier": 2, "tier_max": 6, "w": 6, "styles": ["stir", "braise", "steam"], "pre_ok": true, "season": "*"},
+        {"n": "胡萝卜", "b": "胡萝卜", "tier": 2, "tier_max": 6, "w": 5, "styles": ["braise", "stew", "steam"], "pre_ok": true, "season": "*"},
+        {"n": "竹笋", "b": "竹笋", "tier": 2, "tier_max": 6, "w": 6, "styles": ["braise", "stir", "stew"], "pre_ok": true, "season": "*"},
+        {"n": "青椒", "b": "青椒", "tier": 2, "tier_max": 5, "w": 5, "styles": ["stir", "fry"], "pre_ok": true, "season": "*"},
+        {"n": "茄子", "b": "茄子", "tier": 2, "tier_max": 5, "w": 5, "styles": ["braise", "stir"], "pre_ok": true, "season": "*"},
+        {"n": "香菇", "b": "香菇", "tier": 3, "tier_max": 6, "w": 5, "styles": ["braise", "stew", "steam", "stir"], "pre_ok": true, "season": "*"}
+      ],
+      "fruits": [
+        {"n": "香蕉", "b": "香蕉", "tier": 1, "tier_max": 6, "w": 6, "season": "*"},
+        {"n": "木瓜", "b": "木瓜", "tier": 2, "tier_max": 5, "w": 5, "season": "*"},
+        {"n": "甜芒果", "b": "芒果", "tier": 2, "tier_max": 6, "w": 6, "season": "*"},
+        {"n": "鲜菠萝", "b": "菠萝", "tier": 3, "tier_max": 6, "w": 5, "season": "*"},
+        {"n": "龙眼", "b": "龙眼", "tier": 3, "tier_max": 6, "w": 5, "season": "*"},
+        {"n": "甜山竹", "b": "山竹", "tier": 4, "tier_max": 6, "w": 5, "season": "*"},
+        {"n": "椰浆芒果鲜果盘", "b": "芒果", "tier": 5, "tier_max": 6, "w": 5, "season": "*", "sweet": true}
+      ],
+      "methods": [
+        {"name": "香茅炒", "short": "炒", "style": "stir", "targets": ["meat", "fish", "veg"], "tier": 2, "w": 6, "patterns": ["m_main_zuo_side", "main_short_side", "side_short_main"]},
+        {"name": "酸辣焖", "short": "焖", "style": "braise", "targets": ["fish", "meat"], "tier": 2, "w": 6, "patterns": ["side_short_main", "m_main_zuo_side"]},
+        {"name": "椰浆焖", "short": "焖", "style": "braise", "targets": ["meat", "fish", "veg"], "tier": 3, "w": 5, "patterns": ["m_main_zuo_side", "m_main_pei_side"]},
+        {"name": "清蒸", "short": "蒸", "style": "steam", "targets": ["fish", "meat"], "tier": 2, "w": 6, "patterns": ["m_main_zuo_side", "side_short_main"]},
+        {"name": "炭烤", "short": "烤", "style": "roast", "targets": ["meat", "fish"], "tier": 2, "w": 5, "patterns": ["m_main_zuo_side", "m_main_pei_side"]},
+        {"name": "清炖", "short": "炖", "style": "stew", "targets": ["meat", "fish", "veg"], "tier": 1, "w": 5, "patterns": ["side_short_main", "m_main_zuo_side"]}
+      ],
+      "teas": [
+        {"n": "山野粗茶", "b": "粗茶", "tier": 1, "tier_max": 2, "w": 4},
+        {"n": "茉莉香茶", "b": "花茶", "tier": 2, "tier_max": 5, "w": 6},
+        {"n": "香兰叶茶", "b": "香兰茶", "tier": 3, "tier_max": 6, "w": 5},
+        {"n": "高山乌龙茶", "b": "乌龙茶", "tier": 4, "tier_max": 6, "w": 5}
+      ],
+      "drinks_alcohol": [
+        {"n": "糯米甜酒", "b": "米酒", "tier": 1, "tier_max": 4, "w": 5, "ban": "alcohol", "good_type": "wine"},
+        {"n": "棕榈发酵酒", "b": "棕榈酒", "tier": 2, "tier_max": 5, "w": 5, "ban": "alcohol", "good_type": "wine"},
+        {"n": "陈酿米烧酒", "b": "烧酒", "tier": 3, "tier_max": 6, "w": 5, "ban": "alcohol", "good_type": "liquor"}
+      ],
+      "sweet_accents": [
+        {"n": "椰奶西米甜露", "tier": 3, "w": 5},
+        {"n": "棕榈糖桂圆甜汤", "tier": 3, "w": 5}
+      ]
+    },
+    "south_asia": {
+      "label": "南亚印度香料圈",
+      "grains": [
+        {"n": "粗麦烙饼", "b": "麦饼", "tier": 1, "tier_max": 1, "w": 5},
+        {"n": "全麦薄饼", "b": "麦饼", "tier": 2, "tier_max": 5, "w": 6},
+        {"n": "长粒白米饭", "b": "稻米", "tier": 2, "tier_max": 6, "w": 6},
+        {"n": "酥油烤饼", "b": "麦饼", "tier": 3, "tier_max": 6, "w": 5},
+        {"n": "香料焖饭", "b": "稻米", "tier": 4, "tier_max": 6, "w": 5},
+        {"n": "藏红花香米饭", "b": "稻米", "tier": 5, "tier_max": 6, "w": 5}
+      ],
+      "meats": [
+        {"n": "羊骨肉块", "b": "羊肉", "tier": 1, "tier_max": 1, "w": 4, "styles": ["stew"]},
+        {"n": "山羊肉", "b": "羊肉", "tier": 2, "tier_max": 6, "w": 6, "styles": ["braise", "stew", "roast"]},
+        {"n": "土鸡块", "b": "鸡肉", "tier": 2, "tier_max": 5, "w": 6, "styles": ["braise", "roast", "stew", "stir"]},
+        {"n": "嫩羊排", "b": "羊肉", "tier": 3, "tier_max": 6, "w": 6, "styles": ["roast", "braise", "stew"]},
+        {"n": "嫩鸡腿", "b": "鸡肉", "tier": 3, "tier_max": 6, "w": 5, "styles": ["roast", "braise"]},
+        {"n": "嫩鸭肉", "b": "鸭肉", "tier": 4, "tier_max": 6, "w": 4, "styles": ["braise", "roast"]},
+        {"n": "肥羊腿", "b": "羊肉", "tier": 5, "tier_max": 6, "w": 5, "styles": ["roast", "braise"]}
+      ],
+      "fishes": [
+        {"n": "咸河鱼干", "b": "鱼干", "tier": 1, "tier_max": 1, "w": 4, "styles": ["braise"]},
+        {"n": "孟加拉鲤鱼", "b": "鲤鱼", "tier": 2, "tier_max": 5, "w": 6, "styles": ["braise", "fry", "stew"]},
+        {"n": "海鲈鱼", "b": "鲈鱼", "tier": 3, "tier_max": 6, "w": 5, "styles": ["braise", "roast", "steam"]},
+        {"n": "大虾", "b": "大虾", "tier": 3, "tier_max": 6, "w": 6, "styles": ["braise", "stir", "roast"]},
+        {"n": "鲳鱼", "b": "鲳鱼", "tier": 4, "tier_max": 6, "w": 5, "styles": ["roast", "braise"]}
+      ],
+      "groceries_cook": [
+        {"n": "扁豆", "b": "扁豆", "tier": 1, "tier_max": 5, "w": 6, "styles": ["stew", "braise"], "pre_ok": true},
+        {"n": "鹰嘴豆", "b": "鹰嘴豆", "tier": 2, "tier_max": 6, "w": 6, "styles": ["braise", "stew", "stir"], "pre_ok": true},
+        {"n": "鲜奶酪块", "b": "奶酪", "tier": 2, "tier_max": 6, "w": 5, "styles": ["braise", "stir", "roast"], "pre_ok": true},
+        {"n": "椰浆", "b": "椰浆", "tier": 2, "tier_max": 6, "w": 4, "condiment": true, "styles": ["braise", "stew"], "pre_ok": true}
+      ],
+      "groceries_treat": [
+        {"n": "奶球甜点", "b": "奶球", "tier": 2, "tier_max": 6, "w": 5, "phrases": ["配两枚糖浆奶球甜点", "餐旁备着奶球甜点"]},
+        {"n": "腰果奶糖", "b": "奶糖", "tier": 3, "tier_max": 6, "w": 5, "phrases": ["佐以两块腰果奶糖", "餐后配着腰果奶糖"]},
+        {"n": "酥油开心果糕", "b": "坚果糕", "tier": 4, "tier_max": 6, "w": 5, "phrases": ["另备酥油开心果糕作点心", "餐旁配着开心果糕"]}
+      ],
+      "veg": [
+        {"n": "土豆", "b": "土豆", "tier": 1, "tier_max": 5, "w": 6, "styles": ["braise", "stew", "stir"], "pre_ok": true, "season": "*"},
+        {"n": "洋葱", "b": "洋葱", "tier": 1, "tier_max": 5, "w": 5, "styles": ["braise", "stir", "roast"], "pre_ok": true, "season": "*"},
+        {"n": "青豆", "b": "青豆", "tier": 2, "tier_max": 6, "w": 6, "styles": ["braise", "stir", "stew"], "pre_ok": true, "season": "*"},
+        {"n": "花椰菜", "b": "花椰菜", "tier": 2, "tier_max": 5, "w": 5, "styles": ["braise", "stir", "roast"], "pre_ok": true, "season": "*"},
+        {"n": "茄子", "b": "茄子", "tier": 2, "tier_max": 5, "w": 5, "styles": ["braise", "roast"], "pre_ok": true, "season": "*"},
+        {"n": "菠菜", "b": "菠菜", "tier": 2, "tier_max": 6, "w": 5, "styles": ["braise", "stew"], "pre_ok": true, "season": "*"}
+      ],
+      "fruits": [
+        {"n": "香蕉", "b": "香蕉", "tier": 1, "tier_max": 5, "w": 6, "season": "*"},
+        {"n": "甜芒果", "b": "芒果", "tier": 2, "tier_max": 6, "w": 6, "season": "*"},
+        {"n": "红石榴", "b": "石榴", "tier": 3, "tier_max": 6, "w": 5, "season": "*"},
+        {"n": "甜橙", "b": "甜橙", "tier": 3, "tier_max": 6, "w": 5, "season": "*"},
+        {"n": "藏红花蜜渍芒果", "b": "芒果", "tier": 5, "tier_max": 6, "w": 5, "season": "*", "sweet": true}
+      ],
+      "methods": [
+        {"name": "咖喱焖", "short": "焖", "style": "braise", "targets": ["meat", "fish", "veg"], "tier": 2, "w": 6, "patterns": ["m_main_zuo_side", "m_main_pei_side"]},
+        {"name": "香料炖", "short": "炖", "style": "stew", "targets": ["meat", "fish", "veg"], "tier": 1, "w": 6, "patterns": ["m_main_zuo_side", "side_short_main"]},
+        {"name": "泥炉炭烤", "short": "烤", "style": "roast", "targets": ["meat", "fish"], "tier": 3, "w": 5, "patterns": ["m_main_zuo_side", "m_main_pei_side"]},
+        {"name": "辛香快炒", "short": "炒", "style": "stir", "targets": ["meat", "fish", "veg"], "tier": 2, "w": 5, "patterns": ["m_main_zuo_side", "side_short_main"]}
+      ],
+      "teas": [
+        {"n": "阿萨姆粗红茶", "b": "红茶", "tier": 1, "tier_max": 2, "w": 4},
+        {"n": "香料热奶茶", "b": "奶茶", "tier": 2, "tier_max": 6, "w": 6},
+        {"n": "大吉岭红茶", "b": "红茶", "tier": 4, "tier_max": 6, "w": 5}
+      ],
+      "drinks_alcohol": [
+        {"n": "棕榈发酵酒", "b": "棕榈酒", "tier": 2, "tier_max": 4, "w": 5, "ban": "alcohol", "good_type": "wine"},
+        {"n": "甘蔗朗姆烈酒", "b": "烈酒", "tier": 3, "tier_max": 6, "w": 5, "ban": "alcohol", "good_type": "liquor"}
+      ],
+      "sweet_accents": [
+        {"n": "藏红花牛奶米布丁", "tier": 3, "w": 5},
+        {"n": "豆蔻玫瑰甜奶饮", "tier": 4, "w": 5}
+      ]
+    },
+    "west_europe": {
+      "label": "英法德意西欧圈",
+      "grains": [
+        {"n": "粗燕麦糊", "b": "燕麦", "tier": 1, "tier_max": 1, "w": 5},
+        {"n": "黑麦面包", "b": "黑麦", "tier": 2, "tier_max": 4, "w": 5},
+        {"n": "白麦面包", "b": "小麦", "tier": 2, "tier_max": 6, "w": 6},
+        {"n": "长棍面包", "b": "小麦", "tier": 3, "tier_max": 6, "w": 6},
+        {"n": "黄油烤面包", "b": "小麦", "tier": 3, "tier_max": 6, "w": 5},
+        {"n": "酥皮牛角面包", "b": "小麦", "tier": 4, "tier_max": 6, "w": 5},
+        {"n": "布里欧修奶油面包", "b": "小麦", "tier": 5, "tier_max": 6, "w": 4}
+      ],
+      "meats": [
+        {"n": "带肉羊骨", "b": "羊肉", "tier": 1, "tier_max": 1, "w": 4, "styles": ["stew"]},
+        {"n": "嫩鸡块", "b": "鸡肉", "tier": 2, "tier_max": 5, "w": 6, "styles": ["roast", "braise", "stew"]},
+        {"n": "绵羊肉", "b": "羊肉", "tier": 2, "tier_max": 5, "w": 5, "styles": ["stew", "braise", "roast"]},
+        {"n": "猪排", "b": "猪肉", "tier": 2, "tier_max": 5, "w": 5, "ban": "pork", "styles": ["roast", "braise", "fry"]},
+        {"n": "牛腩", "b": "牛肉", "tier": 3, "tier_max": 5, "w": 6, "ban": "beef", "styles": ["stew", "braise"]},
+        {"n": "嫩牛排", "b": "牛肉", "tier": 3, "tier_max": 6, "w": 6, "ban": "beef", "styles": ["roast", "braise"]},
+        {"n": "羊排", "b": "羊肉", "tier": 3, "tier_max": 6, "w": 6, "styles": ["roast", "braise", "stew"]},
+        {"n": "猪里脊", "b": "猪肉", "tier": 3, "tier_max": 5, "w": 5, "ban": "pork", "styles": ["roast", "braise", "stir"]},
+        {"n": "鸭腿", "b": "鸭肉", "tier": 4, "tier_max": 6, "w": 5, "styles": ["roast", "braise"]},
+        {"n": "小牛排", "b": "牛肉", "tier": 4, "tier_max": 6, "w": 5, "ban": "beef", "styles": ["roast", "braise"]},
+        {"n": "鹿肉排", "b": "鹿肉", "tier": 5, "tier_max": 6, "w": 4, "styles": ["roast", "braise"]}
+      ],
+      "fishes": [
+        {"n": "腌鲱鱼", "b": "鲱鱼", "tier": 1, "tier_max": 2, "w": 4, "styles": ["roast", "braise"]},
+        {"n": "鳕鱼", "b": "鳕鱼", "tier": 2, "tier_max": 5, "w": 6, "styles": ["roast", "braise", "fry", "stew"]},
+        {"n": "鲭鱼", "b": "鲭鱼", "tier": 2, "tier_max": 5, "w": 5, "styles": ["roast", "braise"]},
+        {"n": "鲑鱼", "b": "鲑鱼", "tier": 3, "tier_max": 6, "w": 6, "styles": ["roast", "steam", "braise"]},
+        {"n": "鳟鱼", "b": "鳟鱼", "tier": 3, "tier_max": 6, "w": 5, "styles": ["roast", "steam"]},
+        {"n": "比目鱼", "b": "比目鱼", "tier": 4, "tier_max": 6, "w": 5, "styles": ["roast", "steam", "braise"]},
+        {"n": "大虾", "b": "大虾", "tier": 4, "tier_max": 6, "w": 5, "styles": ["roast", "stir", "steam"]},
+        {"n": "龙虾尾", "b": "龙虾", "tier": 6, "tier_max": 6, "w": 4, "styles": ["roast", "steam"]}
+      ],
+      "groceries_cook": [
+        {"n": "白豆", "b": "白豆", "tier": 1, "tier_max": 5, "w": 5, "styles": ["stew", "braise"], "pre_ok": true},
+        {"n": "白奶酪", "b": "奶酪", "tier": 2, "tier_max": 6, "w": 5, "styles": ["roast", "braise"], "pre_ok": false},
+        {"n": "酸卷心菜", "b": "酸菜", "tier": 2, "tier_max": 4, "w": 4, "styles": ["stew", "braise"], "pre_ok": true},
+        {"n": "香肠", "b": "猪肉", "tier": 2, "tier_max": 4, "w": 4, "ban": "pork", "is_meat": true, "styles": ["roast", "stew", "braise"], "pre_ok": false},
+        {"n": "烟熏培根", "b": "猪肉", "tier": 3, "tier_max": 5, "w": 4, "ban": "pork", "is_meat": true, "styles": ["roast", "stir", "braise"], "pre_ok": false},
+        {"n": "奶油干酪", "b": "奶酪", "tier": 3, "tier_max": 6, "w": 5, "styles": ["roast", "braise", "stew"], "pre_ok": false}
+      ],
+      "groceries_treat": [
+        {"n": "果酱面包", "b": "果酱", "tier": 2, "tier_max": 4, "w": 5, "phrases": ["配一片果酱面包", "佐以涂了果酱的面包"]},
+        {"n": "黄油饼干", "b": "饼干", "tier": 2, "tier_max": 5, "w": 5, "phrases": ["佐以几块黄油饼干", "餐旁配着黄油饼干"]},
+        {"n": "杏仁酥饼", "b": "酥饼", "tier": 3, "tier_max": 6, "w": 5, "phrases": ["餐旁备着杏仁酥饼", "配两块杏仁酥饼"]},
+        {"n": "奶油苹果派", "b": "苹果派", "tier": 4, "tier_max": 6, "w": 5, "phrases": ["餐后配一块奶油苹果派", "另备苹果派作点心"]}
+      ],
+      "veg": [
+        {"n": "土豆", "b": "土豆", "tier": 1, "tier_max": 6, "w": 6, "styles": ["roast", "stew", "braise"], "pre_ok": true, "season": "*"},
+        {"n": "胡萝卜", "b": "胡萝卜", "tier": 1, "tier_max": 6, "w": 6, "styles": ["stew", "braise", "roast", "steam"], "pre_ok": true, "season": "*"},
+        {"n": "洋葱", "b": "洋葱", "tier": 1, "tier_max": 5, "w": 5, "styles": ["stew", "braise", "roast"], "pre_ok": true, "season": "*"},
+        {"n": "青豆", "b": "青豆", "tier": 2, "tier_max": 6, "w": 6, "styles": ["roast", "braise", "stew", "steam"], "pre_ok": true, "season": "*"},
+        {"n": "蘑菇", "b": "蘑菇", "tier": 3, "tier_max": 6, "w": 6, "styles": ["roast", "braise", "stew", "stir"], "pre_ok": true, "season": "*"},
+        {"n": "嫩芦笋", "b": "芦笋", "tier": 4, "tier_max": 6, "w": 5, "styles": ["roast", "steam"], "pre_ok": false, "season": "spring"}
+      ],
+      "fruits": [
+        {"n": "烤苹果", "b": "苹果", "tier": 1, "tier_max": 2, "w": 4, "season": "*"},
+        {"n": "甜苹果", "b": "苹果", "tier": 2, "tier_max": 6, "w": 6, "season": "*"},
+        {"n": "甜梨", "b": "甜梨", "tier": 2, "tier_max": 6, "w": 6, "season": "*"},
+        {"n": "香蕉", "b": "香蕉", "tier": 3, "tier_max": 6, "w": 5, "season": "*"},
+        {"n": "甜葡萄", "b": "葡萄", "tier": 3, "tier_max": 6, "w": 5, "season": "autumn"},
+        {"n": "鲜草莓", "b": "草莓", "tier": 4, "tier_max": 6, "w": 5, "season": "summer"},
+        {"n": "甜橙与蜜桃拼盘", "b": "果盘", "tier": 5, "tier_max": 6, "w": 5, "season": "*"}
+      ],
+      "methods": [
+        {"name": "慢炖", "short": "炖", "style": "stew", "targets": ["meat", "fish", "veg"], "tier": 1, "w": 6, "patterns": ["m_main_zuo_side", "side_short_main", "m_main_pei_side"]},
+        {"name": "香煎", "short": "煎", "style": "roast", "targets": ["meat", "fish"], "tier": 2, "w": 6, "patterns": ["m_main_zuo_side", "m_main_pei_side"]},
+        {"name": "黄油煎", "short": "煎", "style": "roast", "targets": ["fish", "meat"], "tier": 3, "w": 6, "patterns": ["m_main_zuo_side", "m_main_pei_side"]},
+        {"name": "炙烤", "short": "烤", "style": "roast", "targets": ["meat", "fish"], "tier": 2, "w": 5, "patterns": ["m_main_zuo_side", "m_main_pei_side"]},
+        {"name": "红酒焖", "short": "焖", "style": "braise", "targets": ["meat"], "tier": 3, "w": 5, "ban": "alcohol", "patterns": ["m_main_zuo_side", "m_main_pei_side"]},
+        {"name": "奶油焗", "short": "焗", "style": "braise", "targets": ["fish", "meat", "veg"], "tier": 4, "w": 5, "patterns": ["m_main_zuo_side", "m_main_pei_side"]},
+        {"name": "香草炖", "short": "炖", "style": "braise", "targets": ["meat", "fish", "veg"], "tier": 2, "w": 5, "patterns": ["m_main_zuo_side", "m_main_pei_side"]}
+      ],
+      "teas": [
+        {"n": "粗叶红茶", "b": "红茶", "tier": 1, "tier_max": 2, "w": 4},
+        {"n": "锡兰红茶", "b": "红茶", "tier": 2, "tier_max": 6, "w": 6},
+        {"n": "伯爵红茶", "b": "红茶", "tier": 4, "tier_max": 6, "w": 5}
+      ],
+      "drinks_alcohol": [
+        {"n": "麦芽淡啤酒", "b": "啤酒", "tier": 1, "tier_max": 3, "w": 5, "ban": "alcohol", "good_type": "liquor"},
+        {"n": "佐餐红葡萄酒", "b": "葡萄酒", "tier": 2, "tier_max": 5, "w": 6, "ban": "alcohol", "good_type": "wine"},
+        {"n": "波尔多红酒", "b": "葡萄酒", "tier": 3, "tier_max": 6, "w": 6, "ban": "alcohol", "good_type": "wine"},
+        {"n": "苏格兰威士忌", "b": "威士忌", "tier": 3, "tier_max": 6, "w": 5, "ban": "alcohol", "good_type": "liquor"},
+        {"n": "陈年香槟", "b": "香槟", "tier": 5, "tier_max": 6, "w": 5, "ban": "alcohol", "good_type": "wine"}
+      ],
+      "sweet_accents": [
+        {"n": "香草奶油布丁", "tier": 3, "w": 5},
+        {"n": "蜜糖水果挞", "tier": 4, "w": 5}
+      ]
+    },
+    "east_europe": {
+      "label": "东欧斯拉夫巴尔干高加索圈",
+      "grains": [
+        {"n": "黑麦稀粥", "b": "黑麦", "tier": 1, "tier_max": 1, "w": 5},
+        {"n": "黑麦面包", "b": "黑麦", "tier": 2, "tier_max": 5, "w": 6},
+        {"n": "荞麦焖饭", "b": "荞麦", "tier": 2, "tier_max": 5, "w": 5},
+        {"n": "小麦白面包", "b": "小麦", "tier": 3, "tier_max": 6, "w": 6},
+        {"n": "黄油煎薄饼", "b": "麦饼", "tier": 3, "tier_max": 6, "w": 5},
+        {"n": "酸奶油肉馅饺", "b": "麦面", "tier": 4, "tier_max": 6, "w": 5}
+      ],
+      "meats": [
+        {"n": "鸡架骨", "b": "鸡肉", "tier": 1, "tier_max": 1, "w": 4, "styles": ["stew"]},
+        {"n": "嫩鸡块", "b": "鸡肉", "tier": 2, "tier_max": 5, "w": 6, "styles": ["stew", "roast", "braise"]},
+        {"n": "绵羊肉", "b": "羊肉", "tier": 2, "tier_max": 5, "w": 5, "styles": ["stew", "roast", "braise"]},
+        {"n": "牛腩", "b": "牛肉", "tier": 3, "tier_max": 6, "w": 6, "ban": "beef", "styles": ["stew", "braise"]},
+        {"n": "猪排", "b": "猪肉", "tier": 3, "tier_max": 5, "w": 5, "ban": "pork", "styles": ["roast", "braise"]},
+        {"n": "羊排", "b": "羊肉", "tier": 3, "tier_max": 6, "w": 5, "styles": ["roast", "braise", "stew"]},
+        {"n": "肥鹅肉", "b": "鹅肉", "tier": 4, "tier_max": 6, "w": 5, "styles": ["roast", "braise"]}
+      ],
+      "fishes": [
+        {"n": "腌鲱鱼", "b": "鲱鱼", "tier": 1, "tier_max": 2, "w": 4, "styles": ["roast"]},
+        {"n": "鲤鱼", "b": "鲤鱼", "tier": 2, "tier_max": 5, "w": 6, "styles": ["braise", "stew", "roast"]},
+        {"n": "梭鲈鱼", "b": "鲈鱼", "tier": 3, "tier_max": 6, "w": 6, "styles": ["roast", "braise", "stew"]},
+        {"n": "鲑鱼", "b": "鲑鱼", "tier": 3, "tier_max": 6, "w": 5, "styles": ["roast", "steam", "braise"]},
+        {"n": "鲟鱼段", "b": "鲟鱼", "tier": 5, "tier_max": 6, "w": 5, "styles": ["roast", "braise", "steam"]}
+      ],
+      "groceries_cook": [
+        {"n": "酸白菜", "b": "酸菜", "tier": 1, "tier_max": 5, "w": 5, "styles": ["stew", "braise"], "pre_ok": true},
+        {"n": "白奶酪", "b": "奶酪", "tier": 2, "tier_max": 6, "w": 5, "styles": ["roast", "braise"], "pre_ok": false},
+        {"n": "酸奶油", "b": "酸奶油", "tier": 2, "tier_max": 6, "w": 5, "condiment": true, "styles": ["stew", "braise"], "pre_ok": false},
+        {"n": "烟熏香肠", "b": "猪肉", "tier": 2, "tier_max": 5, "w": 4, "ban": "pork", "is_meat": true, "styles": ["stew", "roast", "braise"], "pre_ok": false}
+      ],
+      "groceries_treat": [
+        {"n": "蜂蜜姜饼", "b": "姜饼", "tier": 2, "tier_max": 5, "w": 5, "phrases": ["配两块蜂蜜姜饼", "餐旁备着蜂蜜姜饼"]},
+        {"n": "果酱酥卷", "b": "酥卷", "tier": 3, "tier_max": 6, "w": 5, "phrases": ["佐以果酱酥卷", "餐后配一块果酱酥卷"]},
+        {"n": "核桃蜂蜜蛋糕", "b": "蛋糕", "tier": 4, "tier_max": 6, "w": 5, "phrases": ["餐后配一块核桃蜂蜜蛋糕", "另备蜂蜜蛋糕作点心"]}
+      ],
+      "veg": [
+        {"n": "土豆", "b": "土豆", "tier": 1, "tier_max": 6, "w": 6, "styles": ["stew", "roast", "braise"], "pre_ok": true, "season": "*"},
+        {"n": "甜菜根", "b": "甜菜", "tier": 1, "tier_max": 5, "w": 5, "styles": ["stew", "braise"], "pre_ok": true, "season": "*"},
+        {"n": "胡萝卜", "b": "胡萝卜", "tier": 2, "tier_max": 6, "w": 6, "styles": ["stew", "braise", "roast"], "pre_ok": true, "season": "*"},
+        {"n": "洋葱", "b": "洋葱", "tier": 2, "tier_max": 5, "w": 5, "styles": ["stew", "roast", "braise"], "pre_ok": true, "season": "*"},
+        {"n": "蘑菇", "b": "蘑菇", "tier": 2, "tier_max": 6, "w": 6, "styles": ["stew", "braise", "roast"], "pre_ok": true, "season": "*"},
+        {"n": "青豆", "b": "青豆", "tier": 2, "tier_max": 6, "w": 5, "styles": ["braise", "stew", "roast"], "pre_ok": true, "season": "*"}
+      ],
+      "fruits": [
+        {"n": "烤苹果", "b": "苹果", "tier": 1, "tier_max": 2, "w": 4, "season": "*"},
+        {"n": "甜苹果", "b": "苹果", "tier": 2, "tier_max": 6, "w": 6, "season": "*"},
+        {"n": "甜李子", "b": "李子", "tier": 2, "tier_max": 5, "w": 5, "season": "*"},
+        {"n": "樱桃", "b": "樱桃", "tier": 3, "tier_max": 6, "w": 5, "season": "summer"},
+        {"n": "甜葡萄", "b": "葡萄", "tier": 3, "tier_max": 6, "w": 5, "season": "*"}
+      ],
+      "methods": [
+        {"name": "铁锅炖", "short": "炖", "style": "stew", "targets": ["meat", "fish", "veg"], "tier": 1, "w": 6, "patterns": ["side_short_main", "m_main_zuo_side", "m_main_pei_side"]},
+        {"name": "酸奶油焖", "short": "焖", "style": "braise", "targets": ["meat", "fish", "veg"], "tier": 3, "w": 6, "patterns": ["m_main_zuo_side", "m_main_pei_side"]},
+        {"name": "炭火烤", "short": "烤", "style": "roast", "targets": ["meat", "fish"], "tier": 2, "w": 6, "patterns": ["m_main_zuo_side", "m_main_pei_side"]},
+        {"name": "红椒炖", "short": "炖", "style": "braise", "targets": ["meat", "fish"], "tier": 2, "w": 5, "patterns": ["m_main_zuo_side", "m_main_pei_side"]}
+      ],
+      "teas": [
+        {"n": "热红茶", "b": "红茶", "tier": 1, "tier_max": 5, "w": 6},
+        {"n": "茶炊柠檬红茶", "b": "红茶", "tier": 3, "tier_max": 6, "w": 5}
+      ],
+      "drinks_alcohol": [
+        {"n": "黑麦伏特加", "b": "伏特加", "tier": 2, "tier_max": 5, "w": 5, "ban": "alcohol", "good_type": "liquor"},
+        {"n": "格鲁吉亚红酒", "b": "葡萄酒", "tier": 3, "tier_max": 6, "w": 6, "ban": "alcohol", "good_type": "wine"},
+        {"n": "克里米亚起泡酒", "b": "葡萄酒", "tier": 5, "tier_max": 6, "w": 5, "ban": "alcohol", "good_type": "wine"}
+      ],
+      "sweet_accents": [
+        {"n": "莓果果酱甜奶", "tier": 3, "w": 5},
+        {"n": "蜂蜜烤梨", "tier": 4, "w": 5}
+      ]
+    },
+    "mena_steppe": {
+      "label": "奥斯曼中东波斯草原圈",
+      "grains": [
+        {"n": "大麦糊", "b": "大麦", "tier": 1, "tier_max": 1, "w": 5},
+        {"n": "薄麦饼", "b": "麦饼", "tier": 2, "tier_max": 5, "w": 6},
+        {"n": "烤麦饼", "b": "麦饼", "tier": 2, "tier_max": 6, "w": 6},
+        {"n": "碎麦饭", "b": "小麦", "tier": 2, "tier_max": 5, "w": 5},
+        {"n": "黄油抓饭", "b": "稻米", "tier": 3, "tier_max": 6, "w": 6},
+        {"n": "芝麻圆烤饼", "b": "麦饼", "tier": 3, "tier_max": 5, "w": 5},
+        {"n": "藏红花香米抓饭", "b": "稻米", "tier": 4, "tier_max": 6, "w": 5}
+      ],
+      "meats": [
+        {"n": "羊骨肉块", "b": "羊肉", "tier": 1, "tier_max": 1, "w": 4, "styles": ["stew"]},
+        {"n": "羔羊肉", "b": "羊肉", "tier": 2, "tier_max": 5, "w": 6, "styles": ["roast", "stew", "braise"]},
+        {"n": "嫩鸡块", "b": "鸡肉", "tier": 2, "tier_max": 5, "w": 6, "styles": ["roast", "braise", "stew"]},
+        {"n": "羊排", "b": "羊肉", "tier": 3, "tier_max": 6, "w": 6, "styles": ["roast", "braise", "stew"]},
+        {"n": "羊里脊", "b": "羊肉", "tier": 3, "tier_max": 6, "w": 5, "styles": ["roast", "stir", "braise"]},
+        {"n": "嫩牛肉", "b": "牛肉", "tier": 3, "tier_max": 6, "w": 5, "ban": "beef", "styles": ["braise", "stew", "roast"]},
+        {"n": "肥乳鸽", "b": "鸽肉", "tier": 4, "tier_max": 6, "w": 4, "styles": ["roast", "braise"]},
+        {"n": "肥羊肩肉", "b": "羊肉", "tier": 5, "tier_max": 6, "w": 5, "styles": ["roast", "braise"]}
+      ],
+      "fishes": [
+        {"n": "晒干河鱼", "b": "河鱼", "tier": 1, "tier_max": 1, "w": 4, "styles": ["roast"]},
+        {"n": "海鲈鱼", "b": "鲈鱼", "tier": 2, "tier_max": 6, "w": 6, "styles": ["roast", "braise", "steam"]},
+        {"n": "鲭鱼", "b": "鲭鱼", "tier": 2, "tier_max": 5, "w": 5, "styles": ["roast", "braise"]},
+        {"n": "鲷鱼", "b": "鲷鱼", "tier": 3, "tier_max": 6, "w": 6, "styles": ["roast", "braise", "steam"]},
+        {"n": "大虾", "b": "大虾", "tier": 3, "tier_max": 6, "w": 5, "styles": ["roast", "braise", "stir"]}
+      ],
+      "groceries_cook": [
+        {"n": "鹰嘴豆", "b": "鹰嘴豆", "tier": 1, "tier_max": 6, "w": 6, "styles": ["stew", "braise", "roast"], "pre_ok": true},
+        {"n": "白奶酪", "b": "奶酪", "tier": 2, "tier_max": 6, "w": 6, "styles": ["roast", "braise"], "pre_ok": false},
+        {"n": "扁豆", "b": "扁豆", "tier": 1, "tier_max": 5, "w": 5, "styles": ["stew", "braise"], "pre_ok": true},
+        {"n": "葡萄干", "b": "葡萄干", "tier": 3, "tier_max": 6, "w": 4, "condiment": true, "styles": ["braise", "roast"], "pre_ok": false}
+      ],
+      "groceries_treat": [
+        {"n": "芝麻糖饼", "b": "糖饼", "tier": 2, "tier_max": 5, "w": 5, "phrases": ["配两块芝麻糖饼", "餐旁备着芝麻糖饼"]},
+        {"n": "蜂蜜坚果酥", "b": "坚果酥", "tier": 3, "tier_max": 6, "w": 6, "phrases": ["佐以蜂蜜坚果酥", "餐后配两块蜂蜜坚果酥"]},
+        {"n": "玫瑰软糖", "b": "软糖", "tier": 3, "tier_max": 6, "w": 5, "phrases": ["配几枚玫瑰软糖", "餐旁备着玫瑰软糖"]}
+      ],
+      "veg": [
+        {"n": "洋葱", "b": "洋葱", "tier": 1, "tier_max": 6, "w": 6, "styles": ["roast", "stew", "braise"], "pre_ok": true, "season": "*"},
+        {"n": "胡萝卜", "b": "胡萝卜", "tier": 2, "tier_max": 6, "w": 6, "styles": ["stew", "braise", "roast"], "pre_ok": true, "season": "*"},
+        {"n": "茄子", "b": "茄子", "tier": 2, "tier_max": 6, "w": 6, "styles": ["roast", "braise"], "pre_ok": true, "season": "*"},
+        {"n": "青豆", "b": "青豆", "tier": 2, "tier_max": 6, "w": 5, "styles": ["braise", "stew", "stir"], "pre_ok": true, "season": "*"},
+        {"n": "秋葵", "b": "秋葵", "tier": 2, "tier_max": 6, "w": 5, "styles": ["braise", "stew"], "pre_ok": true, "season": "summer"},
+        {"n": "甜椒", "b": "甜椒", "tier": 2, "tier_max": 6, "w": 5, "styles": ["roast", "braise", "stir"], "pre_ok": true, "season": "*"}
+      ],
+      "fruits": [
+        {"n": "椰枣", "b": "椰枣", "tier": 1, "tier_max": 6, "w": 6, "season": "*"},
+        {"n": "无花果", "b": "无花果", "tier": 2, "tier_max": 6, "w": 6, "season": "*"},
+        {"n": "红石榴", "b": "石榴", "tier": 2, "tier_max": 6, "w": 6, "season": "*"},
+        {"n": "甜杏", "b": "杏子", "tier": 3, "tier_max": 6, "w": 5, "season": "summer"},
+        {"n": "甜葡萄", "b": "葡萄", "tier": 3, "tier_max": 6, "w": 5, "season": "*"},
+        {"n": "哈密甜瓜", "b": "甜瓜", "tier": 4, "tier_max": 6, "w": 5, "season": "*"}
+      ],
+      "methods": [
+        {"name": "炭烤", "short": "烤", "style": "roast", "targets": ["meat", "fish"], "tier": 2, "w": 6, "patterns": ["m_main_zuo_side", "m_main_pei_side"]},
+        {"name": "陶罐慢炖", "short": "炖", "style": "stew", "targets": ["meat", "fish", "veg"], "tier": 1, "w": 6, "patterns": ["m_main_zuo_side", "side_short_main"]},
+        {"name": "香料焖", "short": "焖", "style": "braise", "targets": ["meat", "fish", "veg"], "tier": 2, "w": 6, "patterns": ["m_main_zuo_side", "m_main_pei_side"]},
+        {"name": "香煎", "short": "煎", "style": "roast", "targets": ["fish", "meat"], "tier": 2, "w": 5, "patterns": ["m_main_zuo_side", "m_main_pei_side"]}
+      ],
+      "teas": [
+        {"n": "浓煮红茶", "b": "红茶", "tier": 1, "tier_max": 5, "w": 6},
+        {"n": "薄荷甜绿茶", "b": "薄荷茶", "tier": 2, "tier_max": 6, "w": 5},
+        {"n": "咸砖奶茶", "b": "奶茶", "tier": 2, "tier_max": 5, "w": 4}
+      ],
+      "drinks_alcohol": [
+        {"n": "茴香烈酒", "b": "烈酒", "tier": 2, "tier_max": 5, "w": 5, "ban": "alcohol", "good_type": "liquor"},
+        {"n": "安纳托利亚红葡萄酒", "b": "葡萄酒", "tier": 3, "tier_max": 6, "w": 5, "ban": "alcohol", "good_type": "wine"}
+      ],
+      "sweet_accents": [
+        {"n": "玫瑰糖浆奶冻", "tier": 3, "w": 5},
+        {"n": "藏红花蜜糖热奶", "tier": 4, "w": 5}
+      ]
+    },
+    "africa": {
+      "label": "撒哈拉以南非洲圈",
+      "grains": [
+        {"n": "高粱稀粥", "b": "高粱", "tier": 1, "tier_max": 1, "w": 5},
+        {"n": "蒸小米饭", "b": "小米", "tier": 2, "tier_max": 5, "w": 6},
+        {"n": "木薯糕", "b": "木薯", "tier": 2, "tier_max": 5, "w": 5},
+        {"n": "白米饭", "b": "稻米", "tier": 3, "tier_max": 6, "w": 6},
+        {"n": "番茄香料焖饭", "b": "稻米", "tier": 3, "tier_max": 6, "w": 6},
+        {"n": "苔麸薄煎饼", "b": "苔麸", "tier": 3, "tier_max": 6, "w": 5}
+      ],
+      "meats": [
+        {"n": "羊骨肉块", "b": "羊肉", "tier": 1, "tier_max": 1, "w": 4, "styles": ["stew"]},
+        {"n": "山羊肉", "b": "羊肉", "tier": 2, "tier_max": 6, "w": 6, "styles": ["stew", "roast", "braise"]},
+        {"n": "走地土鸡", "b": "鸡肉", "tier": 2, "tier_max": 6, "w": 6, "styles": ["braise", "roast", "stew"]},
+        {"n": "嫩牛肉块", "b": "牛肉", "tier": 3, "tier_max": 6, "w": 5, "ban": "beef", "styles": ["stew", "braise", "roast"]},
+        {"n": "嫩羊排", "b": "羊肉", "tier": 4, "tier_max": 6, "w": 5, "styles": ["roast", "braise"]}
+      ],
+      "fishes": [
+        {"n": "熏河鱼干", "b": "河鱼", "tier": 1, "tier_max": 1, "w": 4, "styles": ["stew"]},
+        {"n": "尼罗鲈鱼", "b": "鲈鱼", "tier": 2, "tier_max": 6, "w": 6, "styles": ["roast", "braise", "stew"]},
+        {"n": "罗非鱼", "b": "罗非鱼", "tier": 2, "tier_max": 5, "w": 6, "styles": ["roast", "braise", "stew"]},
+        {"n": "海鲷鱼", "b": "鲷鱼", "tier": 3, "tier_max": 6, "w": 5, "styles": ["roast", "braise"]},
+        {"n": "大虾", "b": "大虾", "tier": 4, "tier_max": 6, "w": 5, "styles": ["braise", "roast"]}
+      ],
+      "groceries_cook": [
+        {"n": "花生酱", "b": "花生", "tier": 1, "tier_max": 6, "w": 6, "condiment": true, "styles": ["stew", "braise"], "pre_ok": true},
+        {"n": "红腰豆", "b": "腰豆", "tier": 1, "tier_max": 5, "w": 5, "styles": ["stew", "braise"], "pre_ok": true},
+        {"n": "白豆", "b": "白豆", "tier": 2, "tier_max": 5, "w": 5, "styles": ["stew", "braise"], "pre_ok": true}
+      ],
+      "groceries_treat": [
+        {"n": "焦糖花生酥", "b": "花生酥", "tier": 2, "tier_max": 5, "w": 5, "phrases": ["配几块焦糖花生酥", "餐旁备着花生酥"]},
+        {"n": "油炸甜面球", "b": "甜面球", "tier": 2, "tier_max": 5, "w": 5, "phrases": ["佐以油炸甜面球", "餐旁配着甜面球"]},
+        {"n": "椰蓉芝麻糕", "b": "芝麻糕", "tier": 3, "tier_max": 6, "w": 5, "phrases": ["另备椰蓉芝麻糕作点心", "餐后配着芝麻糕"]}
+      ],
+      "veg": [
+        {"n": "秋葵", "b": "秋葵", "tier": 1, "tier_max": 6, "w": 6, "styles": ["stew", "braise"], "pre_ok": true, "season": "*"},
+        {"n": "山药块", "b": "山药", "tier": 1, "tier_max": 5, "w": 5, "styles": ["stew", "braise", "roast"], "pre_ok": true, "season": "*"},
+        {"n": "洋葱", "b": "洋葱", "tier": 2, "tier_max": 5, "w": 5, "styles": ["stew", "braise", "roast"], "pre_ok": true, "season": "*"},
+        {"n": "胡萝卜", "b": "胡萝卜", "tier": 2, "tier_max": 6, "w": 5, "styles": ["stew", "braise"], "pre_ok": true, "season": "*"},
+        {"n": "青豆", "b": "青豆", "tier": 2, "tier_max": 6, "w": 5, "styles": ["stew", "braise", "stir"], "pre_ok": true, "season": "*"},
+        {"n": "甜芭蕉", "b": "芭蕉", "tier": 2, "tier_max": 6, "w": 5, "styles": ["roast", "braise"], "pre_ok": false, "season": "*"}
+      ],
+      "fruits": [
+        {"n": "香蕉", "b": "香蕉", "tier": 1, "tier_max": 6, "w": 6, "season": "*"},
+        {"n": "甜芒果", "b": "芒果", "tier": 2, "tier_max": 6, "w": 6, "season": "*"},
+        {"n": "木瓜", "b": "木瓜", "tier": 2, "tier_max": 5, "w": 5, "season": "*"},
+        {"n": "鲜菠萝", "b": "菠萝", "tier": 3, "tier_max": 6, "w": 5, "season": "*"},
+        {"n": "蜜橙", "b": "甜橙", "tier": 3, "tier_max": 6, "w": 5, "season": "*"}
+      ],
+      "methods": [
+        {"name": "浓汤炖", "short": "炖", "style": "stew", "targets": ["meat", "fish", "veg"], "tier": 1, "w": 6, "patterns": ["side_short_main", "m_main_zuo_side"]},
+        {"name": "香料焖", "short": "焖", "style": "braise", "targets": ["meat", "fish", "veg"], "tier": 2, "w": 6, "patterns": ["m_main_zuo_side", "m_main_pei_side"]},
+        {"name": "炭火烤", "short": "烤", "style": "roast", "targets": ["meat", "fish"], "tier": 2, "w": 6, "patterns": ["m_main_zuo_side", "m_main_pei_side"]}
+      ],
+      "teas": [
+        {"n": "热红茶", "b": "红茶", "tier": 2, "tier_max": 6, "w": 5},
+        {"n": "姜香红茶", "b": "红茶", "tier": 3, "tier_max": 6, "w": 5}
+      ],
+      "drinks_alcohol": [
+        {"n": "高粱酿酒", "b": "高粱酒", "tier": 1, "tier_max": 4, "w": 5, "ban": "alcohol", "good_type": "liquor"},
+        {"n": "蜂蜜发酵酒", "b": "蜜酒", "tier": 2, "tier_max": 6, "w": 6, "ban": "alcohol", "good_type": "wine"}
+      ],
+      "sweet_accents": [
+        {"n": "蜂蜜烤芭蕉", "tier": 3, "w": 5}
+      ]
+    },
+    "americas": {
+      "label": "美洲新大陆圈",
+      "grains": [
+        {"n": "粗玉米糊", "b": "玉米", "tier": 1, "tier_max": 1, "w": 5},
+        {"n": "玉米饼", "b": "玉米", "tier": 2, "tier_max": 5, "w": 6},
+        {"n": "白麦面包", "b": "小麦", "tier": 2, "tier_max": 6, "w": 6},
+        {"n": "白米饭", "b": "稻米", "tier": 2, "tier_max": 5, "w": 5},
+        {"n": "黄油玉米面包", "b": "玉米", "tier": 3, "tier_max": 6, "w": 5},
+        {"n": "烤麦饼卷", "b": "小麦", "tier": 3, "tier_max": 5, "w": 5}
+      ],
+      "meats": [
+        {"n": "带肉牛骨", "b": "牛肉", "tier": 1, "tier_max": 1, "w": 4, "ban": "beef", "styles": ["stew"]},
+        {"n": "鸡架骨", "b": "鸡肉", "tier": 1, "tier_max": 1, "w": 4, "styles": ["stew"]},
+        {"n": "嫩鸡块", "b": "鸡肉", "tier": 2, "tier_max": 5, "w": 6, "styles": ["roast", "braise", "stew"]},
+        {"n": "嫩牛排", "b": "牛肉", "tier": 2, "tier_max": 6, "w": 6, "ban": "beef", "styles": ["roast", "braise"]},
+        {"n": "牛腩", "b": "牛肉", "tier": 2, "tier_max": 5, "w": 5, "ban": "beef", "styles": ["stew", "braise"]},
+        {"n": "猪肋排", "b": "猪肉", "tier": 3, "tier_max": 6, "w": 5, "ban": "pork", "styles": ["roast", "braise"]},
+        {"n": "火鸡胸", "b": "火鸡", "tier": 3, "tier_max": 6, "w": 5, "styles": ["roast", "braise"]},
+        {"n": "羔羊排", "b": "羊肉", "tier": 3, "tier_max": 6, "w": 5, "styles": ["roast", "braise"]}
+      ],
+      "fishes": [
+        {"n": "咸鳕鱼干", "b": "鳕鱼", "tier": 1, "tier_max": 2, "w": 4, "styles": ["stew", "braise"]},
+        {"n": "鳕鱼", "b": "鳕鱼", "tier": 2, "tier_max": 5, "w": 6, "styles": ["roast", "fry", "stew"]},
+        {"n": "鲑鱼", "b": "鲑鱼", "tier": 3, "tier_max": 6, "w": 6, "styles": ["roast", "steam", "braise"]},
+        {"n": "海鲈鱼", "b": "鲈鱼", "tier": 3, "tier_max": 6, "w": 5, "styles": ["roast", "braise"]},
+        {"n": "大虾", "b": "大虾", "tier": 3, "tier_max": 6, "w": 6, "styles": ["roast", "stir", "braise"]}
+      ],
+      "groceries_cook": [
+        {"n": "黑豆", "b": "黑豆", "tier": 1, "tier_max": 5, "w": 6, "styles": ["stew", "braise"], "pre_ok": true},
+        {"n": "红腰豆", "b": "腰豆", "tier": 2, "tier_max": 5, "w": 5, "styles": ["stew", "braise"], "pre_ok": true},
+        {"n": "切达奶酪", "b": "奶酪", "tier": 2, "tier_max": 6, "w": 5, "styles": ["roast", "braise"], "pre_ok": false},
+        {"n": "烟熏培根", "b": "猪肉", "tier": 2, "tier_max": 5, "w": 4, "ban": "pork", "is_meat": true, "styles": ["roast", "stir"], "pre_ok": false}
+      ],
+      "groceries_treat": [
+        {"n": "糖蜜姜饼", "b": "姜饼", "tier": 2, "tier_max": 5, "w": 5, "phrases": ["配两块糖蜜姜饼", "餐旁备着糖蜜姜饼"]},
+        {"n": "黄油曲奇", "b": "饼干", "tier": 3, "tier_max": 6, "w": 5, "phrases": ["佐以几枚黄油曲奇", "餐旁配着黄油曲奇"]},
+        {"n": "苹果派", "b": "苹果派", "tier": 3, "tier_max": 6, "w": 6, "phrases": ["餐后配一块热苹果派", "另备苹果派作点心"]}
+      ],
+      "veg": [
+        {"n": "土豆", "b": "土豆", "tier": 1, "tier_max": 6, "w": 6, "styles": ["roast", "stew", "braise"], "pre_ok": true, "season": "*"},
+        {"n": "甜玉米", "b": "玉米", "tier": 1, "tier_max": 5, "w": 6, "styles": ["roast", "stew", "braise"], "pre_ok": true, "season": "*"},
+        {"n": "青豆", "b": "青豆", "tier": 2, "tier_max": 6, "w": 6, "styles": ["roast", "braise", "stew"], "pre_ok": true, "season": "*"},
+        {"n": "胡萝卜", "b": "胡萝卜", "tier": 2, "tier_max": 6, "w": 5, "styles": ["stew", "braise", "roast"], "pre_ok": true, "season": "*"},
+        {"n": "洋葱", "b": "洋葱", "tier": 2, "tier_max": 5, "w": 5, "styles": ["roast", "braise", "stew"], "pre_ok": true, "season": "*"},
+        {"n": "南瓜", "b": "南瓜", "tier": 2, "tier_max": 5, "w": 5, "styles": ["roast", "stew"], "pre_ok": true, "season": "autumn"}
+      ],
+      "fruits": [
+        {"n": "香蕉", "b": "香蕉", "tier": 2, "tier_max": 6, "w": 6, "season": "*"},
+        {"n": "甜苹果", "b": "苹果", "tier": 2, "tier_max": 6, "w": 6, "season": "*"},
+        {"n": "鲜桃", "b": "蜜桃", "tier": 3, "tier_max": 6, "w": 5, "season": "summer"},
+        {"n": "甜橙", "b": "甜橙", "tier": 3, "tier_max": 6, "w": 5, "season": "*"},
+        {"n": "鲜草莓", "b": "草莓", "tier": 4, "tier_max": 6, "w": 5, "season": "summer"}
+      ],
+      "methods": [
+        {"name": "炭烤", "short": "烤", "style": "roast", "targets": ["meat", "fish"], "tier": 2, "w": 6, "patterns": ["m_main_zuo_side", "m_main_pei_side"]},
+        {"name": "香煎", "short": "煎", "style": "roast", "targets": ["meat", "fish"], "tier": 2, "w": 6, "patterns": ["m_main_zuo_side", "m_main_pei_side"]},
+        {"name": "慢炖", "short": "炖", "style": "stew", "targets": ["meat", "fish", "veg"], "tier": 1, "w": 6, "patterns": ["side_short_main", "m_main_zuo_side"]},
+        {"name": "番茄焖", "short": "焖", "style": "braise", "targets": ["meat", "fish", "veg"], "tier": 2, "w": 5, "patterns": ["m_main_zuo_side", "m_main_pei_side"]}
+      ],
+      "teas": [
+        {"n": "热红茶", "b": "红茶", "tier": 2, "tier_max": 6, "w": 5},
+        {"n": "马黛茶", "b": "马黛茶", "tier": 2, "tier_max": 6, "w": 5}
+      ],
+      "drinks_alcohol": [
+        {"n": "波本威士忌", "b": "威士忌", "tier": 2, "tier_max": 6, "w": 6, "ban": "alcohol", "good_type": "liquor"},
+        {"n": "陈酿朗姆酒", "b": "朗姆酒", "tier": 2, "tier_max": 5, "w": 5, "ban": "alcohol", "good_type": "liquor"},
+        {"n": "佐餐红葡萄酒", "b": "葡萄酒", "tier": 3, "tier_max": 6, "w": 5, "ban": "alcohol", "good_type": "wine"}
+      ],
+      "sweet_accents": [
+        {"n": "枫糖布丁", "tier": 3, "w": 5},
+        {"n": "焦糖烤香蕉", "tier": 3, "w": 5}
+      ]
+    }
+  }
+}

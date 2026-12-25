@@ -8360,7 +8360,85 @@ def _food_flavor_lines(goods, year=None, religion=None, seed_key="",
         if not banks:
             return lines
 
-    # ---- 饭食: 一餐结构随档位 ----
+    # ---- 饭食: 购物篮驱动自由组合配餐引擎 (food_composer.py) ----
+    try:
+        composer_on = bool(load_config().get("food_composer_enabled", True))
+    except Exception:
+        composer_on = True
+    if composer_on:
+        try:
+            import food_composer as _fc
+            ftier = _fc.food_tier_of(sol)
+
+            def _gate_f(entries):
+                out = []
+                for e in entries or []:
+                    if not _bank_entry_ok(e, year, ftier, season, religion,
+                                          tech_keys=tech_keys, have_goods=have,
+                                          signals=signals):
+                        continue
+                    raw = str(e.get("d") or "")
+                    if any(tok in raw for tok in avoid):
+                        continue
+                    e2 = dict(e)
+                    e2["d_raw"] = raw
+                    e2["d"] = _dish_display(raw)
+                    out.append(e2)
+                return out
+
+            def _pool_f(slot):
+                primary = None
+                if cbanks.get(slot):
+                    primary = _gate_f(cbanks.get(slot)) or None
+                if primary is None and hbanks.get(slot):
+                    primary = _gate_f(hbanks.get(slot)) or None
+                if primary is None:
+                    return _gate_f(banks.get(slot))
+                tier_hits = [e for e in primary if _fc.food_tier_weight(e, ftier) >= 1.0]
+                if len(tier_hits) >= 2:
+                    return primary
+                z_extra = _gate_f(banks.get(slot))
+                if not z_extra:
+                    return primary
+                seen_b = {e.get("b") for e in primary if e.get("b")}
+                seen_d = {e.get("d") for e in primary if e.get("d")}
+                merged = list(primary)
+                for ze in z_extra:
+                    zd = ze.get("d")
+                    zb = ze.get("b")
+                    if zd in seen_d or (zb and zb in seen_b):
+                        continue
+                    z2 = dict(ze)
+                    z2["w"] = max(0.5, float(z2.get("w") or 1) * 0.5)
+                    merged.append(z2)
+                    if zd:
+                        seen_d.add(zd)
+                    if zb:
+                        seen_b.add(zb)
+                return merged
+
+            composed_ln = _fc.compose_food_line(
+                goods,
+                year=year,
+                sol=sol,
+                religion=religion,
+                culture_key=culture_key,
+                heritage_key=hkey,
+                zone=(facts or {}).get("zone"),
+                season=season,
+                tech_keys=tech_keys,
+                signals=signals,
+                self_layer=self_layer,
+                rnd=rnd,
+                pool_fn=_pool_f,
+            )
+            if composed_ln:
+                lines.append(composed_ln)
+                return lines
+        except Exception:
+            pass
+
+    # ---- 饭食: 一餐结构随档位 (兜底回退路径) ----
     used = set()
     segs = []
 
