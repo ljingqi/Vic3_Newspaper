@@ -662,6 +662,96 @@ def run_all():
     finally:
         shutil.rmtree(tmp2, ignore_errors=True)
 
+    # 第5轮回归：tuple|set 崩溃根治、第一/二幕能力元数据、当庭震慑施压对象、按需参数与悬案守卫
+    st5 = CR.init_recon_state(c_murder, lc0, cfg_base)
+    st5["ap"] = 10
+    e_gen5 = CR._new_evidence(st5, "means", "现场物证残片", "与作案手法相合的残片", 2, subject_id="", tag="scene_trace")
+    e_cul5 = CR._new_evidence(st5, "motive", "指向真凶专项硬证", "确凿指向真凶的物证", 3, subject_id=cul_m["id"], tag="hidden_stash")
+    e_excl5 = CR._new_evidence(st5, "identity", "无关排除单", "无关人的排除记录", 1, subject_id=inn_m["id"], tag="alibi_verified", kind="alibi_verified")
+    st5, r_comb3 = CR.step_recon(st5, {"action_id": "ev_lab_chain", "evidence_id": e_gen5["eid"], "evidence_id2": e_cul5["eid"]}, c_murder, lc0, cfg_base)
+    check(r_comb3["ok"] and any(e["tag"] == "evidence_chain" for e in st5["evidence_list"]),
+          "第5轮：ev_lab_chain 分支3合成3级 evidence_chain 且无 tuple|set 崩溃")
+    ap_pre_ref = st5["ap"]
+    st5, r_comb_ref = CR.step_recon(st5, {"action_id": "ev_lab_chain", "evidence_id": e_cul5["eid"], "evidence_id2": e_excl5["eid"], "free_text": "强行合卷"}, c_murder, lc0, cfg_base)
+    check(r_comb_ref["ok"] and r_comb_ref["ap_cost"] == 0 and st5["ap"] == ap_pre_ref and r_comb_ref["llm_mode"] == "program",
+          "第5轮：ev_lab_chain 不相干退 AP 且附带 free_text 不升格 dialogue")
+    adv_comb = CR.assistant_quick_advice(st5, c_murder, lc0, mode="combine", cfg=cfg_base)
+    check("师爷看证物印证" in adv_comb, "第5轮：师爷 combine 快捷提示无 tuple|set 崩溃")
+
+    rooms_meta = CR.public_rooms(c_murder, lc0, st5, cfg_base)
+    rm_acts = {a["id"]: a for rm in rooms_meta for a in rm["actions"]}
+    check(rm_acts["cell_question"]["uses_topic"] and all(not a["uses_topic"] for aid, a in rm_acts.items() if aid != "cell_question"),
+          "第5轮：第一幕仅 cell_question 标记 uses_topic=True")
+    check(rm_acts["cell_question"]["uses_tone"] and rm_acts["cell_empathy"]["uses_tone"]
+          and all(not a["uses_tone"] for aid, a in rm_acts.items() if aid not in ("cell_question", "cell_empathy")),
+          "第5轮：第一幕仅 cell_question/cell_empathy 标记 uses_tone=True")
+    check(rm_acts["ev_lab_chain"]["uses_free_text"] is False, "第5轮：第一幕 ev_lab_chain 标记 uses_free_text=False")
+
+    st5_esc = CR.init_recon_state(c_murder, lc0, cfg_base)
+    st5_esc["witnesses"][0]["fear"] = 20
+    st5_esc["witnesses"][1]["fear"] = 75
+    scared_name = st5_esc["witnesses"][1]["name"]
+    st5_esc, r_esc = CR.step_recon(st5_esc, {"action_id": "emg_safe_escort"}, c_murder, lc0, cfg_base)
+    check(r_esc["ok"] and scared_name in r_esc["program_note"] and st5_esc["witnesses"][1]["fear"] == 10,
+          "第5轮：emg_safe_escort 未传 target_id 时准确选中受惊证人")
+
+    st5_t = CR.init_recon_state(c_murder, lc0, cfg_base)
+    e_t5 = CR._new_evidence(st5_t, "means", "瑕疵证物", "未获令状所获", 2, subject_id=cul_m["id"], tag="hidden_stash", lawful=False)
+    st5_t, _ = CT.init_court_state(st5_t, c_murder, lc0, cul_m["id"], cfg_base)
+    cp5 = CT.public_court_state(st5_t, c_murder, lc0, cfg_base)
+    ct_acts = {a["id"]: a for a in cp5["actions"]}
+    for pid in ("t_gentry_sound", "t_recess_check", "t_extend_court", "t_open_court", "t_objection_rule"):
+        check(ct_acts[pid]["uses_topic"] is False and ct_acts[pid]["uses_free_text"] is False,
+              f"第5轮：纯程序庭审行动 {pid} 不展示讯问方向与自由对话")
+    check(ct_acts["t_question_defendant"]["uses_topic"] and ct_acts["t_induce"]["uses_topic"]
+          and all(not a["uses_topic"] for aid, a in ct_acts.items() if aid not in ("t_question_defendant", "t_induce")),
+          "第5轮：第二幕仅 t_question_defendant/t_induce 标记 uses_topic=True")
+    check(all(ct_acts[pid]["quick_exec"] for pid in ("t_gentry_sound", "t_recess_check", "t_extend_court")),
+          "第5轮：垂询士绅/休庭核验/延审支持一键执行")
+    check(ct_acts["t_pressure"]["target_kind"] == "pressure" and cp5["pressure_targets"][0]["id"] == cul_m["id"]
+          and len(cp5["pressure_targets"]) == 1 + len(st5_t["witnesses"]),
+          "第5轮：t_pressure 提供被告+全量证人选项列表")
+    check(ct_acts["t_objection_rule"]["evidence_kind"] == "ruling" and ct_acts["t_objection_rule"]["enabled"],
+          "第5轮：t_objection_rule 标记 evidence_kind=ruling")
+
+    # 推进 1 轮以满足 t_pressure min_turn=1
+    st5_t, _ = CT.step_trial(st5_t, {"action_id": "t_gentry_sound"}, c_murder, lc0, cfg_base)
+    st5_t, r_pr_def = CT.step_trial(st5_t, {"action_id": "t_pressure", "target_id": cul_m["id"]}, c_murder, lc0, cfg_base)
+    check(r_pr_def["ok"] and r_pr_def["speaker_role"] == "defendant" and cul_m["name"] in r_pr_def["player_said"],
+          "第5轮：t_pressure 传被告 id 命中被告且写明姓名")
+    w0_nm = st5_t["witnesses"][0]["name"]
+    st5_t, r_pr_wit = CT.step_trial(st5_t, {"action_id": "t_pressure", "target_id": "w0"}, c_murder, lc0, cfg_base)
+    check(r_pr_wit["ok"] and r_pr_wit["speaker_role"] == "witness" and w0_nm in r_pr_wit["player_said"],
+          "第5轮：t_pressure 传 w0 命中证人且写明姓名")
+    st5_t, r_pe_def = CT.step_trial(st5_t, {"action_id": "t_present_evidence", "evidence_id": e_t5["eid"], "target_id": "defense"}, c_murder, lc0, cfg_base)
+    check(r_pe_def["ok"] and r_pe_def["speaker_role"] == "defense" and "刑名讼师" in r_pe_def["player_said"],
+          "第5轮：t_present_evidence 传 defense 由讼师应答")
+    st5_t, r_pe_wit = CT.step_trial(st5_t, {"action_id": "t_present_evidence", "evidence_id": e_t5["eid"], "target_id": "w0"}, c_murder, lc0, cfg_base)
+    check(r_pe_wit["ok"] and r_pe_wit["speaker_role"] == "witness" and w0_nm in r_pe_wit["player_said"],
+          "第5轮：t_present_evidence 传证人 id 由证人应答")
+    st5_t, r_obj_ex = CT.step_trial(st5_t, {"action_id": "t_objection_rule", "evidence_id": e_t5["eid"], "mode": "exclude"}, c_murder, lc0, cfg_base)
+    check(r_obj_ex["ok"] and e_t5["eid"] in st5_t["court"]["excluded_eids"], "第5轮：t_objection_rule 显式 exclude 生效")
+    st5_t, r_obj_ad = CT.step_trial(st5_t, {"action_id": "t_objection_rule", "evidence_id": e_t5["eid"], "mode": "admit"}, c_murder, lc0, cfg_base)
+    check(r_obj_ad["ok"] and e_t5["eid"] not in st5_t["court"]["excluded_eids"], "第5轮：t_objection_rule 显式 admit 生效")
+
+    # 悬案开庭守卫与无证物裁定禁用
+    st5_u = CR.init_recon_state(c_murder, lc0, cfg_base)
+    st5_u, _ = CT.init_court_state(st5_u, c_murder, lc0, "unsolved", cfg_base)
+    cp5_u = CT.public_court_state(st5_u, c_murder, lc0, cfg_base)
+    ct_u = {a["id"]: a for a in cp5_u["actions"]}
+    check(not ct_u["t_objection_rule"]["enabled"] and not ct_u["t_question_defendant"]["enabled"]
+          and not ct_u["t_induce"]["enabled"] and not ct_u["t_judge_burden_shift"]["enabled"]
+          and all(t["id"] != cul_m["id"] for t in cp5_u["pressure_targets"]),
+          "第5轮：悬案开庭禁用依赖被告行动、无证物禁用裁定且 pressure_targets 仅含证人")
+
+    # crime_llm expert 角色映射
+    t_msgs = CL.build_trial_messages({
+        "action_zh": "传唤专家", "player_said": "请专家到堂", "turn_no": 1,
+        "local_replies": [{"speaker_role": "expert", "speaker_name": "周先生", "text": "勘验相合。"}],
+    }, state=st5_t, case_dict=c_forgery, cfg=cfg_base)
+    t_user = json.loads(t_msgs[-1]["content"])
+    check(t_user["cast_list"][0]["role_zh"] == "专业鉴验官", "第5轮：crime_llm expert 角色映射为专业鉴验官")
+
     check((_fsize(JLOG), _fsize(PLOG)) == SIZES0, "全程真实 journal.log 与 prompts.log 零字节增长")
     return all(ok for ok, _ in CHECKS)
 
