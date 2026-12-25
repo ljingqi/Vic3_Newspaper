@@ -5229,8 +5229,8 @@ def render_politics(data, history=None):
         phase = lp.get("phase_zh") or f"阶段{lp.get('phase')}"
         sub = _v3_date_zh(lp.get("start_date"))
         rep = lp.get("replace_law")
-        rep_s = f"以替代「{law_zh(rep)}」" if rep else ""
-        brief_s = f"（{law_brief}）" if law_brief else ""
+        rep_s = f"，拟替代现行「{law_zh(rep)}」" if rep else ""
+        brief_s = f"；拟立「{law_nm}」要义：{law_brief}" if law_brief else ""
         L.append(f"- 立法进行中：当前「{law_nm}」法案处于「{phase}」阶段，"
                  f"该法案于{sub}提交{rep_s}{brief_s}")
     for wd in _laws_withdrawn_of(data, history):

@@ -89,6 +89,25 @@ _STATE_OVERRIDES = {
     "STATE_UGANDA": "sub_saharan_africa",
     "STATE_NORTH_MADAGASCAR": "sub_saharan_africa",
     "STATE_SOUTH_MADAGASCAR": "sub_saharan_africa",
+    # 中国长江流域及华南/西南稻作诸省: 像素纬度估算偏低(<23.5°)会误落 generic_tropical
+    # (引发浙江椰油灯/吊床、广西棕榈叶棚屋、湖北猴面包树叶等穿帮), 统一归入 east_asia_rice。
+    "STATE_SUZHOU": "east_asia_rice",
+    "STATE_ZHEJIANG": "east_asia_rice",
+    "STATE_NANJING": "east_asia_rice",
+    "STATE_SOUTHERN_ANHUI": "east_asia_rice",
+    "STATE_EASTERN_HUBEI": "east_asia_rice",
+    "STATE_WESTERN_HUBEI": "east_asia_rice",
+    "STATE_HUNAN": "east_asia_rice",
+    "STATE_JIANGXI": "east_asia_rice",
+    "STATE_SICHUAN": "east_asia_rice",
+    "STATE_CHONGQING": "east_asia_rice",
+    "STATE_FUJIAN": "east_asia_rice",
+    "STATE_FORMOSA": "east_asia_rice",
+    "STATE_GUANGDONG": "east_asia_rice",
+    "STATE_SHAOZHOU": "east_asia_rice",
+    "STATE_GUANGXI": "east_asia_rice",
+    "STATE_GUIZHOU": "east_asia_rice",
+    "STATE_YUNNAN": "east_asia_rice",
 }
 
 _BAND_ZONE = {
