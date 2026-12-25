@@ -242,7 +242,7 @@ def do_move(jdir, folder, year, body, cfg=None):
 
 
 def do_step(jdir, folder, year, body, cfg=None):
-    req = {k: body.get(k) for k in ("action_id", "target_id", "evidence_id", "evidence_id2", "topic", "tone", "free_text") if body.get(k) is not None}
+    req = {k: body.get(k) for k in ("action_id", "target_id", "evidence_id", "evidence_id2", "topic", "tone", "torture_method", "free_text") if body.get(k) is not None}
 
     def _fn(sess, c):
         st = sess["state"]
@@ -464,3 +464,35 @@ def do_reset(jdir, folder, year, body, cfg=None):
         removed = CG.reset_crime_session_and_article(base, folder, year, cid, cfg=cfg, rebuild_html=True)
         recs = CG.publicize_records(CG.load_game_records(base, year))
     return 200, {"ok": True, "removed": removed, "records": recs}
+
+
+def do_assistant(jdir, folder, year, body, cfg=None):
+    """0 AP 贴身师爷问诊：suspects / next_step / combine（0 API 秒回）或 ask（轻量 LLM，无真值）。"""
+    mode = str(body.get("mode") or "next_step").strip()
+    question = str(body.get("question") or "").strip()
+
+    def _fn(sess, c):
+        st = sess["state"]
+        case_dict = sess["case_dict"]
+        lc = sess["law_context"]
+        mode_labels = {
+            "suspects": "梳理嫌疑人",
+            "next_step": "下一步查啥",
+            "combine": "证物组合提示",
+            "ask": "自由请教",
+        }
+        if mode in ("suspects", "next_step", "combine"):
+            reply_txt = CR.assistant_quick_advice(st, case_dict, lc, mode=mode, cfg=c)
+            q_label = question or mode_labels[mode]
+            turn = CR.append_assistant_turn(st, q_label, reply_txt, mode_label=mode_labels[mode], ts=CG._now_str())
+            return 200, None, {"assistant_turn": turn, "llm_mode": "program", "fallback": False}
+        if not question:
+            return 400, {"error": "请写下你想向师爷请教的问题"}, None
+        ctx = CR.build_assistant_llm_context(st, case_dict, lc, question)
+        fb = CR.assistant_quick_advice(st, case_dict, lc, mode="next_step", cfg=c)
+        with _LLM_LOCK:
+            out = CL.generate_assistant_reply(ctx, fallback_text=fb, cfg=c)
+        turn = CR.append_assistant_turn(st, question, out["reply"], mode_label="自由请教", ts=CG._now_str())
+        return 200, None, {"assistant_turn": turn, "llm_mode": out.get("mode"), "fallback": bool(out.get("fallback"))}
+
+    return _run_mutation(jdir, folder, year, body, cfg, _fn)

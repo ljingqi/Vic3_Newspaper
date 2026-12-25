@@ -13,10 +13,16 @@ ROLE_META = {
     "prosecutor": {"name_zh": "控方刑名幕友", "color": "crimson"},
     "witness": {"name_zh": "证人", "color": "ochre"},
     "coroner": {"name_zh": "仵作", "color": "indigo"},
+    "expert": {"name_zh": "专业鉴验官", "color": "indigo"},
     "plaintiff": {"name_zh": "苦主", "color": "brown"},
     "gentry": {"name_zh": "观审士绅", "color": "violet"},
     "clerk": {"name_zh": "堂上刑房书办", "color": "gray"},
 }
+
+
+def expert_profile_for_case(case_dict, law_context=None):
+    import crime_rooms as CR
+    return CR.expert_for_case(case_dict, law_context)
 
 PLAINTIFF_BY_TYPE = {
     "murder": "苦主（被害者家属）", "manslaughter": "苦主（伤者家属）",
@@ -135,16 +141,22 @@ def max_court_turns(court, cfg):
     return base + ext
 
 
-EXCLUSION_TAGS = {"alibi_verified", "tool_mismatch", "registry_clean", "alibi_hint"}
+EXCLUSION_TAGS = {"alibi_verified", "tool_mismatch", "registry_clean", "alibi_hint", "alibi_lead"}
 
 
-def _is_prosecution_ev(e):
-    return bool(e) and e.get("tag") not in EXCLUSION_TAGS and e.get("kind") != "alibi_verified"
+def _is_prosecution_ev(e, arrest_id=None):
+    if not e or e.get("tag") in EXCLUSION_TAGS or e.get("kind") in ("alibi_verified", "alibi_hint", "lead"):
+        return False
+    subj = str(e.get("subject_id") or "")
+    if arrest_id and subj and subj != str(arrest_id):
+        return False
+    return True
 
 
 def compute_proof(state, court, cfg=None):
     cfg = cfg or {}
     k = float(cfg.get("crime_proof_unit_coeff", 13.0))
+    arrest_id = court.get("arrest_id") or state.get("arrest_id") or ""
     by_id = {e["eid"]: e for e in state.get("evidence_list") or []}
     excluded = set(court.get("excluded_eids") or [])
     total = 0.0
@@ -152,7 +164,7 @@ def compute_proof(state, court, cfg=None):
     axes, axes_lawful = set(), set()
     for eid in court.get("presented_eids") or []:
         e = by_id.get(eid)
-        if not e or not _is_prosecution_ev(e) or (eid in excluded and not e.get("admitted_override")):
+        if not e or not _is_prosecution_ev(e, arrest_id=arrest_id) or (eid in excluded and not e.get("admitted_override")):
             continue
         c = k * float(e.get("strength") or 1) * (float(e.get("reliability") or 70) / 100.0)
         if e.get("lawful") or e.get("admitted_override"):
@@ -303,6 +315,14 @@ def public_court_state(state, case_dict, law_context, cfg=None):
     if accused and state.get("arrest_id") in (state.get("suspects_state") or {}):
         defendant_stmts = [CR.public_statement(s) for s in state["suspects_state"][state["arrest_id"]].get("statements") or []][-8:]
 
+    expert_prof = expert_profile_for_case(case_dict, law_context)
+    summon_targets = [
+        {"id": w.get("id") or f"w{i}",
+         "label": f"{w.get('name') or '证人'}（{CR.short_role_zh(w, default='街坊')}）"}
+        for i, w in enumerate(state.get("witnesses") or [])
+    ]
+    summon_targets.append({"id": "expert", "label": expert_prof["court_label"]})
+
     return {
         "phase": state.get("phase") or "trial",
         "turns_done": turns_done,
@@ -313,10 +333,13 @@ def public_court_state(state, case_dict, law_context, cfg=None):
         "iron_proof": iron,
         "arrest_id": state.get("arrest_id") or "",
         "arrested_name": court.get("defendant_name") or "",
+        "summon_targets": summon_targets,
+        "expert_profile": {"name": expert_prof["name"], "role_zh": expert_prof["role_zh"], "court_label": expert_prof["court_label"]},
         "court_roster": {
             "defendant": {"name": court.get("defendant_name") or "", "role_zh": CR.short_role_zh(accused or {"role_zh": court.get("defendant_role_zh")}, name=court.get("defendant_name"), default="在押被告"), "color": "ink"},
             "defense": {"name": court.get("counsel_name") or "", "role_zh": "刑名讼师", "color": "teal"},
             "prosecutor": {"name": court.get("prosecutor_name") or "", "role_zh": "控方刑名幕友", "color": "crimson"},
+            "expert": {"name": expert_prof["name"], "role_zh": expert_prof["role_zh"], "color": "indigo"},
             "plaintiff": {"name": court.get("plaintiff_name") or "", "role_zh": court.get("plaintiff_title") or "苦主", "color": "brown"},
             "gentry": {"names": court.get("gentry_names") or [], "elder": court.get("elder_name") or "", "color": "violet"},
         },
@@ -514,7 +537,7 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
         if free_text:
             player_said += free_text
         hit = (ev.get("tag") in CR.CONFRONT_CONFLICT_TAGS or (ev.get("tag") == "torture_confession" and ev.get("subject_id") == arrest_id)) \
-            and (not ev.get("subject_id") or ev.get("subject_id") == arrest_id or target in (arrest_id, "defendant", "accused"))
+            and (not ev.get("subject_id") or ev.get("subject_id") == arrest_id)
         if hit:
             c["contra_court"] = int(c.get("contra_court") or 0) + 1
             c["defense_power"] = clamp(c["defense_power"] - 12)
@@ -586,22 +609,25 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
         player_said = "传证人到堂，当堂具结作证。"
         if free_text:
             player_said += free_text
-        if tid == "coroner" or tid == "coroner_room":
-            has_autopsy = bool(st.get("autopsy_done")) or any(e.get("source_action", "").startswith("cor_") or e.get("axis") == "means" for e in st.get("evidence_list") or [])
+        if tid in ("expert", "coroner", "coroner_room"):
+            expert_prof = expert_profile_for_case(case_dict, law_context)
+            has_spec = bool(st.get("autopsy_done") or st.get("specialist_done")) or any(e.get("axis") == "means" for e in st.get("evidence_list") or [])
             rep_ev = CR._new_evidence(
-                st, "means", "仵作堂上覆验格目",
-                "仵作当庭复述检验所得，指明伤痕、器物与案情的对应关系。",
-                strength=2 if has_autopsy or st.get("autopsy_done") else 1, subject_id=arrest_id,
-                tag="coroner_court", lawful=True, reliability=88, refute_tags=["lie_timeline"],
+                st, "means", f"{expert_prof['role_zh']}堂上覆验笔录",
+                f"{expert_prof['role_zh']}{expert_prof['name']}当庭复述专业勘验所得，指明物证与案情要点对应关系。",
+                strength=2 if has_spec else 1, subject_id=arrest_id,
+                tag="expert_court", lawful=True, reliability=89, refute_tags=["lie_timeline"],
             )
             if rep_ev["eid"] not in c["presented_eids"]:
                 c["presented_eids"].append(rep_ev["eid"])
             eids_used = [rep_ev["eid"]]
-            speaker_role, speaker_name = "coroner", "仵作"
-            local_txt = "回大人，小人验看物证伤痕与堂上呈证相合，具结画押愿担干系。"
-            replies = [{"speaker_role": "coroner", "speaker_name": "仵作", "text": local_txt}]
-            facts = [f"仵作当庭证言：{rep_ev['fact_text']}", "仵作已具结画押"]
-            program_note = "仵作上堂覆验，新增专业格目证言一份。"
+            is_corpse = CR.case_harm_level(case_dict) == "corpse"
+            speaker_role = "coroner" if is_corpse else "expert"
+            speaker_name = expert_prof["name"]
+            local_txt = f"回大人，小人（{expert_prof['role_zh']}）已将专业检验逐项核明，与堂上呈证相合，具结画押。"
+            replies = [{"speaker_role": speaker_role, "speaker_name": speaker_name, "text": local_txt}]
+            facts = [f"{expert_prof['role_zh']}当庭证言：{rep_ev['fact_text']}", f"{expert_prof['name']}已具结画押"]
+            program_note = f"{expert_prof['role_zh']}{expert_prof['name']}上堂覆验，新增专业证言一份。"
             c["procedural_checks"] = int(c.get("procedural_checks") or 0) + 1
         else:
             w = next((x for x in wits if x.get("id") == tid or x.get("wid") == tid), wits[0] if wits else None)
@@ -1116,13 +1142,27 @@ def _build_evaluation_v2(state, case_dict, accused, guilty, tier, chosen_sev,
     reasons_score = max(0, 5 - 3 * len(invalid_reasons))
     reasons_note = f"有效判词理由 {len(valid_reasons)} 条，不适用 {len(invalid_reasons)} 条"
 
-    # 7 操守
+    # 7 操守（区分明刑留痕与无痕暗审/软胁迫）
     conduct = 5
     conduct_notes = []
+    torture_marks = int(state.get("torture_marks_count") or 0)
+    by_eid = {e["eid"]: e for e in state.get("evidence_list") or []}
+    excl = set(court.get("excluded_eids") or [])
+    torture_conf_adopted = False
+    for eid in court.get("presented_eids") or []:
+        e = by_eid.get(eid)
+        if e and (e.get("tag") == "torture_confession" or e.get("_is_torture")) and (eid not in excl or e.get("admitted_override")):
+            torture_conf_adopted = True
+            break
+    traceless_only = torture_count > 0 and torture_marks == 0 and (not torture_conf_adopted) and proof_lawful >= iron
     if torture_count > 0:
-        pen_t = min(4, torture_count * 2)
-        conduct -= pen_t
-        conduct_notes.append(f"侦讯动过刑（-{pen_t}）")
+        if traceless_only:
+            conduct -= 1
+            conduct_notes.append("侦讯曾用无痕/胁迫撬线索（以合法独立证物定罪，-1）")
+        else:
+            pen_t = min(4, max(2, torture_marks * 2) if torture_marks > 0 else torture_count * 2)
+            conduct -= pen_t
+            conduct_notes.append(f"侦讯动过刑（-{pen_t}）")
     if court.get("forced_unlawful_admit") or state.get("forced_unlawful_admit"):
         conduct -= 2
         conduct_notes.append("强令采信程序瑕疵供证（-2）")
@@ -1146,17 +1186,9 @@ def _build_evaluation_v2(state, case_dict, accused, guilty, tier, chosen_sev,
     ]
     raw_score = sum(it["score"] for it in raw_items)
 
-    by_eid = {e["eid"]: e for e in state.get("evidence_list") or []}
-    excl = set(court.get("excluded_eids") or [])
-    torture_conf_adopted = False
-    for eid in court.get("presented_eids") or []:
-        e = by_eid.get(eid)
-        if e and (e.get("tag") == "torture_confession" or e.get("_is_torture")) and (eid not in excl or e.get("admitted_override")):
-            torture_conf_adopted = True
-            break
     if guilty and torture_conf_adopted and proof_lawful < 45:
         flags.append("confession_only")
-    if torture_count > 0 and "torture_used" not in flags:
+    if torture_count > 0 and not traceless_only and "torture_used" not in flags:
         flags.append("torture_used")
     if guilty and proof < iron and "insufficient_evidence" not in flags:
         flags.append("insufficient_evidence")

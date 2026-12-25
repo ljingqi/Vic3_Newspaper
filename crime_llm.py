@@ -39,10 +39,27 @@ ROLE_STANCE_ZH = {
     "prosecutor": "控方刑名幕友，立场是坐实罪名、把证据链讲圆",
     "witness": "堂下证人，讲自己亲眼见过的见闻，胆子或怯或爽直",
     "coroner": "仵作，讲验伤格目与器物痕印的专业门道",
+    "expert": "本案专业鉴验官，讲自身本行查验所得的实据与门道",
     "plaintiff": "苦主或失主一方，盼早日讨回公道，言辞恳切",
     "gentry": "堂侧观审士绅，重地方体面、纲纪与风化观感",
     "clerk": "堂上刑房书办，负责唱名、传证与记录程式",
 }
+
+ASSISTANT_SYSTEM = (
+    "【角色】\n"
+    "你是州县衙门里心思缜密、熟悉律例与侦查章程的贴身刑名师爷，协助办案主官梳理案情、筹划查证顺序。\n"
+    "【任务】\n"
+    "依据用户消息提供的公开案情、在押嫌疑人表现、证人名册、已收集证物与当前可去场所，正面回答主官提出的疑问。\n"
+    "【写法要求】\n"
+    "1. 用沉稳干练的幕僚口吻，分点或短段直说要点，总字数控制在 60 至 180 字。\n"
+    "2. 紧扣已有公开证物、口供里点名的实名证人与未核查的方向，给出切实可行的下一步查证场所、对象或证物印证建议。\n"
+    "3. 结论严格建立在用户给出的公开事实之上，对尚未核实的疑点用「尚待核实」「可先对证」表述。\n"
+    '4. 严格输出一个 JSON 对象：{"reply":"师爷回答正文"}，直接输出该 JSON 对象本身。'
+)
+ASSISTANT_REPAIR_PROMPT = (
+    '请把上面的师爷回答整理为一个合法的 JSON 对象：{"reply":"师爷回答正文"}。'
+    "只输出该 JSON 对象本身。"
+)
 
 DEFAULT_MOODS = ["平静", "戒备", "委屈", "慌张", "松动", "恼怒", "感激", "含糊"]
 
@@ -519,3 +536,44 @@ def generate_case_impact(facts, cfg=None):
     if parsed2:
         return {"impact_text": parsed2, "fallback": False, "mode": "llm"}
     return {"impact_text": build_fallback_impact(facts), "fallback": True, "mode": "fallback"}
+
+
+def generate_assistant_reply(ctx, fallback_text="", cfg=None):
+    """0 AP 贴身师爷自由问答（输入已剥离真凶真值，仅含公开事实）。"""
+    cfg = cfg or {}
+    base_cfg = dict(journal.DEFAULT_CONFIG)
+    base_cfg.update(cfg)
+    mode_cfg = base_cfg.get("crime_dialogue_llm_mode", "rich")
+    fb = str(fallback_text or "大人可先核查证人名册里尚未问及之人，再到证物库房尝试印证合卷。")
+    if mode_cfg == "offline":
+        return {"reply": fb, "fallback": True, "mode": "offline"}
+
+    tc = turn_cfg(base_cfg, "recon")
+    tc["max_tokens"] = 420
+    tc["temperature"] = 0.6
+    messages = [
+        {"role": "system", "content": ASSISTANT_SYSTEM},
+        {"role": "user", "content": _json_dumps(ctx or {})},
+    ]
+
+    def _parse(raw):
+        data = extract_json(raw) if raw else None
+        if not isinstance(data, dict):
+            return ""
+        txt = str(data.get("reply") or data.get("text") or "").strip()
+        return txt[:500] if len(txt) >= 8 else ""
+
+    raw1, _err1 = _call_once(messages, tc)
+    r1 = _parse(raw1)
+    if r1:
+        return {"reply": r1, "fallback": False, "mode": "llm"}
+
+    m2 = list(messages)
+    if raw1:
+        m2.append({"role": "assistant", "content": str(raw1)[:1200]})
+    m2.append({"role": "user", "content": ASSISTANT_REPAIR_PROMPT})
+    raw2, _err2 = _call_once(m2, tc)
+    r2 = _parse(raw2)
+    if r2:
+        return {"reply": r2, "fallback": False, "mode": "llm"}
+    return {"reply": fb, "fallback": True, "mode": "fallback"}

@@ -317,6 +317,7 @@ def _make_handler(default_folder=None):
                 "/session/start": CS.session_start,
                 "/move": CS.do_move,
                 "/step": CS.do_step,
+                "/assistant": CS.do_assistant,
                 "/arrest": CS.do_arrest,
                 "/trial_step": CS.do_trial_step,
                 "/retry_line": CS.do_retry_line,

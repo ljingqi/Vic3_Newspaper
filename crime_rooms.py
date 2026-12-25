@@ -993,7 +993,7 @@ def room_name_for(room_id, case_dict, law_context=None):
 
 def room_lock_reason(case_dict, law_context, room_id, cfg=None):
     if not _room_active(room_id, case_dict, law_context, cfg):
-        return "本案不涉及该场所，无须前往查办"
+        return "本案无涉该场所，请另选已开放处所查办"
     if room_id == "room_safehouse" and not safehouse_unlocked(case_dict, law_context, cfg):
         return "须施行秘密警察类内务法（或政治案且内务机构≥1级）方可启用密探暗桩"
     return ""
@@ -2386,7 +2386,7 @@ def _act_cells(aid, st, req, case_dict, law_context, cfg):
             items.append(e)
             st["torture_stash_lead_sid"] = st.get("torture_stash_lead_sid") or sid
             notes.append(f"趁势心理突破成功：{s.get('name')}合法自白认罪，取得 3 级硬证！")
-            local = [f"罢了……证据全对上了，我不再抵赖。那晚我确实去了{tr['actual_spot']}，求大人照律发落。"]
+            local = [f"罢了……证据全对上了，我全盘招认。那晚我确实去了{tr['actual_spot']}，求大人照律发落。"]
         else:
             sst["alibi_verified"] = True
             e = _new_evidence(st, "identity", f"{s.get('name')}自证清白并指明线索",
@@ -2880,7 +2880,7 @@ def _act_evidence(aid, st, req, case_dict, law_context, cfg):
             return st, _pack_result(st, req, aid, items, notes, facts, points, local, speaker)
 
         # 分支 4：不相干组合 → 退回 AP，不产假合卷！
-        reason = f"「{e1['label']}」与「{e2['label']}」暂不能构成戳谎矛盾、不在场互证或同向锁定链，库房未立合卷，已退还行动点。"
+        reason = f"「{e1['label']}」与「{e2['label']}」暂未构成戳谎矛盾、不在场互证或同向锁定链，库房未立合卷，已退还行动点。"
         notes.append(reason)
         local = [f"回老爷，这两件东西各说各话，硬凑会出冤案，小的没敢合卷，行动点原数退回您。"]
         res = _pack_result(st, req, aid, [], notes, facts, points, local, speaker, eids_override=[])
@@ -3043,7 +3043,7 @@ def _act_teahouse(aid, st, req, case_dict, law_context, cfg):
             notes.append(f"行踪核查证实：{s.get('name')}有确凿不在场证人（已排除）。")
             facts.append(e["fact_text"])
             points.append("痛快证实那人当夜确在别处")
-            local = [f"老爷放心，{tr['alibi_witness_name']}和我都对过了，{s.get('name')}那会儿就在{tr['actual_spot']}，绝不是他！"]
+            local = [f"老爷放心，{tr['alibi_witness_name']}和我都对过了，{s.get('name')}那会儿就在{tr['actual_spot']}，确非他本人！"]
     elif aid == "emg_alibi_spot_check":
         sid = req.get("target_id") or ""
         s = _find_suspect(case_dict, sid)
@@ -3620,7 +3620,7 @@ def move_room(state, room_id, case_dict, law_context, cfg=None):
     if room_id not in ROOM_SPECS:
         return state, {"ok": False, "error": "该处不属于本次可去查访的场所"}
     if not _room_active(room_id, case_dict, law_context, cfg):
-        return state, {"ok": False, "error": "本案不涉及该场所（如无人身伤害案无须前往验尸或验伤科）"}
+        return state, {"ok": False, "error": "本案无涉该场所（仅涉尸或活体伤案开放验尸或验伤）"}
     r_lock = room_lock_reason(case_dict, law_context, room_id, cfg)
     if r_lock:
         return state, {"ok": False, "error": r_lock}
@@ -3655,7 +3655,7 @@ def step_recon(state, req, case_dict, law_context, cfg=None):
         return state, {"ok": False, "error": "未知侦察行动"}
     rid = spec["room_id"]
     if not _room_active(rid, case_dict, law_context, cfg):
-        return state, {"ok": False, "error": "本案不涉及该场所，该行动不可执行"}
+        return state, {"ok": False, "error": "本案无涉该场所，该行动暂未开放"}
     r_lock = room_lock_reason(case_dict, law_context, rid, cfg)
     if r_lock:
         return state, {"ok": False, "error": r_lock}
