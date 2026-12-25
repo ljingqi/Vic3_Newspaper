@@ -7,9 +7,9 @@ import re
 
 import journal
 
-RECON_DIALOGUE_SYSTEM = '【角色】\n你是清代至近代州县市井与公门故事里的口语台词执笔人，替审讯室、街巷、库房与暗桩里的各色人物写当场回应。\n【任务】\n细读用户消息里的「案情简报」「人物小传」「当前情绪」「本轮说话策略」「玩家方才的言行」「必达要点」与「可用事实清单」，写出这个人物当场自然说出的回应。\n【写法要求】\n1. 用第一人称口语，贴合人物的行当、籍贯、身份与年纪腔调，句子短而有烟火气，每条回应 25 至 75 字。\n2. 先顺着「玩家方才的言行」里追问的具体焦点正面答话，再把「必达要点」逐条自然融进话里；「可用事实清单」「案情简报」「本案实名证人名册」与「已知公开线索」里的时间、地点、物件与证人姓名原意保持准确，数字与更次用中文口语说法；提及证人与落脚处所时直接采用给定清单里的实名与处所。\n3. 情绪跟着「当前情绪」与「本轮说话策略」走：心里有戒备的人说话绕半句留余地，信任足的人推心置腹，被问住的人声气发虚，含冤的人言辞急切。\n4. 内容范围聚焦人物嘴上说出的话，可在某条开头加一处十数字以内的圆括号神情小注，如（搓着手）或（垂下眼）。\n5. 称谓贴合清代至近代州县语境：官府差人自称「小的」或「卑职」（按身份），对问话人称「老爷」「大人」或「先生」（按说话人身份），提及涉案旁人用姓名或行当称呼。\n6. 严格输出一个 JSON 对象：{"replies":[{"speaker_name":"姓名","text":"回应内容"}],"mood":"情绪词"}，replies 数组长度等于用户给的 line_count，mood 取自用户给的情绪候选表。'
+RECON_DIALOGUE_SYSTEM = '【角色】\n你是清代至近代州县市井与公门故事里的口语台词执笔人，替审讯室、街巷、库房与暗桩里的各色人物写当场回应。\n【任务】\n细读用户消息里的「案情简报」「人物小传」「当前情绪」「本轮说话策略」「玩家方才的言行」「本人此前对话记录（speaker_history）」「本案近期公开进展（case_recent_events）」「本人物当前身体与伤痛状态（speaker_health）」「必达要点」与「可用事实清单」，写出这个人物当场自然说出的回应。\n【写法要求】\n1. 用第一人称口语，贴合人物的行当、籍贯、身份与年纪腔调，句子短而有烟火气，每条回应 25 至 75 字。\n2. 先承接「speaker_history」里本人物已经说过的话与已承认过的事实，再顺着「玩家方才的言行」追问的新焦点推进回应；把「必达要点」逐条自然融进话里；「可用事实清单」「案情简报」「本案实名证人名册」与「已知公开线索」里的时间、地点、物件与证人姓名原意保持准确，数字与更次用中文口语说法；提及证人与落脚处所时直接采用给定清单里的实名与处所。\n3. 若「speaker_health」存在伤痛、流血、骨裂或体虚状态，在圆括号神情小注与语句停顿里自然表现出护着伤处、抽气呻吟、说话含糊吃力或诉说受刑/遇袭之痛；若无伤痛则照常发挥。\n4. 情绪跟着「当前情绪」与「本轮说话策略」走：心里有戒备的人说话绕半句留余地，信任足的人推心置腹，被问住的人声气发虚，含冤的人言辞急切。\n5. 内容范围聚焦人物嘴上说出的话，可在某条开头加一处十数字以内的圆括号神情小注，如（搓着手）或（捂着右腿抽气）。\n6. 称谓贴合清代至近代州县语境：官府差人自称「小的」或「卑职」（按身份），对问话人称「老爷」「大人」或「先生」（按说话人身份），提及涉案旁人用姓名或行当称呼。\n7. 严格输出一个 JSON 对象：{"replies":[{"speaker_name":"姓名","text":"回应内容"}],"mood":"情绪词"}，replies 数组长度等于用户给的 line_count，mood 取自用户给的情绪候选表。'
 
-TRIAL_ROUND_SYSTEM = '【角色】\n你是公堂群像戏的台词执笔人，为州县大堂上正在升堂问审的一桩案件撰写各诉讼角色紧接当下的当庭发言。\n【任务】\n细读用户消息里的「本轮主审言行」「堂上已裁定结果」「出场角色顺序及各自立场与可用要点」与「前几轮发言摘录」，按出场名单顺序写出每位角色此刻的回应。\n【写法要求】\n1. 各角色的声音各有腔调：控方幕友重证据条理、词锋爽利；讼师善抓情理与字眼替被告开脱；证人带市井本色或胆怯或爽直；被告或自辩或诉苦；观审士绅讲体面与纲纪；苦主言辞恳切动情。\n2. 内容紧扣「堂上已裁定结果」「本案实名证人名册」「被告自报不在场口径」与每位角色自己的「可用要点」：堂上已经认定的事实，各人口风顺势承接；提及证人、处所与供述时直接采用给定名册与要点里的实名、处所与原话。\n3. 同轮前后角色互相接应：后说话的人可以接过前一人话里的关键字眼顺势争辩、追问或解释，听得出公堂上的唇枪舌剑。\n4. 每位角色只讲自己身份当场知情的见闻与道理；各自心里的盘算化作语气里的顿挫与神态小注，案底全貌留给堂下慢慢审。\n5. 称谓用清代州县公堂口语：主审官称「老爷」或「大人」，被告对堂自称「小的」，讼师与幕友行文带斯文腔，苦主称「民妇」「小民」等（按给定身份选）。\n6. 每人一段 40 至 95 字，全用现场口语；严格输出一个 JSON 对象：{"utterances":[{"role":"角色键","speaker_name":"姓名","text":"发言内容"}]}，数组顺序与出场角色名单一致。'
+TRIAL_ROUND_SYSTEM = '【角色】\n你是公堂群像戏的台词执笔人，为州县大堂上正在升堂问审的一桩案件撰写各诉讼角色紧接当下的当庭发言。\n【任务】\n细读用户消息里的「本轮主审言行」「堂上已裁定结果」「侦查阶段前情摘要（recon_carryover）」「各角色当前身体与伤痛状态（cast_health）」「出场角色顺序及各自立场与可用要点」与「前几轮完整堂录（court_history）」，按出场名单顺序写出每位角色此刻的回应。\n【写法要求】\n1. 各角色的声音各有腔调：控方幕友重证据条理、词锋爽利；讼师善抓情理与字眼替被告开脱；证人带市井本色或胆怯或爽直；被告或自辩或诉苦；观审士绅讲体面与纲纪；苦主言辞恳切动情。\n2. 牢记「recon_carryover」里的侦查前情与「court_history」里的前几轮完整堂录：被告承接此前是否已经认罪画押、是否被证人证伪；法医/仵作/官医严格沿用侦查已验明的凶器、创口部位与死亡时辰；证人牢记自己此前说过的话；提及证人、处所与供述时直接采用给定名册与要点里的实名、处所与原话。\n3. 若「cast_health」标明某角色带有刑讯外伤、暗算伤势或剧痛（如腿骨裂、左臂割伤、下颌淤肿），该角色发言时在神态与停顿中自然流露伤处疼痛，讼师或被告亦可顺势提及体表可见伤痕。\n4. 同轮前后角色互相接应，并紧接上一轮堂上交锋的新焦点推进辩驳，听得出公堂上的唇枪舌剑。\n5. 称谓用清代州县公堂口语：主审官称「老爷」或「大人」，被告对堂自称「小的」，讼师与幕友行文带斯文腔，苦主称「民妇」「小民」等（按给定身份选）。\n6. 每人一段 40 至 95 字，全用现场口语；严格输出一个 JSON 对象：{"utterances":[{"role":"角色键","speaker_name":"姓名","text":"发言内容"}]}，数组顺序与出场角色名单一致。'
 
 CASE_IMPACT_SYSTEM = '【角色】\n你是老辣练达的世情与法政评论笔杆子，专写一桩公案落槌之后激起的社会涟漪。\n【任务】\n依据用户消息给出的「判决与量刑」「审理经过与铁案程度」「当事人与真凶结局」「案发州民情」「相关利益集团」「国家现行法律与在施法令」「本案高光事实」各组事实，写出「案件影响」的正文。\n【段落结构】\n全文恰好分为三个自然段，每段 140 至 230 字，段与段之间空一行：\n第一段写街巷民生：苦主一家、被告家属与左邻右舍在这桩判决之后的悲欢、生计波折与茶余饭后的口碑，自然带出 1 至 2 件本案高光事实。\n第二段写州县官场与士绅风评：县衙声望、警队差役与团练在侦办中的表现、观审士绅对主审官断案路数与量刑分寸的褒贬。\n第三段写制度与集团回响：在给定的相关利益集团里点名 1 至 2 个（名单为空时改写州县士林与商帮风气），并结合给定的警务、内务、言论或公民权法律与在施法令，写出这桩案子对往后同类案件与地方风气的示范意味。\n【写法要求】\n1. 所有姓名、地名、罪名、法律与法令名称一律取自用户给定事实；比例数字写成「约莫几成」「近半数」等活泛说法穿插使用。\n2. 笔调兼具公案话本的分寸与世情小说的热气，善用白描与贴切比喻，写出前因后果，语言干净具体。\n3. 输出格式为 {"impact_text":"第一段正文\\n\\n第二段正文\\n\\n第三段正文"} 的 JSON 对象，impact_text 内直接是三段正文。'
 
@@ -88,11 +88,11 @@ def turn_cfg(cfg, kind="recon"):
         out["temperature"] = float(base.get("crime_impact_temperature", 0.7))
         out["llm_timeout"] = int(base.get("crime_impact_timeout", 60))
     elif kind == "trial":
-        out["max_tokens"] = int(base.get("crime_trial_max_tokens", 750))
+        out["max_tokens"] = int(base.get("crime_trial_max_tokens", 900))
         out["temperature"] = float(base.get("crime_turn_temperature", 0.85))
         out["llm_timeout"] = int(base.get("crime_turn_timeout", 45))
     else:
-        out["max_tokens"] = int(base.get("crime_turn_max_tokens", 500))
+        out["max_tokens"] = int(base.get("crime_turn_max_tokens", 600))
         out["temperature"] = float(base.get("crime_turn_temperature", 0.85))
         out["llm_timeout"] = int(base.get("crime_turn_timeout", 45))
     return out
@@ -177,11 +177,16 @@ def build_recon_messages(res, state=None, case_dict=None, cfg=None):
     case_dict = case_dict or {}
     max_c = int(cfg.get("crime_turn_free_text_max_chars", 120))
     line_count = int(res.get("line_count") or len(res.get("local_replies") or []) or 1)
-    hist_n = int(cfg.get("crime_turn_history_n", 4))
+    hist_n = max(6, int(cfg.get("crime_turn_history_n", 8)))
     clues_n = int(cfg.get("crime_turn_max_clues_in_prompt", 6))
     player_said = str(res.get("player_said") or res.get("action_zh") or "")[:max_c * 2]
     c = (case_dict.get("case") or {}) if case_dict else {}
     scene_zh = res.get("scene_zh") or f"{c.get('place') or '本地'}，{res.get('room_zh') or '班房'}"
+    raw_hist = res.get("speaker_history") or res.get("recent_exchanges") or []
+    hist_items = [
+        {"player": str(h.get("player") or "")[:160], "npc": str(h.get("npc") or "")[:220]}
+        for h in raw_hist[-hist_n:]
+    ]
     user = {
         "scene_zh": scene_zh,
         "case_brief": res.get("case_brief") or {},
@@ -191,22 +196,22 @@ def build_recon_messages(res, state=None, case_dict=None, cfg=None):
             "persona": str(res.get("persona") or "平常市井性格")[:80],
             "speech_style": str(res.get("speech_style") or "日常口语")[:80],
         },
+        "speaker_health": str(res.get("speaker_health") or "")[:260],
         "mood_label": str(res.get("mood_label") or "平静开口作答")[:40],
         "mood_candidates": list(res.get("mood_candidates") or DEFAULT_MOODS),
         "strategy_directive": str(res.get("mood_label") or "顺着方才的问话自然接话，神态与口吻相称")[:60],
         "player_said": player_said,
         "line_count": line_count,
-        "required_points": [str(x)[:80] for x in (res.get("required_points") or [])[:4]],
-        "allowed_facts": [str(x)[:120] for x in (res.get("allowed_facts") or [])[:6]],
+        "required_points": [str(x)[:100] for x in (res.get("required_points") or [])[:4]],
+        "allowed_facts": [str(x)[:160] for x in (res.get("allowed_facts") or [])[:8]],
         "witness_roster": [
             {"name": str(w.get("name") or ""), "role_zh": str(w.get("role_zh") or ""), "spot": str(w.get("spot") or "")}
             for w in (res.get("witness_roster") or [])[:8] if w.get("name")
         ],
-        "known_public_clues": [str(x)[:80] for x in (res.get("known_public_clues") or [])[:clues_n]],
-        "recent_exchanges": [
-            {"player": str(h.get("player") or "")[:80], "npc": str(h.get("npc") or "")[:80]}
-            for h in (res.get("recent_exchanges") or [])[-hist_n:]
-        ],
+        "known_public_clues": [str(x)[:100] for x in (res.get("known_public_clues") or [])[:clues_n]],
+        "speaker_history": hist_items,
+        "case_recent_events": [str(x)[:120] for x in (res.get("case_recent_events") or [])[-4:]],
+        "recent_exchanges": hist_items,
     }
     return [
         {"role": "system", "content": RECON_DIALOGUE_SYSTEM},
@@ -242,38 +247,41 @@ def build_trial_messages(res, state=None, case_dict=None, cfg=None):
     dval = int(cb.get("defense_power") or 0)
     defense_label = "辩方气势正盛" if dval >= 60 else ("辩方攻守相持" if dval >= 35 else "辩方声势已弱")
     recent = []
-    for h in (res.get("recent_exchanges") or [])[-int(cfg.get("crime_turn_history_n", 4)):]:
-        recent.append({"who": str(h.get("speaker") or "")[:16],
-                       "said": str(h.get("said") or "")[:80],
-                       "reply": str(h.get("reply") or "")[:80]})
+    hist_n = max(8, int(cfg.get("crime_turn_history_n", 8)))
+    for h in (res.get("court_history") or res.get("recent_exchanges") or [])[-hist_n:]:
+        recent.append({"round": h.get("round"),
+                       "who": str(h.get("speaker") or "")[:24],
+                       "said": str(h.get("said") or "")[:160],
+                       "reply": str(h.get("reply") or "")[:240]})
     cast_list = []
     for i, item in enumerate(cast):
-        extra = str(item.get("local_text") or "")[:80]
-        pts = [f"本轮参考口径：{extra}"] if extra else []
+        extra = str(item.get("local_text") or "")[:100]
         cast_list.append({
             "role": item["role"], "role_zh": role_label_map.get(item["role"], "堂上角色"),
             "speaker_name": item["speaker_name"], "stance": ROLE_STANCE_ZH.get(item["role"], "按堂上身份说话"),
             "local_hint": extra,
             "order_index": i,
         })
-        _ = pts
     user = {
         "court_scene": f"{(res.get('case_facts') or {}).get('place') or '本地'}州县大堂",
         "case_brief": res.get("case_facts") or {},
         "round_no": int(res.get("turn_no") or 1),
         "judge_action_zh": res.get("action_zh") or "升堂问审",
-        "player_said": str(res.get("player_said") or "")[:240],
-        "ruling_result": str(res.get("program_note") or "")[:200],
+        "player_said": str(res.get("player_said") or "")[:260],
+        "ruling_result": str(res.get("program_note") or "")[:220],
         "court_atmosphere": f"{proof_label}；{defense_label}；审理方式为{cb.get('open_court') or '常规'}堂审",
         "cast_list": cast_list,
         "utterance_count": len(cast_list),
-        "allowed_facts": [str(x)[:120] for x in (res.get("allowed_facts") or [])[:6]],
+        "recon_carryover": [str(x)[:240] for x in (res.get("recon_carryover") or [])[:8]],
+        "cast_health": [str(x)[:240] for x in (res.get("cast_health") or [])[:6]],
+        "allowed_facts": [str(x)[:180] for x in (res.get("allowed_facts") or [])[:10]],
         "witness_roster": [
             {"name": str(w.get("name") or ""), "role_zh": str(w.get("role_zh") or ""), "spot": str(w.get("spot") or "")}
             for w in (res.get("witness_roster") or [])[:8] if w.get("name")
         ],
-        "defendant_alibi": str(res.get("defendant_alibi") or "")[:140],
-        "required_points": [str(x)[:80] for x in (res.get("required_points") or [])[:3]],
+        "defendant_alibi": str(res.get("defendant_alibi") or "")[:160],
+        "required_points": [str(x)[:100] for x in (res.get("required_points") or [])[:4]],
+        "court_history": recent,
         "recent_exchanges": recent,
     }
     return [

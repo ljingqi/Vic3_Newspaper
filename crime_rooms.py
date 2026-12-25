@@ -1671,6 +1671,13 @@ def init_recon_state(case_dict, law_context, cfg=None, max_ap=None):
         turmoil = 0.0
 
     witnesses, truths = _build_witnesses_and_truths(case_dict)
+    bp_init = _build_case_clues(case_dict)
+    import crime_health as CH
+    health_state = CH.init_case_health(
+        case_dict, witnesses,
+        cul_tool_str=bp_init["cul_tool_str"],
+        time_zh=bp_init["time"],
+    )
     suspects_state = {}
     for s in ((case_dict or {}).get("people") or {}).get("suspects") or []:
         sid = s.get("id")
@@ -1679,6 +1686,8 @@ def init_recon_state(case_dict, law_context, cfg=None, max_ap=None):
             "guard": g, "trust": t, "alert": 22 + hash_int(case_id, sid, "al") % 12,
             "contra": 0, "surveilled": 0, "surveil_logs": [], "tool_mismatch": 0,
             "alibi_verified": False, "alibi_hint_given": False, "torture_lead_given": False,
+            "confessed": False, "torture_confessed": False, "alibi_refuted": False,
+            "asked_topics": [],
             "ask_counts": {}, "statements": [], "_stmt_counter": 0,
             "_truth": truths[sid],
         }
@@ -1694,6 +1703,8 @@ def init_recon_state(case_dict, law_context, cfg=None, max_ap=None):
         "trick_broken": False, "beneficiary_traced": False,
         "ransom_letter_checked": False, "ransom_stakeout_done": False, "hostage_rescued": False,
         "force_search_count": 0, "gentry_initial_mod": 0,
+        "witness_attack_resolved": False, "witness_attack_info": None,
+        "health": health_state,
         "evidence_list": [], "_ev_counter": 0,
         "suspects_state": suspects_state, "witnesses": witnesses,
         "investigation_turns": [], "assistant_turns": [],
@@ -1807,6 +1818,19 @@ def public_recon_state(state, case_dict, law_context, cfg=None):
     loc_names = (law_context or {}).get("law_names_zh") or {}
     policing = (law_context or {}).get("policing_law") or pol.get("policing_law") or ""
     internal = (law_context or {}).get("internal_law") or pol.get("internal_law") or ""
+    import crime_health as CH
+    health_root = state.get("health") or {}
+    h_suspects = health_root.get("suspects") or {}
+    h_witnesses = health_root.get("witnesses") or {}
+    victim = people.get("victim") or {}
+    victim_inspected = bool(health_root.get("victim_inspected") or state.get("autopsy_done") or state.get("specialist_done"))
+    victim_health_card = CH.public_health_card(
+        health_root.get("victim"),
+        inspected=victim_inspected,
+        name=victim.get("name") or "事主",
+        role_zh=short_role_zh(victim, default="受害者"),
+    ) if health_root.get("victim") else None
+
     sus_out = []
     for s in people.get("suspects") or []:
         sid = s.get("id")
@@ -1818,6 +1842,12 @@ def public_recon_state(state, case_dict, law_context, cfg=None):
             "alert_label": alert_label(st), "surveilled": int(st.get("surveilled") or 0) > 0,
             "has_surveil_log": bool(st.get("surveil_logs")),
             "alibi_verified": bool(st.get("alibi_verified")),
+            "alibi_refuted": bool(st.get("alibi_refuted")),
+            "confessed": bool(st.get("confessed") or st.get("torture_confessed")),
+            "health": CH.public_health_card(
+                h_suspects.get(sid), inspected=True,
+                name=s.get("name") or sid, role_zh=short_role_zh(s, default="嫌疑人"),
+            ),
             "statements": [public_statement(x) for x in st.get("statements") or []],
         })
         sus_out.append(card)
@@ -1830,8 +1860,12 @@ def public_recon_state(state, case_dict, law_context, cfg=None):
             "persona": w.get("persona") or "", "spot": w.get("spot") or "",
             "fear_label": "神色慌张" if fear >= 60 else ("尚算安稳" if fear >= 35 else "心平气和"),
             "cooperate": int(w.get("cooperate") or 50),
+            "assaulted": bool(w.get("assaulted")),
+            "health": CH.public_health_card(
+                h_witnesses.get(w["id"]), inspected=True,
+                name=w["name"], role_zh=w_short,
+            ),
         })
-    victim = people.get("victim") or {}
     hl = case_harm_level(case_dict)
     case_pub = {
         "case_id": case_dict.get("case_id"), "crime_zh": c.get("crime_zh") or "刑案",
@@ -1860,6 +1894,7 @@ def public_recon_state(state, case_dict, law_context, cfg=None):
         "rooms": rooms_pub, "case_pub": case_pub,
         "suspects": sus_out, "suspects_brief": [_suspect_public(s) for s in people.get("suspects") or []],
         "witnesses": wit_out,
+        "victim_health": victim_health_card,
         "evidence": [public_evidence(e) for e in state.get("evidence_list") or []],
         "investigation_turns": turns_pub,
         "assistant_turns": copy.deepcopy(state.get("assistant_turns") or []),
@@ -2177,15 +2212,52 @@ def _act_cells(aid, st, req, case_dict, law_context, cfg):
         rep_key = f"cell_question|{sid}|{topic}"
         repeat = rep_key in st["_used_repeat_keys"]
         st["_used_repeat_keys"].append(rep_key)
+        asked_topics = sst.setdefault("asked_topics", [])
+        if topic not in asked_topics:
+            asked_topics.append(topic)
         slot = tr["slots"][_topic_slot_idx(topic)]
         open_lbl = open_label(sst)
-        if repeat and cfg.get("crime_suspect_repeat_diminishing", True):
+        w_ref = f"{tr.get('alibi_witness_role','')}{tr.get('alibi_witness_name','')}".strip()
+        is_confessed = bool(sst.get("confessed"))
+        is_torture_conf = bool(sst.get("torture_confessed"))
+        is_refuted = bool(sst.get("alibi_refuted"))
+
+        if is_confessed:
+            notes.append(f"{s.get('name')}此前已认罪画押，此番顺着「{topic}」补充作案细节与悔罪交代。")
+            facts.append(f"重要前情：{s.get('name')}此前在侦讯中已经合法认罪画押，承认案发当夜赴{tr['actual_spot']}并涉「{bp['cul_ev']}」")
+            facts.append(f"本轮追问话题为「{topic}」，人物顺着已认罪的事实补充细节或交代心境")
+            points.append("承接已经认罪的前情，就玩家新问焦点给出具体补充或悔意，回应自然推进")
+            local = [
+                f"老爷，小的方才已经全认了，那晚确实去过{tr['actual_spot']}。",
+                f"您若还问{topic}这一节，小的不敢再隐瞒，照实补齐给大人。",
+            ]
+            mood_lbl = "已认罪画押，低头懊悔并据实补供"
+        elif is_torture_conf:
+            notes.append(f"{s.get('name')}此前已在逼供下松口招出藏物处，此番心虚畏惧并试图求情。")
+            facts.append(f"重要前情：{s.get('name')}此前在逼供之下已供出「{tr['actual_spot']}」的藏物线索")
+            facts.append(f"本轮追问话题为「{topic}」，人物既心虚害怕再吃苦头，又围绕已招供内容作进一步辩白或交代")
+            points.append("承接先前已松口招出藏物处的前情，流露畏惧痛楚与求情之意")
+            local = [
+                f"老爷，小的前头已经招出{tr['actual_spot']}那处地方了……实在经不住再问了。",
+                f"至于{topic}一节，小的也是被逼无奈才走到这一步……",
+            ]
+            mood_lbl = "防线已破，心虚畏惧、疼痛未消"
+        elif is_refuted and _topic_slot_idx(topic) == 0:
+            notes.append(f"{s.get('name')}先前所报不在场证人{w_ref}已被证伪，追问之下只得支吾改口。")
+            facts.append(f"重要前情：{s.get('name')}先前谎称案发时在{tr.get('alibi_witness_name') or '该处'}处，已被当面证伪否认见过其人")
+            facts.append(f"围绕「{topic}」被再问时，人物心虚慌张、试图辩称记错时辰或转移话头")
+            points.append(f"承认{w_ref}既说没见过自己，声气发虚地辩称许是记岔或慌乱改口")
+            local = [
+                f"（喉头一紧）这……{w_ref}既说那会儿没瞧见小的，许是小的记岔了时辰……",
+                "老爷容小的再仔细想想，那晚我真没打算撒谎……",
+            ]
+            mood_lbl = "谎言已被证伪，声气发虚、慌乱找补"
+        elif repeat and cfg.get("crime_suspect_repeat_diminishing", True):
             rep_slot = tr["slots"][_topic_slot_idx(topic)]
-            w_ref = f"{tr.get('alibi_witness_role','')}{tr.get('alibi_witness_name','')}".strip()
             notes.append(f"同一话题再问起时{s.get('name')}只重复先前说法，未添新内容。")
             if w_ref and _topic_slot_idx(topic) == 0:
                 facts.append(f"该人此前口供：{rep_slot['claim_text']}")
-                points.append(f"重申此前说法，证人姓名仍为{w_ref}")
+                points.append(f"顺着玩家本轮新追问的角度补充神态与语气，证人姓名仍为{w_ref}")
                 local = ["这话小的方才已经回过了，句句是实，实在没有再添的。", f"老爷若不信，只管去问{w_ref}。"]
             else:
                 facts.append(f"该人此前口供：{rep_slot['claim_text']}")
@@ -2202,7 +2274,6 @@ def _act_cells(aid, st, req, case_dict, law_context, cfg):
             items.append(e)
             notes.append(f"记下{s.get('name')}关于「{topic}」的口供：{claim[:46]}。")
             facts.append(f"该人关于{topic}的供述是：{claim}")
-            w_ref = f"{tr.get('alibi_witness_role','')}{tr.get('alibi_witness_name','')}".strip()
             if w_ref and _topic_slot_idx(topic) == 0:
                 points.append(f"提到证人时原样报出{w_ref}及供述中的落脚处所")
             local = [claim, "大人明鉴，小的说的都是实名实处，您派人一问便知。"]
@@ -2308,6 +2379,17 @@ def _act_cells(aid, st, req, case_dict, law_context, cfg):
         if m_spec["leaves_marks"]:
             st["torture_marks_count"] = int(st.get("torture_marks_count") or 0) + 1
 
+        # 应用 RimWorld 健康系统伤病变化
+        import crime_health as CH
+        h_root = st.setdefault("health", {})
+        h_sus = h_root.setdefault("suspects", {})
+        if sid not in h_sus:
+            h_sus[sid] = CH.build_npc_initial_health(f"{case_dict.get('case_id')}|s|{sid}")
+        injury_summary = CH.apply_torture_injury(h_sus[sid], m["id"], m["name"])
+        if injury_summary:
+            notes.append(f"健康变化：{injury_summary}。")
+            facts.append(f"受刑身体反应：{injury_summary}")
+
         # 必产出至少 1 条可独立核查的真情报！
         if not is_cul:
             if not sst.get("alibi_verified") and not sst.get("torture_lead_given"):
@@ -2358,6 +2440,7 @@ def _act_cells(aid, st, req, case_dict, law_context, cfg):
                 _new_statement(st, sid, "画押口供", conf_txt, lawful=False)
                 notes.append("（明刑留有外伤并附一份瑕疵画押供单，庭审若强采将遭攻讦。）")
         else:
+            sst["torture_confessed"] = True
             if not st.get("torture_stash_lead_sid"):
                 st["torture_stash_lead_sid"] = sid
                 lead_txt = (
@@ -2401,6 +2484,7 @@ def _act_cells(aid, st, req, case_dict, law_context, cfg):
             notes.append("（暗审未在体表留痕；公堂只要以合法起获的独立物证定罪，不致被当庭验伤攻讦。）")
     elif aid == "emg_plea_break":
         if is_cul:
+            sst["confessed"] = True
             e = _new_evidence(st, "means", f"{s.get('name')}合法认罪自白",
                               f"{s.get('name')}在铁证与矛盾压身下心防崩溃，合法画押供述案发当夜赴{tr['actual_spot']}经过与「{bp['cul_ev']}」藏处",
                               3, subject_id=sid, tag="plea_confession", lawful=True, reliability=93,
@@ -2442,16 +2526,24 @@ def _act_coroner(aid, st, req, case_dict, law_context, cfg):
     if aid == "coroner_autopsy":
         st["autopsy_done"] = True
         st["specialist_done"] = True
+        import crime_health as CH
+        h_root = st.setdefault("health", {})
+        h_root["victim_inspected"] = True
+        wound_detail = CH.health_forensic_summary(h_root.get("victim"))
         trick_txt = f"；格目另查明：{bp['trick_warning']}" if trk in ("moved_body", "fake_suicide", "poison_food", "sink_body", "body_to_anatomy", "tamper_recipe") and bp["trick_warning"] else ""
+        wound_part = f"；验明部位创伤：{wound_detail}" if wound_detail else ""
         txt = (f"验尸格目载明：致命创口宽窄与发力角度贴合「{bp['cul_tool_str']}」类器物，"
-               f"伤口残留与「{bp['cul_ev']}」一致，死亡时段定在{bp['time']}前后{trick_txt}")
+               f"伤口残留与「{bp['cul_ev']}」一致，死亡时段定在{bp['time']}前后{wound_part}{trick_txt}")
         e = _new_evidence(st, "means", "验尸格目正本", txt, 2, tag="autopsy_report", reliability=91,
                           refute_tags=["autopsy_report", "tool_binding", "lie_timeline"])
         if st.get("sealed_autopsy") or st.get("cordon_done"):
             e["sealed"] = True
         items.append(e)
-        notes.append(f"{expert['name']}开出验尸格目：锁定「{bp['cul_tool_str']}」与{bp['time']}死亡窗。")
-        local = [f"老爷，格目填妥了：痕宽与受力角度正合「{bp['cul_tool_str']}」一路器物，死亡时辰定在{bp['time']}前后{trick_txt}。"]
+        facts.append(txt)
+        if wound_detail:
+            points.append(f"据实报出验明部位创伤：{wound_detail[:60]}")
+        notes.append(f"{expert['name']}开出验尸格目：锁定「{bp['cul_tool_str']}」与{bp['time']}死亡窗（已解锁受害者健康伤痕图谱）。")
+        local = [f"老爷，格目填妥了：痕宽与受力角度正合「{bp['cul_tool_str']}」一路器物，死亡时辰定在{bp['time']}前后{wound_part}{trick_txt}。"]
     elif aid == "coroner_tox_lab":
         e0 = _pick_evidence_arg(st, req)
         if not e0:
@@ -2533,11 +2625,17 @@ def _act_specialist(aid, st, req, case_dict, law_context, cfg):
 
     if aid == "med_wound_exam":
         st["specialist_done"] = True
-        txt = f"保辜验伤单载明：伤者创痕系「{bp['cul_tool_str']}」类器具所致，受伤时段在{bp['time']}前后，施力偏向{bp['cul_job']}行当"
+        import crime_health as CH
+        h_root = st.setdefault("health", {})
+        h_root["victim_inspected"] = True
+        wound_detail = CH.health_forensic_summary(h_root.get("victim"))
+        wound_part = f"；验明伤处：{wound_detail}" if wound_detail else ""
+        txt = f"保辜验伤单载明：伤者创痕系「{bp['cul_tool_str']}」类器具所致，受伤时段在{bp['time']}前后，施力偏向{bp['cul_job']}行当{wound_part}"
         items.append(_new_evidence(st, "means", "保辜验伤单", txt, 2, tag="autopsy_report", reliability=90,
                                    refute_tags=["autopsy_report", "tool_binding", "lie_timeline"]))
-        notes.append("官医验明伤势轻重并定出保辜期限与受伤时辰。")
-        local = [f"验明白了：并非致命创伤，乃「{bp['cul_tool_str']}」所致，时辰落在{bp['time']}前后，保辜限期已登记。"]
+        facts.append(txt)
+        notes.append("官医验明伤势轻重并定出保辜期限与受伤时辰（已解锁伤者健康伤痕图谱）。")
+        local = [f"验明白了：并非致命创伤，乃「{bp['cul_tool_str']}」所致，时辰落在{bp['time']}前后{wound_part}，保辜限期已登记。"]
     elif aid == "med_apothecary_trace":
         txt = f"药铺掌柜回忆：案发后确有一名{bp['cul_desc_brief']}的人急购金疮跌打伤药，似带搏斗擦伤"
         items.append(_new_evidence(st, "identity", "药铺伤药购药线索单", txt, 2, tag="witness_account",
@@ -3004,6 +3102,9 @@ def _act_teahouse(aid, st, req, case_dict, law_context, cfg):
             elif w.get("refutes_culprit_sid"):
                 csid = w["refutes_culprit_sid"]
                 cname = w.get("refutes_culprit_name") or _suspect_name(case_dict, csid)
+                if csid in st["suspects_state"]:
+                    st["suspects_state"][csid]["alibi_refuted"] = True
+                    st["suspects_state"][csid]["contra"] = int(st["suspects_state"][csid].get("contra") or 0) + 1
                 e = _new_evidence(st, "time", f"{w['name']}戳穿{cname}谎言", w["base_fact"], 2,
                                   subject_id=csid, tag="timeline_conflict", reliability=92,
                                   refute_tags=["lie_timeline", "timeline_conflict"])
@@ -3052,6 +3153,7 @@ def _act_teahouse(aid, st, req, case_dict, law_context, cfg):
                               2, subject_id=sid, tag="timeline_conflict", reliability=91,
                               refute_tags=["lie_timeline", "timeline_conflict"])
             sst["contra"] = int(sst.get("contra") or 0) + 1
+            sst["alibi_refuted"] = True
             sst["guard"] = clamp(sst["guard"] - 12)
             items.append(e)
             notes.append(f"行踪核查戳穿{s.get('name')}的谎言（矛盾 +1）！")
@@ -3081,6 +3183,7 @@ def _act_teahouse(aid, st, req, case_dict, law_context, cfg):
         tr = sst["_truth"]
         if tr["truth_mode"] == "lying":
             sst["contra"] = int(sst.get("contra") or 0) + 1
+            sst["alibi_refuted"] = True
             txt = f"直赴{tr['alibi_witness_role']}{tr['alibi_witness_name']}处当面对证：戳穿{s.get('name')}假托不在场之说"
             items.append(_new_evidence(st, "time", f"{s.get('name')}落脚点对证矛盾", txt, 3,
                                        subject_id=sid, tag="timeline_conflict", reliability=94,
@@ -3097,18 +3200,23 @@ def _act_teahouse(aid, st, req, case_dict, law_context, cfg):
         want_wid = str(req.get("target_id") or "").strip()
         w = next((x for x in st.get("witnesses") or [] if x.get("id") == want_wid), None) if want_wid else None
         if not w:
-            w = next((x for x in st.get("witnesses") or [] if int(x.get("fear") or 0) >= 60), None)
+            w = next((x for x in st.get("witnesses") or [] if int(x.get("fear") or 0) >= 60 or x.get("assaulted")), None)
         if not w:
             return None, "当前暂无受惊证人"
         w["fear"] = 10
         w["cooperate"] = 90
-        txt = f"秘密护送{w['name']}至安全处所录得完整证词：{w['base_fact']}"
+        w["escorted"] = True
+        import crime_health as CH
+        w_h = ((st.get("health") or {}).get("witnesses") or {}).get(w["id"])
+        tended_n = CH.tend_all_wounds(w_h) if w_h else 0
+        tend_note = "，并延医包扎止血、疼痛明显缓解" if tended_n > 0 else ""
+        txt = f"秘密护送{w['name']}至安全处所录得完整证词{tend_note}：{w['base_fact']}"
         items.append(_new_evidence(st, "time", f"{w['name']}护送密供", txt, 2,
                                    subject_id=w.get("refutes_culprit_sid") or w.get("clears_sid") or "",
                                    tag="timeline_conflict" if w.get("refutes_culprit_sid") else ("alibi_hint" if w.get("clears_sid") else "witness_account"),
                                    reliability=92, kind="alibi_hint" if w.get("clears_sid") else "clue",
                                    refute_tags=["witness_account", "lie_timeline", "timeline_conflict"] if not w.get("clears_sid") else []))
-        notes.append(f"证人{w['name']}恐惧清零并录下完整密供！")
+        notes.append(f"证人{w['name']}已护送安置{tend_note}，恐惧清零并录下完整密供！")
         local = [txt]
     elif aid == "tea_tip_trace":
         st["tip_origin"] = True
@@ -3639,7 +3747,98 @@ def _end_tick(st, case_dict, cfg):
             w["fear"] = clamp(int(w.get("fear") or 40) + 4)
         if st.get("unrest", 0) >= 50:
             notes.append("街面议论激愤，几名证人神色更加慌张。")
+    # silence_witness 诡计：第 5 步（或第 6 步）判定证人遭暗算或被护卫拦截
+    trk_key_sw = (case_dict.get("trick") or {}).get("key") or ""
+    if trk_key_sw == "silence_witness" and not st.get("witness_attack_resolved") and seq in (5, 6):
+        wits = st.get("witnesses") or []
+        target_w = next((w for w in wits if w.get("refutes_culprit_sid")), None) or (wits[0] if wits else None)
+        if target_w:
+            st["witness_attack_resolved"] = True
+            protected = bool(st.get("cordon_done") or st.get("escort_left", 0) > 0 or target_w.get("escorted"))
+            if protected:
+                bp_sw = _build_case_clues(case_dict)
+                _new_evidence(
+                    st, "network", f"护卫截获暗算{target_w['name']}嫌踪",
+                    f"幸亏提前布防护卫，差役当夜拦下企图暗算堵口证人{target_w['name']}之黑影，查明其行止指向{bp_sw['cul_desc_brief']}",
+                    2, subject_id=bp_sw["culprit_id"], tag="network_trace", lawful=True, reliability=90,
+                    refute_tags=["network_trace", "lie_timeline", "trick_broken"],
+                )
+                st["witness_attack_info"] = {"intercepted": True, "witness_id": target_w["id"], "witness_name": target_w["name"]}
+                notes.append(f"【暗算拦截】有人夜探企图暗算证人{target_w['name']}堵口，已被提前部署的护卫惊退并留下线索！")
+            else:
+                import crime_health as CH
+                h_root = st.setdefault("health", {})
+                h_wits = h_root.setdefault("witnesses", {})
+                wid_t = target_w["id"]
+                if wid_t not in h_wits:
+                    h_wits[wid_t] = CH.build_npc_initial_health(f"{case_dict.get('case_id')}|w|{wid_t}")
+                inj_txt = CH.apply_witness_assault(h_wits[wid_t], cause_zh="不明歹人夜袭灭口未遂")
+                target_w["assaulted"] = True
+                target_w["fear"] = max(int(target_w.get("fear") or 40), 82)
+                bp_sw = _build_case_clues(case_dict)
+                _new_evidence(
+                    st, "network", f"证人{target_w['name']}遭暗算验伤单",
+                    f"证人{target_w['name']}方才遭不明歹人暗算企图堵口（{inj_txt}），足见真凶心虚急欲灭口",
+                    2, subject_id=bp_sw["culprit_id"], tag="network_trace", lawful=True, reliability=88,
+                    refute_tags=["network_trace", "lie_timeline", "trick_broken"],
+                )
+                st["witness_attack_info"] = {
+                    "intercepted": False, "witness_id": wid_t, "witness_name": target_w["name"], "injury": inj_txt,
+                }
+                notes.append(f"【突发 · 证人遭暗算】证人{target_w['name']}方才遇袭负伤（{inj_txt}），恐惧飙升！可赴「街巷茶肆」执行「护送受惊证人录密供」包扎止血。")
     return notes
+
+
+def _extract_clean_player_line(player_said, action_zh="", max_chars=160):
+    """剥离冗长括号前缀，保留玩家真正提出的问题原话。"""
+    s = str(player_said or "").strip()
+    if not s:
+        return str(action_zh or "").strip()[:max_chars]
+    m = re.search(r"问道：「([^」]+)」", s)
+    if m:
+        q = m.group(1).strip()
+        m_tone = re.search(r"）\s*([^\s（]{1,4})问道：", s)
+        tone_s = f"{m_tone.group(1)}问：" if m_tone else "问："
+        tag = f"[{action_zh}] " if action_zh else ""
+        return (tag + tone_s + q)[:max_chars]
+    s = re.sub(r"^（[^）]{0,60}）\s*", f"[{action_zh}] " if action_zh else "", s)
+    return s.strip()[:max_chars]
+
+
+def _format_turn_replies(replies, max_chars=220):
+    """合并同一回合全部角色发言，完整保留多条气泡。"""
+    parts = []
+    for r in replies or []:
+        if not isinstance(r, dict):
+            continue
+        txt = str(r.get("text") or "").strip()
+        if not txt:
+            continue
+        nm = str(r.get("speaker_name") or "").strip()
+        parts.append(f"{nm}：{txt}" if nm else txt)
+    joined = " | ".join(parts)
+    return joined[:max_chars]
+
+
+def _speaker_health_note_for_recon(state, res, case_dict):
+    import crime_health as CH
+    h_root = state.get("health") or {}
+    tid = str(res.get("target_id") or "")
+    spk_name = str(res.get("speaker_name") or "")
+    aid = str(res.get("action_id") or "")
+    # 嫌疑人
+    if tid in (h_root.get("suspects") or {}) and spk_name == (_suspect_name(case_dict, tid) or spk_name):
+        return CH.health_prompt_note(h_root["suspects"][tid], role_zh=spk_name or "嫌疑人")
+    # 证人
+    if tid in (h_root.get("witnesses") or {}):
+        w_obj = next((w for w in state.get("witnesses") or [] if w.get("id") == tid), None)
+        if w_obj and spk_name == w_obj.get("name"):
+            return CH.health_prompt_note(h_root["witnesses"][tid], role_zh=f"证人{spk_name}")
+    # 法医/仵作/官医谈及受害者验尸时，注入受害者创伤部位
+    if aid in ("coroner_autopsy", "coroner_hand_compare", "coroner_tox_lab", "med_wound_exam", "med_weapon_fit"):
+        if h_root.get("victim") and (h_root.get("victim_inspected") or state.get("autopsy_done") or state.get("specialist_done")):
+            return CH.health_prompt_note(h_root["victim"], role_zh="受害者")
+    return ""
 
 
 def move_room(state, room_id, case_dict, law_context, cfg=None):
@@ -3814,13 +4013,25 @@ def step_recon(state, req, case_dict, law_context, cfg=None):
         {"name": str(w.get("name") or ""), "role_zh": short_role_zh(w, default="街坊"), "spot": str(w.get("spot") or "")}
         for w in (st.get("witnesses") or []) if w.get("name")
     ]
-    hist_n = int(cfg.get("crime_turn_history_n", 4))
+    hist_n = max(6, int(cfg.get("crime_turn_history_n", 8)))
     spk = res.get("speaker_name")
-    hist = [
-        {"player": str(t.get("player_said", ""))[:80], "npc": str((t.get("replies") or [{}])[0].get("text", ""))[:80]}
+    speaker_hist = [
+        {
+            "seq": int(t.get("seq") or 0),
+            "action": str(t.get("action_zh") or ""),
+            "player": _extract_clean_player_line(t.get("player_said"), t.get("action_zh") or "", 160),
+            "npc": _format_turn_replies(t.get("replies"), 220),
+        }
         for t in st.get("investigation_turns") or [] if t.get("speaker_name") == spk
     ]
-    res["recent_exchanges"] = hist[-hist_n:]
+    res["recent_exchanges"] = speaker_hist[-hist_n:]
+    res["speaker_history"] = speaker_hist[-6:]
+    res["case_recent_events"] = [
+        str(t.get("program_note") or "")[:120]
+        for t in (st.get("investigation_turns") or [])[-4:]
+        if t.get("program_note")
+    ]
+    res["speaker_health"] = _speaker_health_note_for_recon(st, res, case_dict)
     res["scene_zh"] = f"{case_dict.get('year','')}年，{res.get('room_zh') or ''}，{c_case.get('place','本地')}"
     return st, res
 

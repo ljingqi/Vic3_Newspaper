@@ -3099,7 +3099,7 @@ def _hub_for_building(btype):
         return "farm"
     return "city"
 
-def _consumption_profile(pop_needs_entry, sol, top=None):
+def _consumption_profile(pop_needs_entry, sol, top=None, cfg=None, gm=None):
     """从州 pop_needs[文化id] 聚合该家庭消费画像。
     返回 {"goods": [{"id","key","name","weight"}], "engel": 0~100}
     方法: 每条需求内部按最大权重归一化使各需求等权, 只统计该 SoL 档位已消费的需求;
@@ -3110,10 +3110,11 @@ def _consumption_profile(pop_needs_entry, sol, top=None):
     2026-08-27 (问题7): top/min_weight 随 SoL 分档 (低 SoL 只列主食+生活必需,
     高 SoL 才放开奢侈/服务), 避免穷人家报出十项消费篮子的「统计局」感;
     显式传入 top 时以传参为准 (调用方覆盖)。"""
-    gm = build_goods_map()
+    if gm is None:
+        gm = build_goods_map()
     order, zh = gm["order"], gm["zh"]
     try:
-        _cfg = _journal.load_config()
+        _cfg = cfg if cfg is not None else _journal.load_config()
         if top is None:
             # SoL 分档条目上限 (绝对上限仍受 interview_consumption_goods_max 约束)
             top = 10
@@ -10548,6 +10549,7 @@ class SaveContext:
 
     def __init__(self, data):
         self.data = data
+        self._lock = threading.RLock()
         self._index = None
         self._pops = {}            # state_ids_tuple -> {pid: obj}
         self._state_obj_cache = {} # sid -> obj (按州惰性缓存)
@@ -10568,28 +10570,32 @@ class SaveContext:
 
     def set_social_hierarchy(self, tag):
         """按玩家 TAG 设定 POP 阶层推断体系; 变化时丢弃已解析 POP 缓存。"""
-        hierarchy = _country_social_hierarchy(tag)
-        if hierarchy != self.social_hierarchy:
-            self.social_hierarchy = hierarchy
-            self._pops.clear()
+        with self._lock:
+            hierarchy = _country_social_hierarchy(tag)
+            if hierarchy != self.social_hierarchy:
+                self.social_hierarchy = hierarchy
+                self._pops.clear()
 
     def index(self):
         """(国家index, 列强gp_ids, diplomatic_plays dp_index) 只建一次。"""
-        if self._index is None:
-            self._index = _build_indexes(self.data)
-        return self._index
+        with self._lock:
+            if self._index is None:
+                self._index = _build_indexes(self.data)
+            return self._index
 
     def laws_index(self):
         """laws.database 共享视图只解析一次 (与模块级 _laws_index 同一份缓存)。"""
-        return _laws_index(self.data)
+        with self._lock:
+            return _laws_index(self.data)
 
     def player_pops(self, state_ids):
         """玩家州 {pid: pop对象} 只扫描解析一次。"""
         key = tuple(sorted(state_ids or []))
-        if key not in self._pops:
-            self._pops[key] = _player_pops_with_id(
-                self.data, list(key), social_hierarchy=self.social_hierarchy)
-        return self._pops[key]
+        with self._lock:
+            if key not in self._pops:
+                self._pops[key] = _player_pops_with_id(
+                    self.data, list(key), social_hierarchy=self.social_hierarchy)
+            return self._pops[key]
 
     def pops_by_state(self, state_ids):
         """由 player_pops 派生 {state_id: [pop对象]}。"""
@@ -10608,11 +10614,12 @@ class SaveContext:
     def state_object(self, sid):
         """州对象按 id 惰性缓存: 每个州只在首次访问时做一次带边界查找,
         避免整库一次 json.loads (约 5.5s) 以及旧代码的重复线性扫描。"""
-        if sid not in self._state_obj_cache:
-            obj = _state_object(self.data, sid)
-            self._state_obj_cache[sid] = obj
-            _state_fields_seed(self.data, sid, obj)
-        return self._state_obj_cache[sid]
+        with self._lock:
+            if sid not in self._state_obj_cache:
+                obj = _state_object(self.data, sid)
+                self._state_obj_cache[sid] = obj
+                _state_fields_seed(self.data, sid, obj)
+            return self._state_obj_cache[sid]
 
     def state_region_key(self, sid):
         obj = self.state_object(sid)
@@ -10623,18 +10630,19 @@ class SaveContext:
 
         州对象已被运行时重排/释放时, 用上一年 state_id_map 的州域与所有者
         找回当前同名州; 仍找不到返回 None, 由调用方省略该地名。"""
-        if sid not in self._state_zh_cache:
-            obj = self.state_object(sid)
-            zh = _state_naming_zh(obj)
-            if not zh:
-                rk = obj.get("region") if obj else None
-                zh = (_load_loc_all().get(rk) or rk) if rk else None
-            if not zh:
-                zh = self._state_zh_from_prev(sid)
-            else:
-                zh = _split_state_zh_map(self.data).get(sid) or zh
-            self._state_zh_cache[sid] = zh
-        return self._state_zh_cache[sid]
+        with self._lock:
+            if sid not in self._state_zh_cache:
+                obj = self.state_object(sid)
+                zh = _state_naming_zh(obj)
+                if not zh:
+                    rk = obj.get("region") if obj else None
+                    zh = (_load_loc_all().get(rk) or rk) if rk else None
+                if not zh:
+                    zh = self._state_zh_from_prev(sid)
+                else:
+                    zh = _split_state_zh_map(self.data).get(sid) or zh
+                self._state_zh_cache[sid] = zh
+            return self._state_zh_cache[sid]
 
     def _state_zh_from_prev(self, sid):
         """失效州 id → 上一年同州域、同所有者的当前州名; 无匹配返回旧名。"""
@@ -10670,47 +10678,53 @@ class SaveContext:
 
     def pollution_map(self):
         """州域模板 key → 原始污染影响百分比 (单次扫描缓存)。"""
-        if self._pollution_map is None:
-            self._pollution_map = _state_region_pollution_map(self.data)
-        return self._pollution_map
+        with self._lock:
+            if self._pollution_map is None:
+                self._pollution_map = _state_region_pollution_map(self.data)
+            return self._pollution_map
 
     def institution_levels(self, cid):
         """国家 id → {机构key: 投资等级} (按 cid 缓存)。"""
         if cid is None:
             return {}
-        if cid not in self._inst_levels:
-            self._inst_levels[cid] = _country_institution_levels(self.data, cid)
-        return self._inst_levels[cid]
+        with self._lock:
+            if cid not in self._inst_levels:
+                self._inst_levels[cid] = _country_institution_levels(self.data, cid)
+            return self._inst_levels[cid]
 
     def state_decrees(self, cid):
         """国家 id → 正在施行的州法令列表 (按 cid 缓存)。"""
         if cid is None:
             return []
-        if cid not in self._state_decrees:
-            self._state_decrees[cid] = _parse_state_decrees(
-                self.data, player_cid=cid, ctx=self)
-        return self._state_decrees[cid]
+        with self._lock:
+            if cid not in self._state_decrees:
+                self._state_decrees[cid] = _parse_state_decrees(
+                    self.data, player_cid=cid, ctx=self)
+            return self._state_decrees[cid]
 
     def technologies(self, cid):
         """国家 id → 已解锁科技列表 (按 cid 缓存)。"""
         if cid is None:
             return []
-        if cid not in self._techs:
-            self._techs[cid] = _country_technologies(self.data, cid)
-        return self._techs[cid]
+        with self._lock:
+            if cid not in self._techs:
+                self._techs[cid] = _country_technologies(self.data, cid)
+            return self._techs[cid]
 
     def ensure_culture_map(self):
         """确保 culture id → key 映射可用 (无 GAME_DIR 时从 melt.json 补齐)。"""
-        if not self._culture_map_ready:
-            _populate_culture_map_from_melt(self.data)
-            self._culture_map_ready = True
+        with self._lock:
+            if not self._culture_map_ready:
+                _populate_culture_map_from_melt(self.data)
+                self._culture_map_ready = True
 
     def cultural_communities(self, state_ids=None):
         """缓存指定州集合的 (delta_map, by_state)。"""
         key = tuple(sorted(state_ids)) if state_ids is not None else None
-        if key not in self._cc_cache:
-            self._cc_cache[key] = _parse_cultural_communities(self.data, state_ids)
-        return self._cc_cache[key]
+        with self._lock:
+            if key not in self._cc_cache:
+                self._cc_cache[key] = _parse_cultural_communities(self.data, state_ids)
+            return self._cc_cache[key]
 
     def enrich_pops_acceptance(self, pops, country, active_laws, state_ids=None):
         """为缺少 acceptance_data (V3 1.15+) 的 POP 批量补齐确定性推断接受度。"""
@@ -15657,6 +15671,17 @@ def _crime_state_owned(melted, cid, bid, obj):
     if not owners:
         return (obj.get("building") or "") in _GOVERNMENT_BUILDING_TYPES
     try:
+        by_oid = _ownership_index(melted)["by_oid"]
+        state_lv = 0
+        for oid in owners:
+            oe = by_oid.get(oid)
+            if oe and (oe.get("identity") or {}).get("country") == cid:
+                state_lv += oe.get("levels") or 0
+        if state_lv <= 0:
+            return False
+        total = obj.get("levels") or 0
+        if total > 0 and state_lv * 2 > total:
+            return True
         dist, total = _building_ownership(melted, bid, cid, building_obj=obj)
     except Exception:
         return False
@@ -15820,15 +15845,17 @@ def _crime_at_war(snap):
                for w in (snap.get("wars") or []))
 
 
-def _crime_consumption_profile(ctx, pop, price_map=None):
+def _crime_consumption_profile(ctx, pop, price_map=None, cfg=None, gm=None):
     """罪案角色消费画像: 州 pop_needs 按文化 + SoL 档 (复用家庭采访口径),
     并附每商品市价偏离率。返回 {goods:[{id,key,name,weight,dev_pct}], engel}。"""
     sid = pop.get("location")
     sobj = ctx.state_object(sid) if sid is not None else None
     pn = (sobj or {}).get("pop_needs") or {}
+    if gm is None:
+        gm = build_goods_map()
     profile = _consumption_profile(pn.get(str(pop.get("culture"))),
-                                   pop.get("previous_quality_of_life"))
-    gm = build_goods_map()
+                                   pop.get("previous_quality_of_life"),
+                                   cfg=cfg, gm=gm)
     for g in profile.get("goods") or []:
         base = gm["cost"].get(g.get("key")) if g.get("key") else None
         price = (price_map or {}).get(g.get("id"))
@@ -15840,14 +15867,30 @@ def _crime_consumption_profile(ctx, pop, price_map=None):
 
 
 def _crime_good_freq(pops, ctx, price_map=None):
-    """全样本商品出现频率 {商品key: 次数} (签名商品用)。"""
+    """全样本商品出现频率 {商品key: 次数} (签名商品用)。
+    按 (state_id, culture, sol_int) 记忆化，避免对数千 POP 重复解析配置与消费画像。"""
     freq = {}
+    gm = build_goods_map()
+    try:
+        _cfg = _journal.load_config()
+    except Exception:
+        _cfg = {}
+    key_cache = {}
     for _pid, obj in (pops or {}).items():
-        prof = _crime_consumption_profile(ctx, obj, price_map)
-        for g in (prof.get("goods") or []):
-            k = g.get("key")
-            if k:
-                freq[k] = freq.get(k, 0) + 1
+        sid = obj.get("location")
+        cult = str(obj.get("culture"))
+        sol = obj.get("previous_quality_of_life")
+        sol_key = int(sol) if isinstance(sol, (int, float)) else None
+        ck = (sid, cult, sol_key)
+        gkeys = key_cache.get(ck)
+        if gkeys is None:
+            sobj = ctx.state_object(sid) if sid is not None else None
+            pn = (sobj or {}).get("pop_needs") or {}
+            prof = _consumption_profile(pn.get(cult), sol, cfg=_cfg, gm=gm)
+            gkeys = tuple(g.get("key") for g in (prof.get("goods") or []) if g.get("key"))
+            key_cache[ck] = gkeys
+        for k in gkeys:
+            freq[k] = freq.get(k, 0) + 1
     return freq
 
 
@@ -16513,9 +16556,23 @@ def _crime_pick_ordinary_case(crime_type, melted, snap, ctx, rnd, cid, pops,
         murderer = rnd.choice(mpool)
         note.append("受损方为府库公帑，账目亏空待查。")
     elif crime_type == "famine_theft":
+        # O(N) 一次聚合各州饥荒占比，避免对每个 victim 重复遍历全量 POP
+        st_tot = {}
+        st_bad = {}
+        for _pid, obj in (pops or {}).items():
+            sid_p = obj.get("location")
+            wf_p = obj.get("workforce")
+            if sid_p is None or not isinstance(wf_p, (int, float)) or wf_p <= 0:
+                continue
+            st_tot[sid_p] = st_tot.get(sid_p, 0.0) + wf_p
+            if _food_security_state(obj.get("food_security")) in ("starvation", "severe_starvation"):
+                st_bad[sid_p] = st_bad.get(sid_p, 0.0) + wf_p
+        food_share_by_state = {
+            sid_k: round(st_bad.get(sid_k, 0.0) / tot_v * 100, 1)
+            for sid_k, tot_v in st_tot.items() if tot_v > 0
+        }
         vpool = [x for x in victims
-                 if (_crime_state_food_share(pops, x[1].get("location")) or 0)
-                 >= 25
+                 if (food_share_by_state.get(x[1].get("location")) or 0) >= 25
                  or (_food_security_state(x[1].get("food_security"))
                      in ("starvation", "severe_starvation"))]
         if not vpool:
@@ -16527,17 +16584,36 @@ def _crime_pick_ordinary_case(crime_type, melted, snap, ctx, rnd, cid, pops,
         murderer = rnd.choice(mpool)
         note.append("盗粮以粮仓与夜路为多，颗粒皆为活命之资。")
     elif crime_type == "lynching":
-        pairs = []
-        for v in victims:
-            for m2 in all_cand:
-                if m2[0] == v[0]:
-                    continue
-                if ((_crime_acceptance_rank(v[1]) or 0)
-                        > (_crime_acceptance_rank(m2[1]) or 0)):
-                    pairs.append((v, m2))
-        if not pairs:
+        # O(N) 按接受度档位分桶加权抽样（与原双层循环均匀分布等价）
+        v_by_rank = {}
+        for x in victims:
+            rk = _crime_acceptance_rank(x[1]) or 0
+            v_by_rank.setdefault(rk, []).append(x)
+        m_by_rank = {}
+        for x in all_cand:
+            rk = _crime_acceptance_rank(x[1]) or 0
+            m_by_rank.setdefault(rk, []).append(x)
+        bucket_pairs = []
+        bucket_weights = []
+        for rv, vlist in v_by_rank.items():
+            for rm, mlist in m_by_rank.items():
+                if rv > rm and vlist and mlist:
+                    bucket_pairs.append((vlist, mlist))
+                    bucket_weights.append(len(vlist) * len(mlist))
+        if not bucket_pairs:
             return None
-        victim, murderer = rnd.choice(pairs)
+        vlist, mlist = rnd.choices(bucket_pairs, weights=bucket_weights, k=1)[0]
+        victim = rnd.choice(vlist)
+        murderer = rnd.choice(mlist)
+        for _ in range(8):
+            if murderer[0] != victim[0]:
+                break
+            murderer = rnd.choice(mlist)
+        if murderer[0] == victim[0]:
+            alt_m = [x for x in mlist if x[0] != victim[0]]
+            if not alt_m:
+                return None
+            murderer = rnd.choice(alt_m)
         note.append("私刑由村社公议发动，不告于官。")
     elif crime_type == "heresy":
         if not (state_rel_law and state_religion):
@@ -29634,10 +29710,11 @@ def make_magazine(year=None, force=True, melted=None, snap=None, cfg=None,
             pool_size=cfg.get("magazine_pool_size", 3))
         if cfg.get("magazine_data_cache_enabled", True):
             _save_magazine_data_cache(session_dir, data_year, mag_data, cfg, snap)
-    # 互动罪案侦审小游戏: 有熔件在手且缺当年卷宗包时顺手落盘，后续游玩与生成全程离线
-    if (cfg.get("crime_game_enabled", True)
-            and melted is not None
-            and not os.path.isfile(_crime_case_bundle_path(session_dir, data_year))):
+    # 互动罪案侦审小游戏: 有熔件在手且缺当年卷宗包时与杂志生成并行构建，不阻塞杂志 LLM 调用
+    _cb_future = None
+    _cb_ex = None
+
+    def _build_and_save_crime_bundle():
         try:
             _t_cb = time.time()
             _cb = build_crime_case_bundle(melted, snap, ctx=ctx)
@@ -29649,11 +29726,39 @@ def make_magazine(year=None, force=True, melted=None, snap=None, cfg=None,
         except Exception as e:
             print(f"[crime-game] 构建 {data_year} 年侦审卷宗包失败: {e}")
             journal.log(f"[{data_year}年] 侦审卷宗包构建失败: {e}")
+
+    _cb_done = False
+
+    def _wait_crime_bundle():
+        nonlocal _cb_done
+        if _cb_done:
+            return
+        _cb_done = True
+        if _cb_future is not None:
+            try:
+                _cb_future.result()
+            except Exception as e:
+                journal.log(f"[{data_year}年] 等待侦审卷宗包线程异常: {e}")
+        if _cb_ex is not None:
+            _cb_ex.shutdown(wait=False)
+
+    if (cfg.get("crime_game_enabled", True)
+            and melted is not None
+            and not os.path.isfile(_crime_case_bundle_path(session_dir, data_year))):
+        _cb_ex = ThreadPoolExecutor(max_workers=1)
+        _cb_future = _cb_ex.submit(_build_and_save_crime_bundle)
+
     jdata = build_journal_data(snap)
     jdata["output_dir"] = folder
     jdata["magazine"] = mag_data
     import magazine
-    magazine.generate_magazine(jdata, cfg, force=force)
+    try:
+        magazine.generate_magazine(
+            jdata, cfg, force=force,
+            on_before_html_rebuild=_wait_crime_bundle if _cb_future is not None else None,
+        )
+    finally:
+        _wait_crime_bundle()
     print("杂志生成完成")
     return 0
 

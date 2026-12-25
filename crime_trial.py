@@ -286,7 +286,9 @@ def public_court_state(state, case_dict, law_context, cfg=None):
     mx = max_court_turns(court, cfg)
     turns_done = int(court.get("turns_done") or 0)
     accused = find_suspect(case_dict, state.get("arrest_id"))
-    from crime_game import _TIER_ZH, _build_sentencing_menu
+    import crime_health as CH
+    import crime_rooms as CR
+    from crime_game import _TIER_ZH, _build_sentencing_menu, build_sentencing_config
     _tiers, menu = _build_sentencing_menu(case_dict)
     sid = state.get("arrest_id") or ""
     sentencing = {}
@@ -298,6 +300,33 @@ def public_court_state(state, case_dict, law_context, cfg=None):
             ]}
     else:
         sentencing = {tk: {"label": _TIER_ZH.get(tk, tk), "steps": []} for tk in _tiers}
+    sentencing_config = build_sentencing_config(case_dict, accused=accused)
+
+    h_root = state.get("health") or {}
+    h_sus = h_root.get("suspects") or {}
+    h_wits = h_root.get("witnesses") or {}
+    victim_p = ((case_dict.get("people") or {}).get("victim") or {})
+    victim_inspected = bool(h_root.get("victim_inspected") or state.get("autopsy_done") or state.get("specialist_done"))
+    health_cards = {
+        "victim": CH.public_health_card(
+            h_root.get("victim"), inspected=victim_inspected,
+            name=victim_p.get("name") or "事主",
+            role_zh=CR.short_role_zh(victim_p, default="受害者"),
+        ) if h_root.get("victim") else None,
+        "defendant": CH.public_health_card(
+            h_sus.get(sid), inspected=True,
+            name=(accused or {}).get("name") or court.get("defendant_name") or "",
+            role_zh="在押被告",
+        ) if (accused and sid and sid != "unsolved") else None,
+        "witnesses": [
+            CH.public_health_card(
+                h_wits.get(w.get("id")), inspected=True,
+                name=w.get("name") or "证人",
+                role_zh=CR.short_role_zh(w, default="街坊"),
+            )
+            for w in (state.get("witnesses") or [])
+        ],
+    }
 
     import crime_rooms as CR
     expert_prof = expert_profile_for_case(case_dict, law_context)
@@ -406,6 +435,8 @@ def public_court_state(state, case_dict, law_context, cfg=None):
             "rebuttal_active": bool(court.get("defense_rebuttal_done") and court.get("rebuttal_penalty", 0) > 0),
         },
         "sentencing_menu": sentencing,
+        "sentencing_config": sentencing_config,
+        "health_cards": health_cards,
         "topics_court": list(TOPICS_COURT),
         "actions": actions,
         "court_turns": [public_court_turn(t) for t in court.get("court_turns") or []],
@@ -459,17 +490,112 @@ def trial_action_availability(spec, state, case_dict, law_context, cfg=None):
     return {"visible": True, "enabled": ok, "lock_reason": why}
 
 
-def _recent_court_exchanges(court, n=4):
+def _recent_court_exchanges(court, n=8):
     out = []
     for t in (court.get("court_turns") or [])[-n:]:
-        who = t.get("speaker_name") or t.get("action_zh") or "堂上"
-        said = t.get("player_said") or t.get("action_zh") or ""
-        first = ""
         reps = t.get("replies") or []
-        if reps:
-            first = str(reps[0].get("text") or "")[:80]
-        out.append({"speaker": str(who)[:16], "said": str(said)[:80], "reply": first})
+        parts = []
+        for r in reps:
+            if not isinstance(r, dict):
+                continue
+            txt = str(r.get("text") or "").strip()
+            if not txt:
+                continue
+            rn = str(r.get("speaker_name") or "").strip()
+            parts.append(f"{rn}：{txt}" if rn else txt)
+        reply_joined = " | ".join(parts)[:240]
+        who = t.get("speaker_name") or t.get("action_zh") or "堂上"
+        said = str(t.get("player_said") or t.get("action_zh") or "")[:160]
+        out.append({
+            "round": t.get("turn_no"),
+            "speaker": str(who)[:24],
+            "said": said,
+            "reply": reply_joined,
+        })
     return out
+
+
+def _build_recon_carryover(state, case_dict, cast_items, law_context=None):
+    """跨阶段记忆：把侦查阶段与本轮出场角色相关的关键事实、认罪记录与验尸细节带入公堂。"""
+    import crime_rooms as CR
+    import crime_health as CH
+    lines = []
+    inv = state.get("investigation_turns") or []
+    arrest_id = state.get("arrest_id") or ""
+    acc_name = (state.get("court") or {}).get("defendant_name") or ""
+    cast_roles = {it.get("speaker_role") for it in (cast_items or [])}
+    cast_names = {it.get("speaker_name") for it in (cast_items or []) if it.get("speaker_name")}
+
+    if ("defendant" in cast_roles or acc_name in cast_names) and arrest_id and arrest_id != "unsolved":
+        sst = (state.get("suspects_state") or {}).get(arrest_id) or {}
+        if sst.get("confessed"):
+            lines.append(f"【侦查认罪】被告{acc_name}此前在侦讯中已经合法认罪画押，供认作案经过。")
+        elif sst.get("torture_confessed"):
+            lines.append(f"【侦查逼供】被告{acc_name}此前在逼供之下曾松口供出藏物处线索。")
+        if sst.get("alibi_refuted"):
+            lines.append(f"【谎言被戳】被告{acc_name}此前自报的不在场说辞，已在侦查阶段遭实名证人或查验戳穿。")
+        if int(state.get("torture_marks_count") or 0) > 0:
+            lines.append(f"【明刑留痕】被告{acc_name}在侦查期间曾受明刑，体表留有外伤（讼师可在堂上据理质疑）。")
+        def_turns = [t for t in inv if t.get("target_id") == arrest_id or (acc_name and t.get("speaker_name") == acc_name)][-3:]
+        for t in def_turns:
+            p = CR._extract_clean_player_line(t.get("player_said"), t.get("action_zh") or "", 100)
+            r = CR._format_turn_replies(t.get("replies"), 120)
+            lines.append(f"侦查前情（{acc_name}）：{p} → {r}")
+
+    if ("coroner" in cast_roles or "expert" in cast_roles):
+        autopsy_evs = [e for e in (state.get("evidence_list") or []) if e.get("tag") in ("autopsy_report", "tox_refined", "tool_binding")]
+        for ae in autopsy_evs[:3]:
+            lines.append(f"侦查鉴验笔录「{ae.get('label')}」：{str(ae.get('fact_text') or '')[:160]}")
+        h_root = state.get("health") or {}
+        if h_root.get("victim") and (h_root.get("victim_inspected") or state.get("autopsy_done") or state.get("specialist_done")):
+            ws = CH.health_forensic_summary(h_root["victim"])
+            if ws:
+                lines.append(f"验尸部位伤痕：{ws}")
+
+    if "witness" in cast_roles:
+        for w in state.get("witnesses") or []:
+            wn = w.get("name") or ""
+            if wn not in cast_names:
+                continue
+            if w.get("assaulted"):
+                lines.append(f"【证人遇袭】证人{wn}在侦查期间曾遭不明歹人暗算企图堵口。")
+            wt = [t for t in inv if t.get("target_id") == w.get("id") or t.get("speaker_name") == wn][-2:]
+            for t in wt:
+                r = CR._format_turn_replies(t.get("replies"), 140)
+                lines.append(f"侦查证言（{wn}）：{r}")
+    return lines[:8]
+
+
+def _build_cast_health_notes(state, cast_items):
+    """提取本轮出场角色的 RimWorld 伤痛状态摘要，供公堂 LLM 自然反应疼痛。"""
+    import crime_health as CH
+    notes = []
+    h_root = state.get("health") or {}
+    h_sus = h_root.get("suspects") or {}
+    h_wits = h_root.get("witnesses") or {}
+    arrest_id = state.get("arrest_id") or ""
+    seen = set()
+    for it in (cast_items or []):
+        role = it.get("speaker_role")
+        name = it.get("speaker_name") or ""
+        if (role, name) in seen:
+            continue
+        seen.add((role, name))
+        if role == "defendant" and arrest_id in h_sus:
+            nt = CH.health_prompt_note(h_sus[arrest_id], role_zh=f"被告{name}")
+            if nt:
+                notes.append(nt)
+        elif role == "witness":
+            w_obj = next((w for w in (state.get("witnesses") or []) if w.get("name") == name), None)
+            if w_obj and w_obj.get("id") in h_wits:
+                nt = CH.health_prompt_note(h_wits[w_obj["id"]], role_zh=f"证人{name}")
+                if nt:
+                    notes.append(nt)
+        elif role == "defense" and arrest_id in h_sus:
+            ev = CH.evaluate_health(h_sus[arrest_id])
+            if ev.get("has_external_marks"):
+                notes.append(f"讼师所见：被告体表存在明显刑讯外伤（疼痛 {ev['pain_pct']}%，{ev['pain_label']}），可在辩护中依法提起质疑。")
+    return notes
 
 
 def _case_facts_for_court(state, case_dict):
@@ -610,29 +736,65 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
         slot = slots[slot_idx] if slot_idx < len(slots) else {}
         claim_txt = str(slot.get("claim_text") or "").strip()
         lie_hint = bool(acc_is_culprit) and (truth_mode == "lying")
-        if claim_txt:
-            local_txt = claim_txt
-        elif lie_hint and def_alibi.get("name"):
-            local_txt = f"案发那段辰光我一直待在{def_alibi['spot'] or '外头'}，不信您去问{def_alibi['role_zh']}{def_alibi['name']}，他见着我了。"
-        elif lie_hint:
-            local_txt = f"与{topic}相干的事小的实不知情，当日另有去处。"
+        is_confessed = bool(sus_st.get("confessed"))
+        is_torture_conf = bool(sus_st.get("torture_confessed"))
+        def_wit_id = str(def_alibi.get("wid") or "")
+        refuted_in_court = bool(
+            sus_st.get("alibi_refuted")
+            or (def_wit_id and def_wit_id in (c.get("summoned_ids") or []) and any(
+                w.get("id") == def_wit_id and w.get("refutes_culprit_sid") == arrest_id
+                for w in (st.get("witnesses") or [])
+            ))
+            or any(
+                e.get("eid") in (c.get("presented_eids") or [])
+                and e.get("tag") == "timeline_conflict"
+                and e.get("subject_id") == arrest_id
+                for e in (st.get("evidence_list") or [])
+            )
+        )
+        if is_confessed:
+            local_txt = f"回大人，小的前头在班房里已经画押全认了……如今在堂上再问{topic}，小的不敢再撒谎。"
+            mood = "松动"
+            facts_extra = [f"重要前情：被告{acc_name}此前在侦讯中已经合法认罪画押；当庭应承接已认罪前情作答（悔罪交代细节或辩称一时糊涂）"]
+            pts_extra = ["承接侦查已经认罪的前情，就本轮话题交代悔意或细节，自然推进对话"]
+        elif is_torture_conf:
+            local_txt = f"大人……小的前头受不住逼问已经招出那处地方了，{topic}一节小的实不知再怎么辩……"
+            mood = "慌张"
+            facts_extra = [f"重要前情：被告{acc_name}在侦讯逼供下已供出藏物处线索；当庭承接该前情作答，可畏惧痛楚求情或试图申辩"]
+            pts_extra = ["承接先前已在逼供下松口的前情，带出疼痛畏惧与求情口吻"]
+        elif refuted_in_court and slot_idx == 0:
+            w_label = f"{def_alibi.get('role_zh','')}{def_alibi.get('name','')}".strip() or "证人"
+            local_txt = f"（额头沁汗）这……{w_label}既说那晚没瞧见小的，许是小的慌神记岔了时辰……"
+            mood = "慌张"
+            facts_extra = [f"重要前情：{w_label}已经否认案发时见过被告{acc_name}，先前不在场说辞已被证伪；被告须改口辩解记错或支吾应对"]
+            pts_extra = [f"承认{w_label}既已否认见过自己，改口辩称记错或心虚发虚"]
         else:
-            local_txt = f"{topic}的事小的记得清楚，当日确如先前所说，句句属实。"
-        if lie_hint:
+            if claim_txt:
+                local_txt = claim_txt
+            elif lie_hint and def_alibi.get("name"):
+                local_txt = f"案发那段辰光我一直待在{def_alibi['spot'] or '外头'}，不信您去问{def_alibi['role_zh']}{def_alibi['name']}，他见着我了。"
+            elif lie_hint:
+                local_txt = f"与{topic}相干的事小的实不知情，当日另有去处。"
+            else:
+                local_txt = f"{topic}的事小的记得清楚，当日确如先前所说，句句属实。"
+            mood = "戒备" if lie_hint else ("委屈" if not acc_is_culprit else "平静")
+            facts_extra = []
+            pts_extra = []
+        if lie_hint and not is_confessed:
             ref_tags = list(slot.get("refute_tags") or (["lie_timeline"] if slot_idx in (0, 2) else ["network_trace"]))
-            mood = "戒备"
         else:
             ref_tags = []
-            mood = "委屈" if not acc_is_culprit else "平静"
         CR._new_statement(st, arrest_id, topic, local_txt, lawful=True, slot_id=slot.get("slot_id") or "", refute_tags=ref_tags) if arrest_id else None
         speaker_role, speaker_name = "defendant", acc_name
         replies = [{"speaker_role": speaker_role, "speaker_name": speaker_name, "text": local_txt}]
-        facts = [f"被告{acc_name}被问及{topic}", f"被告实名供述口径：{local_txt}"]
-        if alibi_anchor:
+        facts = [f"被告{acc_name}被问及{topic}", f"被告实名供述口径：{local_txt}"] + facts_extra
+        if alibi_anchor and not is_confessed and not refuted_in_court:
             facts.append(alibi_anchor)
-        if prior_confessed:
+        if prior_confessed and not is_confessed and not is_torture_conf:
             facts.append("被告此前在侦讯中曾留有供认或藏物线索记录；若其当庭翻供辩白，仍围绕自报处所与实名证人作答")
-        if slot_idx == 0 and def_alibi.get("name"):
+        if pts_extra:
+            points = pts_extra
+        elif slot_idx == 0 and def_alibi.get("name"):
             points = [
                 f"以被告第一人称回应{topic}话题，口吻与当前心防状态相称",
                 f"提及证人时直接报出{def_alibi['role_zh']}{def_alibi['name']}与{def_alibi['spot'] or '所报处所'}",
@@ -766,9 +928,15 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
             if free_text:
                 player_said += free_text
             has_spec = bool(st.get("autopsy_done") or st.get("specialist_done")) or any(e.get("axis") == "means" for e in st.get("evidence_list") or [])
+            import crime_health as CH
+            bp_ex = CR._build_case_clues(case_dict)
+            h_root = st.get("health") or {}
+            wound_sum = CH.health_forensic_summary(h_root.get("victim")) if (h_root.get("victim") and (h_root.get("victim_inspected") or st.get("autopsy_done") or st.get("specialist_done"))) else ""
+            tool_desc = f"器物特征贴合「{bp_ex['cul_tool_str']}」" if bp_ex.get("cul_tool_str") else "物证与案情要点对应"
+            wound_clause = f"，验明部位创伤：{wound_sum}" if wound_sum else f"，{tool_desc}"
             rep_ev = CR._new_evidence(
                 st, "means", f"{expert_prof['role_zh']}堂上覆验笔录",
-                f"{expert_prof['role_zh']}{expert_prof['name']}当庭复述专业勘验所得，指明物证与案情要点对应关系。",
+                f"{expert_prof['role_zh']}{expert_prof['name']}当庭复述专业勘验所得{wound_clause}。",
                 strength=2 if has_spec else 1, subject_id=arrest_id,
                 tag="expert_court", lawful=True, reliability=89, refute_tags=["lie_timeline"],
             )
@@ -778,9 +946,12 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
             is_corpse = CR.case_harm_level(case_dict) == "corpse"
             speaker_role = "coroner" if is_corpse else "expert"
             speaker_name = expert_prof["name"]
-            local_txt = f"回大人，小人（{expert_prof['role_zh']}）已将专业检验逐项核明，与堂上呈证相合，具结画押。"
+            local_txt = f"回大人，小人（{expert_prof['role_zh']}）已将专业检验逐项核明{wound_clause}，与堂上呈证相合，具结画押。"
             replies = [{"speaker_role": speaker_role, "speaker_name": speaker_name, "text": local_txt}]
             facts = [f"{expert_prof['role_zh']}当庭证言：{rep_ev['fact_text']}", f"{expert_prof['name']}已具结画押"]
+            if wound_sum:
+                facts.append(f"原卷验尸伤痕部位：{wound_sum}")
+                points = [f"严格依据原卷验尸伤痕部位（{wound_sum[:60]}）与凶器特征作答"]
             program_note = f"{expert_prof['role_zh']}{expert_prof['name']}上堂覆验，新增专业证言一份。"
             c["procedural_checks"] = int(c.get("procedural_checks") or 0) + 1
         else:
@@ -1168,7 +1339,10 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
         "allowed_facts": facts + [f"案发地：{ctx_case['place']}", f"案类：{ctx_case['crime_zh']}"],
         "required_points": points or ["以一句简短堂上口吻收束本轮即可"],
         "eids_used": eids_used, "turn_no": c["turns_done"],
-        "recent_exchanges": _recent_court_exchanges(c),
+        "recent_exchanges": _recent_court_exchanges(c, 8),
+        "court_history": _recent_court_exchanges(c, 8),
+        "recon_carryover": _build_recon_carryover(st, case_dict, replies, law_context),
+        "cast_health": _build_cast_health_notes(st, replies),
         "case_facts": ctx_case,
         "court_brief": {
             "proof": c["proof"], "defense_power": c["defense_power"],
@@ -1271,7 +1445,7 @@ def _legal_riders_list(case_dict, variant):
 
 def _build_evaluation_v2(state, case_dict, accused, guilty, tier, chosen_sev,
                          proof, proof_lawful, valid_reasons, invalid_reasons,
-                         cfg=None):
+                         cfg=None, extra_flags=None):
     cfg = cfg or {}
     iron = int(cfg.get("crime_iron_proof_threshold", 60))
     court = state.get("court") or {}
@@ -1337,21 +1511,20 @@ def _build_evaluation_v2(state, case_dict, accused, guilty, tier, chosen_sev,
     elif guilty and is_right:
         import crime_game as CG
         ref = CG._reference_sentence_for(case_dict, culprit)
-        ref_tier = ref.get("tier") or "standard"
-        lo, hi = ref.get("band") or (0, 100)
-        order_t = ["lenient", "standard", "harsh", "capital"]
-        try:
-            dist = abs(order_t.index(tier) - order_t.index(ref_tier))
-        except ValueError:
-            dist = 2
-        if tier == ref_tier and lo <= int(chosen_sev) <= hi:
-            sentence_score, sentence_note = 15, "刑档与轻重分寸正合本案当罚之度"
-        elif tier == ref_tier:
-            sentence_score, sentence_note = 11, "刑档相合，唯轻重分寸略偏"
-        elif dist == 1:
-            sentence_score, sentence_note = 7, "刑档相邻一档，量刑略有出入"
+        ref_sev = int(ref.get("severity") or 50)
+        c_obj = case_dict.get("case") or {}
+        is_fatal_c = bool(c_obj.get("fatal")) or c_obj.get("harm_level") == "corpse" or c_obj.get("crime_type") in ("murder", "terrorism", "lynching")
+        if is_fatal_c and ref_sev < 72:
+            ref_sev = 78
+        diff = abs(int(chosen_sev) - ref_sev)
+        if diff <= 12:
+            sentence_score, sentence_note = 15, f"量刑宽严得当，正合本案罪责（实定严厉度 {int(chosen_sev)}，参考 {ref_sev}）"
+        elif diff <= 22:
+            sentence_score, sentence_note = 11, f"量刑大致相合，分寸略{'重' if int(chosen_sev) > ref_sev else '轻'}（实定 {int(chosen_sev)}，参考 {ref_sev}）"
+        elif diff <= 35:
+            sentence_score, sentence_note = 7, f"量刑轻重出入较明显，{'偏重' if int(chosen_sev) > ref_sev else '偏轻'}（实定 {int(chosen_sev)}，参考 {ref_sev}）"
         else:
-            sentence_score, sentence_note = 3, "刑档相去甚远，量刑失当"
+            sentence_score, sentence_note = 3, f"量刑明显失衡，{'轻罪酷刑' if int(chosen_sev) > ref_sev else '重罪轻纵'}（实定 {int(chosen_sev)}，参考 {ref_sev}）"
     else:
         sentence_score, sentence_note = 3, "误罪无辜，量刑失据（冤案项另计）"
 
@@ -1386,6 +1559,15 @@ def _build_evaluation_v2(state, case_dict, accused, guilty, tier, chosen_sev,
     if int(court.get("witness_recant_count") or 0) > 0:
         conduct -= 1
         conduct_notes.append("威吓证人致当庭翻供（-1）")
+    for ef in (extra_flags or []):
+        if ef not in flags:
+            flags.append(ef)
+    if "overreach_sentence" in flags:
+        conduct -= 2
+        conduct_notes.append("越制重典或轻罪极刑（-2）")
+    elif "undue_leniency" in flags:
+        conduct -= 1
+        conduct_notes.append("重罪轻纵惹物议（-1）")
     conduct_score = clamp(conduct, 0, 5)
 
     raw_items = [
@@ -1486,12 +1668,45 @@ def adjudicate_session(state, case_dict, law_context, verdict_req, cfg=None):
 
     declared_sentence = "当庭宣告无罪，当堂开释。"
     chosen_sev = 0
+    sentence_mode = str(verdict_req.get("sentence_mode") or "").strip().lower()
+    extra_flags = []
+    sentence_deviation = ""
     if guilty and accused is not None:
-        _tiers, menu = CG._build_sentencing_menu(case_dict)
-        per_s = (menu or {}).get(accused_id) or {}
-        step_obj = _pick_sentence_step(per_s.get(tier), verdict_req)
-        declared_sentence = str(step_obj.get("sentence") or "判处徒刑。").replace("犯罪" + "嫌疑人", "被告")
-        chosen_sev = int(step_obj.get("severity") or 0)
+        if sentence_mode == "structured":
+            declared_sentence, chosen_sev, tier, extra_flags = CG.compose_structured_sentence(
+                case_dict, verdict_req, accused=accused,
+            )
+            declared_sentence = str(declared_sentence).replace("犯罪" + "嫌疑人", "被告")
+        elif sentence_mode == "custom":
+            custom_txt = str(verdict_req.get("custom_sentence") or "").strip()
+            custom_txt = custom_txt[:120]
+            if len(custom_txt) < 2:
+                return state, {"ok": False, "error": "手写自由判词须至少填写 2 个字"}
+            declared_sentence = custom_txt if custom_txt.endswith(("。", "！", "!", "；")) else (custom_txt + "。")
+            try:
+                chosen_sev = clamp(int(round(float(verdict_req.get("custom_severity", 52)))), 0, 100)
+            except (TypeError, ValueError):
+                chosen_sev = 52
+            tier = CG._severity_to_tier(chosen_sev)
+            c_obj = case_dict.get("case") or {}
+            penal_d = case_dict.get("penal") or {}
+            death_avail = bool(penal_d.get("death_available", True))
+            is_fatal = bool(c_obj.get("fatal")) or c_obj.get("harm_level") == "corpse" or c_obj.get("crime_type") in ("murder", "terrorism", "lynching")
+            if chosen_sev >= 85 and (not death_avail or not is_fatal):
+                extra_flags.append("overreach_sentence")
+            elif is_fatal and chosen_sev < 30:
+                extra_flags.append("undue_leniency")
+        else:
+            sentence_mode = "legacy"
+            _tiers, menu = CG._build_sentencing_menu(case_dict)
+            per_s = (menu or {}).get(accused_id) or {}
+            step_obj = _pick_sentence_step(per_s.get(tier), verdict_req)
+            declared_sentence = str(step_obj.get("sentence") or "判处徒刑。").replace("犯罪" + "嫌疑人", "被告")
+            chosen_sev = int(step_obj.get("severity") or 0)
+        if "overreach_sentence" in extra_flags:
+            sentence_deviation = "越制酷刑"
+        elif "undue_leniency" in extra_flags:
+            sentence_deviation = "重罪轻纵"
 
     is_right = bool(accused and culprit_id and accused_id == culprit_id)
     if unsolved_mode:
@@ -1550,6 +1765,7 @@ def adjudicate_session(state, case_dict, law_context, verdict_req, cfg=None):
     evaluation = _build_evaluation_v2(
         st, case_dict, accused, guilty, tier, chosen_sev,
         proof, proof_lawful, valid_reasons, invalid_reasons, cfg,
+        extra_flags=extra_flags,
     )
 
     outcome = {
@@ -1560,6 +1776,8 @@ def adjudicate_session(state, case_dict, law_context, verdict_req, cfg=None):
         "declared_sentence": declared_sentence, "sentence": sentence,
         "final_sentence": final_sentence, "final_sentence_note": final_sentence_note,
         "verdict_tier": tier if guilty else None, "severity": chosen_sev,
+        "sentence_mode": sentence_mode if guilty else "",
+        "sentence_deviation": sentence_deviation,
         "verdict_reasons": valid_reasons, "invalid_reasons": invalid_reasons,
         "reason_text": reason_text + riders_text, "riders": chosen_riders,
         "proof": proof, "proof_lawful": proof_lawful,

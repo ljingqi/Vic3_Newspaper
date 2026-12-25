@@ -831,6 +831,190 @@ def run_all():
     check(r6_ireb["rebuttal_triggered"] and inn_w_nm in ireb_txt and "更夫口供" not in ireb_txt,
           "第6轮：清白被告第5轮辩方反证引用绑定实名证人而非更夫口供")
 
+    # =========================================================================
+    # 第7轮：五项升级回归（上下文记忆 / RimWorld 健康 / 证人暗算 / 自由判刑双模式 / 并行回调）
+    # =========================================================================
+    import crime_health as CH
+
+    # 7.1 RimWorld 健康系统核心边界
+    hp = CH.new_health_profile(dead=False)
+    CH.add_hediff(hp, "right_leg", "bruise", severity=10, pain=0.45, cause="重杖")
+    ev_h = CH.evaluate_health(hp)
+    check(ev_h["pain_pct"] == 45 and ev_h["pain_label"] == "严重" and ev_h["status"] == "impaired" and ev_h["capacities"]["talking"] < 100,
+          "第7轮：健康系统疼痛严重等级与语言/意识级联扣减正确")
+    CH.add_hediff(hp, "left_leg", "crack", severity=12, pain=0.40, cause="夹棍")
+    ev_shock = CH.evaluate_health(hp)
+    check(ev_shock["pain_shock"] and ev_shock["status"] == "pain_shock",
+          "第7轮：疼痛达 80% 触发 RimWorld 疼痛休克")
+
+    hp_unc = CH.new_health_profile(dead=False)
+    CH.add_hediff(hp_unc, "whole_body", "sedated", severity=80, pain=0.0, cap_mods={"consciousness": -0.78})
+    ev_unc = CH.evaluate_health(hp_unc)
+    check(ev_unc["status"] == "unconscious" and ev_unc["capacities"]["talking"] == 0,
+          "第7轮：意识低于 30% 进入失去意识且语言归零")
+
+    # 7.2 验尸前后受害者健康卡可见性 + 刑讯外伤与无痕暗审差异
+    st7 = CR.init_recon_state(c_murder, lc0, cfg_base)
+    st7["ap"], st7["funds"], st7["mandate"] = 14, 80, 80
+    pub7_pre = CR.public_recon_state(st7, c_murder, lc0, cfg_base)
+    check(pub7_pre["victim_health"] is not None and not pub7_pre["victim_health"]["inspected"] and pub7_pre["victim_health"]["status"] == "uninspected",
+          "第7轮：命案受害者验尸前健康卡显示未勘验")
+    st7, r7_aut = CR.step_recon(st7, {"action_id": "coroner_autopsy"}, c_murder, lc0, cfg_base)
+    pub7_post = CR.public_recon_state(st7, c_murder, lc0, cfg_base)
+    check(pub7_post["victim_health"]["inspected"] and pub7_post["victim_health"]["dead"] and len(pub7_post["victim_health"]["groups"]) >= 1,
+          "第7轮：验尸后解锁受害者完整死亡伤痕部位图谱")
+    st7_wound_sum = CH.health_forensic_summary(st7["health"]["victim"])
+    check(bool(st7_wound_sum) and st7_wound_sum[:12] in " ".join(r7_aut.get("allowed_facts") or []),
+          "第7轮：验尸格目 factual 内容与受害者健康卡部位伤痕一致")
+
+    # 明刑重杖 vs 无痕暗审
+    lc_beat = copy.deepcopy(lc0)
+    lc_beat["active_laws"] = [x for x in (lc_beat.get("active_laws") or []) if x != "law_guaranteed_liberties"]
+    st7_b = CR.init_recon_state(c_murder, lc_beat, cfg_base)
+    st7_b["ap"], st7_b["funds"], st7_b["mandate"] = 12, 80, 80
+    st7_b, r7_beat = CR.step_recon(st7_b, {"action_id": "torture", "target_id": cul_m["id"], "torture_method": "beating"}, c_murder, lc_beat, cfg_base)
+    beat_ev = CH.evaluate_health(st7_b["health"]["suspects"][cul_m["id"]])
+    check(r7_beat["ok"] and beat_ev["has_external_marks"] and beat_ev["pain_pct"] >= 35 and beat_ev["capacities"]["moving"] < 80
+          and "右腿" in (r7_beat.get("speaker_health") or ""),
+          "第7轮：明刑重杖在腿部留明显外伤、疼痛上升并注入说话人健康摘要")
+    st7_t = CR.init_recon_state(c_murder, lc_nosec, cfg_base)
+    st7_t["ap"], st7_t["funds"], st7_t["mandate"] = 12, 80, 80
+    st7_t, r7_trl = CR.step_recon(st7_t, {"action_id": "torture", "target_id": cul_m["id"], "torture_method": "traceless"}, c_murder, lc_nosec, cfg_base)
+    trl_ev = CH.evaluate_health(st7_t["health"]["suspects"][cul_m["id"]])
+    check(r7_trl["ok"] and not trl_ev["has_external_marks"] and trl_ev["pain_pct"] >= 15,
+          "第7轮：无痕暗审体表零外伤但内部产生疼痛与缺氧惊悸")
+
+    # 7.3 silence_witness 暗算与拦截 + 护送包扎止血
+    c_sw = copy.deepcopy(c_murder)
+    c_sw["trick"] = {"key": "silence_witness", "name": "威吓堵口", "desc": "威胁证人"}
+    st7_sw = CR.init_recon_state(c_sw, lc0, cfg_base)
+    st7_sw["ap"], st7_sw["funds"], st7_sw["mandate"] = 14, 80, 80
+    for _i in range(5):
+        st7_sw, _ = CR.step_recon(st7_sw, {"action_id": "arc_registry"}, c_sw, lc0, cfg_base)
+    sw_info = st7_sw.get("witness_attack_info") or {}
+    check(st7_sw.get("witness_attack_resolved") and not sw_info.get("intercepted"),
+          "第7轮：silence_witness 未护卫时在第 5 步触发证人遭暗算负伤")
+    sw_wid = sw_info.get("witness_id")
+    sw_ev_before = CH.evaluate_health(st7_sw["health"]["witnesses"][sw_wid])
+    check(sw_ev_before["bleed_pct_day"] > 0 and sw_ev_before["pain_pct"] >= 20,
+          "第7轮：暗算后证人产生流血割伤与疼痛")
+    st7_sw, r7_esc = CR.step_recon(st7_sw, {"action_id": "emg_safe_escort", "target_id": sw_wid}, c_sw, lc0, cfg_base)
+    sw_ev_after = CH.evaluate_health(st7_sw["health"]["witnesses"][sw_wid])
+    check(r7_esc["ok"] and sw_ev_after["bleed_pct_day"] < sw_ev_before["bleed_pct_day"] and sw_ev_after["pain_pct"] < sw_ev_before["pain_pct"],
+          "第7轮：护送受惊负伤证人后完成包扎止血与镇痛")
+
+    st7_int = CR.init_recon_state(c_sw, lc0, cfg_base)
+    st7_int["ap"], st7_int["funds"], st7_int["mandate"] = 14, 80, 80
+    st7_int, _ = CR.step_recon(st7_int, {"action_id": "scene_cordon"}, c_sw, lc0, cfg_base)
+    for _i in range(4):
+        st7_int, _ = CR.step_recon(st7_int, {"action_id": "arc_registry"}, c_sw, lc0, cfg_base)
+    check(st7_int.get("witness_attack_resolved") and (st7_int.get("witness_attack_info") or {}).get("intercepted"),
+          "第7轮：提前封锁现场护卫成功拦截 silence_witness 暗算")
+
+    # 7.4 对话记忆完整性 + 认罪状态推进 + Recon->Trial 跨阶段衔接
+    st7_mem = CR.init_recon_state(c_murder, lc0, cfg_base)
+    st7_mem["ap"], st7_mem["funds"], st7_mem["mandate"] = 14, 80, 80
+    st7_mem, r7_a1 = CR.step_recon(st7_mem, {"action_id": "coroner_autopsy"}, c_murder, lc0, cfg_base)
+    CR.append_recon_turn(st7_mem, r7_a1, r7_a1["local_replies"], "平静", True)
+    st7_mem, r7_q1 = CR.step_recon(
+        st7_mem, {"action_id": "cell_question", "target_id": cul_m["id"], "topic": "行踪", "free_text": "你昨晚到底有没有去过村口后巷那棵老槐树下面？"},
+        c_murder, lc0, cfg_base,
+    )
+    CR.append_recon_turn(
+        st7_mem, r7_q1,
+        [{"speaker_name": cul_m["name"], "text": "第一句答复。"}, {"speaker_name": cul_m["name"], "text": "第二句关键补充绝对不能丢。"}],
+        "戒备", True,
+    )
+    # 模拟合法认罪
+    st7_mem["suspects_state"][cul_m["id"]]["confessed"] = True
+    st7_mem, r7_q2 = CR.step_recon(st7_mem, {"action_id": "cell_question", "target_id": cul_m["id"], "topic": "行踪"}, c_murder, lc0, cfg_base)
+    rec_msgs = CL.build_recon_messages(r7_q2, st7_mem, c_murder, cfg_base)
+    rec_u = json.loads(rec_msgs[1]["content"])
+    check(any("第二句关键补充" in (h.get("npc") or "") for h in rec_u.get("speaker_history") or [])
+          and any("老槐树" in (h.get("player") or "") for h in rec_u.get("speaker_history") or [])
+          and "已经合法认罪" in " ".join(r7_q2.get("allowed_facts") or []),
+          "第7轮：侦查保留完整玩家问话与全部回复且认罪后不再复读旧谎")
+
+    # 开庭：检查 recon_carryover 带入认罪与法医验尸伤痕，且 t_present_evidence 不丢 replies[1]
+    st7_mem, _ = CT.init_court_state(st7_mem, c_murder, lc0, cul_m["id"], cfg_base)
+    st7_mem, r7_ct_def = CT.step_trial(st7_mem, {"action_id": "t_question_defendant", "topic": "案发当夜行踪"}, c_murder, lc0, cfg_base)
+    ct_msgs_d = CL.build_trial_messages(r7_ct_def, st7_mem, c_murder, cfg_base)
+    ct_ud = json.loads(ct_msgs_d[1]["content"])
+    check(any("侦查认罪" in x for x in ct_ud.get("recon_carryover") or [])
+          and "画押全认了" in r7_ct_def["local_replies"][0]["text"],
+          "第7轮：公堂被告承接侦查认罪前情不再矢口否认")
+    st7_mem, r7_ct_cor = CT.step_trial(st7_mem, {"action_id": "t_summon_witness", "target_id": "expert"}, c_murder, lc0, cfg_base)
+    ct_msgs_c = CL.build_trial_messages(r7_ct_cor, st7_mem, c_murder, cfg_base)
+    ct_uc = json.loads(ct_msgs_c[1]["content"])
+    check(any("验尸部位伤痕" in x for x in ct_uc.get("recon_carryover") or []),
+          "第7轮：公堂法医带入侦查阶段验尸部位伤痕与凶器")
+    ev_any = st7_mem["evidence_list"][0]["eid"]
+    st7_mem, r7_pe = CT.step_trial(st7_mem, {"action_id": "t_present_evidence", "evidence_id": ev_any, "target_id": cul_m["id"]}, c_murder, lc0, cfg_base)
+    CT.append_court_turn(
+        st7_mem, r7_pe,
+        [{"speaker_role": "clerk", "speaker_name": "刑房书办", "text": "书办套话。"},
+         {"speaker_role": "defendant", "speaker_name": cul_m["name"], "text": "被告真实慌张反应绝不丢弃。"}],
+    )
+    hist_ct = CT._recent_court_exchanges(st7_mem["court"], 8)
+    check(any("被告真实慌张反应" in (h.get("reply") or "") for h in hist_ct),
+          "第7轮：公堂历史完整保留同轮全部气泡（修复 replies[0] 截断 bug）")
+
+    # 7.5 自由判刑双模式 + lynching 允许死刑 + overreach / undue_leniency
+    c_lynch = copy.deepcopy(c_murder)
+    c_lynch["case"]["crime_type"] = "lynching"
+    c_lynch["case"]["crime_zh"] = "私刑（宗族公议）"
+    c_lynch["case"]["fatal"] = True
+    c_lynch["case"]["harm_level"] = "corpse"
+    check("capital" in CG._allowed_verdict_tiers(c_lynch),
+          "第7轮：lynching 私刑致死案已纳入极刑资格")
+    sc_l = CG.build_sentencing_config(c_lynch)
+    check("structured" in sc_l["modes"] and "custom" in sc_l["modes"] and any(f["id"] == "death" and not f["extra_legal"] for f in sc_l["forms"]),
+          "第7轮：build_sentencing_config 下发双模式且私刑致死死刑标合律")
+
+    st7_v = copy.deepcopy(st7_mem)
+    while st7_v["court"]["turns_done"] < CT.early_verdict_turn(st7_v["court"], cfg_base):
+        st7_v, r_adv = CT.step_trial(st7_v, {"action_id": "t_question_defendant", "topic": "财物去向"}, c_lynch, lc0, cfg_base)
+        assert r_adv["ok"], f"adv failed: {r_adv}"
+    st7_v1, oc_struct = CT.adjudicate_session(
+        st7_v, c_lynch, lc0,
+        {"accused_id": cul_m["id"], "guilty": True, "sentence_mode": "structured",
+         "sentence_form": "death", "death_method": "斩决", "extra_fine_months": 6, "reasons": ["依律常例"]},
+        cfg=cfg_base,
+    )
+    check(oc_struct["ok"] and "斩决" in oc_struct["declared_sentence"] and "罚金" in oc_struct["declared_sentence"]
+          and oc_struct["verdict_tier"] == "capital" and "overreach_sentence" not in oc_struct["evaluation"]["flags"],
+          "第7轮：结构化自由组合支持私刑致死判斩决并处罚金")
+
+    st7_v2, oc_custom = CT.adjudicate_session(
+        st7_v, c_lynch, lc0,
+        {"accused_id": cul_m["id"], "guilty": True, "sentence_mode": "custom",
+         "custom_sentence": "判处刺配伊犁永充苦差，家产酌情赔付苦主。", "custom_severity": 80, "reasons": ["依律常例"]},
+        cfg=cfg_base,
+    )
+    check(oc_custom["ok"] and "伊犁" in oc_custom["declared_sentence"] and oc_custom["sentence_mode"] == "custom"
+          and oc_custom["evaluation"]["breakdown"]["sentence"] == 15,
+          "第7轮：手写自由判词原样写入堂谕并按严厉度给满分")
+
+    c_theft = copy.deepcopy(c_murder)
+    c_theft["case"]["crime_type"] = "theft"
+    c_theft["case"]["fatal"] = False
+    c_theft["case"]["harm_level"] = "none"
+    cul_t = next(s for s in c_theft["people"]["suspects"] if s.get("is_culprit"))
+    st7_tv = CR.init_recon_state(c_theft, lc0, cfg_base)
+    st7_tv, _ = CT.init_court_state(st7_tv, c_theft, lc0, cul_t["id"], cfg_base)
+    while st7_tv["court"]["turns_done"] < CT.early_verdict_turn(st7_tv["court"], cfg_base):
+        st7_tv, r_adv2 = CT.step_trial(st7_tv, {"action_id": "t_question_defendant", "topic": "财物去向"}, c_theft, lc0, cfg_base)
+        assert r_adv2["ok"], f"adv2 failed: {r_adv2}"
+    _, oc_over = CT.adjudicate_session(
+        st7_tv, c_theft, lc0,
+        {"accused_id": cul_t["id"], "guilty": True, "sentence_mode": "structured",
+         "sentence_form": "death", "death_method": "绞刑", "reasons": ["依律常例"]},
+        cfg=cfg_base,
+    )
+    check("overreach_sentence" in oc_over["evaluation"]["flags"] and oc_over["sentence_deviation"] == "越制酷刑"
+          and oc_over["evaluation"]["breakdown"]["conduct"] <= 3,
+          "第7轮：非致命轻罪强判死刑触发越制酷刑标记并扣操守分")
+
     check((_fsize(JLOG), _fsize(PLOG)) == SIZES0, "全程真实 journal.log 与 prompts.log 零字节增长")
     return all(ok for ok, _ in CHECKS)
 

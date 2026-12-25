@@ -2918,7 +2918,7 @@ def _generate_article_bodies(articles, data, intro, cfg):
 # 主流程 (需求2: 导言 -> 首板块(3并发) -> 后续三板块(9并发))
 # ---------------------------------------------------------------------------
 
-def generate_magazine(data, cfg, force=True):
+def generate_magazine(data, cfg, force=True, on_before_html_rebuild=None):
     _set_style_system(cfg.get("style_system", "legacy"))
     year = data.get("year")
     folder = data.get("output_dir") or journal.SESSION.get("folder") or ""
@@ -2988,6 +2988,11 @@ def generate_magazine(data, cfg, force=True):
         with open(mag_path, "w", encoding="utf-8") as f:
             f.write(header + text.rstrip() + "\n")
         journal.log(f"[{year}年] 杂志已生成: {mag_path}")
+        if callable(on_before_html_rebuild):
+            try:
+                on_before_html_rebuild()
+            except Exception as e:
+                journal.log(f"[{year}年] 重建阅读页前回调失败: {e}")
         try:
             import htmlview
             page = htmlview.rebuild_session(cfg["journal_dir"], folder)

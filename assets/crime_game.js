@@ -177,6 +177,10 @@
     drawer: { target_id: "", evidence_id: "", evidence_id2: "", topic: "", tone: "试探", torture_method: "", free_text: "" },
     rightTab: "turns",
     assistantInput: "",
+    openHealthKey: "",
+    courtLeftTab: "evidence",
+    courtEvFilter: "all",
+    expandedEvIds: {},
     arrestId: "",
     courtActionId: "t_question_defendant",
     courtDraft: {
@@ -190,7 +194,12 @@
       free_text: "",
     },
     verdictOpen: false,
-    vDraft: { accused_id: "", guilty: true, tier: "standard", step: 0, reasons: ["依律常例"], riders: [] },
+    vDraft: {
+      accused_id: "", guilty: true, tier: "standard", step: 0, reasons: ["依律常例"], riders: [],
+      sentence_mode: "structured", sentence_form: "imprisonment", sentence_amount: 8,
+      sentence_life: false, death_method: "斩决", extra_fine_months: 0,
+      custom_sentence: "", custom_severity: 52,
+    },
     vDraftTouched: false,
     docTab: "全文",
     articleMd: "",
@@ -404,8 +413,17 @@
     G.drawerActionId = null;
     G.statusMsg = "";
     G.statusType = "";
-    G.vDraft = { accused_id: "", guilty: true, tier: "standard", step: 0, reasons: ["依律常例"], riders: [] };
+    G.vDraft = {
+      accused_id: "", guilty: true, tier: "standard", step: 0, reasons: ["依律常例"], riders: [],
+      sentence_mode: "structured", sentence_form: "imprisonment", sentence_amount: 8,
+      sentence_life: false, death_method: "斩决", extra_fine_months: 0,
+      custom_sentence: "", custom_severity: 52,
+    };
     G.vDraftTouched = false;
+    G.openHealthKey = "";
+    G.courtLeftTab = "evidence";
+    G.courtEvFilter = "all";
+    G.expandedEvIds = {};
 
     const draft = forceNew ? null : readDraft(year, G.caseId);
     G.drawer = {
@@ -537,7 +555,7 @@
     '<div class="cg-skel-note">' + esc(text || "模型正在斟酌台词，原句位置将自动替换……") + "</div>" +
     "</div>";
 
-  const turnRepliesHtml = (replies) =>
+    const turnRepliesHtml = (replies) =>
     (replies || [])
       .map(
         (r) =>
@@ -545,6 +563,130 @@
           '<span class="cg-rep-text">' + esc(r.text || "") + "</span></div>"
       )
       .join("");
+
+  const CAP_ZH = {
+    consciousness: "意识",
+    talking: "语言",
+    moving: "移动",
+    manipulation: "操作",
+  };
+
+  const healthCapColor = (pct) => {
+    const v = Number(pct) || 0;
+    if (v <= 0) return "cg-hc-dead";
+    if (v < 40) return "cg-hc-poor";
+    if (v < 80) return "cg-hc-warn";
+    return "cg-hc-ok";
+  };
+
+  const healthPainColor = (pct) => {
+    const v = Number(pct) || 0;
+    if (v >= 80) return "cg-hc-dead";
+    if (v >= 40) return "cg-hc-poor";
+    if (v >= 15) return "cg-hc-warn";
+    return "cg-hc-ok";
+  };
+
+  const renderHealthCard = (h, fallbackTitle) => {
+    if (!h) return "";
+    const title = h.name || fallbackTitle || "人物";
+    const statusCls = "cg-hstat cg-hstat-" + esc(h.status || "healthy");
+    if (!h.inspected) {
+      return (
+        '<div class="cg-rw-card cg-rw-uninspected">' +
+        '<div class="cg-rw-head"><strong>' + esc(title) + (h.role_zh ? ' <small>' + esc(h.role_zh) + '</small>' : "") + '</strong>' +
+        '<span class="' + statusCls + '">未勘验</span></div>' +
+        '<p class="cg-muted">' + esc(h.note || "尚未开验格目，体表与体内创伤详情待验。") + "</p></div>"
+      );
+    }
+    const caps = h.capacities || {};
+    const capsHtml = h.dead
+      ? '<div class="cg-rw-dead-note">生命体征已停止</div>'
+      : ["consciousness", "talking", "moving", "manipulation"].map((ck) => {
+          const val = caps[ck] != null ? Number(caps[ck]) : 100;
+          return (
+            '<div class="cg-rw-cap-row">' +
+            '<span class="cg-rw-cap-lbl">' + esc(CAP_ZH[ck]) + '</span>' +
+            '<div class="cg-rw-cap-bar"><div class="cg-rw-cap-fill ' + healthCapColor(val) + '" style="width:' + clampPct(val) + '%"></div></div>' +
+            '<span class="cg-rw-cap-val">' + esc(val) + '%</span></div>'
+          );
+        }).join("");
+
+    const groups = Array.isArray(h.groups) ? h.groups : [];
+    const hediffHtml = groups.length
+      ? groups.map((g) => {
+          const itemsHtml = (g.items || []).map((it) => {
+            const tagsHtml = (it.tags || []).map((tg) => {
+              const tcls = tg === "致命伤" || tg === "流血" ? "cg-htag-red" : (tg === "已包扎" ? "cg-htag-ok" : (tg === "永久疤痕" ? "cg-htag-gray" : "cg-htag-warn"));
+              return '<span class="cg-htag ' + tcls + '">' + esc(tg) + "</span>";
+            }).join("");
+            const meta = [it.cause ? "致伤源：" + it.cause : "", it.age_zh || "", it.pain_pct > 0 ? "痛+" + it.pain_pct + "%" : ""].filter(Boolean).join(" · ");
+            return (
+              '<div class="cg-rw-hediff cg-hcol-' + esc(it.color || "orange") + '">' +
+              '<div class="cg-rw-hname"><span>' + esc(it.label) + '</span>' + tagsHtml + '</div>' +
+              (meta ? '<div class="cg-rw-hmeta">' + esc(meta) + '</div>' : "") +
+              '</div>'
+            );
+          }).join("");
+          return (
+            '<div class="cg-rw-group">' +
+            '<div class="cg-rw-part">' + esc(g.part_zh || g.part) + '</div>' +
+            '<div class="cg-rw-items">' + itemsHtml + '</div></div>'
+          );
+        }).join("")
+      : '<div class="cg-muted cg-rw-clean">无活跃伤病与异常状况</div>';
+
+    return (
+      '<div class="cg-rw-card">' +
+      '<div class="cg-rw-head"><strong>' + esc(title) + (h.role_zh ? ' <small>' + esc(h.role_zh) + '</small>' : "") + '</strong>' +
+      '<span class="' + statusCls + '">' + esc(h.status_zh || "健康") + '</span></div>' +
+      '<div class="cg-rw-cols">' +
+      '<div class="cg-rw-left">' +
+      '<div class="cg-rw-pain"><span>疼痛</span><strong class="' + healthPainColor(h.pain_pct) + '">' + esc(h.pain_label || "无") + (h.dead ? "" : " " + esc(h.pain_pct || 0) + "%") + '</strong></div>' +
+      '<div class="cg-rw-caps">' + capsHtml + '</div>' +
+      '<div class="cg-rw-bleed ' + (Number(h.bleed_pct_day) > 0 ? "is-bleeding" : "") + '">' + esc(h.bleed_label || "无流血") + '</div>' +
+      '</div>' +
+      '<div class="cg-rw-right">' + hediffHtml + '</div>' +
+      '</div></div>'
+    );
+  };
+
+  const healthBadgeChip = (h, key) => {
+    if (!h) return "";
+    const cls = "cg-hbadge cg-hstat-" + esc(h.status || "healthy");
+    const isOpen = G.openHealthKey === key;
+    return (
+      '<button type="button" class="' + cls + '" data-cg-htoggle="' + esc(key) + '" title="点击展开/收起 RimWorld 风格健康卡">' +
+      '🩺 ' + esc(h.short_badge || h.status_zh || "健康") + (isOpen ? " ▴" : " ▾") +
+      "</button>"
+    );
+  };
+
+  const previewStructuredSentence = (sc) => {
+    const vd = G.vDraft;
+    const form = vd.sentence_form || "imprisonment";
+    const life = Boolean(vd.sentence_life);
+    const amt = Number(vd.sentence_amount) || 0;
+    const extraM = Number(vd.extra_fine_months) || 0;
+    const fm = Number((sc && sc.fine_monthly) || 0);
+    const unit = (sc && sc.unit) || "银两";
+    const rate = Number((sc && sc.rate) || 1);
+    const fmtFine = (m) => fm > 0 ? Math.max(1, Math.round(fm * m * rate)) + unit : "折合" + m + "个月薪资";
+    let s = "";
+    if (form === "death") s = "判处死刑（" + (vd.death_method || "斩决") + "）。";
+    else if (form === "fine") s = "判处罚金" + fmtFine(Math.max(1, amt || 12)) + "。";
+    else if (form === "corporal") s = "判处鞭笞杖责" + Math.max(10, amt || 50) + "下。";
+    else if (form === "imprisonment") s = life ? "判处终身监禁。" : "判处监禁" + Math.max(1, amt || 8) + "年。";
+    else if (form === "hard_labor") s = life ? "判处终身苦役。" : "判处苦役" + Math.max(1, amt || 6) + "年。";
+    else if (form === "exile") s = life ? "判处终身流放。" : "判处流放" + Math.max(1, amt || 10) + "年。";
+    else if (form === "customary_banish") s = "依宗族村社公议，判处放逐出籍。";
+    else if (form === "slave_return") s = "交由主人或官府依奴律处置。";
+    else s = "判处监禁" + Math.max(1, amt || 8) + "年。";
+    if (extraM > 0 && form !== "fine") {
+      s = s.replace(/。$/, "") + "，并处罚金" + fmtFine(extraM) + "。";
+    }
+    return s;
+  };
 
   const renderServerBanner = () => {
     if (G.protocolOk) return "";
@@ -675,17 +817,45 @@
           .join("")
       : '<p class="cg-muted">证物袋尚空，先到案发现场或库房取证。</p>';
 
-    const susHtml = suspects
-      .map(
-        (s) =>
+    const vicHealthHtml = r.victim_health
+      ? '<div class="cg-sus-mini cg-vic-mini"><strong>事主 · ' + esc((r.case_pub && r.case_pub.victim_name) || "受害者") + '</strong> ' +
+        healthBadgeChip(r.victim_health, "victim") +
+        (G.openHealthKey === "victim" ? renderHealthCard(r.victim_health, "事主健康") : "") +
+        "</div>"
+      : "";
+
+    const susHtml = vicHealthHtml + suspects
+      .map((s) => {
+        const hk = "s:" + s.id;
+        return (
           '<div class="cg-sus-mini"><strong>' + esc(s.name) + "</strong> <small>" + esc(s.job_zh || "") + "</small>" +
           '<div class="cg-sus-tags"><span class="cg-tag">心防：' + esc(s.open_label || "戒备") + "</span>" +
-          (s.survive_label ? "<span>" + esc(s.survive_label) + "</span>" : "") +
+          (s.confessed ? '<span class="cg-tag cg-tag-ok">已招供</span>' : "") +
+          (s.alibi_refuted ? '<span class="cg-tag cg-tag-warn">谎言被戳</span>' : "") +
           (s.surveilled ? '<span class="cg-tag">盯梢中</span>' : "") +
           (s.alibi_verified ? '<span class="cg-tag">行踪已核</span>' : "") +
-          "</div></div>"
-      )
+          healthBadgeChip(s.health, hk) +
+          "</div>" +
+          (G.openHealthKey === hk ? renderHealthCard(s.health, s.name) : "") +
+          "</div>"
+        );
+      })
       .join("");
+
+    const assaultedWits = witnesses.filter((w) => w.assaulted || (w.health && w.health.status === "impaired"));
+    const witHealthStrip = assaultedWits.length
+      ? '<div class="cg-wit-alert-box"><strong>证人健康警示：</strong>' +
+        assaultedWits.map((w) => {
+          const hk = "w:" + w.id;
+          return (
+            '<div class="cg-sus-mini"><strong>' + esc(w.name) + '</strong> <small>' + esc(w.role_zh || "") + '</small> ' +
+            healthBadgeChip(w.health, hk) +
+            (G.openHealthKey === hk ? renderHealthCard(w.health, w.name) : "") +
+            "</div>"
+          );
+        }).join("") +
+        "</div>"
+      : "";
 
     const arrestOpts = suspects
       .map(
@@ -740,7 +910,7 @@
       '<div class="cg-side-box"><div class="cg-box-head"><h4>证物袋（' + evidence.length + "）</h4>" +
       (evidence.length >= 2 ? '<button type="button" class="cg-btn cg-btn-sm" data-cg-act="goto-combine" ' + (G.busy ? "disabled" : "") + ">证物印证合卷</button>" : "") +
       "</div>" + evHtml + "</div>" +
-      '<div class="cg-side-box"><h4>在押与涉案人</h4>' + susHtml + "</div>" +
+      '<div class="cg-side-box"><h4>在押与涉案人（点🩺看健康）</h4>' + susHtml + witHealthStrip + "</div>" +
       '<div class="cg-side-box cg-arrest-box"><h4>缉拿开庭</h4>' +
       '<p class="cg-muted">缉拿后将结束侦察，进入公堂审理。若线索不足也可存疑收束。</p>' +
       '<select class="cg-select" data-cg-field="arrest_id">' + arrestOpts + "</select>" +
@@ -1126,6 +1296,75 @@
       .map((s) => '<div class="cg-stmt-line"><b>' + esc(s.topic || "供词") + "</b>：" + esc(s.text || "") + (s.exposed ? ' <span class="cg-tag cg-tag-warn">已被戳破</span>' : "") + "</div>")
       .join("");
 
+    // 左侧证物卷宗卡片栏 + 人物健康页签
+    const allEvList = c.evidence || [];
+    const susNameById = {};
+    (pc.suspects || []).forEach((sx) => { susNameById[sx.id] = sx.name; });
+    const evFilter = G.courtEvFilter || "all";
+    const filteredEvs = allEvList.filter((e) => {
+      if (evFilter === "presented") return Boolean(e.presented && !e.ruled_excluded);
+      if (evFilter === "unpresented") return !e.presented;
+      if (evFilter === "flawed") return Boolean(e.unlawful_ev || e.ruled_excluded);
+      return true;
+    });
+    const evCardsHtml = filteredEvs.length
+      ? filteredEvs.map((e) => {
+          const isSel = G.courtDraft.evidence_id === e.eid;
+          const isExp = Boolean(G.expandedEvIds[e.eid]);
+          const fact = String(e.fact_text || "（无详细记述）");
+          const needMore = fact.length > 72;
+          const shownFact = isExp || !needMore ? fact : fact.slice(0, 72) + "……";
+          const stBadges = [];
+          if (e.ruled_excluded) stBadges.push('<span class="cg-tag cg-tag-bad">已排除</span>');
+          else if (e.presented) stBadges.push('<span class="cg-tag cg-tag-ok">已呈堂</span>');
+          else stBadges.push('<span class="cg-tag">未呈堂</span>');
+          if (e.unlawful_ev) stBadges.push('<span class="cg-tag cg-tag-warn">瑕疵取证</span>');
+          if (e.sealed) stBadges.push('<span class="cg-tag cg-badge-meta">火漆封存</span>');
+          const subjName = e.subject_id && susNameById[e.subject_id] ? susNameById[e.subject_id] : "";
+          return (
+            '<div class="cg-ev-card' + (isSel ? " selected" : "") + (e.ruled_excluded ? " excluded" : "") + '">' +
+            '<div class="cg-ev-card-head"><strong>' + esc(e.label) + '</strong></div>' +
+            '<div class="cg-ev-card-badges">' + stBadges.join("") + '</div>' +
+            '<div class="cg-ev-card-meta">' +
+            '<span class="cg-tag">' + esc(AXIS_ZH[e.axis] || e.axis || "证物") + '</span>' +
+            '<span class="cg-tag">强度 ' + esc(e.strength != null ? e.strength : 1) + '</span>' +
+            '<span class="cg-tag">可信 ' + esc(e.reliability != null ? e.reliability : 80) + '%</span>' +
+            (subjName ? '<span class="cg-tag">涉：' + esc(subjName) + '</span>' : "") +
+            '</div>' +
+            '<div class="cg-ev-card-body">' + esc(shownFact) +
+            (needMore ? ' <button type="button" class="cg-btn-link" data-cg-ev-expand="' + esc(e.eid) + '">' + (isExp ? "收起" : "全文") + '</button>' : "") +
+            '</div>' +
+            '<div class="cg-ev-card-foot">' +
+            '<button type="button" class="cg-btn cg-btn-sm ' + (isSel ? "cg-btn-primary" : "") + '" data-cg-ev-pick="' + esc(e.eid) + '" ' + (G.busy ? "disabled" : "") + '>' +
+            (isSel ? "✓ 已选为本轮证物" : "选用此证物") + '</button>' +
+            '</div></div>'
+          );
+        }).join("")
+      : '<p class="cg-muted">当前筛选下暂无证物。</p>';
+
+    const hCards = c.health_cards || {};
+    const courtHealthHtml =
+      (hCards.defendant ? renderHealthCard(hCards.defendant, "在押被告") : "") +
+      (hCards.victim ? renderHealthCard(hCards.victim, "受害事主") : "") +
+      (Array.isArray(hCards.witnesses) ? hCards.witnesses.map((wh) => renderHealthCard(wh, "证人")).join("") : "");
+
+    const leftEvSidebarHtml =
+      '<aside class="cg-panel cg-court-ev-side">' +
+      '<div class="cg-chat-head">' +
+      '<div class="cg-side-tabs">' +
+      '<button type="button" class="cg-side-tab' + (G.courtLeftTab !== "health" ? " active" : "") + '" data-cg-cltab="evidence">证物卷宗（' + allEvList.length + '）</button>' +
+      '<button type="button" class="cg-side-tab' + (G.courtLeftTab === "health" ? " active" : "") + '" data-cg-cltab="health">人物健康</button>' +
+      '</div></div>' +
+      (G.courtLeftTab === "health"
+        ? '<div class="cg-left-scroll">' + (courtHealthHtml || '<p class="cg-muted">暂无人物健康记录。</p>') + '</div>'
+        : '<div class="cg-ev-filters">' +
+          [["all", "全部"], ["presented", "已呈堂"], ["unpresented", "未呈堂"], ["flawed", "瑕疵·排除"]]
+            .map(([fk, fl]) => '<button type="button" class="cg-filter-chip' + (evFilter === fk ? " active" : "") + '" data-cg-evfilter="' + fk + '">' + fl + '</button>')
+            .join("") +
+          '</div>' +
+          '<div class="cg-left-scroll cg-ev-cards-list">' + evCardsHtml + '</div>') +
+      '</aside>';
+
     return (
       '<div class="cg-court-topbar">' +
       '<div><strong>升堂审理 · 被告：' + esc(c.arrested_name || "（未指名）") + "</strong>" +
@@ -1138,6 +1377,7 @@
       "</div></div>" +
       '<div class="cg-roster-row">' + rosterHtml + "</div>" +
       '<div class="cg-court-layout">' +
+      leftEvSidebarHtml +
       '<div class="cg-court-main">' +
       (G.verdictOpen ? renderVerdictPanel() : "") +
       barsHtml +
@@ -1199,6 +1439,84 @@
       })
       .join("");
 
+    const sc = court.sentencing_config || (pc.sentencing_config || {});
+    const forms = Array.isArray(sc.forms) && sc.forms.length ? sc.forms : [];
+    const curMode = vd.sentence_mode === "custom" ? "custom" : "structured";
+    const curForm = forms.find((f) => f.id === vd.sentence_form) || forms[0] || { id: "imprisonment", label: "监禁", unit_zh: "年", min: 1, max: 30, default: 8, allow_life: true };
+    if (forms.length && !forms.some((f) => f.id === vd.sentence_form)) {
+      vd.sentence_form = curForm.id;
+      vd.sentence_amount = curForm.default || curForm.min || 0;
+    }
+
+    let guiltySentenceHtml = "";
+    if (!isUnsolved && vd.guilty !== false) {
+      const modeTabsHtml =
+        '<div class="cg-vmode-tabs">' +
+        '<button type="button" class="cg-vmode-tab' + (curMode === "structured" ? " active" : "") + '" data-cg-vmode="structured">自由组合刑罚</button>' +
+        '<button type="button" class="cg-vmode-tab' + (curMode === "custom" ? " active" : "") + '" data-cg-vmode="custom">手写自由判词</button>' +
+        (sc.advisor_note ? '<span class="cg-muted cg-vadv-note">' + esc(sc.advisor_note) + '</span>' : "") +
+        '</div>';
+
+      if (curMode === "structured") {
+        const formBtns = forms.map((fm) => {
+          const active = vd.sentence_form === fm.id;
+          const badge = fm.extra_legal
+            ? '<small class="cg-fm-warn">越制</small>'
+            : (fm.fits_framework ? '<small class="cg-fm-fit">合律</small>' : "");
+          return (
+            '<button type="button" class="cg-fm-btn' + (active ? " active" : "") + (fm.extra_legal ? " extra-legal" : "") + '" data-cg-vform="' + esc(fm.id) + '">' +
+            '<span>' + esc(fm.label) + '</span>' + badge + '</button>'
+          );
+        }).join("");
+
+        let paramHtml = "";
+        if (curForm.id === "death") {
+          const methods = sc.death_methods || ["斩决", "绞刑", "枪决"];
+          paramHtml =
+            '<div class="cg-field"><span>处决方式：</span><div class="cg-tone-row">' +
+            methods.map((mt) => '<button type="button" class="cg-tone-btn' + ((vd.death_method || "斩决") === mt ? " active" : "") + '" data-cg-dmethod="' + esc(mt) + '">' + esc(mt) + '</button>').join("") +
+            '</div>' + (curForm.extra_legal ? '<div class="cg-flag-warn">提示：' + esc(curForm.note || "强判极刑可能影响审案操守与社会舆论") + '，仍可落槌宣判。</div>' : "") + '</div>';
+        } else if (curForm.max > curForm.min) {
+          const amtVal = Math.max(curForm.min, Math.min(curForm.max, Number(vd.sentence_amount) || curForm.default || curForm.min));
+          paramHtml =
+            '<div class="cg-field"><span>刑度设定（' + (vd.sentence_life ? "已勾选终身" : esc(amtVal) + " " + esc(curForm.unit_zh || "")) + '）：</span>' +
+            '<div class="cg-slider-row">' +
+            '<input type="range" class="cg-range" min="' + curForm.min + '" max="' + curForm.max + '" value="' + amtVal + '" data-cg-vfield="sentence_amount" ' + (vd.sentence_life ? "disabled" : "") + '>' +
+            '<span class="cg-slider-val">' + (vd.sentence_life ? "终身" : esc(amtVal) + esc(curForm.unit_zh || "")) + '</span>' +
+            (curForm.allow_life ? '<label class="cg-check-pill' + (vd.sentence_life ? " checked" : "") + '"><input type="checkbox" data-cg-vlife="1" ' + (vd.sentence_life ? "checked" : "") + '>终身</label>' : "") +
+            '</div></div>';
+        }
+
+        const extraFineHtml = curForm.id !== "fine"
+          ? '<div class="cg-field"><span>附加刑 · 并处罚金（' + (Number(vd.extra_fine_months) > 0 ? esc(vd.extra_fine_months) + " 个月月薪" : "无") + '）：</span>' +
+            '<input type="range" class="cg-range" min="0" max="60" step="2" value="' + (Number(vd.extra_fine_months) || 0) + '" data-cg-vfield="extra_fine_months"></div>'
+          : "";
+
+        guiltySentenceHtml =
+          modeTabsHtml +
+          '<div class="cg-field"><span>自由选择刑种：</span><div class="cg-fm-grid">' + formBtns + '</div></div>' +
+          paramHtml + extraFineHtml +
+          '<div class="cg-vpreview">拟宣判词：<strong>' + esc(previewStructuredSentence(sc)) + '</strong></div>';
+      } else {
+        const presets = Array.isArray(sc.custom_presets) ? sc.custom_presets : [];
+        const sev = Number(vd.custom_severity != null ? vd.custom_severity : 52);
+        const sevLbl = sev >= 85 ? "极刑重典" : (sev >= 65 ? "从重严惩" : (sev >= 40 ? "常规适中" : "从轻宽宥"));
+        guiltySentenceHtml =
+          modeTabsHtml +
+          '<div class="cg-field"><span>主审手写判词（2~120 字，将原样写入堂谕与杂志增刊）：</span>' +
+          '<textarea class="cg-textarea" rows="2" maxlength="120" placeholder="例如：判处充军边陲十五年，并查封私产抚恤苦主。" data-cg-vfield="custom_sentence">' + esc(vd.custom_sentence || "") + '</textarea>' +
+          (presets.length
+            ? '<div class="cg-tone-row">' + presets.map((p, i) => '<button type="button" class="cg-btn cg-btn-sm" data-cg-vpreset="' + i + '">示例：' + esc(p.label) + '</button>').join("") + '</div>'
+            : "") +
+          '</div>' +
+          '<div class="cg-field"><span>严厉度自定（用于与本案罪责比对评分）：<strong>' + esc(sev) + ' 分 · ' + esc(sevLbl) + '</strong></span>' +
+          '<div class="cg-slider-row">' +
+          '<input type="range" class="cg-range" min="0" max="100" value="' + esc(sev) + '" data-cg-vfield="custom_severity">' +
+          [[25, "从轻 25"], [52, "常例 52"], [74, "从重 74"], [95, "极刑 95"]].map(([sv, sl]) => '<button type="button" class="cg-btn cg-btn-sm" data-cg-vsev="' + sv + '">' + sl + '</button>').join("") +
+          '</div></div>';
+      }
+    }
+
     return (
       '<div class="cg-verdict-panel">' +
       '<div class="cg-verdict-head"><h4>落槌宣判面板</h4>' +
@@ -1210,15 +1528,8 @@
         : '<label class="cg-field"><span>罪名成立与否：</span><select class="cg-select" data-cg-vfield="guilty">' +
           '<option value="true"' + (vd.guilty !== false ? " selected" : "") + ">有罪（依律科刑）</option>" +
           '<option value="false"' + (vd.guilty === false ? " selected" : "") + ">无罪（当庭开释）</option></select></label>") +
-      (!isUnsolved && vd.guilty !== false
-        ? '<label class="cg-field"><span>量刑档次：</span><select class="cg-select" data-cg-vfield="tier">' +
-          tiers.map((tk) => '<option value="' + esc(tk) + '"' + (vd.tier === tk ? " selected" : "") + ">" + esc(labels[tk] || tk) + "</option>").join("") +
-          "</select></label>" +
-          '<label class="cg-field"><span>具体刑等（' + steps.length + " 档）：</span><select class=\"cg-select\" data-cg-vfield=\"step\">" +
-          (steps.length ? steps : [{ sentence: "按律处刑" }]).map((st, i) => '<option value="' + i + '"' + (Number(vd.step) === i ? " selected" : "") + ">" + esc(st.sentence) + "</option>").join("") +
-          "</select></label>"
-        : "") +
       "</div>" +
+      guiltySentenceHtml +
       (!isUnsolved && vd.guilty !== false
         ? '<div class="cg-field"><span>判词援引理由（服务端按堂上证据核验）：</span><div class="cg-pill-box">' + reasonBoxes + "</div></div>"
         : "") +
@@ -1420,7 +1731,7 @@
         closeModal();
         return;
       }
-      const btn = target.closest("[data-cg-act], [data-cg-move], [data-cg-drawer], [data-cg-quick-act], [data-cg-quick-court], [data-cg-torture-method], [data-cg-rtab], [data-cg-ast-mode], [data-cg-tone], [data-cg-court-act], [data-cg-retry], [data-cg-tab]");
+      const btn = target.closest("[data-cg-act], [data-cg-move], [data-cg-drawer], [data-cg-quick-act], [data-cg-quick-court], [data-cg-torture-method], [data-cg-rtab], [data-cg-cltab], [data-cg-evfilter], [data-cg-ev-pick], [data-cg-ev-expand], [data-cg-htoggle], [data-cg-vmode], [data-cg-vform], [data-cg-dmethod], [data-cg-vpreset], [data-cg-vsev], [data-cg-ast-mode], [data-cg-tone], [data-cg-court-act], [data-cg-retry], [data-cg-tab]");
       if (!btn || btn.disabled) return;
       handleModalClick(btn);
     });
@@ -1432,6 +1743,7 @@
     ov.addEventListener("input", (e) => {
       const el = e.target;
       if (!el || typeof el.getAttribute !== "function") return;
+      const vf = el.getAttribute("data-cg-vfield");
       if (el.getAttribute("data-cg-field") === "free_text") {
         G.drawer.free_text = el.value.slice(0, 120);
         writeDraft();
@@ -1439,6 +1751,11 @@
         G.courtDraft.free_text = el.value.slice(0, 120);
       } else if (el.getAttribute("data-cg-afield") === "question") {
         G.assistantInput = el.value.slice(0, 160);
+      } else if (vf === "custom_sentence") {
+        G.vDraft.custom_sentence = el.value.slice(0, 120);
+      } else if (vf === "sentence_amount" || vf === "extra_fine_months" || vf === "custom_severity") {
+        G.vDraft[vf] = Number(el.value) || 0;
+        renderModal();
       }
     });
     document.body.appendChild(ov);
@@ -1464,11 +1781,59 @@
     const quickCourtId = btn.getAttribute("data-cg-quick-court");
     const tMethod = btn.getAttribute("data-cg-torture-method");
     const rTab = btn.getAttribute("data-cg-rtab");
+    const clTab = btn.getAttribute("data-cg-cltab");
+    const evFilter = btn.getAttribute("data-cg-evfilter");
+    const evPick = btn.getAttribute("data-cg-ev-pick");
+    const evExpand = btn.getAttribute("data-cg-ev-expand");
+    const hToggle = btn.getAttribute("data-cg-htoggle");
+    const vMode = btn.getAttribute("data-cg-vmode");
+    const vForm = btn.getAttribute("data-cg-vform");
+    const dMethod = btn.getAttribute("data-cg-dmethod");
+    const vPreset = btn.getAttribute("data-cg-vpreset");
+    const vSev = btn.getAttribute("data-cg-vsev");
     const astMode = btn.getAttribute("data-cg-ast-mode");
     const tone = btn.getAttribute("data-cg-tone");
     const courtAct = btn.getAttribute("data-cg-court-act");
     const retrySeq = btn.getAttribute("data-cg-retry");
     const tab = btn.getAttribute("data-cg-tab");
+
+    if (clTab) { G.courtLeftTab = clTab; renderModal(); return; }
+    if (evFilter) { G.courtEvFilter = evFilter; renderModal(); return; }
+    if (evExpand) { G.expandedEvIds[evExpand] = !G.expandedEvIds[evExpand]; renderModal(); return; }
+    if (evPick) {
+      G.courtDraft.evidence_id = evPick;
+      const curA = ((G.sess && G.sess.court && G.sess.court.actions) || []).find((a) => a.id === G.courtActionId);
+      if (!curA || (curA.evidence_kind || "none") === "none") {
+        G.courtActionId = "t_present_evidence";
+      }
+      G.statusMsg = "已从左侧卷宗栏选用该证物，可在中栏直接出示、质询或裁定。";
+      G.statusType = "ok";
+      renderModal();
+      return;
+    }
+    if (hToggle) { G.openHealthKey = G.openHealthKey === hToggle ? "" : hToggle; renderModal(); return; }
+    if (vMode) { G.vDraft.sentence_mode = vMode; renderModal(); return; }
+    if (vForm) {
+      G.vDraft.sentence_form = vForm;
+      const sc = ((G.sess && G.sess.court && G.sess.court.sentencing_config) || ((G.sess && G.sess.public_case) || {}).sentencing_config || {});
+      const fm = (sc.forms || []).find((f) => f.id === vForm);
+      if (fm) G.vDraft.sentence_amount = fm.default || fm.min || 0;
+      G.vDraft.sentence_life = false;
+      renderModal();
+      return;
+    }
+    if (dMethod) { G.vDraft.death_method = dMethod; renderModal(); return; }
+    if (vPreset != null) {
+      const sc = ((G.sess && G.sess.court && G.sess.court.sentencing_config) || ((G.sess && G.sess.public_case) || {}).sentencing_config || {});
+      const p = (sc.custom_presets || [])[Number(vPreset)];
+      if (p) {
+        G.vDraft.custom_sentence = p.text || "";
+        G.vDraft.custom_severity = Number(p.severity) || 52;
+      }
+      renderModal();
+      return;
+    }
+    if (vSev != null) { G.vDraft.custom_severity = Number(vSev) || 52; renderModal(); return; }
 
     if (rTab) {
       G.rightTab = rTab;
@@ -1753,6 +2118,25 @@
           reasons: (vd.reasons && vd.reasons.length ? vd.reasons : ["依律常例"]),
           riders: vd.riders || [],
         };
+        if (verdict.guilty) {
+          verdict.sentence_mode = vd.sentence_mode === "custom" ? "custom" : "structured";
+          if (verdict.sentence_mode === "custom") {
+            verdict.custom_sentence = String(vd.custom_sentence || "").trim();
+            if (verdict.custom_sentence.length < 2) {
+              G.statusMsg = "请先填写至少 2 个字的自由判词。";
+              G.statusType = "warn";
+              renderModal();
+              break;
+            }
+            verdict.custom_severity = Number(vd.custom_severity != null ? vd.custom_severity : 52);
+          } else {
+            verdict.sentence_form = vd.sentence_form || "imprisonment";
+            verdict.sentence_amount = Number(vd.sentence_amount) || 0;
+            verdict.sentence_life = Boolean(vd.sentence_life);
+            verdict.death_method = vd.death_method || "斩决";
+            verdict.extra_fine_months = Number(vd.extra_fine_months) || 0;
+          }
+        }
         runMutation("/api/crime/verdict", { verdict: verdict }, { okMsg: "惊堂木落，判词已宣。可落印入志生成增刊。" });
         break;
       }
@@ -1784,6 +2168,13 @@
     const vfield = el.getAttribute("data-cg-vfield");
     const reason = el.getAttribute("data-cg-reason");
     const rider = el.getAttribute("data-cg-rider");
+    const vlife = el.getAttribute("data-cg-vlife");
+
+    if (vlife) {
+      G.vDraft.sentence_life = Boolean(el.checked);
+      renderModal();
+      return;
+    }
 
     if (field) {
       if (field === "arrest_id") G.arrestId = el.value;
@@ -1799,13 +2190,13 @@
     }
     if (vfield) {
       if (vfield === "guilty") G.vDraft.guilty = el.value === "true";
-      else if (vfield === "step") G.vDraft.step = Number(el.value) || 0;
+      else if (vfield === "step" || vfield === "sentence_amount" || vfield === "extra_fine_months" || vfield === "custom_severity") G.vDraft[vfield] = Number(el.value) || 0;
       else G.vDraft[vfield] = el.value;
       if (vfield === "accused_id") G.vDraftTouched = true;
       if (vfield === "accused_id" && el.value !== "unsolved") {
         G.vDraft.step = 0;
       }
-      renderModal();
+      if (vfield !== "custom_sentence") renderModal();
       return;
     }
     if (reason) {

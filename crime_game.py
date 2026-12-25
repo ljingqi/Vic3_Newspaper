@@ -427,11 +427,207 @@ def _allowed_verdict_tiers(case_dict):
     political = (c.get("motive") == "political" or c.get("crime_type") == "terrorism")
     outlawed = "law_outlawed_dissent" in laws
     death_ok = bool(penal.get("death_available")) or (political and outlawed)
-    eligible = (c.get("crime_type") in ("murder", "terrorism")
+    is_fatal = bool(c.get("fatal")) or c.get("harm_level") == "corpse"
+    eligible = (is_fatal
+                or c.get("crime_type") in ("murder", "terrorism", "lynching")
                 or (political and outlawed))
     if death_ok and eligible:
         tiers.append("capital")
     return tiers
+
+
+_SENTENCE_FORMS_META = [
+    {"id": "fine", "label": "罚金", "unit_zh": "个月月薪", "min": 1, "max": 120, "default": 12, "allow_life": False,
+     "desc": "按案发州劳动力月均收入折算本国货币罚金。"},
+    {"id": "corporal", "label": "鞭笞杖责", "unit_zh": "下", "min": 10, "max": 150, "default": 50, "allow_life": False,
+     "desc": "当堂或监前施以杖责鞭笞。"},
+    {"id": "imprisonment", "label": "监禁", "unit_zh": "年", "min": 1, "max": 30, "default": 8, "allow_life": True,
+     "desc": "收入监牢羁押服刑，可勾选终身监禁。"},
+    {"id": "hard_labor", "label": "苦役", "unit_zh": "年", "min": 1, "max": 25, "default": 6, "allow_life": True,
+     "desc": "发往工场或矿山充作苦役，可勾选终身苦役。"},
+    {"id": "exile", "label": "流放", "unit_zh": "年", "min": 1, "max": 30, "default": 10, "allow_life": True,
+     "desc": "刺配发往边远之地安置，可勾选终身流放。"},
+    {"id": "death", "label": "死刑", "unit_zh": "", "min": 0, "max": 0, "default": 0, "allow_life": False,
+     "methods": ["斩决", "绞刑", "枪决"],
+     "desc": "处以极刑，可选斩决、绞刑或枪决。"},
+]
+
+_FORM_TO_ORIENTATION = {
+    "fine": "fine",
+    "corporal": "death_corporal",
+    "imprisonment": "imprisonment",
+    "hard_labor": "death_corporal",
+    "exile": "exile",
+    "death": "capital",
+}
+
+
+def build_sentencing_config(case_dict, accused=None):
+    """构建自由量刑双模式所需配置（不含真凶真值泄露）。"""
+    penal = case_dict.get("penal") or {}
+    c = case_dict.get("case") or {}
+    fw = penal.get("framework_dict") or {
+        "dominant": penal.get("dominant") or "imprisonment",
+        "secondary": penal.get("secondary"),
+        "death_available": bool(penal.get("death_available", True)),
+    }
+    dominant = fw.get("dominant") or "imprisonment"
+    secondary = fw.get("secondary")
+    death_avail = bool(fw.get("death_available", True))
+    is_fatal = bool(c.get("fatal")) or c.get("harm_level") == "corpse" or c.get("crime_type") in ("murder", "terrorism", "lynching")
+    forms = []
+    for fm in _SENTENCE_FORMS_META:
+        item = dict(fm)
+        fid = fm["id"]
+        if fid == "death":
+            fits = death_avail and is_fatal
+            note = "合现行极刑例" if fits else ("废死政体越制重典" if not death_avail else "非命案施极刑，易惹物议")
+            item["fits_framework"] = fits
+            item["extra_legal"] = not fits
+            item["note"] = note
+        else:
+            orient = _FORM_TO_ORIENTATION.get(fid)
+            fits = (orient == dominant) or (secondary is not None and orient == secondary)
+            item["fits_framework"] = fits
+            item["extra_legal"] = False
+            item["note"] = "契合现行刑律主取向" if orient == dominant else ("契合现行刑律辅取向" if fits else "主审自由裁量刑种")
+        forms.append(item)
+
+    if dominant == "customary":
+        forms.append({
+            "id": "customary_banish", "label": "放逐出籍", "unit_zh": "", "min": 0, "max": 0, "default": 0,
+            "allow_life": False, "fits_framework": True, "extra_legal": False, "note": "习惯法宗族公议",
+            "desc": "依宗族村社公议将被告除名放逐。",
+        })
+    if penal.get("slavery_active"):
+        forms.append({
+            "id": "slave_return", "label": "交主发落", "unit_zh": "", "min": 0, "max": 0, "default": 0,
+            "allow_life": False, "fits_framework": True, "extra_legal": False, "note": "奴隶制特别条款",
+            "desc": "交由主人或官府依奴律处置。",
+        })
+
+    ref_fw = _PENAL_ORIENTATION_SHORT_ZH = {
+        "death_corporal": "苦役/鞭笞", "imprisonment": "监禁", "exile": "流放", "fine": "罚金", "customary": "宗族公议",
+    }
+    adv_form = "死刑或重刑" if is_fatal else f"常例（{ref_fw.get(dominant, '监禁')}）"
+    return {
+        "modes": ["structured", "custom"],
+        "forms": forms,
+        "death_available": death_avail,
+        "is_fatal": is_fatal,
+        "dominant": dominant,
+        "framework_zh": penal.get("framework") or "",
+        "fine_monthly": penal.get("fine_monthly"),
+        "unit": penal.get("unit") or "银两",
+        "rate": penal.get("rate") or 1.0,
+        "death_methods": ["斩决", "绞刑", "枪决"],
+        "advisor_note": f"现行刑律倾向：{penal.get('framework') or '监禁为主'}；按本案罪类常例拟议偏向：{adv_form}。",
+        "custom_presets": [
+            {"label": "罚银示众", "text": "判处罚银赔付苦主，并于衙前枷号示众七日。", "severity": 28},
+            {"label": "发配充军", "text": "判处刺配边远军台充当苦役十二年，遇赦不原。", "severity": 68},
+            {"label": "抄家斩决", "text": "判处秋后斩决，并查抄涉案私产变价抚恤苦主。", "severity": 95},
+        ],
+    }
+
+
+def _severity_to_tier(sev):
+    v = int(round(max(0, min(100, float(sev or 0)))))
+    if v >= 85:
+        return "capital"
+    if v >= 65:
+        return "harsh"
+    if v >= 40:
+        return "standard"
+    return "lenient"
+
+
+def compose_structured_sentence(case_dict, req, accused=None):
+    """根据法官在结构化自由组合模式提交的参数，生成规范判词与等效严厉度。"""
+    penal = case_dict.get("penal") or {}
+    c = case_dict.get("case") or {}
+    fw = penal.get("framework_dict") or {"death_available": bool(penal.get("death_available", True))}
+    death_avail = bool(fw.get("death_available", penal.get("death_available", True)))
+    is_fatal = bool(c.get("fatal")) or c.get("harm_level") == "corpse" or c.get("crime_type") in ("murder", "terrorism", "lynching")
+
+    form = str(req.get("sentence_form") or "imprisonment").strip()
+    life = bool(req.get("sentence_life"))
+    try:
+        amount = int(float(req.get("sentence_amount") or 0))
+    except (TypeError, ValueError):
+        amount = 0
+    try:
+        extra_fine_m = max(0, min(120, int(float(req.get("extra_fine_months") or 0))))
+    except (TypeError, ValueError):
+        extra_fine_m = 0
+    death_method = str(req.get("death_method") or "斩决").strip()
+    if death_method not in ("斩决", "绞刑", "枪决"):
+        death_method = "斩决"
+
+    fine_m = penal.get("fine_monthly") or 0.0
+    unit = penal.get("unit") or "银两"
+    rate = penal.get("rate")
+
+    def _fmt_fine(months):
+        if fine_m and fine_m > 0:
+            return JS.format_money(fine_m * months, unit, rate)
+        return f"折合{months}个月薪资"
+
+    extra_flags = []
+    if form == "death":
+        sent = f"判处死刑（{death_method}）。"
+        sev = 95 if death_method == "斩决" else (93 if death_method == "绞刑" else 92)
+        if not death_avail or not is_fatal:
+            extra_flags.append("overreach_sentence")
+    elif form == "fine":
+        months = max(1, min(120, amount or 12))
+        sent = f"判处罚金{_fmt_fine(months)}。"
+        sev = max(10, min(72, int(round(10 + months * 0.52))))
+    elif form == "corporal":
+        n = max(10, min(150, amount or 50))
+        sent = f"判处鞭笞杖责{n}下。"
+        sev = max(12, min(76, int(round(12 + n * 0.42))))
+    elif form == "imprisonment":
+        if life:
+            sent = "判处终身监禁。"
+            sev = 82
+        else:
+            yrs = max(1, min(30, amount or 8))
+            sent = f"判处监禁{yrs}年。"
+            sev = max(22, min(78, int(round(20 + yrs * 2.1))))
+    elif form == "hard_labor":
+        if life:
+            sent = "判处终身苦役。"
+            sev = 84
+        else:
+            yrs = max(1, min(25, amount or 6))
+            sent = f"判处苦役{yrs}年。"
+            sev = max(26, min(80, int(round(24 + yrs * 2.35))))
+    elif form == "exile":
+        if life:
+            sent = "判处终身流放。"
+            sev = 80
+        else:
+            yrs = max(1, min(30, amount or 10))
+            sent = f"判处流放{yrs}年。"
+            sev = max(24, min(78, int(round(22 + yrs * 1.95))))
+    elif form == "customary_banish":
+        sent = "依宗族村社公议，判处放逐出籍。"
+        sev = 62
+    elif form == "slave_return":
+        sent = "交由主人或官府依奴律处置。"
+        sev = 55
+    else:
+        yrs = max(1, min(30, amount or 8))
+        sent = f"判处监禁{yrs}年。"
+        sev = max(22, min(78, int(round(20 + yrs * 2.1))))
+
+    if extra_fine_m > 0 and form != "fine":
+        sent = sent.rstrip("。") + f"，并处罚金{_fmt_fine(extra_fine_m)}。"
+        sev = min(98, sev + min(8, max(2, extra_fine_m // 6)))
+
+    if is_fatal and sev < 30:
+        extra_flags.append("undue_leniency")
+    return sent, int(sev), _severity_to_tier(sev), extra_flags
 
 
 def _clean_motive_text(case_dict):
@@ -1800,6 +1996,7 @@ def compile_case(case_dict, cfg=None):
         "tier_labels": {t: _TIER_ZH.get(t, t) for t in list(tiers) + ["acquitted", "unsolved"]},
         "sentencing": sentencing_menu,
         "sentencing_menu": sentencing_menu,
+        "sentencing_config": build_sentencing_config(case_dict),
         "reason_tags": reason_tags,
         "public_facts": {
             "scene_phys": ev.get("scene_phys") or "",
@@ -2946,6 +3143,9 @@ def _build_impact_facts(case_dict, state, outcome):
             "accused_name": outcome.get("accused_name") or "",
             "culprit_name": outcome.get("culprit_name") or "",
             "sentence": _clean_public_text(str(full_sent or "")),
+            "sentence_mode": outcome.get("sentence_mode") or "structured",
+            "sentence_deviation": outcome.get("sentence_deviation") or "",
+            "effective_severity": outcome.get("severity") or 0,
             "sentence_note": _clean_public_text(str(outcome.get("final_sentence_note") or "")),
             "reasons": list(outcome.get("verdict_reasons") or []),
             "riders": list(outcome.get("riders") or []),

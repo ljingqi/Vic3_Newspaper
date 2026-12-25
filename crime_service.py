@@ -366,8 +366,13 @@ def do_retry_line(jdir, folder, year, body, cfg=None):
 
 
 def do_verdict(jdir, folder, year, body, cfg=None):
+    _v_keys = (
+        "accused_id", "guilty", "tier", "step", "severity", "reasons", "riders",
+        "sentence_mode", "sentence_form", "sentence_amount", "sentence_life",
+        "death_method", "extra_fine_months", "custom_sentence", "custom_severity",
+    )
     verdict_payload = body.get("verdict") if isinstance(body.get("verdict"), dict) else {
-        k: body[k] for k in ("accused_id", "guilty", "tier", "step", "severity", "reasons", "riders") if k in body
+        k: body[k] for k in _v_keys if k in body
     }
     verdict_payload = {k: v for k, v in verdict_payload.items() if not str(k).startswith("_")}
 
