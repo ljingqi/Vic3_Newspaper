@@ -31,6 +31,7 @@
     prosecutor: "crimson",
     witness: "ochre",
     coroner: "indigo",
+    expert: "indigo",
     plaintiff: "brown",
     gentry: "violet",
     clerk: "gray",
@@ -42,6 +43,7 @@
     prosecutor: "控方幕友",
     witness: "证人",
     coroner: "仵作",
+    expert: "专业鉴验官",
     plaintiff: "苦主",
     gentry: "观审士绅",
     clerk: "刑房书办",
@@ -177,7 +179,16 @@
     assistantInput: "",
     arrestId: "",
     courtActionId: "t_question_defendant",
-    courtDraft: { target_id: "w0", evidence_id: "", topic: TOPICS_TRIAL[0], open_court: "公开", free_text: "" },
+    courtDraft: {
+      summon_target_id: "",
+      pressure_target_id: "",
+      present_target_id: "",
+      evidence_id: "",
+      ruling_mode: "exclude",
+      topic: TOPICS_TRIAL[0],
+      open_court: "公开",
+      free_text: "",
+    },
     verdictOpen: false,
     vDraft: { accused_id: "", guilty: true, tier: "standard", step: 0, reasons: ["依律常例"], riders: [] },
     vDraftTouched: false,
@@ -408,6 +419,17 @@
     };
     G.rightTab = "turns";
     G.assistantInput = "";
+    G.courtActionId = "t_question_defendant";
+    G.courtDraft = {
+      summon_target_id: "",
+      pressure_target_id: "",
+      present_target_id: "",
+      evidence_id: "",
+      ruling_mode: "exclude",
+      topic: TOPICS_TRIAL[0],
+      open_court: "公开",
+      free_text: "",
+    };
     G.lastTones = (draft && draft.last_tones) || {};
     if (forceNew) clearDraft(year, G.caseId);
 
@@ -741,41 +763,78 @@
   const renderReconDrawer = (act, r) => {
     const d = G.drawer;
     const tk = act.target_kind || "none";
+    const evList = r.evidence || [];
+    const susList = r.suspects || [];
+    const witList = r.witnesses || [];
     let targetHtml = "";
     const needSuspect = tk === "suspect" || tk === "suspect_evidence" || tk === "suspect_opt";
     if (needSuspect) {
-      const opts = (r.suspects || [])
-        .map((s) => '<option value="' + esc(s.id) + '"' + (d.target_id === s.id ? " selected" : "") + ">" + esc(s.name) + " · " + esc(s.job_zh || "") + "</option>")
+      if (tk !== "suspect_opt" && susList.length && !susList.some((s) => s.id === d.target_id)) {
+        d.target_id = susList[0].id;
+      }
+      const optHead = tk === "suspect_opt" ? '<option value="">（全案通查 / 不指定特定人）</option>' : "";
+      const opts = susList
+        .map((s) => {
+          const mark = act.id === "safe_ask_informant" && (s.surveilled || s.has_surveil_log) ? "（盯梢中）" : "";
+          return '<option value="' + esc(s.id) + '"' + (d.target_id === s.id ? " selected" : "") + ">" + esc(s.name) + " · " + esc(s.job_zh || "") + mark + "</option>";
+        })
         .join("");
       targetHtml =
         '<label class="cg-field"><span>讯问/行动对象（' + (tk === "suspect_opt" ? "可选" : "必选") + "）：</span>" +
-        '<select class="cg-select" data-cg-field="target_id"><option value="">（默认第一人）</option>' + opts + "</select></label>";
+        '<select class="cg-select" data-cg-field="target_id">' + optHead + opts + "</select></label>";
     } else if (tk === "witness") {
-      const opts = (r.witnesses || [])
-        .map((w) => '<option value="' + esc(w.id) + '"' + (d.target_id === w.id ? " selected" : "") + ">" + esc(w.name) + " · " + esc(w.role_zh || w.job_zh || "") + "</option>")
+      if (witList.length && !witList.some((w) => w.id === d.target_id)) {
+        d.target_id = witList[0].id;
+      }
+      const optHead = witList.length ? "" : '<option value="">（暂无证人）</option>';
+      const opts = witList
+        .map((w) => '<option value="' + esc(w.id) + '"' + (d.target_id === w.id ? " selected" : "") + ">" + esc(w.name) + " · " + esc(w.role_zh || w.job_zh || "") + (w.fear_label === "神色慌张" ? "（受惊）" : "") + "</option>")
         .join("");
       targetHtml =
-        '<label class="cg-field"><span>寻访证人：</span>' +
-        '<select class="cg-select" data-cg-field="target_id"><option value="">（请选择证人）</option>' + opts + "</select></label>";
+        '<label class="cg-field"><span>寻访证人（必选）：</span>' +
+        '<select class="cg-select" data-cg-field="target_id">' + optHead + opts + "</select></label>";
     }
 
-    const evList = r.evidence || [];
-    const evSelect = (field, label, optional) =>
-      '<label class="cg-field"><span>' + esc(label) + "：</span>" +
-      '<select class="cg-select" data-cg-field="' + esc(field) + '"><option value="">' + (optional ? "（由程序择优选取）" : "（请选择证物）") + "</option>" +
-      evList.map((e) => '<option value="' + esc(e.eid) + '"' + (d[field] === e.eid ? " selected" : "") + ">" + esc(e.label) + "</option>").join("") +
-      "</select></label>";
+    const evSelect = (field, label, optional) => {
+      if (!optional && evList.length && !evList.some((e) => e.eid === d[field])) {
+        d[field] = evList[0].eid;
+      }
+      const optHead = optional
+        ? '<option value="">（由程序择优选取）</option>'
+        : (evList.length ? "" : '<option value="">（暂无证物）</option>');
+      return (
+        '<label class="cg-field"><span>' + esc(label) + "：</span>" +
+        '<select class="cg-select" data-cg-field="' + esc(field) + '">' + optHead +
+        evList.map((e) => '<option value="' + esc(e.eid) + '"' + (d[field] === e.eid ? " selected" : "") + ">" + esc(e.label) + "</option>").join("") +
+        "</select></label>"
+      );
+    };
 
     let evHtml = "";
-    if (tk === "suspect_evidence") evHtml = evSelect("evidence_id", "对质证物（必选）", false);
-    else if (tk === "evidence_opt") evHtml = evSelect("evidence_id", "送检证物", true);
-    else if (tk === "two_evidence_opt") evHtml = evSelect("evidence_id", "第一件证物（必选）", false) + evSelect("evidence_id2", "第二件证物（必选）", false);
+    let sameEvWarn = false;
+    if (tk === "suspect_evidence") {
+      evHtml = evSelect("evidence_id", "对质证物（必选）", false);
+    } else if (tk === "evidence_opt") {
+      evHtml = evSelect("evidence_id", "送检证物", true);
+    } else if (tk === "two_evidence_opt") {
+      if (evList.length >= 2) {
+        if (!evList.some((e) => e.eid === d.evidence_id)) d.evidence_id = evList[0].eid;
+        if (!evList.some((e) => e.eid === d.evidence_id2) || d.evidence_id2 === d.evidence_id) {
+          const other = evList.find((e) => e.eid !== d.evidence_id);
+          if (other) d.evidence_id2 = other.eid;
+        }
+      }
+      sameEvWarn = Boolean(d.evidence_id && d.evidence_id2 && d.evidence_id === d.evidence_id2);
+      evHtml = evSelect("evidence_id", "第一件证物（必选）", false) + evSelect("evidence_id2", "第二件证物（必选）", false);
+    }
 
+    const usesTopic = Boolean(act.uses_topic || (Array.isArray(act.topics) && act.topics.length));
     const topics = Array.isArray(act.topics) && act.topics.length ? act.topics : TOPICS_RECON;
-    const topicHtml =
-      '<label class="cg-field"><span>问点话题：</span><select class="cg-select" data-cg-field="topic">' +
-      topics.map((t) => '<option value="' + esc(t) + '"' + (d.topic === t ? " selected" : "") + ">" + esc(t) + "</option>").join("") +
-      "</select></label>";
+    const topicHtml = usesTopic
+      ? '<label class="cg-field"><span>问点话题：</span><select class="cg-select" data-cg-field="topic">' +
+        topics.map((t) => '<option value="' + esc(t) + '"' + (d.topic === t ? " selected" : "") + ">" + esc(t) + "</option>").join("") +
+        "</select></label>"
+      : "";
 
     let tortureHtml = "";
     if (act.id === "torture" && Array.isArray(act.methods)) {
@@ -804,7 +863,8 @@
         "</div></div>";
     }
 
-    const toneHtml = act.kind === "dialogue" && act.id !== "torture"
+    const usesTone = Boolean(act.uses_tone);
+    const toneHtml = usesTone
       ? '<div class="cg-field"><span>问话语气：</span><div class="cg-tone-row">' +
         TONES.map(
           (t) =>
@@ -813,15 +873,26 @@
         "</div></div>"
       : "";
 
+    const usesFreeText = act.uses_free_text !== false;
+    const freeLabel = act.kind === "program"
+      ? "自由补充问话（选填，留空则直接程序办结，≤120 字，已写 " + String(d.free_text || "").length + " 字）："
+      : "自由补充问话（≤120 字，已写 " + String(d.free_text || "").length + " 字）：";
+    const freeHtml = usesFreeText
+      ? '<label class="cg-field"><span>' + freeLabel + "</span>" +
+        '<textarea class="cg-textarea" rows="2" maxlength="120" placeholder="可写下具体追问、威吓措辞或安抚话术……" data-cg-field="free_text">' + esc(d.free_text || "") + "</textarea></label>"
+      : "";
+
+    const gridInner = targetHtml + evHtml + topicHtml;
+    const runDisabled = G.busy || !act.enabled || sameEvWarn;
     return (
       '<div class="cg-drawer">' +
       '<div class="cg-drawer-head"><strong>' + esc(act.name) + ' 参数</strong><span class="cg-muted">AP ' + esc(act.cost_ap) + " · 经费 " + esc(act.cost_funds) + " · 手谕 " + esc(act.cost_mandate) + "</span></div>" +
-      '<div class="cg-drawer-grid">' + targetHtml + evHtml + (act.kind === "dialogue" && act.id !== "torture" ? topicHtml : "") + "</div>" +
+      (gridInner ? '<div class="cg-drawer-grid">' + gridInner + "</div>" : "") +
       tortureHtml +
       toneHtml +
-      '<label class="cg-field"><span>自由补充问话（≤120 字，已写 ' + String(d.free_text || "").length + ' 字）：</span>' +
-      '<textarea class="cg-textarea" rows="2" maxlength="120" placeholder="可写下具体追问、威吓措辞或安抚话术……" data-cg-field="free_text">' + esc(d.free_text || "") + "</textarea></label>" +
-      '<div class="cg-drawer-btns"><button type="button" class="cg-btn cg-btn-primary" data-cg-act="run-recon" ' + (G.busy || !act.enabled ? "disabled" : "") + ">执行行动并听取回应</button>" +
+      freeHtml +
+      (sameEvWarn ? '<div class="cg-lock-reason">请选择两件不同的证物后再印证合卷。</div>' : "") +
+      '<div class="cg-drawer-btns"><button type="button" class="cg-btn cg-btn-primary" data-cg-act="run-recon" ' + (runDisabled ? "disabled" : "") + ">" + (usesFreeText ? "执行行动并听取回应" : "执行行动") + "</button>" +
       '<button type="button" class="cg-btn cg-btn-sm" data-cg-act="close-drawer">取消</button></div>' +
       "</div>"
     );
@@ -853,13 +924,21 @@
 
     const actCardHtml = (a) => {
       const sel = G.courtActionId === a.id;
+      const isQuick = Boolean(a.quick_exec);
+      const isProg = Boolean(isQuick || a.extra_field === "open_court" || a.evidence_kind === "ruling" || a.uses_free_text === false);
+      const typeTag = '<span class="cg-tag">' + (isProg ? "程序" : "对话") + "</span>";
+      const btnArea = a.enabled
+        ? (isQuick
+            ? '<div class="cg-act-btns">' +
+              '<button type="button" class="cg-btn cg-btn-sm cg-btn-primary" data-cg-quick-court="' + esc(a.id) + '" ' + (G.busy ? "disabled" : "") + ">一键执行</button>" +
+              '<button type="button" class="cg-btn cg-btn-sm" data-cg-court-act="' + esc(a.id) + '" ' + (G.busy ? "disabled" : "") + ">" + (sel ? "已选中" : "查看说明") + "</button></div>"
+            : '<button type="button" class="cg-btn cg-btn-sm ' + (sel ? "cg-btn-primary" : "") + '" data-cg-court-act="' + esc(a.id) + '" ' + (G.busy ? "disabled" : "") + ">" + (sel ? "已选中（见下方执行栏）" : "选此行动") + "</button>")
+        : '<div class="cg-lock-reason">🔒 ' + esc(a.lock_reason || "暂不可用") + "</div>";
       return (
         '<div class="cg-t-act' + (!a.enabled ? " disabled" : "") + (sel ? " selected" : "") + '">' +
-        '<div class="cg-act-head"><strong>' + esc(a.name) + '</strong><span class="cg-tag">第 ' + esc(a.min_turn) + " 轮起</span></div>" +
+        '<div class="cg-act-head"><strong>' + esc(a.name) + '</strong><span class="cg-act-tags">' + typeTag + '<span class="cg-tag">第 ' + esc(a.min_turn) + " 轮起</span></span></div>" +
         '<p class="cg-act-desc">' + esc(a.desc) + "</p>" +
-        (a.enabled
-          ? '<button type="button" class="cg-btn cg-btn-sm ' + (sel ? "cg-btn-primary" : "") + '" data-cg-court-act="' + esc(a.id) + '" ' + (G.busy ? "disabled" : "") + ">" + (sel ? "已选中（见下方执行栏）" : "选此行动") + "</button>"
-          : '<div class="cg-lock-reason">🔒 ' + esc(a.lock_reason || "暂不可用") + "</div>") +
+        btnArea +
         (Object.prototype.hasOwnProperty.call(a, "power_reason") && a.power_reason
           ? '<div class="cg-power-note">法源：' + esc(a.power_reason) + "</div>"
           : "") +
@@ -867,40 +946,134 @@
       );
     };
 
-    const curAct = acts.find((a) => a.id === G.courtActionId) || normalActs.find((a) => a.enabled) || acts[0];
+    let curAct = acts.find((a) => a.id === G.courtActionId && a.enabled)
+      || normalActs.find((a) => a.enabled)
+      || acts.find((a) => a.enabled)
+      || acts[0];
+    if (curAct && G.courtActionId !== curAct.id) G.courtActionId = curAct.id;
+
     let execBarHtml = "";
     if (curAct) {
       const cd = G.courtDraft;
-      const evOpts = (c.evidence || [])
-        .map((e) => '<option value="' + esc(e.eid) + '"' + (cd.evidence_id === e.eid ? " selected" : "") + ">" + esc(e.label) + (e.presented ? "（已呈堂）" : "") + "</option>")
-        .join("");
-      const needEv = curAct.id === "t_present_evidence" || curAct.id === "t_cross_examine";
-      const topics = (c.topics_court && c.topics_court.length ? c.topics_court : TOPICS_TRIAL);
-      const openCourtSel = curAct.id === "t_open_court"
-        ? '<label class="cg-field"><span>审理方式：</span><select class="cg-select" data-cg-cfield="open_court">' +
+      const targetKind = curAct.target_kind || "none";
+      const evKind = curAct.evidence_kind || "none";
+      const extraField = curAct.extra_field || "";
+      const usesTopic = Boolean(curAct.uses_topic);
+      const usesFreeText = curAct.uses_free_text !== false;
+      const allEvs = c.evidence || [];
+      const evLabelOf = (e) => {
+        const flagsArr = [];
+        if (e.presented) flagsArr.push("已呈堂");
+        if (e.unlawful_ev) flagsArr.push("瑕疵");
+        if (e.ruled_excluded) flagsArr.push("已排除");
+        return e.label + (flagsArr.length ? "（" + flagsArr.join("·") + "）" : "");
+      };
+
+      let fieldsHtml = "";
+      if (targetKind === "pressure") {
+        const pTargets = Array.isArray(c.pressure_targets) ? c.pressure_targets : [];
+        if (pTargets.length && !pTargets.some((t) => t.id === cd.pressure_target_id)) {
+          cd.pressure_target_id = pTargets[0].id;
+        }
+        fieldsHtml +=
+          '<label class="cg-field"><span>震慑对象（必选）：</span><select class="cg-select" data-cg-cfield="pressure_target_id">' +
+          pTargets.map((t) => '<option value="' + esc(t.id) + '"' + (cd.pressure_target_id === t.id ? " selected" : "") + ">" + esc(t.label) + "</option>").join("") +
+          "</select></label>";
+      } else if (targetKind === "summon") {
+        const sTargets = Array.isArray(c.summon_targets) && c.summon_targets.length
+          ? c.summon_targets
+          : [{ id: "expert", label: "专业鉴验官到堂" }];
+        if (sTargets.length && !sTargets.some((t) => t.id === cd.summon_target_id)) {
+          cd.summon_target_id = sTargets[0].id;
+        }
+        fieldsHtml +=
+          '<label class="cg-field"><span>传唤对象：</span><select class="cg-select" data-cg-cfield="summon_target_id">' +
+          sTargets.map((st) => '<option value="' + esc(st.id) + '"' + (cd.summon_target_id === st.id ? " selected" : "") + ">" + esc(st.label) + "</option>").join("") +
+          "</select></label>";
+      } else if (targetKind === "present") {
+        const prTargets = Array.isArray(c.present_targets) ? c.present_targets : [];
+        if (prTargets.length && !prTargets.some((t) => t.id === cd.present_target_id)) {
+          cd.present_target_id = prTargets[0].id;
+        }
+        fieldsHtml +=
+          '<label class="cg-field"><span>指明对象：</span><select class="cg-select" data-cg-cfield="present_target_id">' +
+          prTargets.map((t) => '<option value="' + esc(t.id) + '"' + (cd.present_target_id === t.id ? " selected" : "") + ">" + esc(t.label) + "</option>").join("") +
+          "</select></label>";
+      }
+
+      if (evKind === "required") {
+        if (allEvs.length && !allEvs.some((e) => e.eid === cd.evidence_id)) {
+          const unp = allEvs.find((e) => !e.presented);
+          cd.evidence_id = (unp || allEvs[0]).eid;
+        }
+        fieldsHtml +=
+          '<label class="cg-field"><span>呈堂证物（必选）：</span><select class="cg-select" data-cg-cfield="evidence_id">' +
+          (allEvs.length
+            ? allEvs.map((e) => '<option value="' + esc(e.eid) + '"' + (cd.evidence_id === e.eid ? " selected" : "") + ">" + esc(evLabelOf(e)) + "</option>").join("")
+            : '<option value="">（尚无证物）</option>') +
+          "</select></label>";
+      } else if (evKind === "optional") {
+        fieldsHtml +=
+          '<label class="cg-field"><span>选用证物（可选）：</span><select class="cg-select" data-cg-cfield="evidence_id"><option value="">（由程序择优匹配）</option>' +
+          allEvs.map((e) => '<option value="' + esc(e.eid) + '"' + (cd.evidence_id === e.eid ? " selected" : "") + ">" + esc(evLabelOf(e)) + "</option>").join("") +
+          "</select></label>";
+      } else if (evKind === "ruling") {
+        if (allEvs.length && !allEvs.some((e) => e.eid === cd.evidence_id)) {
+          const flaw = allEvs.find((e) => e.unlawful_ev || e.ruled_excluded);
+          cd.evidence_id = (flaw || allEvs[0]).eid;
+        }
+        const rm = cd.ruling_mode === "admit" ? "admit" : "exclude";
+        cd.ruling_mode = rm;
+        fieldsHtml +=
+          '<label class="cg-field"><span>裁定证物（必选）：</span><select class="cg-select" data-cg-cfield="evidence_id">' +
+          (allEvs.length
+            ? allEvs.map((e) => '<option value="' + esc(e.eid) + '"' + (cd.evidence_id === e.eid ? " selected" : "") + ">" + esc(evLabelOf(e)) + "</option>").join("")
+            : '<option value="">（尚无证物）</option>') +
+          "</select></label>" +
+          '<label class="cg-field"><span>裁定结果：</span><select class="cg-select" data-cg-cfield="ruling_mode">' +
+          '<option value="admit"' + (rm === "admit" ? " selected" : "") + ">准予采信入卷</option>" +
+          '<option value="exclude"' + (rm === "exclude" ? " selected" : "") + ">当庭排除堂外</option>" +
+          "</select></label>";
+      }
+
+      if (extraField === "open_court") {
+        fieldsHtml +=
+          '<label class="cg-field"><span>审理方式：</span><select class="cg-select" data-cg-cfield="open_court">' +
           ["公开", "秘密"].map((m) => '<option value="' + m + '"' + (cd.open_court === m ? " selected" : "") + ">" + (m === "公开" ? "公开审理（允许街坊旁听）" : "秘密审理（闭门核证）") + "</option>").join("") +
-          "</select></label>"
+          "</select></label>";
+      }
+
+      if (usesTopic) {
+        const topics = (c.topics_court && c.topics_court.length ? c.topics_court : TOPICS_TRIAL);
+        fieldsHtml +=
+          '<label class="cg-field"><span>讯问方向：</span><select class="cg-select" data-cg-cfield="topic">' +
+          topics.map((t) => '<option value="' + esc(t) + '"' + (cd.topic === t ? " selected" : "") + ">" + esc(t) + "</option>").join("") +
+          "</select></label>";
+      }
+
+      let fixedTargetTag = "";
+      if (curAct.id === "t_question_defendant" || curAct.id === "t_induce" || curAct.id === "t_judge_burden_shift") {
+        if (c.arrested_name) fixedTargetTag = '<span class="cg-tag">对象：被告 · ' + esc(c.arrested_name) + "</span>";
+      } else if (curAct.id === "t_judge_gag_defense") {
+        const counsel = ((c.court_roster || {}).defense || {}).name || "刑名讼师";
+        fixedTargetTag = '<span class="cg-tag">对象：刑名讼师 · ' + esc(counsel) + "</span>";
+      }
+
+      const freeHtml = usesFreeText
+        ? '<label class="cg-field"><span>主审堂谕 / 补充指令（选填，≤120 字）：</span>' +
+          '<textarea class="cg-textarea" rows="2" maxlength="120" placeholder="写下你对被告、讼师或证人的当庭问话……" data-cg-cfield="free_text">' + esc(cd.free_text || "") + "</textarea></label>"
+        : "";
+
+      const descOnlyHtml = (!fieldsHtml && !freeHtml)
+        ? '<p class="cg-act-desc">' + esc(curAct.desc) + "</p>"
         : "";
 
       execBarHtml =
         '<div class="cg-drawer cg-court-exec">' +
-        '<div class="cg-drawer-head"><strong>本轮执行：' + esc(curAct.name) + '</strong><span class="cg-tag">第 ' + esc((c.turns_done || 0) + 1) + " 轮 / 上限 " + esc(c.max_turns) + "</span></div>" +
-        '<div class="cg-drawer-grid">' +
-        '<label class="cg-field"><span>讯问方向：</span><select class="cg-select" data-cg-cfield="topic">' +
-        topics.map((t) => '<option value="' + esc(t) + '"' + (cd.topic === t ? " selected" : "") + ">" + esc(t) + "</option>").join("") +
-        "</select></label>" +
-        (needEv ? '<label class="cg-field"><span>选用证物：</span><select class="cg-select" data-cg-cfield="evidence_id"><option value="">（自动择证）</option>' + evOpts + "</select></label>" : "") +
-        (curAct.id === "t_summon_witness"
-          ? '<label class="cg-field"><span>传唤对象：</span><select class="cg-select" data-cg-cfield="target_id">' +
-            (Array.isArray(c.summon_targets) && c.summon_targets.length
-              ? c.summon_targets.map((st) => '<option value="' + esc(st.id) + '"' + (cd.target_id === st.id ? " selected" : "") + ">" + esc(st.label) + "</option>").join("")
-              : '<option value="w0">第一证人</option><option value="expert">专业鉴验官到堂</option>') +
-            "</select></label>"
-          : "") +
-        openCourtSel +
-        "</div>" +
-        '<label class="cg-field"><span>主审堂谕 / 补充指令（≤120 字）：</span>' +
-        '<textarea class="cg-textarea" rows="2" maxlength="120" placeholder="写下你对被告、讼师或证人的当庭问话……" data-cg-cfield="free_text">' + esc(cd.free_text || "") + "</textarea></label>" +
+        '<div class="cg-drawer-head"><strong>本轮执行：' + esc(curAct.name) + '</strong><span class="cg-act-tags">' + fixedTargetTag + '<span class="cg-tag">第 ' + esc((c.turns_done || 0) + 1) + " 轮 / 上限 " + esc(c.max_turns) + "</span></span></div>" +
+        (fieldsHtml ? '<div class="cg-drawer-grid">' + fieldsHtml + "</div>" : "") +
+        freeHtml +
+        descOnlyHtml +
         '<div class="cg-drawer-btns"><button type="button" class="cg-btn cg-btn-primary" data-cg-act="run-trial" ' + (G.busy || !curAct.enabled ? "disabled" : "") + ">击鼓升堂 · 执行本轮</button></div>" +
         "</div>";
     }
@@ -1247,7 +1420,7 @@
         closeModal();
         return;
       }
-      const btn = target.closest("[data-cg-act], [data-cg-move], [data-cg-drawer], [data-cg-quick-act], [data-cg-torture-method], [data-cg-rtab], [data-cg-ast-mode], [data-cg-tone], [data-cg-court-act], [data-cg-retry], [data-cg-tab]");
+      const btn = target.closest("[data-cg-act], [data-cg-move], [data-cg-drawer], [data-cg-quick-act], [data-cg-quick-court], [data-cg-torture-method], [data-cg-rtab], [data-cg-ast-mode], [data-cg-tone], [data-cg-court-act], [data-cg-retry], [data-cg-tab]");
       if (!btn || btn.disabled) return;
       handleModalClick(btn);
     });
@@ -1288,6 +1461,7 @@
     const moveId = btn.getAttribute("data-cg-move");
     const drawerId = btn.getAttribute("data-cg-drawer");
     const quickActId = btn.getAttribute("data-cg-quick-act");
+    const quickCourtId = btn.getAttribute("data-cg-quick-court");
     const tMethod = btn.getAttribute("data-cg-torture-method");
     const rTab = btn.getAttribute("data-cg-rtab");
     const astMode = btn.getAttribute("data-cg-ast-mode");
@@ -1311,6 +1485,14 @@
         "/api/crime/step",
         { action_id: quickActId, topic: "行踪", tone: "官腔", free_text: "" },
         { skeleton: true, busyMsg: "正在快速执行查办……", okMsg: "" }
+      );
+      return;
+    }
+    if (quickCourtId) {
+      runMutation(
+        "/api/crime/trial_step",
+        { action_id: quickCourtId },
+        { skeleton: false, busyMsg: "堂上正在办理……", okMsg: "" }
       );
       return;
     }
@@ -1346,16 +1528,45 @@
         const room = (G.sess.recon.rooms || []).find((rm) => rm.room_id === G.activeRoomId);
         const spec = room && (room.actions || []).find((a) => a.id === drawerId);
         const tk = (spec && spec.target_kind) || "none";
+        const susArr = G.sess.recon.suspects || [];
+        const witArr = G.sess.recon.witnesses || [];
+        const evArr = G.sess.recon.evidence || [];
         if (tk === "suspect" || tk === "suspect_evidence") {
-          const list = (G.sess.recon.suspects || []).map((s) => s.id);
-          if (list.indexOf(G.drawer.target_id) < 0) G.drawer.target_id = list[0] || "";
+          const ids = susArr.map((s) => s.id);
+          if (drawerId === "safe_ask_informant") {
+            const sur = susArr.find((s) => s.surveilled || s.has_surveil_log);
+            if (sur) G.drawer.target_id = sur.id;
+          } else if (drawerId === "emg_plea_break") {
+            const br = susArr.find((s) => Number(s.contra || 0) >= 1 && (s.open_label === "松动" || s.open_label === "畅所欲言"));
+            if (br) G.drawer.target_id = br.id;
+          } else if (drawerId === "emg_alibi_spot_check") {
+            const hintEv = evArr.find((e) => (e.tag === "alibi_hint" || e.tag === "alibi_lead") && e.subject_id);
+            if (hintEv) G.drawer.target_id = hintEv.subject_id;
+          }
+          if (ids.indexOf(G.drawer.target_id) < 0) G.drawer.target_id = ids[0] || "";
+        } else if (tk === "suspect_opt") {
+          G.drawer.target_id = "";
         } else if (tk === "witness") {
-          const list = (G.sess.recon.witnesses || []).map((w) => w.id);
-          if (list.indexOf(G.drawer.target_id) < 0) G.drawer.target_id = list[0] || "";
+          const ids = witArr.map((w) => w.id);
+          if (drawerId === "emg_safe_escort") {
+            const scared = witArr.find((w) => w.fear_label === "神色慌张");
+            if (scared) G.drawer.target_id = scared.id;
+          }
+          if (ids.indexOf(G.drawer.target_id) < 0) G.drawer.target_id = ids[0] || "";
+        }
+        if (tk === "suspect_evidence" && evArr.length && !evArr.some((e) => e.eid === G.drawer.evidence_id)) {
+          G.drawer.evidence_id = evArr[0].eid;
+        }
+        if (tk === "two_evidence_opt" && evArr.length >= 2) {
+          if (!evArr.some((e) => e.eid === G.drawer.evidence_id)) G.drawer.evidence_id = evArr[0].eid;
+          if (!evArr.some((e) => e.eid === G.drawer.evidence_id2) || G.drawer.evidence_id2 === G.drawer.evidence_id) {
+            const other = evArr.find((e) => e.eid !== G.drawer.evidence_id);
+            if (other) G.drawer.evidence_id2 = other.eid;
+          }
         }
         if (!G.drawer.topic) G.drawer.topic = "行踪";
-        if (G.lastTones[drawerId] && TONES.indexOf(G.lastTones[drawerId]) >= 0) G.drawer.tone = G.lastTones[drawerId];
-        if (spec && spec.kind !== "dialogue") G.drawer.tone = "官腔";
+        if (spec && spec.uses_tone && G.lastTones[drawerId] && TONES.indexOf(G.lastTones[drawerId]) >= 0) G.drawer.tone = G.lastTones[drawerId];
+        else if (spec && !spec.uses_tone) G.drawer.tone = "官腔";
       }
       renderModal();
       return;
@@ -1434,22 +1645,36 @@
       }
       case "run-recon": {
         const d = G.drawer;
-        const payload = {
-          action_id: G.drawerActionId,
-          free_text: (d.free_text || "").slice(0, 120),
-          topic: d.topic || "行踪",
-          tone: d.tone || "试探",
-        };
-        if (d.target_id) payload.target_id = d.target_id;
-        if (d.evidence_id) payload.evidence_id = d.evidence_id;
-        if (d.evidence_id2) payload.evidence_id2 = d.evidence_id2;
+        const room = (G.sess.recon.rooms || []).find((rm) => rm.room_id === G.activeRoomId);
+        const spec = room && (room.actions || []).find((a) => a.id === G.drawerActionId);
+        const tk = (spec && spec.target_kind) || "none";
+        const usesTopic = Boolean(spec && (spec.uses_topic || (Array.isArray(spec.topics) && spec.topics.length)));
+        const usesTone = Boolean(spec && spec.uses_tone);
+        const usesFreeText = !spec || spec.uses_free_text !== false;
+        const payload = { action_id: G.drawerActionId };
+        if (tk === "suspect" || tk === "suspect_evidence" || tk === "suspect_opt" || tk === "witness") {
+          if (d.target_id) payload.target_id = d.target_id;
+        }
+        if (tk === "suspect_evidence" || tk === "evidence_opt" || tk === "two_evidence_opt") {
+          if (d.evidence_id) payload.evidence_id = d.evidence_id;
+        }
+        if (tk === "two_evidence_opt" && d.evidence_id2) payload.evidence_id2 = d.evidence_id2;
+        if (usesTopic) payload.topic = d.topic || "行踪";
+        if (usesTone) {
+          payload.tone = d.tone || "试探";
+          G.lastTones[payload.action_id] = payload.tone;
+        }
+        if (usesFreeText && d.free_text) payload.free_text = d.free_text.slice(0, 120);
         if (G.drawerActionId === "torture" && d.torture_method) payload.torture_method = d.torture_method;
-        G.lastTones[payload.action_id] = payload.tone;
         G.rightTab = "turns";
         runMutation("/api/crime/step", payload, {
           skeleton: true,
           busyMsg: "发问已递出，正在等候对方回应……",
           okMsg: "",
+          onOk: () => {
+            G.drawer.free_text = "";
+            writeDraft();
+          },
         });
         break;
       }
@@ -1476,19 +1701,30 @@
         break;
       }
       case "run-trial": {
+        const c = (G.sess && G.sess.court) || {};
+        const curAct = (c.actions || []).find((a) => a.id === G.courtActionId);
         const cd = G.courtDraft;
-        const payload = {
-          action_id: G.courtActionId,
-          topic: cd.topic,
-          free_text: (cd.free_text || "").slice(0, 120),
-        };
-        if (cd.evidence_id) payload.evidence_id = cd.evidence_id;
-        if (cd.target_id) payload.target_id = cd.target_id;
-        if (G.courtActionId === "t_open_court") payload.open_court = cd.open_court || "公开";
+        const payload = { action_id: G.courtActionId };
+        const targetKind = (curAct && curAct.target_kind) || "none";
+        const evKind = (curAct && curAct.evidence_kind) || "none";
+        const extraField = (curAct && curAct.extra_field) || "";
+        const usesTopic = Boolean(curAct && curAct.uses_topic);
+        const usesFreeText = !curAct || curAct.uses_free_text !== false;
+        if (targetKind === "pressure" && cd.pressure_target_id) payload.target_id = cd.pressure_target_id;
+        else if (targetKind === "summon" && cd.summon_target_id) payload.target_id = cd.summon_target_id;
+        else if (targetKind === "present" && cd.present_target_id) payload.target_id = cd.present_target_id;
+        if (evKind !== "none" && cd.evidence_id) payload.evidence_id = cd.evidence_id;
+        if (evKind === "ruling") payload.mode = cd.ruling_mode === "admit" ? "admit" : "exclude";
+        if (extraField === "open_court") payload.open_court = cd.open_court || "公开";
+        if (usesTopic && cd.topic) payload.topic = cd.topic;
+        if (usesFreeText && cd.free_text) payload.free_text = cd.free_text.slice(0, 120);
         runMutation("/api/crime/trial_step", payload, {
-          skeleton: true,
+          skeleton: !curAct || !curAct.quick_exec,
           busyMsg: "堂上正在应答，法庭记录即将落笔……",
           okMsg: "",
+          onOk: () => {
+            G.courtDraft.free_text = "";
+          },
         });
         break;
       }
