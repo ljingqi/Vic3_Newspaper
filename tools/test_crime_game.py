@@ -78,6 +78,8 @@ class FakeLLM:
                 "商帮与地方团体各自盘算此事对往后生意与规矩的影响，巡警与衙门之间的权责边界又被重新提起。这一纸判词落到州县的土壤里，像一块石头压进池塘，涟漪一圈圈推到远处，许久才慢慢平复下来。往后同行签契约、雇脚夫都多了几分谨慎，更愿意把字据与保人写得周全些，免得一旦发生纠葛，公堂之上各执一词。",
             ]
             return json.dumps({"impact_text": "\n\n".join(paras)}, ensure_ascii=False)
+        if sys_txt == CL.ASSISTANT_SYSTEM:
+            return json.dumps({"reply": "大人可先前往街巷茶肆核实口供里的具名证人，再到证物库房印证合卷。"}, ensure_ascii=False)
         raise AssertionError("未预期的 LLM system prompt: " + sys_txt[:50])
 
 
@@ -150,7 +152,8 @@ def run_all():
     culprit = CT.find_culprit(case0)
     innocent = next(s for s in case0["people"]["suspects"] if not s.get("is_culprit"))
     st = CR.init_recon_state(case0, lc0, cfg_base)
-    check(len(st["rooms"] if "rooms" in st else CR.public_recon_state(st, case0, lc0, cfg_base)["rooms"]) == 8, "侦察初始 8 个房间")
+    init_rooms = CR.public_recon_state(st, case0, lc0, cfg_base)["rooms"]
+    check(len(init_rooms) >= 5, f"侦察按案型动态装配场所（本案 {len(init_rooms)} 处）")
     st, _ = CT.init_court_state(st, case0, lc0, culprit["id"], cfg_base)
     check(not CT.verdict_status(st, cfg_base)["can_verdict"], "开庭初始未满落槌轮次不可宣判")
     st_lib = copy.deepcopy(lc0)
@@ -494,6 +497,170 @@ def run_all():
     _html_tr = HV.md_to_html(_md_tr)
     check("<br>**问（办案官）**" not in _html_tr and "<br><strong>问（办案官）</strong>" in _html_tr and "<br><strong>答（巡防营书吏）</strong>" in _html_tr,
           "第3轮：md_to_html 将笔录问答渲染为逐行 <br> 分行")
+
+    # 第4轮回归：三态伤害动态装配、实名证人闭环、真推理印证合卷、5档刑讯与真情报、0AP师爷、动态专家
+    def _clone_case(crime_type, variant, harm_level, subtype=None):
+        cc = copy.deepcopy(case0)
+        cc["case"]["crime_type"] = crime_type
+        cc["case"]["variant"] = variant
+        cc["case"]["subtype"] = subtype
+        cc["case"]["has_corpse"] = harm_level == "corpse"
+        cc["case"]["has_bodily_harm"] = harm_level != "none"
+        cc["case"]["harm_level"] = harm_level
+        cc["case"]["fatal"] = harm_level == "corpse"
+        cc["case"]["nonviolent"] = harm_level == "none"
+        return cc
+
+    c_murder = _clone_case("murder", "homicide", "corpse")
+    c_assault = _clone_case("assault", "scene_trace", "injury")
+    c_forgery = _clone_case("forgery", "document", "none")
+    c_smuggle = _clone_case("smuggling", "port_trade", "none")
+    c_theft = _clone_case("theft", "scene_trace", "none")
+    c_ransom = _clone_case("kidnapping", "ransom", "none")
+    c_arson = _clone_case("arson", "scene_trace", "none")
+
+    r_murder = CR.resolve_active_room_ids(c_murder, lc0, cfg_base)
+    r_assault = CR.resolve_active_room_ids(c_assault, lc0, cfg_base)
+    r_forgery = CR.resolve_active_room_ids(c_forgery, lc0, cfg_base)
+    r_smuggle = CR.resolve_active_room_ids(c_smuggle, lc0, cfg_base)
+    r_theft = CR.resolve_active_room_ids(c_theft, lc0, cfg_base)
+    r_ransom = CR.resolve_active_room_ids(c_ransom, lc0, cfg_base)
+    r_arson = CR.resolve_active_room_ids(c_arson, lc0, cfg_base)
+
+    check("room_coroner" in r_murder and "room_infirmary" not in r_murder, "第4轮：命案装配仵作房且不含官医验伤所")
+    check("room_infirmary" in r_assault and "room_coroner" not in r_assault, "第4轮：活体伤案装配官医验伤所且不含仵作房")
+    for label, rids, want in (
+        ("伪造文书", r_forgery, "room_chancery"),
+        ("走私", r_smuggle, "room_customs"),
+        ("盗窃", r_theft, "room_pawnshop"),
+        ("绑架", r_ransom, "room_ransom_ops"),
+        ("纵火", r_arson, "room_fire_bureau"),
+    ):
+        check("room_coroner" not in rids and "room_infirmary" not in rids and want in rids,
+              f"第4轮：{label}案无验尸/验伤房且装配 {want}")
+
+    st_f = CR.init_recon_state(c_forgery, lc0, cfg_base)
+    _, mv_bad = CR.move_room(st_f, "room_coroner", c_forgery, lc0, cfg_base)
+    _, act_bad = CR.step_recon(st_f, {"action_id": "coroner_autopsy"}, c_forgery, lc0, cfg_base)
+    check((not mv_bad["ok"]) and (not act_bad["ok"]), "第4轮：非伤案强行进验尸房或验尸被服务端硬拦截")
+
+    # 实名证人双向对齐
+    st_w = CR.init_recon_state(c_murder, lc0, cfg_base)
+    wit_names = {w["name"] for w in st_w["witnesses"]}
+    cul_m = CT.find_culprit(c_murder)
+    for sx in c_murder["people"]["suspects"]:
+        tr_x = st_w["suspects_state"][sx["id"]]["_truth"]
+        check(tr_x["alibi_witness_name"] in wit_names and tr_x["alibi_witness_name"] in tr_x["slots"][0]["claim_text"],
+              f"第4轮：嫌疑人 {sx['name']} 口供绑定真实具名证人")
+    lie_w = next(w for w in st_w["witnesses"] if w.get("refutes_culprit_sid") == cul_m["id"])
+    st_w, r_lw = CR.step_recon(st_w, {"action_id": "tea_witness_talk", "target_id": lie_w["id"]}, c_murder, lc0, cfg_base)
+    check(r_lw["ok"] and any(e["tag"] == "timeline_conflict" and e["subject_id"] == cul_m["id"] for e in st_w["evidence_list"]),
+          "第4轮：寻访反驳证人直接产出指向真凶的 timeline_conflict")
+
+    # 真推理证物印证合卷
+    st_c = CR.init_recon_state(c_murder, lc0, cfg_base)
+    st_c["ap"] = 12
+    inn_m = next(s for s in c_murder["people"]["suspects"] if s["id"] != cul_m["id"])
+    st_c, r_oq = CR.step_recon(st_c, {"action_id": "cell_question", "target_id": inn_m["id"], "topic": "行踪"}, c_murder, lc0, cfg_base)
+    e_oral_inn = r_oq["eids_gained"][0]
+    w_inn = next(w for w in st_c["witnesses"] if w.get("clears_sid") == inn_m["id"])
+    st_c, r_wi = CR.step_recon(st_c, {"action_id": "tea_witness_talk", "target_id": w_inn["id"]}, c_murder, lc0, cfg_base)
+    e_wit_inn = r_wi["eids_gained"][0]
+    e_dummy = CR._new_evidence(st_c, "means", "不相干杂记", "一段不相干的街市记录", 1, subject_id="", tag="scene_trace")
+    ap_before_bad = st_c["ap"]
+    st_c, r_bad_comb = CR.step_recon(st_c, {"action_id": "ev_lab_chain", "evidence_id": e_oral_inn, "evidence_id2": e_dummy["eid"]}, c_murder, lc0, cfg_base)
+    check(r_bad_comb["ok"] and r_bad_comb["ap_cost"] == 0 and st_c["ap"] == ap_before_bad and not r_bad_comb["eids_gained"],
+          "第4轮：不相干证物组合退还 AP 且不产假合卷")
+    st_c, r_ok_alibi = CR.step_recon(st_c, {"action_id": "ev_lab_chain", "evidence_id": e_oral_inn, "evidence_id2": e_wit_inn}, c_murder, lc0, cfg_base)
+    check(r_ok_alibi["ok"] and st_c["suspects_state"][inn_m["id"]]["alibi_verified"],
+          "第4轮：清白口供与具名证人合卷直接排除嫌疑")
+    st_c, r_oc = CR.step_recon(st_c, {"action_id": "cell_question", "target_id": cul_m["id"], "topic": "行踪"}, c_murder, lc0, cfg_base)
+    e_oral_cul = r_oc["eids_gained"][0]
+    st_c, r_ref = CR.step_recon(st_c, {"action_id": "tea_witness_talk", "target_id": lie_w["id"]}, c_murder, lc0, cfg_base)
+    e_ref_cul = r_ref["eids_gained"][0]
+    st_c, r_ok_con = CR.step_recon(st_c, {"action_id": "ev_lab_chain", "evidence_id": e_oral_cul, "evidence_id2": e_ref_cul}, c_murder, lc0, cfg_base)
+    check(r_ok_con["ok"] and st_c["suspects_state"][cul_m["id"]]["contra"] >= 1 and any(e["tag"] == "contradiction_chain" for e in st_c["evidence_list"]),
+          "第4轮：真凶口供与反驳证物合成 3 级戳谎矛盾卷")
+
+    # 5档刑讯逼供与真情报 + 威胁家人(秘密警察) + 无痕暗审不封顶84
+    lc_nosec = copy.deepcopy(lc0)
+    lc_nosec["internal_law"] = "law_no_home_affairs"
+    lc_nosec["active_laws"] = [x for x in (lc_nosec.get("active_laws") or []) if x not in CR.DEFAULT_SECRET_POLICE_LAWS] + ["law_guaranteed_liberties"]
+    lc_sec = copy.deepcopy(lc0)
+    lc_sec["internal_law"] = "law_secret_police"
+    lc_sec["active_laws"] = list(set((lc_sec.get("active_laws") or []) + ["law_secret_police"]))
+
+    st_t1 = CR.init_recon_state(c_murder, lc_nosec, cfg_base)
+    st_t1["funds"], st_t1["mandate"] = 80, 80
+    _, r_fam_no = CR.step_recon(st_t1, {"action_id": "torture", "target_id": cul_m["id"], "torture_method": "threaten_family"}, c_murder, lc_nosec, cfg_base)
+    check(not r_fam_no["ok"], "第4轮：非秘密警察法下「威胁家人」被拒")
+    st_t1, r_trl = CR.step_recon(st_t1, {"action_id": "torture", "target_id": cul_m["id"], "torture_method": "traceless"}, c_murder, lc_nosec, cfg_base)
+    check(r_trl["ok"] and st_t1["funds"] < 80 and st_t1["mandate"] < 80 and st_t1["torture_marks_count"] == 0,
+          "第4轮：保障自由法下无痕暗审可用且扣除经费与手谕、零外伤")
+    check(st_t1["torture_stash_lead_sid"] == cul_m["id"], "第4轮：无痕逼供真凶产出藏匿点线索并解锁起赃")
+    st_t1, r_raid = CR.step_recon(st_t1, {"action_id": "emg_raid_confessed_stash"}, c_murder, lc_nosec, cfg_base)
+    check(r_raid["ok"] and any(e["tag"] == "confessed_stash" and e["lawful"] and e["strength"] == 3 for e in st_t1["evidence_list"]),
+          "第4轮：顺供起赃获得合法 3 级硬物证")
+
+    st_t2 = CR.init_recon_state(c_murder, lc_sec, cfg_base)
+    st_t2["funds"], st_t2["mandate"] = 80, 80
+    st_t2, r_fam_ok = CR.step_recon(st_t2, {"action_id": "torture", "target_id": inn_m["id"], "torture_method": "threaten_family"}, c_murder, lc_sec, cfg_base)
+    check(r_fam_ok["ok"] and any(e["tag"] == "alibi_lead" and e["subject_id"] == inn_m["id"] for e in st_t2["evidence_list"]),
+          "第4轮：秘密警察法下「威胁家人」解锁并撬出清白人具名证人情报")
+
+    # 仅无痕暗审撬线索 + 公堂纯合法铁证定罪 → 不触发 84 分封顶
+    st_sc = CR.init_recon_state(c_murder, lc_sec, cfg_base)
+    st_sc["funds"], st_sc["mandate"] = 80, 80
+    st_sc, _ = CR.step_recon(st_sc, {"action_id": "torture", "target_id": cul_m["id"], "torture_method": "traceless"}, c_murder, lc_sec, cfg_base)
+    for i, ax in enumerate(["time", "means", "motive"]):
+        CR._new_evidence(st_sc, ax, f"合法铁证{i}", f"独立起获第{i}件物证", 3, subject_id=cul_m["id"], tag="tool_binding", lawful=True, reliability=94)
+    st_sc, _ = CT.init_court_state(st_sc, c_murder, lc_sec, cul_m["id"], cfg_base)
+    for e_i in [e for e in st_sc["evidence_list"] if e.get("tag") == "tool_binding"]:
+        st_sc, _ = CT.step_trial(st_sc, {"action_id": "t_present_evidence", "evidence_id": e_i["eid"]}, c_murder, lc_sec, cfg_base)
+    while st_sc["court"]["turns_done"] < CT.early_verdict_turn(st_sc["court"], cfg_base):
+        st_sc, _ = CT.step_trial(st_sc, {"action_id": "t_cross_examine"}, c_murder, lc_sec, cfg_base)
+    rs_m = CG._reference_sentence_for(c_murder, cul_m)
+    _, out_trl = CT.adjudicate_session(st_sc, c_murder, lc_sec, {"accused_id": cul_m["id"], "guilty": True, "tier": rs_m["tier"], "reasons": ["证据确凿", "依律常例"]}, cfg_base)
+    check("torture_used" not in out_trl["evaluation"]["flags"] and out_trl["evaluation"]["score"] > 84,
+          f"第4轮：无痕暗审+合法定罪不触发 84 分封顶（实得 {out_trl['evaluation']['score']} 分）")
+
+    # 科技房间 & 公堂动态专家传唤
+    lc_tech = copy.deepcopy(lc0)
+    lc_tech["tech_keys"] = list(set((lc_tech.get("tech_keys") or []) + ["electric_telegraph", "banking", "camera"]))
+    r_tech = CR.resolve_active_room_ids(c_forgery, lc_tech, cfg_base)
+    check("room_telegraph_bank" in r_tech, "第4轮：电报/银行科技动态挂载电报房与汇兑票号")
+    st_fg = CR.init_recon_state(c_forgery, lc_tech, cfg_base)
+    st_fg, _ = CT.init_court_state(st_fg, c_forgery, lc_tech, cul_m["id"], cfg_base)
+    cp_fg = CT.public_court_state(st_fg, c_forgery, lc_tech, cfg_base)
+    check(all("仵作" not in t["label"] for t in cp_fg["summon_targets"]) and any("笔帖式" in t["label"] for t in cp_fg["summon_targets"]),
+          "第4轮：伪造文书案公堂传唤动态专家（无仵作到堂）")
+
+    # 0 AP 贴身师爷接口 + 零真值泄露
+    tmp2 = tempfile.mkdtemp(prefix="cg_v4_ast_")
+    try:
+        base2 = os.path.join(tmp2, folder)
+        os.makedirs(os.path.join(base2, "data"), exist_ok=True)
+        with open(os.path.join(base2, "data", "crime_case_1852.json"), "w", encoding="utf-8") as f:
+            json.dump({"version": 2, "year": 1852, "player": snap.get("player"), "country_id": snap.get("country_id"), "cases": [c_forgery]}, f, ensure_ascii=False)
+        llm2 = FakeLLM()
+        cfg2 = dict(cfg_base, journal_dir=tmp2)
+        with mock.patch("journal.call_deepseek", side_effect=llm2), mock.patch("journal.log"), mock.patch("journal._log_prompt"):
+            _, s_a = CS.session_start(tmp2, folder, 1852, {"folder": folder, "year": 1852, "case_id": c_forgery["case_id"]}, cfg=cfg2)
+            sp2 = s_a["session"]
+            ap0, funds0, mand0, aseq0 = sp2["recon"]["ap"], sp2["recon"]["funds"], sp2["recon"]["mandate"], sp2["recon"]["action_seq"]
+            for qmode in ("suspects", "next_step", "combine"):
+                c_q, r_q = CS.do_assistant(tmp2, folder, 1852, _mbody(sp2, {"mode": qmode, "_rid": "ast-" + qmode}), cfg=cfg2)
+                check(c_q == 200 and r_q["ok"] and r_q["llm_mode"] == "program", f"第4轮：师爷快捷 {qmode} 0 API 秒回")
+                sp2 = r_q["session"]
+            c_f, r_f = CS.do_assistant(tmp2, folder, 1852, _mbody(sp2, {"mode": "ask", "question": "下一步先查哪个证人？", "_rid": "ast-ask"}), cfg=cfg2)
+            sp2 = r_f["session"]
+            check(c_f == 200 and r_f["ok"] and r_f["llm_mode"] == "llm", "第4轮：师爷自由提问调用 LLM")
+            check(sp2["recon"]["ap"] == ap0 and sp2["recon"]["funds"] == funds0 and sp2["recon"]["mandate"] == mand0 and sp2["recon"]["action_seq"] == aseq0,
+                  "第4轮：师爷全部提问 0 AP / 0 经费 / 0 手谕 / 不推进 action_seq")
+            ast_prompt = json.dumps(llm2.calls[-1], ensure_ascii=False)
+            check("is_culprit" not in ast_prompt and "_truth" not in ast_prompt, "第4轮：师爷 LLM 上下文零真值泄露")
+    finally:
+        shutil.rmtree(tmp2, ignore_errors=True)
 
     check((_fsize(JLOG), _fsize(PLOG)) == SIZES0, "全程真实 journal.log 与 prompts.log 零字节增长")
     return all(ok for ok, _ in CHECKS)

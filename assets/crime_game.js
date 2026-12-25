@@ -769,7 +769,7 @@
     let evHtml = "";
     if (tk === "suspect_evidence") evHtml = evSelect("evidence_id", "对质证物（必选）", false);
     else if (tk === "evidence_opt") evHtml = evSelect("evidence_id", "送检证物", true);
-    else if (tk === "two_evidence_opt") evHtml = evSelect("evidence_id", "第一件证物", true) + evSelect("evidence_id2", "第二件证物", true);
+    else if (tk === "two_evidence_opt") evHtml = evSelect("evidence_id", "第一件证物（必选）", false) + evSelect("evidence_id2", "第二件证物（必选）", false);
 
     const topics = Array.isArray(act.topics) && act.topics.length ? act.topics : TOPICS_RECON;
     const topicHtml =
