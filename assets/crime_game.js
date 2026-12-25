@@ -172,7 +172,9 @@
     replayTitle: "",
     activeRoomId: "room_scene",
     drawerActionId: null,
-    drawer: { target_id: "", evidence_id: "", evidence_id2: "", topic: "", tone: "试探", free_text: "" },
+    drawer: { target_id: "", evidence_id: "", evidence_id2: "", topic: "", tone: "试探", torture_method: "", free_text: "" },
+    rightTab: "turns",
+    assistantInput: "",
     arrestId: "",
     courtActionId: "t_question_defendant",
     courtDraft: { target_id: "w0", evidence_id: "", topic: TOPICS_TRIAL[0], open_court: "公开", free_text: "" },
@@ -401,8 +403,11 @@
       evidence_id2: "",
       topic: "",
       tone: "试探",
+      torture_method: "",
       free_text: (draft && draft.draft_free_text) || "",
     };
+    G.rightTab = "turns";
+    G.assistantInput = "";
     G.lastTones = (draft && draft.last_tones) || {};
     if (forceNew) clearDraft(year, G.caseId);
 
@@ -559,10 +564,11 @@
         const isCur = curRoom && rm.room_id === curRoom.room_id;
         const cls = "cg-room-tab" + (isCur ? " active" : "") + (rm.locked ? " locked" : "");
         const dis = rm.locked || G.busy ? "disabled" : "";
+        const emgBadge = rm.new_emergent_count > 0 ? ' <span class="cg-emg-dot">✨' + esc(rm.new_emergent_count) + "</span>" : "";
         return (
           '<button type="button" class="' + cls + '" data-cg-move="' + esc(rm.room_id) + '" ' + dis + ">" +
           '<span class="cg-room-ico">' + esc(rm.icon || "房") + "</span>" +
-          '<span class="cg-room-txt"><strong>' + esc(rm.name) + "</strong>" +
+          '<span class="cg-room-txt"><strong>' + esc(rm.name) + emgBadge + "</strong>" +
           "<small>" + (rm.locked ? "灰锁 · " + esc(rm.lock_reason || "条件未满足") : esc(rm.subtitle || "")) + "</small></span>" +
           "</button>"
         );
@@ -571,34 +577,41 @@
 
     let mainHtml = "";
     if (curRoom) {
-      const cards = (curRoom.actions || [])
-        .filter((a) => a.visible !== false)
-        .slice(0, 4)
+      const visibleActs = (curRoom.actions || []).filter((a) => a.visible !== false);
+      const cards = visibleActs
         .map((a) => {
           const open = G.drawerActionId === a.id;
-          const cls = "cg-act-card" + (!a.enabled ? " disabled" : "") + (open ? " open" : "");
+          const isEmg = a.visibility === "emergent";
+          const cls = "cg-act-card" + (!a.enabled ? " disabled" : "") + (open ? " open" : "") + (isEmg ? " cg-act-emergent" : "");
           const pills =
             '<span class="cg-pill">AP ' + esc(a.cost_ap) + "</span>" +
             (a.cost_funds ? '<span class="cg-pill">经费 ' + esc(a.cost_funds) + "</span>" : "") +
             (a.cost_mandate ? '<span class="cg-pill">手谕 ' + esc(a.cost_mandate) + "</span>" : "");
+          const badgeHtml = a.badge
+            ? '<span class="cg-tag ' + (isEmg ? "cg-badge-emergent" : "cg-badge-meta") + '">' + esc(isEmg ? "✨ " + a.badge : a.badge) + "</span>"
+            : "";
+          const canQuick = a.enabled && (a.target_kind || "none") === "none" && a.id !== "torture";
+          const btnHtml = a.enabled
+            ? '<div class="cg-act-btns">' +
+              (canQuick ? '<button type="button" class="cg-btn cg-btn-sm cg-btn-primary" data-cg-quick-act="' + esc(a.id) + '" ' + (G.busy ? "disabled" : "") + ">一键执行</button>" : "") +
+              '<button type="button" class="cg-btn cg-btn-sm ' + (canQuick || open ? "" : "cg-btn-primary") + '" data-cg-drawer="' + esc(a.id) + '" ' + (G.busy ? "disabled" : "") + ">" +
+              (open ? "收起参数" : (canQuick ? "附问话" : "设定行动")) + "</button></div>"
+            : '<div class="cg-lock-reason">🔒 ' + esc(a.lock_reason || "条件未满足") + "</div>";
           return (
             '<div class="' + cls + '">' +
-            '<div class="cg-act-head"><strong>' + esc(a.name) + '</strong><span class="cg-tag">' + esc(a.kind === "program" ? "程序" : "对话") + "</span></div>" +
+            '<div class="cg-act-head"><strong>' + esc(a.name) + '</strong><span class="cg-act-tags">' + badgeHtml + '<span class="cg-tag">' + esc(a.kind === "program" ? "程序" : "对话") + "</span></span></div>" +
             '<p class="cg-act-desc">' + esc(a.desc) + "</p>" +
             '<div class="cg-act-meta">' + pills + '<span class="cg-unlock">' + esc(a.unlock_label || "") + "</span></div>" +
-            (a.enabled
-              ? '<button type="button" class="cg-btn cg-btn-sm ' + (open ? "" : "cg-btn-primary") + '" data-cg-drawer="' + esc(a.id) + '" ' + (G.busy ? "disabled" : "") + ">" +
-                (open ? "收起参数" : "设定行动") + "</button>"
-              : '<div class="cg-lock-reason">🔒 ' + esc(a.lock_reason || "条件未满足") + "</div>") +
+            btnHtml +
             "</div>"
           );
         })
         .join("");
 
-      mainHtml += '<div class="cg-panel"><h4 class="cg-h4">' + esc(curRoom.name) + " · 可采行动（2×2）</h4>" +
+      mainHtml += '<div class="cg-panel"><h4 class="cg-h4">' + esc(curRoom.name) + " · 可采行动（" + visibleActs.length + " 项）</h4>" +
         '<div class="cg-act-grid">' + cards + "</div>";
 
-      const selAct = (curRoom.actions || []).find((a) => a.id === G.drawerActionId);
+      const selAct = visibleActs.find((a) => a.id === G.drawerActionId);
       if (selAct) mainHtml += renderReconDrawer(selAct, r);
       mainHtml += "</div>";
     }
@@ -660,6 +673,34 @@
       )
       .join("");
 
+    const astTurns = r.assistant_turns || [];
+    const astHtml = astTurns.length
+      ? astTurns
+          .map(
+            (at) =>
+              '<div class="cg-turn-card cg-ast-card">' +
+              '<div class="cg-turn-head"><span class="cg-turn-no">' + esc(at.mode_label || "师爷参谋") + "</span>" +
+              (at.ts ? '<span class="cg-muted">' + esc(String(at.ts).slice(11)) + "</span>" : "") + "</div>" +
+              (at.question ? '<div class="cg-player-said">问：' + esc(at.question) + "</div>" : "") +
+              '<div class="cg-ast-reply">' + esc(at.reply || "").replace(/\n/g, "<br>") + "</div></div>"
+          )
+          .join("")
+      : '<p class="cg-muted">我是你的贴身刑名师爷，向我问话<b>不消耗行动点</b>。可点上方三个快捷按钮秒得分析，或在下方自由提问。</p>';
+
+    const rightSideHtml = G.rightTab === "assistant"
+      ? '<div class="cg-ast-quick">' +
+        '<button type="button" class="cg-btn cg-btn-sm" data-cg-ast-mode="suspects" ' + (G.busy ? "disabled" : "") + ">理一理嫌疑人</button>" +
+        '<button type="button" class="cg-btn cg-btn-sm" data-cg-ast-mode="next_step" ' + (G.busy ? "disabled" : "") + ">下一步查啥</button>" +
+        '<button type="button" class="cg-btn cg-btn-sm" data-cg-ast-mode="combine" ' + (G.busy ? "disabled" : "") + ">证物组合提示</button>" +
+        "</div>" +
+        '<div class="cg-turns-list cg-chat-stream" data-cg-stream="assistant" data-turn-count="' + astTurns.length + '">' +
+        astHtml + (G.pendingSkeleton ? skeletonHtml("师爷正在翻阅公开卷宗思考……") : "") + "</div>" +
+        '<div class="cg-ast-input-bar">' +
+        '<textarea class="cg-textarea" rows="2" maxlength="160" placeholder="向师爷自由提问（0 AP，如：谁的不在场最有疑问？）" data-cg-afield="question">' + esc(G.assistantInput || "") + "</textarea>" +
+        '<button type="button" class="cg-btn cg-btn-sm cg-btn-primary" data-cg-act="ast-send" ' + (G.busy ? "disabled" : "") + ">请教师爷（0 AP）</button></div>"
+      : '<div class="cg-turns-list cg-chat-stream" data-cg-stream="recon" data-turn-count="' + turns.length + '">' +
+        (transcriptHtml || '<p class="cg-muted">尚未开问，先在中间选择一处行动。</p>') + skeletonTail + "</div>";
+
     return (
       '<div class="cg-brief-box">' +
       '<div class="cg-brief-main">' + esc(summary.public_brief || "") + "</div>" + briefRows +
@@ -671,10 +712,12 @@
       barHtml("地方动荡", r.unrest, 100, "cg-fill-unrest") +
       "</div>" +
       '<div class="cg-recon-layout">' +
-      '<aside class="cg-room-nav"><div class="cg-nav-title">八处地点（换房 0 AP）</div>' + navHtml + "</aside>" +
+      '<aside class="cg-room-nav"><div class="cg-nav-title">本案场所（' + rooms.length + " 处 · 换房 0 AP）</div>" + navHtml + "</aside>" +
       '<div class="cg-recon-main">' + mainHtml +
       '<div class="cg-side-strip">' +
-      '<div class="cg-side-box"><h4>证物袋（' + evidence.length + "）</h4>" + evHtml + "</div>" +
+      '<div class="cg-side-box"><div class="cg-box-head"><h4>证物袋（' + evidence.length + "）</h4>" +
+      (evidence.length >= 2 ? '<button type="button" class="cg-btn cg-btn-sm" data-cg-act="goto-combine" ' + (G.busy ? "disabled" : "") + ">证物印证合卷</button>" : "") +
+      "</div>" + evHtml + "</div>" +
       '<div class="cg-side-box"><h4>在押与涉案人</h4>' + susHtml + "</div>" +
       '<div class="cg-side-box cg-arrest-box"><h4>缉拿开庭</h4>' +
       '<p class="cg-muted">缉拿后将结束侦察，进入公堂审理。若线索不足也可存疑收束。</p>' +
@@ -684,10 +727,13 @@
       '<button type="button" class="cg-btn-link" data-cg-act="unsolved-direct" ' + (G.busy ? "disabled" : "") + ">直接以悬案收束归档（无需过堂）</button>" +
       (moves.length ? '<p class="cg-muted cg-moves-note">已换房 ' + moves.length + " 次</p>" : "") +
       "</div></div></div>" +
-      '<aside class="cg-panel cg-chat-side"><div class="cg-chat-head"><h4>侦讯会话（' + turns.length + " 段）</h4>" +
-      '<button type="button" class="cg-btn cg-btn-sm" data-cg-act="scroll-chat-bottom">回到最新</button></div>' +
-      '<div class="cg-turns-list cg-chat-stream" data-cg-stream="recon" data-turn-count="' + turns.length + '">' +
-      (transcriptHtml || '<p class="cg-muted">尚未开问，先在中间选择一处行动。</p>') + skeletonTail + "</div></aside>" +
+      '<aside class="cg-panel cg-chat-side"><div class="cg-chat-head">' +
+      '<div class="cg-side-tabs">' +
+      '<button type="button" class="cg-side-tab' + (G.rightTab !== "assistant" ? " active" : "") + '" data-cg-rtab="turns">侦讯笔录（' + turns.length + "）</button>" +
+      '<button type="button" class="cg-side-tab' + (G.rightTab === "assistant" ? " active" : "") + '" data-cg-rtab="assistant">💬 问师爷（0 AP）</button>' +
+      "</div>" +
+      '<button type="button" class="cg-btn cg-btn-sm" data-cg-act="scroll-chat-bottom">最新</button></div>' +
+      rightSideHtml + "</aside>" +
       "</div>"
     );
   };
@@ -731,7 +777,34 @@
       topics.map((t) => '<option value="' + esc(t) + '"' + (d.topic === t ? " selected" : "") + ">" + esc(t) + "</option>").join("") +
       "</select></label>";
 
-    const toneHtml = act.kind === "dialogue"
+    let tortureHtml = "";
+    if (act.id === "torture" && Array.isArray(act.methods)) {
+      const firstOk = act.methods.find((m) => m.enabled);
+      if (!d.torture_method || !act.methods.some((m) => m.id === d.torture_method && m.enabled)) {
+        d.torture_method = firstOk ? firstOk.id : (act.methods[0] && act.methods[0].id) || "";
+      }
+      tortureHtml =
+        '<div class="cg-field"><span>选择逼供方式（每次必撬出至少一条可核查真情报）：</span>' +
+        '<div class="cg-torture-grid">' +
+        act.methods
+          .map((m) => {
+            const sel = d.torture_method === m.id;
+            const markTag = m.leaves_marks ? '<span class="cg-tag cg-tag-warn">留外伤</span>' : '<span class="cg-tag cg-tag-ok">无外伤</span>';
+            const secTag = m.secret_only ? '<span class="cg-tag cg-badge-meta">秘密警察</span>' : "";
+            const costStr = (m.funds ? "经费" + m.funds + " " : "") + (m.mandate ? "手谕" + m.mandate + " " : "") + "动荡+" + m.unrest;
+            return (
+              '<button type="button" class="cg-tmethod-btn' + (sel ? " active" : "") + (!m.enabled ? " disabled" : "") + '" data-cg-torture-method="' + esc(m.id) + '" ' + (!m.enabled ? "disabled" : "") + ">" +
+              '<div class="cg-tmethod-top"><strong>' + esc(m.name) + "</strong><span>" + secTag + markTag + "</span></div>" +
+              '<div class="cg-tmethod-desc">' + esc(m.desc) + "</div>" +
+              '<div class="cg-tmethod-meta">' + esc(costStr) + (m.enabled ? "" : " · 🔒 " + esc(m.lock_reason || "未解锁")) + "</div>" +
+              "</button>"
+            );
+          })
+          .join("") +
+        "</div></div>";
+    }
+
+    const toneHtml = act.kind === "dialogue" && act.id !== "torture"
       ? '<div class="cg-field"><span>问话语气：</span><div class="cg-tone-row">' +
         TONES.map(
           (t) =>
@@ -743,7 +816,8 @@
     return (
       '<div class="cg-drawer">' +
       '<div class="cg-drawer-head"><strong>' + esc(act.name) + ' 参数</strong><span class="cg-muted">AP ' + esc(act.cost_ap) + " · 经费 " + esc(act.cost_funds) + " · 手谕 " + esc(act.cost_mandate) + "</span></div>" +
-      '<div class="cg-drawer-grid">' + targetHtml + evHtml + (act.kind === "dialogue" ? topicHtml : "") + "</div>" +
+      '<div class="cg-drawer-grid">' + targetHtml + evHtml + (act.kind === "dialogue" && act.id !== "torture" ? topicHtml : "") + "</div>" +
+      tortureHtml +
       toneHtml +
       '<label class="cg-field"><span>自由补充问话（≤120 字，已写 ' + String(d.free_text || "").length + ' 字）：</span>' +
       '<textarea class="cg-textarea" rows="2" maxlength="120" placeholder="可写下具体追问、威吓措辞或安抚话术……" data-cg-field="free_text">' + esc(d.free_text || "") + "</textarea></label>" +
@@ -817,7 +891,11 @@
         "</select></label>" +
         (needEv ? '<label class="cg-field"><span>选用证物：</span><select class="cg-select" data-cg-cfield="evidence_id"><option value="">（自动择证）</option>' + evOpts + "</select></label>" : "") +
         (curAct.id === "t_summon_witness"
-          ? '<label class="cg-field"><span>传唤对象：</span><select class="cg-select" data-cg-cfield="target_id"><option value="w0">第一证人</option><option value="w1">第二证人</option><option value="coroner">仵作到堂</option></select></label>'
+          ? '<label class="cg-field"><span>传唤对象：</span><select class="cg-select" data-cg-cfield="target_id">' +
+            (Array.isArray(c.summon_targets) && c.summon_targets.length
+              ? c.summon_targets.map((st) => '<option value="' + esc(st.id) + '"' + (cd.target_id === st.id ? " selected" : "") + ">" + esc(st.label) + "</option>").join("")
+              : '<option value="w0">第一证人</option><option value="expert">专业鉴验官到堂</option>') +
+            "</select></label>"
           : "") +
         openCourtSel +
         "</div>" +
@@ -1169,7 +1247,7 @@
         closeModal();
         return;
       }
-      const btn = target.closest("[data-cg-act], [data-cg-move], [data-cg-drawer], [data-cg-tone], [data-cg-court-act], [data-cg-retry], [data-cg-tab]");
+      const btn = target.closest("[data-cg-act], [data-cg-move], [data-cg-drawer], [data-cg-quick-act], [data-cg-torture-method], [data-cg-rtab], [data-cg-ast-mode], [data-cg-tone], [data-cg-court-act], [data-cg-retry], [data-cg-tab]");
       if (!btn || btn.disabled) return;
       handleModalClick(btn);
     });
@@ -1186,6 +1264,8 @@
         writeDraft();
       } else if (el.getAttribute("data-cg-cfield") === "free_text") {
         G.courtDraft.free_text = el.value.slice(0, 120);
+      } else if (el.getAttribute("data-cg-afield") === "question") {
+        G.assistantInput = el.value.slice(0, 160);
       }
     });
     document.body.appendChild(ov);
@@ -1207,10 +1287,42 @@
     const act = btn.getAttribute("data-cg-act");
     const moveId = btn.getAttribute("data-cg-move");
     const drawerId = btn.getAttribute("data-cg-drawer");
+    const quickActId = btn.getAttribute("data-cg-quick-act");
+    const tMethod = btn.getAttribute("data-cg-torture-method");
+    const rTab = btn.getAttribute("data-cg-rtab");
+    const astMode = btn.getAttribute("data-cg-ast-mode");
     const tone = btn.getAttribute("data-cg-tone");
     const courtAct = btn.getAttribute("data-cg-court-act");
     const retrySeq = btn.getAttribute("data-cg-retry");
     const tab = btn.getAttribute("data-cg-tab");
+
+    if (rTab) {
+      G.rightTab = rTab;
+      renderModal();
+      return;
+    }
+    if (tMethod) {
+      G.drawer.torture_method = tMethod;
+      renderModal();
+      return;
+    }
+    if (quickActId) {
+      runMutation(
+        "/api/crime/step",
+        { action_id: quickActId, topic: "行踪", tone: "官腔", free_text: "" },
+        { skeleton: true, busyMsg: "正在快速执行查办……", okMsg: "" }
+      );
+      return;
+    }
+    if (astMode) {
+      G.rightTab = "assistant";
+      runMutation(
+        "/api/crime/assistant",
+        { mode: astMode },
+        { skeleton: false, busyMsg: "师爷正在梳理公开卷宗……", okMsg: "师爷已作答（未消耗行动点）。" }
+      );
+      return;
+    }
 
     if (moveId) {
       if (G.busy || moveId === (G.sess && G.sess.recon && G.sess.recon.room_id)) {
@@ -1294,6 +1406,32 @@
         G.drawerActionId = null;
         renderModal();
         break;
+      case "ast-send": {
+        const q = String(G.assistantInput || "").trim();
+        if (!q) {
+          G.statusMsg = "请先写下想向师爷请教的问题。";
+          G.statusType = "warn";
+          renderModal();
+          break;
+        }
+        G.rightTab = "assistant";
+        runMutation(
+          "/api/crime/assistant",
+          { mode: "ask", question: q },
+          { skeleton: true, busyMsg: "师爷正在思忖对策（0 AP）……", okMsg: "师爷已作答（未消耗行动点）。", onOk: () => { G.assistantInput = ""; renderModalIfOpen(); } }
+        );
+        break;
+      }
+      case "goto-combine": {
+        G.activeRoomId = "room_evidence";
+        G.drawerActionId = "ev_lab_chain";
+        if (G.sess && G.sess.recon && G.sess.recon.room_id !== "room_evidence") {
+          runMutation("/api/crime/move", { room_id: "room_evidence" }, { okMsg: "已赴证物库房，请选择两件证物印证合卷（拼错退 AP）。" });
+        } else {
+          renderModal();
+        }
+        break;
+      }
       case "run-recon": {
         const d = G.drawer;
         const payload = {
@@ -1305,7 +1443,9 @@
         if (d.target_id) payload.target_id = d.target_id;
         if (d.evidence_id) payload.evidence_id = d.evidence_id;
         if (d.evidence_id2) payload.evidence_id2 = d.evidence_id2;
+        if (G.drawerActionId === "torture" && d.torture_method) payload.torture_method = d.torture_method;
         G.lastTones[payload.action_id] = payload.tone;
+        G.rightTab = "turns";
         runMutation("/api/crime/step", payload, {
           skeleton: true,
           busyMsg: "发问已递出，正在等候对方回应……",
@@ -1512,7 +1652,7 @@
       '<span class="cg-entry-title">⚖ 本年卷宗 · 互动侦审与法庭笔录（' + esc(year) + " 年）</span>" +
       '<span class="cg-entry-badge">' + (G.protocolOk ? "本地服务已就绪" : "需启动本地服务游玩") + "</span>" +
       "</div>" +
-      '<p class="cg-entry-desc">第一幕八房走访讯问（法医、班房嫌疑人、暗桩密探等）；第二幕公堂多角色过堂与法官强权；第三幕落槌揭晓真相与评分，一键生成「侦讯笔录 · 法庭记录 · 案件影响」三节增刊。游玩请保持 <code>启动审案游戏.bat</code> 窗口开启。</p>' +
+      '<p class="cg-entry-desc">第一幕多场所动态侦讯（随案型、伤害分级、时代科技与现行法律动态装配，附 0 AP 贴身师爷与证物印证合卷）；第二幕公堂多角色过堂与法官强权；第三幕落槌揭晓真相与评分，一键生成「侦讯笔录 · 法庭记录 · 案件影响」三节增刊。游玩请保持 <code>启动审案游戏.bat</code> 窗口开启。</p>' +
       (isStaleYear ? '<div class="cg-status cg-status-warn">提示：检测到本地内嵌数据含旧版卷宗年份 ' + esc(year) + "。</div>" : "") +
       rowsHtml +
       selHtml;
