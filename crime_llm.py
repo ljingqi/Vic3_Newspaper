@@ -229,7 +229,7 @@ def build_trial_messages(res, state=None, case_dict=None, cfg=None):
     cast = _trial_cast(res)
     role_label_map = {
         "defendant": "被告", "defense": "被告方刑名讼师", "prosecutor": "控方刑名幕友",
-        "witness": "堂下证人", "coroner": "仵作", "plaintiff": "苦主原告",
+        "witness": "堂下证人", "coroner": "仵作", "expert": "专业鉴验官", "plaintiff": "苦主原告",
         "gentry": "观审士绅", "clerk": "堂上刑房书办",
     }
     cb = res.get("court_brief") or {}

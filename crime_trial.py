@@ -32,32 +32,46 @@ PLAINTIFF_BY_TYPE = {
 
 TRIAL_SPECS = [
     {"id": "t_question_defendant", "name": "讯问被告", "min_turn": 0,
+     "uses_topic": True, "uses_free_text": True, "target_kind": "none", "evidence_kind": "none", "extra_field": "", "quick_exec": False,
      "desc": "就具体话题追问被告公堂口供，答出细节供后续质证。"},
     {"id": "t_present_evidence", "name": "出示证据并指明对象", "min_turn": 0,
+     "uses_topic": False, "uses_free_text": True, "target_kind": "present", "evidence_kind": "required", "extra_field": "", "quick_exec": False,
      "desc": "将一件证物呈堂核验；若与对方供词冲突将动摇其防线。"},
     {"id": "t_cross_examine", "name": "交叉质询戳矛盾", "min_turn": 1,
+     "uses_topic": False, "uses_free_text": True, "target_kind": "none", "evidence_kind": "optional", "extra_field": "", "quick_exec": False,
      "desc": "拿证物或已录供词当堂质询对方，命中破绽则大幅压下辩方声势。"},
     {"id": "t_summon_witness", "name": "传唤证人或仵作", "min_turn": 0,
+     "uses_topic": False, "uses_free_text": True, "target_kind": "summon", "evidence_kind": "none", "extra_field": "", "quick_exec": False,
      "desc": "传证人到堂具结作证，或传仵作就检验格目作专业背书。"},
     {"id": "t_pressure", "name": "当庭震慑施压", "min_turn": 1,
+     "uses_topic": False, "uses_free_text": True, "target_kind": "pressure", "evidence_kind": "none", "extra_field": "", "quick_exec": False,
      "desc": "拍案喝令从实招来；对被告可逼出供述，对证人易致胆怯翻供。"},
     {"id": "t_induce", "name": "宽言诱导与许诺", "min_turn": 1,
+     "uses_topic": True, "uses_free_text": True, "target_kind": "none", "evidence_kind": "none", "extra_field": "", "quick_exec": False,
      "desc": "温言许诺从宽，诱使知情人说出隐情；若判重刑需顾及堂前承诺。"},
     {"id": "t_objection_rule", "name": "裁定证据取舍", "min_turn": 0,
+     "uses_topic": False, "uses_free_text": False, "target_kind": "none", "evidence_kind": "ruling", "extra_field": "", "quick_exec": False,
      "desc": "对存在程序瑕疵的证据当庭裁定采信或排除，彰显主审裁量。"},
     {"id": "t_recess_check", "name": "休庭核验补正", "min_turn": 0,
+     "uses_topic": False, "uses_free_text": False, "target_kind": "none", "evidence_kind": "none", "extra_field": "", "quick_exec": True,
      "desc": "休堂半刻核验疑点：可为强搜物证补画押，也可复核辩方反证真伪。"},
     {"id": "t_gentry_sound", "name": "垂询士绅安抚苦主", "min_turn": 0,
+     "uses_topic": False, "uses_free_text": False, "target_kind": "none", "evidence_kind": "none", "extra_field": "", "quick_exec": True,
      "desc": "听取观审士绅顾虑并安抚苦主，理顺堂上秩序与地方观感。"},
     {"id": "t_open_court", "name": "公开或秘密审理", "min_turn": 0,
+     "uses_topic": False, "uses_free_text": False, "target_kind": "none", "evidence_kind": "none", "extra_field": "open_court", "quick_exec": False,
      "desc": "开庭头三轮可定公开审理或秘密过堂，定下全堂风气。"},
     {"id": "t_judge_gag_defense", "name": "拍案禁言讼师（终止辩护）", "min_turn": 0, "judge_power": "gag",
+     "uses_topic": False, "uses_free_text": True, "target_kind": "none", "evidence_kind": "none", "extra_field": "", "quick_exec": False,
      "desc": "依现行法律赋予主审之威权强行打断讼师狡辩，直压其辩护声势。"},
     {"id": "t_judge_bench_admit", "name": "法官强采瑕疵供证", "min_turn": 0, "judge_power": "bench_admit",
+     "uses_topic": False, "uses_free_text": True, "target_kind": "none", "evidence_kind": "none", "extra_field": "", "quick_exec": False,
      "desc": "当堂拍板强行采信有程序瑕疵的供词物证，全数计入堂上证明力。"},
     {"id": "t_judge_burden_shift", "name": "责令被告自证清白", "min_turn": 0, "judge_power": "burden_shift",
+     "uses_topic": False, "uses_free_text": True, "target_kind": "none", "evidence_kind": "none", "extra_field": "", "quick_exec": False,
      "desc": "倒置举证之责，勒令被告自辩无罪；若其举不出铁证则堂上直接向检方倾斜。"},
     {"id": "t_extend_court", "name": "延审核查（加开堂次）", "min_turn": 0,
+     "uses_topic": False, "uses_free_text": False, "target_kind": "none", "evidence_kind": "none", "extra_field": "", "quick_exec": True,
      "desc": "案情未明时延长堂期补查，每案限延一次。"},
 ]
 
@@ -285,43 +299,67 @@ def public_court_state(state, case_dict, law_context, cfg=None):
     else:
         sentencing = {tk: {"label": _TIER_ZH.get(tk, tk), "steps": []} for tk in _tiers}
 
+    import crime_rooms as CR
+    expert_prof = expert_profile_for_case(case_dict, law_context)
+    is_corpse = CR.case_harm_level(case_dict) == "corpse"
     actions = []
     for spec in TRIAL_SPECS:
         av = trial_action_availability(spec, state, case_dict, law_context, cfg)
-        item = {k: spec[k] for k in ("id", "name", "desc", "min_turn") if k in spec}
+        item = {k: spec[k] for k in (
+            "id", "name", "desc", "min_turn",
+            "uses_topic", "uses_free_text", "target_kind", "evidence_kind", "extra_field", "quick_exec",
+        ) if k in spec}
+        if spec["id"] == "t_summon_witness" and not is_corpse:
+            item["name"] = f"传唤证人或{expert_prof['role_zh']}"
+            item["desc"] = f"传证人到堂具结作证，或传{expert_prof['role_zh']}（{expert_prof['name']}）就专业勘验作背书。"
         item.update(av)
         if spec.get("judge_power"):
             item["power_reason"] = power[spec["judge_power"]][1]
         actions.append(item)
 
+    excluded_set = set(court.get("excluded_eids") or [])
     by_eid = {e["eid"]: e for e in state.get("evidence_list") or []}
     presented = []
     for eid in court.get("presented_eids") or []:
         e = by_eid.get(eid)
         if e:
-            pe = dict(__import__("crime_rooms").public_evidence(e))
-            pe["ruled_excluded"] = eid in set(court.get("excluded_eids") or []) and not e.get("admitted_override")
+            pe = dict(CR.public_evidence(e))
+            pe["ruled_excluded"] = eid in excluded_set and not e.get("admitted_override")
             pe["unlawful_ev"] = not e.get("lawful")
             presented.append(pe)
     presented_set = set(court.get("presented_eids") or [])
     evidence_all = []
-    import crime_rooms as CR
     for e in state.get("evidence_list") or []:
         pe = CR.public_evidence(e)
         pe["presented"] = e["eid"] in presented_set
+        pe["ruled_excluded"] = e["eid"] in excluded_set and not e.get("admitted_override")
+        pe["unlawful_ev"] = not e.get("lawful")
         evidence_all.append(pe)
 
     defendant_stmts = []
     if accused and state.get("arrest_id") in (state.get("suspects_state") or {}):
         defendant_stmts = [CR.public_statement(s) for s in state["suspects_state"][state["arrest_id"]].get("statements") or []][-8:]
 
-    expert_prof = expert_profile_for_case(case_dict, law_context)
     summon_targets = [
         {"id": w.get("id") or f"w{i}",
          "label": f"{w.get('name') or '证人'}（{CR.short_role_zh(w, default='街坊')}）"}
         for i, w in enumerate(state.get("witnesses") or [])
     ]
     summon_targets.append({"id": "expert", "label": expert_prof["court_label"]})
+
+    pressure_targets = []
+    present_targets = []
+    def_name = court.get("defendant_name") or (accused or {}).get("name") or ""
+    if accused and sid and sid != "unsolved":
+        pressure_targets.append({"id": sid, "label": f"被告 · {def_name}（施压逼供，证明力≥35有望松口）"})
+        present_targets.append({"id": sid, "label": f"被告 · {def_name}"})
+    present_targets.append({"id": "defense", "label": f"刑名讼师 · {court.get('counsel_name') or '讼师'}"})
+    for i, w in enumerate(state.get("witnesses") or []):
+        wid = w.get("id") or f"w{i}"
+        wname = w.get("name") or "证人"
+        wrole = CR.short_role_zh(w, default="街坊")
+        pressure_targets.append({"id": wid, "label": f"证人 · {wname}（{wrole} · 慎用，易致翻供）"})
+        present_targets.append({"id": wid, "label": f"证人 · {wname}（{wrole}）"})
 
     return {
         "phase": state.get("phase") or "trial",
@@ -334,6 +372,8 @@ def public_court_state(state, case_dict, law_context, cfg=None):
         "arrest_id": state.get("arrest_id") or "",
         "arrested_name": court.get("defendant_name") or "",
         "summon_targets": summon_targets,
+        "pressure_targets": pressure_targets,
+        "present_targets": present_targets,
         "expert_profile": {"name": expert_prof["name"], "role_zh": expert_prof["role_zh"], "court_label": expert_prof["court_label"]},
         "court_roster": {
             "defendant": {"name": court.get("defendant_name") or "", "role_zh": CR.short_role_zh(accused or {"role_zh": court.get("defendant_role_zh")}, name=court.get("defendant_name"), default="在押被告"), "color": "ink"},
@@ -405,6 +445,17 @@ def trial_action_availability(spec, state, case_dict, law_context, cfg=None):
     elif aid == "t_present_evidence":
         if not state.get("evidence_list"):
             ok, why = False, "尚无证物可呈堂"
+    elif aid == "t_objection_rule":
+        if not state.get("evidence_list"):
+            ok, why = False, "尚无证物可裁定"
+    if ok:
+        accused_id = state.get("arrest_id") or ""
+        has_defendant = bool(accused_id and accused_id != "unsolved" and find_suspect(case_dict, accused_id))
+        if not has_defendant:
+            if aid in ("t_question_defendant", "t_induce", "t_judge_burden_shift"):
+                ok, why = False, "本庭为悬案审理，无在押被告"
+            elif aid == "t_pressure" and not (state.get("witnesses") or []):
+                ok, why = False, "堂下无在押被告与可施压证人"
     return {"visible": True, "enabled": ok, "lock_reason": why}
 
 
@@ -530,30 +581,55 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
         eid = ev["eid"]
         if eid not in c["presented_eids"]:
             c["presented_eids"].append(eid)
-        target = str(req.get("target_id") or arrest_id or "defendant")
+        target = str(req.get("target_id") or arrest_id or "defendant").strip()
         c["presented_pairs"].append({"eid": eid, "target_id": target})
         eids_used = [eid]
-        player_said = f"呈上证物「{ev['label']}」，请被告当堂验看。"
-        if free_text:
-            player_said += free_text
         hit = (ev.get("tag") in CR.CONFRONT_CONFLICT_TAGS or (ev.get("tag") == "torture_confession" and ev.get("subject_id") == arrest_id)) \
             and (not ev.get("subject_id") or ev.get("subject_id") == arrest_id)
         if hit:
             c["contra_court"] = int(c.get("contra_court") or 0) + 1
             c["defense_power"] = clamp(c["defense_power"] - 12)
-            mood = "慌张" if acc_is_culprit else "含糊"
-            local_txt = (f"这……{ev['label']}怎会在此……容小人细想。" if acc_is_culprit
-                         else f"这证物小人也解释不清来历，但案发时小人确不在现场。")
             program_note = f"「{ev['label']}」当庭对质奏效，控方矛盾命中 +1。"
         else:
-            mood = "平静" if not acc_is_culprit else "戒备"
-            local_txt = f"这{ev['label']}与小人何干？堂上诸位明鉴。"
             program_note = f"已呈示「{ev['label']}」，待进一步质证勾连。"
-        speaker_role, speaker_name = "defendant", acc_name
+        w_target = next((x for x in st.get("witnesses") or [] if (x.get("id") or x.get("wid")) == target), None)
+        if target == "defense":
+            counsel_name = c.get("counsel_name") or "刑名讼师"
+            player_said = f"呈上证物「{ev['label']}」，请刑名讼师{counsel_name}当堂验看质辩。"
+            if free_text:
+                player_said += free_text
+            speaker_role, speaker_name = "defense", counsel_name
+            mood = "戒备" if hit else "平静"
+            local_txt = (f"这件「{ev['label']}」……请大人容小民细核其来历与手续是否完备。" if hit
+                         else f"启禀大人，仅凭「{ev['label']}」尚不足以径定被告之罪。")
+            target_desc = f"刑名讼师{counsel_name}"
+        elif w_target is not None:
+            wname = w_target.get("name") or "证人"
+            player_said = f"呈上证物「{ev['label']}」，请证人{wname}当堂辨认。"
+            if free_text:
+                player_said += free_text
+            speaker_role, speaker_name = "witness", wname
+            mood = "松动" if hit else "平静"
+            local_txt = (f"小人认得，这「{ev['label']}」确与当日所见情形对得上。" if hit
+                         else f"回大人，小人瞧着这「{ev['label']}」实在认不真切。")
+            target_desc = f"证人{wname}"
+        else:
+            player_said = f"呈上证物「{ev['label']}」，请被告{acc_name}当堂验看。"
+            if free_text:
+                player_said += free_text
+            speaker_role, speaker_name = "defendant", acc_name
+            if hit:
+                mood = "慌张" if acc_is_culprit else "含糊"
+                local_txt = (f"这……{ev['label']}怎会在此……容小人细想。" if acc_is_culprit
+                             else f"这证物小人也解释不清来历，但案发时小人确不在现场。")
+            else:
+                mood = "平静" if not acc_is_culprit else "戒备"
+                local_txt = f"这{ev['label']}与小人何干？堂上诸位明鉴。"
+            target_desc = f"被告{acc_name}"
         replies = [{"speaker_role": "clerk", "speaker_name": "堂上刑房书办", "text": f"证物「{ev['label']}」已验明正身入卷。"},
-                   {"speaker_role": "defendant", "speaker_name": acc_name, "text": local_txt}]
-        facts = [f"证物名称：{ev['label']}", f"证物内容：{ev['fact_text']}", f"呈堂结果：{'与被告供词冲突' if hit else '被告辩解关系不大'}"]
-        points = ["控方简述证物要点，被告当场作一句辩驳或神色反应"]
+                   {"speaker_role": speaker_role, "speaker_name": speaker_name, "text": local_txt}]
+        facts = [f"证物名称：{ev['label']}", f"证物内容：{ev['fact_text']}", f"呈堂对象：{target_desc}", f"呈堂结果：{'与供词冲突' if hit else '尚待进一步质证'}"]
+        points = [f"控方简述证物要点，{target_desc}当场作一句回应或神色反应"]
 
     elif aid == "t_cross_examine":
         ev = find_ev(st, req.get("evidence_id")) if req.get("evidence_id") else None
@@ -606,11 +682,11 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
     elif aid == "t_summon_witness":
         tid = str(req.get("target_id") or "w0")
         wits = st.get("witnesses") or []
-        player_said = "传证人到堂，当堂具结作证。"
-        if free_text:
-            player_said += free_text
         if tid in ("expert", "coroner", "coroner_room"):
             expert_prof = expert_profile_for_case(case_dict, law_context)
+            player_said = f"传{expert_prof['role_zh']}{expert_prof['name']}到堂，当庭覆验具结。"
+            if free_text:
+                player_said += free_text
             has_spec = bool(st.get("autopsy_done") or st.get("specialist_done")) or any(e.get("axis") == "means" for e in st.get("evidence_list") or [])
             rep_ev = CR._new_evidence(
                 st, "means", f"{expert_prof['role_zh']}堂上覆验笔录",
@@ -638,6 +714,9 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
             if wid not in c["summoned_ids"]:
                 c["summoned_ids"].append(wid)
             wname = w.get("name") or "证人"
+            player_said = f"传证人{wname}到堂，当堂具结作证。"
+            if free_text:
+                player_said += free_text
             fear = int(w.get("fear") or 40)
             nervous = fear >= 65 or int(c.get("witness_fear_spike") or 0) > 0
             fact_txt = w.get("base_fact") or w.get("fact") or "案发时曾在附近街面见到可疑人影往来。"
@@ -660,14 +739,20 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
                 program_note += " 证人神色惊惶，证词分量略减。"
 
     elif aid == "t_pressure":
-        tid = str(req.get("target_id") or arrest_id)
-        player_said = "堂下之人听清！本堂已掌握诸般铁证，再敢支吾，重板伺候！"
-        if free_text:
-            player_said += free_text
-        c["pressure_streak"] = int(c.get("pressure_streak") or 0) + 1
-        if tid in ("w0", "w1", "w2", "witness") or (tid not in (arrest_id, "defendant") and tid in {w.get("id") or w.get("wid") for w in st.get("witnesses") or []}):
-            w = next((x for x in st.get("witnesses") or [] if (x.get("id") or x.get("wid")) == tid), (st.get("witnesses") or [{}])[0])
+        wits = st.get("witnesses") or []
+        wit_map = {(w.get("id") or w.get("wid")): w for w in wits}
+        raw_tid = str(req.get("target_id") or "").strip()
+        if not raw_tid:
+            raw_tid = arrest_id if (accused and arrest_id and arrest_id != "unsolved") else ((wits[0].get("id") or wits[0].get("wid")) if wits else "")
+        if raw_tid == "witness" or raw_tid in wit_map:
+            w = wits[0] if (raw_tid == "witness" and wits) else wit_map.get(raw_tid)
+            if not w:
+                return state, {"ok": False, "error": "证人不在名册内"}
             wname = w.get("name") or "证人"
+            player_said = f"证人{wname}听清！本堂已掌握诸般证词，再敢隐瞒支吾，当堂依法追究！"
+            if free_text:
+                player_said += free_text
+            c["pressure_streak"] = int(c.get("pressure_streak") or 0) + 1
             recant_chance = int(w.get("fear") or 40) + c["pressure_streak"] * 12 - 20
             roll = CR.hash_int(st.get("case_id") or case_dict.get("case_id"), c["turns_done"], "pressure_w") % 100
             if roll < recant_chance:
@@ -685,7 +770,11 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
             replies = [{"speaker_role": "witness", "speaker_name": wname, "text": local_txt}]
             facts = [f"主审当庭震慑证人{wname}", f"证人反应：{local_txt}"]
             points = ["写证人受惊后或退缩或坚持的一句回应"]
-        else:
+        elif accused:
+            player_said = f"被告{acc_name}听清！本堂已掌握诸般铁证，再敢支吾，重板伺候！"
+            if free_text:
+                player_said += free_text
+            c["pressure_streak"] = int(c.get("pressure_streak") or 0) + 1
             if acc_is_culprit and (c.get("proof") or 0) >= 35:
                 conf = CR._new_evidence(
                     st, "identity", "被告当庭供述", f"{acc_name}在堂上追逼之下供认部分涉案经过。",
@@ -713,11 +802,13 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
                 program_note = f"施压落在清白被告身上，{'堂外士绅议论四起' if open_pub else '堂上秩序略乱'}。"
             speaker_role, speaker_name = "defendant", acc_name
             replies = [{"speaker_role": "defendant", "speaker_name": acc_name, "text": local_txt}]
-            facts = [f"主审当庭拍案威吓被告", f"被告反应：{local_txt}"]
+            facts = [f"主审当庭拍案威吓被告{acc_name}", f"被告反应：{local_txt}"]
             points = ["写被告被威吓后的短促回应，保持其真实处境与口吻一致"]
+        else:
+            return state, {"ok": False, "error": "本庭无在押被告，请选择堂下证人作为震慑对象"}
 
     elif aid == "t_induce":
-        player_said = "你且放宽心，若肯把实情和盘托出，本堂自会在判词里替你斟酌从轻。"
+        player_said = f"被告{acc_name}，你且放宽心，若肯把实情和盘托出，本堂自会在判词里替你斟酌从轻。"
         if free_text:
             player_said += free_text
         c["promise_leniency"] = True
@@ -866,7 +957,7 @@ def step_trial(state, req, case_dict, law_context, cfg=None):
         gpen = int(cfg.get("crime_judge_gentry_penalty_bench_admit", 10))
         changed = []
         for e in st.get("evidence_list") or []:
-            if (not e.get("lawful") or e["eid"] in c["excluded_eids"]) and _is_prosecution_ev(e):
+            if (not e.get("lawful") or e["eid"] in c["excluded_eids"]) and _is_prosecution_ev(e, arrest_id=arrest_id):
                 if e["eid"] not in c["presented_eids"]:
                     c["presented_eids"].append(e["eid"])
                 e["admitted_override"] = True
