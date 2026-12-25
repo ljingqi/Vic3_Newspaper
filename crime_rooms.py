@@ -650,6 +650,7 @@ CONFRONT_CONFLICT_TAGS = {
 }
 
 EXCLUSION_TAGS = {"alibi_verified", "tool_mismatch", "registry_clean", "alibi_hint", "alibi_lead"}
+NON_LOCK_TAGS = EXCLUSION_TAGS | {"oral_statement"}
 
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]+")
 
@@ -1765,6 +1766,9 @@ def public_rooms(case_dict, law_context, state, cfg=None):
                 "kind", "topics", "visibility", "badge",
             )}
             item["is_new_emergent"] = is_new
+            item["uses_topic"] = bool(a.get("topics"))
+            item["uses_tone"] = a["id"] in ("cell_question", "cell_empathy")
+            item["uses_free_text"] = a["id"] != "ev_lab_chain"
             item.update(av)
             acts.append(item)
         out.append({
@@ -1812,6 +1816,7 @@ def public_recon_state(state, case_dict, law_context, cfg=None):
             "guard": int(st.get("guard") or 0), "trust": int(st.get("trust") or 0),
             "open_label": open_label(st), "contra": int(st.get("contra") or 0),
             "alert_label": alert_label(st), "surveilled": int(st.get("surveilled") or 0) > 0,
+            "has_surveil_log": bool(st.get("surveil_logs")),
             "alibi_verified": bool(st.get("alibi_verified")),
             "statements": [public_statement(x) for x in st.get("statements") or []],
         })
@@ -2863,7 +2868,7 @@ def _act_evidence(aid, st, req, case_dict, law_context, cfg):
 
         # 分支 3：实证锁定链（现场/专业/目击特征 + 真凶非口供专项硬证）
         cul_id = bp["culprit_id"]
-        spec_cul = next((x for x in pair if x.get("subject_id") == cul_id and x.get("tag") not in ("oral_statement",) | EXCLUSION_TAGS), None)
+        spec_cul = next((x for x in pair if x.get("subject_id") == cul_id and x.get("tag") not in NON_LOCK_TAGS), None)
         gen_ev = next((x for x in pair if x is not spec_cul), None) if spec_cul else None
         if spec_cul and gen_ev and gen_ev.get("subject_id") in ("", cul_id) and gen_ev.get("tag") not in EXCLUSION_TAGS:
             cname = bp["culprit_name"]
@@ -2948,6 +2953,8 @@ def _act_teahouse(aid, st, req, case_dict, law_context, cfg):
 
     if aid == "tea_witness_talk":
         w = _find_witness(st, req.get("target_id") or "")
+        if not w:
+            return None, "暂无可寻访证人"
         w["cooperate"] = clamp(w["cooperate"] + 20)
         w["fear"] = clamp(w["fear"] - 14)
         speaker = {"name": w["name"], "role_zh": short_role_zh(w, default="街坊"),
@@ -3070,7 +3077,8 @@ def _act_teahouse(aid, st, req, case_dict, law_context, cfg):
             notes.append(f"直赴对证坐实：{s.get('name')}已正式排除嫌疑！")
         local = [txt]
     elif aid == "emg_safe_escort":
-        w = _find_witness(st, req.get("target_id") or "")
+        want_wid = str(req.get("target_id") or "").strip()
+        w = next((x for x in st.get("witnesses") or [] if x.get("id") == want_wid), None) if want_wid else None
         if not w:
             w = next((x for x in st.get("witnesses") or [] if int(x.get("fear") or 0) >= 60), None)
         if not w:
@@ -3111,6 +3119,8 @@ def _act_teahouse(aid, st, req, case_dict, law_context, cfg):
         if not req.get("target_id"):
             return None, "请选择要由地保核查的嫌疑人"
         s = _find_suspect(case_dict, req["target_id"])
+        if not s:
+            return None, "请选择要由地保核查的嫌疑人"
         sst = st["suspects_state"][s["id"]]
         if s.get("class_key") == "upper_class":
             sst["alert"] = clamp(sst["alert"] + 15)
@@ -3725,7 +3735,8 @@ def step_recon(state, req, case_dict, law_context, cfg=None):
     st.pop("_case_dict", None)
     st.pop("_law_context", None)
 
-    if res.pop("_refund_ap", False):
+    refunded = bool(res.pop("_refund_ap", False))
+    if refunded:
         st["ap"] = prev_ap
         st["ap_spent"] = prev_spent
         st["action_seq"] = prev_seq
@@ -3760,7 +3771,7 @@ def step_recon(state, req, case_dict, law_context, cfg=None):
         res["target_id"] = target_id
     res["target_name"] = tname or _target_name_for(res, case_dict, st)
 
-    if ft and res.get("llm_mode") == "program" and (cfg or {}).get("crime_dialogue_llm_mode", "rich") != "offline":
+    if (not refunded) and ft and res.get("llm_mode") == "program" and (cfg or {}).get("crime_dialogue_llm_mode", "rich") != "offline":
         res["llm_mode"] = "dialogue"
         res["line_count"] = 1
         if not res.get("allowed_facts"):
@@ -3853,7 +3864,7 @@ def assistant_quick_advice(state, case_dict, law_context, mode="next_step", cfg=
             return "\n".join(lines)
         orals = [e for e in evs if e.get("tag") == "oral_statement" and e.get("subject_id")]
         hints = [e for e in evs if e.get("kind") in ("alibi_hint", "alibi_verified") or e.get("tag") in ("alibi_hint", "alibi_lead", "registry_clean", "tool_mismatch")]
-        strongs = [e for e in evs if e.get("tag") not in ("oral_statement",) | EXCLUSION_TAGS and int(e.get("strength") or 1) >= 2]
+        strongs = [e for e in evs if e.get("tag") not in NON_LOCK_TAGS and int(e.get("strength") or 1) >= 2]
         tips = []
         for o in orals:
             sid = o["subject_id"]
