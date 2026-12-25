@@ -582,23 +582,159 @@ _WITNESS_JOBS = [
 ]
 
 
+_CLASS_BRIEF_ZH = {
+    "upper_class": "上层体面人",
+    "middle_class": "殷实人家",
+    "lower_class": "下层力作",
+}
+
+_TRICK_ANOMALIES = {
+    "moved_body": "血迹溅落方向与遗体陈放方位不合，疑系他处遇害后再被移尸于此",
+    "fake_suicide": "创痕走向平直且周围无自尽挣扎抓痕，疑系他杀后刻意摆作自尽",
+    "destroy_evidence": "现场余烬与翻动痕印刻意凌乱，作案者曾动手销毁原留物证",
+    "arson_fire": "起火点留有火油泼洒与人为引燃痕迹，借火势掩盖原本作案痕印",
+    "sink_body": "衣物水渍与落水处泥沙成分不合，疑系行凶后投水掩迹",
+    "body_to_anatomy": "创口外缘留有事后改动的切痕，意在混淆真正致死手法",
+    "poison_food": "器皿残液气味微苦，涉案人疑在饮食器物里动过手脚",
+    "tamper_recipe": "药包配伍分量被刻意调换，绝非寻常抓药差错",
+    "bribe_clerks": "底簿账页曾被人用药水洗擦补抄，墨色与装订纸色前后不一",
+    "destroy_ledger": "关键几页底账被整页抽走，夹层里尚留残线与补页痕迹",
+    "forge_papers": "涉案字纸印泥新旧不匀、笔势僵硬，疑系事后仿刻补造",
+    "frame_report": "外头流出的匿名揭帖笔势刻意引向无辜旁人，系真凶暗中栽赃",
+    "press_letters": "街面风传的投书来历蹊跷，字句处处替真正动手之人开脱",
+    "disguise": "作案人外罩宽大旧衫遮掩面目，但步态手势仍露原本行当习惯",
+    "alias_identity": "涉案人平日所用名姓之外另有旧籍别名，户籍底册可查端倪",
+    "bells_alibi": "作案人借更鼓钟声制造时间差，自报时辰与实际脚程对不上",
+    "train_alibi": "作案人借车船班次打时间差，签票存根可戳穿其不在场说辞",
+    "silence_witness": "有人暗中盯梢威胁目击证人，企图趁开堂前堵住证人口风",
+}
+
+_INNOCENT_ALIBI_SPOTS = (
+    ("南街茶棚", "同坐的两名挑夫与茶棚掌柜都能作证"),
+    ("西市粮行", "粮行账房先生和伙计当日同我核对过斗秤"),
+    ("城东药铺", "药铺抓药的学徒和掌柜记着我抓药的方子"),
+    ("河口渡头", "渡口摇船的船老大与候渡街坊曾与我搭过话"),
+    ("北巷杂货铺", "铺主和隔壁裁缝铺的伙计都瞧见我在铺里坐了半个时辰"),
+    ("会馆戏楼", "同桌看戏的几位同乡邻里可以当面作证"),
+)
+
+_INNOCENT_MONEY_STORIES = (
+    "前几日确有一笔银钱往来，是替乡下亲戚凑的婚嫁礼金，账目有凭有据",
+    "手头那点进项是变卖自家旧器物换的现钱，当票与铺号收据都留着底",
+    "近来向相熟字号周转了些本钱进货，借据中人姓名都在卷上可查",
+    "家里的开销全靠平日做工攒下的工钱，绝无来路不明的横财",
+)
+
+_INNOCENT_REL_STORIES = (
+    "与事主不过同城谋生、点头之交，逢年过节碰面打声招呼罢了",
+    "昔日虽和事主有过一两回买卖上的口角，早经街坊劝和，绝无积怨",
+    "平日各做各的营生，与事主并无深交，也未曾去过事主住处",
+    "只认得事主家门面，近半月压根没同他打过照面",
+)
+
+
+def _build_case_clues(case_dict):
+    """从卷宗真值确定性派生本案差异化线索蓝图（仅供服务端生成有效推理线索）。"""
+    c = case_dict.get("case") or {}
+    ev = case_dict.get("evidence") or {}
+    people = case_dict.get("people") or {}
+    suspects = list(people.get("suspects") or [])
+    cul = next((s for s in suspects if s.get("is_culprit")), suspects[0] if suspects else {})
+    inns = [s for s in suspects if s.get("id") != cul.get("id")]
+    trk = case_dict.get("trick") or {}
+    trk_key = trk.get("key") or ""
+
+    cul_job = short_role_zh(cul, default="涉案人")
+    cul_cls = _CLASS_BRIEF_ZH.get(cul.get("class_key") or "", "")
+    cul_cult = str(cul.get("culture_zh") or "").strip()
+    cul_good = str(cul.get("good_name") or "").strip()
+    cul_tools = [str(t).strip() for t in (cul.get("tool_items") or []) if str(t).strip()]
+    cul_lit = str(cul.get("literacy_tier") or "").strip()
+    cul_ev = str(cul.get("evidence") or "").strip()
+    if not cul_ev:
+        cul_ev = str(ev.get("scene_phys") or "现场遗留物什")[:28]
+
+    inn_jobs = {short_role_zh(s, default="") for s in inns}
+    inn_cls = {_CLASS_BRIEF_ZH.get(s.get("class_key") or "", "") for s in inns}
+    inn_cults = {str(s.get("culture_zh") or "").strip() for s in inns}
+    inn_goods = {str(s.get("good_name") or "").strip() for s in inns}
+
+    # 优先挑选能把真凶同清白人区分开的特征，按区分度排序
+    diff_traits = []
+    if cul_job and cul_job not in inn_jobs:
+        diff_traits.append(f"装束行止像{cul_job}出身")
+    if cul_cls and cul_cls not in inn_cls:
+        diff_traits.append(f"举止神态近{cul_cls}")
+    if cul_cult and cul_cult not in inn_cults:
+        diff_traits.append(f"口音带{cul_cult}地乡音")
+    if cul_good and cul_good not in inn_goods:
+        diff_traits.append(f"身上隐约带着{cul_good}行当的气味或物件")
+    # 兜底补齐至少 2 项真实特征（不泄露真凶姓名）
+    if len(diff_traits) < 2 and cul_job:
+        t = f"做派像{cul_job}一路人"
+        if t not in diff_traits:
+            diff_traits.append(t)
+    if len(diff_traits) < 2 and cul_tools:
+        diff_traits.append(f"顺手使着{'、'.join(cul_tools[:2])}一类器物")
+    if len(diff_traits) < 2 and cul_cult:
+        t = f"说话带{cul_cult}人口音"
+        if t not in diff_traits:
+            diff_traits.append(t)
+    if not diff_traits:
+        diff_traits.append("身形步态沉急，手脚颇为熟稔")
+
+    cul_desc_brief = "，".join(diff_traits[:2])
+    cul_tool_str = "、".join(cul_tools[:2]) if cul_tools else (cul_good or "随身器具")
+    trick_warning = _TRICK_ANOMALIES.get(trk_key, "")
+
+    return {
+        "culprit": cul,
+        "culprit_id": cul.get("id") or "",
+        "culprit_name": cul.get("name") or "",
+        "innocents": inns,
+        "cul_job": cul_job,
+        "cul_cls": cul_cls,
+        "cul_cult": cul_cult,
+        "cul_good": cul_good,
+        "cul_tools": cul_tools,
+        "cul_tool_str": cul_tool_str,
+        "cul_lit": cul_lit or "寻常识字程度",
+        "cul_ev": cul_ev,
+        "cul_desc_brief": cul_desc_brief,
+        "diff_traits": diff_traits,
+        "trick_key": trk_key,
+        "trick_name": str(trk.get("name") or ""),
+        "trick_warning": trick_warning,
+        "place": c.get("place") or "本地",
+        "scene": c.get("scene") or "案发地",
+        "season": c.get("season") or "",
+        "time": c.get("time") or "入夜前后",
+        "crime_zh": c.get("crime_zh") or "刑案",
+    }
+
+
 def _make_witnesses(case_dict):
     case_id = case_dict.get("case_id", "case")
     people = case_dict.get("people") or {}
     base_w = dict(people.get("witness") or {})
-    c = case_dict.get("case") or {}
+    bp = _build_case_clues(case_dict)
+    inns = bp["innocents"]
     out = []
     if base_w.get("name"):
         w_short = short_role_zh(base_w, default="教士" if _pop_type_job_zh((base_w.get("pop_min") or {}).get("type")) else "街坊")
-        w_job = w_short
+        disguise_note = "，虽然外罩宽大旧衫遮了半张脸，但步态身手瞒不住" if bp["trick_key"] in ("disguise", "alias_identity") else ""
+        w0_fact = (
+            f"案发{bp['season']}{bp['time']}前后，我在{bp['scene']}附近亲眼撞见一人匆匆现身，"
+            f"{bp['cul_desc_brief']}{disguise_note}；地上遗落的正是「{bp['cul_ev']}」一类物件"
+        )
         out.append({
             "id": "w0", "name": base_w["name"], "role_zh": w_short,
-            "job_zh": w_job,
+            "job_zh": w_short,
             "persona": "本案关键目击者，心有余悸，既想早日结案又怕招惹是非",
             "speech_style": "说话口语化，紧张时来回重复细节",
             "is_primary": True, "fear": 48, "cooperate": 55,
-            "base_fact": (base_w.get("evidence") or (case_dict.get("evidence") or {}).get("scene_phys")
-                          or f"案发前后曾在{c.get('place','本地')}{c.get('scene','附近')}听见异动，事后心里一直发慌"),
+            "base_fact": w0_fact,
+            "clears_sid": "",
         })
     used = {out[0]["name"]} if out else set()
     for i in range(1, 3):
@@ -609,17 +745,37 @@ def _make_witnesses(case_dict):
             nm = _NAME_POOL[idx]
         used.add(nm)
         role, job, persona = _WITNESS_JOBS[(hash_int(case_id, "wjob", i) % len(_WITNESS_JOBS))]
-        facts = [
-            f"{c.get('place','本地')}一带在{c.get('season','秋日')}夜里比往常安静，二更后街上很少有人走动",
-            f"案发前后巷口有陌生短衣人影匆匆走过，手里像提着{c.get('industry','杂货')}铺里常见的东西",
-            f"{c.get('scene','出事地段')}附近的住户近两日都在议论这起{c.get('crime_zh','刑案')}，人心惶惶",
-        ]
+        clears_sid = ""
+        if i == 1 and inns:
+            inn0 = inns[0]
+            spot0, _ = _INNOCENT_ALIBI_SPOTS[hash_int(case_id, inn0.get("id"), "spot") % len(_INNOCENT_ALIBI_SPOTS)]
+            clears_sid = inn0.get("id") or ""
+            w_fact = (
+                f"案发{bp['time']}那阵，我在{bp['place']}{spot0}亲眼见过{inn0.get('name')}正和熟人说话算账，"
+                f"直到天色转暗才各自散去，其人绝无分身赶去{bp['scene']}的道理"
+            )
+        elif i == 2:
+            if bp["cul_good"] or bp["cul_tool_str"]:
+                item_hint = bp["cul_tool_str"] if bp["cul_tools"] else bp["cul_good"]
+                w_fact = (
+                    f"案发前一两日，有人专门在街口打听{bp['scene']}的动静，听口风像是{bp['cul_job']}行当，"
+                    f"手里拎着与「{item_hint}」相仿的物什；{bp['cul_ev']}这类东西也正是这一路人常碰的"
+                )
+            else:
+                w_fact = (
+                    f"案发前后巷口有人影匆匆往{bp['scene']}反方向疾走，{bp['cul_desc_brief']}，神色颇为慌张"
+                )
+        else:
+            w_fact = (
+                f"{bp['place']}一带在{bp['time']}前后动静可疑，曾见{bp['cul_desc_brief']}的身影在{bp['scene']}外徘徊"
+            )
         out.append({
             "id": f"w{i}", "name": nm, "role_zh": role, "job_zh": job,
             "persona": persona, "speech_style": "市井大白话，边说边喝茶压惊",
             "is_primary": False, "fear": 35 + (hash_int(case_id, "wfear", i) % 20),
             "cooperate": 55 + (hash_int(case_id, "wcoop", i) % 15),
-            "base_fact": facts[i - 1],
+            "base_fact": w_fact,
+            "clears_sid": clears_sid,
         })
     return out
 
@@ -666,12 +822,13 @@ def _build_suspect_truth(case_dict, s):
     case_id = case_dict.get("case_id", "case")
     c = case_dict.get("case") or {}
     ev = case_dict.get("evidence") or {}
+    bp = _build_case_clues(case_dict)
     place = c.get("place") or s.get("place") or "本县"
     scene = c.get("scene") or "街市"
     goods = s.get("good_name") or "土货"
+    sid = s.get("id") or ""
     is_cul = bool(s.get("is_culprit"))
     truth_mode = "honest"
-    timeline_true = f"案发前后我去了{place}南街的相熟人家借还家什，来回走了半个时辰，半路在茶棚歇过脚"
     if is_cul:
         truth_mode = "lying"
         cover_places = [
@@ -679,37 +836,56 @@ def _build_suspect_truth(case_dict, s):
             f"案发那段辰光我在屋里闭门核对账簿，外头的事一概不知",
             f"我那会儿正在河埠头替东家看货，直到天黑才回住处",
         ]
-        claim_text = cover_places[hash_int(case_id, s.get("id"), "lie") % len(cover_places)]
+        claim_text = cover_places[hash_int(case_id, sid, "lie") % len(cover_places)]
         actual_spot = f"{scene}后巷的暗角"
-        hide_detail = f"案发那阵我确实去过{scene}一带，还丢落了一样随身用的物件，回来路上也怕人撞见"
+        hide_detail = f"案发那阵我确实去过{scene}一带，还丢落了一样与「{bp['cul_ev']}」相干的随身物什，回来路上也怕人撞见"
+        money_claim = f"那几日账面上有笔零碎的{goods}货款来往，数目我都记在本子上了，绝无异常"
+        rel_claim = c.get("motive_text") or "与事主平日仅有些微财货磕碰，早算清了"
+        side_obs = ""
     else:
-        claim_text = timeline_true
-        actual_spot = f"{place}南街茶棚"
-        hide_detail = f"我在南街茶棚与两个跑脚的挑夫同坐了一刻，掌柜的应当还记得我的茶碗"
+        spot, witness_who = _INNOCENT_ALIBI_SPOTS[hash_int(case_id, sid, "spot") % len(_INNOCENT_ALIBI_SPOTS)]
+        claim_text = f"案发前后我一直在{place}{spot}办事歇脚，{witness_who}"
+        actual_spot = f"{place}{spot}"
+        hide_detail = f"我在{place}{spot}待了足足半个时辰，{witness_who}"
+        money_claim = _INNOCENT_MONEY_STORIES[hash_int(case_id, sid, "money") % len(_INNOCENT_MONEY_STORIES)]
+        rel_claim = _INNOCENT_REL_STORIES[hash_int(case_id, sid, "rel") % len(_INNOCENT_REL_STORIES)]
+        side_obs = (
+            f"不过案发前我在巷口瞧见一个{bp['cul_desc_brief']}的人往{scene}那头急走，"
+            f"您不妨顺着这条线去查"
+        )
+    time_refutes = [
+        "lie_timeline", "timeline_conflict", "station_pass_conflict",
+        "witness_account", "autopsy_report", "time_window",
+        "barracks_night_log", f"alibi_conflict:{sid}",
+    ] if is_cul else []
+    money_refutes = [
+        "ledger_anomaly", "tool_binding", "hidden_stash",
+        "paper_mismatch", "evidence_chain", "tox_refined", "sealed_blocks",
+    ] if is_cul else []
+    rel_refutes = [
+        "network_trace", "tip_origin", "registry_identity", "rumor_trace",
+    ] if is_cul else []
     slot = {
-        "slot_id": f"{s.get('id')}_slot_time",
+        "slot_id": f"{sid}_slot_time",
         "topic": "行踪",
         "claim_text": claim_text,
-        "refute_tags": [f"alibi_conflict:{s.get('id')}", "station_pass_conflict", "timeline_conflict"] if is_cul else [],
+        "refute_tags": time_refutes,
         "is_lie": is_cul,
     }
-    motive_fact = (c.get("motive_text") or c.get("motive") or "平日钱货往来有些小磕碰") if is_cul else (
-        f"我与事主平日只做些寻常往来，并无深仇大恨，手头近来也算安稳"
-    )
     return {
         "truth_mode": truth_mode,
         "lie_slot_index": 0 if is_cul else -1,
         "slots": [
             slot,
-            {"slot_id": f"{s.get('id')}_slot_money", "topic": "财货",
-             "claim_text": (f"最近手头确有一笔银钱进出，是给乡下亲戚凑的彩礼钱，走的是正路" if not is_cul
-                            else f"那几日账面上有笔零碎的{goods}货款来往，数目我都记在本子上了"),
-             "refute_tags": ["ledger_anomaly", "tool_binding"] if is_cul else [], "is_lie": is_cul},
-            {"slot_id": f"{s.get('id')}_slot_rel", "topic": "关系",
-             "claim_text": (motive_fact if is_cul else "与事主顶多算点头之交，逢年过节碰面点个头，平日各做各营生"),
-             "refute_tags": ["network_trace"] if is_cul else [], "is_lie": is_cul},
+            {"slot_id": f"{sid}_slot_money", "topic": "财货",
+             "claim_text": money_claim,
+             "refute_tags": money_refutes, "is_lie": is_cul},
+            {"slot_id": f"{sid}_slot_rel", "topic": "关系",
+             "claim_text": rel_claim,
+             "refute_tags": rel_refutes, "is_lie": is_cul},
         ],
         "hidden_fact": hide_detail,
+        "side_observation": side_obs,
         "actual_spot": actual_spot,
         "tool_items": list(s.get("tool_items") or []),
         "scene_phys": (ev.get("scene_phys") or "现场遗留的布头与擦痕"),
@@ -781,6 +957,7 @@ def init_recon_state(case_dict, law_context, cfg=None, max_ap=None):
         "evidence_list": [], "_ev_counter": 0,
         "suspects_state": suspects_state, "witnesses": _make_witnesses(case_dict),
         "investigation_turns": [], "processed_requests": {}, "pending_tick_notes": [],
+        "warehouse_incident_count": 0,
         "_current_action_id": "", "_used_repeat_keys": [],
     }
     return st
@@ -960,6 +1137,9 @@ def law_label_zh(key, law_names_zh=None, default="现行相关法令"):
 CONFRONT_CONFLICT_TAGS = {
     "timeline_conflict", "station_pass_conflict", "hidden_stash",
     "tool_binding", "ledger_anomaly", "network_trace", "paper_mismatch",
+    "witness_account", "autopsy_report", "time_window", "tox_refined",
+    "evidence_chain", "tip_origin", "registry_identity", "rumor_trace",
+    "barracks_night_log", "sealed_blocks",
 }
 
 
@@ -1029,33 +1209,44 @@ def _pick_evidence_arg(state, req, prefer_axes=None):
 def _act_scene(aid, st, req, case_dict, law_context, cfg):
     c = case_dict.get("case") or {}
     ev = case_dict.get("evidence") or {}
+    bp = _build_case_clues(case_dict)
     scene_phys = ev.get("scene_phys") or f"{c.get('scene','现场')}留有踩踏擦痕与泥水足迹"
     items, notes, facts, points, local = [], [], [], [], []
     speaker = {"name": "仵作老宋", "role_zh": "州县衙门仵作", "persona": "干了一辈子验尸勘验的老把式，话直讲实证", "speech_style": "行家口吻，爱说尺寸、时辰和物件名"}
     if aid == "scene_sweep":
-        first = not st.get("scene_swept")
         st["scene_swept"] = True
         e = _new_evidence(st, "means", f"{c.get('scene','现场')}痕迹格目", scene_phys, 1,
                           tag="scene_trace", reliability=80, refute_tags=[])
         items.append(e)
-        notes.append(f"初勘笔录记下现场物证特征（{scene_phys[:28]}）。")
-        local = [f"大人您瞧，这{scene_phys[:24]}，小的先用石灰圈起来，回头送到格目房里细验。"]
+        notes.append(f"初勘笔录记下现场环境与遗留物总览（遗留物要点：{bp['cul_ev']}）。")
+        local = [f"大人您瞧，现场留着「{bp['cul_ev']}」和周遭擦痕，小的先用石灰圈起，细处可再追问或送格目房验看。"]
     elif aid == "scene_question_forensics":
         st["scene_swept"] = True
-        e = _new_evidence(st, "time", "仵作初断时辰单", f"依现场痕迹与体感温度推算，出事时段约在{c.get('season','秋日')}{c.get('time','入夜时分')}前后，{scene_phys[:30]}", 2,
-                          tag="time_window", reliability=86, refute_tags=["lie_timeline"])
+        trick_tail = f"；另见异常：{bp['trick_warning']}" if bp["trick_warning"] else ""
+        detail_txt = (
+            f"依痕印深浅、步距与力道推断：出事时辰在{bp['season']}{bp['time']}前后，"
+            f"动手之人{bp['cul_desc_brief']}，手法与「{bp['cul_tool_str']}」类物件吻合{trick_tail}"
+        )
+        e = _new_evidence(st, "time", "仵作现场细部推演单", detail_txt, 2,
+                          tag="time_window", reliability=88, refute_tags=["time_window", "lie_timeline", "timeline_conflict"])
         items.append(e)
         facts.extend([
-            f"依现场痕迹判断，事发时辰在{c.get('time','入夜')}前后",
-            f"现场物证特征是：{scene_phys[:40]}",
-            "若是推托说一直没靠近过出事那条街，光凭这话搪塞不过去",
+            f"事发精确时段在{bp['season']}{bp['time']}前后",
+            f"从力道与步距细看，作案人{bp['cul_desc_brief']}",
+            f"现场遗留「{bp['cul_ev']}」，手法偏向常使「{bp['cul_tool_str']}」的行当",
         ])
-        points.extend(["把初断的事发时段讲明白", f"点出{scene_phys[:18]}这处物证细节"])
+        if bp["trick_warning"]:
+            facts.append(f"异常示警：{bp['trick_warning']}")
+        points.extend([
+            f"点出作案人「{bp['cul_desc_brief']}」及「{bp['cul_tool_str']}」特征，帮老爷缩小嫌疑范围",
+            f"说清{bp['time']}前后时辰" + (f"并示警「{bp['trick_warning'][:24]}」" if bp["trick_warning"] else ""),
+        ])
         local = [
-            f"回老爷话，依小的看，事发不出{c.get('time','入夜')}前后那一带。",
-            f"{scene_phys[:26]}——您拿去对对人说的话，就知有没有出入。",
+            f"回老爷，细看这脚印深浅与发力方向，动手的多半是个{bp['cul_desc_brief']}的人，惯使{bp['cul_tool_str']}。",
+            (f"更蹊跷的是：{bp['trick_warning']}，您提审时千万顺着这茬问。" if bp["trick_warning"]
+             else f"时辰卡在{bp['time']}前后，谁若编排那会儿在别处，拿去茶肆或军营一核就露馅。"),
         ]
-        notes.append("仵作报出初断时段窗并录入格目底稿。")
+        notes.append(f"仵作给出差异化推演：作案人{bp['cul_desc_brief']}" + ("，并示警现场存在掩饰诡计。" if bp["trick_warning"] else "。"))
     elif aid == "scene_cordon":
         st["cordon_done"] = True
         for w in st.get("witnesses") or []:
@@ -1140,9 +1331,14 @@ def _act_cells(aid, st, req, case_dict, law_context, cfg):
                                   subject_id=sid, tag="oral_statement", lawful=True, reliability=72,
                                   refute_tags=slot["refute_tags"])
                 items.append(e)
-                if is_cul and topic == "行踪":
+                if is_cul and topic in ("行踪", "当日见闻"):
                     facts.append(f"他话里其实透出案发前后曾靠近{c.get('scene') or '现场'}一带的口风")
                     points.append("在口风里透出一点去过现场附近、又赶紧往回收的破绽")
+                elif (not is_cul) and tr.get("side_observation") and topic in ("关系", "当日见闻"):
+                    facts.append(tr["side_observation"])
+                    points.append("顺口说出自己在巷口见过的可疑人影特征，给老爷指一条新线")
+                    local = [claim[:42] + ("。" if not claim.endswith("。") else ""), tr["side_observation"]]
+                    notes.append(f"{s.get('name')}松口提供一条侧面见闻，指向案发前巷口可疑人物特征。")
             line_count = 2
     elif aid == "cell_empathy":
         _apply_tone(sst, req.get("tone") or "宽言")
@@ -1186,7 +1382,7 @@ def _act_cells(aid, st, req, case_dict, law_context, cfg):
             if tags & set(sl.get("refute_tags") or []):
                 matched_slot = sl
                 break
-        if matched_slot is None and (ev_obj.get("tag") in CONFRONT_CONFLICT_TAGS and ev_obj.get("subject_id") in ("", sid)):
+        if matched_slot is None and is_cul and (ev_obj.get("tag") in CONFRONT_CONFLICT_TAGS and ev_obj.get("subject_id") in ("", sid)):
             matched_slot = tr["slots"][0]
         eid = ev_obj["eid"]
         if matched_slot:
@@ -1268,41 +1464,55 @@ def _pack_result(st, req, aid, items, notes, facts, points, local, speaker, eids
 def _act_coroner(aid, st, req, case_dict, law_context, cfg):
     c = case_dict.get("case") or {}
     ev = case_dict.get("evidence") or {}
+    bp = _build_case_clues(case_dict)
     has_corpse = bool(c.get("has_corpse", True))
-    trk = (case_dict.get("trick") or {}).get("key") or ""
-    scene_phys = ev.get("scene_phys") or "现场器物擦痕与泥渍"
+    trk = bp["trick_key"]
     speaker = {"name": "仵作老宋", "role_zh": "衙门资深仵作与物性检验师", "persona": "严谨老成，只认手上验出来的门道", "speech_style": "格目术语掺着大白话，报尺寸和药色很准"}
     items, notes, facts, points, local = [], [], [], [], []
 
     if aid == "coroner_autopsy":
         st["autopsy_done"] = True
+        trick_txt = f"；格目另查明：{bp['trick_warning']}" if trk in ("moved_body", "fake_suicide", "poison_food", "sink_body", "body_to_anatomy", "tamper_recipe") and bp["trick_warning"] else ""
         if has_corpse:
-            txt = f"仵作格目载明：死者致命创伤为钝器击砸类伤痕，创口深浅与{scene_phys[:22]}相合，死亡时段在{c.get('time','入夜')}前后"
+            txt = (f"验尸格目载明：致命创口宽窄与发力角度贴合「{bp['cul_tool_str']}」类器物，"
+                   f"伤口残留与「{bp['cul_ev']}」一致，死亡时段定在{bp['time']}前后{trick_txt}")
             lbl = "验尸格目正本"
         else:
-            txt = f"伤科与物性检验载明：涉案物件与破损痕迹指向利器或重物撬动，遗留{scene_phys[:26]}，作案时辰约在{c.get('time','入夜')}前后"
+            txt = (f"物性检验格目载明：破损与施力痕宽贴合「{bp['cul_tool_str']}」类器具，"
+                   f"与现场「{bp['cul_ev']}」吻合，作案人偏向{bp['cul_job']}行当，时辰在{bp['time']}前后{trick_txt}")
             lbl = "伤损物性检验格目"
-        tag = "autopsy_report"
-        refute = ["lie_timeline"]
-        e = _new_evidence(st, "means", lbl, txt, 2, tag=tag, reliability=90, refute_tags=refute)
+        e = _new_evidence(st, "means", lbl, txt, 2, tag="autopsy_report", reliability=90,
+                          refute_tags=["autopsy_report", "tool_binding", "lie_timeline"])
         if st.get("sealed_autopsy") or st.get("cordon_done"):
             e["sealed"] = True
         items.append(e)
-        notes.append("仵作开出正式检验格目，定明创伤类别、死亡（或事发）时段窗与物证特征。")
-        local = [f"老爷，格目填妥了：{txt[7:48]}……这一条条都有凭据，不怕人翻。"]
+        notes.append(f"仵作开出正式格目：锁定「{bp['cul_tool_str']}」类器物痕宽与{bp['time']}时辰" + ("，并识破隐瞒手法。" if trick_txt else "。"))
+        facts.append(txt)
+        points.append(f"说清格目锁定的「{bp['cul_tool_str']}」类器物特征与作案时辰")
+        local = [f"老爷，格目填妥了：痕宽与受力角度正合「{bp['cul_tool_str']}」一路器物，时辰定在{bp['time']}前后{trick_txt}。"]
     elif aid == "coroner_tox_lab":
         e0 = _pick_evidence_arg(st, req)
         if not e0:
             return None, "请先取得至少一件证物再送化验"
         e0["strength"] = clamp(int(e0.get("strength") or 1) + 1, 1, 3)
         e0["reliability"] = clamp(int(e0.get("reliability") or 80) + 10, 20, 100)
-        e0["tag"] = "tox_refined" if e0.get("tag") in ("scene_trace", "oral_statement") else e0.get("tag")
+        if e0.get("tag") in ("scene_trace", "oral_statement"):
+            e0["tag"] = "tox_refined"
+        if "tox_refined" not in (e0.get("refute_tags") or []):
+            e0.setdefault("refute_tags", []).append("tox_refined")
         st["tox_done"] = True
-        notes.append(f"药毒与成分化验完成：「{e0['label']}」的成分来源已核清，证明强度升为 {e0['strength']} 级。")
-        facts.append(f"药铺水银试法验明「{e0['label']}」所含的杂质与本地市面所售相合，并非来路不明的劣货")
-        points.extend([f"讲清化验药色反应，确认「{e0['label']}」成分可靠", "顺带指出这类东西在市井药铺里的来路"])
-        local = [f"回老爷，用银针和药汤试过三回了，这{e0['label']}里头掺的东西，跟本县南货铺里卖的货色对得上号！",
-                 "成色纯粹，先前那点含糊的地方如今都能落到纸面上。"]
+        residue_hint = bp["cul_good"] or bp["cul_job"]
+        res_ev = _new_evidence(
+            st, "means", f"{e0['label']}成分化验单",
+            f"药水银针细验「{e0['label']}」附着微尘与渍迹：检出「{residue_hint}」行当常见残留，指向常接触{residue_hint}之人",
+            2, tag="tox_refined", reliability=90, refute_tags=["tox_refined", "tool_binding"],
+        )
+        items.append(res_ev)
+        notes.append(f"药毒与成分化验完成：「{e0['label']}」升为 {e0['strength']} 级，并检出「{residue_hint}」相关残留指向真凶行当。")
+        facts.append(f"药水试法验明「{e0['label']}」上沾着「{residue_hint}」行当特有的微渍，绝非寻常过路人能蹭上")
+        points.extend([f"讲清化验结果，点明沾染的是「{residue_hint}」一类物什残留", "建议老爷对照三名嫌疑人平日营生与常购之物"])
+        local = [f"回老爷，银针药汤连试三回，「{e0['label']}」上头竟沾着「{residue_hint}」行当特有的渍味！",
+                 "这号残留普通人碰不着，您拿去跟班房里三人的营生一对照，范围立马收窄。"]
     elif aid == "coroner_hand_compare":
         sid = req.get("target_id") or ""
         s = next((x for x in (case_dict.get("people", {}).get("suspects") or []) if x["id"] == sid), None)
@@ -1445,13 +1655,22 @@ def _act_teahouse(aid, st, req, case_dict, law_context, cfg):
         repeat = rep_key in st["_used_repeat_keys"]
         st["_used_repeat_keys"].append(rep_key)
         if w["fear"] < 62 and not repeat:
-            e = _new_evidence(st, "time" if w["is_primary"] else "identity",
-                              f"{w['name']}茶叙笔录", w["base_fact"], 2 if w["is_primary"] else 1,
-                              tag="witness_account", reliability=84 if w["fear"] < 40 else 72, refute_tags=["lie_timeline"] if w["is_primary"] else [])
+            clears_sid = w.get("clears_sid") or ""
+            if clears_sid and clears_sid in st["suspects_state"]:
+                st["suspects_state"][clears_sid]["alibi_hint_given"] = True
+                cname = _suspect_name(case_dict, clears_sid) or "相关嫌疑人"
+                e = _new_evidence(st, "identity", f"{w['name']}佐证{cname}行踪", w["base_fact"], 2,
+                                  subject_id=clears_sid, tag="alibi_hint", reliability=84, kind="alibi_hint")
+                notes.append(f"证人{w['name']}证实{cname}案发时段身在别处（可作排除参考，去茶肆核查可进一步坐实）。")
+            else:
+                e = _new_evidence(st, "time" if w["is_primary"] else "means",
+                                  f"{w['name']}茶叙笔录", w["base_fact"], 2 if w["is_primary"] else 1,
+                                  tag="witness_account", reliability=86 if w["is_primary"] else 78,
+                                  refute_tags=["witness_account", "lie_timeline", "timeline_conflict"])
+                notes.append(f"证人{w['name']}喝过茶定了神，讲出具体目击特征并记入笔录。")
             items.append(e)
-            notes.append(f"证人{w['name']}喝过茶定了神，讲出一段可用见闻并记入笔录。")
             facts.append(w["base_fact"])
-            points.append("把亲眼听见看见的事如实讲出来，语气带着余悸")
+            points.append("把亲眼听见看见的具体特征如实讲出来，语气带着余悸")
             local = [f"（捧着茶碗暖手）老爷，既然您肯给个安稳，我就把那天瞧见的都说了。{w['base_fact']}，我真是一句瞎话没掺。"]
         elif repeat:
             notes.append(f"{w['name']}又说了一遍先前的见闻，未添新话。")
@@ -1501,25 +1720,37 @@ def _act_teahouse(aid, st, req, case_dict, law_context, cfg):
             points.append("痛快给出不在场的人证，说那人当时确实在那条街上，与出事的地方隔得远")
             local = ["老爷，我敢拿脑袋担保，那会儿他就在茶棚坐着喝茶呢，三个人都瞧见了，您可别错怪了好人呐！"]
     elif aid == "tea_tip_trace":
+        bp = _build_case_clues(case_dict)
         st["tip_origin"] = True
-        e = _new_evidence(st, "network", "揭帖书坊纸墨来源单",
-                          f"顺藤摸瓜查到近日散出的匿名揭帖与字条用的是同一批竹纸，书坊伙计供出誊写者的口音与包裹落点特征",
-                          2, tag="tip_origin", reliability=84, refute_tags=["lie_timeline"])
+        is_frame = bp["trick_key"] in ("frame_report", "press_letters")
+        accent_hint = f"操{bp['cul_cult']}地口音" if bp["cul_cult"] else "口音与本地略异"
+        fact_txt = (
+            f"书坊伙计认出匿名揭帖出自{accent_hint}、识字程度约「{bp['cul_lit']}」的{bp['cul_job']}人士手笔，"
+            + ("其意在把疑点故意往无辜旁人身上引，实为栽赃嫁祸" if is_frame
+               else f"落纸前曾打听过{bp['scene']}与「{bp['cul_good'] or bp['cul_ev']}」去向")
+        )
+        e = _new_evidence(st, "network", "揭帖书坊纸墨来源单", fact_txt,
+                          2, tag="tip_origin", reliability=86, refute_tags=["tip_origin", "network_trace", "lie_timeline"])
         items.append(e)
-        notes.append("追查揭帖来源取得进展：书坊纸墨批次与誊写者口音特征已录。")
-        facts.append("散在外头的匿名字条出自城南一家纸铺的同批竹纸，送纸的人说话带点外路口音")
-        points.append("凑近了说书坊伙计透露的纸批和口音秘密")
-        local = ["老爷，您来巧了，前儿夜里确实有人来买这种带斑点的竹纸，付钱的手指头缝里还有墨渍呢，我悄悄跟您说……"]
+        notes.append(f"追查揭帖来源得实情：指向{accent_hint}、{bp['cul_lit']}的{bp['cul_job']}人士" + ("，识破栽赃嫁祸。" if is_frame else "。"))
+        facts.append(fact_txt)
+        points.append(f"凑近点出书坊伙计记得的{accent_hint}、{bp['cul_lit']}和{bp['cul_job']}特征")
+        local = [f"老爷，前儿来买这批竹纸写条子的人，{accent_hint}，瞧模样像{bp['cul_job']}、识字也就「{bp['cul_lit']}」光景，伙计记着呢！"]
     elif aid == "tea_public_rumor":
-        e = _new_evidence(st, "network", "市井听风汇总纸",
-                          f"自放出「赃物已被寻获」的风声后，茶肆酒肆里几种口径的议论都在传：案发后有人急着打听县衙何时开堂、哪些证物被封存",
-                          1, tag="rumor_trace", reliability=70)
+        bp = _build_case_clues(case_dict)
+        hint_item = bp["cul_good"] or bp["cul_tool_str"]
+        fact_txt = (
+            f"放出「赃物已获」风声后，茶肆里最慌神的正是{bp['cul_job']}圈里做「{hint_item}」营生那一路人，"
+            f"有人急着打听官府是否验出了「{bp['cul_ev']}」的来路"
+        )
+        e = _new_evidence(st, "network", "市井放风反应密记", fact_txt,
+                          2, tag="rumor_trace", reliability=78, refute_tags=["rumor_trace", "network_trace"])
         items.append(e)
         st["gentry_initial_mod"] = int(st.get("gentry_initial_mod") or 0) + 2
-        notes.append("市井放风引发议论，三教九流的说法已汇总成一页耳风记。")
-        facts.append("风声放出去后，有人连夜打听赃物下落，也有人赶着来茶楼洗手装没事人")
-        points.append("眉飞色舞学几个茶客听了风声后的慌乱模样")
-        local = ["哎哟老爷，您是不知道，早上那风声一传开，西头那桌两位爷们茶钱都没喝完就起身走了，脸白得跟纸似的！"]
+        notes.append(f"市井放风钓出破绽：{bp['cul_job']}与「{hint_item}」一脉反应反常，嫌疑范围收窄。")
+        facts.append(fact_txt)
+        points.append(f"点明茶馆里慌神打听消息的正是{bp['cul_job']}与「{hint_item}」一路人")
+        local = [f"哎哟老爷，早间风声一放出去，做{hint_item}营生那桌{bp['cul_job']}脸色刷白，连茶钱都没顾上结就急着打听「{bp['cul_ev']}」的事！"]
     else:
         return None, "未知茶肆行动"
     res = _pack_result(st, req, aid, items, notes, facts, points, local, speaker)
@@ -1528,58 +1759,88 @@ def _act_teahouse(aid, st, req, case_dict, law_context, cfg):
 
 
 def _act_archive(aid, st, req, case_dict, law_context, cfg):
-    trk = (case_dict.get("trick") or {}).get("key") or ""
+    bp = _build_case_clues(case_dict)
+    trk = bp["trick_key"]
     items, notes, facts, points, local = [], [], [], [], []
     speaker = {"name": "户房当值书吏", "role_zh": "县衙户房管册书吏", "persona": "常年坐衙抄书的内行，懂规矩也懂门道", "speech_style": "斯文小心，说官话也带一点书吏的油滑"}
     if aid == "arc_audit_ledger":
-        clean_key = trk in ("bribe_clerks", "destroy_ledger") and not st.get("audit_clean")
-        tag = "ledger_anomaly"
-        txt = (f"核对户房流水底簿发现一笔被涂去半行的银钱经手记录，朱批添改处墨色斑驳，与案发前后数日钱货进出相合")
-        strength = 2
-        refute = ["lie_timeline"]
+        item_hint = bp["cul_good"] or bp["cul_job"]
+        txt = (
+            f"核对户房流水底簿发现一笔与「{item_hint}」相关的银钱经手记录被洗擦涂改，"
+            f"朱批补写日期恰落案发前后，指向{bp['cul_job']}名下异常账款"
+        )
+        e = _new_evidence(st, "motive", "户房异常流水涂改单", txt, 2,
+                          tag="ledger_anomaly", reliability=86,
+                          refute_tags=["ledger_anomaly", "lie_timeline"])
+        items.append(e)
         st["audit_clean"] = True
-        notes.append("核查户房账底找出涂改添补痕迹，录得账目异常证据；账本已当场加签防再改。")
-        facts.append("底簿上有半行银钱记录被米汤药水洗过，对着窗光看还能认出原字")
-        points.append("指着纸页透亮的洗痕，把涂改前后的数目讲清楚")
-        local = ["老爷您把灯凑过来照照，这页纸背透着光呢，原先的数儿叫人用药水洗过，小的把原来的字描下来了！"]
+        notes.append(f"核查户房账底查出「{item_hint}」相关异常涂改账目，已录为实证并加签防改。")
+        facts.append(txt)
+        points.append(f"指着洗痕讲明那笔与「{item_hint}」及{bp['cul_job']}有关的涂改账款")
+        local = [f"老爷您凑灯照照，这页记着一笔「{item_hint}」银钱进出叫人洗改过，经手路数正是{bp['cul_job']}那一脉，小的把原字描出来了！"]
     elif aid == "arc_registry":
         sid = req.get("target_id") or ""
         s = next((x for x in (case_dict.get("people", {}).get("suspects") or []) if x["id"] == sid), None)
         sname = s.get("name") if s else None
-        if trk in ("alias_identity", "disguise"):
-            e = _new_evidence(st, "identity", "户籍契据真名核对单",
-                              f"调户籍婚书底册比对保甲连坐册：涉案人惯用名之外另有旧籍原名，籍贯与寄居年数均在册可查",
-                              2, subject_id=sid or "", tag="registry_identity", reliability=90, refute_tags=["lie_timeline"])
-            facts.append("户籍黄册里查到了这人早年的旧名和真实籍贯，保甲簿内也是同一个名字")
-            points.append("讲出黄册里的旧名与寄居年份")
-            local = ["老爷，黄册跟婚书底本都翻出来了，这人早年报过一个旧名，保甲簿里一笔一笔记得清楚。"]
+        is_cul = bool(s and st["suspects_state"][sid]["_truth"]["truth_mode"] == "lying")
+        if is_cul or (not s and trk in ("alias_identity", "disguise")):
+            if trk in ("alias_identity", "disguise"):
+                txt = f"调户籍婚书底册比对保甲册：{sname or '涉案真凶'}惯用名外另有旧籍别名，曾凭假名在{bp['place']}一带隐匿活动"
+                lbl = f"{sname or '涉案人'}别名底籍核单"
+            else:
+                txt = f"调户籍契据底册查明：{sname}名下登记有与事主或{bp['scene']}地段相关的旧债契纠葛，保甲簿亦记其近来行止反常"
+                lbl = f"{sname}旧契纠葛底册单"
+            e = _new_evidence(st, "identity", lbl, txt, 2, subject_id=sid or "",
+                              tag="registry_identity", reliability=90,
+                              refute_tags=["registry_identity", "network_trace", "lie_timeline"])
+            items.append(e)
+            facts.append(txt)
+            points.append(f"指明底册里查出的{sname or '涉案人'}旧契纠葛或旧籍别名")
+            notes.append(f"户籍契据底册查出关键破绽：{txt[:48]}。")
+            local = [f"老爷，底册翻出来了——{txt}，这白纸黑字赖不掉！"]
+        elif s:
+            txt = f"户籍契据底册核明：{sname}籍贯居址与保甲担保齐全，历年与事主无债契田界纠纷，可大幅降低其作案嫌疑"
+            e = _new_evidence(st, "identity", f"{sname}户籍清白核单", txt, 1,
+                              subject_id=sid, tag="registry_clean", reliability=88, kind="alibi_hint")
+            items.append(e)
+            facts.append(txt)
+            points.append(f"明确回禀{sname}户籍干净、与事主无旧债纠葛，保甲担保齐整")
+            notes.append(f"户籍底册核明：{sname}身份清白、无旧怨记录（排除参考）。")
+            local = [f"回老爷，{sname}的保甲簿和契据底册我都翻遍了，祖居清白、跟事主半点旧债纠葛也没有，像是被牵连进来的。"]
         else:
-            e = _new_evidence(st, "identity", f"{sname or '涉案人'}户籍身份核单",
-                              f"户籍与契据底册核对：{sname or '涉案人'}籍贯、居址与保甲登记相符，未发现冒名顶籍情事",
-                              1, subject_id=sid or "", tag="registry_clean", reliability=88)
-            facts.append("查过户籍底册，姓名籍贯都对得上号，没有冒名顶替")
-            points.append("回禀户籍干净，姓名籍贯与保甲册一致")
-            local = [f"回老爷，{sname or '这人'}的籍貫居址在保甲簿里写得明明白白，画押花押也一样，身分是真的。"]
-        items.append(e)
-        notes.append("调取户籍与契据底册完成身份核验并留单。")
+            txt = f"通查本州契据与保甲底册：与{bp['scene']}及事主留有旧契纠葛的一户，系{bp['cul_job']}出身、籍属{bp['cul_cult'] or '本地'}"
+            e = _new_evidence(st, "identity", "涉案旧契底册线索单", txt, 2,
+                              tag="registry_identity", reliability=84, refute_tags=["registry_identity", "network_trace"])
+            items.append(e)
+            facts.append(txt)
+            points.append(f"报出底册里与事主有旧契纠葛者的{bp['cul_job']}身份特征")
+            notes.append(f"底册排查缩小范围：与事主有旧契纠葛者偏向{bp['cul_job']}出身。")
+            local = [f"老爷，保甲契据里查到一笔跟事主结过梁子的旧契，对方正是{bp['cul_job']}出身，您可照此核对在押几人。"]
     elif aid == "arc_bribe_clerk":
         speaker = {"name": "告老书吏秦翁", "role_zh": "在县衙干了四十年的退休老书吏", "persona": "见过几代官的替换，眼里容不下沙子，讲义气也贪杯", "speech_style": "眯眼抿酒、慢条斯理讲衙门旧规矩"}
         if trk in ("bribe_clerks", "destroy_ledger") and not st.get("archive_restored"):
             st["archive_restored"] = True
-            e = _new_evidence(st, "time", "老书吏找回的原卷残页",
-                              f"秦翁凭记忆指出库中一本「遗失」副册的存放夹层，寻回未被抽换的原页，上面记着案发前后的真实经手记录",
-                              2, tag="ledger_anomaly", lawful=True, reliability=88, refute_tags=["lie_timeline"])
+            txt = f"秦翁从蓝布函套夹层掏出未被抽换的原卷残页，上面白纸黑字记着「{bp['cul_good'] or bp['cul_job']}」一脉在案发前后的真实经手账目"
+            e = _new_evidence(st, "time", "老书吏找回的原卷残页", txt,
+                              2, tag="ledger_anomaly", lawful=True, reliability=90,
+                              refute_tags=["ledger_anomaly", "lie_timeline"])
             items.append(e)
-            notes.append("老书吏认出补抄页纸色发新，凭旧档规矩从副册夹层找回原始记录页。")
-            facts.append("被抽换的原页藏在副册蓝布函套夹层里，纸色比补抄的新页黄得多")
-            points.append("得意地讲出自己当年定的装订规矩，指出补页纸色不对")
-            local = ["嘿嘿，小年轻的这点手脚瞒不过我！当年卷宗怎么函套装订还是老头子我定的规矩，原页就压在蓝布函套夹层里，您一掏一个准！"]
+            notes.append("老书吏认出补抄页纸色发新，找回原始记录页并指向真凶经手线索。")
+            facts.append(txt)
+            points.append("得意讲出函套装订规矩，并点明原页记着的真凶行当线索")
+            local = [f"嘿嘿，这点手脚瞒不过老头子！原页就压在蓝布夹层里，上头记着「{bp['cul_good'] or bp['cul_job']}」一脉的真实经手数目，您一掏一个准！"]
         else:
             st["audit_clean"] = True
-            notes.append("秦翁逐页验看纸色装订，确认卷宗各页一气呵成、未经抽换。")
-            facts.append("翻遍了卷宗纸色和线脚，没看出抽页换纸的痕迹，可保堂上没人拿改卷说事")
-            points.append("拍胸脯担保卷页都是原装的，没人动过手脚")
-            local = ["老爷子我把纸捻子一根根捻过了，线脚纸色都是原装的，没叫人抽换过，您只管放心往堂上呈。"]
+            txt = (f"秦翁逐页核明卷宗未经抽换，并顺手翻出往年旧案与税契存根：指出{bp['cul_job']}一路人"
+                   f"（常涉「{bp['cul_good'] or bp['cul_tool_str']}」）近年在{bp['place']}与事主有过银钱争讼")
+            e = _new_evidence(st, "motive", "秦翁旧案存根暗核单", txt, 2,
+                              tag="ledger_anomaly", lawful=True, reliability=86,
+                              refute_tags=["ledger_anomaly", "network_trace"])
+            items.append(e)
+            notes.append(f"秦翁核清卷宗未遭抽换，并从旧案存根翻出指向「{bp['cul_job']}」与事主旧讼的新证。")
+            facts.append(txt)
+            points.append(f"担保现卷原装未改，并报出旧案存根里{bp['cul_job']}与事主争讼的内情")
+            local = [f"纸捻子我一根根验过了，现卷没人抽换。不过老爷您既然肯赏老头子一壶酒，我顺手替您翻了旧存根——{bp['cul_job']}那一路人近年跟事主打过银钱官司！"]
     elif aid == "arc_seal_print":
         e = _new_evidence(st, "means", "查封印版与伪契原页",
                           f"差役持手谕查封城南私刻铺面，当场起出雕版两块、仿刻木印三方与未散出的字纸底页，与案内文书刀法同源",
@@ -1605,14 +1866,49 @@ def _act_barracks(aid, st, req, case_dict, law_context, cfg):
     items, notes, facts, points, local = [], [], [], [], []
     speaker = {"name": "巡防营书吏", "role_zh": "营伍管籍书吏", "persona": "粗通文墨的行伍老卒出身，办事爽利", "speech_style": "行伍口吻，说番号时辰响亮清楚"}
     if aid == "bar_logistics":
+        bp = _build_case_clues(case_dict)
         sid = req.get("target_id") or ""
         s = next((x for x in (case_dict.get("people", {}).get("suspects") or []) if x["id"] == sid), None)
-        e = _new_evidence(st, "identity", f"{s.get('name') if s else '涉案人'}军籍岗哨核查单",
-                          (f"核查营伍名册与岗哨签押：{s.get('name')}非在册军伍，或案发当夜另有明确岗哨签押可稽" if s else "核对营伍轮值名册，当值兵丁岗哨签押齐全，名册副本已带回"),
-                          1, subject_id=sid or "", tag="barracks_roster", reliability=80)
-        items.append(e)
-        notes.append("核过营伍名册与岗哨表，相关军籍与轮值情况已录单带回。")
-        local = ["老爷，名册和轮值表都在这儿了，哪个当兵的哪天守夜、哪天告假，签押一个不少，您一看便知。"]
+        if s:
+            sname = s.get("name") or "嫌疑人"
+            is_cul = st["suspects_state"][sid]["_truth"]["truth_mode"] == "lying"
+            is_mil = any(w in str(s.get("job_zh") or "") for w in ("军", "兵", "营", "卒"))
+            if is_cul:
+                if is_mil:
+                    txt = f"营伍轮值簿查明：{sname}案发当夜报称值哨，实则托故离营两时辰且无营官补签，行踪大有可疑"
+                else:
+                    txt = f"巡防坊门夜查簿记明：{sname}案发{bp['time']}后曾仓皇经过{bp['scene']}外坊门，盘查时言辞闪烁"
+                e = _new_evidence(st, "time", f"{sname}巡防夜查异常单", txt, 2,
+                                  subject_id=sid, tag="barracks_night_log", reliability=88,
+                                  refute_tags=["barracks_night_log", "timeline_conflict", "lie_timeline"])
+                items.append(e)
+                notes.append(f"巡防名册查出关键破绽：{sname}案发时段存在脱岗或仓皇夜行记录！")
+                facts.append(txt)
+                points.append(f"据簿直言{sname}案发时段的脱岗或坊门夜行破绽")
+                local = [f"老爷，簿子核出来了！{txt}，这一笔签押记死在案上，他再难抵赖！"]
+            else:
+                st["suspects_state"][sid]["alibi_verified"] = True
+                if is_mil:
+                    txt = f"营伍轮值簿查明：{sname}案发当夜按时在营值哨，同袍与把总签押齐全，确无外出作案可能"
+                else:
+                    txt = f"巡防坊门夜查簿查明：案发当夜{sname}未曾出入{bp['scene']}坊门，值夜兵丁与邻里可证其身在别处"
+                e = _new_evidence(st, "identity", f"{sname}巡防清白核查单", txt, 2,
+                                  subject_id=sid, tag="alibi_verified", reliability=90, kind="alibi_verified")
+                items.append(e)
+                notes.append(f"巡防名册核明：{sname}案发时段行踪清白（可作排除实证）。")
+                facts.append(txt)
+                points.append(f"明确回禀{sname}当夜在营或未入案发坊门，可排除嫌疑")
+                local = [f"回老爷，名册和坊门夜查簿我都对过两遍了：{txt}，这人可以摘出来。"]
+        else:
+            txt = f"巡防坊门夜查簿载明：案发{bp['time']}前后曾盘查过一名{bp['cul_desc_brief']}的行人，其自称往{bp['scene']}附近办事"
+            e = _new_evidence(st, "time", "巡防坊门夜查记录单", txt, 2,
+                              tag="barracks_night_log", reliability=84,
+                              refute_tags=["barracks_night_log", "timeline_conflict"])
+            items.append(e)
+            notes.append(f"查阅巡防坊门夜查簿，查到案发时段可疑行人特征：{bp['cul_desc_brief']}。")
+            facts.append(txt)
+            points.append(f"念出夜查簿记下的可疑行人特征（{bp['cul_desc_brief']}）")
+            local = [f"老爷，夜查簿里真有一条对得上号：案发{bp['time']}前后盘过一个{bp['cul_desc_brief']}的人，往{bp['scene']}那头去了！"]
     elif aid == "bar_train_schedule":
         sid = req.get("target_id") or ""
         s = next((x for x in (case_dict.get("people", {}).get("suspects") or []) if x["id"] == sid), None)
@@ -1730,39 +2026,88 @@ def _act_safehouse(aid, st, req, case_dict, law_context, cfg):
         points.append(f"压低声音描述盯梢看到的细节（地点在{tr['actual_spot']}一带）")
         local = [f"（凑到耳边）老爷您可别声张，底下兄弟瞧得真真的——{detail}。"]
     elif aid == "safe_dossier":
+        bp = _build_case_clues(case_dict)
         sid = req.get("target_id") or ""
         s = next((x for x in (case_dict.get("people", {}).get("suspects") or []) if x["id"] == sid), None)
-        sname = s.get("name") if s else "城中帮会与商号圈"
-        sid_out = sid if s else ""
-        e = _new_evidence(st, "network", f"{sname}邮检往来黑簿摘抄",
-                          f"密探内档与邮检簿摘录：{sname}近月与外地会馆、同乡会信札往来频繁，信件经手人与案发前后活动线有交叉",
-                          2, subject_id=sid_out, tag="network_trace", reliability=84, refute_tags=["network_trace"])
-        items.append(e)
-        notes.append(f"调阅密探邮检黑簿，摘录{sname}的书信网络与会馆往来线。")
-        facts.append(f"邮检黑簿里记着{sname}跟省城、码头两边会馆的通信往来，有几封信日子就在案发前几天")
-        points.append("翻开黑簿指出那几封案发前几天的信札日子")
         speaker = {"name": "密探头目", "role_zh": "专管内档的密探头目", "persona": "城府极深，只认手谕与章程", "speech_style": "冷淡公事腔，报条目一字不差"}
-        local = ["手谕我核过了，邮检黑簿在这里。案发前七天里，有两封外埠信是寄到这条线上的，经手人的名字我已经用朱笔圈出来了。"]
+        if s:
+            sname = s.get("name") or "嫌疑人"
+            is_cul = st["suspects_state"][sid]["_truth"]["truth_mode"] == "lying"
+            if is_cul:
+                txt = (f"密探邮检黑簿摘录：{sname}案发前数日曾密寄书信打听{bp['scene']}与事主底细，"
+                       f"且有一笔涉及「{bp['cul_good'] or bp['cul_ev']}」的暗账往来")
+                e = _new_evidence(st, "network", f"{sname}邮检黑簿密证", txt,
+                                  2, subject_id=sid, tag="network_trace", reliability=88,
+                                  refute_tags=["network_trace", "lie_timeline"])
+                items.append(e)
+                notes.append(f"密探邮检黑簿查实：{sname}案发前暗通书信打听事主与现场，系重点嫌疑！")
+                facts.append(txt)
+                points.append(f"翻开黑簿直接指出{sname}案发前的可疑密信与暗账")
+                local = [f"手谕核过了。邮检黑簿里朱笔圈着的正是{sname}——案发前几天他密信打听{bp['scene']}与事主底细，账目也对不上！"]
+            else:
+                txt = f"密探邮检黑簿核明：{sname}近月书信俱为寻常家书与正当营生往来，与事主及{bp['scene']}全无牵连"
+                e = _new_evidence(st, "identity", f"{sname}邮检清白核单", txt,
+                                  1, subject_id=sid, tag="registry_clean", reliability=86, kind="alibi_hint")
+                items.append(e)
+                notes.append(f"密探邮检黑簿核明：{sname}书信往来纯属家常，未见涉案端倪（排除参考）。")
+                facts.append(txt)
+                points.append(f"冷淡回禀{sname}的邮检记录干干净净，看不出跟本案的瓜葛")
+                local = [f"黑簿查清了，{sname}近来只寄过几封家书和寻常货单，跟事主和{bp['scene']}半点瓜葛也没有。"]
+        else:
+            txt = (f"密探邮检黑簿摘录：案发前七日内，{bp['cul_job']}行当（{bp['cul_cult'] or '本地'}籍）圈子里"
+                   f"有两封匿名密信提及{bp['scene']}与「{bp['cul_good'] or bp['cul_ev']}」")
+            e = _new_evidence(st, "network", "邮检黑簿涉案线索摘抄", txt,
+                              2, subject_id="", tag="network_trace", reliability=85,
+                              refute_tags=["network_trace"])
+            items.append(e)
+            notes.append(f"密探邮检黑簿缩小范围：涉案密信出自{bp['cul_job']}圈子。")
+            facts.append(txt)
+            points.append(f"报出邮检黑簿里指向{bp['cul_job']}圈子的密信记录")
+            local = [f"手谕核过了。案发前七天里，有两封密信提到{bp['scene']}，发信的正是{bp['cul_job']}这一路人。"]
     elif aid == "safe_informant":
+        bp = _build_case_clues(case_dict)
         sid = req.get("target_id") or ""
         s = next((x for x in (case_dict.get("people", {}).get("suspects") or []) if x["id"] == sid), None)
+        speaker = {"name": "内线小厮阿七", "role_zh": "刚混进对方圈子的内线耳目", "persona": "机灵胆大，刚回来复命还有些兴奋", "speech_style": "市井混子学话的机灵腔"}
         if s:
+            sname = s.get("name") or "嫌疑人"
             sst = st["suspects_state"][sid]
+            is_cul = sst["_truth"]["truth_mode"] == "lying"
             sst["_informant_boost"] = True
             sst["guard"] = clamp(sst["guard"] - 10)
-            target_txt = f"{s.get('name')}"
+            if is_cul:
+                txt = (f"内线混入{sname}常去的茶局牌局，亲耳听见{sname}酒后露口风："
+                       f"担心官府顺着「{bp['cul_ev']}」查到自己头上，急着托人折价脱手烫手物什")
+                e = _new_evidence(st, "motive", f"{sname}内线酒后密报", txt,
+                                  2 if sst["alert"] < 75 else 1,
+                                  subject_id=sid, tag="network_trace", reliability=86,
+                                  refute_tags=["network_trace", "hidden_stash", "lie_timeline"])
+                items.append(e)
+                notes.append(f"内线立功：亲耳听见{sname}酒后露底提及「{bp['cul_ev']}」，指向高度明确！")
+                facts.append(txt)
+                points.append(f"绘声绘色学{sname}酒后担心「{bp['cul_ev']}」败露、急着脱手赃物的原话")
+                local = [f"爷，实锤了！我混进{sname}那桌牌局，他几杯黄汤下肚直骂晦气，说怕官府顺着「{bp['cul_ev']}」查到他头上，正急着脱手呢！"]
+            else:
+                txt = (f"内线混入{sname}平日往来的茶局牌局蹲了三日：见其照常做工养家，私下还骂官府无端拿人，"
+                       f"言谈间对{bp['scene']}案情一无所知")
+                e = _new_evidence(st, "identity", f"{sname}内线排疑回报", txt,
+                                  1, subject_id=sid, tag="alibi_hint", reliability=84, kind="alibi_hint")
+                items.append(e)
+                notes.append(f"内线回报：{sname}私下言行坦荡、并无涉案迹象（排除参考）。")
+                facts.append(txt)
+                points.append(f"直白回禀蹲了{sname}几天没瞧出半点心虚，倒像真是被冤枉的")
+                local = [f"爷，我在{sname}常去的茶局蹲了三日，他天天照常谋生，酒后光顾着骂官府抓错了人，对{bp['scene']}那案子一问三不知，多半不是他！"]
         else:
-            target_txt = "城中涉案圈子"
-        e = _new_evidence(st, "motive", f"{target_txt}内线接头密报",
-                          f"内线混入{target_txt}常去的茶局牌局，听到酒酣后有人抱怨最近风声太紧、急着把手里烫手的物件脱手",
-                          2 if not s or st["suspects_state"][sid]["alert"] < 65 else 1,
-                          subject_id=sid or "", tag="network_trace", reliability=80, refute_tags=["network_trace"])
-        items.append(e)
-        notes.append("内线已成功混入对方牌局茶局并递回首份密报，目标心防松动。")
-        facts.append("牌桌上有人酒后说漏嘴，讲最近风声紧、得赶紧把一件烫手物件折价处理掉")
-        points.append("带着酒气学和事佬酒后吐真言的口气")
-        speaker = {"name": "内线小厮阿七", "role_zh": "刚混进对方圈子的内线耳目", "persona": "机灵胆大，刚回来复命还有些兴奋", "speech_style": "市井混子学话的机灵腔"}
-        local = ["爷，我混进他们那桌牌局了！三圈牌下来那小子输了钱，嘴里直骂晦气，说手里有件烫手的东西急着脱手，我悄悄把话记下来了。"]
+            txt = (f"内线混入城中涉案圈子打听，听见有人议论案发当夜动手的是个{bp['cul_desc_brief']}的人，"
+                   f"近来正四处打听如何出手涉案物件")
+            e = _new_evidence(st, "motive", "城中内线暗访密报", txt,
+                              2, subject_id="", tag="network_trace", reliability=82,
+                              refute_tags=["network_trace"])
+            items.append(e)
+            notes.append(f"内线带回暗访密报：指向{bp['cul_desc_brief']}之人。")
+            facts.append(txt)
+            points.append(f"报出牌桌上听来的风声，点明动手者「{bp['cul_desc_brief']}」")
+            local = [f"爷，牌局上有人漏了嘴，说那晚动手的是个{bp['cul_desc_brief']}的人，这几日正急着脱手烫手东西！"]
     else:
         return None, "未知暗桩行动"
     res = _pack_result(st, req, aid, items, notes, facts, points, local, speaker)
@@ -1785,17 +2130,36 @@ def _end_tick(st, case_dict, cfg):
         if st["escort_left"] == 0:
             notes.append("随行巡防兵丁交班回营，协防状态结束。")
     seq = int(st.get("action_seq") or 0)
-    if seq % 3 == 0:
+    max_inc = int((cfg or {}).get("crime_warehouse_incident_max", 1))
+    inc_cnt = int(st.get("warehouse_incident_count") or 0)
+    if seq in (5, 9, 13) and inc_cnt < max_inc:
         unsealed = [e for e in st.get("evidence_list") or [] if not e.get("sealed")]
-        if st.get("escort_left", 0) > 0:
-            st["patrol_saves"] = int(st.get("patrol_saves") or 0) + 1
-            notes.append("巡防兵丁当街拦下一拨想要靠近证物房的闲杂人，库房未受滋扰。")
-        elif surveilled_any:
-            notes.append("暗桩盯梢牵制了外头的动静，本轮库房内证物安稳无损。")
-        elif unsealed:
-            victim_ev = unsealed[hash_int(case_dict.get("case_id"), seq, "t" + str(st["action_seq"])) % len(unsealed)]
-            victim_ev["reliability"] = clamp(int(victim_ev.get("reliability") or 80) - 8, 30, 100)
-            notes.append(f"库房走水潮气，未加火漆的「{victim_ev['label']}」纸面受潮发皱（可信度略降；可用火漆封卷保全）。")
+        if len(unsealed) >= 2:
+            trk_key = (case_dict.get("trick") or {}).get("key") or ""
+            is_destroy_trick = trk_key in ("destroy_evidence", "bribe_clerks", "destroy_ledger", "arson_fire")
+            prob = 60 if is_destroy_trick else 25
+            roll = hash_int(case_dict.get("case_id"), seq, "wh_inc") % 100
+            if roll < prob:
+                st["warehouse_incident_count"] = inc_cnt + 1
+                if st.get("escort_left", 0) > 0:
+                    st["patrol_saves"] = int(st.get("patrol_saves") or 0) + 1
+                    notes.append("巡防兵丁当街拦下一拨想要靠近证物房的闲杂人，库房未受滋扰。")
+                elif surveilled_any:
+                    notes.append("暗桩盯梢牵制了外头的动静，本轮库房内证物安稳无损。")
+                else:
+                    victim_ev = unsealed[hash_int(case_dict.get("case_id"), seq, "t" + str(st["action_seq"])) % len(unsealed)]
+                    victim_ev["reliability"] = clamp(int(victim_ev.get("reliability") or 80) - 8, 30, 100)
+                    if is_destroy_trick:
+                        msg = f"库房外有人借送茶水探听虚实，未加火漆的「{victim_ev['label']}」封签微松（可信度略降；可用火漆封卷保全）。"
+                    else:
+                        inc_msgs = (
+                            f"夜雨渗漏致证物房西墙返潮，未加火漆的「{victim_ev['label']}」纸面微皱（可信度略降；可用火漆封卷保全）。",
+                            f"库房书办换班疏忽，未封卷的「{victim_ev['label']}」卷角微有墨晕（可信度略降；可用火漆封卷保全）。",
+                            f"连日阴湿潮气浸入木匣，未加火漆的「{victim_ev['label']}」字迹略漶（可信度略降；可用火漆封卷保全）。",
+                        )
+                        msg = inc_msgs[hash_int(case_dict.get("case_id"), seq, "wh_msg") % len(inc_msgs)]
+                    notes.append(msg)
+    if seq % 3 == 0:
         for w in st.get("witnesses") or []:
             w["fear"] = clamp(int(w.get("fear") or 40) + 4)
         if st.get("unrest", 0) >= 50:
@@ -1946,7 +2310,31 @@ def step_recon(state, req, case_dict, law_context, cfg=None):
     if tick_notes:
         res["program_note"] = (res["program_note"] + " " + " ".join(tick_notes)).strip()
 
-    # 给模型准备公开物证摘要与近期问答摘录
+    # 玩家在程序类行动里手打自由提问时（0 额外 AP），rich 模式升格为 1 句 LLM 正面回应
+    if ft and res.get("llm_mode") == "program" and (cfg or {}).get("crime_dialogue_llm_mode", "rich") != "offline":
+        res["llm_mode"] = "dialogue"
+        res["line_count"] = 1
+        if not res.get("allowed_facts"):
+            local_txt = "；".join(r.get("text", "") for r in (res.get("local_replies") or []) if r.get("text"))
+            res["allowed_facts"] = [x for x in (res.get("program_note"), local_txt) if x][:4]
+        if not res.get("required_points"):
+            res["required_points"] = [str(res.get("program_note") or "据实简明回应玩家所问")[:80]]
+
+    # 给模型准备本案公开简报、物证摘要与近期问答摘录
+    c_case = case_dict.get("case") or {}
+    victim_p = (case_dict.get("people") or {}).get("victim") or {}
+    sus_brief = [
+        f"{sx.get('name') or ''}（{short_role_zh(sx, default='居民')}）"
+        for sx in ((case_dict.get("people") or {}).get("suspects") or [])
+    ]
+    res["case_brief"] = {
+        "crime_zh": c_case.get("crime_zh") or "刑案",
+        "place": c_case.get("place") or "本地",
+        "scene": c_case.get("scene") or "案发地",
+        "time": f"{c_case.get('season') or ''}{c_case.get('time') or ''}",
+        "victim_name": victim_p.get("name") or "事主",
+        "suspects": sus_brief,
+    }
     clues = sorted(st.get("evidence_list") or [], key=lambda e: (-e.get("strength", 1), -e.get("reliability", 80)))
     res["known_public_clues"] = [_ev_brief_line(e) for e in clues[:int(cfg.get("crime_turn_max_clues_in_prompt", 6))]]
     hist_n = int(cfg.get("crime_turn_history_n", 4))

@@ -441,6 +441,60 @@ def run_all():
     check("window.CrimeGame.mountCard(paperEl, art.year)" not in tpl and "window.CrimeGame.mountCard(wrap, year)" in tpl,
           "小游戏入口挂载到菜单页签舞台，不再插入杂志文章正文")
 
+    # 第3轮回归：有效线索闭环、arc_audit_ledger、真凶/清白区分、refute_tags对质、库房≤1次无走水、笔录分行
+    st3 = CR.init_recon_state(case0, lc0, cfg=cfg_base)
+    st3["ap"] = 30
+    st3["funds"] = 200
+    st3["mandate"] = 200
+    w0 = st3["witnesses"][0]
+    w_own_ev = ((case0.get("people") or {}).get("witness") or {}).get("evidence") or ""
+    cul_ev = culprit.get("evidence") or ""
+    if w_own_ev and w_own_ev != cul_ev:
+        check(w_own_ev not in w0["base_fact"], "第3轮：主证人 w0 不再错用自身消费物证误指旁人")
+    check(any(w.get("clears_sid") == innocent["id"] or (w.get("clears_sid") and w.get("clears_sid") != culprit["id"])
+              for w in st3["witnesses"][1:]), "第3轮：次要证人提供清白嫌疑人排除线索")
+
+    st3, r_led = CR.step_recon(st3, {"action_id": "arc_audit_ledger"}, case0, lc0, cfg=cfg_base)
+    check(r_led["ok"] and len(r_led["eids_gained"]) >= 1, "第3轮：arc_audit_ledger 正常产出账目异常证物")
+    led_eid = r_led["eids_gained"][0]
+
+    # 对质真凶命中矛盾，对质清白不误判矛盾
+    st3, r_cf_cul = CR.step_recon(st3, {"action_id": "cell_confront", "target_id": culprit["id"], "evidence_id": led_eid}, case0, lc0, cfg=cfg_base)
+    check(r_cf_cul["ok"] and st3["suspects_state"][culprit["id"]]["contra"] >= 1, "第3轮：账目证物对质真凶命中矛盾")
+    contra_inn0 = st3["suspects_state"][innocent["id"]]["contra"]
+    st3, r_cf_inn = CR.step_recon(st3, {"action_id": "cell_confront", "target_id": innocent["id"], "evidence_id": led_eid}, case0, lc0, cfg=cfg_base)
+    check(r_cf_inn["ok"] and st3["suspects_state"][innocent["id"]]["contra"] == contra_inn0, "第3轮：通用证物对质清白嫌疑人不误判矛盾")
+
+    # bar_logistics 区分真凶与清白 + 手打自由提问 0 额外 AP 升格 dialogue
+    ap_pre = st3["ap"]
+    st3, r_bar_cul = CR.step_recon(st3, {"action_id": "bar_logistics", "target_id": culprit["id"], "free_text": "此人当夜在不在营？"}, case0, lc0, cfg=cfg_base)
+    check(r_bar_cul["ok"] and (ap_pre - st3["ap"]) == 1 and r_bar_cul["llm_mode"] == "dialogue", "第3轮：手打提问 0 额外 AP 且 rich 模式升格对话")
+    st3, r_bar_inn = CR.step_recon(st3, {"action_id": "bar_logistics", "target_id": innocent["id"]}, case0, lc0, cfg=cfg_base)
+    check(r_bar_inn["ok"] and st3["suspects_state"][innocent["id"]]["alibi_verified"], "第3轮：bar_logistics 核查清白人给出排除证明")
+
+    # 连续多步侦查验证库房意外最多 1 次且不含「走水」
+    wh_notes = []
+    for _step_i in range(12):
+        st3, r_loop = CR.step_recon(st3, {"action_id": "scene_sweep"}, case0, lc0, cfg=cfg_base)
+        if r_loop.get("ok"):
+            wh_notes.append(r_loop.get("program_note") or "")
+    check(int(st3.get("warehouse_incident_count") or 0) <= 1, "第3轮：单案库房意外封顶至多 1 次")
+    check(all("走水" not in n for n in wh_notes), "第3轮：库房意外文案不再出现「走水」")
+
+    # 笔录分行：.md 硬换行 + md_to_html 产出 <br> 且无重复移步
+    _turns_sample = [
+        {"room_id": "room_barracks", "room_zh": "巡防军营", "action_zh": "查营伍轮值名册",
+         "player_said": "（查营伍轮值名册，对象：林某） 官腔问道：「当夜何在？」",
+         "replies": [{"speaker_name": "巡防营书吏", "text": "回老爷，名册记着其人夜归。"}],
+         "program_note": "已录单带回。"},
+    ]
+    _, _md_tr = CG.render_dossier_head_and_logs(_c_mini, {"investigation_turns": _turns_sample, "evidence_list": []}, {"verdict_line": "判词：测试"}, cfg={})
+    check("移步至巡防军营" not in _md_tr and "**问（办案官）**：" in _md_tr and "**答（巡防营书吏）**：" in _md_tr,
+          "第3轮：笔录无重复移步且按问/答格式化")
+    _html_tr = HV.md_to_html(_md_tr)
+    check("<br>**问（办案官）**" not in _html_tr and "<br><strong>问（办案官）</strong>" in _html_tr and "<br><strong>答（巡防营书吏）</strong>" in _html_tr,
+          "第3轮：md_to_html 将笔录问答渲染为逐行 <br> 分行")
+
     check((_fsize(JLOG), _fsize(PLOG)) == SIZES0, "全程真实 journal.log 与 prompts.log 零字节增长")
     return all(ok for ok, _ in CHECKS)
 

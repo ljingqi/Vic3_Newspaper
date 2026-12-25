@@ -2729,6 +2729,19 @@ def _case_display_title(case_dict):
     return title
 
 
+def _format_transcript_question(player_said, action_zh=""):
+    """清洗笔录中的提问行，去除与小标题重复的行动名称前缀。"""
+    s = _clean_public_text(str(player_said or "")).strip()
+    if not s:
+        return "（当堂例行查问）"
+    act = _clean_public_text(str(action_zh or "")).strip()
+    if act:
+        # 例：「（请茶叙话，对象：彭文澜） 威吓问道：…」→「（对象：彭文澜）威吓问道：…」
+        s = re.sub(rf"^（{re.escape(act)}，([^）]+)）\s*", r"（\1）", s)
+        s = re.sub(rf"^（{re.escape(act)}）\s*", "", s)
+    return s.strip() or "（当堂例行查问）"
+
+
 def render_dossier_head_and_logs(case_dict, state, outcome, cfg=None):
     """纯程序拼装篇名、小引、侦讯笔录与法庭记录（零 LLM，绝不倒填未呈堂线索）。"""
     title = _case_display_title(case_dict)
@@ -2756,30 +2769,34 @@ def render_dossier_head_and_logs(case_dict, state, outcome, cfg=None):
         _CR_t.clean_role_text_for_turn(t, state.get("witnesses"), (case_dict.get("people") or {}).get("suspects"))
         for t in (state.get("investigation_turns") or [])
     ]
-    last_room = "room_scene"
     if turns:
+        last_room = turns[0].get("room_id") or "room_scene"
         recon_lines.append(f"初至{turns[0].get('room_zh') or '案发现场'}。")
     else:
+        last_room = "room_scene"
         recon_lines.append("侦查方未外出查访，凭原有卷宗直接移送或收束。")
     for i, t in enumerate(turns, 1):
         rid = t.get("room_id")
         if rid and rid != last_room:
-            recon_lines.append(f"\n*（移步至{t.get('room_zh') or '下一处'}）*")
+            recon_lines.append(f"*（移步至{t.get('room_zh') or '下一处'}）*")
             last_room = rid
+        act_zh = _clean_public_text(str(t.get("action_zh") or ""))
+        q_txt = _format_transcript_question(t.get("player_said"), act_zh)
         block = [
-            f"**第{i}询 · {_clean_public_text(str(t.get('room_zh') or ''))} · {_clean_public_text(str(t.get('action_zh') or ''))}**",
-            f"问：{_clean_public_text(str(t.get('player_said') or ''))}",
+            f"**第{i}询 · {_clean_public_text(str(t.get('room_zh') or ''))} · {act_zh}**",
+            f"**问（办案官）**：{q_txt}",
         ]
         for r in (t.get("replies") or []):
             if isinstance(r, dict) and r.get("text"):
-                block.append(f"{_clean_public_text(str(r.get('speaker_name') or '答话人'))}：{_clean_public_text(str(r['text']))}")
+                spk = _clean_public_text(str(r.get("speaker_name") or "答话人"))
+                block.append(f"**答（{spk}）**：{_clean_public_text(str(r['text']))}")
         note = str(t.get("program_note") or "").strip()
         if note:
-            block.append(f"笔录附记：{_clean_public_text(note)}")
-        recon_lines.append("\n".join(block))
+            block.append(f"*笔录附记：{_clean_public_text(note)}*")
+        recon_lines.append("  \n".join(block))
     evs = state.get("evidence_list") or []
     lawful_cnt = sum(1 for e in evs if e.get("lawful", True))
-    recon_lines.append(f"\n侦讯终结：共录问答 {len(turns)} 段，换房查访 {len(state.get('room_moves') or [])} 次，耗费行动点 {state.get('ap_spent') or 0}/{state.get('max_ap') or 0}；在卷证物 {len(evs)} 件（手续齐备 {lawful_cnt} 件）。")
+    recon_lines.append(f"侦讯终结：共录问答 {len(turns)} 段，换房查访 {len(state.get('room_moves') or [])} 次，耗费行动点 {state.get('ap_spent') or 0}/{state.get('max_ap') or 0}；在卷证物 {len(evs)} 件（手续齐备 {lawful_cnt} 件）。")
 
     c = state.get("court") or {}
     court_lines = []
@@ -2790,21 +2807,23 @@ def render_dossier_head_and_logs(case_dict, state, outcome, cfg=None):
             f"被告：{_clean_public_text(str(defendant))}；主审幕友与讼师分列两班；审理方式：{_clean_public_text(str(oc_mode))}；堂次共 {c.get('turns_done') or 0} 轮。"
         )
         for t in c.get("court_turns") or []:
+            act_zh = _clean_public_text(str(t.get("action_zh") or ""))
             block = [
-                f"**第{t.get('turn_no') or '?'}轮 · {_clean_public_text(str(t.get('action_zh') or ''))}**",
-                f"主审：{_clean_public_text(str(t.get('player_said') or ''))}",
+                f"**第{t.get('turn_no') or '?'}轮 · {act_zh}**",
+                f"**主审**：{_clean_public_text(str(t.get('player_said') or ''))}",
             ]
             for r in (t.get("replies") or []):
                 if isinstance(r, dict) and r.get("text"):
-                    block.append(f"{_clean_public_text(str(r.get('speaker_name') or '堂上人'))}：{_clean_public_text(str(r['text']))}")
+                    spk = _clean_public_text(str(r.get("speaker_name") or "堂上人"))
+                    block.append(f"**答（{spk}）**：{_clean_public_text(str(r['text']))}")
             note = str(t.get("program_note") or "").strip()
             if note:
-                block.append(f"堂录附记：{_clean_public_text(note)}")
-            court_lines.append("\n".join(block))
+                block.append(f"*堂录附记：{_clean_public_text(note)}*")
+            court_lines.append("  \n".join(block))
     else:
         court_lines.append("本案未经开堂质证，侦查阶段即行收束。")
 
-    court_lines.append(f"\n**堂谕判词**\n\n{_clean_public_text(str(outcome.get('verdict_line') or outcome.get('sentence') or '悬案收束。'))}")
+    court_lines.append(f"**堂谕判词**\n\n{_clean_public_text(str(outcome.get('verdict_line') or outcome.get('sentence') or '悬案收束。'))}")
     if outcome.get("reason_text"):
         court_lines.append(f"堂上援引：{_clean_public_text(str(outcome['reason_text']))}。")
     if outcome.get("final_sentence_note"):

@@ -205,6 +205,11 @@ _NP_LETTER_SUB_RE = re.compile(
 
 
 _NP_LETTERS_H2_RE = re.compile(r"^(?:读者来信|读者来函|来函照登|读者投书|民情投书)")
+_TRANSCRIPT_LINE_RE = re.compile(
+    r"^(?:\*\*第\d+[询轮]|问[：:（(]|\*\*问[：:（(]|主审[：:]|\*\*主审[：:]|"
+    r"答[：:（(]|\*\*答[：:（(]|笔录附记[：:]|\*笔录附记[：:]|堂录附记[：:]|\*堂录附记[：:]|"
+    r"[\u4e00-\u9fff]{2,8}[：:])"
+)
 
 
 def md_to_html(text, is_newspaper=False):
@@ -336,8 +341,10 @@ def md_to_html(text, is_newspaper=False):
             continue
         # 普通段落: 收集连续非空行, 直至遇到其它块级语法
         para = []
+        raw_para = []
         while i < n:
-            s2 = lines[i].strip()
+            raw_ln = lines[i]
+            s2 = raw_ln.strip()
             if (not s2 or s2.startswith("<!--") or s2.startswith("```")
                     or s2.startswith("#") or re.fullmatch(r"-{3,}", s2)
                     or _is_table_row(s2) or _is_ul(s2) or _is_ol(s2)
@@ -346,6 +353,7 @@ def md_to_html(text, is_newspaper=False):
                     or _MD_MOTTO_LINE_RE.match(s2)):
                 break
             para.append(s2)
+            raw_para.append(raw_ln)
             i += 1
         if not para:
             # 空段落(如单独一行的 "###")会阻塞外层循环, 直接跳过该行
@@ -359,7 +367,27 @@ def md_to_html(text, is_newspaper=False):
                 and re.fullmatch(r"\*(?:本[报刊]记者|本[报刊]访员|本[报刊]通讯员|特派记者|本[报刊]特派)[^*\n]{1,36}\*", text_p.strip())):
             out.append(f'<p class="byline">{_inline(text_p)}</p>')
             continue
-        out.append(f"<p>{_inline(text_p)}</p>")
+        # 支持 Markdown 双空格硬换行及侦讯/法庭笔录问答逐行分行
+        has_breaks = len(para) > 1 and any(
+            raw_para[k].endswith("  ")
+            or _TRANSCRIPT_LINE_RE.match(para[k])
+            or _TRANSCRIPT_LINE_RE.match(para[k + 1])
+            for k in range(len(para) - 1)
+        )
+        if has_breaks:
+            parts = []
+            for k, seg in enumerate(para):
+                parts.append(_inline(seg))
+                if k < len(para) - 1:
+                    if (raw_para[k].endswith("  ")
+                            or _TRANSCRIPT_LINE_RE.match(para[k])
+                            or _TRANSCRIPT_LINE_RE.match(para[k + 1])):
+                        parts.append("<br>")
+                    else:
+                        parts.append(" ")
+            out.append(f"<p>{''.join(parts)}</p>")
+        else:
+            out.append(f"<p>{_inline(text_p)}</p>")
     return "\n".join(out)
 
 
