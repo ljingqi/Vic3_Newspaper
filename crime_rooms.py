@@ -2180,8 +2180,16 @@ def _act_cells(aid, st, req, case_dict, law_context, cfg):
         slot = tr["slots"][_topic_slot_idx(topic)]
         open_lbl = open_label(sst)
         if repeat and cfg.get("crime_suspect_repeat_diminishing", True):
+            rep_slot = tr["slots"][_topic_slot_idx(topic)]
+            w_ref = f"{tr.get('alibi_witness_role','')}{tr.get('alibi_witness_name','')}".strip()
             notes.append(f"同一话题再问起时{s.get('name')}只重复先前说法，未添新内容。")
-            local = ["这话小的方才已经回过了，句句是实，实在没有再添的。", "老爷若不信，只管去问小的说的证人。"]
+            if w_ref and _topic_slot_idx(topic) == 0:
+                facts.append(f"该人此前口供：{rep_slot['claim_text']}")
+                points.append(f"重申此前说法，证人姓名仍为{w_ref}")
+                local = ["这话小的方才已经回过了，句句是实，实在没有再添的。", f"老爷若不信，只管去问{w_ref}。"]
+            else:
+                facts.append(f"该人此前口供：{rep_slot['claim_text']}")
+                local = ["这话小的方才已经回过了，句句是实，实在没有再添的。", "小的说的句句属实，并无改口之处。"]
             mood_lbl = "被反复追问同一处，有些不耐烦"
         else:
             claim = slot["claim_text"]
@@ -2194,6 +2202,9 @@ def _act_cells(aid, st, req, case_dict, law_context, cfg):
             items.append(e)
             notes.append(f"记下{s.get('name')}关于「{topic}」的口供：{claim[:46]}。")
             facts.append(f"该人关于{topic}的供述是：{claim}")
+            w_ref = f"{tr.get('alibi_witness_role','')}{tr.get('alibi_witness_name','')}".strip()
+            if w_ref and _topic_slot_idx(topic) == 0:
+                points.append(f"提到证人时原样报出{w_ref}及供述中的落脚处所")
             local = [claim, "大人明鉴，小的说的都是实名实处，您派人一问便知。"]
             mood_lbl = "嘴硬撑着圆谎，眼神有些闪躲" if (slot["is_lie"] and open_lbl in ("缄默", "支吾")) else "顺着问话小心作答"
             if open_lbl in ("松动", "畅所欲言"):
@@ -2254,7 +2265,10 @@ def _act_cells(aid, st, req, case_dict, law_context, cfg):
                 if stm.get("slot_id") == matched_slot["slot_id"]:
                     stm["exposed"] = True
             notes.append(f"证物「{ev_obj['label']}」戳中{s.get('name')}供述破绽（矛盾 +1，共 {sst['contra']} 处）。")
-            facts.append(f"先前说「{matched_slot['claim_text'][:36]}」，被「{ev_obj['label']}」当场驳住，实际曾在{tr['actual_spot']}")
+            w_ref = f"{tr.get('alibi_witness_role','')}{tr.get('alibi_witness_name','')}".strip()
+            facts.append(f"先前说「{matched_slot['claim_text'][:48]}」，被「{ev_obj['label']}」当场驳住，实际曾在{tr['actual_spot']}")
+            if w_ref:
+                facts.append(f"其自报证人为{w_ref}")
             points.extend([f"被「{ev_obj['label'][:14]}」问住，认下先前话里有假", f"声气发虚地往「{tr['actual_spot']}」找补"])
             local = ["（额头冒汗）这……许是小的记岔了日子，我再想想那日去的到底是哪儿……",
                      "老爷饶恕，我确是打那儿经过了，可真没干伤天害理的事啊！"]
@@ -2263,7 +2277,10 @@ def _act_cells(aid, st, req, case_dict, law_context, cfg):
             sst["trust"] = clamp(sst["trust"] - 8)
             sst["guard"] = clamp(sst["guard"] + 5)
             notes.append(f"所持「{ev_obj['label']}」与{s.get('name')}当前供述对不上茬口，未能驳倒对方。")
+            w_ref = f"{tr.get('alibi_witness_role','')}{tr.get('alibi_witness_name','')}".strip()
             facts.append(f"「{ev_obj['label']}」驳不倒他，对方反而底气更足")
+            if w_ref:
+                facts.append(f"若提及不在场证人，实名是{w_ref}")
             points.append("指出这件证物跟自己的话并不相干，神色稳了几分")
             local = [f"老爷，这「{ev_obj['label']}」跟小的说的事挨不上边啊，您再细细核核。"]
             mood_lbl = "见对方拿错证据，暗暗松了口气"
@@ -3793,6 +3810,10 @@ def step_recon(state, req, case_dict, law_context, cfg=None):
     }
     clues = sorted(st.get("evidence_list") or [], key=lambda e: (-e.get("strength", 1), -e.get("reliability", 80)))
     res["known_public_clues"] = [_ev_brief_line(e) for e in clues[:int(cfg.get("crime_turn_max_clues_in_prompt", 6))]]
+    res["witness_roster"] = [
+        {"name": str(w.get("name") or ""), "role_zh": short_role_zh(w, default="街坊"), "spot": str(w.get("spot") or "")}
+        for w in (st.get("witnesses") or []) if w.get("name")
+    ]
     hist_n = int(cfg.get("crime_turn_history_n", 4))
     spk = res.get("speaker_name")
     hist = [
